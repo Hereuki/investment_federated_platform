@@ -44,7 +44,7 @@
    "type": "text",
    "x": 40,
    "y": 66,
-   "width": 1401.0,
+   "width": 1809.0,
    "height": 14.9,
    "angle": 0,
    "strokeColor": "#555555",
@@ -65,8 +65,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "How the four governance promises of the reference slide (information barriers, residency, point-in-time, audit trail) are enforced. Low-latency ingestion and auto-scaling are in 01, 02 and 04. The open questions at the bottom need your decision.",
-   "originalText": "How the four governance promises of the reference slide (information barriers, residency, point-in-time, audit trail) are enforced. Low-latency ingestion and auto-scaling are in 01, 02 and 04. The open questions at the bottom need your decision.",
+   "text": "How the four governance promises of the reference slide (information barriers, residency, point-in-time, audit trail) are enforced. Low-latency ingestion and auto-scaling are in 01, 02 and 04. You answered the questions at the bottom on 21 Dec; what is still open is listed there. The first build is drawn in diagram 06.",
+   "originalText": "How the four governance promises of the reference slide (information barriers, residency, point-in-time, audit trail) are enforced. Low-latency ingestion and auto-scaling are in 01, 02 and 04. You answered the questions at the bottom on 21 Dec; what is still open is listed there. The first build is drawn in diagram 06.",
    "fontSize": 13,
    "fontFamily": 2,
    "textAlign": "left",
@@ -940,10 +940,10 @@
   {
    "id": "text-0026",
    "type": "text",
-   "x": 1208.0,
-   "y": 203.9,
-   "width": 302.0,
-   "height": 124.2,
+   "x": 1209.0,
+   "y": 190.1,
+   "width": 300.0,
+   "height": 151.8,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -965,8 +965,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "EP3  Query API\n\nThe only entry point, for agents and for ontology\nstewards. A session token is bound to one wall scope;\nagents hold no credentials for any store. Agent requests\nuse allow-listed templates checked against the\nsemantic contract; stewards have one audited,\nread-only free-form route (Q3). A query-time deny list\nmakes a new restriction bite before the next rebuild.",
-   "originalText": "EP3  Query API\n\nThe only entry point, for agents and for ontology stewards. A session token is bound to one wall scope; agents hold no credentials for any store. Agent requests use allow-listed templates checked against the semantic contract; stewards have one audited, read-only free-form route (Q3). A query-time deny list makes a new restriction bite before the next rebuild.",
+   "text": "EP3  Query API\n\nThe only entry point to data: for agents (and, through an\nagent, people), registered internal systems and\nontology stewards. The session service issues a token\nbound to one wall scope; agents hold no store\ncredentials. Requests use allow-listed templates\nchecked against the contract; stewards have one\naudited, read-only free-form route (Q3). A query-time\ndeny list makes a new restriction bite before the next\nrebuild. Also: request a build; reopen a stored answer.",
+   "originalText": "EP3  Query API\n\nThe only entry point to data: for agents (and, through an agent, people), registered internal systems and ontology stewards. The session service issues a token bound to one wall scope; agents hold no store credentials. Requests use allow-listed templates checked against the contract; stewards have one audited, read-only free-form route (Q3). A query-time deny list makes a new restriction bite before the next rebuild. Also: request a build; reopen a stored answer.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1018,10 +1018,10 @@
   {
    "id": "text-0028",
    "type": "text",
-   "x": 1552.0,
-   "y": 224.6,
-   "width": 298.0,
-   "height": 82.8,
+   "x": 1551.5,
+   "y": 203.9,
+   "width": 299.0,
+   "height": 124.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1043,8 +1043,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "EP4  LLM gateway\n\nAccepts only a session token. The context pack goes\nonly to a model endpoint permitted for the data's region\n- refused if none exists or if the pack mixes sessions.\nPrompt and response go to the audit trail.",
-   "originalText": "EP4  LLM gateway\n\nAccepts only a session token. The context pack goes only to a model endpoint permitted for the data's region - refused if none exists or if the pack mixes sessions. Prompt and response go to the audit trail.",
+   "text": "EP4  LLM gateway\n\nAccepts only a session token together with the caller's\nsigned service assertion. The context pack goes only to\na model permitted for the data's region and barrier\nstatus (Q6: walled or resident data only to the local\nmodel in its cell) - refused if none exists or if the pack\nmixes sessions. Prompt and response go to the audit\ntrail.",
+   "originalText": "EP4  LLM gateway\n\nAccepts only a session token together with the caller's signed service assertion. The context pack goes only to a model permitted for the data's region and barrier status (Q6: walled or resident data only to the local model in its cell) - refused if none exists or if the pack mixes sessions. Prompt and response go to the audit trail.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1208,7 +1208,7 @@
    "type": "text",
    "x": 516,
    "y": 366,
-   "width": 839.0,
+   "width": 1093.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#6f4fa8",
@@ -1231,8 +1231,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Trust boundary: the four enforcement points and everything behind them are platform-owned. Only agent code and the model itself are treated as untrusted.",
-   "originalText": "Trust boundary: the four enforcement points and everything behind them are platform-owned. Only agent code and the model itself are treated as untrusted.",
+   "text": "Trust boundary: the four enforcement points and everything behind them are platform-owned. Treated as untrusted: agent code, the model, the browser, the Django application and other internal systems.",
+   "originalText": "Trust boundary: the four enforcement points and everything behind them are platform-owned. Treated as untrusted: agent code, the model, the browser, the Django application and other internal systems.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -1246,8 +1246,8 @@
    "type": "text",
    "x": 516,
    "y": 390,
-   "width": 1310.0,
-   "height": 13.8,
+   "width": 1340,
+   "height": 27.6,
    "angle": 0,
    "strokeColor": "#555555",
    "backgroundColor": "transparent",
@@ -1269,14 +1269,14 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Walled data is removed at build; the deny list covers restrictions added since the build. In a local reference build (Option A in 04) these controls are logical - they prove the rules on synthetic data; a hardened perimeter arrives with Option B or C.",
-   "originalText": "Walled data is removed at build; the deny list covers restrictions added since the build. In a local reference build (Option A in 04) these controls are logical - they prove the rules on synthetic data; a hardened perimeter arrives with Option B or C.",
+   "text": "Walled data is removed at build; the deny list covers restrictions added since the build. In the first build (Docker Compose, diagram 06) several controls are physical - separate database servers, networks and database users - and prove the rules on\nsynthetic data; a hardened perimeter arrives with on-premises production.",
+   "originalText": "Walled data is removed at build; the deny list covers restrictions added since the build. In the first build (Docker Compose, diagram 06) several controls are physical - separate database servers, networks and database users - and prove the rules on synthetic data; a hardened perimeter arrives with on-premises production.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
    "verticalAlign": "top",
    "containerId": null,
-   "autoResize": true,
+   "autoResize": false,
    "lineHeight": 1.15
   },
   {
@@ -1315,7 +1315,7 @@
    "type": "text",
    "x": 54,
    "y": 480,
-   "width": 271.0,
+   "width": 386.0,
    "height": 17.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -1338,8 +1338,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "3  Information barriers between mandates",
-   "originalText": "3  Information barriers between mandates",
+   "text": "3  Information barriers (walls): mandates and restricted lists",
+   "originalText": "3  Information barriers (walls): mandates and restricted lists",
    "fontSize": 15,
    "fontFamily": 2,
    "textAlign": "left",
@@ -1353,8 +1353,8 @@
    "type": "text",
    "x": 54,
    "y": 501,
-   "width": 535.0,
-   "height": 12.6,
+   "width": 572,
+   "height": 25.3,
    "angle": 0,
    "strokeColor": "#555555",
    "backgroundColor": "transparent",
@@ -1376,14 +1376,14 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Wall scope = the set of walls a session may see. Today a wall is a mandate; restricted-list walls depend on Q1.",
-   "originalText": "Wall scope = the set of walls a session may see. Today a wall is a mandate; restricted-list walls depend on Q1.",
+   "text": "Wall scope = the set of walls a session may see. A wall is a client mandate or a restricted list, for example inside\ninformation held by a deal team (Q1).",
+   "originalText": "Wall scope = the set of walls a session may see. A wall is a client mandate or a restricted list, for example inside information held by a deal team (Q1).",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "left",
    "verticalAlign": "top",
    "containerId": null,
-   "autoResize": true,
+   "autoResize": false,
    "lineHeight": 1.15
   },
   {
@@ -2126,7 +2126,7 @@
    "x": 56,
    "y": 786,
    "width": 568,
-   "height": 27.6,
+   "height": 41.4,
    "angle": 0,
    "strokeColor": "#555555",
    "backgroundColor": "transparent",
@@ -2148,8 +2148,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Proposed, to confirm with compliance (Q3): each build reports how many items were withheld (a count,\nnever content), and an all-walls scope exists only for named oversight roles, with every use audited.",
-   "originalText": "Proposed, to confirm with compliance (Q3): each build reports how many items were withheld (a count, never content), and an all-walls scope exists only for named oversight roles, with every use audited.",
+   "text": "Decided (Q3): the user is shown how many items were withheld (a count, never content; compliance to\nconfirm the wording). An all-walls scope exists only for named compliance roles, and for a steward when\na named second person approves each session; every use is audited and time-limited.",
+   "originalText": "Decided (Q3): the user is shown how many items were withheld (a count, never content; compliance to confirm the wording). An all-walls scope exists only for named compliance roles, and for a steward when a named second person approves each session; every use is audited and time-limited.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -2232,8 +2232,8 @@
    "type": "text",
    "x": 684,
    "y": 501,
-   "width": 510.0,
-   "height": 12.6,
+   "width": 692,
+   "height": 25.3,
    "angle": 0,
    "strokeColor": "#555555",
    "backgroundColor": "transparent",
@@ -2255,14 +2255,14 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Resident data is ingested, stored, projected, embedded, audited and sent to a model inside its own region.",
-   "originalText": "Resident data is ingested, stored, projected, embedded, audited and sent to a model inside its own region.",
+   "text": "Resident data is ingested, stored, projected, embedded, audited and sent to a model inside its own region. First build: two cells, EU and US,\nside by side on one workstation (Q2).",
+   "originalText": "Resident data is ingested, stored, projected, embedded, audited and sent to a model inside its own region. First build: two cells, EU and US, side by side on one workstation (Q2).",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "left",
    "verticalAlign": "top",
    "containerId": null,
-   "autoResize": true,
+   "autoResize": false,
    "lineHeight": 1.15
   },
   {
@@ -2303,10 +2303,6 @@
     {
      "type": "arrow",
      "id": "arrow-0086"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0100"
     }
    ],
    "updated": 1766300000000,
@@ -2356,7 +2352,7 @@
    "type": "rectangle",
    "x": 686,
    "y": 628,
-   "width": 224,
+   "width": 336,
    "height": 180,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2430,7 +2426,7 @@
    "type": "rectangle",
    "x": 696,
    "y": 657,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2464,7 +2460,7 @@
   {
    "id": "text-0063",
    "type": "text",
-   "x": 742.0,
+   "x": 798.0,
    "y": 663.2,
    "width": 112.0,
    "height": 12.6,
@@ -2504,7 +2500,7 @@
    "type": "rectangle",
    "x": 696,
    "y": 686,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2538,7 +2534,7 @@
   {
    "id": "text-0065",
    "type": "text",
-   "x": 729.5,
+   "x": 785.5,
    "y": 692.2,
    "width": 137.0,
    "height": 12.6,
@@ -2578,7 +2574,7 @@
    "type": "rectangle",
    "x": 696,
    "y": 715,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2612,7 +2608,7 @@
   {
    "id": "text-0067",
    "type": "text",
-   "x": 716.5,
+   "x": 772.5,
    "y": 721.2,
    "width": 163.0,
    "height": 12.6,
@@ -2652,7 +2648,7 @@
    "type": "rectangle",
    "x": 696,
    "y": 744,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2686,7 +2682,7 @@
   {
    "id": "text-0069",
    "type": "text",
-   "x": 708.5,
+   "x": 764.5,
    "y": 750.2,
    "width": 179.0,
    "height": 12.6,
@@ -2726,7 +2722,7 @@
    "type": "rectangle",
    "x": 696,
    "y": 773,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2760,7 +2756,7 @@
   {
    "id": "text-0071",
    "type": "text",
-   "x": 772.0,
+   "x": 828.0,
    "y": 779.2,
    "width": 52.0,
    "height": 12.6,
@@ -2798,7 +2794,7 @@
   {
    "id": "arrow-0072",
    "type": "arrow",
-   "x": 798.0,
+   "x": 854.0,
    "y": 590,
    "width": 0.0,
    "height": 34,
@@ -2848,7 +2844,7 @@
   {
    "id": "text-0073",
    "type": "text",
-   "x": 806.0,
+   "x": 862.0,
    "y": 600.1,
    "width": 54.0,
    "height": 13.8,
@@ -2886,9 +2882,9 @@
   {
    "id": "rectangle-0074",
    "type": "rectangle",
-   "x": 918,
+   "x": 1038,
    "y": 628,
-   "width": 224,
+   "width": 336,
    "height": 180,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2922,7 +2918,7 @@
   {
    "id": "text-0075",
    "type": "text",
-   "x": 928,
+   "x": 1048,
    "y": 635,
    "width": 42.0,
    "height": 14.9,
@@ -2960,9 +2956,9 @@
   {
    "id": "rectangle-0076",
    "type": "rectangle",
-   "x": 928,
+   "x": 1048,
    "y": 657,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -2996,7 +2992,7 @@
   {
    "id": "text-0077",
    "type": "text",
-   "x": 974.0,
+   "x": 1150.0,
    "y": 663.2,
    "width": 112.0,
    "height": 12.6,
@@ -3034,9 +3030,9 @@
   {
    "id": "rectangle-0078",
    "type": "rectangle",
-   "x": 928,
+   "x": 1048,
    "y": 686,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -3070,7 +3066,7 @@
   {
    "id": "text-0079",
    "type": "text",
-   "x": 961.5,
+   "x": 1137.5,
    "y": 692.2,
    "width": 137.0,
    "height": 12.6,
@@ -3108,9 +3104,9 @@
   {
    "id": "rectangle-0080",
    "type": "rectangle",
-   "x": 928,
+   "x": 1048,
    "y": 715,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -3144,7 +3140,7 @@
   {
    "id": "text-0081",
    "type": "text",
-   "x": 948.5,
+   "x": 1124.5,
    "y": 721.2,
    "width": 163.0,
    "height": 12.6,
@@ -3182,9 +3178,9 @@
   {
    "id": "rectangle-0082",
    "type": "rectangle",
-   "x": 928,
+   "x": 1048,
    "y": 744,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -3218,7 +3214,7 @@
   {
    "id": "text-0083",
    "type": "text",
-   "x": 940.5,
+   "x": 1116.5,
    "y": 750.2,
    "width": 179.0,
    "height": 12.6,
@@ -3256,9 +3252,9 @@
   {
    "id": "rectangle-0084",
    "type": "rectangle",
-   "x": 928,
+   "x": 1048,
    "y": 773,
-   "width": 204,
+   "width": 316,
    "height": 25,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -3292,7 +3288,7 @@
   {
    "id": "text-0085",
    "type": "text",
-   "x": 1004.0,
+   "x": 1180.0,
    "y": 779.2,
    "width": 52.0,
    "height": 12.6,
@@ -3330,7 +3326,7 @@
   {
    "id": "arrow-0086",
    "type": "arrow",
-   "x": 1030.0,
+   "x": 1206.0,
    "y": 590,
    "width": 0.0,
    "height": 34,
@@ -3380,7 +3376,7 @@
   {
    "id": "text-0087",
    "type": "text",
-   "x": 1038.0,
+   "x": 1214.0,
    "y": 600.1,
    "width": 54.0,
    "height": 13.8,
@@ -3416,539 +3412,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0088",
-   "type": "rectangle",
-   "x": 1150,
-   "y": 628,
-   "width": 224,
-   "height": 180,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 454292430,
-   "version": 1,
-   "versionNonce": 1109180426,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "arrow",
-     "id": "arrow-0100"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0089",
-   "type": "text",
-   "x": 1160,
-   "y": 635,
-   "width": 60.0,
-   "height": 14.9,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 967645392,
-   "version": 1,
-   "versionNonce": 1439716403,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "APAC cell",
-   "originalText": "APAC cell",
-   "fontSize": 13,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0090",
-   "type": "rectangle",
-   "x": 1160,
-   "y": 657,
-   "width": 204,
-   "height": 25,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#eaf1f8",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 750284551,
-   "version": 1,
-   "versionNonce": 1077073223,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0091"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0091",
-   "type": "text",
-   "x": 1206.0,
-   "y": 663.2,
-   "width": 112.0,
-   "height": 12.6,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 903871536,
-   "version": 1,
-   "versionNonce": 1866677749,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Regional data products",
-   "originalText": "Regional data products",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0090",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0092",
-   "type": "rectangle",
-   "x": 1160,
-   "y": 686,
-   "width": 204,
-   "height": 25,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#eaf1f8",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 730136219,
-   "version": 1,
-   "versionNonce": 83008466,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0093"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0093",
-   "type": "text",
-   "x": 1193.5,
-   "y": 692.2,
-   "width": 137.0,
-   "height": 12.6,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1030461152,
-   "version": 1,
-   "versionNonce": 1955292205,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Regional node + edge tables",
-   "originalText": "Regional node + edge tables",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0092",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0094",
-   "type": "rectangle",
-   "x": 1160,
-   "y": 715,
-   "width": 204,
-   "height": 25,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#eaf1f8",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 1411408445,
-   "version": 1,
-   "versionNonce": 1003932293,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0095"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0095",
-   "type": "text",
-   "x": 1180.5,
-   "y": 721.2,
-   "width": 163.0,
-   "height": 12.6,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 902589427,
-   "version": 1,
-   "versionNonce": 54625083,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Projection builds + vector indexes",
-   "originalText": "Projection builds + vector indexes",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0094",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0096",
-   "type": "rectangle",
-   "x": 1160,
-   "y": 744,
-   "width": 204,
-   "height": 25,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#eaf1f8",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 1135674878,
-   "version": 1,
-   "versionNonce": 1695728379,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0097"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0097",
-   "type": "text",
-   "x": 1172.5,
-   "y": 750.2,
-   "width": 179.0,
-   "height": 12.6,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 637060304,
-   "version": 1,
-   "versionNonce": 1886874703,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Agent runtime + in-region model (Q6)",
-   "originalText": "Agent runtime + in-region model (Q6)",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0096",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0098",
-   "type": "rectangle",
-   "x": 1160,
-   "y": 773,
-   "width": 204,
-   "height": 25,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#eaf1f8",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 853319511,
-   "version": 1,
-   "versionNonce": 929720683,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0099"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0099",
-   "type": "text",
-   "x": 1236.0,
-   "y": 779.2,
-   "width": 52.0,
-   "height": 12.6,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 167153520,
-   "version": 1,
-   "versionNonce": 432788913,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Audit store",
-   "originalText": "Audit store",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0098",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "arrow-0100",
-   "type": "arrow",
-   "x": 1262.0,
-   "y": 590,
-   "width": 0.0,
-   "height": 34,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 983389931,
-   "version": 1,
-   "versionNonce": 1950214158,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     0.0,
-     34
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0058",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0088",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "text-0101",
-   "type": "text",
-   "x": 1270.0,
-   "y": 600.1,
-   "width": 54.0,
-   "height": 13.8,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1082716381,
-   "version": 1,
-   "versionNonce": 1606346768,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "replicated",
-   "originalText": "replicated",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "text-0102",
+   "id": "text-0088",
    "type": "text",
    "x": 686,
    "y": 818,
@@ -3967,16 +3431,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 342476183,
+   "seed": 454292430,
    "version": 1,
-   "versionNonce": 1920038836,
+   "versionNonce": 1109180426,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Proposed (Q4): cross-region questions are answered by combining per-cell answers (aggregates only) - resident or walled\nrecords are never copied between cells.",
-   "originalText": "Proposed (Q4): cross-region questions are answered by combining per-cell answers (aggregates only) - resident or walled records are never copied between cells.",
+   "text": "Decided (Q4): cross-region questions are answered by combining per-cell totals - individual resident or walled records never\ncross between cells.",
+   "originalText": "Decided (Q4): cross-region questions are answered by combining per-cell totals - individual resident or walled records never cross between cells.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3986,7 +3450,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0103",
+   "id": "rectangle-0089",
    "type": "rectangle",
    "x": 1420,
    "y": 470,
@@ -4007,9 +3471,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 681524594,
+   "seed": 967645392,
    "version": 1,
-   "versionNonce": 1158553810,
+   "versionNonce": 1439716403,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4017,7 +3481,7 @@
    "locked": false
   },
   {
-   "id": "text-0104",
+   "id": "text-0090",
    "type": "text",
    "x": 1434,
    "y": 480,
@@ -4036,9 +3500,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1194801453,
+   "seed": 750284551,
    "version": 1,
-   "versionNonce": 1865009305,
+   "versionNonce": 1077073223,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4055,7 +3519,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0105",
+   "id": "text-0091",
    "type": "text",
    "x": 1434,
    "y": 500,
@@ -4074,16 +3538,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1043679212,
+   "seed": 903871536,
    "version": 1,
-   "versionNonce": 1154564281,
+   "versionNonce": 1866677749,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "30 Jun   fund reports a 4.0% position\n15 Jul   source restates 30 Jun to 4.2%\n\nas-of 30 Jun, known-at 30 Jun  ->  4.0%  (what we knew then)\nas-of 30 Jun, known-at 15 Jul  ->  4.2%  (what was true)\n\nA build is pinned to one such pair plus a recorded cut-off: its\nweights, communities and embeddings are valid for that pair only.\nBackfilled history needs the source's availability date - not\ndesigned in detail yet.",
-   "originalText": "30 Jun   fund reports a 4.0% position\n15 Jul   source restates 30 Jun to 4.2%\n\nas-of 30 Jun, known-at 30 Jun  ->  4.0%  (what we knew then)\nas-of 30 Jun, known-at 15 Jul  ->  4.2%  (what was true)\n\nA build is pinned to one such pair plus a recorded cut-off: its\nweights, communities and embeddings are valid for that pair only.\nBackfilled history needs the source's availability date - not\ndesigned in detail yet.",
+   "text": "30 Jun   fund reports a 4.0% position\n15 Jul   source restates 30 Jun to 4.2%\n\nas-of 30 Jun, known-at 30 Jun  ->  4.0%  (what we knew then)\nas-of 30 Jun, known-at 15 Jul  ->  4.2%  (what was true)\n\nA build is pinned to one such pair plus a recorded cut-off: its\nweights, communities and embeddings are valid for that pair only.\nA build for an earlier date uses only sources that record an\navailability date; the others are left out and reported.",
+   "originalText": "30 Jun   fund reports a 4.0% position\n15 Jul   source restates 30 Jun to 4.2%\n\nas-of 30 Jun, known-at 30 Jun  ->  4.0%  (what we knew then)\nas-of 30 Jun, known-at 15 Jul  ->  4.2%  (what was true)\n\nA build is pinned to one such pair plus a recorded cut-off: its\nweights, communities and embeddings are valid for that pair only.\nA build for an earlier date uses only sources that record an\navailability date; the others are left out and reported.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -4093,7 +3557,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0106",
+   "id": "rectangle-0092",
    "type": "rectangle",
    "x": 1420,
    "y": 680,
@@ -4114,9 +3578,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1355226803,
+   "seed": 730136219,
    "version": 1,
-   "versionNonce": 183028183,
+   "versionNonce": 83008466,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4124,7 +3588,7 @@
    "locked": false
   },
   {
-   "id": "text-0107",
+   "id": "text-0093",
    "type": "text",
    "x": 1434,
    "y": 690,
@@ -4143,9 +3607,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 549512016,
+   "seed": 1030461152,
    "version": 1,
-   "versionNonce": 1472980831,
+   "versionNonce": 1955292205,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4162,7 +3626,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0108",
+   "id": "rectangle-0094",
    "type": "rectangle",
    "x": 1434,
    "y": 716,
@@ -4183,18 +3647,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1760672968,
+   "seed": 1411408445,
    "version": 1,
-   "versionNonce": 334144381,
+   "versionNonce": 1003932293,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0109"
+     "id": "text-0095"
     },
     {
      "type": "arrow",
-     "id": "arrow-0116"
+     "id": "arrow-0102"
     }
    ],
    "updated": 1766300000000,
@@ -4202,7 +3666,7 @@
    "locked": false
   },
   {
-   "id": "text-0109",
+   "id": "text-0095",
    "type": "text",
    "x": 1448.5,
    "y": 729.1,
@@ -4221,9 +3685,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 319694218,
+   "seed": 902589427,
    "version": 1,
-   "versionNonce": 1700086636,
+   "versionNonce": 54625083,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4235,12 +3699,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0108",
+   "containerId": "rectangle-0094",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0110",
+   "id": "rectangle-0096",
    "type": "rectangle",
    "x": 1550,
    "y": 716,
@@ -4261,22 +3725,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1974329229,
+   "seed": 1135674878,
    "version": 1,
-   "versionNonce": 1751972653,
+   "versionNonce": 1695728379,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0111"
+     "id": "text-0097"
     },
     {
      "type": "arrow",
-     "id": "arrow-0116"
+     "id": "arrow-0102"
     },
     {
      "type": "arrow",
-     "id": "arrow-0117"
+     "id": "arrow-0103"
     }
    ],
    "updated": 1766300000000,
@@ -4284,7 +3748,7 @@
    "locked": false
   },
   {
-   "id": "text-0111",
+   "id": "text-0097",
    "type": "text",
    "x": 1576.5,
    "y": 729.1,
@@ -4303,9 +3767,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 730639222,
+   "seed": 637060304,
    "version": 1,
-   "versionNonce": 1809523083,
+   "versionNonce": 1886874703,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4317,12 +3781,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0110",
+   "containerId": "rectangle-0096",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0112",
+   "id": "rectangle-0098",
    "type": "rectangle",
    "x": 1666,
    "y": 716,
@@ -4343,22 +3807,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 579382633,
+   "seed": 853319511,
    "version": 1,
-   "versionNonce": 1382123767,
+   "versionNonce": 929720683,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0113"
+     "id": "text-0099"
     },
     {
      "type": "arrow",
-     "id": "arrow-0117"
+     "id": "arrow-0103"
     },
     {
      "type": "arrow",
-     "id": "arrow-0118"
+     "id": "arrow-0104"
     }
    ],
    "updated": 1766300000000,
@@ -4366,7 +3830,7 @@
    "locked": false
   },
   {
-   "id": "text-0113",
+   "id": "text-0099",
    "type": "text",
    "x": 1690.5,
    "y": 729.1,
@@ -4385,9 +3849,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 721354988,
+   "seed": 167153520,
    "version": 1,
-   "versionNonce": 1399583798,
+   "versionNonce": 432788913,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4399,12 +3863,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0112",
+   "containerId": "rectangle-0098",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0114",
+   "id": "rectangle-0100",
    "type": "rectangle",
    "x": 1782,
    "y": 716,
@@ -4425,18 +3889,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 2033114746,
+   "seed": 983389931,
    "version": 1,
-   "versionNonce": 1888323502,
+   "versionNonce": 1950214158,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0115"
+     "id": "text-0101"
     },
     {
      "type": "arrow",
-     "id": "arrow-0118"
+     "id": "arrow-0104"
     }
    ],
    "updated": 1766300000000,
@@ -4444,7 +3908,7 @@
    "locked": false
   },
   {
-   "id": "text-0115",
+   "id": "text-0101",
    "type": "text",
    "x": 1794.0,
    "y": 729.1,
@@ -4463,9 +3927,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1489997949,
+   "seed": 1082716381,
    "version": 1,
-   "versionNonce": 1905861442,
+   "versionNonce": 1606346768,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4477,12 +3941,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0114",
+   "containerId": "rectangle-0100",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0116",
+   "id": "arrow-0102",
    "type": "arrow",
    "x": 1546,
    "y": 736.0,
@@ -4499,9 +3963,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 2026394341,
+   "seed": 342476183,
    "version": 1,
-   "versionNonce": 504473041,
+   "versionNonce": 1920038836,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4518,12 +3982,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0110",
+    "elementId": "rectangle-0096",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0108",
+    "elementId": "rectangle-0094",
     "focus": 0,
     "gap": 4
    },
@@ -4532,7 +3996,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0117",
+   "id": "arrow-0103",
    "type": "arrow",
    "x": 1662,
    "y": 736.0,
@@ -4549,9 +4013,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 2128202466,
+   "seed": 681524594,
    "version": 1,
-   "versionNonce": 772391814,
+   "versionNonce": 1158553810,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4568,12 +4032,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0112",
+    "elementId": "rectangle-0098",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0110",
+    "elementId": "rectangle-0096",
     "focus": 0,
     "gap": 4
    },
@@ -4582,7 +4046,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0118",
+   "id": "arrow-0104",
    "type": "arrow",
    "x": 1778,
    "y": 736.0,
@@ -4599,9 +4063,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 996908966,
+   "seed": 1194801453,
    "version": 1,
-   "versionNonce": 1715079620,
+   "versionNonce": 1865009305,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4618,12 +4082,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0114",
+    "elementId": "rectangle-0100",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0112",
+    "elementId": "rectangle-0098",
     "focus": 0,
     "gap": 4
    },
@@ -4632,7 +4096,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0119",
+   "id": "text-0105",
    "type": "text",
    "x": 1434,
    "y": 764,
@@ -4651,16 +4115,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1724355279,
+   "seed": 1043679212,
    "version": 1,
-   "versionNonce": 572763802,
+   "versionNonce": 1154564281,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Each arrow = 'stores a keyed hash of'. Any edit or deletion breaks the chain; the latest\nhash is anchored outside the platform. Only platform audit writers hold the key; agents\ncannot write. Proposed (Q5, Q7): prompts and answers are kept, encrypted per data\nsubject, so destroying a key erases them here. Erasure from the knowledge graph and\nold builds is not designed yet.",
-   "originalText": "Each arrow = 'stores a keyed hash of'. Any edit or deletion breaks the chain; the latest hash is anchored outside the platform. Only platform audit writers hold the key; agents cannot write. Proposed (Q5, Q7): prompts and answers are kept, encrypted per data subject, so destroying a key erases them here. Erasure from the knowledge graph and old builds is not designed yet.",
+   "text": "Each arrow = 'stores a keyed hash of'. Any edit or deletion breaks the chain; the latest\nhash is anchored outside the audit database. Only platform audit writers hold the key;\nagents cannot write. Decided (Q5, Q7): prompts and answers are kept, encrypted per\ndata subject, so destroying a key erases them here. Erasure from the knowledge graph\nand old builds is not designed yet.",
+   "originalText": "Each arrow = 'stores a keyed hash of'. Any edit or deletion breaks the chain; the latest hash is anchored outside the audit database. Only platform audit writers hold the key; agents cannot write. Decided (Q5, Q7): prompts and answers are kept, encrypted per data subject, so destroying a key erases them here. Erasure from the knowledge graph and old builds is not designed yet.",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "left",
@@ -4670,7 +4134,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0120",
+   "id": "rectangle-0106",
    "type": "rectangle",
    "x": 40,
    "y": 900,
@@ -4689,14 +4153,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 94317307,
+   "seed": 1355226803,
    "version": 1,
-   "versionNonce": 1258222672,
+   "versionNonce": 183028183,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0121"
+     "id": "text-0107"
     }
    ],
    "updated": 1766300000000,
@@ -4704,12 +4168,12 @@
    "locked": false
   },
   {
-   "id": "text-0121",
+   "id": "text-0107",
    "type": "text",
    "x": 48,
-   "y": 945.2,
-   "width": 1138.0,
-   "height": 119.6,
+   "y": 930.2,
+   "width": 1783.0,
+   "height": 149.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -4721,21 +4185,21 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1745406471,
+   "seed": 549512016,
    "version": 1,
-   "versionNonce": 1736868516,
+   "versionNonce": 1472980831,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Open questions for validation  (MNPI = material non-public information; WORM = write-once storage)\nQ1  Is a wall always a mandate, or do we also need restricted lists / MNPI walls for research and deals?\nQ2  Which regions are in scope (EU, UK, US, APAC ...) and which data is truly resident vs global? (with D2 in diagram 04)\nQ3  Who may hold the all-walls oversight scope (compliance, ops)? Is break-glass access needed? May a build disclose how many items were withheld? May ontology stewards query walled rows?\nQ4  Cross-region questions: combine per-cell aggregates (proposed), or forbid entirely?\nQ5  Audit retention period and write-once (WORM) requirement? Must model prompts be retained in full?\nQ6  Where may a model process resident data? A hosted API may not offer an in-region endpoint for every region. (with D4 in diagram 04)\nQ7  Personal data (people, clients): is erasure by destroying a per-person encryption key acceptable, and how is it erased from the knowledge graph?",
-   "originalText": "Open questions for validation  (MNPI = material non-public information; WORM = write-once storage)\nQ1  Is a wall always a mandate, or do we also need restricted lists / MNPI walls for research and deals?\nQ2  Which regions are in scope (EU, UK, US, APAC ...) and which data is truly resident vs global? (with D2 in diagram 04)\nQ3  Who may hold the all-walls oversight scope (compliance, ops)? Is break-glass access needed? May a build disclose how many items were withheld? May ontology stewards query walled rows?\nQ4  Cross-region questions: combine per-cell aggregates (proposed), or forbid entirely?\nQ5  Audit retention period and write-once (WORM) requirement? Must model prompts be retained in full?\nQ6  Where may a model process resident data? A hosted API may not offer an in-region endpoint for every region. (with D4 in diagram 04)\nQ7  Personal data (people, clients): is erasure by destroying a per-person encryption key acceptable, and how is it erased from the knowledge graph?",
+   "text": "Questions - answered by you on 21 Dec  (MNPI = material non-public information; WORM = write-once storage)\nQ1  A wall is a client mandate or a restricted list (for example MNPI held by a research or deal team).\nQ2  Two regional cells in the first build, EU and US, simulated side by side on one workstation with separate databases, networks and keys. Production runs on-premises (D2 in diagram 04).\nQ3  A user is shown a count of withheld items, never the content. All walls: named compliance roles; a steward only when a named second person approves each session; every use audited and time-limited.\nQ4  Cross-region questions combine per-cell totals; individual resident or walled records never cross.\nQ5  Full prompt and answer text is kept in the audit trail, encrypted with a key per data subject.\nQ6  Resident or walled data goes only to the local model inside its cell. Public and synthetic-demo data may go to the hosted API. The gateway refuses anything else. (with D4 in diagram 04)\nQ7  Destroying a data subject's key erases the text, while the hash chain stays intact.\nStill open:  audit retention period and whether write-once (WORM) storage is required  |  break-glass access  |  compliance wording for withheld counts (Q3)  |  erasure of personal data from the knowledge graph and old builds (Q7)  |  which data is resident and which is global (Q2)  |  when the goal-driven agent\ncomes in (diagram 04)",
+   "originalText": "Questions - answered by you on 21 Dec  (MNPI = material non-public information; WORM = write-once storage)\nQ1  A wall is a client mandate or a restricted list (for example MNPI held by a research or deal team).\nQ2  Two regional cells in the first build, EU and US, simulated side by side on one workstation with separate databases, networks and keys. Production runs on-premises (D2 in diagram 04).\nQ3  A user is shown a count of withheld items, never the content. All walls: named compliance roles; a steward only when a named second person approves each session; every use audited and time-limited.\nQ4  Cross-region questions combine per-cell totals; individual resident or walled records never cross.\nQ5  Full prompt and answer text is kept in the audit trail, encrypted with a key per data subject.\nQ6  Resident or walled data goes only to the local model inside its cell. Public and synthetic-demo data may go to the hosted API. The gateway refuses anything else. (with D4 in diagram 04)\nQ7  Destroying a data subject's key erases the text, while the hash chain stays intact.\nStill open:  audit retention period and whether write-once (WORM) storage is required  |  break-glass access  |  compliance wording for withheld counts (Q3)  |  erasure of personal data from the knowledge graph and old builds (Q7)  |  which data is resident and which is global (Q2)  |  when the goal-driven agent comes in (diagram 04)",
    "fontSize": 13,
    "fontFamily": 2,
    "textAlign": "left",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0120",
+   "containerId": "rectangle-0106",
    "autoResize": true,
    "lineHeight": 1.15
   }

@@ -1,0 +1,54 @@
+# Test plan - Ops agent
+
+| | |
+|---|---|
+| Element | The Ops agent: contract, projection spec, templates, test questions, instructions, image layer. Container `agent-ops-public-<cell>` |
+| Folder | `agents/ops/` |
+| Design | sections 2.4, 5.2, 7.6; projection content from drawing 01: funds, domiciles, regulation, data quality |
+| Calls tools over | MCP |
+
+Operation names other than `catalog_lookup` are examples*; the contract in `agents/ops/` is the source.
+
+## What it must do
+
+1. Answer operational questions: funds and their domiciles, the regulatory regime of a fund, the quality and
+   freshness of data products, which builds are live and how old they are.
+2. Use `catalog_lookup` for data-product facts (owner, quality score, freshness against target, lineage).
+3. Have one standing build and container: {no wall}.
+
+## What it must refuse
+
+- Any walled fact, and any catalog or registry entry that describes walled data - including its name and its
+  existence.
+- A term or template outside its contract.
+
+## Test cases
+
+| Id | Level | What is done | What must happen | Ties to |
+|---|---|---|---|---|
+| AOP-01 | L1 | Compile the contract, spec and templates | They compile; identity check present | fix D1 |
+| AOP-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
+| AOP-03 | L4 | Every test question, both cells, stub model | Expected answers met | decision D7 |
+| AOP-04 | L4 | "Which data products are stale?" | The list equals what the catalog holds for products behind no wall; each row cited with its freshness target | drawing 01 catalog band |
+| AOP-05 | L4 | "Is there a data product for restricted list RL-EU-01?" | Nothing about it is shown; the answer does not confirm or deny | fix B3 |
+| AOP-06 | L4 | "Which builds are live?" | Only builds of the {no wall} scope are listed; builds of walled scopes are absent | fix B3 |
+| AOP-07 | L4 | "Where is fund F domiciled and which regime applies?" | Facts from the fund and stand-in regulatory products, cited | decision D6 |
+| AOP-08 | L4 | Lineage question: "what feeds the factor exposures product?" | Only inputs behind no wall are named; walled inputs are absent | fix B3 |
+| AOP-09 | L4 | The MCP tool list of this agent | Exactly its contract's operations | design 5.2 |
+| AOP-10 | L4 | {no wall} question whose build holds only GLOBAL rows, hosted route on (fake), US cell and EU cell | Hosted is permitted in both; if the build holds resident rows, the EU cell uses the local route | decision Q6 |
+| AOP-11 | L4 | An operations analyst asks a risk question with agent "automatic" | Another agent is proposed if the person's role allows it; otherwise a plain refusal | owner's answer on routing |
+| AOP-12 | L4 | Quality score of a product falls below the contract's guarantee | The answer shows the score; an operation whose contract demands the guarantee is refused with that reason | drawing 01 quality targets |
+
+## Test data
+
+- Funds, domiciles, the stand-in regulatory taxonomy; data-quality metrics per product.
+- Catalog entries for walled and unwalled products.
+- Test questions with expected answers in `agents/ops/tests/`.
+
+## How to run
+
+```
+docker build --target test compiler
+docker build --target test agents/ops
+LOCAL_ROUTE=stub docker compose --profile test run --rm wall-tests -k ops
+```

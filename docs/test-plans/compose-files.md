@@ -1,0 +1,91 @@
+# Test plan - the Compose files
+
+| | |
+|---|---|
+| Element | The files that start everything: `compose.yaml` at the repository root, `deploy/compose/global.yaml`, the cell template and the two rendered cell files, and the renderer `tools/render_compose.py` |
+| Folder | repository root, `deploy/compose/`, `tools/` |
+| Design | sections 7.1 to 7.9 and 14; build brief shapes 1 to 10; fixes A1, C3, C4, C5, H2 to H5 |
+| Enforcement | the networks are trust boundaries: who can even try to call whom is decided here |
+
+Most of these tests read the files; they need no running container. They are the cheapest barrier tests of
+the build, so they run on every change.
+
+## What it must do
+
+1. Start everything with one command, `docker compose up --build`, from the repository root: one project
+   named `ifp`, with no other tool on the host, no file to create, no `.env` file and no profile to name.
+2. Declare every container up front: 10 Ontop slots and 8 agent containers per cell, the steward endpoints,
+   the three query API instances. Nothing mounts the Docker control socket.
+3. Render the two cell files from one template; every cell service carries the cell suffix, every cell network
+   and volume the cell prefix. The rendered files are committed and current.
+4. Publish only five host ports, all on `127.0.0.1`: 8080, 8081, 8082 (`edge`), 8090, 8091 (`api-door`).
+5. Draw the networks of design 7.2: every network internal except the listed ones; every service on exactly
+   its listed networks; an explicit address range per network.
+6. Give every service: a memory limit, log rotation, a health check (standing services), a restart rule, a
+   non-root user where the image allows it; in-house services a read-only file system.
+7. Order the start with `depends_on` conditions; each service waits only for what it needs to boot; only
+   `welcome` waits for the first builds.
+8. Keep data in named volumes; never mount a folder of the host in the default path.
+9. Give demo secrets built-in defaults marked DEMO; pass `ANTHROPIC_API_KEY` to the two gateways only.
+10. Keep optional things behind profiles: `test`, `dev`, `jobs`, and `xregion` until its branch is merged.
+
+## What it must refuse
+
+- Two services, networks or volumes with the same name; a cell resource without its cell name.
+- Any network, volume or key shared by the two cells, except the listed shared ones (the front door's
+  networks, Keycloak's per-cell networks, the read-only models volume and the reference pack).
+- A published port other than the five; a port bound to all addresses.
+- A bind mount of a host folder, or the Docker socket, in the default path.
+- A committed `.env` file or a secret that is not a marked demo default.
+- A rendered file that differs from what the renderer produces.
+
+## Test cases
+
+| Id | Level | What is done | What must happen | Ties to |
+|---|---|---|---|---|
+| CPS-01 | L1 | `docker compose config` on the root file, in a clean checkout with an empty environment | Valid; project name `ifp`; no warning about an unset variable | shape 1, 4 |
+| CPS-02 | L1 | Render the cell files in a container and compare with the committed ones | Identical | shape 2 |
+| CPS-03 | L1 | From the resolved configuration: list every name | No duplicates; every cell service ends in `-eu` or `-us`; every cell network and volume starts with `eu-` or `us-` | shape 2 |
+| CPS-04 | L1 | Count per cell: Ontop slots, agent containers, query API instances, database servers | 10; 8; 3; 6 | shape 7, fix A1, C4, C3 |
+| CPS-05 | L1 | List published ports | Exactly 8080, 8081, 8082, 8090, 8091, each on `127.0.0.1` | shape 3 |
+| CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile | None | owner's rule, conventions |
+| CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, the two `systems-public` networks and `egress`; every network has an explicit range; ranges do not overlap | design 7.2 |
+| CPS-08 | L1 | Compare each service's networks with the network table of design 7.2 (kept as a data file beside the test) | Equal for every service | design 7.2 |
+| CPS-09 | L1 | Derive "who shares a network with whom" and compare with the call matrix of design 14 (the same data file) | Every allowed call has a shared network; every pair listed as blocked has none | design 14 |
+| CPS-10 | L1 | Each agent container's network | Exactly four members: the agent container, `ask-service`, `query-api`, `llm-gateway`; no two agent containers share a network | fix A1 |
+| CPS-11 | L1 | Members of the record, audit, steward, live and identity networks | As in design 7.2: no `query-api` or slot on record; only `audit-service` and `audit-db` on audit; `steward-query` but not `query-api` on steward; no `tick-ingest` on serving networks; portal and session service on different identity networks | fix C3, C4, C5 |
+| CPS-12 | L1 | Networks, volumes and keys used by both cells | Only the listed shared ones | decision Q2 |
+| CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to at most about 48 GB (the sum is printed) | fix H5 |
+| CPS-14 | L1 | Every standing service has a health check of the kind listed for its image | Yes | fix H3 |
+| CPS-15 | L1 | The dependency graph | No cycle; every service that mounts a shared volume depends on `volumes-init`; only `welcome` depends on `first-builds`; every one-shot job has a dependant | fix H2, H4 |
+| CPS-16 | L1 | Services that would start with `docker compose up portal-eu ask-service-eu` | A short list - not the whole cell, no builder, no first builds | fix H2 |
+| CPS-17 | L1 | In-house services | Run as user 10001 with a read-only file system; agents also drop all extra rights | design 5.4 |
+| CPS-18 | L1 | Search the repository for `.env` files and for secrets outside the marked DEMO defaults | None | owner's rule |
+| CPS-19 | L1 | Which services receive `ANTHROPIC_API_KEY` | The two gateways only; default empty | shape 5 |
+| CPS-20 | L1 | Profiles | The default start has no profile; `test`, `dev`, `jobs` (and `xregion` until merged) hold only what design 7.1 lists | shape 6 |
+| CPS-21 | L1 | Image references | Third-party images are pinned to the checked tags (the llama.cpp server by fingerprint); in-house images are built from the repository | conventions |
+| CPS-22 | L1 | Line endings of the Compose files and scripts | LF | conventions |
+| CPS-23 | L4 | `docker compose up --build -d` on a machine with only Docker; then `docker compose wait welcome` | Exit code 0; the logins are printed | owner's hand-over rule |
+| CPS-24 | L4 | From inside each container, resolve the names of services it must not reach (the list derived in CPS-09) | None resolves | design 14 |
+| CPS-25 | L4 | From every standing container except the doors, `llm-egress` and a running `model-fetch`: connect to an internet host | No route | design 7.2 |
+| CPS-26 | L4 | From an EU container: resolve any `-us` service; and the reverse | None resolves, except through the shared global services | decision Q2 |
+| CPS-27 | L4 | `docker compose down` then up; `docker compose down -v` then up | First: data, keys and builds are kept. Second: everything is generated again and works | design 7.4 |
+| CPS-28 | L4 | Start with port 8080 taken | A plain error naming the port; the runbook says what to do | hand-over |
+| CPS-29 | L4 | Count the running containers after a clean start and compare with design section 2 | Equal; the design's counts are corrected if the files are right and the page is wrong | shape 8 |
+| CPS-30 | L4 | Measure: total memory in use, disk used by images and volumes, cold and warm start time | Recorded in `docs/runbook.md` | shape 8 |
+
+## Test data
+
+- One data file beside the test holding the network table and the call matrix of the design, so that the
+  page, the test and the Compose files cannot drift apart silently.
+
+## How to run
+
+```
+docker compose config --quiet
+docker compose --profile test run --rm compose-checks
+```
+
+`compose-checks`* is a small runner that reads the resolved configuration (produced inside a container that
+has the repository copied in at build time) and runs CPS-01 to CPS-22. CPS-23 to CPS-30 run in `wall-tests`
+and in the final clean-state run.

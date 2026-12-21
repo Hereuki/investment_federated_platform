@@ -1,0 +1,102 @@
+# The owner's decisions
+
+These are the decisions of the project owner, given on 21 December 2026, one question at a time.
+They are **authoritative**: where a design, a drawing or a research note says something else, these win.
+
+Order of authority for anyone building or reviewing:
+
+1. this page (the owner's decisions and hand-over rules);
+2. the build brief, folded into [design.md](design.md) (what we build, conventions, review fixes);
+3. the rest of [design.md](design.md).
+
+**Two kinds of reference are used in this project. Do not mix them up.**
+
+- "Decision D3", "decision Q6" - an owner's decision, listed on this page.
+- "Fix A1", "fix D2" - a correction adopted after the two design reviews, listed in [reviews.md](reviews.md).
+  A fix is always written with the word "fix".
+
+Terms used below, each defined once:
+
+- **Wall**: an information barrier. Data behind a wall may be seen only by people entitled to that wall.
+- **Cell**: everything one jurisdiction (legal region) needs, kept apart from the other regions.
+- **Ontop**: an open-source translator. It turns a graph question (written in the query language SPARQL) into
+  ordinary SQL for a relational database.
+- **Projection build** ("build"): a frozen copy of the rows one agent may see, for one wall scope, one region
+  and one point in time.
+- **LLM gateway**: the one service through which a language model (LLM) can be called.
+
+## 1. Standing decisions (made before 21 December 2026)
+
+| Ref | Decision |
+|---|---|
+| D1 | Delivery shape: microservices run with Docker Compose. End users ask questions in a web application built with Django (back end) and React (front end). |
+| D3 | No property graph and no graph database. The graph is **virtual**: ordinary tables read in ontology terms through a translator (Ontop, SPARQL to SQL). Nothing is loaded into a graph database or a triple store. |
+| - | The query API publishes OpenAPI endpoints, one per approved query template, with the same operations offered as MCP tools (MCP is the standard way to offer tools to an AI agent). |
+
+## 2. Answers given on 21 December 2026
+
+| Ref | Question | The owner's answer |
+|---|---|---|
+| D2 | Where must it eventually run in production? | On-premises / self-hosted, open-source components. A public-cloud target (the former "Option C") is no longer a target. |
+| D4 | Which language model in the first build? | Both, switchable by configuration: the hosted Claude API and a local open-source model, behind the LLM gateway. |
+| new (replaces D12 as a gate) | Which database holds the tables Ontop translates to? | PostgreSQL first: graph tables, vectors and tick data. Iceberg + Trino is an optional later add-on to compare speed. D12 is a comparison, not a gate. |
+| D7 | Which agents in the first working slice? | All five: Research, Risk, Client, Trading and Ops. The goal-driven agent was not selected for the first slice. |
+| D13 | Who may call the query endpoints besides the web application and the agents? | Also other internal systems (dashboards, notebooks, other applications), each registered, under the same wall and audit rules. No external parties. |
+| D5 | How to start the ontology? | A lean bespoke model with an explicit link from each class to its FIBO equivalent from day one. (FIBO is the public Financial Industry Business Ontology.) |
+| D6 | Which taxonomy licences are held? | None / not sure. The repository holds only invented stand-in taxonomies with the same structure. |
+| Q1 | What is a wall? | A client mandate or a restricted list (for example inside information held by a research or deal team). |
+| Q2 | Which regional cells in the first build? | Two cells, EU and US, simulated side by side on one workstation (separate databases and networks). |
+| D10 | How is a projection build stored? | Copied tables: allowed rows are copied into the build's own tables, then locked. |
+| D11 | When does Ontop translate? | Live: one running Ontop container per live build, translating each question as it arrives. |
+| D8 | How many builds are kept running? | Latest only, per agent x wall scope x region. A question about an earlier date triggers a temporary build on request. |
+| D16 | How deep are precomputed relation chains? | Per chain, set by each agent team in its projection spec, within a platform cap on rows per build. |
+| D9 | LLM extraction of relationships at build time? | Not in the first build. Designed, place reserved, switched off. |
+| D14 | Ontop dependency risk? | Accept. Pin the exact version, keep Ontop on an internal network with no outside access, document known alerts as accepted, keep "translate at build time" as a fallback. |
+| Q3 (part 1) | Tell the user something was withheld by a wall? | Show a count only, never the content (compliance to confirm). |
+| Q3 (part 2) | Who may see across all walls? | Named compliance roles; a steward only when a named second person approves each session; every use audited and time-limited. |
+| Q4 | Cross-region questions? | Combine per-cell totals; individual resident or walled records never cross. |
+| Q5 + Q7 | Audit text and erasure? | Full prompt and answer text kept, encrypted with a key per data subject; destroying the key erases the text while the chain stays intact. |
+| Q6 | Which data may go to which model? | Resident or walled data goes only to the local model inside its cell. Public and synthetic-demo data may go to the hosted API. The gateway refuses anything else. |
+| new | How does an end user's question reach an agent? | Automatic routing from the question and the user's role, shown to the user, who can override it. |
+| new | End-user sign-in and entitlements? | Keycloak (an open-source sign-in server) as a container in the stack, with demo users and entitlements (role, mandates, restricted lists, region) loaded at start-up; connectable to a company directory later. |
+
+## 3. Delivery and hand-over rules (also from the owner, 21 December 2026)
+
+1. **One command.** Someone else may run everything. `docker compose up --build` from the repository root must
+   fetch, build and start every component needed for a working system.
+   - No other tool on the host (no Node.js, Python or Java).
+   - No manual step (no certificate to import, no file to create, no key to supply).
+   - No second command.
+2. **No key needed.** The default start needs no API key. The stub model and the local model work out of the
+   box. The hosted Claude path switches on only when a key is supplied.
+3. **Set-up as containers.** All set-up runs as one-shot containers (database migrations, sign-in realm import,
+   seed data, first projection builds, model download). Demo secrets have safe built-in defaults.
+4. **Printed logins.** The demo usernames and passwords, and the address to open, are printed in the console
+   when the stack is ready.
+5. **Everything declared.** Every container the system needs is declared in the Compose files. Nothing may need
+   the Docker control socket to start further containers. The per-build Ontop containers for the demo data set
+   are declared up front.
+6. **Git.** One branch per feature, a commit per feature, each branch merged into `main`, branches and `main`
+   pushed to the remote. The author identity is the one configured in the repository's local git settings.
+   Never commit assistant tooling files, API keys or `.env` files.
+7. **Tests.** Every element of the stack gets its own test plan and test code. A branch is merged only when its
+   tests pass.
+8. **Models.** Build without an API key (the hosted path is tested against a fake server). A small openly
+   licensed local model may be downloaded (2-5 GB) so that the local path runs for real.
+
+## 4. Consequences to respect
+
+- D15 (Ontop over an embedded store in the former "Option A") is moot: there is no embedded-store option any more.
+- D12 (a two-week timing test on Trino) no longer blocks anything.
+- Live Ontop per build (D11) x five agents x wall scopes x two cells means many Ontop containers. The design
+  must state the number for the demo data set and cap it. It does: 8 running per cell, 16 in all, in a pool of
+  10 slots per cell (see [design.md](design.md), section 7.6).
+
+## 5. Not yet asked
+
+These points were never put to the owner. The design assumes an answer for each and says so
+([left-out.md](left-out.md), "Points still open for the owner").
+
+- The audit retention period.
+- Break-glass access (an emergency way past the walls).
+- Whether the goal-driven agent is part of a later slice.

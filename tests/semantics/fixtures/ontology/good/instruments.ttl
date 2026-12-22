@@ -1,0 +1,52 @@
+# Good records of the domain "instruments". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+
+id:issuer\/ISS-GL-0001 a ifp:Issuer ;
+    ifp:name "Northwind Energy SE" ;
+    ifp:countryCode "DE" ;
+    ifp:classifiedAs id:sector_node\/SEC-101010 ;
+    ifp:peerOf id:issuer\/ISS-GL-0002 , id:issuer\/ISS-GL-0005 ;
+    ifp:sensitiveTo id:macro_indicator\/MAC-0005 .
+
+id:issuer\/ISS-GL-0002 a ifp:Issuer ;
+    ifp:name "Brightwater Utilities plc" ;
+    ifp:countryCode "GB" ;
+    ifp:classifiedAs id:sector_node\/SEC-101010 .
+
+id:issuer\/ISS-GL-0003 a ifp:Issuer ;
+    ifp:name "Cobalt Semiconductors Inc" ;
+    ifp:countryCode "US" ;
+    ifp:suppliesTo id:issuer\/ISS-GL-0042 .
+
+id:issuer\/ISS-GL-0005 a ifp:Issuer ;
+    ifp:name "Meridian Power SA" .
+
+id:issuer\/ISS-GL-0042 a ifp:Issuer ;
+    ifp:name "Halcyon Robotics AG" ;
+    ifp:countryCode "CH" .
+
+id:instrument\/INS-GL-0001 a ifp:Instrument ;
+    ifp:name "Northwind Energy SE ordinary shares" ;
+    ifp:instrumentType "equity" ;
+    ifp:currency "EUR" ;
+    ifp:issuedBy id:issuer\/ISS-GL-0001 ;
+    ifp:listedOn id:venue\/VEN-XSTA .
+
+id:instrument\/INS-GL-0101 a ifp:Instrument ;
+    ifp:name "Northwind Energy SE bond" ;
+    ifp:instrumentType "bond" ;
+    ifp:issuedBy id:issuer\/ISS-GL-0001 .
+
+id:venue\/VEN-XSTA a ifp:Venue ;
+    ifp:name "Stand-in Exchange A" ;
+    ifp:countryCode "DE" .
+
+id:fund\/FND-GL-0001 a ifp:Fund ;
+    ifp:name "Aurora Global Equity Fund" ;
+    ifp:registrationNumber "SAMPLE-REG-0001" ;
+    ifp:currency "USD" ;
+    ifp:hasPortfolio id:portfolio\/PRT-FND-GL-0001 ;
+    ifp:domiciledIn id:jurisdiction\/JUR-IE ;
+    ifp:governedBy id:regulation\/REG-GL-01 .

@@ -1,0 +1,62 @@
+# What the shapes must report for the bad records, per domain.
+#
+# node       the entity address after https://ifp.example/id/
+# shape      the node shape that is broken (ifp:<shape>)
+# path       the property or relation that is wrong (ifp:<path>)
+# component  the SHACL rule that reports it (sh:<component>)
+#
+# The test fails when a listed violation is not reported, and also when the
+# shapes report anything that is not listed here.
+
+instruments:
+  - { node: issuer/BAD-ISS-NO-NAME,       shape: IssuerShape,     path: name,           component: MinCountConstraintComponent }
+  - { node: instrument/BAD-INS-TYPE,      shape: InstrumentShape, path: instrumentType, component: InConstraintComponent }
+  - { node: instrument/BAD-INS-CURRENCY,  shape: InstrumentShape, path: currency,       component: PatternConstraintComponent }
+  - { node: instrument/BAD-INS-LISTING,   shape: InstrumentShape, path: listedOn,       component: ClassConstraintComponent }
+  - { node: fund/BAD-FND-TWO-NAMES,       shape: FundShape,       path: name,           component: MaxCountConstraintComponent }
+
+sectors:
+  - { node: sector_node/BAD-SEC-CODE,      shape: SectorNodeShape, path: code,           component: PatternConstraintComponent }
+  - { node: sector_node/BAD-SEC-LEVEL,     shape: SectorNodeShape, path: hierarchyLevel, component: MaxInclusiveConstraintComponent }
+  - { node: sector_node/BAD-SEC-NAME-TYPE, shape: SectorNodeShape, path: name,           component: DatatypeConstraintComponent }
+  - { node: sector_node/BAD-SEC-PARENT,    shape: SectorNodeShape, path: partOfSector,   component: ClassConstraintComponent }
+
+esg:
+  - { node: esg_assessment/BAD-ESG-SCORE,     shape: EsgAssessmentShape, path: totalScore,       component: MaxInclusiveConstraintComponent }
+  - { node: esg_assessment/BAD-ESG-NO-DATE,   shape: EsgAssessmentShape, path: assessmentDate,   component: MinCountConstraintComponent }
+  - { node: esg_assessment/BAD-ESG-DATE-TYPE, shape: EsgAssessmentShape, path: assessmentDate,   component: DatatypeConstraintComponent }
+  - { node: engagement/BAD-ENG-STATUS,        shape: EngagementShape,    path: engagementStatus, component: InConstraintComponent }
+  - { node: esg_topic/BAD-TOPIC-CODE,         shape: EsgTopicShape,      path: code,             component: PatternConstraintComponent }
+
+risk:
+  - { node: factor_exposure/BAD-FEX-NO-VALUE, shape: FactorExposureShape, path: exposureValue, component: MinCountConstraintComponent }
+  - { node: factor_exposure/BAD-FEX-RANGE,    shape: FactorExposureShape, path: exposureValue, component: MaxInclusiveConstraintComponent }
+  - { node: factor_exposure/BAD-FEX-FACTOR,   shape: FactorExposureShape, path: toFactor,      component: ClassConstraintComponent }
+  - { node: risk_factor/BAD-FAC-CODE,         shape: RiskFactorShape,     path: code,          component: PatternConstraintComponent }
+
+clients:
+  - { node: holding/HLD-PRT-EU-M001-INS-GL-0053, shape: HoldingShape,            path: weightPct,  component: MinInclusiveConstraintComponent }
+  - { node: holding/BAD-HLD-WEIGHT-HIGH,         shape: HoldingShape,            path: weightPct,  component: MaxInclusiveConstraintComponent }
+  - { node: holding/BAD-HLD-NO-QUANTITY,         shape: HoldingShape,            path: quantity,   component: MinCountConstraintComponent }
+  - { node: client/BAD-CLI-TYPE,                 shape: ClientShape,             path: clientType, component: InConstraintComponent }
+  - { node: mandate_restriction/BAD-RST-LIMIT,   shape: MandateRestrictionShape, path: limitPct,   component: MaxInclusiveConstraintComponent }
+  - { node: mandate/BAD-MND-CLIENT,              shape: MandateShape,            path: givenBy,    component: ClassConstraintComponent }
+  - { node: portfolio/BAD-PRT-NAV,               shape: PortfolioShape,          path: navAmount,  component: MinInclusiveConstraintComponent }
+  - { node: client_contact/BAD-CCT-TWO-TITLES,   shape: ClientContactShape,      path: jobTitle,   component: MaxCountConstraintComponent }
+
+regulatory:
+  - { node: jurisdiction/BAD-JUR-CODE,    shape: JurisdictionShape, path: countryCode, component: PatternConstraintComponent }
+  - { node: jurisdiction/BAD-JUR-NO-CODE, shape: JurisdictionShape, path: countryCode, component: MinCountConstraintComponent }
+  - { node: regulation/BAD-REG-CODE,      shape: RegulationShape,   path: code,        component: PatternConstraintComponent }
+
+governance:
+  - { node: person/BAD-PER-NO-NAME,       shape: PersonShape,    path: name,            component: MinCountConstraintComponent }
+  - { node: deal_event/BAD-DEAL-STATUS,   shape: DealEventShape, path: dealStatus,      component: InConstraintComponent }
+  - { node: deal_event/BAD-DEAL-VALUE,    shape: DealEventShape, path: indicativeValue, component: MinInclusiveConstraintComponent }
+  - { node: deal_event/BAD-DEAL-TARGET,   shape: DealEventShape, path: targets,         component: ClassConstraintComponent }
+  - { node: employee/BAD-EMP-NAME-TYPE,   shape: EmployeeShape,  path: name,            component: DatatypeConstraintComponent }
+
+macro:
+  - { node: macro_indicator/BAD-MAC-CODE,      shape: MacroIndicatorShape, path: code, component: PatternConstraintComponent }
+  - { node: macro_indicator/BAD-MAC-TWO-UNITS, shape: MacroIndicatorShape, path: unit, component: MaxCountConstraintComponent }
+  - { node: macro_indicator/BAD-MAC-NO-NAME,   shape: MacroIndicatorShape, path: name, component: MinCountConstraintComponent }

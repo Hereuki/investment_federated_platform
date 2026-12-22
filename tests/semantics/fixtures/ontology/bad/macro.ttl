@@ -1,0 +1,21 @@
+# Bad records of the domain "macro". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# A code that is not four digits.
+id:macro_indicator\/BAD-MAC-CODE a ifp:MacroIndicator ;
+    ifp:name "Bad indicator: wrong code" ;
+    ifp:code "MAC1" .
+
+# Two units.
+id:macro_indicator\/BAD-MAC-TWO-UNITS a ifp:MacroIndicator ;
+    ifp:name "Bad indicator: two units" ;
+    ifp:code "0009" ;
+    ifp:unit "pct" , "index" .
+
+# No name.
+id:macro_indicator\/BAD-MAC-NO-NAME a ifp:MacroIndicator ;
+    ifp:code "0010" .

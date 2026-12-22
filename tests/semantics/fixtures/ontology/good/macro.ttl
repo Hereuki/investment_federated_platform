@@ -1,0 +1,14 @@
+# Good records of the domain "macro". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+
+id:macro_indicator\/MAC-0001 a ifp:MacroIndicator ;
+    ifp:name "Stand-in Policy Rate" ;
+    ifp:code "0001" ;
+    ifp:unit "pct" .
+
+id:macro_indicator\/MAC-0005 a ifp:MacroIndicator ;
+    ifp:name "Stand-in Energy Price Index" ;
+    ifp:code "0005" ;
+    ifp:unit "index" .

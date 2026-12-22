@@ -1,0 +1,31 @@
+# Bad records of the domain "instruments". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# No name.
+id:issuer\/BAD-ISS-NO-NAME a ifp:Issuer ;
+    ifp:countryCode "DE" .
+
+# A type that is not in the list.
+id:instrument\/BAD-INS-TYPE a ifp:Instrument ;
+    ifp:name "Bad instrument: unknown type" ;
+    ifp:instrumentType "warrant" .
+
+# A currency that is not three capital letters.
+id:instrument\/BAD-INS-CURRENCY a ifp:Instrument ;
+    ifp:name "Bad instrument: currency in small letters" ;
+    ifp:instrumentType "equity" ;
+    ifp:currency "eur" .
+
+# Listed on something that is not a venue.
+id:instrument\/BAD-INS-LISTING a ifp:Instrument ;
+    ifp:name "Bad instrument: listed on an issuer" ;
+    ifp:instrumentType "equity" ;
+    ifp:listedOn id:issuer\/ISS-GL-0001 .
+
+# Two names.
+id:fund\/BAD-FND-TWO-NAMES a ifp:Fund ;
+    ifp:name "Bad fund: first name" , "Bad fund: second name" .

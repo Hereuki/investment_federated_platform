@@ -1,0 +1,124 @@
+# What docs/contracts/demo-world.md and docs/contracts/generated-layout.md
+# need from the ontology. The test fails when one of these is missing.
+
+# demo-world.md, section 6: "Classes used, with ontology domain".
+classes:
+  instruments: [Issuer, Instrument, Venue, Fund]
+  sectors: [SectorNode]
+  esg: [EsgAssessment, Engagement]
+  risk: [RiskFactor, FactorExposure, Benchmark]
+  clients: [Client, ClientContact, Mandate, Portfolio, Holding, MandateRestriction]
+  regulatory: [Jurisdiction, Regulation]
+  governance: [Person, DealEvent]
+  macro: [MacroIndicator]
+
+# demo-world.md, section 6, and api/catalog-api.md, test 20.
+describes_person: [ClientContact, Person]
+
+# demo-world.md, section 3: the classes of each projection.
+projections:
+  research: [Issuer, Instrument, SectorNode, Person, EsgAssessment, MacroIndicator, DealEvent]
+  risk: [Portfolio, Holding, Instrument, Issuer, Fund, Mandate, RiskFactor, FactorExposure, Benchmark, MacroIndicator]
+  client: [Client, ClientContact, Mandate, MandateRestriction, Portfolio, Regulation, SectorNode, Benchmark, Engagement, Issuer]
+  trading: [Instrument, Issuer, Venue, Portfolio, Holding, Mandate]
+  ops: [Fund, Portfolio, Holding, Instrument, Jurisdiction, Regulation, Benchmark]
+
+# Relations named in generated-layout.md, with their ends where the contract
+# fixes them (subject, object).
+relations:
+  listedOn: [Instrument, Venue]
+  issuedBy: [Instrument, Issuer]
+  hasPortfolio: [Fund, Portfolio]
+  heldIn: [Holding, Portfolio]
+  holdsInstrument: [Holding, Instrument]
+  exposureOf: [FactorExposure, Portfolio]
+  toFactor: [FactorExposure, RiskFactor]
+  benchmarkedAgainst: [Portfolio, Benchmark]
+  classifiedAs: [Issuer, SectorNode]
+
+# What the test questions of demo-world.md, section 8, must be able to ask:
+# a way from the first class to the second, one relation, either direction.
+question_links:
+  - { question: research-q1, between: [Issuer, Issuer], relation: peerOf }
+  - { question: research-q2, between: [Issuer, Issuer], relation: suppliesTo }
+  - { question: research-q3 officers, between: [Person, Issuer], relation: holdsRoleAt }
+  - { question: research-q3 ESG, between: [EsgAssessment, Issuer], relation: assesses }
+  - { question: research-q4, between: [DealEvent, Issuer], relation: targets }
+  - { question: risk-q1, between: [FactorExposure, Portfolio], relation: exposureOf }
+  - { question: risk-q3, between: [Portfolio, Benchmark], relation: benchmarkedAgainst }
+  - { question: client-q1, between: [MandateRestriction, Mandate], relation: restricts }
+  - { question: client-q1 sector, between: [MandateRestriction, SectorNode], relation: excludesSector }
+  - { question: client-q2 client, between: [Mandate, Client], relation: givenBy }
+  - { question: client-q2 contact, between: [ClientContact, Client], relation: contactFor }
+  - { question: client-q3, between: [Mandate, Regulation], relation: subjectTo }
+  - { question: trading-q2, between: [Instrument, Venue], relation: listedOn }
+  - { question: ops-q1, between: [Fund, Jurisdiction], relation: domiciledIn }
+  - { question: ops-q2, between: [Fund, Regulation], relation: governedBy }
+  - { question: mandate portfolio, between: [Mandate, Portfolio], relation: hasMandatePortfolio }
+  - { question: macro linkages, between: [Issuer, MacroIndicator], relation: sensitiveTo }
+
+# Properties the planted cases and the contract examples carry, per class.
+properties:
+  Issuer: [name]
+  Instrument: [name, instrumentType, currency]
+  Venue: [name]
+  Fund: [name, registrationNumber]
+  SectorNode: [name]
+  EsgAssessment: [totalScore]
+  Mandate: [name, objective]
+  Portfolio: [navAmount, currency]
+  Holding: [quantity, weightPct]
+  MandateRestriction: [restrictionText]
+  Client: [name]
+  ClientContact: [name]
+  Regulation: [name]
+  Jurisdiction: [name]
+  Person: [name]
+  DealEvent: [headline, dealStatus, indicativeValue]
+  Benchmark: [name]
+  RiskFactor: [name]
+  FactorExposure: [exposureValue]
+  MacroIndicator: [name]
+
+# Relation attributes the planted cases carry.
+attributes:
+  suppliesTo: [revenueSharePct]
+  holdsRoleAt: [roleTitle]
+
+# Values the planted cases use; the shapes must allow them.
+allowed_values:
+  - { class: Instrument, property: instrumentType, values: [equity, bond] }
+  - { class: DealEvent, property: dealStatus, values: [pending] }
+
+# Taxonomy concepts the planted cases name: notation -> label.
+concepts:
+  sector-standin:
+    "101010": null
+    "201010": Stand-in Industry B1a
+    "201020": null
+    "302020": Stand-in Industry C2b
+  riskfactor-standin:
+    VALUE: null
+    MOMENTUM: null
+    SIZE: null
+    QUALITY: null
+    LOWVOL: null
+    GROWTH: null
+    YIELD: null
+    LIQUIDITY: null
+  regulation-standin:
+    GL-01: Stand-in cross-border fund rule
+    EU-01: Stand-in EU suitability rule
+    EU-02: Stand-in EU retail fund rule
+    US-01: Stand-in US adviser rule
+    US-02: Stand-in US registered fund rule
+    GL-02: Stand-in disclosure rule
+
+# How many concepts a scheme must have, where the demo world fixes the number
+# (data products of section 6: SectorNode 40, RiskFactor 8, MacroIndicator 8,
+# Regulation 6).
+concept_counts:
+  sector-standin: 40
+  riskfactor-standin: 8
+  macro-standin: 8
+  regulation-standin: 6

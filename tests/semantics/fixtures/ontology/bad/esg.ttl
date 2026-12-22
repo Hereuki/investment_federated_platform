@@ -1,0 +1,34 @@
+# Bad records of the domain "esg". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# A score above 100.
+id:esg_assessment\/BAD-ESG-SCORE a ifp:EsgAssessment ;
+    ifp:totalScore 120.0 ;
+    ifp:assessmentDate "2026-11-30"^^xsd:date ;
+    ifp:assesses id:issuer\/ISS-GL-0001 .
+
+# No assessment date.
+id:esg_assessment\/BAD-ESG-NO-DATE a ifp:EsgAssessment ;
+    ifp:totalScore 50.0 ;
+    ifp:assesses id:issuer\/ISS-GL-0001 .
+
+# A date written as plain text.
+id:esg_assessment\/BAD-ESG-DATE-TYPE a ifp:EsgAssessment ;
+    ifp:totalScore 50.0 ;
+    ifp:assessmentDate "2026-11-30" ;
+    ifp:assesses id:issuer\/ISS-GL-0001 .
+
+# A status that is not in the list.
+id:engagement\/BAD-ENG-STATUS a ifp:Engagement ;
+    ifp:summary "Bad engagement: unknown status" ;
+    ifp:engagementStatus "paused" .
+
+# A code outside the framework.
+id:esg_topic\/BAD-TOPIC-CODE a ifp:EsgTopic ;
+    ifp:name "Bad topic: unknown code" ;
+    ifp:code "X9" ;
+    ifp:hierarchyLevel 2 .

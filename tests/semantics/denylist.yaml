@@ -1,0 +1,113 @@
+# What must never appear in the semantic source files (test case OLG-11).
+#
+# No taxonomy licence is held. The repository holds only invented stand-in
+# schemes. This list names real schemes, their owners, some of their category
+# names and the form of their codes, so that a test can prove none of them
+# crept in. The list is kept short on purpose: it holds names that are public
+# knowledge, never the content of a licensed scheme.
+#
+# One exception is built into the test: the value of ifp:standInFor, which by
+# contract names the kind of scheme a stand-in replaces.
+
+# Short names. Matched as whole words, capital letters as written.
+acronyms:
+  - GICS
+  - ICB
+  - SASB
+  - MSCI
+  - FTSE
+  - TRBC
+  - BICS
+  - NAICS
+  - NACE
+  - ISSB
+  - USE4
+  - GEM3
+  - GEMLT
+  - CUSIP
+  - SEDOL
+
+# Names of schemes and of their owners. Matched as whole words, in any case.
+names:
+  - Barra
+  - Global Industry Classification Standard
+  - Industry Classification Benchmark
+  - Sustainability Accounting Standards Board
+  - Standard & Poor
+  - Standard and Poor
+  - S&P
+  - Russell
+  - Refinitiv
+  - Bloomberg
+  - Morningstar
+  - Sustainalytics
+  - Axioma
+  - Northfield
+  - Moody
+  - Fitch
+
+# Category names of real schemes with two or more words. Matched as whole
+# words, in any case, anywhere in the files.
+phrases:
+  - Consumer Discretionary
+  - Consumer Staples
+  - Health Care
+  - Information Technology
+  - Communication Services
+  - Real Estate
+  - Basic Materials
+  - Consumer Goods
+  - Extractives & Minerals Processing
+  - Food & Beverage
+  - Renewable Resources & Alternative Energy
+  - Resource Transformation
+  - Technology & Communications
+  - Social Capital
+  - Human Capital
+  - Business Model & Innovation
+  - Leadership & Governance
+  - Residual Volatility
+  - Non-linear Size
+  - Book-to-Price
+  - Earnings Yield
+  - Dividend Yield
+  - Earnings Quality
+  - Earnings Variability
+  - Investment Quality
+  - Long-Term Reversal
+  - Mid Capitalization
+
+# Category names of real schemes with one word. A taxonomy label must not be
+# one of them (the words "Stand-in" at the start are not counted). They are
+# ordinary English words, so they may appear inside longer text.
+single_word_labels:
+  - Energy
+  - Materials
+  - Industrials
+  - Financials
+  - Utilities
+  - Technology
+  - Telecommunications
+  - Infrastructure
+  - Services
+  - Transportation
+  - Environment
+  - Beta
+  - Leverage
+  - Profitability
+
+# Forms of real codes. Looked for in the taxonomy files (codes and text).
+code_patterns:
+  - name: eight-digit code, the form of the lowest level of licensed sector schemes
+    regex: '(?<![0-9])[0-9]{8}(?![0-9])'
+  - name: ten-digit code, the form of another licensed sector scheme
+    regex: '(?<![0-9])[0-9]{10}(?![0-9])'
+  - name: two letters, a dash, two letters - the form of a licensed ESG framework's industry codes
+    regex: '(?<![A-Za-z0-9-])[A-Z]{2}-[A-Z]{2}(?![A-Za-z])'
+  - name: a letter, two digits, a dot, digits - the form of a statistical activity code
+    regex: '(?<![A-Za-z0-9])[A-Z][0-9]{2}\.[0-9]{1,2}(?![0-9])'
+
+# The shape of a licensed sector scheme that the stand-in must not copy:
+# this number of levels together with this number of top-level categories.
+forbidden_structures:
+  - { scheme: sector-standin, levels: 4, top_level_count: 11 }

@@ -1,0 +1,82 @@
+# The FIBO links of the ontology, and the classes that have none.
+#
+# Every FIBO address in ontology/ must be listed under "verified". Add an
+# address here only after you have found it, as a class that is not
+# deprecated, in the published FIBO release named under "source".
+# Every class with the "no equivalent" mark must be listed under "no_equivalent"
+# with the reason.
+#
+# The test checks the form of each address and that this list and the
+# ontology agree. It does not fetch anything from the internet.
+
+source:
+  name: FIBO production release, quick-start file
+  url: https://spec.edmcouncil.org/fibo/ontology/master/latest/prod.fibo-quickstart.ttl
+  fetched_on: "2026-12-22"
+  release_modified: "2026-10-06"
+  sha256: 8e51c4908e4ef67c107dc9bbde6921db0cb522530e5721098eb8c91eae7b888f
+
+verified:
+  - class: Issuer
+    iri: https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer
+    fibo_label: issuer
+  - class: Instrument
+    iri: https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/FinancialInstrument
+    fibo_label: financial instrument
+  - class: Venue
+    iri: https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/Markets/Exchange
+    fibo_label: exchange
+  - class: Fund
+    iri: https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/Pools/CollectiveInvestmentVehicle
+    fibo_label: collective investment vehicle
+  - class: SectorNode
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/ClassificationSchemes/IndustrySectorClassifier
+    fibo_label: industry sector classifier
+  - class: EsgAssessment
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Ratings/Rating
+    fibo_label: rating
+  - class: Benchmark
+    iri: https://spec.edmcouncil.org/fibo/ontology/IND/MarketIndices/BasketIndices/ReferenceIndex
+    fibo_label: reference index
+  - class: Client
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Client
+    fibo_label: client
+  - class: ClientContact
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Contact
+    fibo_label: contact
+  - class: Portfolio
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Portfolio
+    fibo_label: portfolio
+  - class: Holding
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Holding
+    fibo_label: holding
+  - class: Regulation
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/Law/LegalCapacity/Regulation
+    fibo_label: regulation
+  - class: Person
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Person
+    fibo_label: person
+  - class: Employee
+    iri: https://spec.edmcouncil.org/fibo/ontology/FND/Organizations/FormalOrganizations/Employee
+    fibo_label: employee
+  - class: MacroIndicator
+    iri: https://spec.edmcouncil.org/fibo/ontology/IND/EconomicIndicators/EconomicIndicators/EconomicIndicator
+    fibo_label: economic indicator
+
+no_equivalent:
+  - class: EsgTopic
+    reason: FIBO has no class for a topic of an ESG framework.
+  - class: Engagement
+    reason: FIBO has no class for a stewardship engagement.
+  - class: RiskFactor
+    reason: FIBO has no class for a risk factor of a factor model.
+  - class: FactorExposure
+    reason: FIBO has "financial exposure" (what one can lose), which is not a sensitivity to a factor.
+  - class: Mandate
+    reason: FIBO has no class for an investment mandate.
+  - class: MandateRestriction
+    reason: FIBO has no class for an investment restriction of a mandate.
+  - class: Jurisdiction
+    reason: FIBO has no jurisdiction class of its own. It uses Jurisdiction of the OMG Commons library, which is outside the FIBO namespace.
+  - class: DealEvent
+    reason: FIBO has "merger / acquisition" as a corporate action that takes place. A possible deal that is still inside information is not that.

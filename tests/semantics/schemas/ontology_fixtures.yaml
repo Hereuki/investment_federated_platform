@@ -1,0 +1,180 @@
+# The form of the fixture files of the ontology checks (JSON Schema, written
+# in YAML). test_ontology_fixtures.py checks each file against its schema, so
+# that a typing mistake in a fixture cannot make a test pass by accident.
+
+"fixtures/ontology/bad/expected.yaml":
+  type: object
+  additionalProperties: false
+  required: [instruments, sectors, esg, risk, clients, regulatory, governance, macro]
+  patternProperties:
+    "^[a-z]+$":
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [node, shape, path, component]
+        properties:
+          node: { type: string, pattern: "^[a-z_]+/[A-Za-z0-9._-]{1,64}$" }
+          shape: { type: string, pattern: "^[A-Z][A-Za-z0-9]+Shape$" }
+          path: { type: string, pattern: "^[a-z][A-Za-z0-9]*$" }
+          component: { type: string, pattern: "^[A-Z][A-Za-z]+ConstraintComponent$" }
+
+"fixtures/ontology/membership.yaml":
+  type: object
+  additionalProperties: false
+  required: [scheme, relation, good, moved, bad]
+  properties:
+    scheme: { type: string }
+    relation: { type: string }
+    good: { type: array, minItems: 1, items: { $ref: "#/$defs/row" } }
+    moved: { type: array, minItems: 1, items: { type: string } }
+    bad:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [case, expect, rows]
+        properties:
+          case: { type: string }
+          expect: { enum: [missing_from_date, bad_date, unknown_concept, end_not_after_start, overlap] }
+          rows: { type: array, minItems: 1, items: { $ref: "#/$defs/row" } }
+  $defs:
+    row:
+      type: object
+      additionalProperties: false
+      required: [member, concept, valid_from, valid_to]
+      properties:
+        member: { type: string }
+        concept: { type: string }
+        valid_from: { type: [string, "null"] }
+        valid_to: { type: [string, "null"] }
+
+"fixtures/ontology/fibo_verified.yaml":
+  type: object
+  additionalProperties: false
+  required: [source, verified, no_equivalent]
+  properties:
+    source:
+      type: object
+      additionalProperties: false
+      required: [name, url, fetched_on, release_modified, sha256]
+      properties:
+        name: { type: string }
+        url: { type: string, pattern: "^https://" }
+        fetched_on: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        release_modified: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    verified:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [class, iri, fibo_label]
+        properties:
+          class: { type: string, pattern: "^[A-Z][A-Za-z0-9]+$" }
+          iri: { type: string, pattern: "^https://spec\\.edmcouncil\\.org/fibo/ontology/" }
+          fibo_label: { type: string, minLength: 1 }
+    no_equivalent:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [class, reason]
+        properties:
+          class: { type: string, pattern: "^[A-Z][A-Za-z0-9]+$" }
+          reason: { type: string, minLength: 10 }
+
+"fixtures/ontology/glossary_terms.yaml":
+  type: object
+  additionalProperties: false
+  required: [terms]
+  properties:
+    terms:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [words, term]
+        properties:
+          words: { type: string, minLength: 1 }
+          term: { type: string, pattern: "^(ifp|tax):" }
+
+"fixtures/ontology/demo_world_terms.yaml":
+  type: object
+  additionalProperties: false
+  required: [classes, describes_person, projections, relations, question_links, properties,
+             attributes, allowed_values, concepts, concept_counts]
+  properties:
+    classes: { $ref: "#/$defs/name_lists" }
+    describes_person: { type: array, items: { type: string } }
+    projections: { $ref: "#/$defs/name_lists" }
+    relations:
+      type: object
+      additionalProperties: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
+    question_links:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [question, between, relation]
+        properties:
+          question: { type: string }
+          between: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
+          relation: { type: string }
+    properties: { $ref: "#/$defs/name_lists" }
+    attributes: { $ref: "#/$defs/name_lists" }
+    allowed_values:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [class, property, values]
+        properties:
+          class: { type: string }
+          property: { type: string }
+          values: { type: array, minItems: 1, items: { type: string } }
+    concepts:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties: { type: [string, "null"] }
+    concept_counts:
+      type: object
+      additionalProperties: { type: integer, minimum: 1 }
+  $defs:
+    name_lists:
+      type: object
+      additionalProperties: { type: array, minItems: 1, items: { type: string } }
+
+"denylist.yaml":
+  type: object
+  additionalProperties: false
+  required: [acronyms, names, phrases, single_word_labels, code_patterns, forbidden_structures]
+  properties:
+    acronyms: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z0-9]{2,}$" } }
+    names: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 3 } }
+    phrases: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "[ -]" } }
+    single_word_labels: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Za-z]+$" } }
+    code_patterns:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [name, regex]
+        properties:
+          name: { type: string }
+          regex: { type: string }
+    forbidden_structures:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [scheme, levels, top_level_count]
+        properties:
+          scheme: { type: string }
+          levels: { type: integer }
+          top_level_count: { type: integer }

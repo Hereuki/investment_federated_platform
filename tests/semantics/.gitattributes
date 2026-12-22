@@ -1,0 +1,2 @@
+# The checker reads files as they are; they have LF line endings on every machine.
+* text=auto eol=lf

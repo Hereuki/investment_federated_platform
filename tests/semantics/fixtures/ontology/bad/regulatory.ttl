@@ -1,0 +1,20 @@
+# Bad records of the domain "regulatory". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# A country code of three letters.
+id:jurisdiction\/BAD-JUR-CODE a ifp:Jurisdiction ;
+    ifp:name "Bad jurisdiction: three-letter code" ;
+    ifp:countryCode "LUX" .
+
+# No country code.
+id:jurisdiction\/BAD-JUR-NO-CODE a ifp:Jurisdiction ;
+    ifp:name "Bad jurisdiction: no code" .
+
+# A code with one digit.
+id:regulation\/BAD-REG-CODE a ifp:Regulation ;
+    ifp:name "Bad regulation: short code" ;
+    ifp:code "EU-1" .

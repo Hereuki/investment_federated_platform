@@ -1,7 +1,8 @@
 """Synthetic generator of market.macro_series: twelve monthly values of the eight stand-in macro indicators.
 
 The months are December 2025 to November 2026. A value is dated on the last
-day of its month and is made available fifteen days later.
+day of its month and is made available fifteen days later, or on the Monday
+after when that day is a Saturday or a Sunday.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
                     "period_end": dates.iso(period_end),
                     "value": landing.text(Decimal(level).scaleb(-2), 2),
                     "unit": unit,
-                    "published_at": dates.stamp(dates.add_days(period_end, PUBLISHED_AFTER_DAYS), 9),
+                    "published_at": dates.stamp(dates.next_weekday(dates.add_days(period_end, PUBLISHED_AFTER_DAYS)), 9),
                 }
             )
             level = max(10, level + rng.between(-_STEP[unit], _STEP[unit]))

@@ -4,6 +4,10 @@ One JSON object per line, UTF-8, LF. The keys of a line are the property
 names of the contract, in the contract's order. A decimal value is written as
 text, so that no digit is lost; a whole number may be a JSON number.
 
+No moment in a landing file is later than dates.LAST_KNOWN_AT
+(docs/contracts/demo-world.md, section 1): write() refuses a later one. A
+moment is a text of the form 2026-12-18T18:00:00Z; a date alone is not one.
+
 A generator writes the data files only. The manifest is written last by the
 runner (seedlib.runner), as docs/contracts/api/ingest.md, B4, asks.
 """
@@ -12,9 +16,16 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 from decimal import Decimal
 
-from . import budget
+from . import budget, dates
+
+_MOMENT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+
+
+class TooLate(ValueError):
+    """A landing row holds a moment after the last one the demo world allows."""
 
 
 def text(value: Decimal, places: int) -> str:
@@ -25,6 +36,10 @@ def text(value: Decimal, places: int) -> str:
 
 
 def _check_value(product: str, file_name: str, key: str, value) -> None:
+    if isinstance(value, str) and _MOMENT.fullmatch(value) and value > dates.LAST_KNOWN_AT:
+        raise TooLate(
+            f"{product}/{file_name}: {key} is {value}; no moment may be later than {dates.LAST_KNOWN_AT}"
+        )
     if value is None or isinstance(value, (str, bool)):
         return
     if isinstance(value, int):
@@ -42,6 +57,7 @@ def write(out_dir: pathlib.Path, product: str, file_name: str, columns: tuple[st
 
     `columns` are the contract's property names, in order. Every row must
     have exactly these keys. The row budget of the file is checked first.
+    Nothing is written when a row is refused.
     """
     rows = list(rows)
     limit = budget.line_budget(product, file_name)

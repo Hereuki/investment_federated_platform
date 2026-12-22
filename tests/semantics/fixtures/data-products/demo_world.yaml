@@ -8,6 +8,8 @@
 
 seed: 20261221
 demo_date: "2026-12-18"
+# Section 1: "no known_at is later than 2026-12-18T18:00:00Z".
+last_known_at: "2026-12-18T18:00:00Z"
 cells: { eu: EU, us: US }
 
 # Section 2: the walls of each cell, with their kind.

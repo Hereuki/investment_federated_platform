@@ -21,6 +21,7 @@ semlib.require_folder("data-products")
 WORLD = dplib.world()
 ANCHORS = WORLD["anchors"]
 DEMO_DATE = WORLD["demo_date"]
+LAST_KNOWN_AT = WORLD["last_known_at"]
 D = decimal.Decimal
 
 NO_TWO_WALL_ROW = (
@@ -139,6 +140,32 @@ def test_anchor_officers_are_exactly_the_planted_ones():
             assert len(some("global", "reference.officers", "roles", person_id=item["person"])) == 1
 
 
+def test_officers_every_issuer_but_one_has_one_chief_executive():
+    """Not asked by the contract. 60 people, two of them at one issuer: 58 are left to lead 59 issuers."""
+    roles = dplib.rows("global", "reference.officers", "roles")
+    chiefs = {}
+    for row in roles:
+        if row["role_title"] == "Chief Executive Officer":
+            chiefs.setdefault(row["issuer_id"], []).append(row["person_id"])
+    issuers = [row["issuer_id"] for row in dplib.rows("global", "reference.issuers", "issuers")]
+    assert all(len(people) == 1 for people in chiefs.values()), "no issuer has two chief executives"
+    without = [issuer for issuer in issuers if issuer not in chiefs]
+    assert len(without) == 1
+    assert [row["role_title"] for row in roles if row["issuer_id"] == without[0]] == ["Chair of the Board"]
+    assert {row["issuer_id"] for row in roles} == set(issuers), "every issuer has an officer"
+    leaders = [people[0] for people in chiefs.values()]
+    assert len(set(leaders)) == len(leaders), "nobody leads two issuers"
+    for person in {row["person_id"] for row in roles}:
+        held = [row for row in roles if row["person_id"] == person]
+        assert len({row["issuer_id"] for row in held}) == len(held) <= 2
+        assert len([row for row in held if row["governance_body"] == "executive"]) <= 1, "one executive post at most"
+    assert {(row["role_title"], row["governance_body"]) for row in roles} == {
+        ("Chief Executive Officer", "executive"),
+        ("Chair of the Board", "board"),
+        ("Non-Executive Director", "board"),
+    }
+
+
 def test_anchor_esg_assessment():
     expected = ANCHORS["esg"]
     row = one("global", "alternative.esg_scores", "assessments", assessment_id=expected["assessment"])
@@ -220,6 +247,61 @@ def test_p1_no_other_fund_holding_is_restated():
     for ident, versions in by_holding.items():
         row = versions[0]
         assert ident == f"HLD-{row['portfolio_id']}-{row['instrument_id']}"
+
+
+FUND_PORTFOLIOS = sorted(row["portfolio_id"] for row in dplib.rows("global", "reference.funds", "funds"))
+# The demo date, and the three time pairs of case P1 that pick another planted figure.
+WEIGHT_PAIRS = [
+    (DEMO_DATE, LAST_KNOWN_AT),
+    ("2026-06-30", "2026-06-30T23:59:59Z"),
+    ("2026-06-30", "2026-07-15T23:59:59Z"),
+    ("2026-09-30", "2026-09-30T23:59:59Z"),
+]
+
+
+def fund_weights(portfolio, as_of, known_at):
+    """The weights of one fund portfolio for a time pair, by the selection rule: holding -> weight."""
+    versions = {}
+    for row in some("global", "reference.fund_holdings", "holdings", portfolio_id=portfolio):
+        versions.setdefault(row["holding_id"], []).append(
+            {"valid_from": row["valid_from"], "valid_to": None, "known_at": row["reported_at"], "weight_pct": row["weight_pct"]}
+        )
+    chosen = {holding: dplib.select(rows, as_of, known_at) for holding, rows in versions.items()}
+    return {holding: D(row["weight_pct"]) for holding, row in chosen.items() if row}
+
+
+@pytest.mark.parametrize("portfolio", FUND_PORTFOLIOS)
+@pytest.mark.parametrize(("as_of", "known_at"), WEIGHT_PAIRS, ids=[f"as-of {pair[0]} known-at {pair[1]}" for pair in WEIGHT_PAIRS])
+def test_the_weights_of_a_fund_add_up_to_100_percent(portfolio, as_of, known_at):
+    """Not asked by the contract in so many words: a fund reports all it holds, so its weights are the whole.
+
+    On the demo date the sum is exactly 100.0. With an earlier planted figure
+    of case P1 (4.0 or 4.2 in place of 4.5) the first fund is 0.5 or 0.3 short.
+    """
+    assert len(FUND_PORTFOLIOS) == WORLD["products"]["reference.funds"]["feeds"]["Portfolio"]
+    weights = fund_weights(portfolio, as_of, known_at)
+    assert len(weights) >= 10
+    assert all(D("0") < weight <= D("25") for weight in weights.values()), "no empty and no overweight position"
+    assert D("99.5") <= sum(weights.values()) <= D("100.5"), f"{portfolio}: {sum(weights.values())}"
+    if (as_of, known_at) == WEIGHT_PAIRS[0]:
+        assert sum(weights.values()) == D("100.0")
+
+
+def test_a_bond_fund_holds_bonds_in_its_own_currency():
+    """Not asked by the contract: the fund that tracks the euro bond index holds no share and no other currency."""
+    instruments = {row["instrument_id"]: row for row in dplib.rows("global", "reference.security_master", "instruments")}
+    benchmarks = {row["benchmark_id"]: row for row in dplib.rows("global", "reference.funds", "benchmarks")}
+    bond_funds = [
+        row for row in dplib.rows("global", "reference.funds", "funds") if "Bond" in benchmarks[row["benchmark_id"]]["name"]
+    ]
+    assert len(bond_funds) == 1
+    for fund in bond_funds:
+        assert fund["currency"] == benchmarks[fund["benchmark_id"]]["currency"]
+        held = some("global", "reference.fund_holdings", "holdings", portfolio_id=fund["portfolio_id"])
+        assert len(held) >= 10
+        for row in held:
+            instrument = instruments[row["instrument_id"]]
+            assert (instrument["instrument_type"], instrument["currency"]) == ("bond", fund["currency"]), row["holding_id"]
 
 
 # --- 7.3 P2: walled facts and their markers (DPR-08) --------------------------------------------
@@ -338,7 +420,9 @@ def test_p2_walled_holdings_and_weight_bands(cell, portfolio):
     large = [weight for weight in weights if weight >= D(rules["band_limit"])]
     assert (len(large), len(weights) - len(large)) == (expected["large"], expected["other"])
     assert all(D("0") < weight <= D(rules["max_weight"]) for weight in weights)
-    assert sum(weights) <= 100
+    # The contract plants 20 holdings, none above 5.0 and 14 or 17 of them below 3.0. So the
+    # weights cannot reach 100: the listed holdings are a part of the portfolio, not all of it.
+    assert D("30") <= sum(weights) <= D("65"), sum(weights)
     assert all(isinstance(row["quantity"], int) and row["quantity"] > 0 for row in rows)
     for row in rows:
         assert row["holding_id"] == f"HLD-{name}-{row['instrument_id']}"

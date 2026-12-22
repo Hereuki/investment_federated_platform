@@ -71,9 +71,25 @@ You do not change the `Dockerfile`.
 
 `schemas/odcs-json-schema-v3.2.0.json` is the JSON Schema of the Open Data
 Contract Standard, version 3.2.0. It comes from the public repository of the
-standard (`bitol-io/open-data-contract-standard`, folder `schema/`) and is
-under the Apache License 2.0; the licence text is
-`schemas/odcs-json-schema-LICENSE.txt`. One change was made: the file was
-written again as plain ASCII with an indent of two spaces. The JSON content is
-the same. The data-product checks validate every `contract.odcs.yaml` with it,
-so no network is needed.
+standard (`bitol-io/open-data-contract-standard`) and is under the Apache
+License 2.0; the licence text is `schemas/odcs-json-schema-LICENSE.txt`.
+
+| Item | Value |
+|---|---|
+| File in the repository | `schema/odcs-json-schema-v3.2.0.json` |
+| Release tag | `v3.2.0` |
+| Commit of the tag | `f0bdad95346905d500be5ef4b2c2d9b1d95223b7` |
+| Read on | 2026-12-22 |
+| SHA-256 of the file kept here | `f16a70e21518250ace294bc964d4bd3f255cba8157b693d8657079684d9f7c0b` |
+
+One change was made: the file was written again as plain ASCII with an indent
+of two spaces (`json.dumps(..., indent=2, ensure_ascii=True)` and a final
+newline). The JSON content is the same. The data-product checks validate every
+`contract.odcs.yaml` with it, so no network is needed.
+
+The file is pinned to the tag, not to the newest state of the repository. The
+two differ in one place today: under `$defs/DataQualityOperators` the tag says
+`oneOf`, the newer state says `anyOf`. A check compares the SHA-256, so
+another copy does not pass unseen. To renew the file, fetch it at a named tag
+or commit, write it again in the same way, and change the table above and the
+value `ODCS_SHA256` in `test_dataproducts_contracts.py`.

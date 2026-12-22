@@ -256,6 +256,22 @@ def sector_of_instrument(seed: int, ident: str) -> str:
     return issuer(seed, instrument(seed, ident)["issuer"])["sector"]
 
 
+# A share in this currency is quoted in whole units, and a hundred times
+# higher than in the others.
+_WHOLE_UNIT_CURRENCIES = frozenset({"JPY"})
+
+
+def price_step(seed: int, instrument_id: str) -> Decimal:
+    """The smallest step of a price of an instrument: 0.01, or 1 for a share quoted in whole units.
+
+    A bond is quoted in percent of its face value, with two decimals, in every currency.
+    """
+    row = instrument(seed, instrument_id)
+    if row["type"] == "equity" and row["currency"] in _WHOLE_UNIT_CURRENCIES:
+        return Decimal("1")
+    return Decimal("0.01")
+
+
 def last_close(seed: int, instrument_id: str) -> Decimal:
     """The closing price of an instrument on the demo date.
 
@@ -268,4 +284,6 @@ def last_close(seed: int, instrument_id: str) -> Decimal:
     rng = Stream(seed, "world", "last_close", instrument_id)
     if row["type"] == "bond":
         return rng.scaled(9200, 10800, 2)
+    if price_step(seed, instrument_id) == 1:
+        return rng.scaled(800, 40000, 0)
     return rng.scaled(800, 40000, 2)

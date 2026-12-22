@@ -13,6 +13,11 @@ Planted (docs/contracts/demo-world.md, 7.3 and 7.5):
 
 A generated holding respects the mandate's restrictions: no instrument of an
 issuer in the excluded sector.
+
+The twenty weights of a portfolio do not add up to 100 percent, and they
+cannot: none may be above 5.0 and most must be below 3.0. The rows are a part
+of the portfolio. A quantity is drawn on its own; it does not follow from the
+weight, the price and the portfolio value (the planted rows do not either).
 """
 
 from __future__ import annotations

@@ -3,6 +3,10 @@
 The rows are resident in the cell's region and sit behind no wall, by the
 named approval in product.yaml. The source does not say when a row became
 available, so there is no availability column.
+
+What an engagement is about is plain text in its summary. The stand-in ESG
+framework (ontology/taxonomies/esg-standin.ttl) is not used: no data product
+of the demo world loads its topics, so there is nothing to link to.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ _TOPICS = (
     "workplace safety",
 )
 
-# An engagement starts on a day from 5 January to 1 November 2026.
+# An engagement starts on a weekday from 5 January to 2 November 2026.
 _FIRST_DAY = datetime.date(2026, 1, 5)
 _DAY_SPAN = 300
 
@@ -42,7 +46,7 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
     free = [issuer for issuer in world.issuers(seed) if issuer["id"] not in planted.ISSUERS]
     rows = []
     for number, (issuer, topic) in enumerate(zip(rng.sample(free, COUNT), rng.sample(_TOPICS, COUNT)), start=1):
-        day = dates.iso(dates.add_days(_FIRST_DAY, rng.between(0, _DAY_SPAN)))
+        day = dates.iso(dates.next_weekday(dates.add_days(_FIRST_DAY, rng.between(0, _DAY_SPAN))))
         rows.append(
             {
                 "engagement_id": f"ENG-{region}-{number:04d}",

@@ -25,12 +25,15 @@ schema:
       - { name: ts,             logicalType: timestamp, required: true,  primaryKey: true, primaryKeyPosition: 2, description: "Event time." }
       - { name: seq,            logicalType: integer,   required: true,  primaryKey: true, primaryKeyPosition: 3, description: "Sequence number of the source; never goes back." }
       - { name: value,          logicalType: number,    required: true,  description: "The value, written as text." }
-      - { name: unit,           logicalType: string,    required: false, description: "Currency code." }
+      - { name: unit,           logicalType: string,    required: false, description: "Currency code, or null. The field is in every message; only its value may be null (required: false means just that)." }
       - { name: walls,          logicalType: array,     required: true,  description: "The walls the tick sits behind, as stated by the producer; empty = behind no wall.", items: { logicalType: string } }
     quality:
       - { metric: nullValues, mustBe: 0, description: "no empty series_id or ts or seq" }
+# Five messages per second arrive: one second is the shortest frequency that
+# can be written in whole seconds. The latest value of a series is at most
+# 60 seconds old: that is the freshness target of product.yaml.
 slaProperties:
-  - { property: frequency, value: 60, unit: s }
+  - { property: frequency, value: 1, unit: s }
   - { property: latency, value: 60, unit: s }
 customProperties:
   - { property: ifpOwner, value: market-data }

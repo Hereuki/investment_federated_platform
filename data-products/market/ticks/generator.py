@@ -51,7 +51,7 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
 
 
 def series(cell: str, region: str, seed: int) -> list[dict]:
-    """The six series of one cell, in publishing order, each with the middle and the band of its walk."""
+    """The six series of one cell, in publishing order, each with the middle, the band and the price step of its walk."""
     if cell not in planted.CELLS or planted.CELLS[cell] != region:
         raise ValueError(f"{PRODUCT} is generated per cell; got cell {cell!r}, region {region!r}")
     out = []
@@ -66,6 +66,7 @@ def series(cell: str, region: str, seed: int) -> list[dict]:
                 "walls": [],
                 "middle": world.last_close(seed, instrument_id),
                 "band": Decimal(planted.TICK_PRICE_BAND),
+                "step": world.price_step(seed, instrument_id),
             }
         )
     mandate = planted.MANDATES[cell][0]
@@ -79,6 +80,7 @@ def series(cell: str, region: str, seed: int) -> list[dict]:
             "walls": [mandate["wall"]],
             "middle": Decimal(mandate["nav_amount"]),
             "band": Decimal(planted.TICK_MARK_BAND),
+            "step": _CENT,
         }
     )
     return out
@@ -118,7 +120,7 @@ def messages(
             value = planted.BAD_TICK_VALUE
         else:
             move = item["band"] * _PART_OF_BAND * positions[index] / _STEPS
-            value = landing.text((item["middle"] * (1 + move)).quantize(_CENT, rounding=ROUND_HALF_EVEN), 2)
+            value = landing.text((item["middle"] * (1 + move)).quantize(item["step"], rounding=ROUND_HALF_EVEN), 2)
         yield {
             "schema_version": SCHEMA_VERSION,
             "series_id": item["series_id"],

@@ -2,7 +2,9 @@
 
 The last day is the demo date. The last price of each instrument is its last
 close (seedlib.world.last_close); three of them are planted. Earlier prices
-are a walk backwards from it, so the planted values stay exact.
+are a walk backwards from it, so the planted values stay exact. A price has
+two decimals; a share quoted in whole units (seedlib.world.price_step) ends
+in .00.
 """
 
 from __future__ import annotations
@@ -17,17 +19,17 @@ PRODUCT = "market.eod_prices"
 PRICES = ("instrument_id", "price_date", "close", "currency", "published_at")
 
 DAYS = 30
-_CENT = Decimal("0.01")
 
 
 def closes(seed: int, instrument_id: str, days: int = DAYS) -> list[Decimal]:
     """The closing prices of one instrument, oldest first. The last one is its last close."""
     rng = Stream(seed, PRODUCT, instrument_id)
+    smallest = world.price_step(seed, instrument_id)
     prices = [world.last_close(seed, instrument_id)]
     for _ in range(days - 1):
         step = rng.scaled(-200, 200, 4)  # at most 2 percent a day
-        earlier = (prices[0] / (1 + step)).quantize(_CENT, rounding=ROUND_HALF_EVEN)
-        prices.insert(0, max(earlier, _CENT))
+        earlier = (prices[0] / (1 + step)).quantize(smallest, rounding=ROUND_HALF_EVEN)
+        prices.insert(0, max(earlier, smallest))
     return prices
 
 

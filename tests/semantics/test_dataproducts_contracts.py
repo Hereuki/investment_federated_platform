@@ -7,6 +7,7 @@ products is the table of docs/contracts/demo-world.md, section 6.
 """
 
 import copy
+import hashlib
 import json
 import re
 
@@ -23,7 +24,12 @@ semlib.require_folder("data-products")
 WORLD = dplib.world()
 PRODUCTS = dplib.products()
 SCHEMAS = semlib.load_yaml(HERE / "schemas" / "dataproducts.yaml")
-ODCS = json.loads((HERE / "schemas" / "odcs-json-schema-v3.2.0.json").read_text(encoding="ascii"))
+ODCS_FILE = HERE / "schemas" / "odcs-json-schema-v3.2.0.json"
+ODCS = json.loads(ODCS_FILE.read_text(encoding="ascii"))
+# The file of the release tag v3.2.0 of the public repository (commit
+# f0bdad95346905d500be5ef4b2c2d9b1d95223b7), written again as plain ASCII
+# with an indent of two spaces. tests/semantics/README.md says how to renew it.
+ODCS_SHA256 = "f16a70e21518250ace294bc964d4bd3f255cba8157b693d8657079684d9f7c0b"
 BAD = semlib.load_yaml(FIXTURES / "bad_products.yaml")["cases"]
 REGISTERED = {ident: item["product"] for ident, item in PRODUCTS.items()}
 
@@ -66,6 +72,15 @@ def test_the_schemas_are_valid_schemas():
 def test_the_odcs_schema_is_the_schema_of_version_3_2_0():
     assert "v3.2.0" in ODCS["properties"]["apiVersion"]["enum"]
     assert ODCS["properties"]["apiVersion"]["default"] == "v3.2.0"
+
+
+def test_the_odcs_schema_is_the_file_of_the_release_tag():
+    """The file is pinned: a copy of another state of the public repository does not pass unseen."""
+    raw = ODCS_FILE.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == ODCS_SHA256
+    assert raw.decode("ascii") == json.dumps(ODCS, indent=2, ensure_ascii=True) + "\n", "ASCII, indent of two spaces"
+    # The one place where the release tag and the later state of the repository differ.
+    assert "oneOf" in ODCS["$defs"]["DataQualityOperators"]
 
 
 # --- DPR-01: every contract is valid ODCS and has the project's fields ----------------
@@ -303,10 +318,18 @@ def test_dpr17_freshness_and_quality_targets_are_present(ident):
     item = PRODUCTS[ident]
     target = item["product"]["freshness_target_seconds"]
     assert isinstance(target, int) and target > 0
-    assert dplib.sla_seconds(item["contract"], "frequency") == target, (
-        "the freshness target is the promised frequency of the contract"
-    )
-    assert dplib.sla_seconds(item["contract"], "latency") is not None
+    frequency = dplib.sla_seconds(item["contract"], "frequency")
+    latency = dplib.sla_seconds(item["contract"], "latency")
+    assert frequency is not None and latency is not None
+    if item["product"]["ingest"]["mode"] == "batch":
+        assert frequency == target, "the freshness target is the promised frequency of the contract"
+    else:
+        # A stream delivers all the time. Its target says how old the latest value may be.
+        assert latency == target, "the freshness target of a stream is the promised latency of the contract"
+        assert frequency < target, "a stream delivers more often than its latest value may be old"
+        assert WORLD["ticks"]["per_second"] >= 1 and frequency == 1, (
+            "several messages per second: one second is the shortest frequency in whole seconds"
+        )
     assert item["product"]["quality_target"] == WORLD["quality_case"]["target"]
     for schema_object in item["contract"]["schema"]:
         assert schema_object["quality"], "every schema object states at least one quality rule"

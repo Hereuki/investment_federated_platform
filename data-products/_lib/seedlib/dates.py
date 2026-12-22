@@ -8,7 +8,8 @@ import datetime
 # ESG rows of section 7.6 are the one exception.
 DEMO_DATE = datetime.date(2026, 12, 18)
 
-# No availability moment (known_at) is later than this.
+# No availability moment (known_at) is later than this. seedlib.landing
+# refuses to write a later moment.
 LAST_KNOWN_AT = "2026-12-18T18:00:00Z"
 
 # Static reference data is in force from this day.
@@ -51,6 +52,17 @@ def month_ends(count: int, last: datetime.date = datetime.date(2026, 11, 30)) ->
 
 def add_days(day: datetime.date, count: int) -> datetime.date:
     return day + datetime.timedelta(days=count)
+
+
+def next_weekday(day: datetime.date) -> datetime.date:
+    """The day itself from Monday to Friday; the Monday after a Saturday or Sunday.
+
+    Use it for a day on which people did something: an assessment, a meeting,
+    a publication. The end of a month or of a quarter stays a calendar day.
+    """
+    while day.weekday() >= 5:
+        day += datetime.timedelta(days=1)
+    return day
 
 
 # The two time values of static reference rows.

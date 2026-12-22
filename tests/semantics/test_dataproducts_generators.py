@@ -230,6 +230,24 @@ def test_the_writer_refuses_a_row_that_is_not_the_contract():
         package.landing.text(1.5, 2)
 
 
+def test_the_writer_refuses_a_moment_after_the_last_known_at():
+    """demo-world.md, section 1: no known_at is later than 2026-12-18T18:00:00Z. One second later is refused."""
+    package = dplib.seedlib()
+    assert package.dates.LAST_KNOWN_AT == WORLD["last_known_at"]
+    folder = dplib.new_folder()
+    name = "risk_factors.jsonl"
+    columns = tuple(dplib.columns("reference.risk_factors", "risk_factors"))
+    row = dict(dplib.rows("global", "reference.risk_factors", "risk_factors")[0])
+    known_at = dplib.products()["reference.risk_factors"]["mapping"]["objects"]["risk_factors"]["time"]["known_at"]
+    last = {**row, known_at: WORLD["last_known_at"]}
+    assert package.landing.write(folder, "reference.risk_factors", name, columns, [last]) == 1
+    (folder / name).unlink()
+    for late in ("2026-12-18T18:00:01Z", "2026-12-18T19:00:00Z", "2026-12-19T00:00:00Z", "2027-01-01T09:00:00Z"):
+        with pytest.raises(package.landing.TooLate):
+            package.landing.write(folder, "reference.risk_factors", name, columns, [last, {**row, known_at: late}])
+        assert not (folder / name).exists(), "nothing is written when a row is refused"
+
+
 # --- The runner: a second run, damaged folders, exit codes (ingest.md, B4 and B5) -------------
 
 
@@ -420,6 +438,7 @@ def test_the_planted_values_of_the_generators_carry_the_contract_seed():
     assert planted.SEED == WORLD["seed"] == SEED
     assert planted.CELLS == WORLD["cells"] == CELLS
     assert dplib.seedlib().dates.DEMO_DATE.isoformat() == WORLD["demo_date"]
+    assert dplib.seedlib().dates.LAST_KNOWN_AT == WORLD["last_known_at"]
 
 
 # --- What needs a later branch ----------------------------------------------------------------

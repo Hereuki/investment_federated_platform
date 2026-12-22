@@ -141,6 +141,48 @@ def test_dpr11_names_of_people_and_clients_are_the_planted_ones_or_made_up():
     assert len(set(first_words)) == len(first_words), "two issuers share their coined first word"
 
 
+def test_dpr11_generated_names_are_built_from_the_syllable_tables():
+    """Every issuer and person the contract does not name has a name built from made-up syllables.
+
+    The list of real company names (real_patterns.yaml) is short and cannot
+    show that no real name is used. This check closes the other side: a name
+    typed in by hand, real or not, fits no table and fails here. A built name
+    that happens to exist somewhere is still possible.*
+    """
+    package = dplib.seedlib()
+    world = package.world
+    planted_issuers = {issuer: item["name"] for issuer, item in WORLD["anchors"]["issuers"].items()}
+    words = {start + end for start in world._NAME_STARTS for end in world._NAME_ENDS} - set(world._NAMES_NOT_USED)
+    business = {word for words_of_sector in world._BUSINESS.values() for word in words_of_sector}
+    legal_forms = {legal_form for _, _, legal_form in world._COUNTRIES}
+    built = 0
+    for row in dplib.rows("global", "reference.issuers", "issuers"):
+        if row["issuer_id"] in planted_issuers:
+            assert row["name"] == planted_issuers[row["issuer_id"]]
+            continue
+        parts = row["name"].split(" ")
+        assert len(parts) == 3, row["name"]
+        assert parts[0] in words and parts[1] in business and parts[2] in legal_forms, row["name"]
+        built += 1
+    assert built == 60 - len(planted_issuers)
+
+    officers = dplib.generator_module("reference.officers")
+    planted_people = {item["person"]: item["name"] for people in WORLD["anchors"]["officers_of"].values() for item in people}
+    family_names = {start + end for start in officers._FAMILY_STARTS for end in officers._FAMILY_ENDS}
+    built = 0
+    for row in dplib.rows("global", "reference.officers", "persons"):
+        if row["person_id"] in planted_people:
+            assert row["name"] == planted_people[row["person_id"]]
+            continue
+        first, family = row["name"].split(" ")
+        assert first in officers._FIRST_NAMES and family in family_names, row["name"]
+        built += 1
+    assert built == 60 - len(planted_people)
+    # No table holds a word of the list of real company names.
+    table_words = words | business | family_names | set(officers._FIRST_NAMES)
+    assert not {name.lower() for name in REAL["company_names"]} & {word.lower() for word in table_words}
+
+
 def test_dpr11_every_text_is_plain_ascii():
     """Not asked by the contract; it keeps the demo free of look-alike characters."""
     for scope in SCOPES:

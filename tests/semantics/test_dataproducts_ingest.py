@@ -24,7 +24,7 @@ semlib.require_folder("ontology")
 WORLD = dplib.world()
 PRODUCTS = dplib.products()
 DEMO_DATE = WORLD["demo_date"]
-DEMO_END = f"{DEMO_DATE}T23:59:59Z"
+LAST_KNOWN_AT = WORLD["last_known_at"]
 
 NEEDS_INGEST = (
     "expected to fail until branch 12: needs the ingestion image (services/ingest), which is not written yet"
@@ -280,11 +280,139 @@ def test_no_row_is_dated_after_the_demo_date_except_the_planted_quality_case(cel
         if str(row[time["valid_from"]])[:10] > DEMO_DATE:
             future.append(row.get("assessment_id"))
         if time["known_at"]:
-            assert row[time["known_at"]] <= DEMO_END, f"{ident}/{name}: {row}"
+            assert row[time["known_at"]] <= LAST_KNOWN_AT, f"{ident}/{name}: {row}"
             assert row[time["known_at"]][:10] >= row[time["valid_from"]][:10] or ident == "alternative.esg_scores", (
                 f"{ident}/{name}: known before it became true: {row}"
             )
     assert sorted(future) == WORLD["quality_case"]["assessments"]
+
+
+@pytest.mark.parametrize("scope", dplib.SCOPES)
+def test_no_moment_is_later_than_the_last_known_at(scope):
+    """demo-world.md, section 1: "no known_at is later than 2026-12-18T18:00:00Z".
+
+    Every line of every landing file is read, the planted bad rows too, and
+    every column that holds a moment, whether the mapping names it known_at or not.
+    """
+    assert LAST_KNOWN_AT == f"{DEMO_DATE}T18:00:00Z"
+    moments = 0
+    for ident, name, number, row in dplib.all_rows(scope):
+        for prop in dplib.objects(ident)[name]["properties"]:
+            value = row.get(prop["name"])
+            if prop["logicalType"] == "timestamp" and value is not None:
+                assert dplib.STAMP_RE.match(value), f"{ident}/{name}, line {number}: {value!r}"
+                assert value <= LAST_KNOWN_AT, f"{ident}/{name}, line {number}: {prop['name']} = {value}"
+                moments += 1
+    assert moments > 0
+    known_at_columns = {
+        (ident, name, item["time"]["known_at"])
+        for ident in dplib.batch_ids()
+        for name, item in PRODUCTS[ident]["mapping"]["objects"].items()
+        if item["time"]["known_at"]
+    }
+    for ident, name, column_name in known_at_columns:
+        assert dplib.column(ident, name, column_name)["logicalType"] == "timestamp", "so the loop above reads it"
+
+
+@pytest.mark.parametrize("scope", dplib.SCOPES)
+def test_what_people_did_is_dated_on_a_weekday(scope):
+    """A report, a publication, an assessment or a meeting is not dated on a Saturday or a Sunday.
+
+    Not asked by the contract. The end of a period (the last day of a month)
+    and the day a fact starts to hold may be any calendar day.
+    """
+    days_of_action = {("alternative.esg_scores", "assessed_on"), ("internal.engagements", "engagement_date")}
+    checked = 0
+    for ident, name, number, row in dplib.all_rows(scope):
+        for prop in dplib.objects(ident)[name]["properties"]:
+            value = row.get(prop["name"])
+            if value is None:
+                continue
+            if prop["logicalType"] == "timestamp" or (ident, prop["name"]) in days_of_action:
+                day = datetime.date.fromisoformat(value[:10])
+                assert day.weekday() < 5, f"{ident}/{name}, line {number}: {prop['name']} = {value} is a {day:%A}"
+                checked += 1
+    assert checked > 0
+
+
+def link_ends(cell, repair=None):
+    """Every end of every accepted link row, and the ends that no product of the packs writes.
+
+    Returns (ends, hanging): ends holds (product, object, "from" or "to");
+    hanging holds (product, object, line, end, class, id).
+    """
+    result = dplib.simulate_ingest(cell, repair=repair)
+    entities = set()
+    for ident, name, _, row, _, _ in result["accepted"]:
+        for entity in PRODUCTS[ident]["mapping"]["objects"][name]["entities"]:
+            entities.add((entity["class"][4:], dplib.fill(entity["id"], row)))
+    ends = []
+    hanging = []
+    for ident, name, number, row, _, _ in result["accepted"]:
+        for relation in PRODUCTS[ident]["mapping"]["objects"][name]["relations"]:
+            for end in ("from", "to"):
+                key = (relation[end]["class"][4:], dplib.fill(relation[end]["id"], row))
+                ends.append((ident, name, end))
+                if key not in entities:
+                    hanging.append((ident, name, number, end, *key))
+    return ends, hanging
+
+
+# The schema objects that write links and no entity. Nothing else looks at their near end.
+LINK_ONLY = sorted(
+    (ident, name)
+    for ident in dplib.batch_ids()
+    for name, item in PRODUCTS[ident]["mapping"]["objects"].items()
+    if item["relations"] and not item["entities"]
+)
+
+
+@pytest.mark.parametrize("cell", sorted(CELLS))
+def test_both_ends_of_every_link_are_entities_of_the_packs(cell):
+    """A link row names two entities. Both must be written by some product of the global pack or of this cell's pack.
+
+    The mapping format marks only the far end of a link with resolve:
+    must_exist (generated-layout.md, 3.3), so ingestion looks up that end
+    alone. A link that starts at an entity nobody writes would be loaded and
+    would hang in the air. This check looks at both ends. The five planted
+    bad rows are not among the accepted rows.
+    """
+    ends, hanging = link_ends(cell)
+    assert hanging == []
+    assert len(ends) > 1000
+    assert {
+        ("alternative.macro_linkages", "sensitivities"),
+        ("alternative.supply_chain", "supplier_links"),
+        ("alternative.supply_chain", "peer_links"),
+        ("reference.officers", "roles"),
+        ("reference.sector_classification", "issuer_sectors"),
+        ("reference.sector_classification", "sector_hierarchy"),
+        ("internal.mandates", "restriction_sectors"),
+    } <= set(LINK_ONLY)
+    for ident, name in LINK_ONLY:
+        assert {end for found, obj, end in ends if (found, obj) == (ident, name)} == {"from", "to"}
+
+
+@pytest.mark.parametrize(("ident", "name"), LINK_ONLY, ids=[f"{ident}/{name}" for ident, name in LINK_ONLY])
+def test_a_link_from_an_entity_nobody_writes_is_found(ident, name):
+    """The row pipeline accepts such a row (only the far end is looked up); the check of both ends reports it."""
+    relation = PRODUCTS[ident]["mapping"]["objects"][name]["relations"][0]
+    columns = dplib.placeholders(relation["from"]["id"])
+    assert len(columns) == 1 and relation["from"].get("resolve") is None, "the format has no resolve on the near end"
+    cell = "eu"
+    row = dplib.rows("global" if dplib.scopes_of(ident) == ("global",) else cell, ident, name)[0]
+    # The same kind of id with a number no entity has.
+    nowhere = re.sub(r"[0-9]+$", "", row[columns[0]]) + "999999"
+    assert nowhere != row[columns[0]]
+    repair = (ident, name, 1, ((columns[0], nowhere),))
+    result = dplib.simulate_ingest(cell, repair=repair)
+    assert (ident, name, 1) in [(found, obj, number) for found, obj, number, _, _, _ in result["accepted"]], (
+        "the row pipeline of the contract lets the row through"
+    )
+    _, hanging = link_ends(cell, repair=repair)
+    assert [(found, obj, number, end, ident_) for found, obj, number, end, _, ident_ in hanging] == [
+        (ident, name, 1, "from", nowhere)
+    ]
 
 
 def test_sector_membership_is_dated_and_never_overlaps():
@@ -336,10 +464,18 @@ def test_price_series_are_thirty_trading_days_ending_on_the_demo_date():
     assert all(datetime.date.fromisoformat(day).weekday() < 5 for day in days), "no price on a Saturday or Sunday"
     assert sorted({row["return_date"] for row in dplib.rows("global", "market.factor_returns", "returns")}) == days
     currency = {row["instrument_id"]: row["currency"] for row in dplib.rows("global", "reference.security_master", "instruments")}
+    kind = {row["instrument_id"]: row["instrument_type"] for row in dplib.rows("global", "reference.security_master", "instruments")}
+    whole_units = 0
     for row in rows:
         assert row["currency"] == currency[row["instrument_id"]]
         assert float(row["close"]) > 0
+        assert re.fullmatch(r"\d+\.\d{2}", row["close"]), row["close"]
         assert row["published_at"].startswith(row["price_date"])
+        if row["currency"] == "JPY" and kind[row["instrument_id"]] == "equity":
+            # Not asked by the contract: a share in yen is quoted in whole yen, in the hundreds or thousands.
+            assert row["close"].endswith(".00") and float(row["close"]) >= 400, row
+            whole_units += 1
+    assert whole_units > 0
     months = sorted({row["period_end"] for row in dplib.rows("global", "market.macro_series", "observations")})
     assert len(months) == 12 and months[-1] < DEMO_DATE
     for month in months:

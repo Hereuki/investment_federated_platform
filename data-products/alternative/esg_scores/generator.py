@@ -28,7 +28,7 @@ ASSESSMENTS = (
     "published_at",
 )
 
-# Ordinary assessments are made on a day from 1 July to 27 November 2026.
+# Ordinary assessments are made on a weekday from 1 July to 27 November 2026.
 _FIRST_DAY = datetime.date(2026, 7, 1)
 _DAY_SPAN = 149
 
@@ -50,7 +50,7 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
         ident = assessment_id(issuer["number"])
         rng = Stream(seed, PRODUCT, ident)
         pillars = tuple(rng.between(25, 95) for _ in range(3))
-        day = dates.add_days(_FIRST_DAY, rng.between(0, _DAY_SPAN))
+        day = dates.next_weekday(dates.add_days(_FIRST_DAY, rng.between(0, _DAY_SPAN)))
         assessed_on, published_at = dates.iso(day), dates.stamp(day, 18)
         total = str((sum(pillars) * 2 + 3) // 6)  # the mean, rounded half up
         if ident == planted.ESG_NORTHWIND["assessment"]:

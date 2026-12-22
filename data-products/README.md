@@ -252,12 +252,12 @@ second instrument reuses at a later date. `TESTPLAN.md` lists them.
 | Module | Use |
 |---|---|
 | `rng.py` | `Stream`: numbers that depend on the seed and on a name, and on nothing else |
-| `dates.py` | The demo date, trading days, month ends |
+| `dates.py` | The demo date, the last moment a row may be known at, trading days, month ends, the next weekday |
 | `planted.py` | The planted cases of `demo-world.md`, section 7 |
 | `standin.py` | The stand-in taxonomies as plain lists; a check compares them with `ontology/taxonomies/` |
 | `world.py` | The generated issuers, instruments, venues and global funds that several products share |
 | `budget.py` | The row budgets |
-| `landing.py` | Writes a landing file; refuses a file over its budget |
+| `landing.py` | Writes a landing file; refuses a file over its budget and a moment after `2026-12-18T18:00:00Z` |
 | `miniyaml.py` | Reads the few YAML lines the runner needs |
 | `runner.py` | The entry point of the jobs; writes the manifests |
 
@@ -272,11 +272,19 @@ The contracts leave some points open. These are the readings taken.
 - **Identifiers.** `isin` and `lei` have the form of the public identifiers
   and are plainly invented: they start with `ZZ` and `ZZZZ`.
 - **Days.** "30 days" of prices means the 30 trading days (Monday to Friday)
-  that end on the demo date, 2026-12-18. The macro series hold the 12 month
-  ends from 2025-12-31 to 2026-11-30.
+  that end on the demo date, 2026-12-18. They span 40 calendar days, from
+  2026-11-09. A window of 30 calendar days holds 23 of the 30 prices of an
+  instrument. The macro series hold the 12 month ends from 2025-12-31 to
+  2026-11-30.
 - **No date after the demo date**, except the three planted assessments of the
   quality case. Ingestion refuses a row that claims to be known later than
   now, so the stack must run on or after the demo date.*
+- **No moment after 2026-12-18T18:00:00Z.** `demo-world.md`, section 1, says
+  so for `known_at`. `landing.write` refuses a later moment in any column, so
+  a generator that breaks the rule writes no file and gets no manifest.
+- **Weekdays.** A report, a publication, an assessment and an engagement are
+  dated from Monday to Friday. A day that would fall on a weekend moves to
+  the Monday after. The end of a month stays a calendar day.
 - **Values of a relation.** Section 3.3 of the layout contract has no place
   for the values a relation carries (a revenue share, a role title). The
   mappings write them under `attributes:`.
@@ -285,7 +293,58 @@ The contracts leave some points open. These are the readings taken.
 - **A sector that changed.** Five issuers moved to another sector on
   2026-04-01. Each has two dated rows.
 - **Fund holdings.** 60 holdings and the two extra versions of the restated
-  one: 62 lines.
+  one: 62 lines. The funds hold 15, 14, 16 and 15 instruments. The bond fund
+  holds the 14 bonds in its own currency and nothing else.
+- **Fund weights.** The weights of a global fund add up to 100.0 percent,
+  counted with the latest row of each holding. The first fund has the planted
+  restatement: with its two earlier figures the sum is 99.5 and 99.7.
+- **Officers.** Each generated person is the chief executive of one issuer.
+  Thirty of them also sit on the board of a second issuer. 58 people cannot
+  lead 59 issuers, so `ISS-GL-0060` has a chair and no chief executive.
+- **Prices in yen.** A share in JPY is quoted in whole yen (`38487.00`). Every
+  price is still written with two decimals.
+- **The tick contract.** `frequency` is 1 second: five messages arrive per
+  second, and one second is the shortest value in whole seconds. The freshness
+  target of the product (60 seconds) is the contract's `latency`. The field
+  `unit` is in every message; `required: false` only says its value may be
+  null, as `api/stream.md`, section 4, allows.
 - **The row with the unknown wall** names a portfolio that does not exist
   either (`PRT-<R>-M999`). The planted id of the holding gives no other
   choice. The wall check comes first, so the reason is `unknown_wall`.
+
+## 8. Where the data is not like real data
+
+The demo world is small and its planted values are fixed by the contract. So
+some things do not add up. None of them is checked by a test, unless the line
+says so.
+
+- **Mandate weights are a part, not the whole.** The contract plants 20
+  holdings per mandate portfolio, none above 5.0 percent and 14 or 17 of them
+  below 3.0. Their weights add up to 41.1 and 49.8 percent in the EU cell and
+  to 38.6 and 46.7 in the US cell. The rest of each portfolio is not listed.
+  A check holds the sum between 30 and 65.
+- **Quantities do not follow from weights.** A quantity is drawn on its own.
+  Quantity times price is not weight times portfolio value. The planted rows
+  do not fit either: 12,500 shares at 48.20 are 602,500, which is 85 percent
+  of the planted portfolio value, at a planted weight of 3.1 percent. The
+  demo world has no currency rates and the funds have no stated value, so the
+  generated rows cannot be made to fit.
+- **Peer links are stored both ways.** 50 pairs make the 100 rows: when A is
+  a peer of B, B is a peer of A.
+- **Supplier links are drawn at random** among the issuers, across sectors.
+  Three pairs of issuers supply each other.
+- **No holiday calendar.** Every day from Monday to Friday is a trading day.
+- **Half of the issuers have one officer.** 90 roles for 60 issuers leave no
+  more.
+- **Engagement topics are plain text.** The stand-in ESG framework of the
+  ontology (`ontology/taxonomies/esg-standin.ttl`, class `ifp:EsgTopic`,
+  relation `ifp:concernsTopic`) reaches no record table: `demo-world.md`,
+  section 6, lists no product for it and the row budgets leave no room. An
+  owner decision is needed before a product can load it.
+- **Names are coined, not cleared.** The check for real company names is a
+  short list of names to refuse. It cannot show that no real name is used. A
+  second check shows that every generated issuer and person name is built
+  from the syllable tables. A built name may still exist somewhere.*
+- **Sector codes.** The stand-in sector codes have 2, 4 and 6 digits and the
+  values the contract plants (`SEC-101010` and others). Whether this form is
+  far enough from licensed sector schemes is an open question for the owner.*

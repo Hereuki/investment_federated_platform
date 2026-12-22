@@ -3,6 +3,12 @@
 Two people are planted: the chief executive and the chair of Northwind Energy
 SE (ISS-GL-0001). They are its only officers, and each holds no other role.
 
+Each of the other 58 people is the chief executive of one issuer (issuers 2
+to 59). Thirty of them also sit on the board of a second issuer (issuers 31
+to 60), as its chair or as a director. So 59 of the 60 issuers have a chief
+executive. The last one (ISS-GL-0060) has a chair only: 58 people cannot lead
+59 issuers.
+
 Every name is invented: a common first name and a family name built from
 made-up syllables. No real person is meant.
 """
@@ -33,14 +39,11 @@ _FAMILY_STARTS = (
 # No ending that makes a family name people really have (-and, -ing, -ton, -son).
 _FAMILY_ENDS = ("usk", "ane", "aro", "eby", "egg", "elm", "eth", "ymm", "oft", "ord", "une", "yck")
 
-# (title, governance body) of a first role.
-_FIRST_ROLES = (
-    ("Chief Executive Officer", "executive"),
-    ("Chief Financial Officer", "executive"),
-    ("Chief Operating Officer", "executive"),
-    ("Chair of the Board", "board"),
-)
-_SECOND_ROLE = ("Non-Executive Director", "board")
+# (title, governance body). The first role of every generated person.
+_FIRST_ROLE = ("Chief Executive Officer", "executive")
+# A second role is a seat on the board of another issuer.
+_CHAIR = ("Chair of the Board", "board")
+_SECOND_ROLES = (_CHAIR, ("Non-Executive Director", "board"))
 
 
 def person_id(number: int) -> str:
@@ -68,8 +71,8 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
     planted_issuers = {issuer for _ident, _name, issuer, _title, _body in planted.OFFICERS}
     first = len(planted.OFFICERS) + 1
     for number in range(first, PERSON_COUNT + 1):
-        # Person 3 has a first role at issuer 2, person 4 at issuer 3, and so on.
-        title, body = rng.choice(_FIRST_ROLES)
+        # Person 3 leads issuer 2, person 4 leads issuer 3, and so on.
+        title, body = _FIRST_ROLE
         roles.append(
             {
                 "person_id": person_id(number),
@@ -81,11 +84,15 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
         )
     for number in range(first, first + SECOND_ROLES):
         # Thirty people also sit on the board of a second issuer (issuers 31 to 60).
-        title, body = _SECOND_ROLE
+        # Person n leads issuer n - 1, so the last issuer with a chief executive
+        # is PERSON_COUNT - 1. An issuer after that gets a chair.
+        second_issuer = number + 28
+        last_led = PERSON_COUNT - 1
+        title, body = rng.choice(_SECOND_ROLES) if second_issuer <= last_led else _CHAIR
         roles.append(
             {
                 "person_id": person_id(number),
-                "issuer_id": world.issuer_id(number + 28),
+                "issuer_id": world.issuer_id(second_issuer),
                 "role_title": title,
                 "governance_body": body,
                 **times,

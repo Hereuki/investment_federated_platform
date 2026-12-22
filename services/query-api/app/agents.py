@@ -114,6 +114,10 @@ def create(settings):
         if response.status_code != 200:
             raise IfpError(503, "registry_api_unavailable", "The registry cannot be reached.")
         answer = response.json()
+        if not isinstance(answer.get("restricted_entities"), list):
+            # Always a complete list for this caller (registry-api.md 5.2); null or missing
+            # would let restricted facts through, so the request is not answered.
+            raise IfpError(503, "registry_api_unavailable", "The registry cannot be reached.")
         if answer["build"].get("slot_no") is None:
             raise IfpError(503, "build_unavailable", BUILD_UNAVAILABLE)
         return answer
@@ -291,7 +295,12 @@ def create(settings):
                              "standing_restriction_notice": bool(resolved.get("standing_restriction_notice"))},
                 "truncated": truncated, "origin": None,
             })
-        except IfpError as error:
+        except Exception as exc:
+            # Every failure after query.opened gets its query.closed, also a defect (500).
+            error = exc if isinstance(exc, IfpError) else IfpError(
+                500, "internal_error", "Something went wrong; the request was not answered.")
+            if error is not exc:
+                log_event("internal_error", "error", ids={"build_id": build_id}, error=type(exc).__name__)
             outcome = "error" if error.status >= 500 or error.code == "build_identity_mismatch" else "refused"
             await audit.closed(opened, "query.closed", outcome=outcome, reason_code=error.code, session=session,
                                ids={"build_id": build_id, "decision_id": decision_id},
@@ -300,7 +309,9 @@ def create(settings):
                                        "duration_ms": int((time.monotonic() - started) * 1000),
                                        "standing_restriction_notice": False})
             error.audit_ref = opened
-            raise
+            if error is exc:
+                raise
+            raise error from exc
         # Step 16: query.closed; only then is the envelope returned.
         await audit.closed(opened, "query.closed", session=session,
                            ids={"build_id": build_id, "decision_id": decision_id},

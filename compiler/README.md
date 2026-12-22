@@ -39,14 +39,12 @@ reports all of them at once, then writes nothing.
 | `data-products/<family>/<product>/` (`contract.odcs.yaml`, `mapping.yaml`, `product.yaml`) | ingest plans, data checks, catalog list, plan sources |
 | `agents/<agent>/` (contract, projection, templates, questions, `agent.yaml`, instructions) | compiled contracts and templates, mappings, OpenAPI and MCP lists, builder plans, questions |
 | `systems/<system>/` (`registration.yaml`, `contract.yaml`) | the system's contract, templates, mapping, OpenAPI and MCP lists |
-| `policy/*.yaml`, `policy/rego/*.rego` | policy data and the OPA bundle |
+| `policy/` (`render_bundle.py`, `*.yaml`, `rego/`) | the OPA bundle and the policy data, rendered by `policy/render_bundle.py`; the YAML also for the scopes and purposes the other sources name |
 | the committed `generated/db/record/` | what was released: migrations are additive (below) |
 
-**Policy sources before branch 07.** Branch 07 (`feat/policy-opa-bundle`) writes `policy/`. Until
-it is merged the compiler reads `compiler/bootstrap/policy/`: the six YAML files exactly as
-`generated-layout.md`, section 5, writes them, and the deny-all rules of the skeleton. As soon as
-`policy/` exists the bootstrap folder is not read; remove it then and compile again.
-
+**The policy bundle is rendered by branch 07's renderer.** The compiler loads
+`policy/render_bundle.py` and calls its `render()`; it renders nothing itself. It then refuses a
+release whose `policy` part differs from the bundle's revision.
 ## What it writes
 
 | Path under `generated/` | Section |
@@ -94,8 +92,6 @@ per cell, and the cells differ only by the policy data and the `cells` of the te
   `builder/`; `mappings` = `ontop/`; `templates` = `templates/`; `policy` = `policy/` without
   `.manifest`; `checks` = `checks/`, `ingest/`, `catalog/`, `taxonomies/`; `record_migrations` =
   `db/record/`. The bundle's revision is the `policy` part (`api/opa-policy.md`, 10).
-- **Policy data**: every scope has `all_walls` (false but for `<cell>-all`), so a rule never meets
-  a missing key.
 - **Codes beyond section 8**: `syntax` (a file that does not parse or misses a key), `wrong_name`
   (a name that must equal a folder or another file), `unknown_column` (a mapping or a tag rule
   names a column the data contract lacks), `unsupported_shape` (a shape that cannot become a data

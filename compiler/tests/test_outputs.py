@@ -225,22 +225,16 @@ def test_the_shared_library_reads_the_release(real, tmp_path):
     assert load_release(str(path))["release"].startswith("sha256:")
 
 
-def test_policy_names_agree_with_the_demo_users():
-    """The wall and scope names the bootstrap policy uses are those of deploy/keycloak/demo-users.yaml
-    (branch 07 makes this a test of policy/ itself)."""
-    users_path = ROOT / "deploy" / "keycloak" / "demo-users.yaml"
-    if not users_path.is_file():
-        import pytest
+def test_policy_is_the_policy_branchs_own_render(real):
+    """generated/policy/ is what policy/render_bundle.py (branch 07) renders, byte for byte; the
+    compiler renders nothing a second time."""
+    import importlib.util
 
-        pytest.skip("deploy/ is not in this image")
-    users = yaml.safe_load(users_path.read_text(encoding="utf-8"))
-    from compiler.sources import BOOTSTRAP_POLICY
-
-    scopes = yaml.safe_load((BOOTSTRAP_POLICY / "wall_scopes.yaml").read_text(encoding="utf-8"))["scopes"]
-    assert {s["id"] for s in scopes} == {s["id"] for s in users["wall_scopes"]}
-    walls = yaml.safe_load((BOOTSTRAP_POLICY / "walls.yaml").read_text(encoding="utf-8"))["walls"]
-    assert {w["id"] for w in walls} == {w["id"] for w in users["walls"]}
-
+    spec = importlib.util.spec_from_file_location("render_bundle", ROOT / "policy" / "render_bundle.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    rendered = {f"policy/{path}": data for path, data in module.render(str(ROOT)).items()}
+    assert rendered == {path: data for path, data in real.files.items() if path.startswith("policy/")}
 
 def test_the_bundle_holds_the_rules(real):
     for path in ("policy/bundle/ifp/session.rego", "policy/bundle/ifp/query.rego", "policy/bundle/ifp/model.rego",

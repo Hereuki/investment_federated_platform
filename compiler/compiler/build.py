@@ -168,14 +168,21 @@ def generate(root: pathlib.Path) -> Result:
 
     policy_sources = [f"{sources.policy.folder}/{n}" for n in src.POLICY_FILES]
     contract_sources = sorted(f"{owner.folder}/contract.yaml" for _, owner in sources.contracts.values())
-    data_bytes = dump_json(policy.data(sources))
-    for path, data in policy.bundle_files(sources, data_bytes).items():
-        origin = policy_sources + contract_sources if path.endswith("data.json") else [
-            f"{sources.policy.folder}/rego/{n}" for n, t in policy.REGO_TARGETS.items() if path.endswith(t)]
+    bundle, problems = policy.bundle_files(root)
+    if problems:
+        raise CompileError(problems)
+    renderer = [policy.RENDERER]
+    for path, data in bundle.items():
+        if path.endswith((".manifest", "data.json")):
+            origin = policy_sources + contract_sources + renderer
+        else:
+            origin = [f"{sources.policy.folder}/rego/{path.rsplit('/', 1)[1].replace('authz', 'system_authz')}"] + renderer
         out.put(path, data, origin)
 
     parts = _parts(out.files, onto)
-    out.put(MANIFEST_PATH, policy.manifest(parts["policy"]), policy_sources)
+    if policy.revision(out.files) != parts["policy"]:
+        raise CompileError([Problem(policy.RENDERER, 1, "syntax", "the bundle's revision is not the policy part of "
+                                                                  "release.json (generated-layout.md, 7.9)")])
     digests = {path: sha256_hex(data) for path, data in out.files.items()}
     release = "sha256:" + sha256_hex("".join(f"{k} {parts[k]}\n" for k in sorted(parts)).encode("utf-8"))
     out.put("release.json", {

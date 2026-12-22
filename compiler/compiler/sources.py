@@ -14,10 +14,8 @@ import yaml
 from . import ontology as onto_mod
 from .common import AGENTS, FAMILIES, Problems, listdir, load_yaml, rel
 
-BOOTSTRAP_POLICY = pathlib.Path(__file__).resolve().parent.parent / "bootstrap" / "policy"
 POLICY_FILES = ("walls.yaml", "wall_scopes.yaml", "role_agents.yaml", "purposes.yaml", "model_routing.yaml",
                 "caps.yaml")
-REGO_FILES = ("session.rego", "query.rego", "model.rego", "build.rego", "system_authz.rego")
 
 
 @dataclass
@@ -61,10 +59,8 @@ class System:
 
 @dataclass
 class Policy:
-    folder: str  # repository path, or the bootstrap folder of the compiler
-    bootstrap: bool
+    folder: str  # repository path: policy
     documents: dict  # file name -> YAML document
-    rego: dict  # file name -> bytes
 
 
 @dataclass
@@ -186,24 +182,11 @@ def _systems(root: pathlib.Path, problems: Problems) -> dict:
 
 
 def _policy(root: pathlib.Path, problems: Problems) -> Policy:
-    """policy/ when the repository has it; otherwise the compiler's bootstrap copy.
-
-    Branch 07 writes policy/. Until it is merged the compiler reads compiler/bootstrap/policy/,
-    which holds the policy sources exactly as docs/contracts/generated-layout.md, section 5,
-    writes them, and the deny-all rules of the skeleton.
-    """
+    """The policy sources of policy/ (branch 07). The compiler reads the YAML for the facts the
+    other sources depend on; the bundle itself is rendered by policy/render_bundle.py."""
     folder = root / "policy"
-    bootstrap = not folder.is_dir()
-    if bootstrap:
-        folder = BOOTSTRAP_POLICY
+    if not folder.is_dir():
+        problems.add("policy", "syntax", "the folder policy/ is missing")
+        return Policy("policy", {name: {} for name in POLICY_FILES})
     documents = {name: _yaml(problems, folder / name, {}) for name in POLICY_FILES}
-    rego = {}
-    for name in REGO_FILES:
-        path = folder / "rego" / name
-        if path.is_file():
-            rego[name] = path.read_bytes()
-        else:
-            problems.add(path if not bootstrap else f"compiler/bootstrap/policy/rego/{name}", "syntax",
-                         f"the policy rule file rego/{name} is missing")
-    shown = "compiler/bootstrap/policy" if bootstrap else rel(root, folder)
-    return Policy(shown, bootstrap, documents, rego)
+    return Policy(rel(root, folder), documents)

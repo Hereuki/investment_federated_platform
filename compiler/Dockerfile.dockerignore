@@ -11,8 +11,6 @@
 !generated/
 !compiler/
 compiler/l2/
-# The demo people's walls and scopes: a test compares the policy names with them.
-!deploy/keycloak/demo-users.yaml
 
 **/__pycache__/
 **/.pytest_cache/

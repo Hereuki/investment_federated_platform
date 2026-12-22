@@ -22,7 +22,6 @@ USER root
 COPY compiler/requirements.txt /opt/compiler/requirements.txt
 RUN pip install --no-deps -r /opt/compiler/requirements.txt && pip check
 COPY compiler/compiler /opt/compiler/compiler
-COPY compiler/bootstrap /opt/compiler/bootstrap
 ENV PYTHONPATH=/opt/compiler
 RUN python -m compileall -q /opt/compiler/compiler
 

@@ -24,6 +24,8 @@ FROM service AS test
 USER root
 RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY services/model-fetch/tests /app/tests
+# The page that lists the models and their licences: a test compares it with pins.json.
+COPY THIRD-PARTY-MODELS.md /app/THIRD-PARTY-MODELS.md
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider /app/tests
 

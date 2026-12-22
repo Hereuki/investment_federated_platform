@@ -6,6 +6,10 @@ to its final name. So a file with a final name is always complete and checked.
 A broken download continues where it stopped (HTTP Range). If the server does not support
 that, the file is fetched again from the start.
 
+Requests go to a short list of hosts only: the host of MODEL_FETCH_BASE_URL, and the hosts of
+DOWNLOAD_HOSTS, to which the model site sends the request for a large file on. A redirect to
+any other host is refused before a connection to it is opened.
+
 Three kinds of failure, one exit code each (docs/contracts/api/jobs.md, section 4):
 FetchError (1, could not download), ChecksumError (2, not the pinned file), VolumeError (3, the
 volume cannot be written or is too small).
@@ -32,6 +36,11 @@ DISK_MARGIN = 64 * 1024 * 1024
 USER_AGENT = "ifp-model-fetch"  # no token and no cookie is ever sent
 FILE_MODE = 0o644
 FOLDER_MODE = 0o755
+# Where a redirect may lead, besides the host of MODEL_FETCH_BASE_URL itself. An entry that
+# starts with a dot stands for every name that ends with it. The model site answers the
+# request for a large file with a redirect to one of its own file hosts; on 2026-12-22 that
+# was us.aws.cdn.hf.co.
+DOWNLOAD_HOSTS: tuple[str, ...] = (".huggingface.co", ".hf.co")
 
 
 class FetchError(Exception):
@@ -49,6 +58,54 @@ class ChecksumError(FetchError):
 
 class VolumeError(FetchError):
     """The models volume cannot be written, or has too little free space."""
+
+
+class HostRefused(FetchError):
+    """A redirect names a host that is not on the list. Nothing was asked of that host."""
+
+
+def host_is_listed(host: str | None, base_host: str | None, listed: tuple[str, ...] | None = None) -> bool:
+    """True for the host of MODEL_FETCH_BASE_URL and for the names of DOWNLOAD_HOSTS."""
+    host = (host or "").lower().rstrip(".")
+    if not host:
+        return False
+    if host == (base_host or "").lower().rstrip("."):
+        return True
+    for entry in DOWNLOAD_HOSTS if listed is None else listed:
+        entry = entry.lower()
+        if host.endswith(entry) if entry.startswith(".") else host == entry:
+            return True
+    return False
+
+
+def check_redirect(base_url: str, new_url: str, file_name: str) -> None:
+    """Refuse a redirect that leaves the listed hosts, or that leaves https for http."""
+    base, new = urllib.parse.urlsplit(base_url), urllib.parse.urlsplit(new_url)
+    if new.scheme not in ("http", "https") or (base.scheme == "https" and new.scheme != "https"):
+        raise HostRefused(
+            f"could not download {file_name}: {base.hostname} sent the request on to an address that "
+            "does not use https. It was not followed.",
+            "redirect without https",
+        )
+    if not host_is_listed(new.hostname, base.hostname):
+        raise HostRefused(
+            f"could not download {file_name}: {base.hostname} sent the request on to {new.hostname}, "
+            "which is not on the list of download hosts. It was not followed and nothing was asked "
+            "of that host.",
+            "redirect to a host that is not listed",
+        )
+
+
+class _ListedRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to a listed host. The check runs before any connection."""
+
+    def __init__(self, base_url: str, file_name: str) -> None:
+        self._base_url = base_url
+        self._file_name = file_name
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_redirect(self._base_url, newurl, self._file_name)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def could_not_download(pinned: Pinned, url: str, reason: str) -> FetchError:
@@ -126,18 +183,23 @@ def download(
     timeout: float = TIMEOUT_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
     progress: Callable[[int], None] = lambda done: None,
+    continued: Callable[[int], None] = lambda have: None,
     opener: urllib.request.OpenerDirector | None = None,
 ) -> None:
     """Fill `part` until it has the pinned size. Retries; continues a partial file.
+
+    `continued(have)` is called each time the server agrees to send the rest of a partial
+    file of `have` bytes (HTTP 206).
 
     `failures` counts tries in a row that brought no new bytes; `retries` of them end the
     download. A try that brought bytes and then broke sets it back to 0, so a long download
     over a poor line can go on; `tries` caps the whole thing.
 
-    The default opener follows redirects, honours HTTPS_PROXY and NO_PROXY, and keeps no
-    cookies. The only header added is the user agent (and Range, to continue a file).
+    The default opener follows redirects to listed hosts only (check_redirect), honours
+    HTTPS_PROXY and NO_PROXY, and keeps no cookies. The only header added is the user agent
+    (and Range, to continue a file).
     """
-    opener = opener or urllib.request.build_opener()
+    opener = opener or urllib.request.build_opener(_ListedRedirects(url, pinned.name))
     failures = 0
     tries = 0
     restarts = 0  # times the server refused to continue our partial file
@@ -170,6 +232,7 @@ def download(
                         last_problem = "the server sent another part of the file than asked for"
                         continue
                     mode = "ab"
+                    continued(have)
                 elif status == 200:
                     mode, have = "wb", 0  # no Range support (or none asked): from the start
                 else:
@@ -242,6 +305,7 @@ def fetch_file(
     timeout: float = TIMEOUT_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
     progress: Callable[[int], None] = lambda done: None,
+    continued: Callable[[int], None] = lambda have: None,
 ) -> str:
     """Make sure `wanted.target` is the pinned file. Returns "kept" or "downloaded".
 
@@ -268,7 +332,10 @@ def fetch_file(
     refused: ChecksumError | None = None
     for _ in range(max(1, retries)):
         try:
-            download(url, part, pinned, retries=retries, timeout=timeout, sleep=sleep, progress=progress)
+            download(
+                url, part, pinned,
+                retries=retries, timeout=timeout, sleep=sleep, progress=progress, continued=continued,
+            )
         except ChecksumError as exc:
             _remove(part)
             refused = exc

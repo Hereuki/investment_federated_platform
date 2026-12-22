@@ -1,7 +1,9 @@
 """The pinned files (pins.json) and what this run wants of them.
 
 Nothing is downloaded that is not in pins.json with a revision, a size and a SHA-256.
-Shape of the file: docs/contracts/api/jobs.md, section 4.
+Shape of the file: docs/contracts/api/jobs.md, section 4. One field is added here: every
+model also names its licence ("licence": an SPDX name such as "MIT"), so that the licence
+is recorded beside the checksums (docs/test-plans/job-model-fetch.md, "What it must do", 2).
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ _REVISION = re.compile(r"^[0-9a-f]{40}$")  # a commit, never a branch name such 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 _NAME_PART = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*$")
+_LICENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$")  # an SPDX name: "Apache-2.0", "MIT"
 
 
 class PinsError(Exception):
@@ -29,6 +32,7 @@ class Pinned:
     name: str  # path inside the model repository, with forward slashes
     size: int
     sha256: str
+    licence: str = ""  # the licence of the model this file belongs to, as pins.json names it
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,12 @@ def load_pins(path: str) -> dict[str, list[Pinned]]:
                 f"pins.json: the revision of {repo} must be a full commit id (40 hex characters), "
                 "not a branch or tag."
             )
+        licence = model.get("licence")
+        if not isinstance(licence, str) or not _LICENCE.match(licence):
+            raise PinsError(
+                f"pins.json: {repo} needs licence: the name of its licence, for example \"MIT\". "
+                "A model without a recorded licence is not downloaded."
+            )
         if not isinstance(files, list) or not files:
             raise PinsError(f"pins.json: {repo} lists no file.")
         pinned: list[Pinned] = []
@@ -85,7 +95,7 @@ def load_pins(path: str) -> dict[str, list[Pinned]]:
                 raise PinsError(f"pins.json: {repo}/{name} needs a SHA-256 (64 lower-case hex characters).")
             if any(other.name == name for other in pinned):
                 raise PinsError(f"pins.json: {repo}/{name} is listed twice.")
-            pinned.append(Pinned(repo, revision, name, size, digest))
+            pinned.append(Pinned(repo, revision, name, size, digest, licence))
         result[repo] = pinned
     return result
 

@@ -16,6 +16,7 @@ LLM_FILE = "tiny.gguf"
 EMBED_REPO = "Test/tiny-embed"
 REVISION_LLM = "a" * 40
 REVISION_EMBED = "b" * 40
+LICENCES = {LLM_REPO: "Apache-2.0", EMBED_REPO: "MIT"}
 
 
 def content(name, size):
@@ -38,16 +39,32 @@ class FakeSite:
         self.files = {f"/{repo}/resolve/{revision}/{name}": data for (repo, revision, name), data in FILES.items()}
         self.requests = []  # (path, Range header or None)
         self.headers = []  # the headers of every request, as a dict
-        # path suffix -> rule. Rules: {"redirect": True}, {"drop_after": n, "times": k},
-        # {"ignore_range": True}, {"status": code, "times": k}, {"body": bytes}
+        # path suffix -> rule. Rules: {"redirect": True}, {"redirect": True, "to_host": name},
+        # {"drop_after": n, "times": k}, {"ignore_range": True}, {"status": code, "times": k},
+        # {"body": bytes}. A rule with "times" may name the rule that follows it: "then".
         self.rules = {}
         self.lock = threading.Lock()
+        self.port = 0
 
     def rule_for(self, path):
         for suffix, rule in self.rules.items():
             if path.endswith(suffix):
                 return rule
         return {}
+
+    def use(self, path):
+        """The rule for this request and whether it still applies. Counts "times" down; when
+        they are used up and the rule names a "then", that rule takes its place."""
+        rule = self.rule_for(path)
+        times = rule.get("times")
+        active = times is None or times > 0
+        if times is not None and times > 0:
+            rule["times"] = times - 1
+            if rule["times"] == 0 and "then" in rule:
+                for suffix in list(self.rules):
+                    if self.rules[suffix] is rule:
+                        self.rules[suffix] = rule["then"]
+        return rule, active
 
 
 def _handler(site):
@@ -63,17 +80,14 @@ def _handler(site):
             with site.lock:
                 site.requests.append((path, range_header))
                 site.headers.append(dict(self.headers.items()))
-                rule = site.rule_for(path)
-                times = rule.get("times")
-                active = times is None or times > 0
-                if times is not None and times > 0:
-                    rule["times"] = times - 1
+                rule, active = site.use(path)
 
             if path.startswith("/cdn"):
                 path = path[len("/cdn"):]
             elif rule.get("redirect"):
                 self.send_response(302)
-                self.send_header("Location", "/cdn" + path)
+                other = rule.get("to_host")  # another name for this same server
+                self.send_header("Location", (f"http://{other}:{site.port}" if other else "") + "/cdn" + path)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -120,9 +134,11 @@ def _handler(site):
 def site():
     fake = FakeSite()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _handler(fake))
+    server.handle_error = lambda request, client_address: None  # a line cut on purpose is no news
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    fake.base_url = f"http://127.0.0.1:{server.server_address[1]}"
+    fake.port = server.server_address[1]
+    fake.base_url = f"http://127.0.0.1:{fake.port}"
     yield fake
     server.shutdown()
     server.server_close()
@@ -133,7 +149,9 @@ def lock_file(tmp_path):
     """A pins file that pins the files of the fake site."""
     models = {}
     for (repo, revision, name), data in FILES.items():
-        models.setdefault(repo, {"repo": repo, "revision": revision, "files": []})["files"].append(
+        models.setdefault(
+            repo, {"repo": repo, "revision": revision, "licence": LICENCES[repo], "files": []}
+        )["files"].append(
             {"path": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         )
     path = tmp_path / "pins.json"

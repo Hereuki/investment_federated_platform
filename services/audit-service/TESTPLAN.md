@@ -8,7 +8,7 @@ Full plans: `docs/test-plans/audit-service.md` (AUD), `docs/test-plans/db-audit.
 | Form | What is real | How to run |
 |---|---|---|
 | unit | the service code; a store in memory with the rules of the database, a stand-in for `audit-anchor`, keys in the layout `keys-init` writes | `docker build -f services/audit-service/Dockerfile --build-context ifp/python-base=docker-image://<base image> --target test .` |
-| L2 | PostgreSQL 18 with the first-start scripts of `deploy/db/audit/`, `volumes-init`, `keys-init`, `audit-anchor` at 64 MiB without swap, two instances of `audit-service` on one database | `sh services/audit-service/checks/l2.sh` |
+| L2 | PostgreSQL 18 with the first-start scripts of `deploy/db/audit/`, `volumes-init`, `keys-init`, `audit-anchor` at 64 MiB without swap, two instances of `audit-service` on one database, each at 160 MiB without swap | `sh services/audit-service/checks/l2.sh` |
 
 A test with the fixture `h` runs in both forms with the same code: in the unit form through
 the application in memory, in the L2 form over HTTP against the running service, with the
@@ -16,9 +16,12 @@ command line as a process of its own. A test with `unit` or `l2` runs in that fo
 In the tables: **both**, **unit**, **L2**; **script** means a part of `checks/l2.sh`.
 
 Files: `tests/test_events.py`, `test_answers.py`, `test_erasure_lookup.py`,
-`test_anchor_verify.py` (both forms and unit), `test_l2.py` (L2 only), `l2_writer.py` (the
-writer process of AUD-20), `l2_steps.py` (single steps for the script), `support.py` and
+`test_anchor_verify.py` (both forms and unit), `test_memory.py` (the body budget; its
+measuring tests run in both forms), `test_l2.py` (L2 only), `l2_writer.py` (the writer
+process of AUD-20), `l2_steps.py` (single steps for the script), `support.py` and
 `harness.py` (shared).
+
+Counts: unit form 136 passed, 18 skipped; L2 form 110 passed, 44 skipped.
 
 ## Cases of the test plan (AUD)
 
@@ -117,6 +120,28 @@ writer process of AUD-20), `l2_steps.py` (single steps for the script), `support
 | a broken chain tail at start | `test_chain_tail_broken_at_start_is_shown_and_events_are_still_accepted` | unit |
 | a missing key file, wrong settings, no database | `test_missing_key_file_stops_the_start_with_a_plain_message`, `test_wrong_settings_stop_the_start`, `test_command_line_without_settings_or_database_could_not_run` | unit |
 | the first request after a restart of the database | "audit-service writes again after the restart of its database" | script part 5 |
+
+## Tests for the findings of the review
+
+Each of these was written to fail on the code as it was reviewed. Where a control is named,
+the failure was seen: the test was run once against a project in which the fix was taken away.
+
+| Finding | Test | Form |
+|---|---|---|
+| M1 the destroyed key stayed in the files of the database server | `test_m1_after_an_erasure_no_file_of_the_database_server_holds_the_key` (the key is searched in every file of the database folder and of `pg_wal`, before and after). Control: with the MAINTAIN right taken away it fails on a table file, with `pg_checkpoint` taken away on a WAL segment | L2 |
+| M1 when and how often the files are cleaned | `test_m1_an_erasure_scrubs_the_key_table_once_after_its_commit`, `test_m1_a_scrub_that_could_not_finish_is_tried_again`, `test_m1_a_scrub_the_server_does_not_permit_is_reported_and_not_repeated`, `test_m1_a_start_that_finds_a_destroyed_key_scrubs_once`, `test_m1_the_row_versions_the_server_had_to_keep_are_read_from_its_notices` | unit |
+| M2 a key row deleted or emptied by hand | `test_m2_a_key_row_deleted_or_emptied_by_hand_is_found_by_verify` (as superuser); `test_m2_a_key_that_is_gone_without_an_erasure_event_is_a_finding` | L2; unit |
+| M2 an erasure event without a destroyed key | `test_m2_an_erasure_event_must_be_matched_by_a_destroyed_key` | unit |
+| M3 three bodies of the largest size at once | `test_m3_three_events_of_the_largest_size_at_once_do_not_end_the_service` (three bodies of 32 MiB; then 16 and 10 payloads of text outside the Basic Multilingual Plane; a body of 1.4 million values), and the memory counters of both instances after the tests. Control: against an instance without the budget the kernel ends it (exit code 137) | L2; script part 2 |
+| M3 the budget | `test_m3_small_bodies_are_free_and_others_are_charged_their_worst_cost`, `test_m3_large_bodies_are_worked_on_one_after_the_other`, `test_m3_a_body_that_waits_too_long_or_behind_too_many_is_refused`, `test_m3_a_cancelled_wait_leaves_the_budget_as_it_was`, `test_m3_once_a_body_is_read_its_charge_is_raised_to_what_parsing_it_takes` | unit and L2 runner |
+| M3 the cost of a body is an upper bound | `test_m3_the_cost_of_a_body_is_an_upper_bound_of_what_parsing_it_takes` (13 bodies, measured with tracemalloc), `test_m3_the_cost_of_a_body_of_very_many_values_is_an_upper_bound_too` (12 bodies), `test_m3_the_values_of_a_body_are_counted_outside_its_texts_and_in_one_pass` | unit and L2 runner |
+| M3 413 and 503 through the API | `test_m3_a_body_that_would_take_too_much_memory_is_refused_before_it_is_parsed`, `test_m3_while_the_budget_is_full_a_large_body_gets_503_and_a_small_one_is_served`, `test_m3_a_body_of_very_many_values_is_charged_what_it_takes_or_refused` | unit |
+| m1 a burst is not a lag | `test_m1_a_burst_of_events_is_not_an_anchor_lag_until_it_has_waited` | unit |
+| m2 time stamp, order and repeats of anchor lines | `test_m2_a_changed_time_stamp_a_repeated_line_and_lines_out_of_order_are_reported`; the three variants in `test_tampered_and_truncated_anchor_file_is_found_by_verify` | unit; L2 |
+| m3 events removed right after their anchor | `test_m3_events_removed_after_their_anchor_are_reported_without_waiting`, `test_m3_a_new_line_is_still_compared_with_the_event_it_names` | unit |
+| m4 a service names another service as actor | `test_m4_a_service_cannot_name_another_service_as_the_actor` | both |
+| m5 a wall scope without a session token | `test_m5_a_wall_scope_without_a_session_token_must_be_registered_for_this_cell`; `test_m5_a_registered_wall_scope_of_the_other_cell_is_refused_and_missing_policy_data_refuses` | both; unit |
+| m6 the migrations and the chain lock | `test_m6_migrations_do_not_wait_for_the_chain_lock` (the chain lock is held by another connection). Control: with the key set back to 7801 the migrations do not return while the lock is held; the same name in `test_anchor_verify.py` (the two keys differ) | L2; unit |
 
 ## The slice check
 

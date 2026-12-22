@@ -1,0 +1,208 @@
+# Domain: securities and instruments.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:Issuer a owl:Class ;
+    rdfs:label "Issuer" ;
+    skos:altLabel "company", "issuing company" ;
+    skos:definition "A company or other legal entity that issues instruments such as shares or bonds." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer> .
+
+ifp:Instrument a owl:Class ;
+    rdfs:label "Instrument" ;
+    skos:altLabel "security", "financial instrument" ;
+    skos:definition "A financial instrument that can be held or traded, such as a share or a bond." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/FinancialInstrument> .
+
+ifp:Venue a owl:Class ;
+    rdfs:label "Venue" ;
+    skos:altLabel "exchange", "trading venue" ;
+    skos:definition "A place where instruments are listed and traded." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/Markets/Exchange> .
+
+ifp:Fund a owl:Class ;
+    rdfs:label "Fund" ;
+    skos:altLabel "investment fund" ;
+    skos:definition "A pool of money from many investors that is invested as one portfolio under a set of rules." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/Pools/CollectiveInvestmentVehicle> .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:issuedBy a owl:ObjectProperty ;
+    rdfs:label "issued by" ;
+    skos:altLabel "issuer of" ;
+    skos:definition "The instrument was issued by the issuer." ;
+    rdfs:domain ifp:Instrument ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:listedOn a owl:ObjectProperty ;
+    rdfs:label "listed on" ;
+    skos:altLabel "listing" ;
+    skos:definition "The instrument is admitted to trading on the venue." ;
+    rdfs:domain ifp:Instrument ;
+    rdfs:range ifp:Venue ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:classifiedAs a owl:ObjectProperty ;
+    rdfs:label "classified as" ;
+    skos:altLabel "sector of", "sector membership" ;
+    skos:definition "The issuer belongs to the sector node. This membership is dated: when an issuer moves to another node, the old link gets an end date and a new link starts." ;
+    rdfs:domain ifp:Issuer ;
+    rdfs:range ifp:SectorNode ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:suppliesTo a owl:ObjectProperty ;
+    rdfs:label "supplies to" ;
+    skos:altLabel "supplier", "supplier of", "supply link" ;
+    skos:definition "The first issuer sells goods or services to the second issuer. Read from the second issuer, the first is one of its suppliers." ;
+    rdfs:domain ifp:Issuer ;
+    rdfs:range ifp:Issuer ;
+    ifp:attribute [
+        ifp:name "revenueSharePct" ;
+        ifp:datatype xsd:decimal ;
+        rdfs:label "revenue share (percent)" ;
+        skos:altLabel "revenue share" ;
+        skos:definition "The share of the supplier's revenue that comes from this customer, in percent." ] ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "supply_chain_peer" .
+
+ifp:peerOf a owl:ObjectProperty ;
+    rdfs:label "peer of" ;
+    skos:altLabel "peer", "comparable company" ;
+    skos:definition "The second issuer is a peer of the first: a comparable company in the same line of business. Read from the first issuer, its peers are the issuers this link points to." ;
+    rdfs:domain ifp:Issuer ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "supply_chain_peer" .
+
+ifp:sensitiveTo a owl:ObjectProperty ;
+    rdfs:label "sensitive to" ;
+    skos:altLabel "macro sensitivity", "macro link" ;
+    skos:definition "The issuer's business moves with the macro indicator." ;
+    rdfs:domain ifp:Issuer ;
+    rdfs:range ifp:MacroIndicator ;
+    ifp:attribute [
+        ifp:name "sensitivityBeta" ;
+        ifp:datatype xsd:decimal ;
+        rdfs:label "sensitivity" ;
+        skos:definition "How strongly the issuer moves with the indicator. A positive number means it moves the same way, a negative number the opposite way." ] ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "macro_linkages" .
+
+ifp:hasPortfolio a owl:ObjectProperty ;
+    rdfs:label "has portfolio" ;
+    skos:altLabel "fund portfolio" ;
+    skos:definition "The fund's money is invested in the portfolio." ;
+    rdfs:domain ifp:Fund ;
+    rdfs:range ifp:Portfolio ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:domiciledIn a owl:ObjectProperty ;
+    rdfs:label "domiciled in" ;
+    skos:altLabel "domicile" ;
+    skos:definition "The fund is legally established in the jurisdiction." ;
+    rdfs:domain ifp:Fund ;
+    rdfs:range ifp:Jurisdiction ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:governedBy a owl:ObjectProperty ;
+    rdfs:label "governed by" ;
+    skos:altLabel "governing regulation" ;
+    skos:definition "The fund must follow the regulation." ;
+    rdfs:domain ifp:Fund ;
+    rdfs:range ifp:Regulation ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:name a owl:DatatypeProperty ;
+    rdfs:label "name" ;
+    skos:definition "The name a thing is known by." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate", "fund_mandate_benchmark", "people_governance", "client",
+                  "risk_factor_exposure", "esg_stewardship", "macro_linkages" .
+
+ifp:countryCode a owl:DatatypeProperty ;
+    rdfs:label "country code" ;
+    skos:altLabel "country" ;
+    skos:definition "The two-letter ISO 3166 code of a country: where an issuer is incorporated, where a venue operates, or the country of a jurisdiction." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate", "fund_mandate_benchmark" .
+
+ifp:instrumentType a owl:DatatypeProperty ;
+    rdfs:label "instrument type" ;
+    skos:definition "The kind of instrument: equity (a share) or bond." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:currency a owl:DatatypeProperty ;
+    rdfs:label "currency" ;
+    skos:definition "The three-letter code of the currency an amount or price is stated in." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate", "fund_mandate_benchmark", "client" .
+
+ifp:registrationNumber a owl:DatatypeProperty ;
+    rdfs:label "registration number" ;
+    skos:definition "The number under which a fund is registered in its jurisdiction." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+# The three market identifiers below are public ISO standards, not licensed
+# taxonomies. Every value in this platform is invented. A value is dated like
+# any other value: each version of a record row has its own from-date.
+
+ifp:isin a owl:DatatypeProperty ;
+    rdfs:label "ISIN" ;
+    skos:altLabel "international securities identification number" ;
+    skos:definition "The twelve-character international number of an instrument (ISO 6166). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:lei a owl:DatatypeProperty ;
+    rdfs:label "LEI" ;
+    skos:altLabel "legal entity identifier" ;
+    skos:definition "The twenty-character code of a legal entity (ISO 17442). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:mic a owl:DatatypeProperty ;
+    rdfs:label "MIC" ;
+    skos:altLabel "market identifier code" ;
+    skos:definition "The four-character code of a venue (ISO 10383). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .

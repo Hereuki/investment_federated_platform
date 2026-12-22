@@ -1,0 +1,34 @@
+# Domain: macro indicators.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# This domain has no relation of its own. The relation that ends at its class
+# lives with its subject class (ifp:sensitiveTo in instruments).
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:MacroIndicator a owl:Class ;
+    rdfs:label "Macro indicator" ;
+    skos:altLabel "economic indicator", "macro series" ;
+    skos:definition "A regular measure of the economy as a whole, such as a rate of price rises or an interest rate. The indicators held here are invented stand-ins." ;
+    ifp:domain "macro" ;
+    ifp:coreGraph "macro_linkages" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/IND/EconomicIndicators/EconomicIndicators/EconomicIndicator> .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:unit a owl:DatatypeProperty ;
+    rdfs:label "unit" ;
+    skos:altLabel "unit of measure" ;
+    skos:definition "The unit a macro indicator's values are stated in, for example pct or index." ;
+    rdfs:range xsd:string ;
+    ifp:domain "macro" ;
+    ifp:coreGraph "macro_linkages" .

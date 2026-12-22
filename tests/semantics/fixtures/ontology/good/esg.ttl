@@ -1,0 +1,39 @@
+# Good records of the domain "esg". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+id:esg_assessment\/ESG-GL-0001 a ifp:EsgAssessment ;
+    ifp:totalScore "62"^^xsd:decimal ;
+    ifp:environmentScore 58.5 ;
+    ifp:socialScore 64.0 ;
+    ifp:governanceScore 63.5 ;
+    ifp:assessmentDate "2026-11-30"^^xsd:date ;
+    ifp:assesses id:issuer\/ISS-GL-0001 .
+
+# The lowest and the highest score are allowed.
+id:esg_assessment\/ESG-GL-0002 a ifp:EsgAssessment ;
+    ifp:totalScore 0.0 ;
+    ifp:governanceScore 100.0 ;
+    ifp:assessmentDate "2026-11-30"^^xsd:date ;
+    ifp:assesses id:issuer\/ISS-GL-0002 .
+
+id:esg_topic\/E a ifp:EsgTopic ;
+    ifp:name "Stand-in Pillar E" ;
+    ifp:code "E" ;
+    ifp:hierarchyLevel 1 .
+
+id:esg_topic\/E1 a ifp:EsgTopic ;
+    ifp:name "Stand-in Topic E1" ;
+    ifp:code "E1" ;
+    ifp:hierarchyLevel 2 ;
+    ifp:partOfTopic id:esg_topic\/E .
+
+id:engagement\/ENG-EU-9001 a ifp:Engagement ;
+    ifp:summary "Asked the issuer for a plan to cut the gases it releases." ;
+    ifp:engagementStatus "open" ;
+    ifp:engagementDate "2026-10-05"^^xsd:date ;
+    ifp:engagesWith id:issuer\/ISS-GL-0001 ;
+    ifp:concernsTopic id:esg_topic\/E1 ;
+    ifp:ledBy id:employee\/EMP-EU-9001 .

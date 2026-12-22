@@ -1,0 +1,28 @@
+# Bad records of the domain "risk". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# No value.
+id:factor_exposure\/BAD-FEX-NO-VALUE a ifp:FactorExposure ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
+# A value outside the allowed range.
+id:factor_exposure\/BAD-FEX-RANGE a ifp:FactorExposure ;
+    ifp:exposureValue 12.5 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
+# An exposure to something that is not a risk factor.
+id:factor_exposure\/BAD-FEX-FACTOR a ifp:FactorExposure ;
+    ifp:exposureValue 0.1 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:benchmark\/BMK-GL-0001 .
+
+# A code in small letters.
+id:risk_factor\/BAD-FAC-CODE a ifp:RiskFactor ;
+    ifp:name "Bad factor: code in small letters" ;
+    ifp:code "value" .

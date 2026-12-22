@@ -1,0 +1,54 @@
+# Bad records of the domain "clients". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# A weight below zero. This is the rejected row of the demo world, case P4,
+# row 4 (weight_pct = -3.0).
+id:holding\/HLD-PRT-EU-M001-INS-GL-0053 a ifp:Holding ;
+    ifp:quantity 100.0 ;
+    ifp:weightPct -3.0 ;
+    ifp:heldIn id:portfolio\/PRT-EU-M901 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+
+# A weight above 100 percent.
+id:holding\/BAD-HLD-WEIGHT-HIGH a ifp:Holding ;
+    ifp:quantity 100.0 ;
+    ifp:weightPct 100.5 ;
+    ifp:heldIn id:portfolio\/PRT-EU-M901 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+
+# No currency: an amount must say what it is counted in.
+id:portfolio\/BAD-PRT-NO-CURRENCY a ifp:Portfolio ;
+    ifp:name "Bad portfolio: value without a currency" ;
+    ifp:navAmount 500.0 .
+
+# A client type that is not in the list.
+id:client\/BAD-CLI-TYPE a ifp:Client ;
+    ifp:name "Bad client: unknown type" ;
+    ifp:clientType "bank" .
+
+# A limit above 100 percent.
+id:mandate_restriction\/BAD-RST-LIMIT a ifp:MandateRestriction ;
+    ifp:restrictionText "Bad restriction: limit of 150 percent" ;
+    ifp:restrictionType "issuer_limit" ;
+    ifp:limitPct 150.0 ;
+    ifp:restricts id:mandate\/MND-EU-901 .
+
+# Given by something that is not a client.
+id:mandate\/BAD-MND-CLIENT a ifp:Mandate ;
+    ifp:name "Bad mandate: given by a contact" ;
+    ifp:givenBy id:client_contact\/CCT-EU-9001 .
+
+# A value below zero.
+id:portfolio\/BAD-PRT-NAV a ifp:Portfolio ;
+    ifp:name "Bad portfolio: negative value" ;
+    ifp:navAmount -1.0 ;
+    ifp:currency "EUR" .
+
+# Two job titles.
+id:client_contact\/BAD-CCT-TWO-TITLES a ifp:ClientContact ;
+    ifp:name "Sample Contact Two" ;
+    ifp:jobTitle "First title" , "Second title" .

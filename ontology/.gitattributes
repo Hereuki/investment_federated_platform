@@ -1,0 +1,3 @@
+# Source files have LF line endings on every machine
+# (docs/contracts/generated-layout.md, section 1).
+* text=auto eol=lf

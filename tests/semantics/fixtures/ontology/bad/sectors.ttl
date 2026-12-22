@@ -1,0 +1,31 @@
+# Bad records of the domain "sectors". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# A code with a letter.
+id:sector_node\/BAD-SEC-CODE a ifp:SectorNode ;
+    ifp:name "Bad node: code with a letter" ;
+    ifp:code "10A" ;
+    ifp:hierarchyLevel 1 .
+
+# A level deeper than the hierarchy has.
+id:sector_node\/BAD-SEC-LEVEL a ifp:SectorNode ;
+    ifp:name "Bad node: level 4" ;
+    ifp:code "101010" ;
+    ifp:hierarchyLevel 4 .
+
+# A name that is a number.
+id:sector_node\/BAD-SEC-NAME-TYPE a ifp:SectorNode ;
+    ifp:name 42 ;
+    ifp:code "20" ;
+    ifp:hierarchyLevel 1 .
+
+# Part of something that is not a sector node.
+id:sector_node\/BAD-SEC-PARENT a ifp:SectorNode ;
+    ifp:name "Bad node: parent is an issuer" ;
+    ifp:code "3010" ;
+    ifp:hierarchyLevel 2 ;
+    ifp:partOfSector id:issuer\/ISS-GL-0001 .

@@ -1,0 +1,25 @@
+# Good records of the domain "governance". All invented. The ids with 9 are
+# sample ids of this test, not entities of the demo world.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+id:person\/PER-GL-9001 a ifp:Person ;
+    ifp:name "Sample Officer One" ;
+    ifp:holdsRoleAt id:issuer\/ISS-GL-0001 .
+
+id:person\/PER-GL-9002 a ifp:Person ;
+    ifp:name "Sample Chair Two" ;
+    ifp:holdsRoleAt id:issuer\/ISS-GL-0001 .
+
+id:employee\/EMP-EU-9001 a ifp:Employee ;
+    ifp:name "Sample Analyst One" ;
+    ifp:jobTitle "Stewardship analyst" .
+
+id:deal_event\/DEAL-EU-9001 a ifp:DealEvent ;
+    ifp:headline "Sample project: possible offer for Brightwater Utilities plc" ;
+    ifp:dealStatus "pending" ;
+    ifp:indicativeValue 1234.50 ;
+    ifp:currency "EUR" ;
+    ifp:targets id:issuer\/ISS-GL-0002 .

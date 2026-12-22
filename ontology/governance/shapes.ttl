@@ -1,0 +1,26 @@
+# Shapes of the domain: corporate governance.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:PersonShape a sh:NodeShape ;
+    sh:targetClass ifp:Person ;
+    sh:property [ sh:path ifp:name ;        sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:holdsRoleAt ; sh:class ifp:Issuer ] .
+
+ifp:EmployeeShape a sh:NodeShape ;
+    sh:targetClass ifp:Employee ;
+    sh:property [ sh:path ifp:name ;     sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:jobTitle ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+
+ifp:DealEventShape a sh:NodeShape ;
+    sh:targetClass ifp:DealEvent ;
+    sh:property [ sh:path ifp:headline ;        sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:dealStatus ;      sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( "pending" "completed" "withdrawn" ) ] ;
+    sh:property [ sh:path ifp:indicativeValue ; sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ] ;
+    sh:property [ sh:path ifp:currency ;        sh:datatype xsd:string ;  sh:maxCount 1 ;
+                  sh:pattern "^[A-Z]{3}$" ] ;
+    sh:property [ sh:path ifp:targets ;         sh:class ifp:Issuer ] .

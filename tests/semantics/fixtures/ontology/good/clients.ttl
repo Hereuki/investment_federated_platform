@@ -1,0 +1,71 @@
+# Good records of the domain "clients". All invented. The ids with 9 are
+# sample ids of this test, not entities of the demo world.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+id:client\/CLI-EU-9001 a ifp:Client ;
+    ifp:name "Sample Pension Trust" ;
+    ifp:clientType "pension_fund" .
+
+id:client_contact\/CCT-EU-9001 a ifp:ClientContact ;
+    ifp:name "Sample Contact One" ;
+    ifp:jobTitle "Head of investments" ;
+    ifp:contactFor id:client\/CLI-EU-9001 .
+
+id:mandate\/MND-EU-901 a ifp:Mandate ;
+    ifp:name "Sample Pension Mandate" ;
+    ifp:objective "Long-term real return for pension liabilities." ;
+    ifp:currency "EUR" ;
+    ifp:givenBy id:client\/CLI-EU-9001 ;
+    ifp:hasMandatePortfolio id:portfolio\/PRT-EU-M901 ;
+    ifp:subjectTo id:regulation\/REG-EU-01 .
+
+id:portfolio\/PRT-EU-M901 a ifp:Portfolio ;
+    ifp:name "Sample Pension Mandate portfolio" ;
+    ifp:navAmount 1000000.50 ;
+    ifp:currency "EUR" ;
+    ifp:benchmarkedAgainst id:benchmark\/BMK-GL-0001 .
+
+id:portfolio\/PRT-FND-GL-0001 a ifp:Portfolio ;
+    ifp:name "Aurora Global Equity Fund portfolio" ;
+    ifp:currency "USD" ;
+    ifp:benchmarkedAgainst id:benchmark\/BMK-GL-0001 .
+
+id:holding\/HLD-PRT-EU-M901-INS-GL-0001 a ifp:Holding ;
+    ifp:quantity "12500"^^xsd:decimal ;
+    ifp:weightPct 3.1 ;
+    ifp:heldIn id:portfolio\/PRT-EU-M901 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+
+# The lowest and the highest weight are allowed.
+id:holding\/HLD-PRT-EU-M901-INS-GL-0101 a ifp:Holding ;
+    ifp:quantity 0.0 ;
+    ifp:weightPct 0.0 ;
+    ifp:heldIn id:portfolio\/PRT-EU-M901 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0101 .
+
+id:holding\/HLD-PRT-FND-GL-0001-INS-GL-0001 a ifp:Holding ;
+    ifp:quantity 100000.0 ;
+    ifp:weightPct 100.0 ;
+    ifp:heldIn id:portfolio\/PRT-FND-GL-0001 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+
+# Quantity and weight may be absent: the record table allows it
+# (docs/contracts/data-model.md, 2.3).
+id:holding\/HLD-PRT-FND-GL-0001-INS-GL-0101 a ifp:Holding ;
+    ifp:heldIn id:portfolio\/PRT-FND-GL-0001 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0101 .
+
+id:mandate_restriction\/RST-EU-M901-01 a ifp:MandateRestriction ;
+    ifp:restrictionText "No investments in Stand-in Industry A1a" ;
+    ifp:restrictionType "sector_exclusion" ;
+    ifp:restricts id:mandate\/MND-EU-901 ;
+    ifp:excludesSector id:sector_node\/SEC-101010 .
+
+id:mandate_restriction\/RST-EU-M901-02 a ifp:MandateRestriction ;
+    ifp:restrictionText "At most 5 percent of portfolio value in one issuer" ;
+    ifp:restrictionType "issuer_limit" ;
+    ifp:limitPct 5.0 ;
+    ifp:restricts id:mandate\/MND-EU-901 .

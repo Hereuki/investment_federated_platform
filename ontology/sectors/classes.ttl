@@ -1,0 +1,51 @@
+# Domain: sector classification.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:SectorNode a owl:Class ;
+    rdfs:label "Sector node" ;
+    skos:altLabel "sector", "industry" ;
+    skos:definition "One node of the sector hierarchy: a sector, a group inside a sector, or an industry inside a group. The hierarchy is an invented stand-in." ;
+    ifp:domain "sectors" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/ClassificationSchemes/IndustrySectorClassifier> .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:partOfSector a owl:ObjectProperty ;
+    rdfs:label "part of sector" ;
+    skos:altLabel "parent sector" ;
+    skos:definition "The sector node sits directly under the broader node, one level up." ;
+    rdfs:domain ifp:SectorNode ;
+    rdfs:range ifp:SectorNode ;
+    ifp:domain "sectors" ;
+    ifp:coreGraph "security_corporate" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:code a owl:DatatypeProperty ;
+    rdfs:label "code" ;
+    skos:definition "The short code of a node in its classification scheme." ;
+    rdfs:range xsd:string ;
+    ifp:domain "sectors" ;
+    ifp:coreGraph "security_corporate", "fund_mandate_benchmark", "risk_factor_exposure",
+                  "esg_stewardship", "macro_linkages" .
+
+ifp:hierarchyLevel a owl:DatatypeProperty ;
+    rdfs:label "hierarchy level" ;
+    skos:definition "How deep a node sits in its hierarchy. The top level is 1." ;
+    rdfs:range xsd:integer ;
+    ifp:domain "sectors" ;
+    ifp:coreGraph "security_corporate", "esg_stewardship" .

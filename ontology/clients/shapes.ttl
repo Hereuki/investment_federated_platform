@@ -1,0 +1,58 @@
+# Shapes of the domain: clients and mandates.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:ClientShape a sh:NodeShape ;
+    sh:targetClass ifp:Client ;
+    sh:property [ sh:path ifp:name ;       sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:clientType ; sh:datatype xsd:string ; sh:maxCount 1 ;
+                  sh:in ( "pension_fund" "family_office" "endowment" "foundation" ) ] .
+
+ifp:ClientContactShape a sh:NodeShape ;
+    sh:targetClass ifp:ClientContact ;
+    sh:property [ sh:path ifp:name ;       sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:jobTitle ;   sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:contactFor ; sh:class ifp:Client ] .
+
+ifp:MandateShape a sh:NodeShape ;
+    sh:targetClass ifp:Mandate ;
+    sh:property [ sh:path ifp:name ;                sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:objective ;           sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:currency ;            sh:datatype xsd:string ; sh:maxCount 1 ;
+                  sh:pattern "^[A-Z]{3}$" ] ;
+    sh:property [ sh:path ifp:givenBy ;             sh:class ifp:Client ] ;
+    sh:property [ sh:path ifp:hasMandatePortfolio ; sh:class ifp:Portfolio ] ;
+    sh:property [ sh:path ifp:subjectTo ;           sh:class ifp:Regulation ] .
+
+ifp:PortfolioShape a sh:NodeShape ;
+    sh:targetClass ifp:Portfolio ;
+    sh:property [ sh:path ifp:name ;               sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:navAmount ;          sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ] ;
+    sh:property [ sh:path ifp:currency ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:pattern "^[A-Z]{3}$" ] ;
+    sh:property [ sh:path ifp:benchmarkedAgainst ; sh:class ifp:Benchmark ] .
+
+# Quantity and weight carry no "at least one" rule here: the record table of
+# docs/contracts/data-model.md, 2.3, has both columns without NOT NULL. That a
+# source row must carry them is said by the data product's own contract.
+ifp:HoldingShape a sh:NodeShape ;
+    sh:targetClass ifp:Holding ;
+    sh:property [ sh:path ifp:quantity ;        sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ] ;
+    sh:property [ sh:path ifp:weightPct ;       sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:heldIn ;          sh:class ifp:Portfolio ] ;
+    sh:property [ sh:path ifp:holdsInstrument ; sh:class ifp:Instrument ] .
+
+ifp:MandateRestrictionShape a sh:NodeShape ;
+    sh:targetClass ifp:MandateRestriction ;
+    sh:property [ sh:path ifp:restrictionText ; sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:restrictionType ; sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( "sector_exclusion" "issuer_limit" ) ] ;
+    sh:property [ sh:path ifp:limitPct ;        sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:restricts ;       sh:class ifp:Mandate ] ;
+    sh:property [ sh:path ifp:excludesSector ;  sh:class ifp:SectorNode ] .

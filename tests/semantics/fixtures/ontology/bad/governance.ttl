@@ -1,0 +1,31 @@
+# Bad records of the domain "governance". Each record breaks one rule; the rule is
+# named in expected.yaml. All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# No name.
+id:person\/BAD-PER-NO-NAME a ifp:Person ;
+    ifp:holdsRoleAt id:issuer\/ISS-GL-0001 .
+
+# A status that is not in the list.
+id:deal_event\/BAD-DEAL-STATUS a ifp:DealEvent ;
+    ifp:headline "Bad deal: unknown status" ;
+    ifp:dealStatus "rumoured" .
+
+# A value below zero.
+id:deal_event\/BAD-DEAL-VALUE a ifp:DealEvent ;
+    ifp:headline "Bad deal: negative value" ;
+    ifp:dealStatus "pending" ;
+    ifp:indicativeValue -5.0 .
+
+# A target that is not an issuer.
+id:deal_event\/BAD-DEAL-TARGET a ifp:DealEvent ;
+    ifp:headline "Bad deal: the target is a person" ;
+    ifp:dealStatus "pending" ;
+    ifp:targets id:person\/PER-GL-9001 .
+
+# A name that is a number.
+id:employee\/BAD-EMP-NAME-TYPE a ifp:Employee ;
+    ifp:name 7 .

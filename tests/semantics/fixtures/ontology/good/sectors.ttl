@@ -1,0 +1,21 @@
+# Good records of the domain "sectors". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+
+id:sector_node\/SEC-10 a ifp:SectorNode ;
+    ifp:name "Stand-in Sector A" ;
+    ifp:code "10" ;
+    ifp:hierarchyLevel 1 .
+
+id:sector_node\/SEC-1010 a ifp:SectorNode ;
+    ifp:name "Stand-in Group A1" ;
+    ifp:code "1010" ;
+    ifp:hierarchyLevel 2 ;
+    ifp:partOfSector id:sector_node\/SEC-10 .
+
+id:sector_node\/SEC-101010 a ifp:SectorNode ;
+    ifp:name "Stand-in Industry A1a" ;
+    ifp:code "101010" ;
+    ifp:hierarchyLevel 3 ;
+    ifp:partOfSector id:sector_node\/SEC-1010 .

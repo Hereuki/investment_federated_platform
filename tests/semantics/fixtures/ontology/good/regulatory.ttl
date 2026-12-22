@@ -1,0 +1,20 @@
+# Good records of the domain "regulatory". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+
+id:jurisdiction\/JUR-IE a ifp:Jurisdiction ;
+    ifp:name "Ireland" ;
+    ifp:countryCode "IE" .
+
+id:jurisdiction\/JUR-LU a ifp:Jurisdiction ;
+    ifp:name "Luxembourg" ;
+    ifp:countryCode "LU" .
+
+id:regulation\/REG-GL-01 a ifp:Regulation ;
+    ifp:name "Stand-in cross-border fund rule" ;
+    ifp:code "GL-01" .
+
+id:regulation\/REG-EU-01 a ifp:Regulation ;
+    ifp:name "Stand-in EU suitability rule" ;
+    ifp:code "EU-01" .

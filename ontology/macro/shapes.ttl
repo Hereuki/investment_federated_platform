@@ -1,0 +1,12 @@
+# Shapes of the domain: macro indicators.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:MacroIndicatorShape a sh:NodeShape ;
+    sh:targetClass ifp:MacroIndicator ;
+    sh:property [ sh:path ifp:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:code ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:pattern "^[0-9]{4}$" ] ;
+    sh:property [ sh:path ifp:unit ; sh:datatype xsd:string ; sh:maxCount 1 ] .

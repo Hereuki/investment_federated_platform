@@ -1,0 +1,28 @@
+# Good records of the domain "risk". All invented.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix id:  <https://ifp.example/id/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+id:risk_factor\/FAC-VALUE a ifp:RiskFactor ;
+    ifp:name "Stand-in Value Factor" ;
+    ifp:code "VALUE" .
+
+id:risk_factor\/FAC-MOMENTUM a ifp:RiskFactor ;
+    ifp:name "Stand-in Momentum Factor" ;
+    ifp:code "MOMENTUM" .
+
+id:factor_exposure\/FEX-PRT-EU-M901-FAC-VALUE a ifp:FactorExposure ;
+    ifp:exposureValue 0.42 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
+# A negative exposure is allowed.
+id:factor_exposure\/FEX-PRT-EU-M901-FAC-MOMENTUM a ifp:FactorExposure ;
+    ifp:exposureValue -0.31 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-MOMENTUM .
+
+id:benchmark\/BMK-GL-0001 a ifp:Benchmark ;
+    ifp:name "Stand-in World Index" ;
+    ifp:currency "USD" .

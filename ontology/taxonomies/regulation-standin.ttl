@@ -1,0 +1,50 @@
+# Stand-in regulation list.
+#
+# Invented. It takes the place of a licensed regulatory taxonomy, for which
+# no licence is held. It has one level: 6 regulations. None is a real law or
+# rule, and no text of a real one appears here.
+#
+# A code is the area the rule applies in (GL = everywhere, EU, US) and a
+# running number. The entity of a regulation is id:regulation/REG-<code>.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix tax:  <https://ifp.example/taxonomy/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+tax:regulation-standin a skos:ConceptScheme ;
+    skos:prefLabel "Stand-in regulation list" ;
+    skos:definition "An invented list of the regulations that funds and mandates of the demo must follow." ;
+    ifp:standInFor "a licensed regulatory taxonomy" ;
+    ifp:synthetic true ;
+    ifp:conceptClass ifp:Regulation ;
+    ifp:levels 1 .
+
+tax:regulation-standin\/GL-01 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "GL-01" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in cross-border fund rule" ;
+    skos:definition "An invented rule for funds that are sold in more than one country." .
+
+tax:regulation-standin\/GL-02 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "GL-02" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in disclosure rule" ;
+    skos:definition "An invented rule on what a fund must tell its investors." .
+
+tax:regulation-standin\/EU-01 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "EU-01" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in EU suitability rule" ;
+    skos:definition "An invented EU rule: what is bought for a client must suit that client." .
+
+tax:regulation-standin\/EU-02 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "EU-02" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in EU retail fund rule" ;
+    skos:definition "An invented EU rule for funds that are sold to the general public." .
+
+tax:regulation-standin\/US-01 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "US-01" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in US adviser rule" ;
+    skos:definition "An invented US rule for firms that manage money for clients." .
+
+tax:regulation-standin\/US-02 a skos:Concept ;
+    skos:inScheme tax:regulation-standin ; skos:notation "US-02" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in US registered fund rule" ;
+    skos:definition "An invented US rule for funds that are registered for sale to the public." .

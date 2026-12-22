@@ -1,0 +1,20 @@
+# What the semantics checker image may see. Everything is left out, except
+# the semantic source folders and the checker itself. A folder that does not
+# exist yet is simply not there; its test modules are skipped.
+
+*
+
+!ontology/
+!data-products/
+!agents/
+!systems/
+!policy/
+!tests/
+tests/*
+!tests/semantics/
+
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+**/.env
+**/.env.*

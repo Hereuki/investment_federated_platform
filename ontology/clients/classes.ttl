@@ -1,0 +1,216 @@
+# Domain: clients and mandates.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:Client a owl:Class ;
+    rdfs:label "Client" ;
+    skos:altLabel "client organisation" ;
+    skos:definition "An organisation that has given the firm money to manage, such as a pension trust or a foundation." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Client> .
+
+ifp:ClientContact a owl:Class ;
+    rdfs:label "Client contact" ;
+    skos:altLabel "contact", "contact person" ;
+    skos:definition "The person at a client whom the firm talks to." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Contact> ;
+    ifp:describesPerson true .
+
+ifp:Mandate a owl:Class ;
+    rdfs:label "Mandate" ;
+    skos:altLabel "client mandate", "investment mandate" ;
+    skos:definition "A client's assignment to the firm to manage money toward a stated objective and within stated restrictions. Each mandate is a wall." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" ;
+    ifp:noFiboEquivalent true .
+
+ifp:Portfolio a owl:Class ;
+    rdfs:label "Portfolio" ;
+    skos:definition "The set of holdings managed as one unit for a fund or a mandate." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Portfolio> .
+
+ifp:Holding a owl:Class ;
+    rdfs:label "Holding" ;
+    skos:altLabel "position" ;
+    skos:definition "The amount of one instrument held in one portfolio, as reported for one date." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Holding> .
+
+ifp:MandateRestriction a owl:Class ;
+    rdfs:label "Mandate restriction" ;
+    skos:altLabel "investment restriction", "investment guideline" ;
+    skos:definition "A rule a client has set for a mandate, such as a sector that may not be bought or a cap on one issuer." ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" ;
+    ifp:noFiboEquivalent true .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:contactFor a owl:ObjectProperty ;
+    rdfs:label "contact for" ;
+    skos:altLabel "contact of" ;
+    skos:definition "The person is the firm's contact at the client." ;
+    rdfs:domain ifp:ClientContact ;
+    rdfs:range ifp:Client ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client" .
+
+ifp:givenBy a owl:ObjectProperty ;
+    rdfs:label "given by" ;
+    skos:altLabel "client of", "client behind" ;
+    skos:definition "The mandate was given to the firm by the client." ;
+    rdfs:domain ifp:Mandate ;
+    rdfs:range ifp:Client ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client" .
+
+ifp:hasMandatePortfolio a owl:ObjectProperty ;
+    rdfs:label "has mandate portfolio" ;
+    skos:altLabel "mandate portfolio" ;
+    skos:definition "The mandate's money is invested in the portfolio." ;
+    rdfs:domain ifp:Mandate ;
+    rdfs:range ifp:Portfolio ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:subjectTo a owl:ObjectProperty ;
+    rdfs:label "subject to" ;
+    skos:altLabel "mandate regulation" ;
+    skos:definition "The mandate must follow the regulation." ;
+    rdfs:domain ifp:Mandate ;
+    rdfs:range ifp:Regulation ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:benchmarkedAgainst a owl:ObjectProperty ;
+    rdfs:label "benchmarked against" ;
+    skos:altLabel "measured against" ;
+    skos:definition "The portfolio's result is measured against the benchmark." ;
+    rdfs:domain ifp:Portfolio ;
+    rdfs:range ifp:Benchmark ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:heldIn a owl:ObjectProperty ;
+    rdfs:label "held in" ;
+    skos:altLabel "holding portfolio" ;
+    skos:definition "The holding is part of the portfolio." ;
+    rdfs:domain ifp:Holding ;
+    rdfs:range ifp:Portfolio ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:holdsInstrument a owl:ObjectProperty ;
+    rdfs:label "holds instrument" ;
+    skos:altLabel "held instrument" ;
+    skos:definition "The holding is a holding of the instrument." ;
+    rdfs:domain ifp:Holding ;
+    rdfs:range ifp:Instrument ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:restricts a owl:ObjectProperty ;
+    rdfs:label "restricts" ;
+    skos:altLabel "restriction of" ;
+    skos:definition "The restriction applies to the mandate." ;
+    rdfs:domain ifp:MandateRestriction ;
+    rdfs:range ifp:Mandate ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .
+
+ifp:excludesSector a owl:ObjectProperty ;
+    rdfs:label "excludes sector" ;
+    skos:altLabel "excluded sector" ;
+    skos:definition "The restriction forbids investments in the sector node and in everything under it." ;
+    rdfs:domain ifp:MandateRestriction ;
+    rdfs:range ifp:SectorNode ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:clientType a owl:DatatypeProperty ;
+    rdfs:label "client type" ;
+    skos:definition "The kind of client: pension_fund, family_office, endowment or foundation." ;
+    rdfs:range xsd:string ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client" .
+
+ifp:jobTitle a owl:DatatypeProperty ;
+    rdfs:label "job title" ;
+    skos:definition "The title of the job a person holds." ;
+    rdfs:range xsd:string ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "client", "people_governance" .
+
+ifp:objective a owl:DatatypeProperty ;
+    rdfs:label "objective" ;
+    skos:altLabel "investment objective", "mandate objective" ;
+    skos:definition "What a mandate is meant to achieve, in the client's words." ;
+    rdfs:range xsd:string ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .
+
+ifp:navAmount a owl:DatatypeProperty ;
+    rdfs:label "net asset value" ;
+    skos:altLabel "NAV", "portfolio value", "value of the portfolio" ;
+    skos:definition "The total value of a portfolio, in the portfolio's currency." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:quantity a owl:DatatypeProperty ;
+    rdfs:label "quantity" ;
+    skos:altLabel "number of units" ;
+    skos:definition "How many units of the instrument a holding has: shares, or the face amount of a bond." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:weightPct a owl:DatatypeProperty ;
+    rdfs:label "weight (percent)" ;
+    skos:altLabel "weight", "position weight", "holding weight" ;
+    skos:definition "The share of the portfolio's value that a holding makes up, in percent." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark" .
+
+ifp:restrictionText a owl:DatatypeProperty ;
+    rdfs:label "restriction text" ;
+    skos:definition "The wording of a mandate restriction." ;
+    rdfs:range xsd:string ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .
+
+ifp:restrictionType a owl:DatatypeProperty ;
+    rdfs:label "restriction type" ;
+    skos:definition "The kind of restriction: sector_exclusion (a sector may not be bought) or issuer_limit (a cap on one issuer)." ;
+    rdfs:range xsd:string ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .
+
+ifp:limitPct a owl:DatatypeProperty ;
+    rdfs:label "limit (percent)" ;
+    skos:altLabel "issuer limit" ;
+    skos:definition "The highest share of the portfolio's value a restriction allows, in percent." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "clients" ;
+    ifp:coreGraph "fund_mandate_benchmark", "client" .

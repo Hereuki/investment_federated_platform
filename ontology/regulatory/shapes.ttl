@@ -1,0 +1,17 @@
+# Shapes of the domain: regulatory.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:JurisdictionShape a sh:NodeShape ;
+    sh:targetClass ifp:Jurisdiction ;
+    sh:property [ sh:path ifp:name ;        sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:countryCode ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:pattern "^[A-Z]{2}$" ] .
+
+ifp:RegulationShape a sh:NodeShape ;
+    sh:targetClass ifp:Regulation ;
+    sh:property [ sh:path ifp:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:code ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:pattern "^(GL|EU|US)-[0-9]{2}$" ] .

@@ -1,0 +1,96 @@
+# Domain: corporate governance.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:Person a owl:Class ;
+    rdfs:label "Person" ;
+    skos:altLabel "officer", "board member", "director" ;
+    skos:definition "A natural person who holds a role at an issuer, as an officer or as a member of its board." ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "people_governance" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Person> ;
+    ifp:describesPerson true .
+
+ifp:Employee a owl:Class ;
+    rdfs:label "Employee" ;
+    skos:altLabel "staff member" ;
+    skos:definition "A natural person who works for the firm, for example the analyst who leads an engagement." ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "people_governance" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/Organizations/FormalOrganizations/Employee> ;
+    ifp:describesPerson true .
+
+ifp:DealEvent a owl:Class ;
+    rdfs:label "Deal event" ;
+    skos:altLabel "deal", "pending deal" ;
+    skos:definition "A possible or agreed corporate deal that concerns an issuer, such as an offer to buy it. While it is not public it is inside information and sits behind a restricted list." ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:noFiboEquivalent true .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:holdsRoleAt a owl:ObjectProperty ;
+    rdfs:label "holds role at" ;
+    skos:altLabel "officer of", "role at" ;
+    skos:definition "The person holds a role at the issuer. There is one link per person and issuer." ;
+    rdfs:domain ifp:Person ;
+    rdfs:range ifp:Issuer ;
+    ifp:attribute [
+        ifp:name "roleTitle" ;
+        ifp:datatype xsd:string ;
+        rdfs:label "role title" ;
+        skos:altLabel "role" ;
+        skos:definition "The title of the role, for example Chief Executive Officer or Chair of the Board. When a person holds two roles at one issuer, both are written in this one title." ] ;
+    ifp:attribute [
+        ifp:name "governanceBody" ;
+        ifp:datatype xsd:string ;
+        rdfs:label "governance body" ;
+        skos:definition "The body the role belongs to: board (the board of directors) or executive (the management)." ] ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "people_governance" .
+
+ifp:targets a owl:ObjectProperty ;
+    rdfs:label "targets" ;
+    skos:altLabel "deal target", "target of" ;
+    skos:definition "The deal event concerns the issuer: the issuer is the one to be bought, merged or otherwise affected." ;
+    rdfs:domain ifp:DealEvent ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "security_corporate" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:headline a owl:DatatypeProperty ;
+    rdfs:label "headline" ;
+    skos:definition "One line that says what a deal event is." ;
+    rdfs:range xsd:string ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:dealStatus a owl:DatatypeProperty ;
+    rdfs:label "deal status" ;
+    skos:definition "Where a deal event stands: pending, completed or withdrawn." ;
+    rdfs:range xsd:string ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:indicativeValue a owl:DatatypeProperty ;
+    rdfs:label "indicative value" ;
+    skos:altLabel "deal value" ;
+    skos:definition "The rough size of a deal, in thousands of the deal's currency." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "governance" ;
+    ifp:coreGraph "security_corporate" .

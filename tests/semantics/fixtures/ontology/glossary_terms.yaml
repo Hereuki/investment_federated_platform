@@ -1,0 +1,68 @@
+# Words a person or an agent may use, and the term each must lead to.
+# Most come from the test questions of docs/contracts/demo-world.md, section 8.
+# A word is looked up among the labels and the other names (skos:altLabel) of
+# the terms; a final "s" is dropped when the word is not found as written.
+
+terms:
+  # research
+  - { words: issuer, term: "ifp:Issuer" }
+  - { words: company, term: "ifp:Issuer" }
+  - { words: peers, term: "ifp:peerOf" }
+  - { words: suppliers, term: "ifp:suppliesTo" }
+  - { words: revenue share, term: "ifp:suppliesTo / revenueSharePct" }
+  - { words: officer, term: "ifp:Person" }
+  - { words: board member, term: "ifp:Person" }
+  - { words: role, term: "ifp:holdsRoleAt / roleTitle" }
+  - { words: ESG score, term: "ifp:EsgAssessment" }
+  - { words: total score, term: "ifp:totalScore" }
+  - { words: pending deal, term: "ifp:DealEvent" }
+  - { words: headline, term: "ifp:headline" }
+  - { words: indicative value, term: "ifp:indicativeValue" }
+  - { words: sector, term: "ifp:SectorNode" }
+  - { words: macro indicator, term: "ifp:MacroIndicator" }
+  # risk
+  - { words: factor exposures, term: "ifp:FactorExposure" }
+  - { words: risk factor, term: "ifp:RiskFactor" }
+  - { words: weight, term: "ifp:weightPct" }
+  - { words: fund, term: "ifp:Fund" }
+  - { words: portfolio, term: "ifp:Portfolio" }
+  - { words: value of the portfolio, term: "ifp:navAmount" }
+  - { words: NAV, term: "ifp:navAmount" }
+  - { words: measured against, term: "ifp:benchmarkedAgainst" }
+  - { words: benchmark, term: "ifp:Benchmark" }
+  - { words: currency, term: "ifp:currency" }
+  # client
+  - { words: mandate, term: "ifp:Mandate" }
+  - { words: investment restrictions, term: "ifp:MandateRestriction" }
+  - { words: excluded sector, term: "ifp:excludesSector" }
+  - { words: client, term: "ifp:Client" }
+  - { words: contact, term: "ifp:ClientContact" }
+  - { words: regulation, term: "ifp:Regulation" }
+  - { words: objective, term: "ifp:objective" }
+  - { words: engagement, term: "ifp:Engagement" }
+  # trading
+  - { words: position, term: "ifp:Holding" }
+  - { words: quantity, term: "ifp:quantity" }
+  - { words: instrument, term: "ifp:Instrument" }
+  - { words: listed on, term: "ifp:listedOn" }
+  - { words: venue, term: "ifp:Venue" }
+  # market identifiers
+  - { words: ISIN, term: "ifp:isin" }
+  - { words: LEI, term: "ifp:lei" }
+  - { words: legal entity identifier, term: "ifp:lei" }
+  - { words: MIC, term: "ifp:mic" }
+  # ops
+  - { words: domiciled in, term: "ifp:domiciledIn" }
+  - { words: jurisdiction, term: "ifp:Jurisdiction" }
+  - { words: governed by, term: "ifp:governedBy" }
+  # where a fact comes from
+  - { words: data product, term: "ifp:DataProduct" }
+  - { words: source data product, term: "ifp:recSource" }
+  - { words: valid from, term: "ifp:recValidFrom" }
+  - { words: known at, term: "ifp:recKnownAt" }
+  - { words: build, term: "ifp:Build" }
+  # taxonomy concepts
+  - { words: Stand-in Industry C2b, term: "tax:sector-standin/302020" }
+  - { words: Stand-in Industry B1a, term: "tax:sector-standin/201010" }
+  - { words: Stand-in EU suitability rule, term: "tax:regulation-standin/EU-01" }
+  - { words: Stand-in Value Factor, term: "tax:riskfactor-standin/VALUE" }

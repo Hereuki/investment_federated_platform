@@ -38,17 +38,19 @@ Rules that hold for every kind:
 - Kind `record`: every sign-in role has `statement_timeout` 60 s, and the database carries the
   setting `ifp.region` (`EU` or `US`).
 
-## Kinds `audit` and `record`: the superuser signs in through the local socket only
+## Kinds `audit`, `record` and `serving`: the superuser signs in through the local socket only
 
 `audit/02_superuser_local_only.sql` takes the password from the superuser as the last step of
 the first start (`ALTER ROLE ... PASSWORD NULL`). The image's `pg_hba.conf` asks every
 network connection for a password, so the superuser can no longer sign in over the network,
 whatever password is tried (`docs/test-plans/db-audit.md`, DBA-04). `record/02_superuser_local_only.sql` does the same
 on `record-db-<cell>` (`docs/test-plans/db-record.md`, DBR-04).
+`serving/03_superuser_local_only.sql` does the same on `serving-db-<cell>`
+(`docs/test-plans/db-serving.md`, DBS-04).
 `docker compose exec audit-db-<cell> psql -U postgres` still works: the local socket is
-trusted. `POSTGRES_PASSWORD` of `audit-db-<cell>` and `record-db-<cell>` is still required by the
-entrypoint and is not used after the first start. The other five kinds keep the superuser's
-password.
+trusted. `POSTGRES_PASSWORD` of `audit-db-<cell>`, `record-db-<cell>` and `serving-db-<cell>` is
+still required by the entrypoint and is not used after the first start. The other four kinds
+keep the superuser's password.
 
 The tables of schema `aud`, the triggers that refuse UPDATE, DELETE and TRUNCATE, and the
 rights of `audit_writer` (SELECT and INSERT; UPDATE of four columns of `aud.subject_key`,

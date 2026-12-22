@@ -17,12 +17,11 @@ class Settings(BaseSettings):
     # REGISTRY_URL: Address of this cell's registry-api.
     registry_url: str
     # FIRST_BUILDS_TIMEOUT_SECONDS: The longest time to wait for the builds in all, in seconds.
-    # The stub does not wait.
     first_builds_timeout_seconds: int = 900
     # FIRST_BUILDS_STATUS_FILE: The file the outcome is written to (volume <cell>-status, read
     # by the welcome job).
     first_builds_status_file: str = "/status/first-builds.json"
-    # FIRST_BUILDS_POLL_SECONDS: The pause between two polls of the registry. Not used by the stub.
+    # FIRST_BUILDS_POLL_SECONDS: The pause between two polls of the registry.
     first_builds_poll_seconds: int = 5
 
     @field_validator("ifp_service")

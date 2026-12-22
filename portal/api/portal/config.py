@@ -69,6 +69,14 @@ class PortalSettings(DatabaseSettings):
     # COOKIE_SECURE: true to mark cookies "Secure" (HTTPS only). Off in this demo.
     cookie_secure: bool
 
+    # Further settings with built-in defaults (docs/contracts/api/portal.md, section 3).
+    session_idle_seconds: int = 1800
+    session_max_seconds: int = 28800
+    portal_question_max_chars: int = 2000
+    portal_cell_links: str = "eu=http://localhost:8080,us=http://localhost:8081"
+    ask_timeout_seconds: float = 10.0
+    stream_silence_seconds: float = 45.0
+
 
 def load() -> DatabaseSettings:
     """The settings of this container: all of them when serving, the database only when migrating."""

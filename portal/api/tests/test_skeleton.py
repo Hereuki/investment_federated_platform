@@ -133,7 +133,7 @@ def test_the_database_check_is_false_when_the_query_fails(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("method", ["get", "post", "put", "patch", "delete"])
-@pytest.mark.parametrize("path", ["/api/v1/contexts", "/api/v1/conversations/x/turns", "/api/v1/", "/api/v1"])
+@pytest.mark.parametrize("path", ["/api/v1/conversations", "/api/v1/conversations/x/turns", "/api/v1/", "/api/v1"])
 def test_everything_under_api_v1_answers_501_with_the_standard_error_body(client, method, path):
     response = getattr(client, method)(path)
     assert response.status_code == 501

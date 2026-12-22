@@ -1,0 +1,176 @@
+# Slice check of the portal (plan branch 22) and of the front door's sign-in path (24).
+# A throw-away Compose project: Keycloak with the demo realm, its database, the portal with
+# its database, the front door (with the built web pages), and stand-ins of ask-service and
+# session-service (portal/api/tests/fakes). No published port, no bind mount, no fixed subnet.
+#
+# From the repository root:
+#
+#   docker compose -p dpw-slice -f portal/api/compose.test.yaml run --build --rm test
+#   docker compose -p dpw-slice -f portal/api/compose.test.yaml down -v --rmi local
+#
+# The test container shares the network of the front door, so it reaches everything the way a
+# browser does: http://localhost:8080 (portal) and http://localhost:8082 (sign-in).
+# All passwords and secrets below are TEST values of this throw-away project.
+
+x-base: &base
+  additional_contexts:
+    "ifp/python-base": "service:base"
+
+services:
+  base:
+    build: {context: ../.., dockerfile: deploy/images/python-base/Dockerfile}
+    scale: 0
+    network_mode: none
+
+  # ---- keys: the folders volumes-init would make, then keys-init itself.
+  keys-folders:
+    build: {context: ../.., dockerfile: services/keys-init/Dockerfile, <<: *base}
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import json, os
+        ids = json.load(open("/app/identities.json"))["identities"]
+        dirs = ["/keys", "/keys/private", "/keys/public"] + [f"/keys/private/{i}" for i in ids] + [f"/keys/public/{u}" for u in ("assertion", "session", "envelope")]
+        for d in dirs:
+            os.makedirs(d, exist_ok=True); os.chown(d, 10001, 10001); os.chmod(d, 0o700 if "/private/" in d else 0o755)
+    volumes: [{type: volume, source: keys, target: /keys}]
+
+  keys-init:
+    build: {context: ../.., dockerfile: services/keys-init/Dockerfile, <<: *base}
+    user: "10001:10001"
+    network_mode: none
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys}
+    volumes: [{type: volume, source: keys, target: /keys}]
+    depends_on: {keys-folders: {condition: service_completed_successfully}}
+
+  # ---- sign-in
+  identity-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment: {IFP_DB_ROLE: identity, POSTGRES_PASSWORD: test-pg-identity, IFP_PW_KEYCLOAK: test-keycloak}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"], interval: 2s, timeout: 5s, retries: 60}
+    networks: [slice]
+
+  keycloak:
+    build: {context: ../.., dockerfile: deploy/images/keycloak/Dockerfile}
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: test-keycloak
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
+    depends_on: {identity-db: {condition: service_healthy}}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    networks: [slice]
+
+  # ---- the portal
+  portal-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment: {IFP_DB_ROLE: portal, POSTGRES_PASSWORD: test-pg-portal, IFP_PW_PORTAL_OWNER: test-portal-owner, IFP_PW_PORTAL_APP: test-portal-app}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"], interval: 2s, timeout: 5s, retries: 60}
+    networks: [slice]
+
+  portal-migrate:
+    build: {context: ../.., dockerfile: portal/api/Dockerfile, <<: *base}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: portal-migrate, PORTAL_DB_HOST: portal-db, PORTAL_DB_NAME: portal,
+       PORTAL_DB_USER: portal_owner, IFP_PW_PORTAL_OWNER: test-portal-owner}
+    depends_on: {portal-db: {condition: service_healthy}}
+    networks: [slice]
+
+  portal-eu:
+    build: {context: ../.., dockerfile: portal/api/Dockerfile, <<: *base}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: portal
+      IFP_KEYS_DIR: /run/ifp/keys
+      PORTAL_PUBLIC_URL: "http://localhost:8080"
+      PORTAL_DB_HOST: portal-db
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_app
+      IFP_PW_PORTAL_APP: test-portal-app
+      ASK_URL: "http://ask-service-eu:8000"
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      OIDC_CLIENT_ID: ifp-portal-eu
+      OIDC_CLIENT_SECRET: test-portal-eu-secret
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      SESSION_COOKIE_NAME: ifp_eu_session
+      CSRF_COOKIE_NAME: ifp_eu_csrf
+      COOKIE_SECURE: "false"
+    volumes: [{type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}]
+    depends_on:
+      portal-migrate: {condition: service_completed_successfully}
+      keys-init: {condition: service_completed_successfully}
+    networks: [slice]
+
+  # ---- the stand-ins (portal/api/tests/fakes)
+  ask-service-eu:
+    build: {context: ../.., dockerfile: portal/api/tests/fakes/Dockerfile, <<: *base}
+    command: ["python", "-m", "ifp_common.serve", "fakes.ask:app"]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: ask-service, IFP_KEYS_DIR: /run/ifp/keys,
+                  SESSION_URL: "http://session-service-eu:8000"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on: {keys-init: {condition: service_completed_successfully}}
+    networks: [slice]
+
+  session-service-eu:
+    build: {context: ../.., dockerfile: portal/api/tests/fakes/Dockerfile, <<: *base}
+    command: ["python", "-m", "ifp_common.serve", "fakes.session:app"]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: session-service, IFP_KEYS_DIR: /run/ifp/keys,
+                  KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on: {keys-init: {condition: service_completed_successfully}}
+    networks: [slice]
+
+  # ---- the front door, with the built web pages
+  edge:
+    build: {context: ../.., dockerfile: deploy/images/edge/Dockerfile}
+    environment: {EDGE_PORTAL_EU: "portal-eu:8000", EDGE_PORTAL_US: "portal-us:8000", EDGE_KEYCLOAK: "keycloak:8080"}
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck: {test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"], interval: 2s, timeout: 5s, retries: 30}
+    networks: [slice]
+
+  test:
+    build: {context: ../.., dockerfile: portal/api/tests/fakes/Dockerfile, <<: *base}
+    command: ["python", "/app/slice/run_slice.py"]
+    network_mode: "service:edge"
+    depends_on:
+      edge: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      portal-eu: {condition: service_started}
+      ask-service-eu: {condition: service_started}
+      session-service-eu: {condition: service_started}
+
+volumes:
+  keys: {}
+
+networks:
+  slice:
+    internal: true

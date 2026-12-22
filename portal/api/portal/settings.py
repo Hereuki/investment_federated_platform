@@ -35,6 +35,7 @@ if isinstance(IFP, config.PortalSettings):
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "portal",
+    "portal.accounts",
 ]
 
 MIDDLEWARE = [

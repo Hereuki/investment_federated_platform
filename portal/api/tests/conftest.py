@@ -7,9 +7,35 @@ Django reads its settings once per process. So the environment is set here, befo
 starts, and the tests about wrong settings run a new process each.
 """
 
+import base64
 import os
+import secrets
+import tempfile
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+
+def _test_keys_dir() -> str:
+    """The three key files of the portal (tokens.md, 1.4), made fresh for this test run."""
+    folder = tempfile.mkdtemp(prefix="portal-keys-")
+    own = os.path.join(folder, "own")
+    os.mkdir(own)
+    files = {
+        "token-enc.key": base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=") + b"\n",
+        "django-secret.key": secrets.token_urlsafe(48)[:64].encode() + b"\n",
+        "assertion.key": Ed25519PrivateKey.generate().private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        ),
+    }
+    for name, data in files.items():
+        path = os.path.join(own, name)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        os.chmod(path, 0o400)
+    return folder
+
 
 ENV = {
     "IFP_CELL": "eu",
@@ -30,6 +56,7 @@ ENV = {
     "SESSION_COOKIE_NAME": "ifp_eu_session",
     "CSRF_COOKIE_NAME": "ifp_eu_csrf",
     "COOKIE_SECURE": "false",
+    "IFP_KEYS_DIR": _test_keys_dir(),
 }
 
 # Variables Python and pytest need themselves; everything else is removed.

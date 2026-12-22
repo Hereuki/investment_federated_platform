@@ -1,8 +1,9 @@
 # portal (API)
 
-**Skeleton: a real, very small Django project.** This folder holds the image `ifp/portal`.
-Today it starts, checks its settings, talks to its database, and answers the health paths.
-Everything under `/api/v1/` answers 501. A later branch builds the portal in this same folder.
+**Demo branch: the paths of the one end-to-end demonstration are built.** This folder holds the
+image `ifp/portal`. It signs a person in with Keycloak, keeps the web session, and passes the
+demo question to `ask-service` and its answer back. Every other path under `/api/v1/` answers
+501 (see "Not built in the demo branch").
 
 ## What it will do
 
@@ -95,22 +96,43 @@ is 1.
 
 `PORTAL_DB_ENGINE=sqlite` exists for the unit tests only. No container sets it.
 
-## What the skeleton does now
+## What is built (demo branch)
 
-- It reads and checks every setting above. Of the sign-in settings only the two Keycloak
-  addresses and `ASK_URL` are used, by the ready check.
-- It answers the paths in the table above.
-- It refuses a `Host` header it does not know with 400. It knows `localhost`, `127.0.0.1`,
-  `edge`, `portal-<cell>` and the host of `PORTAL_PUBLIC_URL`.
-- It writes one JSON log line per request (method, status, time; never the path). A good
-  answer on a health path is logged at level `debug`, so it does not show by default.
-- The migration job creates the tables of Django's content types (two migrations). The portal
-  has no tables of its own yet.
-- After each migration run the job gives the role `portal_app` the right to read and write
-  the tables. The database start script (`deploy/db/portal`) only lets that role connect.
-- The Django secret key is read from `<IFP_KEYS_DIR>/own/django-secret.key`. If the file is
-  not there, the skeleton makes a random key for this run and logs a warning
-  (`portal.django_secret_not_read`). Nothing is signed with the key yet.
+| Path | What it does |
+|---|---|
+| `GET /api/v1/auth/login?next=&fresh=` | 302 to Keycloak's sign-in page (authorization code, PKCE S256, `state`, `nonce` in the encrypted cookie `ifp_<cell>_login`) |
+| `GET /api/v1/auth/callback` | code swap at `KEYCLOAK_INTERNAL_URL`, ID token checked (JWKS, `iss`, `aud`, `nonce`), web session created, 302 to `next`; failures 302 to `/signin?error=<code>` |
+| `POST /api/v1/auth/logout` | CSRF; deletes the session, ends the Keycloak sign-in with the refresh token |
+| `GET /api/v1/me` | who is signed in, cells, CSRF cookie and header names; always sets the CSRF cookie |
+| `GET /api/v1/contexts` | passed through to `ask-service` `GET /v1/contexts` (wall scopes, agents, model routes) |
+| `POST /api/v1/turns` | CSRF; shape checked (422), passed through to `POST /v1/turns`; adds `title` and `events_url` |
+| `GET /api/v1/turns/{turn_id}/events` | the event stream of `ask-service`, relayed byte for byte (`after` / `Last-Event-ID`) |
+| `GET /api/v1/turns/{turn_id}` | passed through, wrapped as `{"turn": ..., "pinned": false, "feedback": null}` |
+
+Every call to `ask-service` carries `X-IFP-Assertion` (iss `portal`, aud `ask-service`), the
+person's token exchanged for `PLATFORM_AUDIENCE` (refreshed first when it expires within 30 s;
+never stored), and `X-IFP-Request-Id`. Its status and body are returned unchanged.
+
+Web session: table `accounts_websession` (cookie stored as SHA-256 only; access and refresh
+token AES-256-GCM with `own/token-enc.key`). Cookie `SESSION_COOKIE_NAME`: `HttpOnly`,
+`SameSite=Lax`, `Path=/api`. CSRF: header `X-CSRFToken` equal to the cookie `CSRF_COOKIE_NAME`
+(and `Origin`, when sent, equal to `PORTAL_PUBLIC_URL`), else 403 `csrf_failed`.
+
+Key files read from `IFP_KEYS_DIR/own`: `assertion.key`, `token-enc.key` (at first use), and
+`django-secret.key` (a random key is still made when it is missing).
+
+## Not built in the demo branch
+
+Answer 501 `not_implemented`: `PUT /api/v1/contexts/last`, `GET /api/v1/contexts/{id}/suggestions`,
+`POST /api/v1/turns/{id}/cancel`, `PUT /api/v1/turns/{id}/feedback`, `/api/v1/conversations*`,
+`/api/v1/library/*`, `/api/v1/steward/*`, `/api/v1/oversight/*`, `/api/openapi.json`.
+
+Also left out: the conversation index and turn pointers (`title` is computed, not stored),
+`last_used` (always false), the retry after `keycloak_token_invalid`, the cross-region second
+exchange, the committed OpenAPI document, Authlib (the sign-in is written with httpx and PyJWT
+from the base image), Django's own CSRF middleware (a double-submit check of the same header
+and cookie), `purge_sessions`, the import test of `platform_client`. Test plan cases of
+portal.md, section 14, not listed under "Build and test" are not tested.
 
 ## Build and test
 
@@ -123,10 +145,21 @@ docker build -f portal/api/Dockerfile --target test .
 ```
 
 The second command runs the unit tests of `tests/` while it builds. They use SQLite, so they
-need no database server. The test cases are listed in `TESTPLAN.md`.
+need no database server (`tests/test_demo_path.py`: P1, P2, P4, P9, P20 to P22, P25, P29, P30, B8).
 
-Measured once on one machine: the serving container used 56 MB of memory after a few
-requests (limit in the topology: 320 MB). Test stage: 81 tests pass.
+The slice check (plan branch 22) runs in a throw-away Compose project: Keycloak with the demo
+realm, PostgreSQL, the portal, the front door, and the stand-ins of `ask-service` and
+`session-service` in `tests/fakes/` (`tests/fakes/README.md`). The script `tests/slice/run_slice.py`
+signs in as `rob.risk` on Keycloak's page, asks the demo question, reads the events and the filed
+answer, and checks the refusals (no cookie, forged cookie, no CSRF header, wall scope and agent
+not held, another person reading the turn, sign-out).
+
+```
+docker compose -p dpw-slice -f portal/api/compose.test.yaml run --build --rm test
+docker compose -p dpw-slice -f portal/api/compose.test.yaml down -v --rmi local
+```
+
+Measured once on one machine: test stage 107 tests pass; the slice check: 31 checks pass.
 
 ## Files
 
@@ -138,12 +171,7 @@ requests (limit in the topology: 320 MB). Test stage: 81 tests pass.
 - `portal/middleware.py`: request id, host check, error bodies, request log line.
 - `portal/apps.py`: the app, and the grant to `portal_app` after a migration.
 - `portal/asgi.py`: the ASGI entry point.
-
-## Not yet
-
-- Sign-in with Keycloak (Authlib is not installed yet), the server-side session, CSRF.
-- The portal's own tables and migrations.
-- Every path under `/api/v1/`.
-- Calls to `ask-service`, other than the ready check.
-- The random secret key when the key file is missing: the portal branch makes the file
-  required.
+- `portal/platform_client.py`: the only calls out (Keycloak, `ask-service`).
+- `portal/accounts/`: sign-in, web session, CSRF, token refresh and exchange, `/me`.
+- `portal/ask/`: contexts and turns, the event-stream relay.
+- `tests/fakes/`, `tests/slice/`, `compose.test.yaml`: the slice check.

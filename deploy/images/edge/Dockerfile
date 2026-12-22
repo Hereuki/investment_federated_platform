@@ -27,6 +27,10 @@ FROM caddy:2.11 AS runtime-base
 RUN cp /usr/bin/caddy /usr/bin/caddy.plain \
  && mv /usr/bin/caddy.plain /usr/bin/caddy \
  && caddy version
+# The container runs with a read-only root. Caddy's data and config folders are therefore
+# under /tmp, which Compose mounts as a memory file system (docs/contracts/api/edge.md,
+# section 2). The Caddyfile keeps its storage there too and never saves its configuration.
+ENV XDG_DATA_HOME=/tmp/caddy/data XDG_CONFIG_HOME=/tmp/caddy/config
 COPY deploy/images/edge/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /web/dist/ /srv/web/
 USER 10001:10001

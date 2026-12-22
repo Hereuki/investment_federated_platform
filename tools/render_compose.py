@@ -66,6 +66,14 @@ DEMO_SECRET_DEFAULTS = {
 # must read files owned by uid 10001 (tokens.md, section 6).
 IN_HOUSE_ALSO = {"ifp/ontop"}
 
+# Images that get the hardening of the in-house defaults (read-only root, /tmp in memory,
+# no capability, no new privileges) and nothing else of them: the two doors. They are the
+# only containers with a host port. api/edge.md, section 2: "read-only root; Caddy's data and
+# config folders on a memory file system". The user stays the one the image sets (10001), and
+# they get no common variables and no init process: topology.yaml gives those to images built
+# FROM ifp/python-base only.
+HARDENED_ALSO = {"ifp/edge", "ifp/api-door"}
+
 # Health checks whose probe text is replaced, because the text in topology.yaml cannot fail.
 # "opa eval --fail" exits 1 only when the query has NO result. A query that is one comparison
 # has a result when the comparison is false (the value false), so the probe of the contract
@@ -359,9 +367,11 @@ def base_builders(topo: dict) -> dict[str, str]:
 
 def build_section(image: str, images: "Images", bases: dict[str, str]) -> dict:
     """The Compose build section of an image: the root as context, its Dockerfile, and the
-    base images it starts from as named contexts (so that Compose builds those first)."""
+    base images it starts from as named contexts (so that Compose builds those first).
+    An image that starts from no built image (ifp/postgres, ifp/edge, ...) names none."""
     build = {"context": "../..", "dockerfile": images.dockerfile(image)}
-    contexts = list(dict.fromkeys(b for b in [PYTHON_BASE, *images.ancestors(image)] if b != image))
+    ancestors = images.ancestors(image)
+    contexts = list(dict.fromkeys(b for b in [PYTHON_BASE, *ancestors] if b in ancestors))
     if contexts:
         build["additional_contexts"] = {c: f"service:{builder_name(c, bases)}" for c in contexts}
     return build
@@ -450,6 +460,11 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
         out["cap_drop"] = Flow(list(defaults["cap_drop"]))
         if root:
             out["cap_add"] = Flow(list(ROOT_JOB_CAP_ADD))
+        out["security_opt"] = Flow(list(defaults["security_opt"]))
+    elif built in HARDENED_ALSO:
+        out["read_only"] = bool(defaults["read_only_root"])
+        out["tmpfs"] = Flow(list(defaults["tmpfs"]))
+        out["cap_drop"] = Flow(list(defaults["cap_drop"]))
         out["security_opt"] = Flow(list(defaults["security_opt"]))
     out["restart"] = "no" if kind == "job" else defaults["restart"]
     out["mem_limit"] = f"{int(entry['mem_mb'])}m"

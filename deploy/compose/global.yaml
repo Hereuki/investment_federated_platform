@@ -69,8 +69,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/postgres/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -82,8 +80,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/keycloak/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -95,8 +91,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/edge/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -134,8 +128,6 @@ services:
     build:
       context: "../.."
       dockerfile: portal/web/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     profiles: [dev]
@@ -188,8 +180,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/opa/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -362,8 +352,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/ontop/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -453,8 +441,6 @@ services:
     build:
       context: "../.."
       dockerfile: deploy/images/api-door/Dockerfile
-      additional_contexts:
-        "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
     labels: {ifp.kind: image}
@@ -800,6 +786,10 @@ services:
   edge:
     image: ifp/edge
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     mem_limit: "64m"
     environment:

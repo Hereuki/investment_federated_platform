@@ -150,8 +150,9 @@ and not a registry. The line `additional_contexts: ifp/python-base: service:pyth
 does that (`docs/contracts/topology.yaml`, `images.build_bases`). Compose hands the build of
 `python-base` to the other build as a named input, and builds the base first. The same is done with `ifp/agent-runtime` for the agent images.
 
-Every builder except the base itself gets the `ifp/python-base` input, so any Dockerfile may
-write `FROM ifp/python-base` or `COPY --from=ifp/python-base`.
+Only the builders of images that start from a built image get such an input, as the contract
+says. The builders of `ifp/postgres`, `ifp/keycloak`, `ifp/opa`, `ifp/ontop`, `ifp/edge`,
+`ifp/api-door` and `ifp/web-dev` get none: their Dockerfiles do not use the base image.
 
 ### 4.3 Hazard (b): one image, many services
 
@@ -235,6 +236,7 @@ the entry, render again.
 | Volume mounts | long form, `type: volume`, sub-path by `volume.subpath` | a reader sees only its own part of a shared volume |
 | `keys: {own, public}` | sub-path `private/<IFP_SERVICE>` at `/run/ifp/keys/own`, sub-path `public` at `/run/ifp/keys/public`, both read-only | as the header of `topology.yaml` says |
 | `ifp/ontop` | gets the in-house defaults and the common variables, although it starts from `ontop/ontop` | it runs the in-house supervisor and reads files owned by uid 10001 |
+| `ifp/edge`, `ifp/api-door` | read-only root, `/tmp` in memory, all capabilities dropped, `no-new-privileges`; user as the image sets it (10001); no init process and no common variables | `docs/contracts/api/edge.md`, section 2, asks for a read-only root. They are the only containers with a host port. `topology.yaml` has no field for it |
 | `volumes-init` jobs | user `0:0`, all capabilities dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER` added | the least a root job needs to create folders and hand them to uid 10001, also on a second run |
 | Restart policy of third-party services | `unless-stopped`, as for in-house services | a database should come back after a crash too |
 | Health check `opa` | the query is written as two steps: `r := http.send(...); r.status_code == 200` | `opa eval --fail` exits 1 only when the query has no result. The one-comparison query of the contract has the result `false` when OPA is down, so it exits 0 and can never fail (measured: exit 0 with nothing listening; the two-step form exits 1) |

@@ -65,8 +65,9 @@ All optional. The defaults are the service names of the topology.
 
 ## How it runs
 
-User 10001, read-only root file system, all capabilities dropped. It needs no tmpfs: Caddy
-is told to keep nothing on disk. The admin interface of Caddy is off. Plain HTTP on purpose:
+User 10001, read-only root file system, all capabilities dropped, `no-new-privileges`.
+`/tmp` is a memory file system. Caddy's data and config folders are under `/tmp/caddy`, and
+Caddy is told to save nothing. The admin interface of Caddy is off. Plain HTTP on purpose:
 this is a demo on `127.0.0.1`. Health check: `wget -q --spider http://127.0.0.1:8080/healthz`.
 
 The Caddy program in the base image carries a file capability (to bind ports below 1024).

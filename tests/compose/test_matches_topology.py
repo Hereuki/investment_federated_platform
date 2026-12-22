@@ -14,6 +14,9 @@ CONDITIONS = {
     "completed": "service_completed_successfully",
 }
 IN_HOUSE_ALSO = {"ifp/ontop"}          # deploy/README.md, "Choices"
+# The two doors: read-only root, /tmp in memory, no capability, no new privileges
+# (api/edge.md, section 2; deploy/README.md, "Choices").
+HARDENED_ALSO = {"ifp/edge", "ifp/api-door"}
 # The probe of the contract cannot fail (deploy/README.md, "Choices"): last word replaced.
 QUERY_REPLACED = {
     "opa": 'r := http.send({"method":"GET","url":"http://127.0.0.1:8181/health","raise_error":false});'
@@ -108,12 +111,14 @@ def test_each_built_image_is_built_once_by_a_service_that_never_runs(expected, r
         assert builder["build"]["context"] == "../..", f"{name}: the build context is the repository root"
         assert builder["build"]["dockerfile"] == expected.dockerfile(image), name
         contexts = builder["build"].get("additional_contexts", {})
-        want = {"ifp/python-base": "service:python-base"}     # images.build_bases
+        # images.build_bases: declared by the images that start FROM a built image, no other.
+        want = {}
         base = expected.image_from(image)
-        while base.startswith("ifp/") and base != "ifp/python-base":
+        while base.startswith("ifp/"):
             want[base] = f"service:{builder_of(expected, base)}"
             base = expected.image_from(base)
         assert contexts == want, name
+        assert ("ifp/python-base" in contexts) == expected.from_python_base(image), name
     for image in expected.built_images():
         if expected.image_from(image) == "ifp/agent-runtime":
             contexts = rendered.builders[builder_of(expected, image)]["build"]["additional_contexts"]
@@ -177,6 +182,14 @@ def test_in_house_defaults(expected, rendered):
     notes = expected.build_notes()
     for name, entry in expected.services.items():
         service = rendered.services[name]
+        if entry.get("build") in HARDENED_ALSO:
+            assert service["read_only"] is True, name
+            assert service["tmpfs"] == defaults["tmpfs"], name
+            assert service["cap_drop"] == ["ALL"], name
+            assert service["security_opt"] == defaults["security_opt"], name
+            for key in ("user", "init", "cap_add"):
+                assert key not in service, f"{name}: {key} is not set for a door"
+            continue
         if not in_house(expected, entry):
             for key in ("user", "read_only", "tmpfs", "init", "cap_drop", "cap_add", "security_opt"):
                 assert key not in service, f"{name}: {key} is only for in-house images"
@@ -194,6 +207,10 @@ def test_in_house_defaults(expected, rendered):
             assert "cap_add" not in service, name
     roots = {n for n, s in rendered.services.items() if s.get("user") == "0:0"}
     assert roots == {"volumes-init", *(f"volumes-init-{c}" for c in expected.cells)}
+    doors = {n for n, e in expected.services.items() if e.get("build") in HARDENED_ALSO}
+    assert doors == {"edge", *(f"api-door-{c}" for c in expected.cells)}
+    with_ports = {n for n, s in rendered.services.items() if s.get("ports")}
+    assert with_ports == doors, "every container with a host port is hardened"
 
 
 def test_only_opa_is_kept_out_of_the_foreground_output(rendered):

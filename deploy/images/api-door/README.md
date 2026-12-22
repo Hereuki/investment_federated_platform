@@ -62,7 +62,8 @@ with exit code 64 and a message that names the setting.
 
 ## How it runs
 
-User 10001, read-only root file system, all capabilities dropped, no tmpfs needed. The door
+User 10001, read-only root file system, all capabilities dropped, `no-new-privileges`.
+`/tmp` is a memory file system and holds Caddy's data and config folders. The door
 looks a service up when a request comes in, so it starts before the services and needs no
 network to become healthy. Health check:
 `wget -q --spider http://127.0.0.1:<port>/healthz`.

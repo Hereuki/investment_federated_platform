@@ -1,0 +1,301 @@
+# The L2 tests of audit-service and audit-anchor: a throw-away Compose project.
+#
+#   docker build -f deploy/images/python-base/Dockerfile -t b10-python-base .
+#   docker compose -p b10-audit -f services/audit-service/compose.test.yaml up -d --build --wait
+#   docker compose -p b10-audit -f services/audit-service/compose.test.yaml run --rm tests
+#   docker compose -p b10-audit -f services/audit-service/compose.test.yaml down --volumes --rmi local
+#   docker image rm b10-python-base
+#
+# services/audit-service/checks/l2.sh runs these steps, the cases that need a container to be
+# stopped, killed or restarted, and the slice check (checks/stack.sh) against this project.
+#
+# What is real: the PostgreSQL image of the platform with the first-start scripts of
+# deploy/db/audit/, the jobs volumes-init and keys-init (so the keys folder is exactly what
+# the platform makes), audit-anchor, and two instances of audit-service that start at the same
+# moment against one database.
+# What is for the tests only: the policy data (the wall scopes the test sessions use), the
+# anchor period (2 seconds), the socket folder of PostgreSQL as a volume (the test runner
+# signs in as superuser through it, to tamper and to restore), and the test runner itself.
+#
+# No published port, no bind mount, no fixed subnet, named volumes only.
+
+name: b10-audit
+
+x-python-build: &python-build
+  context: ../..
+  additional_contexts:
+    ifp/python-base: docker-image://b10-python-base
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-health: &health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: "5s"
+  timeout: "5s"
+  retries: 4
+  start_period: "120s"
+  start_interval: "1s"
+
+x-audit-env: &audit-env
+  IFP_CELL: "eu"
+  IFP_REGION: "EU"
+  IFP_SERVICE: audit-service
+  IFP_KEYS_DIR: /run/ifp/keys
+  IFP_LOG_LEVEL: info
+  AUDIT_DB_HOST: "audit-db"
+  AUDIT_DB_NAME: audit
+  IFP_PW_AUDIT_OWNER: "test-audit-owner"
+  IFP_PW_AUDIT_WRITER: "test-audit-writer"
+  ANCHOR_URL: "http://audit-anchor:8000"
+  AUDIT_ANCHOR_EVERY_EVENTS: "20"
+  AUDIT_ANCHOR_EVERY_SECONDS: "2"
+
+x-audit-service: &audit-service
+  build:
+    <<: *python-build
+    dockerfile: services/audit-service/Dockerfile
+  <<: *hardening
+  user: "10001:10001"
+  restart: "no"
+  stop_grace_period: "30s"
+  mem_limit: "160m"
+  environment: *audit-env
+  networks: [control, audit, anchor]
+  volumes:
+    - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/audit-service}}
+    - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    - {type: volume, source: policy, target: /app/generated/policy, read_only: true}
+  healthcheck: *health
+  depends_on:
+    keys-init: {condition: service_completed_successfully}
+    policy-fixture: {condition: service_completed_successfully}
+    audit-db: {condition: service_healthy}
+    audit-anchor: {condition: service_healthy}
+
+services:
+  volumes-init:
+    build:
+      <<: *python-build
+      dockerfile: services/volumes-init/Dockerfile
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+
+  keys-init:
+    build:
+      <<: *python-build
+      dockerfile: services/keys-init/Dockerfile
+    <<: *hardening
+    user: "10001:10001"
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      volumes-init: {condition: service_completed_successfully}
+
+  # Test only: writes the wall scopes of the test sessions as generated/policy/data.json.
+  policy-fixture:
+    build:
+      <<: *python-build
+      dockerfile: services/audit-service/Dockerfile
+      target: test
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    network_mode: none
+    working_dir: /app/tests
+    command: ["python", "-c", "import json, support; open('/policy/data.json', 'w').write(json.dumps(support.POLICY_DATA))"]
+    volumes:
+      - {type: volume, source: policy, target: /policy}
+
+  audit-db:
+    build:
+      context: ../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: "30s"
+    mem_limit: "192m"
+    environment:
+      IFP_DB_ROLE: audit
+      POSTGRES_PASSWORD: "test-pg-audit"
+      IFP_PW_AUDIT_OWNER: "test-audit-owner"
+      IFP_PW_AUDIT_WRITER: "test-audit-writer"
+    networks: [audit]
+    volumes:
+      - {type: volume, source: audit-db-data, target: /var/lib/postgresql}
+      # In the platform this folder is a tmpfs. Here it is a volume, shared with the test runner.
+      - {type: volume, source: pg-socket, target: /var/run/postgresql}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "5s"
+      timeout: "5s"
+      retries: 4
+      start_period: "120s"
+      start_interval: "1s"
+
+  audit-anchor:
+    build:
+      <<: *python-build
+      dockerfile: services/audit-anchor/Dockerfile
+    <<: *hardening
+    user: "10001:10001"
+    restart: "no"
+    stop_grace_period: "30s"
+    mem_limit: "64m"
+    memswap_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: audit-anchor
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ANCHOR_FILE: /anchor/anchor.log
+    networks: [anchor]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: audit-anchor, target: /anchor}
+    healthcheck: *health
+    depends_on:
+      keys-init: {condition: service_completed_successfully}
+
+  audit-service:
+    <<: *audit-service
+
+  # A second instance against the same database, started at the same moment (AUD-20, AUD-21).
+  audit-service-b:
+    <<: *audit-service
+
+  # The test runner: the "test" stage of the audit-service image, so it also holds the
+  # command line (python -m app.cli). Started with "run --rm tests".
+  tests:
+    profiles: [test]
+    build:
+      <<: *python-build
+      dockerfile: services/audit-service/Dockerfile
+      target: test
+    <<: *hardening
+    user: "10001:10001"
+    restart: "no"
+    mem_limit: "512m"
+    working_dir: /app
+    environment:
+      <<: *audit-env
+      AUDIT_TEST_TARGET: l2
+      AUDIT_TEST_URL: "http://audit-service:8000"
+      AUDIT_TEST_URL_B: "http://audit-service-b:8000"
+      AUDIT_TEST_KEYS: /keys
+      AUDIT_TEST_PG_PASSWORD: "test-pg-audit"
+      AUDIT_TEST_ANCHOR_FILE: /anchor/anchor.log
+    networks: [control, audit, anchor]
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rs", "/app/tests"]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/audit-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: policy, target: /app/generated/policy, read_only: true}
+      - {type: volume, source: audit-anchor, target: /anchor}
+      - {type: volume, source: pg-socket, target: /var/run/postgresql}
+    depends_on:
+      audit-service: {condition: service_healthy}
+      audit-service-b: {condition: service_healthy}
+
+  # Test only, for checks/stack.sh: what ask-service and session-service of the platform hold
+  # that the slice check needs - the shared library, their own key folder, the control
+  # network - and nothing of their code. They do nothing until the script calls them.
+  ask-service: &stand-in
+    profiles: [test]
+    build:
+      <<: *python-build
+      dockerfile: services/audit-service/Dockerfile
+    <<: *hardening
+    user: "10001:10001"
+    restart: "no"
+    stop_grace_period: "2s"
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AUDIT_URL: "http://audit-service:8000"
+    networks: [control]
+    command: ["python", "-c", "import time; time.sleep(86400)"]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      keys-init: {condition: service_completed_successfully}
+
+  session-service:
+    <<: *stand-in
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AUDIT_URL: "http://audit-service:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+
+networks:
+  control: {internal: true}
+  audit: {internal: true}
+  anchor: {internal: true}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  policy: {}
+  audit-db-data: {}
+  pg-socket: {}

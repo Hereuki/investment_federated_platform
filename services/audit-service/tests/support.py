@@ -214,6 +214,9 @@ class MemoryStore:
         self.down = False
         self.writes = 0
         self._lock = threading.RLock()
+        self._writing: int | None = None       # the thread that is inside a write transaction
+        self.scrubs: list[int] = []            # per scrub: how many events were committed then
+        self.scrub_results: list[dict] = []    # what the next scrubs answer; after that: clean
 
     def _state(self):
         return (self.events, self.payload_rows, self.share_rows, self.key_rows, self.anchor_rows)
@@ -229,18 +232,31 @@ class MemoryStore:
         with self._lock:
             self._check_up()
             saved = copy.deepcopy(self._state())
+            self._writing = threading.get_ident()
             try:
                 yield MemoryTx(self)
                 self.writes += 1
             except BaseException:
                 self.events, self.payload_rows, self.share_rows, self.key_rows, self.anchor_rows = saved
                 raise
+            finally:
+                self._writing = None
 
     @contextlib.contextmanager
     def read(self):
         with self._lock:
             self._check_up()
             yield MemoryTx(self)
+
+    def scrub_subject_keys(self):
+        """As PostgresStore.scrub_subject_keys: only outside a transaction (VACUUM)."""
+        if self._writing == threading.get_ident():
+            raise AssertionError("VACUUM cannot run inside a transaction block")
+        with self._lock:
+            self.scrubs.append(len(self.events))
+        if self.scrub_results:
+            return dict(self.scrub_results.pop(0))
+        return {"table": "clean", "wal": "clean", "dead_left": 0}
 
     def close(self):
         pass
@@ -288,6 +304,13 @@ class MemoryTx:
         return [row for row in self.events(1, 10**12)
                 if row["event_type"] == "query.closed" and row["fields"].get("envelope_id") == envelope_id]
 
+    def erasures_of(self, subject_ids):
+        wanted = set(subject_ids)
+        return [{"seq": row["seq"], "event_id": row["event_id"], "subject_id": row["fields"].get("subject_id"),
+                 "approval_id": row["fields"].get("approval_id")}
+                for row in self.events(1, 10**12)
+                if row["event_type"] == "erasure.done" and row["fields"].get("subject_id") in wanted]
+
     def first_real_event_after(self, seq):
         return self._first(lambda row: row["seq"] > seq and row["event_type"] != "anchor.written")
 
@@ -331,6 +354,10 @@ class MemoryTx:
         stored["payload_refs"] = json.loads(json.dumps(row["payload_refs"]))
         self.s.events.append(stored)
 
+    def payload_heads(self, payload_ids):
+        return [{key: row[key] for key in ("payload_id", "event_id", "kind", "content_hmac", "byte_length")}
+                for row in self.payloads(payload_ids)]
+
     def payloads(self, payload_ids):
         return [self.s.payload_rows[payload_id] for payload_id in payload_ids if payload_id in self.s.payload_rows]
 
@@ -362,6 +389,9 @@ class MemoryTx:
     def destroy_subject_key(self, subject_id, destroyed_at, approval_id):
         self.s.key_rows[subject_id].update(wrapped_key=None, nonce=None, destroyed_at=destroyed_at,
                                            destroy_approval_id=approval_id)
+
+    def any_destroyed_key(self):
+        return any(row["wrapped_key"] is None for row in self.s.key_rows.values())
 
     def approval_used(self, approval_id):
         return any(row["destroy_approval_id"] == approval_id for row in self.s.key_rows.values())

@@ -12,7 +12,9 @@ Start-up, before /healthz answers:
     3. the last 1,000 events of the chain are verified; a broken tail is logged and shown by
        /readyz (chain_tail: false), and the service still starts;
     4. its own release.loaded event is appended.
-Then the anchoring task starts (app/anchoring.py).
+Then two tasks start: anchoring (app/anchoring.py), and the one that removes destroyed keys
+from the files of the database server when that could not be done at the erasure itself
+(scrub_loop below; it also runs once at every start that finds a destroyed key).
 """
 
 from __future__ import annotations
@@ -38,7 +40,13 @@ from app.store import PostgresStore
 from app.trail import Trail
 
 MIGRATIONS_FOLDER = "/app/migrations"
-MIGRATION_LOCK_KEY = 7801
+# Not the key of the chain lock (7801, app/store.py). The migration helper asks for its lock
+# without waiting in the queue and looks again every half second; with the chain lock's key a
+# second instance that starts while others write without pause found the lock taken every
+# time it looked (measured by the review: 147 seconds). README.md, "Choices".
+MIGRATION_LOCK_KEY = 78010
+SCRUB_RETRY_SECONDS = 30.0
+SCRUB_ATTEMPTS = 20
 SCHEMA = "aud"
 OWNER_ROLE = "audit_owner"
 FIRST_WAIT_SECONDS = 1.0
@@ -115,15 +123,30 @@ def migrate_database(settings: Settings, folder: str = MIGRATIONS_FOLDER) -> lis
         raise StartFailed(f"audit-service cannot start: {error}") from None
 
 
+async def scrub_loop(trail: Trail, *, sleep=asyncio.sleep) -> None:
+    """While the trail says a scrub is due (Trail.scrub_due), try it again every 30 seconds,
+    at most 20 times in a row. A scrub that worked, or a new start, begins the count again."""
+    attempts = 0
+    while True:
+        if not trail.scrub_due:
+            attempts = 0
+        elif attempts < SCRUB_ATTEMPTS:
+            attempts += 1
+            await asyncio.to_thread(trail.scrub)
+            if trail.scrub_due and attempts == SCRUB_ATTEMPTS:
+                log_event("erasure_scrub_given_up", "error", attempts=attempts)
+        await sleep(SCRUB_RETRY_SECONDS)
+
+
 def build_app(settings: Settings, keys: ServiceKeys, store, keeper, *, before_start=None,
               release_path: str = release.DEFAULT_PATH, wall_scopes=None, run_anchoring: bool = True) -> FastAPI:
     """The application on a store and a client of audit-anchor.
 
     `before_start` runs first in the start-up (the migrations). `wall_scopes`: the registered
     wall scopes session tokens are checked against; None means the policy data of the image
-    (/app/generated/policy/data.json).
+    (/app/generated/policy/data.json). `run_anchoring` false: no background task at all (tests).
     """
-    trail = Trail(store, keys, settings)
+    trail = Trail(store, keys, settings, wall_scopes=wall_scopes)
     anchorer = Anchorer(trail, keeper, settings)
     state = {"chain_tail": False}
 
@@ -153,13 +176,19 @@ def build_app(settings: Settings, keys: ServiceKeys, store, keeper, *, before_st
             await asyncio.to_thread(before_start)                                      # step 2
         state["chain_tail"] = await asyncio.to_thread(trail.verify_tail)               # step 3
         await asyncio.to_thread(trail.own_event, "release.loaded", fields=release_fields(release_path))   # step 4
-        task = asyncio.create_task(anchorer.run()) if run_anchoring else None
+        tasks = []
+        if run_anchoring:
+            # A key destroyed before this start may still be in the server's files (the
+            # process ended before the scrub, or the scrub could not finish): once now.
+            trail.scrub_due = await asyncio.to_thread(trail.destroyed_keys_exist)
+            tasks = [asyncio.create_task(anchorer.run()), asyncio.create_task(scrub_loop(trail))]
         try:
             async with inner(application):
                 yield
         finally:
-            if task is not None:
+            for task in tasks:
                 task.cancel()
+            for task in tasks:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
             with contextlib.suppress(Exception):

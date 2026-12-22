@@ -13,11 +13,16 @@ connection the database closed while it was idle is replaced before it is used.
 
 Every statement names its columns and gives values as parameters; no value is ever put into
 the text of a statement.
+
+    store.scrub_subject_keys()   after an erasure: rewrites the key table and ends the current
+                                 WAL segment, so that the destroyed key is in no file of the
+                                 server any more (README.md, "Erasure and the files of PostgreSQL").
 """
 
 from __future__ import annotations
 
 import contextlib
+import re
 import select
 import threading
 
@@ -30,6 +35,13 @@ from ifp_common.logging import log_event
 
 CHAIN_LOCK_KEY = 7801
 ROLE = "audit_writer"
+MAX_SEQ = 2**62
+# The scrub after an erasure waits this long for the key table; a reader that holds it longer
+# makes the scrub "busy", and it is tried again (app/service.py).
+SCRUB_LOCK_TIMEOUT_MS = 3000
+SCRUB_STATEMENT_TIMEOUT_MS = 30000
+_DEAD_LEFT = re.compile(r"^(\d+) dead row versions? cannot be removed yet")
+_NOT_PERMITTED = "permission denied to vacuum"
 UNAVAILABLE_MESSAGE = "The audit trail cannot be reached. Nothing was written."
 ZERO_HASH = bytes(32)
 
@@ -114,6 +126,13 @@ class Tx:
             f"SELECT {_EVENT} FROM aud.event WHERE (fields ->> 'envelope_id') = %s "
             "AND event_type = 'query.closed' ORDER BY seq", (envelope_id,))
 
+    def erasures_of(self, subject_ids: list[str]) -> list[dict]:
+        """The erasure.done events that name one of these subjects, in chain order."""
+        return self._all(
+            "SELECT seq, event_id, fields ->> 'subject_id' AS subject_id, fields ->> 'approval_id' AS approval_id "
+            "FROM aud.event WHERE event_type = 'erasure.done' AND (fields ->> 'subject_id') = ANY(%s::text[]) "
+            "ORDER BY seq", (list(subject_ids),))
+
     def first_real_event_after(self, seq: int) -> dict | None:
         return self._one(
             f"SELECT {_EVENT} FROM aud.event WHERE seq > %s AND event_type <> 'anchor.written' "
@@ -147,6 +166,13 @@ class Tx:
             f"INSERT INTO aud.event ({_EVENT}) VALUES (" + ", ".join(["%s"] * len(_EVENT_COLUMNS)) + ")", values)
 
     # ---- payloads, shares, subject keys
+
+    def payload_heads(self, payload_ids: list[str]) -> list[dict]:
+        """The rows of some payloads without their content: for everything that does not
+        decrypt. A payload can be 1 MiB; a page of events can name hundreds of them."""
+        return self._all(
+            "SELECT payload_id, event_id, kind, content_hmac, byte_length FROM aud.payload "
+            "WHERE payload_id = ANY(%s::text[])", (list(payload_ids),))
 
     def payloads(self, payload_ids: list[str]) -> list[dict]:
         return self._all(
@@ -198,6 +224,9 @@ class Tx:
             (destroyed_at, approval_id, subject_id))
         if done.rowcount != 1:
             raise psycopg.DataError("the subject key was not destroyed")
+
+    def any_destroyed_key(self) -> bool:
+        return self._one("SELECT 1 AS found FROM aud.subject_key WHERE wrapped_key IS NULL LIMIT 1") is not None
 
     def approval_used(self, approval_id: str) -> bool:
         return self._one("SELECT 1 AS used FROM aud.subject_key WHERE destroy_approval_id = %s LIMIT 1",
@@ -269,18 +298,43 @@ class _Connection:
             self.drop()  # never reuse a connection that is still inside a transaction
 
 
+def dead_left(notices: list[tuple[str, str]]) -> int | None:
+    """How many dead row versions VACUUM (FULL, VERBOSE) says it had to keep, from its
+    notices (primary message, detail). None when no notice says it."""
+    for _, detail in notices:
+        found = _DEAD_LEFT.match(detail or "")
+        if found:
+            return int(found.group(1))
+    return None
+
+
+def table_state(notices: list[tuple[str, str]]) -> tuple[str, int | None]:
+    """What VACUUM (FULL, VERBOSE) aud.subject_key did, from its notices: ("clean" |
+    "pending" | "not_permitted", dead row versions kept or None).
+
+    A role without the right on the table gets no error: the server skips the table with
+    the warning 'permission denied to vacuum "subject_key", skipping it' (PostgreSQL 18).
+    No count in the notices: the old row version may still be there, so not "clean"."""
+    if any(message.startswith(_NOT_PERMITTED) for message, _ in notices):
+        return "not_permitted", None
+    left = dead_left(notices)
+    return ("clean" if left == 0 else "pending"), left
+
+
 class PostgresStore:
     def __init__(self, *, host: str, port: int, dbname: str, password: str, user: str = ROLE,
                  connect_timeout: int = 3):
-        def connect():
+        def connect(options: str = "-c statement_timeout=30000 -c lock_timeout=10000 -c timezone=UTC",
+                    name: str = "audit-service"):
             return psycopg.connect(
                 host=host, port=port, dbname=dbname, user=user, password=password, autocommit=True,
-                connect_timeout=connect_timeout, row_factory=dict_row, application_name="audit-service",
-                options="-c statement_timeout=30000 -c lock_timeout=10000 -c timezone=UTC",
+                connect_timeout=connect_timeout, row_factory=dict_row, application_name=name, options=options,
             )
 
+        self._connect = connect
         self._writer = _Connection(connect)
         self._reader = _Connection(connect)
+        self._scrub_lock = threading.Lock()
 
     @contextlib.contextmanager
     def _transaction(self, holder: _Connection, first_statement: str, params: tuple = ()):
@@ -306,6 +360,71 @@ class PostgresStore:
     def read(self):
         """One read-only transaction on one snapshot."""
         return self._transaction(self._reader, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+
+    def scrub_subject_keys(self) -> dict:
+        """Called after an erasure has been committed. Setting the key columns to NULL leaves
+        the old row version in the table file and in the write-ahead log (WAL) of the server.
+        Two steps remove it, on a connection of their own, outside any transaction:
+
+            table  VACUUM (FULL) aud.subject_key writes the table into a new file that holds
+                   only the row versions still in use; the old file is removed. (A plain VACUUM
+                   is not enough: it can leave the first bytes of a removed row in the page.)
+            wal    pg_switch_wal() and CHECKPOINT end the WAL segment that holds the old row
+                   version; with wal_recycle = off the server then removes that segment.
+
+        Returns {"table": ..., "wal": ..., "dead_left": ...}:
+            table  "clean"; "pending" (another transaction can still see the old row version,
+                   so the server kept it: try again); "busy" (the table was in use for longer
+                   than the lock timeout); "not_permitted" (the role has no MAINTAIN right on
+                   the table: migrations/0002_erasure_scrub.sql); "failed"
+            wal    "clean"; "kept" (the role may not end the segment, or the server recycles
+                   segments: the old bytes stay until the server overwrites them); "failed";
+                   "skipped" (the table step did not run)
+        Never raises.
+        """
+        result = {"table": "failed", "wal": "skipped", "dead_left": None}
+        with self._scrub_lock:
+            try:
+                connection = self._connect(
+                    f"-c statement_timeout={SCRUB_STATEMENT_TIMEOUT_MS} -c lock_timeout={SCRUB_LOCK_TIMEOUT_MS}",
+                    "audit-service-scrub")
+            except psycopg.Error as error:
+                log_event("erasure_scrub_failed", "warning", step="connect", exception=type(error).__name__)
+                return result
+            try:
+                notices: list[tuple[str, str]] = []
+                connection.add_notice_handler(
+                    lambda diag: notices.append((diag.message_primary or "", diag.message_detail or "")))
+                try:
+                    connection.execute("VACUUM (FULL, VERBOSE) aud.subject_key")
+                except psycopg.errors.LockNotAvailable:
+                    result["table"] = "busy"
+                    return result
+                except psycopg.errors.InsufficientPrivilege:
+                    result["table"] = "not_permitted"
+                    return result
+                except psycopg.Error as error:
+                    log_event("erasure_scrub_failed", "warning", step="table", exception=type(error).__name__,
+                              sqlstate=getattr(error, "sqlstate", None))
+                    return result
+                result["table"], result["dead_left"] = table_state(notices)
+                if result["table"] == "not_permitted":
+                    return result
+                try:
+                    recycle = connection.execute("SHOW wal_recycle").fetchone()["wal_recycle"]
+                    connection.execute("SELECT pg_switch_wal()")
+                    connection.execute("CHECKPOINT")
+                    result["wal"] = "clean" if recycle == "off" else "kept"
+                except psycopg.errors.InsufficientPrivilege:
+                    result["wal"] = "kept"
+                except psycopg.Error as error:
+                    result["wal"] = "failed"
+                    log_event("erasure_scrub_failed", "warning", step="wal", exception=type(error).__name__,
+                              sqlstate=getattr(error, "sqlstate", None))
+                return result
+            finally:
+                with contextlib.suppress(Exception):
+                    connection.close()
 
     def close(self) -> None:
         for holder in (self._writer, self._reader):

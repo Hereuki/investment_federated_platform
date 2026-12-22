@@ -4,7 +4,10 @@ Tests with the fixture `h` run in both forms. Each test uses persons of its own,
 erasure here never touches the answers of another test.
 """
 
+import asyncio
 import time
+
+import pytest
 
 from support import BOB, CARL, STELLA, new_id
 
@@ -107,6 +110,111 @@ def test_case_28_new_payload_about_an_erased_subject_is_stored_unreadable(h):
     assert kinds == {"question": True, "envelope": False, "answer": False}
     assert h.code(h.release(turn.answer_ref, h.creds.session(sub=person)[0])) == (410, "payload_erased")
     h.intact()
+
+
+# ------------------------------------------------------------------ what the database server keeps (review M1)
+#
+# Setting the key columns to NULL leaves the old row version in the table file and in the
+# write-ahead log of PostgreSQL. After the commit the store is told to remove both
+# (store.scrub_subject_keys). That the bytes are then in no file of the real server:
+# tests/test_l2.py.
+
+
+def test_m1_an_erasure_scrubs_the_key_table_once_after_its_commit(unit):
+    person = unit.person()
+    unit.turn(sub=person, subjects=())
+    assert unit.code(unit.erase(person, approval="abc")) == (403, "approval_invalid")
+    assert unit.store.scrubs == []  # a refused erasure scrubs nothing
+    assert unit.erase(person).status_code == 200
+    # Once; outside the transaction (the store in memory refuses it inside one, as PostgreSQL
+    # refuses VACUUM there); and after erasure.done was committed.
+    assert unit.rows()[-1]["event_type"] == "erasure.done"
+    assert unit.store.scrubs == [len(unit.rows())]
+    assert unit.trail.scrub_due is False
+    assert unit.code(unit.erase(person)) == (409, "already_erased") and len(unit.store.scrubs) == 1
+    never_seen = unit.erase(unit.data_subject())  # a row made in the destroyed state: nothing to remove, scrubbed all the same
+    assert never_seen.status_code == 200 and len(unit.store.scrubs) == 2
+
+
+def test_m1_a_scrub_that_could_not_finish_is_tried_again(unit):
+    from app import service
+
+    unit.store.scrub_results = [{"table": "pending", "wal": "clean", "dead_left": 1},   # another reader still sees the row
+                                {"table": "busy", "wal": "skipped", "dead_left": None}]  # the table was locked
+    assert unit.erase(unit.person()).status_code == 200  # the erasure itself holds
+    assert unit.trail.scrub_due is True and len(unit.store.scrubs) == 1
+    sleeps = []
+
+    async def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 4:
+            raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(service.scrub_loop(unit.trail, sleep=sleep))
+    assert len(unit.store.scrubs) == 3 and unit.trail.scrub_due is False  # busy, then clean, then nothing more
+    assert sleeps == [30.0] * 4
+
+
+def test_m1_a_scrub_the_server_does_not_permit_is_reported_and_not_repeated(unit):
+    from app import service
+
+    unit.store.scrub_results = [{"table": "clean", "wal": "kept", "dead_left": 0}]  # a server without the two rights
+    assert unit.erase(unit.person()).status_code == 200
+    assert unit.trail.scrub_due is False
+    unit.store.scrub_results = [{"table": "not_permitted", "wal": "skipped", "dead_left": None}]
+    assert unit.erase(unit.person()).status_code == 200
+    assert unit.trail.scrub_due is False
+    unit.store.scrub_results = [{"table": "failed", "wal": "skipped", "dead_left": None}] * 30
+    assert unit.erase(unit.person()).status_code == 200
+    ticks = []
+
+    async def sleep(seconds):
+        ticks.append(seconds)
+        if len(ticks) == 25:
+            raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(service.scrub_loop(unit.trail, sleep=sleep))
+    assert len(unit.store.scrubs) == 3 + service.SCRUB_ATTEMPTS  # 20 more tries, then it gives up
+    assert unit.trail.scrub_due is True
+
+
+def test_m1_a_start_that_finds_a_destroyed_key_scrubs_once(unit, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app import service
+
+    assert unit.erase(unit.person()).status_code == 200
+    assert len(unit.store.scrubs) == 1
+    again = service.build_app(unit.settings, unit.keys, unit.store, unit.keeper,
+                              release_path=str(tmp_path / "none.json"))  # with its background tasks
+    with TestClient(again) as client:
+        started = time.monotonic()
+        while len(unit.store.scrubs) < 2 and time.monotonic() - started < 10:
+            time.sleep(0.05)
+        assert client.get("/healthz").status_code == 200
+    assert len(unit.store.scrubs) == 2 and again.state.trail.scrub_due is False
+
+
+def test_m1_the_row_versions_the_server_had_to_keep_are_read_from_its_notices():
+    from app.store import dead_left, table_state
+
+    # The notices of VACUUM (FULL, VERBOSE) of PostgreSQL 18, as (message, detail).
+    start = ('vacuuming "aud.subject_key"', "")
+    cpu = "\nCPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s."
+    clean = ('"aud.subject_key": found 1 removable, 20 nonremovable row versions in 1 pages',
+             "0 dead row versions cannot be removed yet." + cpu)
+    kept = ('"aud.subject_key": found 0 removable, 21 nonremovable row versions in 1 pages',
+            "1 dead row versions cannot be removed yet." + cpu)
+    assert dead_left([start, clean]) == 0 and dead_left([start, kept]) == 1
+    assert dead_left([start]) is None and dead_left([]) is None  # no count: not taken for "none left"
+    assert dead_left([("something else", "12 rows")]) is None
+    assert table_state([start, clean]) == ("clean", 0) and table_state([start, kept]) == ("pending", 1)
+    assert table_state([start]) == ("pending", None) and table_state([]) == ("pending", None)
+    # A role without the MAINTAIN right gets a warning and no error (seen with the right
+    # taken away in the L2 project): that is not "try again".
+    assert table_state([('permission denied to vacuum "subject_key", skipping it', "")]) == ("not_permitted", None)
 
 
 # ------------------------------------------------------------------ look-up (case 29, 29a)

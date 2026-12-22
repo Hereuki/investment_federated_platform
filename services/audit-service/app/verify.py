@@ -5,6 +5,14 @@ and by the look-up of one event ("chain_verified"). Nothing here writes.
 
 Finding codes: chain_broken, seq_gap, anchor_mismatch, anchor_missing, anchor_lag,
 unclosed_opened, closed_without_opened, payload_missing, payload_mismatch.
+
+Keys of a finding beyond the contract's example:
+    anchor_mismatch   "between": anchor_table_and_events | anchor_table_and_anchor_log |
+                      anchor_log_and_events | anchor_log_lines (with "differs": repeated | order)
+    anchor_missing    "missing_in": anchor_log | anchor_table
+    payload_missing   "missing": payload | shares | subject_key
+    payload_mismatch  "differs": content_hmac | ciphertext | content | erasure_without_event |
+                      empty_share_of_a_kept_key | erasure_event_without_destroyed_key
 """
 
 from __future__ import annotations
@@ -15,10 +23,17 @@ from collections.abc import Iterable, Iterator
 from ifp_common import clock, hashes
 
 from app import crypto, eventtypes
+from app.anchoring import ack_of
+from app.store import MAX_SEQ
 
 CHUNK = 500
 # How long after the anchor period events may wait for their anchor before verify reports it.
+# Also: how long a line of audit-anchor may wait for its row in aud.anchor.
 LAG_GRACE_SECONDS = 30
+# A line of audit-anchor beyond the newest event this check sees can only be an anchor
+# written after the check began. Its time stamp must then be this close to the start of the
+# check (both come from clocks of the same host; the time stamp has no fraction of a second).
+AHEAD_GRACE_SECONDS = 5
 
 
 def chain_event(row: dict) -> dict:
@@ -95,12 +110,20 @@ def _payload_findings(tx, rows: list[dict], keys, deep: bool) -> Iterator[dict]:
     if not refs:
         return
     payload_ids = [ref["payload_id"] for _, ref in refs]
-    stored = {payload["payload_id"]: payload for payload in tx.payloads(payload_ids)}
+    # Without content: a payload can be 1 MiB, and this command also runs inside the
+    # container of the service. --deep loads the content of one payload at a time.
+    stored = {payload["payload_id"]: payload for payload in tx.payload_heads(payload_ids)}
     shares: dict[str, dict[str, crypto.Wrapped]] = {}
     for share in tx.shares_of(payload_ids):
         shares.setdefault(share["payload_id"], {})[share["subject_id"]] = crypto.Wrapped(
             bytes(share["wrapped_share"]), bytes(share["nonce"]))
-    key_rows = tx.subject_keys(sorted({subject for per in shares.values() for subject in per})) if deep else {}
+    key_rows = tx.subject_keys(sorted({subject for per in shares.values() for subject in per}))
+    # A destroyed key must be backed by the erasure.done event that records it: the same
+    # subject and the same approval. Without that check, deleting a key row or setting it to
+    # NULL by hand would make payloads unreadable and look like an erasure.
+    destroyed = sorted(subject for subject, key_row in key_rows.items() if key_row["wrapped_key"] is None)
+    recorded = {(event["subject_id"], event["approval_id"]) for event in tx.erasures_of(destroyed)} if destroyed else set()
+    backed = {subject for subject in destroyed if (subject, key_rows[subject]["destroy_approval_id"]) in recorded}
     for row, ref in refs:
         where = {"seq": row["seq"], "event_id": row["event_id"], "payload_id": ref["payload_id"]}
         payload = stored.get(ref["payload_id"])
@@ -113,6 +136,22 @@ def _payload_findings(tx, rows: list[dict], keys, deep: bool) -> Iterator[dict]:
             continue
         if payload["event_id"] != row["event_id"] or not hashes.same(payload["content_hmac"], ref.get("content_hmac")):
             yield {"finding": "payload_mismatch", **where, "differs": "content_hmac"}
+            continue
+        problem = None
+        for subject, wrapped in sorted(own.items()):
+            key_row = key_rows.get(subject)
+            if key_row is None:
+                problem = {"finding": "payload_missing", **where, "missing": "subject_key"}
+            elif key_row["wrapped_key"] is None:
+                if subject not in backed:
+                    problem = {"finding": "payload_mismatch", **where, "differs": "erasure_without_event"}
+            elif len(wrapped.data) == 0:
+                # An empty share is written only for a subject whose key was destroyed before.
+                problem = {"finding": "payload_mismatch", **where, "differs": "empty_share_of_a_kept_key"}
+            if problem is not None:
+                break
+        if problem is not None:
+            yield problem
             continue
         if not deep:
             continue
@@ -130,35 +169,60 @@ def _payload_findings(tx, rows: list[dict], keys, deep: bool) -> Iterator[dict]:
                 subject_keys[subject] = None
         if not readable:
             continue
+        content = next(iter(tx.payloads([ref["payload_id"]])), None)
+        if content is None:
+            yield {"finding": "payload_missing", **where, "missing": "payload"}
+            continue
         try:
             if any(key is None for key in subject_keys.values()):
                 raise crypto.Unreadable("damaged")
-            data = crypto.open_payload(ref["payload_id"], bytes(payload["ciphertext"]), bytes(payload["nonce"]),
+            data = crypto.open_payload(ref["payload_id"], bytes(content["ciphertext"]), bytes(content["nonce"]),
                                        own, subject_keys)
         except crypto.Unreadable:
             yield {"finding": "payload_mismatch", **where, "differs": "ciphertext"}
             continue
         if not hashes.same(crypto.content_hmac(keys.content_hash, data), payload["content_hmac"]):
             yield {"finding": "payload_mismatch", **where, "differs": "content"}
+        del content, data
 
 
-def _in_flight(line: dict, now) -> bool:
-    """A line audit-anchor wrote a moment ago: its row in aud.anchor is being committed, or
-    the next anchoring round writes it (app/anchoring.py). Not a finding yet."""
+def _erasure_findings(tx, rows: list[dict]) -> Iterator[dict]:
+    """The other direction: an erasure.done event whose key is still there (or whose key row
+    is gone, or names another approval). The event says "destroyed"; the table does not."""
+    done = [row for row in rows if row["event_type"] == "erasure.done"]
+    if not done:
+        return
+    subjects = sorted({row["fields"].get("subject_id") for row in done if isinstance(row["fields"].get("subject_id"), str)})
+    key_rows = tx.subject_keys(subjects) if subjects else {}
+    for row in done:
+        key_row = key_rows.get(row["fields"].get("subject_id"))
+        if key_row is None or key_row["wrapped_key"] is not None \
+                or key_row["destroy_approval_id"] != row["fields"].get("approval_id"):
+            yield {"finding": "payload_mismatch", "seq": row["seq"], "event_id": row["event_id"],
+                   "differs": "erasure_event_without_destroyed_key"}
+
+
+def _young(line: dict, now, seconds: int) -> bool:
+    """True if audit-anchor wrote this line less than `seconds` before or after `now`."""
     try:
         written = datetime.datetime.strptime(line["anchored_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
             tzinfo=datetime.timezone.utc)
     except (KeyError, TypeError, ValueError):
         return False
-    return abs((now - written).total_seconds()) < LAG_GRACE_SECONDS
+    return abs((now - written).total_seconds()) < seconds
 
 
-def _anchor_findings(tx, first: int, last: int, keeper: list[dict] | None, open_end: bool, now) -> tuple[list[dict], int]:
+def _anchor_findings(tx, first: int, last: int, head_seq: int, keeper: list[dict] | None, open_end: bool,
+                     now) -> tuple[list[dict], int]:
     """aud.anchor against the events, and against the lines audit-anchor returned.
     `keeper` is None when audit-anchor could not be asked. `open_end`: the range reaches the
-    head, so a line of audit-anchor beyond the newest event is reported too."""
+    head, so rows of aud.anchor and lines of audit-anchor beyond the newest event are
+    looked at too (events that were anchored and then removed).
+
+    A line of audit-anchor is compared whole (position, hash, time stamp) with the "ack" the
+    row keeps, and the lines must come in rising order, each position once."""
     findings: list[dict] = []
-    rows = tx.anchors(first, last)
+    rows = tx.anchors(first, MAX_SEQ if open_end else last)
     events = tx.events_by_seqs([row["seq"] for row in rows]) if rows else {}
     by_seq = {row["seq"]: row for row in rows}
     for row in rows:
@@ -168,31 +232,58 @@ def _anchor_findings(tx, first: int, last: int, keeper: list[dict] | None, open_
     if keeper is None:
         findings.append({"finding": "anchor_lag", "anchor_reachable": False})
         return findings, len(rows)
-    lines: dict[int, str] = {}
-    young: set[int] = set()
+
+    seen: set[int] = set()
+    differ: set[int] = set()       # positions where a line is not what the row acknowledged
+    disorder: list[dict] = []
+    extra: dict[int, dict] = {}    # lines without a row: position -> the first such line
+    highest = 0
     for line in keeper:
-        if first <= line["seq"] and (open_end or line["seq"] <= last):
-            lines[line["seq"]] = line["hash"]
-            if _in_flight(line, now):
-                young.add(line["seq"])
+        seq = line["seq"]
+        if seq < first or (not open_end and seq > last):
+            continue
+        if seq in seen:
+            disorder.append({"finding": "anchor_mismatch", "seq": seq, "between": "anchor_log_lines",
+                             "differs": "repeated"})
+        elif seq < highest:
+            disorder.append({"finding": "anchor_mismatch", "seq": seq, "between": "anchor_log_lines",
+                             "differs": "order"})
+        seen.add(seq)
+        highest = max(highest, seq)
+        row = by_seq.get(seq)
+        if row is None:
+            extra.setdefault(seq, line)
+        elif not hashes.same(line["hash"], bytes(row["hash"]).hex()) or not hashes.same(ack_of(line), row["ack"]):
+            differ.add(seq)
     for row in rows:
-        if row["seq"] not in lines:
+        if row["seq"] not in seen:
             findings.append({"finding": "anchor_missing", "seq": row["seq"], "missing_in": "anchor_log"})
-        elif not hashes.same(lines[row["seq"]], bytes(row["hash"]).hex()):
+        elif row["seq"] in differ:
             findings.append({"finding": "anchor_mismatch", "seq": row["seq"], "between": "anchor_table_and_anchor_log"})
-    extra = sorted(seq for seq in lines if seq not in by_seq and seq not in young)
-    extra_events = tx.events_by_seqs(extra) if extra else {}
-    for seq in extra:
-        event = extra_events.get(seq)
-        if event is not None and hashes.same(bytes(event["hash"]).hex(), lines[seq]):
-            findings.append({"finding": "anchor_missing", "seq": seq, "missing_in": "anchor_table"})
+    findings.extend(disorder)
+    extra_events = tx.events_by_seqs(sorted(extra)) if extra else {}
+    for seq in sorted(extra):
+        line, event = extra[seq], extra_events.get(seq)
+        if event is not None:
+            if not hashes.same(bytes(event["hash"]).hex(), line["hash"]):
+                # Compared whatever the age of the line: the trail holds another event there.
+                findings.append({"finding": "anchor_mismatch", "seq": seq, "between": "anchor_log_and_events"})
+            elif not _young(line, now, LAG_GRACE_SECONDS):
+                # The row is being committed, or the next anchoring round writes it
+                # (app/anchoring.py). After the grace period it is missing.
+                findings.append({"finding": "anchor_missing", "seq": seq, "missing_in": "anchor_table"})
+        elif seq > head_seq and _young(line, now, AHEAD_GRACE_SECONDS):
+            pass  # an anchor written after this check fixed its view of the trail
         else:
             findings.append({"finding": "anchor_mismatch", "seq": seq, "between": "anchor_log_and_events"})
     return findings, len(rows)
 
 
 def _lag_finding(tx, head_seq: int, settings, now) -> dict | None:
-    """Events that wait for their anchor longer than the anchor period allows."""
+    """Events that wait for their anchor longer than the anchor period allows: the oldest
+    waiting event is older than the period plus the grace, or more than twice the event
+    count (plus 10) are waiting and the oldest of them has waited longer than the grace.
+    A burst of events alone is not a lag: the count rule also needs the age."""
     last = tx.last_anchor()
     anchored_seq = last["seq"] if last is not None else 0
     pending = tx.first_real_event_after(anchored_seq)
@@ -201,7 +292,7 @@ def _lag_finding(tx, head_seq: int, settings, now) -> dict | None:
     age = _age(pending, now)
     behind = head_seq - anchored_seq
     if age > settings.audit_anchor_every_seconds + LAG_GRACE_SECONDS \
-            or behind > 2 * settings.audit_anchor_every_events + 10:
+            or (behind > 2 * settings.audit_anchor_every_events + 10 and age > LAG_GRACE_SECONDS):
         return {"finding": "anchor_lag", "anchor_reachable": True, "anchored_seq": anchored_seq,
                 "head_seq": head_seq, "events_behind": behind, "age_seconds": age}
     return None
@@ -239,10 +330,12 @@ def verify_trail(tx, keys, settings, *, from_seq: int | None = None, to_seq: int
             findings.extend(walk.feed(rows))
             findings.extend(_pair_findings(tx, rows, settings.audit_open_grace_seconds, now))
             findings.extend(_payload_findings(tx, rows, keys, deep))
+            findings.extend(_erasure_findings(tx, rows))
             start = end + 1
         findings.extend(walk.finish(last))
         events = walk.events
-    anchor_findings, anchors = _anchor_findings(tx, first, max(last, first - 1), keeper, to_seq is None, now)
+    anchor_findings, anchors = _anchor_findings(tx, first, max(last, first - 1), head_seq, keeper,
+                                                to_seq is None, now)
     findings.extend(anchor_findings)
     if last == head_seq and head_seq > 0 and keeper is not None:
         lag = _lag_finding(tx, head_seq, settings, now)

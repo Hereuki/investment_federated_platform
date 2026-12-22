@@ -152,6 +152,22 @@ def test_anchor_lag_is_reported_when_events_wait_too_long(unit):
     assert found[0]["anchor_reachable"] is True and found[0]["events_behind"] == 2
 
 
+def test_m1_a_burst_of_events_is_not_an_anchor_lag_until_it_has_waited(make_unit):
+    """Review finding m1: many events behind the newest anchor, all written a moment ago."""
+    from ifp_common import clock
+
+    unit = make_unit(audit_anchor_every_events=2, audit_anchor_every_seconds=3600)
+    unit.anchor()
+    for _ in range(20):  # far more than twice the event count plus 10; no anchoring round runs
+        unit.stored("tick-ingest", "tick.window", fields=WINDOW)
+    code, found, summary = unit.verify()
+    assert (code, found, summary["result"]) == (0, [], "intact")
+    with clock.frozen(clock.now() + datetime.timedelta(seconds=31)):  # now they have waited
+        code, found, _ = unit.verify()
+    assert code == 1 and [finding["finding"] for finding in found] == ["anchor_lag"]
+    assert found[0]["events_behind"] >= 20 and found[0]["age_seconds"] >= 30
+
+
 # ------------------------------------------------------------------ crash between audit-anchor and the commit
 
 
@@ -299,6 +315,126 @@ def test_tampered_or_truncated_anchor_file_is_reported(unit):
     assert 999 not in unit.store.anchor_rows
 
 
+def test_m2_a_changed_time_stamp_a_repeated_line_and_lines_out_of_order_are_reported(unit):
+    """Review finding m2: verify compared only the hash of each line."""
+    for _ in range(2):
+        unit.stored("tick-ingest", "tick.window", fields=WINDOW)
+        unit.anchor()
+    first, second = (dict(line) for line in unit.keeper.kept)
+    unit.keeper.kept[0]["anchored_at"] = "2001-01-01T00:00:00Z"  # the hash is still the right one
+    assert unit.verify()[1] == [{"finding": "anchor_mismatch", "seq": first["seq"],
+                                 "between": "anchor_table_and_anchor_log"}]
+    unit.keeper.kept[:] = [second, first]  # two lines swapped
+    assert unit.verify()[1] == [{"finding": "anchor_mismatch", "seq": first["seq"], "between": "anchor_log_lines",
+                                 "differs": "order"}]
+    unit.keeper.kept[:] = [first, first, second]  # the first line twice
+    assert unit.verify()[1] == [{"finding": "anchor_mismatch", "seq": first["seq"], "between": "anchor_log_lines",
+                                 "differs": "repeated"}]
+    unit.keeper.kept[:] = [first, second]
+    unit.intact()
+
+
+def test_m3_events_removed_after_their_anchor_are_reported_without_waiting(unit):
+    """Review finding m3: a roll-back of a just-anchored event was invisible for 30 seconds."""
+    from ifp_common import clock
+
+    from app import verify
+
+    unit.stored("tick-ingest", "tick.window", fields=WINDOW)
+    unit.anchor()
+    anchored = max(unit.store.anchor_rows)
+    # The events from the anchored one on are removed. aud.anchor still holds the row.
+    unit.store.events[:] = [row for row in unit.store.events if row["seq"] < anchored]
+    code, found, _ = unit.verify()
+    assert code == 1 and found == [{"finding": "anchor_mismatch", "seq": anchored, "between": "anchor_table_and_events"}]
+    # The row removed too: only the line of audit-anchor is left, beyond the newest event.
+    # A line that new could be an anchor written after the check began; a few seconds later it cannot.
+    del unit.store.anchor_rows[anchored]
+    with clock.frozen(clock.now() + datetime.timedelta(seconds=verify.AHEAD_GRACE_SECONDS + 1)):
+        code, found, _ = unit.verify()
+    assert code == 1 and found == [{"finding": "anchor_mismatch", "seq": anchored, "between": "anchor_log_and_events"}]
+    assert verify.AHEAD_GRACE_SECONDS < verify.LAG_GRACE_SECONDS
+
+
+def test_m3_a_new_line_is_still_compared_with_the_event_it_names(unit):
+    stored = unit.stored("tick-ingest", "tick.window", fields=WINDOW)
+    unit.keeper.fail_after_append = True  # the line is kept, the row is not written (as in the crash test)
+    asyncio.run(unit.anchorer.step())
+    unit.keeper.fail_after_append = False
+    unit.intact()  # a line this new without its row: in flight
+    unit.keeper.kept[-1]["hash"] = "0" * 64  # but the trail holds another event at that position
+    assert unit.verify()[1] == [{"finding": "anchor_mismatch", "seq": stored["seq"], "between": "anchor_log_and_events"}]
+
+
+def payload_ids_of(unit, subject):
+    return sorted(row["payload_id"] for row in unit.store.share_rows if row["subject_id"] == subject)
+
+
+def test_m2_a_key_that_is_gone_without_an_erasure_event_is_a_finding(unit):
+    """Review finding M2: a key row deleted, or set to NULL by hand, made payloads unreadable
+    and verify said "intact"."""
+    person = unit.person()
+    turn = unit.turn(sub=person, subjects=())
+    unit.intact()
+    affected = payload_ids_of(unit, person)
+    assert len(affected) == 4  # question, parameters, envelope, answer
+    key = dict(unit.store.key_rows[person])
+
+    del unit.store.key_rows[person]  # 1: the row deleted
+    code, found, summary = unit.verify()  # the plain check, not --deep
+    assert code == 1 and summary["result"] == "broken"
+    assert {(finding["finding"], finding["missing"]) for finding in found} == {("payload_missing", "subject_key")}
+    assert sorted(finding["payload_id"] for finding in found) == affected
+    assert set(found[0]) == {"finding", "seq", "event_id", "payload_id", "missing"}
+    assert unit.code(unit.release(turn.answer_ref, turn.token)) == (410, "payload_erased")  # what the owner gets
+
+    unit.store.key_rows[person] = {**key, "wrapped_key": None, "nonce": None, "destroyed_at": key["created_at"],
+                                   "destroy_approval_id": new_id("apr")}  # 2: set to NULL, a made-up approval
+    for flags in ((), ("--deep",)):
+        code, found, _ = unit.verify(*flags)
+        assert code == 1 and {(finding["finding"], finding["differs"]) for finding in found} \
+            == {("payload_mismatch", "erasure_without_event")}
+        assert sorted(finding["payload_id"] for finding in found) == affected
+
+    unit.store.key_rows[person] = key
+    unit.intact()
+    share = next(row for row in unit.store.share_rows if row["subject_id"] == person)
+    saved = share["wrapped_share"]
+    share["wrapped_share"] = b""  # 3: a share emptied, as if the subject had been erased before
+    assert [(finding["finding"], finding["differs"], finding["payload_id"]) for finding in unit.verify()[1]] \
+        == [("payload_mismatch", "empty_share_of_a_kept_key", share["payload_id"])]
+    share["wrapped_share"] = saved
+    unit.intact()
+
+
+def test_m2_an_erasure_event_must_be_matched_by_a_destroyed_key(unit):
+    person = unit.person()
+    unit.turn(sub=person, subjects=())
+    affected = payload_ids_of(unit, person)
+    key = dict(unit.store.key_rows[person])
+    done = unit.erase(person).json()
+    code, found, summary = unit.verify("--deep")  # a real erasure: the event and the key row agree
+    assert (code, found, summary["result"]) == (0, [], "intact")
+    destroyed = dict(unit.store.key_rows[person])
+    event = {"finding": "payload_mismatch", "seq": unit.seen(done["audit_ref"])["seq"], "event_id": done["audit_ref"],
+             "differs": "erasure_event_without_destroyed_key"}
+
+    unit.store.key_rows[person] = key  # the key put back, as from a backup
+    assert unit.verify()[1] == [event]
+
+    unit.store.key_rows[person] = {**destroyed, "destroy_approval_id": new_id("apr")}  # another approval
+    found = unit.verify()[1]
+    assert event in found and len(found) == 1 + len(affected)
+    assert {finding["differs"] for finding in found if finding != event} == {"erasure_without_event"}
+
+    del unit.store.key_rows[person]  # the row gone
+    found = unit.verify()[1]
+    assert event in found and {finding.get("missing") for finding in found if finding != event} == {"subject_key"}
+
+    unit.store.key_rows[person] = destroyed
+    unit.intact()
+
+
 def test_payload_rows_are_checked_and_deep_decrypts_them(unit):
     turn = unit.turn()
     answer = next(row for row in unit.store.payload_rows.values() if row["kind"] == "answer")
@@ -414,6 +550,14 @@ def test_case_02_aud_20_fifty_events_at_once_no_gap_no_duplicate(unit):
         thread.join()
     assert errors == [] and sorted(results) == list(range(2, 52))
     unit.intact()
+
+
+def test_m6_migrations_do_not_wait_for_the_chain_lock():
+    """Review finding m6: with one key for both, an instance that started while others wrote
+    without pause waited 147 seconds for its migrations. The real locks: tests/test_l2.py."""
+    from app import service, store
+
+    assert service.MIGRATION_LOCK_KEY != store.CHAIN_LOCK_KEY == 7801
 
 
 def test_missing_key_file_stops_the_start_with_a_plain_message(unit):

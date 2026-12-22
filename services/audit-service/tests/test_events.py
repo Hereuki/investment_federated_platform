@@ -370,3 +370,51 @@ def test_case_35_own_release_loaded_exists_after_the_start(h):
     own = h.found(service="audit-service", event_type="release.loaded")
     assert own and own[-1]["actor"] == "service:audit-service"
     assert set(own[-1]["fields"]) == {"release", "ontology_version", "compiler_version", "parts", "contract_versions"}
+
+
+# ------------------------------------------------------------------ ids without a session token (review m4, m5)
+
+
+def test_m4_a_service_cannot_name_another_service_as_the_actor(h):
+    refused = h.event("tick-ingest", "tick.window", fields=WINDOW, ids={"actor": "service:registry-api"})
+    assert h.code(refused) == (422, "ids_conflict")
+    own = h.stored("tick-ingest", "tick.window", fields=WINDOW, ids={"actor": "service:tick-ingest"})
+    assert h.seen(own["event_id"])["actor"] == "service:tick-ingest"
+    # A person or a system as the actor is what several event types need (session.opened, feedback.recorded).
+    person = h.stored("ask-service", "feedback.recorded", ids={"actor": support.BOB}, fields={"rating": 1})
+    assert h.seen(person["event_id"])["actor"] == support.BOB
+    # A closed event takes its actor from the opened event: naming another one is refused as before.
+    opened = h.stored("ingest-batch", "ingest.batch.opened", fields={"batch_id": "b-1"})
+    assert h.code(h.event("ingest-batch", "ingest.batch.closed", pair_of=opened["event_id"],
+                          ids={"actor": "service:registry-api"})) == (422, "ids_conflict")
+    assert h.event("ingest-batch", "ingest.batch.closed", pair_of=opened["event_id"]).status_code == 201
+
+
+def test_m5_a_wall_scope_without_a_session_token_must_be_registered_for_this_cell(h):
+    fields = {"request_id": "r-1", "projection": "risk"}
+    for scope in ("us-m001", "eu-nowhere", "eu", "m001"):
+        refused = h.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": scope})
+        assert h.code(refused) == (422, "validation_failed"), scope
+    for scope in ("eu-m001", "eu-public", "eu-all"):
+        stored = h.stored("projection-builder", "build.started", fields=fields, ids={"wall_scope": scope})
+        assert h.seen(stored["event_id"])["wall_scope"] == scope
+    assert h.seen(h.stored("projection-builder", "build.started", fields=fields)["event_id"])["wall_scope"] is None
+
+
+def test_m5_a_registered_wall_scope_of_the_other_cell_is_refused_and_missing_policy_data_refuses(unit):
+    from ifp_common.walls import WallScopes
+
+    data = {"ifp": {"walls": {"m001": {"cell": "eu"}, "u001": {"cell": "us"}}, "wall_scopes": {
+        "eu-m001": {"cell": "eu", "slug": "m001", "region": "EU", "walls": ["m001"]},
+        "us-u001": {"cell": "us", "slug": "u001", "region": "US", "walls": ["u001"]}}}}
+    unit.trail._wall_scopes = WallScopes.from_policy_data(data)
+    fields = {"request_id": "r-1", "projection": "risk"}
+    assert unit.code(unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "us-u001"})) \
+        == (422, "validation_failed")
+    assert unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "eu-m001"}).status_code == 201
+    # No scopes given: the policy data of the image. This test image holds the placeholder
+    # (or none): no scope is registered, so every named scope is refused.
+    unit.trail._wall_scopes = None
+    assert unit.code(unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "eu-m001"})) \
+        == (422, "validation_failed")
+    assert unit.event("projection-builder", "build.started", fields=fields).status_code == 201

@@ -17,7 +17,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-from ifp_common import clock, hashes
+from ifp_common import clock, hashes, walls
 from ifp_common import ids as ifp_ids
 from ifp_common.envelope import canonical_json, verify_envelope
 from ifp_common.errors import IfpError
@@ -95,11 +95,24 @@ def _ref_of(row: dict | None, kind: str) -> dict | None:
 
 
 class Trail:
-    def __init__(self, store, keys: ServiceKeys, settings):
+    def __init__(self, store, keys: ServiceKeys, settings, *, wall_scopes=None):
+        """`wall_scopes`: the registered wall scopes; None means the policy data of the image."""
         self.store = store
         self.keys = keys
         self.settings = settings
         self.cell = settings.ifp_cell
+        self._wall_scopes = wall_scopes
+        # True while the server may still hold a destroyed key in its own files (scrub()).
+        self.scrub_due = False
+
+    def _is_scope_of_this_cell(self, wall_scope: str) -> bool:
+        """True if the policy data registers this wall scope for this cell. Policy data that
+        cannot be read registers nothing: a check that cannot be made refuses."""
+        try:
+            scopes = self._wall_scopes if self._wall_scopes is not None else walls.default_scopes()
+            return scopes.get(wall_scope).cell == self.cell
+        except (walls.UnknownWallScope, IfpError):
+            return False
 
     # ------------------------------------------------------------------ appending
 
@@ -202,13 +215,21 @@ class Trail:
                 raise IfpError(422, "ids_conflict", IDS_CONFLICT_MESSAGE)
         return ids
 
-    @staticmethod
-    def _ids_of_event(caller: str, given: dict, session: SessionClaims | None) -> dict:
+    def _ids_of_event(self, caller: str, given: dict, session: SessionClaims | None) -> dict:
         """The ids of any other event: from the session token when one was sent, else from
-        `ids`; the actor defaults to the calling service (5.1)."""
+        `ids`; the actor defaults to the calling service (5.1).
+
+        Without a session token nothing vouches for what the caller names, so two things are
+        checked here: a service can name no other service as the actor (422 ids_conflict),
+        and a wall scope must be one the policy data registers for this cell
+        (422 validation_failed)."""
         if session is None:
             ids = dict(given)
-            ids.setdefault("actor", "service:" + caller)
+            own = "service:" + caller
+            if ids.setdefault("actor", own) != own and ids["actor"].startswith("service:"):
+                raise IfpError(422, "ids_conflict", IDS_CONFLICT_MESSAGE)
+            if ids.get("wall_scope") is not None and not self._is_scope_of_this_cell(ids["wall_scope"]):
+                raise validation.invalid()
             return ids
         ids = session_ids(session)
         for key, value in given.items():
@@ -419,7 +440,7 @@ class Trail:
         subjects = sorted({share["subject_id"] for per_payload in shares.values() for share in per_payload})
         key_rows = tx.subject_keys(subjects)
         out: dict[str, dict] = {}
-        for payload in tx.payloads(payload_ids):
+        for payload in tx.payload_heads(payload_ids):
             own = shares.get(payload["payload_id"], [])
             readable = bool(own) and all(
                 len(bytes(share["wrapped_share"])) > 0 and key_rows.get(share["subject_id"]) is not None
@@ -523,9 +544,33 @@ class Trail:
                 fields={"subject_id": subject_id, "approval_id": approval["apr"],
                         "requested_by": approval["requested_by"], "approved_by": approval["approved_by"],
                         "reason_code": approval["reason_code"], "payloads_affected": affected})
-        log_event("erasure_done", ids={"event_id": event["event_id"]}, payloads_affected=affected)
+        # The erasure is committed. Now the old row version is removed from the server's own
+        # files; if that cannot be done at once it is tried again (app/service.py).
+        scrub = self.scrub()
+        log_event("erasure_done", ids={"event_id": event["event_id"]}, payloads_affected=affected,
+                  table=scrub["table"], wal=scrub["wal"])
         return {"subject_id": subject_id, "destroyed_at": clock.ts(now), "payloads_affected": affected,
                 "audit_ref": event["event_id"]}
+
+    def scrub(self) -> dict:
+        """Removes what the database server still keeps of destroyed keys in its own files
+        (store.scrub_subject_keys). Sets scrub_due when it has to be tried again. Never raises."""
+        self.scrub_due = True
+        try:
+            result = self.store.scrub_subject_keys()
+        except Exception as error:  # noqa: BLE001 - the erasure itself is committed and stays
+            log_event("erasure_scrub_failed", "warning", step="call", exception=type(error).__name__)
+            return {"table": "failed", "wal": "skipped", "dead_left": None}
+        # "not_permitted" and "kept" do not change by trying again: they are reported, once.
+        self.scrub_due = result["table"] in ("pending", "busy", "failed") or result["wal"] == "failed"
+        clean = result["table"] == "clean" and result["wal"] == "clean"
+        log_event("erasure_scrub", "info" if clean else "warning", table=result["table"], wal=result["wal"],
+                  dead_left=result["dead_left"])
+        return result
+
+    def destroyed_keys_exist(self) -> bool:
+        with self.store.read() as tx:
+            return tx.any_destroyed_key()
 
     # ------------------------------------------------------------------ anchoring support
 

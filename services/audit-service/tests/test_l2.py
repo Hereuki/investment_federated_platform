@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import psycopg
@@ -95,11 +96,12 @@ def test_dba_05_server_version_is_postgresql_18(l2):
 def test_dba_08_database_holds_no_chain_key_and_no_payload_master_key(l2):
     l2.turn()
     su = l2.superuser()
-    everything = b""
+    parts = []
     for table in ("event", "payload", "payload_share", "subject_key", "anchor", "schema_migration"):
         for row in su.execute(f"SELECT * FROM aud.{table}"):  # noqa: S608 - fixed table names
-            everything += b"|".join(bytes(value) if isinstance(value, (bytes, memoryview)) else repr(value).encode()
-                                    for value in row)
+            parts.append(b"|".join(bytes(value) if isinstance(value, (bytes, memoryview)) else repr(value).encode()
+                                   for value in row))
+    everything = b"|".join(parts)
     for catalog in ("SELECT name, setting FROM pg_settings", "SELECT setconfig::text FROM pg_db_role_setting",
                     "SELECT description FROM pg_description", "SELECT prosrc FROM pg_proc p JOIN pg_namespace n "
                     "ON n.oid = p.pronamespace WHERE n.nspname = 'aud'", "SELECT rolname, rolpassword FROM pg_authid",
@@ -246,6 +248,87 @@ def test_dba_10_erasure_destroys_the_key_and_changes_no_event_and_no_payload(l2)
     assert (code, findings, summary["result"]) == (0, [], "intact")
 
 
+# ------------------------------------------------------------------ erasure and the files of the server (review M1)
+
+PIECE = 8 * 1024 * 1024
+
+
+def files_holding(su, parts):
+    """The files of the database server - the folder of the database and the write-ahead
+    log - that hold one of these byte strings. Read in pieces that overlap."""
+    folder = "base/%d" % su.execute("SELECT oid FROM pg_database WHERE datname = current_database()").fetchone()[0]
+    names = [f"{folder}/{name}" for (name,) in su.execute("SELECT pg_ls_dir(%s)", (folder,)).fetchall()]
+    names += [f"pg_wal/{name}" for (name,) in su.execute("SELECT name FROM pg_ls_waldir()").fetchall()]
+    test = " OR ".join(["position(%s::bytea in piece) > 0"] * len(parts))
+    found = []
+    for name in names:
+        size = su.execute("SELECT size FROM pg_stat_file(%s, true)", (name,)).fetchone()[0]
+        for start in range(0, size or 0, PIECE):
+            row = su.execute(f"SELECT {test} FROM (SELECT pg_read_binary_file(%s, %s, %s, true) AS piece) AS file",
+                             (*parts, name, start, PIECE + 64)).fetchone()
+            if row[0]:
+                found.append(name)
+                break
+    return found
+
+
+def test_m1_after_an_erasure_no_file_of_the_database_server_holds_the_key(l2):
+    """Review finding M1: the key columns were set to NULL, and the wrapped key stayed in the
+    table file (the old row version) and in the write-ahead log. With the payload master key
+    every payload of the erased person could still be read from those files."""
+    su = l2.superuser()
+    assert su.execute("SHOW wal_recycle").fetchone()[0] == "off"   # deploy/db/audit/01_roles_and_databases.sql
+    person = l2.person()
+    turn = l2.turn(sub=person, subjects=())
+    key = bytes(su.execute("SELECT wrapped_key FROM aud.subject_key WHERE subject_id = %s", (person,)).fetchone()[0])
+    assert len(key) == 48
+    parts = [key[:8], key[:16], key[16:32], key[32:]]
+    su.execute("CHECKPOINT")
+    before = files_holding(su, parts)   # the search finds the key while it is there
+    assert any(name.startswith("base/") for name in before) and any(name.startswith("pg_wal/") for name in before), before
+    assert l2.erase(person).status_code == 200
+    # The service cleans the files right after the erasure. When another connection still
+    # needed the old row version at that moment, it tries again every 30 seconds.
+    deadline = time.monotonic() + 100
+    left = files_holding(su, parts)
+    while left and time.monotonic() < deadline:
+        time.sleep(2)
+        left = files_holding(su, parts)
+    assert left == []
+    assert l2.code(l2.release(turn.answer_ref, turn.token)) == (410, "payload_erased")
+    l2.stored("tick-ingest", "tick.window", fields=WINDOW)   # the trail goes on
+    code, findings, summary = l2.verify("--deep")
+    assert (code, findings, summary["result"]) == (0, [], "intact")
+
+
+def test_m2_a_key_row_deleted_or_emptied_by_hand_is_found_by_verify(l2):
+    """Review finding M2: nothing but the row itself said that a key had been destroyed, so
+    a key removed in the database made payloads unreadable and verify said "intact"."""
+    person = l2.person()
+    l2.turn(sub=person, subjects=())
+    affected = sorted(row[0] for row in l2.sql("SELECT payload_id FROM aud.payload_share WHERE subject_id = %s", (person,)))
+    assert len(affected) == 4   # question, parameters, envelope, answer
+    columns = "subject_id, wrapped_key, nonce, created_at, destroyed_at, destroy_approval_id"
+    with frozen_chain(l2) as su:
+        saved = su.execute(f"SELECT {columns} FROM aud.subject_key WHERE subject_id = %s", (person,)).fetchone()
+        su.execute("DELETE FROM aud.subject_key WHERE subject_id = %s", (person,))
+        code_1, found_1, _ = l2.verify()
+        su.execute(f"INSERT INTO aud.subject_key ({columns}) VALUES (%s, %s, %s, %s, %s, %s)", saved)
+        su.execute("UPDATE aud.subject_key SET wrapped_key = NULL, nonce = NULL, destroyed_at = now(), "
+                   "destroy_approval_id = %s WHERE subject_id = %s", (support.new_id("apr"), person))
+        code_2, found_2, _ = l2.verify()
+        su.execute("UPDATE aud.subject_key SET wrapped_key = %s, nonce = %s, destroyed_at = NULL, "
+                   "destroy_approval_id = NULL WHERE subject_id = %s", (saved[1], saved[2], person))
+    assert code_1 == 1 and {(finding["finding"], finding["missing"]) for finding in found_1} \
+        == {("payload_missing", "subject_key")}
+    assert sorted(finding["payload_id"] for finding in found_1) == affected
+    assert code_2 == 1 and {(finding["finding"], finding["differs"]) for finding in found_2} \
+        == {("payload_mismatch", "erasure_without_event")}
+    assert sorted(finding["payload_id"] for finding in found_2) == affected
+    code, findings, summary = l2.verify("--deep")
+    assert (code, findings, summary["result"]) == (0, [], "intact")
+
+
 # ------------------------------------------------------------------ tampering (AUD-02, AUD-03, AUD-19)
 
 
@@ -332,6 +415,17 @@ def test_tampered_and_truncated_anchor_file_is_found_by_verify(l2):
                 handle.write(("\n".join(lines[:-1]) + "\n").encode("ascii"))  # the last line cut off
             code_2, found_2, _ = l2.verify()
             head = l2.head(ask_anchor=True)
+            # Review finding m2: the hash of every line is right, and the file is not what was acknowledged.
+            variants = {
+                "stamp": lines[:-2] + [f"{seq} {line_hash} 2001-01-01T00:00:00Z", lines[-1]],
+                "order": lines[:-2] + [lines[-1], lines[-2]],
+                "repeated": lines[:-1] + [lines[-2], lines[-1]],
+            }
+            found_3 = {}
+            for name, changed in variants.items():
+                with open(path, "wb") as handle:
+                    handle.write(("\n".join(changed) + "\n").encode("ascii"))
+                found_3[name] = l2.verify()[1]
         finally:
             with open(path, "wb") as handle:
                 handle.write(original)
@@ -339,6 +433,12 @@ def test_tampered_and_truncated_anchor_file_is_found_by_verify(l2):
                                         "between": "anchor_table_and_anchor_log"}]
     assert code_2 == 1 and found_2 == [{"finding": "anchor_missing", "seq": last_seq, "missing_in": "anchor_log"}]
     assert head["anchor"]["seq"] == last_seq and head["anchor_log"]["seq"] == int(seq)
+    assert found_3 == {
+        "stamp": [{"finding": "anchor_mismatch", "seq": int(seq), "between": "anchor_table_and_anchor_log"}],
+        "order": [{"finding": "anchor_mismatch", "seq": int(seq), "between": "anchor_log_lines", "differs": "order"}],
+        "repeated": [{"finding": "anchor_mismatch", "seq": int(seq), "between": "anchor_log_lines",
+                      "differs": "repeated"}],
+    }
     l2.intact()
 
 
@@ -374,7 +474,7 @@ def test_aud_20_case_02_writers_in_several_processes_on_two_instances_make_one_c
 def test_aud_21_two_instances_started_together_applied_the_migrations_once(l2):
     su = l2.superuser()
     assert su.execute("SELECT version, name FROM aud.schema_migration ORDER BY version").fetchall() \
-        == [("0001", "0001_trail.sql")]
+        == [("0001", "0001_trail.sql"), ("0002", "0002_erasure_scrub.sql")]
     starts = su.execute("SELECT count(*) FROM aud.event WHERE event_type = 'release.loaded' "
                         "AND service = 'audit-service'").fetchone()[0]
     assert starts >= 2  # both instances started and wrote their own release.loaded
@@ -385,3 +485,90 @@ def test_aud_21_two_instances_started_together_applied_the_migrations_once(l2):
     stored = both[1].stored("tick-ingest", "tick.window", fields=WINDOW)
     assert both[0].seen(stored["event_id"])["seq"] == stored["seq"]  # written through one, read through the other
     both[1].close()
+
+
+def test_m6_migrations_do_not_wait_for_the_chain_lock(l2):
+    """Review finding m6: the migrations used the lock every append takes. An instance that
+    started while others wrote without pause waited for it (measured by the review: 147 s)."""
+    from app import service
+    from app.config import load_settings
+
+    settings = load_settings()
+    applied = []
+    with frozen_chain(l2):   # the chain lock is held, as by writers that never pause
+        worker = threading.Thread(target=lambda: applied.append(service.migrate_database(settings)), daemon=True)
+        worker.start()
+        worker.join(30)
+        finished = not worker.is_alive()
+    worker.join(120)
+    assert finished and applied == [[]]   # at once, and nothing was left to apply
+
+
+# ------------------------------------------------------------------ memory (review M3)
+
+MEGABYTE = 1024 * 1024
+
+
+def post_body(l2, token, body: bytes, tries: int = 90):
+    """POST /v1/events with these bytes; a 503 with Retry-After is tried again."""
+    busy = 0
+    for _ in range(tries):
+        response = l2.call("ask-service", "POST", "/v1/events", content=body, session=token,
+                           headers={"Content-Type": "application/json"})
+        if response.status_code != 503:
+            break
+        assert l2.code(response) == (503, "audit_unavailable") and response.headers["retry-after"] == "1"
+        busy += 1
+        time.sleep(1)
+    return response, busy
+
+
+def test_m3_three_events_of_the_largest_size_at_once_do_not_end_the_service(l2):
+    """Review finding M3: three events of the largest size at the same moment took more than
+    the 160 MiB of the container; without swap the kernel ended it. Here the containers have
+    no swap (compose.test.yaml); checks/l2.sh reads their memory counters after the tests."""
+    def question(texts) -> bytes:
+        return json.dumps({"event_type": "question.received",
+                           "payloads": [{"kind": "question", "text": text} for text in texts]},
+                          ensure_ascii=False).encode("utf-8")
+
+    # 16 payloads of 1 MiB, each character written as an escape: the largest body the
+    # service reads (32 MiB). Parsing one takes about 72 MiB.
+    largest = question(["\n" * MEGABYTE] * 16)
+    assert 32 * MEGABYTE < len(largest) < 33 * MEGABYTE
+    results = []
+    tokens = [l2.creds.session()[0] for _ in range(3)]
+    assert l2.request("GET", "/healthz").status_code == 200
+
+    def post(token):
+        results.append(post_body(l2, token, largest))
+
+    workers = [threading.Thread(target=post, args=(token,), daemon=True) for token in tokens]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(300)
+    assert [response.status_code for response, _ in results] == [201, 201, 201], [r.text[:200] for r, _ in results]
+    assert len({response.json()["event_id"] for response, _ in results}) == 3
+    assert l2.request("GET", "/healthz").status_code == 200
+
+    # Text outside the Basic Multilingual Plane takes four bytes per character in memory and
+    # seven times the body while it is decoded: the largest event of such text does not fit
+    # into the memory of this service and is refused; ten payloads of it fit.
+    emoji = "\U0001F600" * (MEGABYTE // 4)                      # 1 MiB of bytes
+    token = l2.creds.session()[0]
+    refused, _ = post_body(l2, token, question([emoji] * 16))
+    assert l2.code(refused) == (413, "payload_too_large")
+    stored, _ = post_body(l2, token, question([emoji] * 10))
+    assert stored.status_code == 201, stored.text[:200]
+    assert l2.sql("SELECT count(*), sum(byte_length) FROM aud.payload WHERE event_id = %s",
+                  (stored.json()["event_id"],)) == [(10, 10 * MEGABYTE)]
+    # A body of very many values (2 MiB of empty objects, about 180 MiB to parse) is refused.
+    dense = b'{"event_type": "question.received", "fields": {"more": [' + b"{}," * 700000 + b"{}]}}"
+    refused, _ = post_body(l2, token, dense)
+    assert l2.code(refused) == (413, "payload_too_large")
+    for url in (os.environ["AUDIT_TEST_URL"], os.environ["AUDIT_TEST_URL_B"]):
+        other = l2.other(url)
+        assert other.request("GET", "/readyz").status_code == 200
+        other.close()
+    l2.intact()

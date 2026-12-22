@@ -82,9 +82,10 @@ PORTAL_OF_CELL = {"eu": "EU portal", "us": "US portal"}
 
 
 def run(settings: Settings, *, status_files: dict[str, str] = STATUS_FILES, users_file: str = users.USERS_FILE,
-        scopes_file: str = users.SCOPES_FILE, out=None, **wait_options) -> int:
+        scopes_file: str = users.SCOPES_FILE, realm_file: str = users.REALM_FILE, out=None,
+        **wait_options) -> int:
     out = out if out is not None else sys.stdout
-    people = users.load_users(users_file, scopes_file)
+    people = users.load_users(users_file, scopes_file, realm_file)
     doors = {
         "EU portal": settings.welcome_probe_eu,
         "US portal": settings.welcome_probe_us,

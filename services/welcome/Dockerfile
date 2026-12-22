@@ -13,7 +13,9 @@ USER root
 COPY services/welcome/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/welcome/app /app/app
-# The one source file of the demo logins. The Keycloak realm is made from the same file.
+# The logins: the realm file Keycloak imports (user names, passwords, job roles, cells), and
+# the one source file it is made from (order of the table, working contexts).
+COPY deploy/keycloak/realm-ifp.json /app/realm-ifp.json
 COPY deploy/keycloak/demo-users.yaml /app/demo-users.yaml
 # The labels of the working contexts: the policy's named wall scopes.
 COPY policy/wall_scopes.yaml /app/policy/wall_scopes.yaml

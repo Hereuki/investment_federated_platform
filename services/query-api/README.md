@@ -254,4 +254,17 @@ Where the contract was silent or two readings were possible:
 
 ## Measured
 
-Filled in by the runs of `checks/l2.sh` and of the slice check (see TESTPLAN.md).
+On the development machine (Windows 11, Docker Desktop), one run each:
+
+- L1: 175 tests pass, 13 are expected to fail (their branches), about 28 s.
+- L2 and L3 (`checks/l2.sh`, project `ifp-t18`): every step ok. `first-builds-eu` made 8 of 8 EU
+  builds 137 s after the start; QRY-27 sent 265 generated requests to the five agent contracts in
+  eight scopes (44 answered 200 with an envelope, 221 refused with a 4xx), none 5xx. query-api-eu used
+  44 MiB of its 256 MiB after the suite.
+- The full platform (project `ifp-main`, every volume new except the model volume):
+  `docker compose up --build -d` returned after 280 s, `welcome` exited 0 at 281 s
+  (`Views built: EU 8 of 8 live    US 8 of 8 live`), every container healthy or done with
+  exit code 0. `checks/slice_check.sh`: all ok. `/readyz` of query-api-eu: ready, all eight
+  checks true. The audit verify command afterwards: `intact`, no finding (every `query.opened`
+  has its pair). query-api-eu used 56 MiB. `docker compose stop`: the four query API containers
+  ended with exit code 0.

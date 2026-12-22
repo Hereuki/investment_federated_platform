@@ -106,8 +106,11 @@ def pages() -> None:
         status, _, _ = fetch(portal + "/api/readyz")
         check(f"{cell}: {portal}/api/readyz answers 200", status == 200, str(status))
         status, _, text = fetch(portal + "/api/v1/me")
-        check(f"{cell}: {portal}/api/v1/... answers 501 not_implemented (stub)",
-              status == 501 and is_error_body(text, "not_implemented"), str(status))
+        try:
+            signed_out = status == 200 and json.loads(text).get("signed_in") is False
+        except ValueError:
+            signed_out = False
+        check(f"{cell}: {portal}/api/v1/me answers 200, not signed in (the real portal)", signed_out, str(status))
 
 
 def sign_in_door() -> None:

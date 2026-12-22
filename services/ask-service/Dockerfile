@@ -14,9 +14,9 @@ COPY services/ask-service/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/ask-service/app /app/app
 COPY generated/policy/data.json /app/generated/policy/data.json
-# The compiled contract of an agent, as long as the compiler does not write generated/contracts/
-# (demo branch: the Risk agent's, written by hand in its team layer).
-COPY agents/risk/team/generated/contracts/risk.json /app/generated/contracts/risk.json
+# The compiled contracts of the agents (the compiler writes generated/contracts/; demo branch:
+# the Risk agent's only). The service reads the operations' names and summaries.
+COPY generated/contracts /app/generated/contracts
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000

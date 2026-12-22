@@ -215,7 +215,8 @@ class Trail:
                 raise IfpError(422, "ids_conflict", IDS_CONFLICT_MESSAGE)
         return ids
 
-    def _ids_of_event(self, caller: str, given: dict, session: SessionClaims | None) -> dict:
+    def _ids_of_event(self, caller: str, given: dict, session: SessionClaims | None,
+                      event_type: str | None = None) -> dict:
         """The ids of any other event: from the session token when one was sent, else from
         `ids`; the actor defaults to the calling service (5.1).
 
@@ -226,7 +227,8 @@ class Trail:
         if session is None:
             ids = dict(given)
             own = "service:" + caller
-            if ids.setdefault("actor", own) != own and ids["actor"].startswith("service:"):
+            if (ids.setdefault("actor", own) != own and ids["actor"].startswith("service:")
+                    and ids["actor"] not in eventtypes.SERVICE_ACTORS.get((caller, event_type), ())):
                 raise IfpError(422, "ids_conflict", IDS_CONFLICT_MESSAGE)
             if ids.get("wall_scope") is not None and not self._is_scope_of_this_cell(ids["wall_scope"]):
                 raise validation.invalid()
@@ -251,7 +253,7 @@ class Trail:
                     raise IfpError(409, "pair_already_closed", PAIR_CLOSED_MESSAGE)
                 pair_of = opened["event_id"]
             else:
-                ids = self._ids_of_event(caller, event.ids, session)               # 6
+                ids = self._ids_of_event(caller, event.ids, session, event.event_type)   # 6
             validation.check_fields(event.fields, self.settings.audit_max_fields_bytes)   # 9
             validation.check_payload_limits(                                         # 10
                 event.payloads, ids.get("actor"), max_count=self.settings.audit_max_payloads_per_event,

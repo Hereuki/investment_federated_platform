@@ -8,7 +8,7 @@ Full plans: `docs/test-plans/registry-api.md` (REG-01 to REG-18), `docs/test-pla
 | Level | Folder | How it runs |
 |---|---|---|
 | L1, unit | `tests/` | `docker build -f services/registry-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .` |
-| L2, real PostgreSQL, real keys, audit stand-in | `l2/tests/` | `services/registry-api/checks/l2.sh` (throw-away Compose project `b13-registry`) |
+| L2, real PostgreSQL, real keys, audit stand-in | `l2/tests/` | `services/registry-api/checks/l2.sh` (throw-away Compose project `b13-registry`; another name with `L2_PROJECT=<name>`) |
 | slice check | `checks/stack.sh` | by hand against the running stack; step 6 of `checks/l2.sh` runs it against the throw-away project |
 
 A test name shows its case id (`test_reg_06_...`, `test_dbp_08_...`, `test_contract_17_...`).
@@ -30,7 +30,8 @@ marker (steps 2 to 5).
 | REG-04 | L2 | `test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot` | `l2/tests/test_lifecycle.py` |
 | REG-05 | L2 | `test_reg_05_contract_06_retire_frees_the_slot_and_marks_the_build_retired` | `l2/tests/test_lifecycle.py` |
 | REG-06 | L2 | `test_reg_06_two_builders_claim_the_same_request_at_once_and_exactly_one_gets_it` (200 rounds, 6 claims at once from 14 processes), `test_reg_06_claims_at_once_with_several_requests_queued_give_one_claim_at_a_time` | `l2/tests/test_races.py` |
-| REG-07 | L2 | `test_reg_07_contract_07a_the_fourth_requested_build_of_one_person_in_a_day_is_refused_with_the_cap_named`, `test_reg_07_a_refused_request_records_the_code_of_the_cap` (the row cap: README, "Choices", item 19) | `l2/tests/test_lifecycle.py` |
+| REG-07 | L2 | per person: `test_reg_07_contract_07a_the_fourth_requested_build_of_one_person_in_a_day_is_refused_with_the_cap_named`; row cap: `test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named` (the manifest counts more rows than `caps.build_row_cap`: 422 `row_cap_exceeded`; exactly at the cap: live); what the builder reports: `test_reg_07_a_refused_request_records_the_code_of_the_cap` (README, "Choices", item 19) | `l2/tests/test_lifecycle.py` |
+| REG-07 | L1 | `test_reg_07_a_manifest_at_the_row_cap_is_accepted_and_one_row_more_is_refused_with_the_cap_named`, `test_reg_07_the_rows_that_count_are_those_of_the_capped_tables`, `test_reg_07_a_manifest_that_does_not_count_its_rows_is_validation_failed`, `test_reg_07_only_the_manifest_of_this_build_with_passed_tests_is_measured`, `test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named` | `tests/test_manifest.py`, `tests/test_api.py` |
 | REG-08 | L2 | `test_reg_08_contract_20_a_requested_build_past_its_lifetime_is_expired_and_its_slot_is_freed` | `l2/tests/test_lifecycle.py` |
 | REG-09 | L1 | `test_reg_09_a_scope_of_one_mandate_lists_builds_of_that_mandate_and_of_no_wall_only`, `test_reg_09_the_sql_filter_is_left_out_only_for_the_builder_and_the_all_walls_scope`, `test_reg_09_one_build_and_the_build_of_a_slot_outside_the_scope_do_not_exist` | `tests/test_api.py` |
 | REG-09 | L2 | `test_reg_09_a_session_lists_the_builds_inside_its_walls_and_no_other` (the real SQL filter) | `l2/tests/test_walls.py` |
@@ -92,7 +93,7 @@ marker (steps 2 to 5).
 | 19 | `test_a_caller_that_is_not_on_the_list_of_a_route_is_refused` (every route against every identity), `test_each_caller_queues_only_its_kind_of_build` | `tests/test_api.py` |
 | 20 | `test_reg_08_contract_20_...` | `l2/tests/test_lifecycle.py` |
 | 21 | `test_contract_21_a_live_standing_build_is_not_retired` | `l2/tests/test_lifecycle.py` |
-| 22 | `test_contract_22_rollback_makes_the_previous_build_live_again` | `l2/tests/test_lifecycle.py` |
+| 22 | `test_contract_22_rollback_makes_the_previous_build_live_again`, `test_a_rollback_while_the_old_slot_still_drains_is_refused_and_nothing_changes` | `l2/tests/test_lifecycle.py` |
 
 ## Tests of this folder: where a check could be passed by, or a race lost
 
@@ -107,8 +108,14 @@ processes at one agreed moment, to two instances of the service on one database
 | a reader during a switch never sees "no live build" | the two `test_reg_02_...` tests |
 | slot hand-out under contention: never the same slot twice, never an eleventh | `test_a_slot_is_never_handed_out_twice_and_there_is_never_an_eleventh`, `test_the_same_build_asking_twice_at_once_gets_one_slot` |
 | a retire during a switch | `test_a_retire_during_a_switch_never_removes_the_build_that_is_still_live`, `test_a_retire_and_a_rollback_reservation_at_once_never_give_a_retired_build_a_slot` |
+| a rollback right after a switch, while the old slot drains: never a live build without a slot | `test_a_rollback_onto_a_draining_slot_and_the_release_of_that_slot_at_once_keep_the_live_build_on_a_slot` (40 rounds, two instances); `l2/tests/test_lifecycle.py`: `test_a_rollback_while_the_old_slot_still_drains_is_refused_and_nothing_changes`, `test_the_slot_of_a_build_that_answers_questions_is_never_released` |
+| a slot reserved for a rollback that is not carried out is not lost | `test_a_rollback_and_the_release_of_its_reserved_slot_at_once_give_one_or_the_other` (40 rounds); `l2/tests/test_lifecycle.py`: `test_a_slot_reserved_for_a_rollback_that_is_given_up_is_released_again`, `test_a_build_with_a_rollback_slot_that_became_due_for_retire_is_released_and_retired` |
 | the same build request, the per-person cap, one approval, one removal, each by six calls at once | `test_the_same_build_request_from_six_callers_at_once_is_one_request_and_one_event`, `test_one_person_asking_for_six_builds_at_once_gets_three`, `test_one_approval_used_by_six_calls_at_once_adds_one_restriction`, `test_one_restriction_removed_by_six_calls_at_once_is_removed_once` |
 | the audit server fails between the state change and the event | `l2/tests/test_audit.py`: `test_contract_17_...`, `test_an_audit_service_that_does_not_answer_refuses_the_switch_and_frees_the_database`, `test_reads_go_on_while_a_switch_waits_for_its_audit_event`, `test_an_event_whose_answer_was_lost_is_not_written_twice_and_the_change_is_made_once`; unit: `test_when_the_audit_event_cannot_be_written_the_change_is_rolled_back` |
+| the audit server stores the event and the writer never hears of it; the caller repeats the call: one event, and it names the row that exists | `l2/tests/test_audit.py`: `test_a_change_repeated_after_its_event_was_stored_and_the_answer_lost_has_one_event` (add, remove, queue, switch), `test_the_next_request_for_the_same_standing_build_is_another_request_with_another_event`, `test_two_rollbacks_of_the_same_build_are_two_switches_with_two_events`; phase steps 4 and 5 (`test_reg_18_after_the_restart_...` repeats the publish with the same manifest: exactly one `build.switched`); unit: `test_a_switch_that_is_repeated_after_a_lost_audit_answer_stores_one_event`, `test_the_key_of_a_switch_event_tells_one_switch_from_another`, `test_a_restriction_change_and_a_standing_request_send_the_same_key_when_repeated`, `test_an_id_derived_from_a_change_is_the_same_for_the_same_change_and_looks_like_any_id` |
+| the standing restriction notice after a rollback | `l2/tests/test_restrictions.py`: `test_after_a_rollback_the_build_made_before_the_restriction_still_carries_the_notice`, `test_the_time_of_the_last_restriction_change_cannot_be_set_back_or_emptied`; unit: `test_the_standing_restriction_notice_is_due_for_a_build_made_before_the_last_change` |
+| one build request read without the wall scope of the session | `l2/tests/test_walls.py`: `test_a_build_request_of_another_scope_does_not_exist_for_a_session`; unit: `test_one_build_request_is_read_for_a_session_only_with_its_wall_scope` |
+| changes that wait for the audit server must not stop the reads; a lock wait is not "the database is away" | `l2/tests/test_audit.py`: `test_reads_and_the_ready_check_go_on_while_eight_changes_wait_for_the_audit_service`, `test_a_change_that_waits_too_long_for_a_lock_is_told_to_try_again_and_no_connection_is_dropped`; unit `tests/test_db.py`: `test_changes_that_wait_leave_connections_for_reads`, `test_by_default_a_connection_is_kept_for_reads`, `test_a_lock_or_time_limit_is_answered_as_try_again_and_every_connection_is_kept`, `test_a_time_limit_on_a_connection_that_is_gone_is_still_database_unavailable` |
 | a wall scope of the other cell, an unknown one, a union, a pattern, two scopes in one call | `l2/tests/test_walls.py`: `test_a_scope_of_the_other_cell_a_union_and_a_pattern_see_nothing`, `test_two_scopes_in_one_call_get_neither`, `test_a_build_request_of_another_scope_does_not_exist_for_a_session`; unit: `test_a_scope_of_the_other_cell_an_unknown_scope_and_a_union_are_no_scope`, `test_two_wall_scope_parameters_get_neither` |
 | a caller not on the route's list | unit: `test_a_caller_that_is_not_on_the_list_of_a_route_is_refused`, `test_every_caller_on_the_list_of_a_route_gets_past_the_list` |
 | the deny list asked by any identity but the query API instances | the `test_reg_10_...` tests |
@@ -121,4 +128,8 @@ processes at one agreed moment, to two instances of the service on one database
 
 - `checks/stack.sh` against the full stack (project `ifp`): only against the throw-away project.
 - DBP-10, DBP-11, DBP-12 (level L4).
-- The real `audit-service`: the tests use the stand-in `l2/fake_audit.py`.
+- The real `audit-service`: the tests use the stand-in `l2/fake_audit.py`. The stand-in keeps
+  an idempotency key for as long as it runs; the real service keeps it for 120 seconds.
+- A deadlock and a statement over its time limit with the real database (SQLSTATE 40P01,
+  57014): tested without a server (`tests/test_db.py`) only; the lock wait (55P03) is tested
+  with the real database.

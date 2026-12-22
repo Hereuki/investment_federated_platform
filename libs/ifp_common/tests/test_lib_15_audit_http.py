@@ -498,6 +498,23 @@ def test_an_answer_is_returned_whatever_its_status_and_redirects_are_not_followe
     assert len(seen) == 3  # the redirect was not followed
 
 
+def test_pass_on_takes_only_a_success_for_a_success(volume):
+    """A redirect is not followed, and it is not an answer either: no service of the
+    platform sends one, so something else answered. The same for every other status that
+    is neither a success nor an error."""
+    client, _ = recording_client(volume)
+    for status in (200, 201, 202, 204):
+        answer = httpx.Response(status)
+        assert client.pass_on(answer) is answer
+    for status in (301, 302, 303, 304, 307, 308, 399):
+        with pytest.raises(IfpError) as error:
+            client.pass_on(httpx.Response(status, headers={"location": "http://elsewhere.example/"}))
+        assert (error.value.status, error.value.code) == (503, "session_service_unavailable"), status
+    with pytest.raises(IfpError) as error:  # a redirect that brings the standard error body is still no answer
+        client.pass_on(httpx.Response(302, json={"error": {"code": "moved", "message": "x", "audit_ref": None}}))
+    assert (error.value.status, error.value.code) == (503, "session_service_unavailable")
+
+
 def test_pass_on_keeps_status_code_message_and_audit_ref(volume):
     client, _ = recording_client(volume)
     ok = httpx.Response(200, json={"a": 1})

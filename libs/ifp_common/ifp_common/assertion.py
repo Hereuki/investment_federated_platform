@@ -142,7 +142,11 @@ class AssertionSigner:
             "mth": method,
             "pth": path,
         }
-        return _jws.encode(TYP, self.kid, claims, self._key)
+        token = _jws.encode(TYP, self.kid, claims, self._key)
+        if len(token) > MAX_ASSERTION_CHARS:
+            # Every verifier refuses a longer one, so it is not made.
+            raise ValueError(f"the path is too long: an assertion has at most {MAX_ASSERTION_CHARS} characters")
+        return token
 
 
 def make_assertion(audience: str, method: str, path: str, *, cell: str | None = None,

@@ -11,7 +11,8 @@ A callee that cannot be reached, or does not answer in time, raises
 IfpError(503, "<callee>_unavailable") (README.md, section 4.4). A callee that answers is
 returned as it answered, whatever the status: the caller decides. pass_on() turns an error
 answer into an IfpError with the same status and body, for the rule "a service passes on an
-error from a service it called unchanged".
+error from a service it called unchanged". A redirect is never followed, and pass_on()
+counts it as "cannot be reached".
 
 The cell of the called service is this service's own cell. The two exceptions name it
 (api/xregion-broker.md, 5.1):
@@ -121,11 +122,14 @@ class ServiceClient:
             raise self.unavailable() from None
 
     def pass_on(self, response: httpx.Response) -> httpx.Response:
-        """Return a successful answer. Raise an error answer as IfpError with the same status,
-        code, message and audit_ref (README.md, 4.4, rule 4). An error answer that does not
-        have the standard body counts as "cannot be reached"."""
-        if response.status_code < 400:
+        """Return a successful answer (2xx). Raise an error answer as IfpError with the same
+        status, code, message and audit_ref (README.md, 4.4, rule 4). An error answer that
+        does not have the standard body counts as "cannot be reached"; so does every other
+        answer that is not a success (a redirect: no service of the platform sends one)."""
+        if 200 <= response.status_code < 300:
             return response
+        if response.status_code < 400:
+            raise self.unavailable()
         try:
             error = response.json()["error"]
             code, message, audit_ref = error["code"], error["message"], error.get("audit_ref")

@@ -40,7 +40,9 @@ A service mounts its keys folder (`IFP_KEYS_DIR`, default `/run/ifp/keys`) with 
 
 | Function | Example |
 |---|---|
-| `KeySet.load(keys_dir=None)` | `keyset = KeySet.load()` - the public keys of this cell |
+| `KeySet.load(keys_dir=None, cell=None)` | `keyset = KeySet.load()` - the public keys of this cell |
+| `load_keysets(keys_dir=None)` | xregion-broker only: `{"eu": KeySet, "us": KeySet}` from `<keys_dir>/<cell>/public` |
+| `cell_keys_dir(cell, keys_dir=None)` | xregion-broker only: `<keys_dir>/us`, which holds `own/` and `public/` of that cell |
 | `keyset.public_key(kid)` | `keyset.public_key("eu.query-api.envelope")`; unknown: 401 `key_unknown` |
 | `keyset.identities(use)` | `keyset.identities("assertion")` |
 | `load_private_key(name, keys_dir=None)` | `load_private_key("assertion")` reads `own/assertion.key` |
@@ -48,11 +50,12 @@ A service mounts its keys folder (`IFP_KEYS_DIR`, default `/run/ifp/keys`) with 
 | `parse_kid(kid)`, `make_kid(cell, identity, use)` | `make_kid("eu", "query-api", "envelope")` |
 
 A file is refused (`KeyFileError`, which names the file and never its content) when it is
-not a regular file, is too large, is a private file that group or others can read, is a
-public file that group or others can write, is not one whole PEM block of an Ed25519 key,
-or - for a secret - is not unpadded base64url of exactly 32 bytes. A public key file that
-was replaced by rename is picked up at its next use. A key id that is not in `keys.json`
-makes the library read `keys.json` again, at most once in 5 seconds.
+not a regular file, is too large, belongs to a user that is neither uid 10001 nor the user
+of the process, is a private file with any mode but 0400, is a public file that anyone can
+write or execute (or has a special bit), is not one whole PEM block of an Ed25519 key, or -
+for a secret - is not unpadded base64url of exactly 32 bytes. A public key file that was
+replaced by rename is picked up at its next use. A key id that is not in `keys.json` makes
+the library read `keys.json` again, at most once in 5 seconds.
 
 ### Keyed hashes (`ifp_common.hashes`)
 
@@ -62,27 +65,44 @@ makes the library read `keys.json` again, at most once in 5 seconds.
 | `question_hash(key, question)` | `question_hash(load_secret("question-hash"), text)` - the claim `qh` |
 | `person_ref(key, sub)` | `person_ref(key, "person:7d0c...")` - a stable reference to a person without the id |
 | `chain_hash(key, prev_hash, event)` | `chain_hash(load_secret("chain"), ZERO_HASH, event)` - 64 hex; the audit chain |
+| `same(a, b)` | `same(claims.qh, question_hash(key, text))` - compares two hashes in constant time |
 
-A key shorter than 32 bytes is refused.
+A key shorter than 32 bytes is refused. Compare a hash that came from outside with `same`,
+never with `==`. A text that is not valid Unicode (half a surrogate pair from JSON) has no
+hash: `ValueError`.
 
 ### Service assertions (`ifp_common.assertion`)
 
 | Function | Example |
 |---|---|
-| `make_assertion(audience, method, path)` | `token = make_assertion("session-service", "POST", "/v1/sessions")` |
+| `make_assertion(audience, method, path, cell=None)` | `token = make_assertion("session-service", "POST", "/v1/sessions")` |
 | `verify_assertion(token, method, path, keyset)` | `caller = verify_assertion(token, "POST", "/v1/sessions", keyset)` - checks 1 to 7 |
 | `check_allowed(caller, allowed)` | `check_allowed(caller, ("ask-service", "agent-*"))` - check 8, 403 `caller_not_allowed` |
 | `require_caller(*allowed)` | `caller: Caller = Depends(require_caller("agent-risk-*"))` |
 
 An assertion is for one request: one audience, one method, one path, 60 seconds, one use.
-`Caller` has `identity` and `jti`. A lone `"*"` is not an allowed list.
+`Caller` has `identity`, `jti` and `cell` (the cell of the key that signed: the caller's
+cell). A lone `"*"` is not an allowed list. An assertion longer than 2048 characters is not
+made (`ValueError`), because no verifier takes it.
+
+Calls to and from `xregion-broker` (api/xregion-broker.md, 5.1). The key id names the cell
+of the key; the claim `cell` names the cell of the called service:
+
+| Who | Call | Key id | Claim `cell` |
+|---|---|---|---|
+| a service of a cell, to the broker | `make_assertion("xregion-broker", "POST", "/v1/legs", cell="global")` | `eu.ask-service.assertion` | `global` |
+| the broker, to a service of a cell | `make_assertion("session-service", "POST", path, cell="us")` | `us.xregion-broker.assertion` | `us` |
+| the broker, checking a caller | `verify_assertion(token, method, path, load_keysets())` | of either cell | must be `global` |
+
+The broker's keys folder holds `<cell>/own` and `<cell>/public` for both cells. A service of
+a cell cannot make an assertion for the other cell, and accepts only keys of its own cell.
 
 ### Session and approval tokens (`ifp_common.session`)
 
 | Function | Example |
 |---|---|
 | `sign_session_token(claims, scopes=None)` | session-service only: `token = sign_session_token(claims)` |
-| `verify_session_token(token, audience, keyset, caller=None)` | `claims = verify_session_token(token, "query-api", keyset, caller)` - checks 1 to 6 |
+| `verify_session_token(token, audience, keyset, caller=None, scopes=None)` | `claims = verify_session_token(token, "query-api", keyset, caller)` - checks 1 to 6 |
 | `require_open(claims, session_client)` | `await require_open(claims, client)` - check 7, asks session-service |
 | `require_session(audience, check_open=False)` | `session: SessionClaims = Depends(require_session("query-api", check_open=True))` |
 | `sign_approval_token(claims)` | session-service only |
@@ -96,6 +116,20 @@ tokens.md, 3.2. In particular `wall_scope` is one registered scope id, and `wall
 exactly the walls of that one scope: a token for two wall scopes cannot be built, under
 one name or two. `verify_session_token` refuses such a token too when it is built by hand.
 
+Both read the registered scopes from the policy data of the image
+(`/app/generated/policy/data.json`) when `scopes` is not given. This is the default, and it
+fails closed: in an image without that file nothing is signed and no token is accepted
+(`PolicyDataError`, a 500 whose text names the file). generated-layout.md, 7.1, gives no
+policy data to the images `ifp/audit-service`, `ifp/catalog-api` and `ifp/ontop`, whose
+services accept session tokens. Such a service says so:
+`verify_session_token(..., scopes=walls.NOT_HELD)`, or `app.state.wall_scopes = NOT_HELD`.
+Then, and only then, the `walls` of a token are not compared with the registered scope;
+every other rule still holds.
+
+`require_session` is for the services of a cell. `xregion-broker` checks the home session
+token itself (api/xregion-broker.md, 5.3):
+`verify_session_token(token, "query-api", keysets[caller.cell], caller, cell=caller.cell)`.
+
 ### Envelopes (`ifp_common.envelope`)
 
 | Function | Example |
@@ -106,14 +140,17 @@ one name or two. `verify_session_token` refuses such a token too when it is buil
 | `verify_envelope(envelope, keyset, signer=None, session_id=..., run_id=...)` | `body = verify_envelope(e, keyset, signer="query-api", session_id=s.sid, run_id=s.run)` |
 
 Failure: 422 `envelope_invalid`; another session or run: 403 `envelope_foreign_session`.
+"Do not compare" is the marker `NOT_CHECKED` (the default), never `None`: `session_id=None`
+or `run_id=None` is compared like any value. A text that is not valid Unicode has no
+canonical form: such an envelope is `envelope_invalid`, such a body is not signed.
 
 ### Calls to other services (`ifp_common.http`, `ifp_common.audit`)
 
 | Function | Example |
 |---|---|
-| `service_client(audience, base_url, timeout=10.0)` | `client = service_client("session-service", "http://session-service-eu:8000")` |
+| `service_client(audience, base_url, timeout=10.0, cell=None)` | `client = service_client("session-service", "http://session-service-eu:8000")` |
 | `client.request(method, path, json=None, bearer=None, approval=None, params=None)` | `response = await client.request("GET", "/v1/sessions/" + sid + "/state")` |
-| `client.pass_on(response)` | raises an error answer as `IfpError` with the same status and body |
+| `client.pass_on(response)` | returns a 2xx answer; raises an error answer as `IfpError` with the same status and body |
 | `AuditClient(base_url, timeout=5.0)` | `audit = AuditClient("http://audit-service-eu:8000")` |
 | `audit.opened(event_type, ...)` | `ref = await audit.opened("query.opened", session_token=token)` |
 | `audit.closed(opened_ref, event_type, ...)` | `await audit.closed(ref, "query.closed", fields={"fact_count": 1})` |
@@ -124,7 +161,12 @@ Failure: 422 `envelope_invalid`; another session or run: 403 `envelope_foreign_s
 | `release.load_release(path)` | reads `generated/release.json` |
 
 Every request carries a fresh assertion and the request id. A callee that cannot be reached
-raises 503 `<callee>_unavailable`.
+raises 503 `<callee>_unavailable`. A redirect is never followed; `pass_on` counts it, like
+every answer that is neither a success nor an error, as `<callee>_unavailable`.
+
+`cell` is the cell of the called service when it is not the caller's own:
+`service_client("xregion-broker", url, cell="global")` in a cell, and
+`service_client("session-service", url_us, cell="us")` in the broker.
 
 The audit rule is "write or refuse": every method of `AuditClient` returns the id of a
 stored event or raises `IfpError(503, "audit_unavailable")`. A failed try is repeated once
@@ -141,6 +183,8 @@ without spaces; text belongs in a payload.
 | `scopes.walls_of(scope_id)` | `scopes.walls_of("eu-m001")` gives `{"M-EU-001"}`; `"eu-all"`: every wall of the cell |
 | `scopes.sees(scope_id, row_walls)` | `scopes.sees("eu-m001", row["walls"])` |
 | `scopes.get(scope_id)` | a `WallScope`: `id`, `slug`, `cell`, `region`, `walls`, `all_walls`, `sees()`, `token_walls()` |
+| `default_scopes()` | the scopes of the image, read once; `PolicyDataError` if the file is missing or wrong |
+| `NOT_HELD` | the word of a service whose image holds no policy data (see "Session and approval tokens") |
 
 The rule: a row is visible only if every wall of the row is in the scope. A row whose walls
 are unknown (`None`) is never visible. A text where a set is expected is a TypeError. An
@@ -183,13 +227,23 @@ that was changed, renamed or removed after it was applied stops the start with a
 ```python
 app = create_app(settings)                      # sets app.state.settings
 app.state.keyset = KeySet.load()                # loaded at first use if left out
-app.state.wall_scopes = WallScopes.load()       # optional: tokens are checked against it
+app.state.wall_scopes = default_scopes()        # read at first use if left out; NOT_HELD: see above
 app.state.session_client = service_client("session-service", settings.session_url)  # for check_open
 app.state.audit = AuditClient(settings.audit_url)   # optional: refusals are audited
+app.state.keysets = load_keysets()              # xregion-broker only; loaded at first use if left out
 ```
 
 The assertion of a request is checked once, whichever dependency asks first. A session
 token is never accepted without a checked assertion.
+
+Every session token is checked against the registered wall scopes. A service does not have
+to switch this on, and cannot leave it out by forgetting: without `app.state.wall_scopes`
+the policy data of the image is read, and without policy data every session is refused.
+
+A route with `require_session` needs a `require_caller` too (on the function, on its
+router, or inside one of its dependencies). Without one the route refuses every caller with
+403 `caller_not_allowed` and logs the error `route_without_allow_list`: a session token
+says nothing about which service may present it on this path (tokens.md, 1.2, check 8).
 
 ## Choices
 
@@ -209,11 +263,16 @@ gap.
 4. **The all-walls scope in `data.json`.** The documented shape has no mark for it. The
    scope `<cell>-all` is the all-walls scope (tokens.md, 3.2, rule 5); its wall set is
    every wall registered for the cell. An entry `all_walls` that says otherwise is refused.
-5. **`sign_session_token(claims, scopes=None)`** takes the registered scopes, which the
-   contract's signature does not show. Without them "one wall scope only" could not be
-   checked against the real wall sets. Default: the policy data of the image.
-6. **`verify_envelope`** uses the marker `NOT_CHECKED` for "do not compare", because a
-   run id of `None` is a real value (a session without a run).
+5. **`sign_session_token(claims, scopes=None)`** and **`verify_session_token(...,
+   scopes=None)`** take the registered scopes, which the contract's signatures do not show.
+   Without them "one wall scope only" could not be checked against the real wall sets.
+   Default on both sides: the policy data of the image; no policy data, no token. The
+   checker's way out for an image without policy data is the explicit `NOT_HELD`.
+   tokens.md, 3.3, has no check "the walls are the walls of the named scope"; the test plan
+   (LIB-10) asks for it.
+6. **`verify_envelope`** uses the marker `NOT_CHECKED` for "do not compare", where
+   tokens.md, 8.9, writes `None`: a run id of `None` is a real value (a session without a
+   run). The same holds for `session_id`: `None` is compared and so refuses.
 7. **Wall scope ids** are `<cell>-` plus 1 to 40 lower-case letters, digits or underscores.
    The contracts give no grammar; a dash inside the slug is refused.
 8. **Audit `fields` depth.** "At most three levels" is read as three levels of lists or
@@ -221,7 +280,20 @@ gap.
 9. **Key replacement.** tokens.md says keys are not rotated; the test plan (LIB-23) asks
    that a replaced file is picked up. Public key files are checked for change at each use.
 10. **Error for a callee's odd answer.** `pass_on` turns an error answer without the
-    standard body into 503 `<callee>_unavailable`; no new code was added.
+    standard body, and a redirect, into 503 `<callee>_unavailable`; no new code was added.
+11. **Two cells in an assertion.** tokens.md, 1.1 and 8.5, know one cell (`eu` or `us`);
+    api/xregion-broker.md, 5.1, needs two: the cell of the key in the key id and the cell
+    of the called service in the claim, which may be `global`. The code follows the broker's
+    contract. `make_assertion(..., cell=)` is always the called service's cell. The broker's
+    key folders are read below `IFP_KEYS_DIR` (the broker's contract names `XR_KEYS_DIR`;
+    both default to `/run/ifp/keys`), or below the `keys_dir` the broker passes.
+12. **A route without an allow-list** refuses every caller (see above). tokens.md, 1.2,
+    makes check 8 part of every call; `require_session` alone would have skipped it.
+13. **Key file modes and owner.** tokens.md, 1.4, states them (0400, 0444, uid 10001) but
+    not whether a reader enforces them. The reader does: see "Keys". A file of the user the
+    process runs as is also taken, so that a job or a test can read what it wrote itself.
+14. **`hashes.same`** is not in the contracts. It is there so that no service compares a
+    keyed hash with `==`.
 
 ## Not yet
 
@@ -241,8 +313,8 @@ Run from the repository root. Only Docker is needed.
 docker build -f deploy/images/python-base/Dockerfile --target test .
 ```
 
-This builds the base image and runs the unit tests of `tests/` while it builds: 734 cases,
-of which the 9 database cases are skipped; about 15 seconds*. Test names carry the case id
+This builds the base image and runs the unit tests of `tests/` while it builds: 786 cases,
+of which the 9 database cases are skipped; 15 to 25 seconds*. Test names carry the case id
 of `docs/test-plans/shared-library.md` (`test_lib_05_...` is LIB-05).
 
 The database cases (LIB-18 to LIB-20 on a real PostgreSQL) run in a throw-away Compose

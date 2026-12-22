@@ -75,6 +75,32 @@ def test_question_hash_normalises_and_trims():
     assert session.question_hash is hashes.question_hash  # the name tokens.md, 8.8, gives
 
 
+def test_text_that_is_not_valid_unicode_has_no_hash():
+    """Half of a surrogate pair can arrive in JSON. It has no UTF-8 form: a plain ValueError,
+    whose message does not repeat the text."""
+    for call in (lambda: hashes.question_hash(KEY_A, "holdings\ud800?"), lambda: hashes.person_ref(KEY_A, "7d0c\udfff")):
+        with pytest.raises(ValueError) as error:
+            call()
+        assert type(error.value) is ValueError and "valid Unicode" in str(error.value)
+        assert "7d0c" not in str(error.value) and "holdings" not in str(error.value)
+
+
+def test_same_compares_hashes_and_refuses_everything_else():
+    first = hashes.keyed_hash(KEY_A, b"x")
+    assert hashes.same(first, hashes.keyed_hash(KEY_A, b"x")) is True
+    assert hashes.same(first, hashes.keyed_hash(KEY_A, b"y")) is False
+    assert hashes.same(first, first[:-1]) is False and hashes.same(first, first + "A") is False
+    assert hashes.same(b"\x00" * 32, bytes(32)) is True and hashes.same(bytes(32), bytes(31)) is False
+    assert hashes.same(bytearray(b"ab"), b"ab") is True
+    assert hashes.same("caf\u00e9", "caf\u00e9") is True  # text that is not ASCII is compared too
+    # two kinds, or nothing at all, are never "the same"
+    for a, b in ((first, first.encode()), (None, None), (first, None), (None, first), ("", None), (5, 5),
+                 ("a\ud800", "a\ud800"), ([first], [first])):
+        assert hashes.same(a, b) is False
+    chain = hashes.chain_hash(KEY_A, hashes.ZERO_HASH, {key: None for key in hashes.CHAIN_EVENT_KEYS})
+    assert hashes.same(chain, chain.lower()) and not hashes.same(chain, chain.upper())
+
+
 def test_person_ref_is_keyed_and_stable():
     sub = "7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10"
     ref = hashes.person_ref(KEY_A, sub)
@@ -361,12 +387,15 @@ def test_a_public_key_file_that_is_a_link_or_writable_by_others_is_not_used(volu
     keyset = volume.keyset()
     path = volume.public_path("ask-service")
 
-    os.chmod(path, 0o666)
-    assert keyset.find("eu.ask-service.assertion") is None
-    os.chmod(path, 0o464)
-    assert keyset.find("eu.ask-service.assertion") is None
+    # tokens.md, 1.4: a public file has mode 0444. Anything that lets someone write or
+    # execute it, and every special bit, is refused; fewer readers do no harm.
+    for mode in (0o666, 0o464, 0o644, 0o664, 0o446, 0o755, 0o555, 0o544, 0o445, 0o4444, 0o2444, 0o1444):
+        os.chmod(path, mode)
+        assert keyset.find("eu.ask-service.assertion") is None, oct(mode)
+    for mode in (0o444, 0o440, 0o400):
+        os.chmod(path, mode)
+        assert keyset.find("eu.ask-service.assertion") is not None, oct(mode)
     os.chmod(path, 0o444)
-    assert keyset.find("eu.ask-service.assertion") is not None
 
     elsewhere = tmp_path / "elsewhere.pub"
     elsewhere.write_bytes(public_pem(ed25519.Ed25519PrivateKey.generate()))
@@ -409,19 +438,54 @@ def test_load_private_key_uses_ifp_keys_dir(volume, be):
     volume.keyset().public_key("eu.query-api.assertion").verify(key.sign(b"x"), b"x")
 
 
-@pytest.mark.parametrize("mode", [0o440, 0o404, 0o444, 0o640, 0o644, 0o460, 0o406, 0o401, 0o410])
-def test_a_private_key_others_can_read_is_refused(volume, mode):
+@pytest.mark.parametrize("mode", [0o440, 0o404, 0o444, 0o640, 0o644, 0o460, 0o406, 0o401, 0o410,
+                                  0o600, 0o700, 0o500, 0o4400, 0o2400, 0o1400, 0o6400, 0o7400])
+def test_a_private_key_with_any_mode_but_0400_is_refused(volume, mode):
+    """tokens.md, 1.4: private files have mode 0400. Readable by others, writable or
+    executable by its owner, or with a special bit: not used."""
     path = volume.private_path("ask-service")
     os.chmod(path, mode)
     with pytest.raises(KeyFileError) as stopped:
         keys.load_private_key("assertion", volume.mount("ask-service"))
     assert "0400" in str(stopped.value) and path.split("/")[-1] in str(stopped.value)
+    assert f"{mode:04o}" in str(stopped.value)
 
 
-@pytest.mark.parametrize("mode", [0o400, 0o600])
-def test_a_private_key_only_its_owner_can_read_is_accepted(volume, mode):
-    os.chmod(volume.private_path("ask-service"), mode)
+def test_a_private_key_only_its_owner_can_read_is_accepted(volume):
+    assert os.stat(volume.private_path("ask-service")).st_mode & 0o7777 == 0o400  # as keys-init writes it
     keys.load_private_key("assertion", volume.mount("ask-service"))
+
+
+def test_a_key_file_of_another_owner_is_refused(volume, monkeypatch):
+    """tokens.md, 1.4: key files belong to uid 10001. A file of anyone else is not used,
+    unless it belongs to the user the process itself runs as."""
+    folder = volume.mount("ask-service")
+    owner = os.stat(volume.private_path("ask-service")).st_uid
+    assert keys.KEY_OWNER_UID == 10001
+
+    # Neither uid 10001 nor the user of this process owns the files: all refused.
+    monkeypatch.setattr(keys, "KEY_OWNER_UID", owner + 1)
+    monkeypatch.setattr(os, "geteuid", lambda: owner + 2)
+    with pytest.raises(KeyFileError) as stopped:
+        keys.load_private_key("assertion", folder)
+    assert f"user {owner}" in str(stopped.value) and "assertion.key" in str(stopped.value)
+    with pytest.raises(KeyFileError):
+        KeySet.load(folder)  # the index
+
+    # The files belong to the key owner; the reader runs as someone else (a verifier-only image).
+    monkeypatch.setattr(keys, "KEY_OWNER_UID", owner)
+    loaded = KeySet.load(folder)
+    assert loaded.find("eu.ask-service.assertion") is not None
+    assert keys.load_private_key("assertion", folder)
+
+    # A public key file of a foreign owner appears later: not used.
+    monkeypatch.setattr(keys, "KEY_OWNER_UID", owner + 1)
+    write_file(volume.public_path("query-api"), public_pem(volume.keys[("query-api", "assertion")]), 0o444)
+    assert loaded.find("eu.query-api.assertion") is None
+
+    # The files belong to the user of the process (tests, a job that made them itself).
+    monkeypatch.setattr(os, "geteuid", lambda: owner)
+    assert loaded.find("eu.query-api.assertion") is not None
 
 
 def test_a_missing_or_wrong_private_key_is_refused_with_the_file_name_and_no_content(volume):
@@ -507,9 +571,12 @@ def test_a_secret_that_is_not_32_bytes_of_unpadded_base64url_is_refused(volume, 
 
 def test_a_secret_others_can_read_is_refused(volume):
     volume.add_secret("ask-service", "question-hash", b64(bytes(32)) + b"\n")
-    os.chmod(volume.private_path("ask-service", "question-hash"), 0o444)
-    with pytest.raises(KeyFileError):
-        keys.load_secret("question-hash", volume.mount("ask-service"))
+    for mode in (0o444, 0o440, 0o600, 0o4400):
+        os.chmod(volume.private_path("ask-service", "question-hash"), mode)
+        with pytest.raises(KeyFileError):
+            keys.load_secret("question-hash", volume.mount("ask-service"))
+    os.chmod(volume.private_path("ask-service", "question-hash"), 0o400)
+    assert keys.load_secret("question-hash", volume.mount("ask-service")) == bytes(32)
 
 
 def test_load_secret_django_secret_is_64_characters(volume):

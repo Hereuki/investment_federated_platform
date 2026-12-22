@@ -89,6 +89,25 @@ def test_an_assertion_made_with_pyjwt_is_accepted(volume, frozen_now):
                                                       cell="eu")
 
 
+def test_an_assertion_no_verifier_would_take_is_not_made(volume, frozen_now):
+    """A verifier refuses an assertion of more than 2048 characters. The maker says so at
+    once, instead of producing a call that fails at the other end."""
+    keyset = volume.keyset()
+    assert assertion.MAX_ASSERTION_CHARS == 2048
+    longest = max(length for length in range(1000, 1400)
+                  if len(hand_made(volume, pth="/" + "a" * length)) <= assertion.MAX_ASSERTION_CHARS)
+    path = "/" + "a" * longest
+    token = signer(volume).make("query-api", "GET", path)
+    assert len(token) <= 2048 and accepted(token, keyset, method="GET", path=path).identity == "agent-risk-m001"
+    for too_long in ("/" + "a" * (longest + 2), "/" + "a" * 1903, "/" + "a" * 100000):
+        with pytest.raises(ValueError) as error:
+            signer(volume).make("query-api", "GET", too_long)
+        assert "2048" in str(error.value) and "aaaa" not in str(error.value)
+    # by hand, one that long is what the verifier refuses
+    assert refused(hand_made(volume, pth="/" + "a" * 1903), keyset, path="/" + "a" * 1903) == (
+        401, "assertion_invalid")
+
+
 def test_the_path_of_an_assertion_has_no_query_string(volume):
     for bad in ("/v1/x?limit=5", "v1/x", "", "/v1/x#top"):
         with pytest.raises(ValueError):

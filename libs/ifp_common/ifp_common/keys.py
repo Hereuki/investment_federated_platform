@@ -17,8 +17,9 @@ load_keysets().
 
 What is refused (a wrong file is never used):
 - a file that is not a plain file (a link, a folder), or that is too large;
-- a private file that its group or others may read or write (keys-init writes mode 0400);
-- a public file that its group or others may write (keys-init writes mode 0444);
+- a file whose owner is neither uid 10001 nor the user this process runs as;
+- a private file with any permission but "its owner may read it" (keys-init writes 0400);
+- a public file that anyone may write or execute (keys-init writes mode 0444);
 - a key that is not Ed25519 in the stated PEM form;
 - a secret that is not base64url without padding for exactly 32 bytes;
 - an index (keys.json) of another cell, or an entry whose kid, use, identity and file name
@@ -50,6 +51,7 @@ CELLS = ("eu", "us")
 REREAD_SECONDS = 5.0  # keys.json is read again at most this often when a kid is unknown
 MAX_KEY_FILE_BYTES = 4096
 MAX_INDEX_BYTES = 1024 * 1024
+KEY_OWNER_UID = 10001  # tokens.md, 1.4: the owner of every key file
 
 PRIVATE_KEY_NAMES = ("assertion", "session", "envelope")
 SECRET_BYTES32_NAMES = ("chain", "content-hash", "payload-master", "question-hash", "token-enc")
@@ -140,15 +142,20 @@ def _read_plain_file(path: str, *, private: bool, max_bytes: int) -> tuple[bytes
         if not stat.S_ISREG(info.st_mode):
             raise KeyFileError(f"{path} is not a plain file.")
         mode = stat.S_IMODE(info.st_mode)
-        if private and mode & 0o077:
+        if info.st_uid not in _trusted_owners():
             raise KeyFileError(
-                f"The private key file {path} can be read or written by its group or by others "
-                f"(mode {mode:04o}). It must be readable by its owner only (mode 0400)."
+                f"The key file {path} belongs to user {info.st_uid}. It must belong to user "
+                f"{KEY_OWNER_UID} (keys-init writes it so)."
             )
-        if not private and mode & 0o022:
+        if private and mode & 0o7377:
             raise KeyFileError(
-                f"The public key file {path} can be written by its group or by others "
-                f"(mode {mode:04o}). It must be mode 0444."
+                f"The private key file {path} has mode {mode:04o}. It must be mode 0400: its "
+                "owner may read it, and nobody may do anything else with it."
+            )
+        if not private and mode & 0o7333:
+            raise KeyFileError(
+                f"The public key file {path} has mode {mode:04o}. It must be mode 0444: "
+                "nobody may write or execute it."
             )
         if info.st_size > max_bytes:
             raise KeyFileError(f"{path} is too large to be a key file.")
@@ -159,6 +166,12 @@ def _read_plain_file(path: str, *, private: bool, max_bytes: int) -> tuple[bytes
         return data, (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
     finally:
         os.close(descriptor)
+
+
+def _trusted_owners() -> tuple[int, ...]:
+    """Who may own a key file: uid 10001 (tokens.md, 1.4) and the user of this process."""
+    own = os.geteuid() if hasattr(os, "geteuid") else KEY_OWNER_UID
+    return (KEY_OWNER_UID, own)
 
 
 def _file_signature(path: str) -> tuple | None:

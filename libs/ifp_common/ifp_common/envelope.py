@@ -141,7 +141,7 @@ def _bad_shape(body: object) -> str | None:
             if not isinstance(fact[name], dict):
                 return f"a fact's {name} is an object"
     try:
-        _check_canonical(body)
+        canonical_json(body)  # also refuses a text that is not valid Unicode (a lone surrogate)
     except (TypeError, ValueError) as exc:
         return str(exc)
     return None
@@ -187,7 +187,8 @@ def verify_envelope(
     422 envelope_invalid.
     `session_id`, `run_id`: when given, the body's values must equal them; pass the session
     token's `sid` and `run` (a run of None must then be null in the body too). Failure:
-    403 envelope_foreign_session.
+    403 envelope_foreign_session. "Not checked" is the marker NOT_CHECKED, the default, and
+    never None: a session id of None matches no envelope, so it refuses.
     """
     invalid = IfpError(422, "envelope_invalid", INVALID_MESSAGE)
     if not isinstance(envelope, dict) or set(envelope) != {"body", "sig"}:
@@ -215,7 +216,7 @@ def verify_envelope(
         raise invalid
     try:
         found[1].verify(signature, canonical_json(body))
-    except InvalidSignature:
+    except (InvalidSignature, TypeError, ValueError):
         raise invalid from None
 
     if session_id is not NOT_CHECKED and body["session_id"] != session_id:

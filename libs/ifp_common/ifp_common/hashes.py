@@ -5,6 +5,7 @@ keys-init made. A short text (a question, a person's id) cannot be guessed back 
 hash without the key. There is no helper here that returns a plain, unkeyed hash of content,
 and a key shorter than 32 bytes is refused.
 
+    same(a, b)                            compare two hashes without leaking where they differ
     keyed_hash(key, data)                 base64url text, for content and references
     question_hash(key, question)          the claim "qh" of a session token
     person_ref(key, sub)                  a stable reference to a person, without the id
@@ -41,6 +42,30 @@ def _mac(key: bytes, data: bytes) -> bytes:
     return hmac.new(bytes(key), bytes(data), hashlib.sha256).digest()
 
 
+def same(a: str | bytes, b: str | bytes) -> bool:
+    """True if two hashes (or other secrets) are equal. The time it takes does not show
+    where they differ: use it, never "==", to compare a keyed hash, a content hash or a
+    chain hash that came from outside with the one computed here.
+
+    Both are text or both are bytes; anything else, None included, is False.
+    """
+    if isinstance(a, str) and isinstance(b, str):
+        try:
+            return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+        except UnicodeEncodeError:
+            return False
+    if isinstance(a, (bytes, bytearray)) and isinstance(b, (bytes, bytearray)):
+        return hmac.compare_digest(bytes(a), bytes(b))
+    return False
+
+
+def _utf8(text: str, what: str) -> bytes:
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{what} is not valid Unicode text") from None
+
+
 def keyed_hash(key: bytes, data: bytes) -> str:
     """base64url( HMAC-SHA256( key, data ) ), 43 characters."""
     return _b64.encode(_mac(key, data))
@@ -53,7 +78,7 @@ def question_hash(key: bytes, question: str) -> str:
     if not isinstance(question, str):
         raise TypeError("a question is text")
     text = unicodedata.normalize("NFC", question).strip()
-    return keyed_hash(key, text.encode("utf-8"))
+    return keyed_hash(key, _utf8(text, "a question"))
 
 
 def person_ref(key: bytes, sub: str) -> str:
@@ -63,7 +88,7 @@ def person_ref(key: bytes, sub: str) -> str:
         raise ValueError("a person's id is non-empty text without white space around it")
     if sub.startswith("person:"):
         raise ValueError('give the Keycloak sub alone, without "person:"')
-    return keyed_hash(key, ("person:" + sub).encode("utf-8"))
+    return keyed_hash(key, _utf8("person:" + sub, "a person's id"))
 
 
 def _as_hash_bytes(value: bytes | str) -> bytes:

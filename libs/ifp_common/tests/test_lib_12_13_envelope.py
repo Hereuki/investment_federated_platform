@@ -258,6 +258,15 @@ def test_lib_13_a_null_run_matches_only_a_null_run(session_volume, be):
     assert verify_envelope(envelope, keyset, session_id=SESSION_ID, run_id=NOT_CHECKED)
 
 
+def test_lib_13_a_session_id_of_none_matches_no_envelope(signed):
+    """ "Do not compare" is NOT_CHECKED (the default), never None. A caller that passes the
+    session id of a session it does not have is refused; nothing is skipped by accident."""
+    envelope, keyset = signed
+    assert refused(envelope, keyset, session_id=None) == (403, "envelope_foreign_session")
+    assert refused(envelope, keyset, session_id=None, run_id=RUN_ID) == (403, "envelope_foreign_session")
+    assert verify_envelope(envelope, keyset, session_id=NOT_CHECKED, run_id=NOT_CHECKED) == body()
+
+
 def test_lib_13_changing_the_session_or_run_inside_the_envelope_breaks_the_signature(signed):
     """An agent cannot re-label another session's envelope as its own."""
     envelope, keyset = signed
@@ -362,6 +371,43 @@ def test_an_envelope_signed_here_that_says_it_was_made_in_the_other_cell_is_refu
     good = {"body": eu_body, "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope",
                                      "value": _b64.encode(key.sign(canonical_json(eu_body)))}}
     assert verify_envelope(good, keyset) == eu_body
+
+
+LONE_SURROGATE = "\ud800"
+
+
+@pytest.mark.parametrize("place", ["statement", "value", "key", "region", "kid", "sig"])
+def test_text_that_is_not_valid_unicode_is_refused_as_an_invalid_envelope(signed, place):
+    """JSON may carry half of a surrogate pair ("\\ud800"). Such a text has no UTF-8 form,
+    so it has no canonical form: the envelope is invalid (422), not a server error."""
+    envelope, keyset = signed
+    tampered = json.loads(json.dumps(envelope))
+    if place == "statement":
+        tampered["body"]["facts"][0]["statement"] += LONE_SURROGATE
+    elif place == "value":
+        tampered["body"]["facts"][0]["values"]["fund"] = LONE_SURROGATE
+    elif place == "key":
+        tampered["body"]["facts"][0]["values"][LONE_SURROGATE] = "x"
+    elif place == "region":
+        tampered["body"]["region"] = LONE_SURROGATE
+    elif place == "kid":
+        tampered["sig"]["kid"] = "eu.query-api.envelope" + LONE_SURROGATE
+    else:
+        tampered["sig"]["value"] = tampered["sig"]["value"][:-1] + LONE_SURROGATE
+    assert json.loads(json.dumps(tampered)) == tampered  # it does travel as JSON
+    assert refused(tampered, keyset) == (422, "envelope_invalid")
+    assert refused(tampered, keyset, signer="query-api", session_id=SESSION_ID, run_id=RUN_ID) == (
+        422, "envelope_invalid")
+
+
+def test_a_body_with_text_that_is_not_valid_unicode_cannot_be_signed(session_volume, be):
+    be(session_volume, "query-api")
+    bad = body()
+    bad["facts"][0]["statement"] += LONE_SURROGATE
+    with pytest.raises(ValueError):
+        sign_envelope(bad)
+    with pytest.raises(ValueError):
+        canonical_json({"a": LONE_SURROGATE})
 
 
 @pytest.mark.parametrize("envelope", [

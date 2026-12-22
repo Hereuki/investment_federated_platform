@@ -1,0 +1,46 @@
+# The data contract of reference.security_master (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.security_master
+name: Security master
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.security_master
+description:
+  purpose: "The instruments (shares and bonds) and the venues they are listed on."
+  limitations: "Synthetic demo data."
+schema:
+  - name: venues
+    physicalName: venues.jsonl
+    description: "One row per venue."
+    properties:
+      - { name: venue_id,     logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the venue." }
+      - { name: name,         logicalType: string,    required: true,  description: "Name of the venue." }
+      - { name: country_code, logicalType: string,    required: false, description: "Country of the venue, two letters." }
+      - { name: mic,          logicalType: string,    required: false, description: "Invented market code, four characters." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty venue_id" }
+  - name: instruments
+    physicalName: instruments.jsonl
+    description: "One row per instrument."
+    properties:
+      - { name: instrument_id,   logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the instrument." }
+      - { name: name,            logicalType: string,    required: true,  description: "Name of the instrument." }
+      - { name: instrument_type, logicalType: string,    required: true,  description: "equity or bond." }
+      - { name: currency,        logicalType: string,    required: false, description: "Currency the instrument is quoted in." }
+      - { name: isin,            logicalType: string,    required: false, description: "Invented securities identifier." }
+      - { name: issuer_id,       logicalType: string,    required: true,  description: "The issuer of the instrument." }
+      - { name: venue_id,        logicalType: string,    required: true,  description: "The venue the instrument is listed on." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,    logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty instrument_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

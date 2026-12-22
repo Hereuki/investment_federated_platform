@@ -1,0 +1,16 @@
+# Tags, lineage and targets of market.macro_series.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: market.macro_series
+family: market
+owner: market-data
+synthetic: true
+records_availability: true
+residency: { kind: global }
+walls: { kind: none }
+core_graphs: []
+lineage:
+  inputs: []
+public_approved_by: null
+freshness_target_seconds: 2678400
+quality_target: "0.980"
+ingest: { mode: batch }

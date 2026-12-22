@@ -1,0 +1,31 @@
+# The data contract of internal.engagements (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: internal.engagements
+name: Stewardship engagements
+version: 1.0.0
+status: active
+domain: internal
+dataProduct: internal.engagements
+description:
+  purpose: "The dialogues the firm holds with issuers as an investor."
+  limitations: "Synthetic demo data. Resident in the cell's region. Behind no wall, by a named approval. The source does not state when a row became available."
+schema:
+  - name: engagements
+    physicalName: engagements.jsonl
+    description: "One row per engagement."
+    properties:
+      - { name: engagement_id,     logicalType: string, required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the engagement." }
+      - { name: issuer_id,         logicalType: string, required: true,  description: "The issuer the engagement is held with." }
+      - { name: summary,           logicalType: string, required: true,  description: "A short text saying what the engagement is about." }
+      - { name: engagement_status, logicalType: string, required: true,  description: "open or closed." }
+      - { name: engagement_date,   logicalType: date,   required: false, description: "The day the engagement started." }
+      - { name: valid_from,        logicalType: date,   required: true,  description: "First day the row is true." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty engagement_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: internal-data }

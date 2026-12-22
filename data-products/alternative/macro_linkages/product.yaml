@@ -1,0 +1,16 @@
+# Tags, lineage and targets of alternative.macro_linkages.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: alternative.macro_linkages
+family: alternative
+owner: alternative-data
+synthetic: true
+records_availability: true
+residency: { kind: global }
+walls: { kind: none }
+core_graphs: [macro_linkages]
+lineage:
+  inputs: []
+public_approved_by: null
+freshness_target_seconds: 604800
+quality_target: "0.980"
+ingest: { mode: batch }

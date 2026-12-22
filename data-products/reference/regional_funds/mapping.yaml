@@ -1,0 +1,33 @@
+# Source columns of reference.regional_funds -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.regional_funds
+version: 1.0.0
+objects:
+  funds:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:Fund
+        id: "{fund_id}"
+        properties:
+          name: name
+          registrationNumber: registration_number
+          currency: currency
+      - class: ifp:Portfolio
+        id: "{portfolio_id}"
+        properties:
+          name: portfolio_name
+          currency: currency
+    relations:
+      - relation: ifp:hasPortfolio
+        from: { class: ifp:Fund, id: "{fund_id}" }
+        to:   { class: ifp:Portfolio, id: "{portfolio_id}", resolve: none }
+      - relation: ifp:domiciledIn
+        from: { class: ifp:Fund, id: "{fund_id}" }
+        to:   { class: ifp:Jurisdiction, id: "{domicile_id}", resolve: must_exist }
+      - relation: ifp:governedBy
+        from: { class: ifp:Fund, id: "{fund_id}" }
+        to:   { class: ifp:Regulation, id: "{regulation_id}", resolve: must_exist }
+    series: []

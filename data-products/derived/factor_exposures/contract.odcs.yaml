@@ -1,0 +1,32 @@
+# The data contract of derived.factor_exposures (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: derived.factor_exposures
+name: Factor exposures
+version: 1.0.0
+status: active
+domain: derived
+dataProduct: derived.factor_exposures
+description:
+  purpose: "How strongly each mandate portfolio moves with each stand-in risk factor."
+  limitations: "Synthetic demo data. Resident in the cell's region. Each row sits behind the wall of the mandate whose holdings it is derived from."
+schema:
+  - name: exposures
+    physicalName: exposures.jsonl
+    description: "One row per portfolio and risk factor."
+    properties:
+      - { name: exposure_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the factor exposure." }
+      - { name: mandate_id,     logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: portfolio_id,   logicalType: string,    required: true,  description: "The portfolio." }
+      - { name: factor_id,      logicalType: string,    required: true,  description: "The risk factor." }
+      - { name: exposure_value, logicalType: number,    required: true,  description: "Size of the exposure." }
+      - { name: valid_from,     logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: computed_at,    logicalType: timestamp, required: true,  description: "Moment the exposure was computed and made available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty exposure_id" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: risk-data }

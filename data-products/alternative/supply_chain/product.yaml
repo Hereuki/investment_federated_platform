@@ -1,0 +1,16 @@
+# Tags, lineage and targets of alternative.supply_chain.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: alternative.supply_chain
+family: alternative
+owner: alternative-data
+synthetic: true
+records_availability: true
+residency: { kind: global }
+walls: { kind: none }
+core_graphs: [supply_chain_peer]
+lineage:
+  inputs: []
+public_approved_by: null
+freshness_target_seconds: 604800
+quality_target: "0.980"
+ingest: { mode: batch }

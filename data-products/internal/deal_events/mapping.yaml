@@ -1,0 +1,23 @@
+# Source columns of internal.deal_events -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: internal.deal_events
+version: 1.0.0
+objects:
+  deal_events:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:DealEvent
+        id: "{deal_id}"
+        properties:
+          headline: headline
+          dealStatus: deal_status
+          indicativeValue: indicative_value
+          currency: currency
+    relations:
+      - relation: ifp:targets
+        from: { class: ifp:DealEvent, id: "{deal_id}" }
+        to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+    series: []

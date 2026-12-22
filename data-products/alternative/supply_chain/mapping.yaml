@@ -1,0 +1,29 @@
+# Source columns of alternative.supply_chain -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: alternative.supply_chain
+version: 1.0.0
+objects:
+  supplier_links:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:suppliesTo
+        from: { class: ifp:Issuer, id: "{supplier_id}" }
+        to:   { class: ifp:Issuer, id: "{customer_id}", resolve: must_exist }
+        attributes:
+          revenueSharePct: revenue_share_pct
+    series: []
+  peer_links:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:peerOf
+        from: { class: ifp:Issuer, id: "{issuer_id}" }
+        to:   { class: ifp:Issuer, id: "{peer_id}", resolve: must_exist }
+    series: []

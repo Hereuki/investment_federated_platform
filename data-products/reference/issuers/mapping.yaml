@@ -1,0 +1,19 @@
+# Source columns of reference.issuers -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.issuers
+version: 1.0.0
+objects:
+  issuers:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:Issuer
+        id: "{issuer_id}"
+        properties:
+          name: name
+          countryCode: country_code
+          lei: lei
+    relations: []
+    series: []

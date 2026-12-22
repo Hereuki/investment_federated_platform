@@ -1,0 +1,42 @@
+# The data contract of alternative.macro_linkages (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: alternative.macro_linkages
+name: Macro linkages
+version: 1.0.0
+status: active
+domain: alternative
+dataProduct: alternative.macro_linkages
+description:
+  purpose: "The stand-in macro indicators and how strongly each issuer moves with one of them."
+  limitations: "Synthetic demo data."
+schema:
+  - name: indicators
+    physicalName: indicators.jsonl
+    description: "One row per macro indicator of the stand-in list."
+    properties:
+      - { name: indicator_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the macro indicator." }
+      - { name: code,         logicalType: string,    required: true,  description: "Code of the indicator in the stand-in list." }
+      - { name: name,         logicalType: string,    required: true,  description: "Name of the indicator." }
+      - { name: unit,         logicalType: string,    required: false, description: "Unit of the indicator's values: pct or index." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty indicator_id" }
+  - name: sensitivities
+    physicalName: sensitivities.jsonl
+    description: "One row per issuer and macro indicator."
+    properties:
+      - { name: issuer_id,        logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The issuer." }
+      - { name: indicator_id,     logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The macro indicator." }
+      - { name: sensitivity_beta, logicalType: number,    required: true,  description: "How strongly the issuer moves with the indicator." }
+      - { name: valid_from,       logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,     logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty issuer_id or indicator_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: alternative-data }

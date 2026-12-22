@@ -1,0 +1,69 @@
+# The data contract of reference.funds (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.funds
+name: Global funds
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.funds
+description:
+  purpose: "The global funds with their portfolios, benchmarks, jurisdictions and regulations."
+  limitations: "Synthetic demo data."
+schema:
+  - name: jurisdictions
+    physicalName: jurisdictions.jsonl
+    description: "One row per jurisdiction."
+    properties:
+      - { name: jurisdiction_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the jurisdiction." }
+      - { name: name,            logicalType: string,    required: true,  description: "Name of the jurisdiction." }
+      - { name: country_code,    logicalType: string,    required: true,  description: "Country code, two letters." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,    logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty jurisdiction_id" }
+  - name: regulations
+    physicalName: regulations.jsonl
+    description: "One row per regulation of the stand-in regulation list."
+    properties:
+      - { name: regulation_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the regulation." }
+      - { name: code,          logicalType: string,    required: true,  description: "Code of the regulation in the stand-in list." }
+      - { name: name,          logicalType: string,    required: true,  description: "Name of the regulation." }
+      - { name: valid_from,    logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,  logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty regulation_id" }
+  - name: benchmarks
+    physicalName: benchmarks.jsonl
+    description: "One row per benchmark."
+    properties:
+      - { name: benchmark_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the benchmark." }
+      - { name: name,         logicalType: string,    required: true,  description: "Name of the benchmark." }
+      - { name: currency,     logicalType: string,    required: false, description: "Currency of the benchmark." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty benchmark_id" }
+  - name: funds
+    physicalName: funds.jsonl
+    description: "One row per fund, with its one portfolio."
+    properties:
+      - { name: fund_id,             logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the fund." }
+      - { name: name,                logicalType: string,    required: true,  description: "Name of the fund." }
+      - { name: registration_number, logicalType: string,    required: false, description: "Registration number of the fund." }
+      - { name: currency,            logicalType: string,    required: true,  description: "Currency of the fund and of its portfolio." }
+      - { name: portfolio_id,        logicalType: string,    required: true,  description: "Id of the fund's portfolio." }
+      - { name: portfolio_name,      logicalType: string,    required: true,  description: "Name of the fund's portfolio." }
+      - { name: domicile_id,         logicalType: string,    required: true,  description: "The jurisdiction the fund is domiciled in." }
+      - { name: regulation_id,       logicalType: string,    required: true,  description: "The regulation that governs the fund." }
+      - { name: benchmark_id,        logicalType: string,    required: true,  description: "The benchmark the portfolio is measured against." }
+      - { name: valid_from,          logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,        logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty fund_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

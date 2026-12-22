@@ -1,0 +1,30 @@
+# The data contract of market.eod_prices (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: market.eod_prices
+name: End-of-day prices
+version: 1.0.0
+status: active
+domain: market
+dataProduct: market.eod_prices
+description:
+  purpose: "The closing price of every instrument on each of the last 30 trading days."
+  limitations: "Synthetic demo data."
+schema:
+  - name: prices
+    physicalName: prices.jsonl
+    description: "One row per instrument and trading day."
+    properties:
+      - { name: instrument_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The instrument." }
+      - { name: price_date,    logicalType: date,      required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The trading day." }
+      - { name: close,         logicalType: number,    required: true,  description: "Closing price." }
+      - { name: currency,      logicalType: string,    required: true,  description: "Currency of the price." }
+      - { name: published_at,  logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty instrument_id or price_date" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: market-data }

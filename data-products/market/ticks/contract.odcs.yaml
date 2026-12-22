@@ -1,0 +1,36 @@
+# The data contract of market.ticks (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: market.ticks
+name: Ticks
+version: 1.0.0
+status: active
+domain: market
+dataProduct: market.ticks
+description:
+  purpose: "Live values from the tick stream: five public price series and one mandate's mark series per cell."
+  limitations: "Synthetic demo data. Resident in the cell that receives it. A stream: there is no landing file."
+schema:
+  - name: ticks
+    physicalName: "ifp.{cell}.ticks.v1"
+    physicalType: topic
+    description: "One message per tick. The format is docs/contracts/api/stream.md, section 4."
+    properties:
+      - { name: schema_version, logicalType: integer,   required: true,  description: "Version of the message format: 1." }
+      - { name: series_id,      logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the series." }
+      - { name: subject_class,  logicalType: string,    required: true,  description: "Class of the subject: Instrument or Portfolio." }
+      - { name: subject_id,     logicalType: string,    required: true,  description: "Id of the subject." }
+      - { name: kind,           logicalType: string,    required: true,  description: "trade_price or mandate_mark." }
+      - { name: ts,             logicalType: timestamp, required: true,  primaryKey: true, primaryKeyPosition: 2, description: "Event time." }
+      - { name: seq,            logicalType: integer,   required: true,  primaryKey: true, primaryKeyPosition: 3, description: "Sequence number of the source; never goes back." }
+      - { name: value,          logicalType: number,    required: true,  description: "The value, written as text." }
+      - { name: unit,           logicalType: string,    required: false, description: "Currency code." }
+      - { name: walls,          logicalType: array,     required: true,  description: "The walls the tick sits behind, as stated by the producer; empty = behind no wall.", items: { logicalType: string } }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty series_id or ts or seq" }
+slaProperties:
+  - { property: frequency, value: 60, unit: s }
+  - { property: latency, value: 60, unit: s }
+customProperties:
+  - { property: ifpOwner, value: market-data }

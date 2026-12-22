@@ -1,0 +1,31 @@
+# Source columns of reference.officers -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.officers
+version: 1.0.0
+objects:
+  persons:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:Person
+        id: "{person_id}"
+        properties:
+          name: name
+    relations: []
+    series: []
+  roles:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:holdsRoleAt
+        from: { class: ifp:Person, id: "{person_id}" }
+        to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+        attributes:
+          roleTitle: role_title
+          governanceBody: governance_body
+    series: []

@@ -1,0 +1,41 @@
+# Source columns of reference.sector_classification -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.sector_classification
+version: 1.0.0
+objects:
+  sector_nodes:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:SectorNode
+        id: "{sector_id}"
+        properties:
+          code: code
+          name: name
+          hierarchyLevel: hierarchy_level
+    relations: []
+    series: []
+  sector_hierarchy:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:partOfSector
+        from: { class: ifp:SectorNode, id: "{sector_id}" }
+        to:   { class: ifp:SectorNode, id: "{parent_sector_id}", resolve: must_exist }
+    series: []
+  issuer_sectors:
+    time:
+      valid_from: valid_from
+      valid_to: valid_to
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:classifiedAs
+        from: { class: ifp:Issuer, id: "{issuer_id}" }
+        to:   { class: ifp:SectorNode, id: "{sector_id}", resolve: must_exist }
+    series: []

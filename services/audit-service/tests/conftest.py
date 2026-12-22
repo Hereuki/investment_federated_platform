@@ -1,49 +1,67 @@
-"""Shared fixtures: the environment this image gets from Compose.
+"""Fixtures. The same tests run in two forms (see harness.py):
 
-The values are those of docs/contracts/topology.yaml (audit-service-<cell>, cell eu).
+    unit   in the "test" stage of the Dockerfile: the application in this process;
+    l2     in compose.test.yaml (AUDIT_TEST_TARGET=l2): the real containers.
+
+`h` gives the harness of the form that is running. `unit` and `l2` give one form and skip
+the test in the other.
 """
 
-import importlib
 import os
 import sys
 
 import pytest
 
-ENV = {
-    "IFP_CELL": "eu",
-    "IFP_REGION": "EU",
-    "IFP_SERVICE": "audit-service",
-    "AUDIT_DB_HOST": "audit-db-eu",
-    "AUDIT_DB_NAME": "audit",
-    "IFP_PW_AUDIT_OWNER": "demo-eu-audit-owner",
-    "IFP_PW_AUDIT_WRITER": "demo-eu-audit-writer",
-    "ANCHOR_URL": "http://audit-anchor-eu:8000",
-    "AUDIT_ANCHOR_EVERY_EVENTS": "100",
-    "AUDIT_ANCHOR_EVERY_SECONDS": "60",
-}
+sys.path.insert(0, os.path.dirname(__file__))
 
-# Variables Python and pytest need themselves; everything else is removed before a test.
+import harness  # noqa: E402
+
+L2 = os.environ.get("AUDIT_TEST_TARGET") == "l2"
+
+# Variables Python and pytest need themselves; everything else is removed before a unit test.
 _KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")
 
 
 @pytest.fixture
-def env(monkeypatch):
-    """Exactly the environment above, and nothing else of ours."""
+def clean_env(monkeypatch):
     for name in list(os.environ):
         if not name.startswith(_KEEP):
             monkeypatch.delenv(name)
-    for name, value in ENV.items():
-        monkeypatch.setenv(name, value)
-    return dict(ENV)
 
 
 @pytest.fixture
-def client(env):
-    """The stub application, started with the environment above."""
-    from fastapi.testclient import TestClient
+def make_unit(tmp_path, monkeypatch, request):
+    """UnitHarness(**settings): the application with other settings than the defaults."""
+    if L2:
+        pytest.skip("unit form only")
+    request.getfixturevalue("clean_env")
+    made = []
 
-    for name in [name for name in sys.modules if name == "app" or name.startswith("app.")]:
-        del sys.modules[name]
-    main = importlib.import_module("app.main")
-    with TestClient(main.app) as test_client:
-        yield test_client
+    def make(**settings):
+        folder = tmp_path / f"h{len(made)}"
+        folder.mkdir()
+        made.append(harness.UnitHarness(folder, monkeypatch, **settings))
+        return made[-1]
+
+    yield make
+    for one in made:
+        one.close()
+
+
+@pytest.fixture
+def unit(make_unit):
+    return make_unit()
+
+
+@pytest.fixture
+def l2():
+    if not L2:
+        pytest.skip("needs the containers of compose.test.yaml")
+    one = harness.L2Harness()
+    yield one
+    one.close()
+
+
+@pytest.fixture
+def h(request):
+    return request.getfixturevalue("l2" if L2 else "unit")

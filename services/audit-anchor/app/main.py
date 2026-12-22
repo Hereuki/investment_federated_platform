@@ -1,180 +1,126 @@
-"""audit-anchor: skeleton stub.
+"""audit-anchor: keeps chain hashes where audit-service cannot rewrite them.
 
-It reads its settings, answers GET /healthz and GET /readyz with 200, and answers every
-other path with 501 not_implemented and the standard error body, like every stub.
+docs/contracts/api/audit-service.md, section 9.
 
-Unlike the other stubs it uses no web framework and not even http.server. Its memory limit
-is 32 MiB (docs/contracts/topology.yaml), and the health check of the contract starts a
-second Python inside that same limit every ten seconds. Measured: the framework stub needs
-about 33 MiB, a server on http.server 20 MiB, this one about 10 MiB. So it speaks the little
-HTTP it needs over a plain socket: one request per connection, one connection at a time.
+    POST /v1/anchors   {"seq": 4200, "hash": "<64 hex>", "anchored_at": "2026-12-21T09:16:00Z"}
+                       201 {"ack": "4200 <64 hex> 2026-12-21T09:16:00Z"}   appended and on disk
+                       200 the same ack      the same seq with the same hash again
+                       409 anchor_out_of_order / 409 anchor_conflict / 422 validation_failed
+    GET  /v1/anchors?from_seq=<n>&limit=<n>
+                       200 {"items": [{"seq", "hash", "anchored_at"}], "next_cursor": null}
+    GET  /healthz, /readyz   readiness check "anchor_file"
 
-The real service is one small append-only API (docs/contracts/api/audit-service.md,
-section 9). It has to stay this small, or the limit in the topology has to change.
+The only caller is audit-service (service assertion, audience audit-anchor). This service
+writes no audit event, has no database and holds no private key.
 """
 
 from __future__ import annotations
 
 import json
-import signal
-import socket
 
-from ifp_common import ids
-from ifp_common.logging import log_event, setup_logging
+from fastapi import Depends, Request
+from fastapi.responses import JSONResponse
 
+from ifp_common.app import create_app
+from ifp_common.assertion import Caller, require_caller
+from ifp_common.errors import IfpError
+from ifp_common.logging import log_event
+
+from app import anchorlog
+from app.anchorlog import AnchorLog
 from app.config import Settings, load_settings
 
-PORT = 8000  # every in-house HTTP listener uses 8000 inside its container
-NOT_IMPLEMENTED_MESSAGE = "This service is a skeleton stub. This path is not built yet."
-REQUEST_ID_HEADER = "x-ifp-request-id"
-MAX_HEAD_BYTES = 16 * 1024
-MAX_BODY_BYTES = 1024 * 1024
-CLIENT_TIMEOUT_SECONDS = 5  # a client that sends nothing is dropped
-METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-REASONS = {200: "OK", 400: "Bad Request", 405: "Method Not Allowed", 501: "Not Implemented"}
+CALLER = "audit-service"
+MAX_BODY_BYTES = 1024
+DEFAULT_LIMIT = 100
+MAX_LIMIT = 1000
+
+VALIDATION_MESSAGE = "The request does not have the expected shape."
+OUT_OF_ORDER_MESSAGE = "An anchor with this or a later position is already kept."
+CONFLICT_MESSAGE = "Another hash is already kept for this position."
+WRITE_FAILED_MESSAGE = "The anchor could not be written."
 
 
-def error_body(code: str, message: str) -> dict:
-    return {"error": {"code": code, "message": message, "audit_ref": None}}
+def _invalid() -> IfpError:
+    return IfpError(422, "validation_failed", VALIDATION_MESSAGE)
 
 
-class Stub:
-    """The answers of the stub. No socket in here, so the tests can ask it directly."""
-
-    def __init__(self, settings: Settings):
-        self.health = {"status": "ok", "service": settings.ifp_service, "cell": settings.ifp_cell}
-
-    def answer(self, method: str, path: str) -> tuple[int, dict]:
-        path = path.split("?", 1)[0]
-        if method == "GET" and path == "/healthz":
-            return 200, self.health
-        if method == "GET" and path == "/readyz":
-            return 200, {"status": "ready", "checks": {}}
-        return 501, error_body("not_implemented", NOT_IMPLEMENTED_MESSAGE)
-
-
-def read_head(connection: socket.socket) -> tuple[bytes, bytes] | None:
-    """The request head (up to the empty line) and what was read beyond it. None if the
-    client sent no complete head."""
+async def _read_body(request: Request) -> dict:
+    """The JSON object of the request body; 422 for anything else. Read by hand, after the
+    caller was checked, so that an unknown caller never gets a remark about its body."""
     data = b""
-    while b"\r\n\r\n" not in data:
-        if len(data) > MAX_HEAD_BYTES:
-            return None
-        chunk = connection.recv(4096)
-        if not chunk:
-            return None
+    async for chunk in request.stream():
         data += chunk
-    head, _, rest = data.partition(b"\r\n\r\n")
-    return head, rest
-
-
-def parse_head(head: bytes) -> tuple[str, str, dict[str, str]] | None:
-    """(method, path, headers with lower-case names), or None if this is not HTTP."""
+        if len(data) > MAX_BODY_BYTES:
+            raise _invalid()
     try:
-        lines = head.decode("latin-1").split("\r\n")
-        method, path, version = lines[0].split(" ")
-    except ValueError:
-        return None
-    if not version.startswith("HTTP/1.") or not path.startswith("/"):
-        return None
-    headers = {}
-    for line in lines[1:]:
-        name, colon, value = line.partition(":")
-        if not colon:
-            return None
-        headers[name.strip().lower()] = value.strip()
-    return method, path, headers
+        body = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise _invalid() from None
+    if not isinstance(body, dict):
+        raise _invalid()
+    return body
 
 
-def drop_body(connection: socket.socket, headers: dict[str, str], already: int) -> None:
-    """Read and throw away the request body. It is never kept and never logged."""
-    try:
-        left = int(headers.get("content-length") or 0) - already
-    except ValueError:
-        return
-    left = min(left, MAX_BODY_BYTES)
-    while left > 0:
-        chunk = connection.recv(min(left, 65536))
-        if not chunk:
-            return
-        left -= len(chunk)
+def _whole_number(text: str | None, default: int, low: int, high: int) -> int:
+    if text is None:
+        return default
+    if not text.isascii() or not text.isdigit() or len(text) > 18:
+        raise _invalid()
+    value = int(text)
+    if not low <= value <= high:
+        raise _invalid()
+    return value
 
 
-def send(connection: socket.socket, status: int, document: dict, request_id: str, with_body: bool = True) -> None:
-    body = json.dumps(document, separators=(",", ":")).encode("utf-8")
-    head = (
-        f"HTTP/1.1 {status} {REASONS[status]}\r\n"
-        "Content-Type: application/json\r\n"
-        f"Content-Length: {len(body)}\r\n"
-        f"X-IFP-Request-Id: {request_id}\r\n"
-        "Connection: close\r\n\r\n"
-    ).encode("ascii")
-    connection.sendall(head + (body if with_body else b""))
+def build_app(settings: Settings):
+    log = AnchorLog(settings.anchor_file)
 
+    async def anchor_file() -> bool:
+        return log.can_append()
 
-def serve_one(connection: socket.socket, stub: Stub) -> None:
-    """One request, one answer; then the connection is closed."""
-    connection.settimeout(CLIENT_TIMEOUT_SECONDS)
-    read = read_head(connection)
-    if read is None:
-        return
-    parsed = parse_head(read[0])
-    if parsed is None:
-        send(connection, 400, error_body("validation_failed", "The request is not valid HTTP."), ids.new_request_id())
-        return
-    method, path, headers = parsed
-    incoming = headers.get(REQUEST_ID_HEADER)
-    request_id = incoming if ids.is_request_id(incoming) else ids.new_request_id()
-    drop_body(connection, headers, len(read[1]))
-    if method not in METHODS:
-        status, document = 405, error_body("method_not_allowed", "This method is not supported.")
-    else:
-        status, document = stub.answer(method, path)
-    send(connection, status, document, request_id, with_body=method != "HEAD")
-    if status != 200:
-        # Never the path or the body: method and status only.
-        log_event("request", ids={"request_id": request_id}, method=method if method in METHODS else "other", status=status)
+    app = create_app(settings, ready_checks={"anchor_file": anchor_file})
+    app.state.anchor_log = log
 
-
-class Server:
-    def __init__(self, settings: Settings, host: str = "0.0.0.0", port: int = PORT):
-        self.stub = Stub(settings)
-        self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.listener.bind((host, port))
-        self.listener.listen(16)
-        self.listener.settimeout(0.5)  # so that a stop is seen within half a second
-        self.port = self.listener.getsockname()[1]
-        self.stopping = False
-
-    def stop(self, *_: object) -> None:
-        self.stopping = True
-
-    def serve_forever(self) -> None:
+    @app.post("/v1/anchors")
+    async def add_anchor(request: Request, caller: Caller = Depends(require_caller(CALLER))) -> JSONResponse:
+        body = await _read_body(request)
+        if set(body) != {"seq", "hash", "anchored_at"}:
+            raise _invalid()
         try:
-            while not self.stopping:
-                try:
-                    connection, _ = self.listener.accept()
-                except TimeoutError:
-                    continue
-                except OSError:
-                    break
-                with connection:
-                    try:
-                        serve_one(connection, self.stub)
-                    except OSError:
-                        pass  # the client went away or sent nothing in time
-        finally:
-            self.listener.close()
+            outcome, line = log.append(body["seq"], body["hash"], body["anchored_at"])
+        except ValueError:
+            raise _invalid() from None
+        except OSError as exc:
+            log_event("anchor_write_failed", "error", exception=type(exc).__name__)
+            raise IfpError(503, "anchor_unavailable", WRITE_FAILED_MESSAGE) from None
+        if outcome == anchorlog.OUT_OF_ORDER:
+            raise IfpError(409, "anchor_out_of_order", OUT_OF_ORDER_MESSAGE)
+        if outcome == anchorlog.CONFLICT:
+            log_event("anchor_conflict", "error", seq=body["seq"])
+            raise IfpError(409, "anchor_conflict", CONFLICT_MESSAGE)
+        if outcome == anchorlog.APPENDED:
+            log_event("anchor_appended", seq=line.seq)
+        return JSONResponse(status_code=201 if outcome == anchorlog.APPENDED else 200, content={"ack": line.text()})
+
+    @app.get("/v1/anchors")
+    async def list_anchors(request: Request, caller: Caller = Depends(require_caller(CALLER))) -> dict:
+        params = request.query_params
+        if set(params.keys()) - {"from_seq", "limit"} or len(params.getlist("from_seq")) > 1 \
+                or len(params.getlist("limit")) > 1:
+            raise _invalid()
+        from_seq = _whole_number(params.get("from_seq"), 1, 1, anchorlog.MAX_SEQ)
+        limit = _whole_number(params.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT)
+        items, more = log.page(from_seq, limit)
+        return {"items": [line.as_item() for line in items], "next_cursor": None if more is None else str(more)}
+
+    lines, malformed, last_seq = log.summary()
+    log_event("anchor_file_read", lines=lines, malformed=malformed, last_seq=last_seq)
+    return app
 
 
-def main() -> int:
-    setup_logging()
-    settings = load_settings()
-    server = Server(settings)
-    signal.signal(signal.SIGTERM, server.stop)
-    signal.signal(signal.SIGINT, server.stop)
-    log_event("service.started", stub=True)
-    server.serve_forever()
-    log_event("service.stopped")
-    return 0
+def create() -> "object":
+    return build_app(load_settings())
+
+
+app = create()

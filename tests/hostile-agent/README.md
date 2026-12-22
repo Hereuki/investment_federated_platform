@@ -11,7 +11,7 @@ Part of profile `test` only. Source of these lines: `docs/contracts/topology.yam
 
 ## How it runs
 
-Listens on port 8000. Started with `uvicorn app.main:app`. Runs as user 10001 with a read-only root file system.
+Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
 
 Key files: the key of agent-client-m001 (own) and public. The stub does not read them yet.
 

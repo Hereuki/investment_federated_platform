@@ -32,7 +32,7 @@ Copied from `topology.yaml`.
 | Item | `portal-<cell>` | `portal-migrate-<cell>` (job) |
 |---|---|---|
 | Image | `ifp/portal` (`portal/api/Dockerfile`, `FROM ifp/python-base`) | the same image |
-| Command | none in `topology.yaml`: the image starts `python -m portal`, which reads `IFP_SERVICE`. `portal`: Uvicorn with `portal.asgi:application` on `0.0.0.0:8000` | `IFP_SERVICE=portal-migrate`: the Django migration (`migrate --noinput`), then exit 0 |
+| Command | none in `topology.yaml`: the image starts `python -m portal`, which reads `IFP_SERVICE`. `portal`: Uvicorn with `portal.asgi:application` on `0.0.0.0:8000`, started through `ifp_common.serve` (exit code 0 on SIGTERM) | `IFP_SERVICE=portal-migrate`: the Django migration (`migrate --noinput`), then exit 0 |
 | Networks | `<cell>-edge`, `<cell>-id-portal`, `<cell>-portal-db`, `<cell>-front` | `<cell>-portal-db` |
 | Keys | own: yes (`/run/ifp/keys/own`), public: **no** | none |
 | Waits for | `portal-db-<cell>` healthy, `portal-migrate-<cell>` completed, `keys-init-<cell>` completed | `portal-db-<cell>` healthy |

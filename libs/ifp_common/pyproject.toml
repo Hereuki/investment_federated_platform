@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ifp-common"
-version = "0.2.0"
+version = "0.2.1"
 description = "Shared helpers of the in-house services of the investment federated platform."
 requires-python = ">=3.13"
 # The exact versions are pinned in requirements.txt. The base image installs that file first

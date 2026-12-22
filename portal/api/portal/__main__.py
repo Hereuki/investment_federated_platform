@@ -21,19 +21,10 @@ DB_WAIT_SECONDS = 120
 
 
 def serve() -> None:
-    """Replace this process by Uvicorn. Wrong settings stop it when it loads the application."""
-    os.execvp(
-        "uvicorn",
-        [
-            "uvicorn",
-            "portal.asgi:application",
-            "--host", "0.0.0.0",
-            "--port", "8000",
-            "--no-access-log",
-            "--no-server-header",
-            "--lifespan", "off",
-        ],
-    )
+    """Serve the portal until SIGTERM, then exit code 0. Wrong settings stop it when it loads the application."""
+    from ifp_common.serve import serve as serve_application
+
+    serve_application("portal.asgi:application", lifespan="off")
 
 
 def migrate() -> int:
@@ -84,7 +75,7 @@ def main() -> int:
     service = os.environ.get("IFP_SERVICE", "").strip()
     if service == SERVE:
         serve()
-        return 1  # not reached: serve() replaces the process
+        return 0  # reached after a stop by other means than SIGTERM
     if service == MIGRATE:
         return migrate()
     log_event("settings_invalid", "error", missing=[] if service else ["IFP_SERVICE"], invalid=["IFP_SERVICE"] if service else [])

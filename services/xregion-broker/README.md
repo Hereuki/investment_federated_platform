@@ -11,7 +11,7 @@ Part of profile `xregion` only. Source of these lines: `docs/contracts/topology.
 
 ## How it runs
 
-Listens on port 8000. Started with `uvicorn app.main:app`. Runs as user 10001 with a read-only root file system.
+Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
 
 Key files: one pair per cell: /run/ifp/keys/eu/own, /run/ifp/keys/eu/public, /run/ifp/keys/us/own, /run/ifp/keys/us/public. The stub does not read them yet.
 

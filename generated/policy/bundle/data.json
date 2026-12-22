@@ -83,6 +83,7 @@
           "kind": "agent"
         },
         "operations": [
+          "factor_exposure_changes",
           "fund_holding_weight",
           "holding_totals",
           "portfolio_factor_exposures",

@@ -58,6 +58,13 @@ the ask service and the builder are stubs. The model servers themselves run.
 - **Logins.** From `deploy/keycloak/demo-users.yaml`. The image holds a copy. The Keycloak
   realm is made from the same file, so the printed logins are the logins that work. The
   password is always `demo-<user name>`.
+- **Labels of the working contexts.** From the policy's named wall scopes,
+  `policy/wall_scopes.yaml` (the image holds a copy at `/app/policy/wall_scopes.yaml`): the
+  labels the session service and the portal show. A working context of `demo-users.yaml` that
+  is not a wall scope of the policy stops the job. `docs/contracts/api/jobs.md` names the
+  rendered `generated/policy/data.json` as the source; the job reads that form as well, and
+  the image is switched to it (one `COPY` line and `SCOPES_FILE`) once the schema compiler
+  writes the real file.
 - **Views built.** From `/status/eu/first-builds.json` and `/status/us/first-builds.json`
   (`summary` and `builds`). `live` counts as live. Other builds are named:
   `(failed: ...)` and `(still building: ...)`. A missing or odd file gives `<CELL> unknown`.

@@ -1,0 +1,32 @@
+# Named wall scopes and the standing builds (docs/contracts/generated-layout.md, section 5).
+#
+# A wall scope is a set of walls: a row is visible in it only if every wall of the row is in
+# the set. "Public" means "behind no wall", not "published to the world". A working context,
+# as a person sees it, is one wall scope; its id is the context id.
+#
+# The id of a scope is <cell>-<slug>. <cell>-all is the all-walls scope of a cell: it is
+# written with "all_walls: true" and no list; the policy data lists every wall registered for
+# the cell in walls.yaml (that is what ifp_common.walls accepts). Only stewards ever get it.
+scopes:
+  - { id: eu-public, slug: public, cell: eu, region: EU, walls: [],         label: "Public (EU)" }
+  - { id: eu-m001,   slug: m001,   cell: eu, region: EU, walls: [M-EU-001], label: "Mandate M-EU-001 (EU)" }
+  - { id: eu-m002,   slug: m002,   cell: eu, region: EU, walls: [M-EU-002], label: "Mandate M-EU-002 (EU)" }
+  - { id: eu-rl01,   slug: rl01,   cell: eu, region: EU, walls: [RL-EU-01], label: "Restricted list RL-EU-01 (EU)" }
+  - { id: eu-all,    slug: all,    cell: eu, region: EU, all_walls: true,   label: "All walls (EU)" }
+  - { id: us-public, slug: public, cell: us, region: US, walls: [],         label: "Public (US)" }
+  - { id: us-m001,   slug: m001,   cell: us, region: US, walls: [M-US-001], label: "Mandate M-US-001 (US)" }
+  - { id: us-m002,   slug: m002,   cell: us, region: US, walls: [M-US-002], label: "Mandate M-US-002 (US)" }
+  - { id: us-rl01,   slug: rl01,   cell: us, region: US, walls: [RL-US-01], label: "Restricted list RL-US-01 (US)" }
+  - { id: us-all,    slug: all,    cell: us, region: US, all_walls: true,   label: "All walls (US)" }
+
+# Agent x scope slug, the same in every cell. A session for an agent is issued only for a
+# scope that has a standing build of that agent (api/opa-policy.md, 5.3, no_agent_for_scope).
+standing_builds:
+  - { agent: research, scope: public }
+  - { agent: research, scope: rl01 }
+  - { agent: risk,     scope: m001 }
+  - { agent: risk,     scope: m002 }
+  - { agent: client,   scope: m001 }
+  - { agent: client,   scope: m002 }
+  - { agent: trading,  scope: m001 }
+  - { agent: ops,      scope: public }

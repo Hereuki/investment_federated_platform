@@ -1,57 +1,70 @@
-# Test plan: ifp/opa
+# Test plan: ifp/opa and the policy bundle
 
-The tests are Rego tests in `tests/`. They run while the stage `test` is built, after
-`opa check --strict` has accepted the bundle:
+The cases are those of `docs/test-plans/policy-bundle.md` (POL-01 to POL-25) and of
+`docs/contracts/api/opa-policy.md`, section 13 (C13-1 to C13-16). Test names carry the id
+(`test_pol07_...`, `test_c13_4_...`); a test checks that every POL id has test code.
 
-```
-docker build -f deploy/images/opa/Dockerfile --target test .
-```
+Scope of branch 07: the EU cell. The rules and the data are the same for both cells; the
+tests use EU inputs. Cases that only the US cell has are listed at the end.
 
-## What it must do
+## Where the tests are
 
-| # | Case | Test |
+| Level | Where | How they run |
 |---|---|---|
-| 1 | The bundle passes `opa check --strict`. | build step |
-| 2 | A health probe is allowed. | `test_health_allowed` |
-| 3 | Asking for a decision with POST is allowed. | `test_ask_decision_post_allowed` |
-| 4 | Asking for a decision with GET is allowed. | `test_ask_decision_get_allowed` |
-| 5 | `ifp.session.allow` has the value `false`. It is not undefined. | `test_session_allow_is_false_not_undefined` |
-| 6 | `ifp.model.routes` is an empty list: no model route is permitted. | `test_model_permits_no_route` |
-| 7 | The data root `data.ifp` exists. | `test_policy_data_root_exists` |
+| L1 Rego | `policy/rego/<name>_test.rego`, fixtures `policy/tests/fixtures/<kind>.json` (as `data.fixtures.<kind>`) | stage `opa-test`: `opa check --strict`, `opa test` in the OPA image |
+| L1 Python | `policy/tests/test_*.py` | stage `test`: pytest, with OPA's binary |
+| L2 | `deploy/images/opa/tests/l2/` | `sh deploy/images/opa/tests/l2/l2.sh [preview\|runtime]` |
+| L3, L4 | `deploy/images/opa/tests/stack/` | against a running stack; not run in branch 07 |
 
-## What it must refuse
+`docker build -f deploy/images/opa/Dockerfile --target test .` runs both L1 parts.
 
-| # | Case | Test |
-|---|---|---|
-| 10 | A session without input. | `test_session_denied_without_input` |
-| 11 | A session with a full, plausible input. | `test_session_denied_with_input` |
-| 12 | A query. | `test_query_denied` |
-| 13 | A build. | `test_build_denied` |
-| 14 | Writing data (PUT). | `test_write_data_refused` |
-| 15 | Changing data (PATCH). | `test_patch_data_refused` |
-| 16 | Deleting data. | `test_delete_data_refused` |
-| 17 | Writing a policy. | `test_write_policy_refused` |
-| 18 | Deleting a policy. | `test_delete_policy_refused` |
-| 19 | Reading the policy sources. | `test_read_policy_sources_refused` |
-| 20 | Reading the whole data document. | `test_read_whole_data_refused` |
-| 21 | Reading `data.system`. | `test_read_system_data_refused` |
-| 22 | A free query (`/v1/query`). | `test_ad_hoc_query_refused` |
-| 23 | POST to the health path. | `test_health_post_refused` |
-| 24 | A request without method and path. | `test_empty_input_refused` |
+## Cases
 
-## Checked by hand (a running container)
+| Id | Level | Test | State |
+|---|---|---|---|
+| POL-01 | L1 | stage `opa-test`; `test_rules.py`: `test_pol01_*` (strict check, all pass, coverage per file printed and at least 95 %, a failing test fails the run) | passes |
+| POL-02 | L1 | `session_test.rego`: `test_pol02_*` (empty, none, unknown top or nested field, missing purpose, wrong type, unknown kind); the same for query and build | passes |
+| POL-03 | L1 | `test_pol03_risk_analyst_risk_agent_eu_allowed` | passes |
+| POL-04 | L1 | `test_pol04_risk_analyst_trading_agent_denied` | passes |
+| POL-05 | L1 | `test_pol05_purpose_not_in_list_denied` | passes |
+| POL-06 | L1 | `test_pol06_claims_m001_scope_m001_within` | passes |
+| POL-07 | L1 | `test_pol07_*` (a scope of two walls, a restricted-list scope) | passes |
+| POL-08 | L1 | `test_pol08_*` (EU claims, request in the US cell; cell and region disagree) | passes |
+| POL-09 | L1 | `test_pol09_*` (no approval, no basis, expired, valid) | passes |
+| POL-10 | L1 | `test_pol10_walled_eu_any_stamp_local_only` | passes |
+| POL-11 | L1 | `test_pol11_*` | passes |
+| POL-12 | L1 | `test_pol12_*` | passes |
+| POL-13 | L1 | `test_pol13_*` (the shared rule with the allowance on: synthetic, stamp missing, not synthetic) | passes |
+| POL-14 | L1 | `test_pol14_*` (`chosen` null, `refusal` = `no_model_permitted`) | passes |
+| POL-15 | L1 | `test_pol15_*` (another contract's template; `latest_value` with a fixed time pair) | passes |
+| POL-16 | L1 | `test_pol16_*` (system: walled scope refused, public allowed) | passes |
+| POL-17 | L1 | `test_pol17_*` (unknown scope, scope of another region, cell and region disagree) | passes |
+| POL-18 | L1 | `test_property.py`: every subset of the six walls against every scope, and 3000 random claims (seed `POL18_SEED`), against a set inclusion written in the test; the `wall_not_entitled` code agrees too | passes |
+| POL-19 | L2 | `l2.sh` + `l2_checks.py`: eight writes refused with 401, decisions unchanged afterwards; unit level in `system_authz_test.rego` | passes (preview and runtime) |
+| POL-20 | L2 | `l2.sh`: healthy by the baked-in probe; probe exits 0 with the server up and 1 with nothing listening; `/health` and `/health?bundles` 200 | passes |
+| POL-21 | L2 | `l2.sh`: read-only root, image user 1000:1000, every process uid 1000 | passes |
+| POL-22 | L1 | `test_fingerprint.py`: same files same revision; any changed bundle file, rule source, data source or contract changes it; a YAML comment or a test file does not | passes |
+| POL-23 | L3 | `stack/pol23.sh` (stops `opa-eu`, asks the slice question, expects 503 `policy_unavailable`) | expected to fail until 21 `feat/agents-ask-service` (needs the slice-question harness `SLICE_ASK`) |
+| POL-24 | L4 | `stack/compose.yaml`: from `agent-risk-m001-eu`, `agent-research-public-eu` and `portal-eu`, `opa-eu` is not reachable | not run here: needs the running stack; owned by branch 35's barrier suite |
+| POL-25 | L1 | `test_consistency.py`: walls of the policy data = realm groups = demo-users.yaml; roles and regions likewise | passes; the comparison with `generated/policy/data.json` is expected to fail until 08 |
 
-Run with `docker run -d --read-only --cap-drop ALL --network <a closed test network> ifp/opa`
-and ask from a second container on that network.
+Contract section 13: C13-1 to C13-12 and C13-11a, C13-11b are Rego tests (`test_c13_*`);
+C13-13 and C13-14 are in `l2_checks.py`; C13-15 is `test_c13_15_manifest_roots_and_revision`
+for the rendered bundle and `test_todo_generated_policy_is_the_rendered_policy` for
+`generated/policy/` (expected to fail until 08; the `release.json` part is branch 08's);
+C13-16 belongs to each calling service's own tests.
 
-| # | Case |
+## The to-do of CHANGES-AFTER-REVIEW 4.5 for branch 07
+
+| To-do | Test |
 |---|---|
-| 30 | `POST /v1/data/ifp/session/allow` gives `{"result": false}`. |
-| 31 | `POST /v1/data/ifp/model/routes` gives `{"result": []}`. |
-| 32 | `PUT /v1/data/x`, `PUT /v1/policies/x`, `GET /v1/policies`, `DELETE /v1/data/ifp` give 401. |
-| 33 | The health command of the contract exits 0 with the server up AND with nothing listening (a defect, see `README.md`). The replacement exits 0 and 1. |
+| the real `generated/policy/data.json` | `test_todo_generated_policy_is_the_rendered_policy`: expected to fail until 08 (branch 08 owns `generated/`) |
+| its wall scopes, role agents and standing builds equal `demo-users.yaml` | `test_todo_wall_scopes_equal_demo_users`, `test_todo_role_agents_equal_demo_users`, `test_todo_standing_builds_equal_demo_users` (on the rendered data) |
+| `welcome` reads the policy data | `services/welcome/tests` |
 
-## Not tested
+## Not tested here (US cell only)
 
-- Real policy rules: there are none in the skeleton.
+- The US cell's own inputs: US users, US mandates and restricted lists, `us-all` steward
+  sessions, the US cell's `cell_synthetic_demo = true` setting of the gateway. The rules are
+  the same; POL-13 tests the shared rule with the allowance on.
 - Decision time under load*.

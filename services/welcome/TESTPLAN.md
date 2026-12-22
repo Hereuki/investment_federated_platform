@@ -37,6 +37,10 @@ test name in plain words.
 | 27 | A broken users file is refused. |
 | 28 | Wrong settings stop the job and never print a value. |
 | 29 | The job needs no key and reads none. |
+| 33 | The labels of the working contexts come from the policy wall scopes. |
+| 34 | Every working context of the users file is a wall scope of the policy. |
+| 35 | A missing or broken wall scopes file is refused. |
+| 36 | The rendered policy data gives the same labels. |
 
 ## Checked in the running platform
 

@@ -1,0 +1,37 @@
+# POL-24 (L4): from an agent container and from the portal, the policy engine has no route
+# (design 5.4). NOT part of the platform. It runs against a running platform (project "ifp"),
+# with the probe image of tests/skeleton, and changes nothing in it:
+#
+#   docker compose -p ifp-t07-pol24 -f deploy/images/opa/tests/stack/compose.yaml up --build
+#   docker compose -p ifp-t07-pol24 -f deploy/images/opa/tests/stack/compose.yaml down
+#
+# Each container shares the network view of one platform container (network_mode
+# "container:...") and exits 0 when every "deny" holds. Not run in branch 07 (it needs the
+# whole running stack); the barrier suite of branch 35 owns the "L4 ... no route" cases.
+# EU cell only.
+
+x-check: &check
+  image: ifp/skeleton-checks
+  build:
+    context: ../../../../../tests/skeleton
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  restart: "no"
+
+services:
+  pol24-from-agent-risk-m001-eu:
+    <<: *check
+    network_mode: "container:ifp-agent-risk-m001-eu-1"
+    command: [deny=opa-eu:8181, deny=opa-us:8181]
+
+  pol24-from-agent-research-public-eu:
+    <<: *check
+    network_mode: "container:ifp-agent-research-public-eu-1"
+    command: [deny=opa-eu:8181]
+
+  pol24-from-portal-eu:
+    <<: *check
+    network_mode: "container:ifp-portal-eu-1"
+    command: [deny=opa-eu:8181, deny=opa-us:8181]

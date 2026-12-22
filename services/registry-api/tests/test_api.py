@@ -803,6 +803,7 @@ def _manifest(**changes) -> dict:
         "kind": "standing",
         "time_pair": {"mode": "latest", "as_of": "2026-12-21", "known_at": "2026-12-21T08:40:11Z"},
         "data_cutoff": "2026-12-21T08:40:11Z", "sources_left_out": [], "synthetic": True, "resident": True,
+        "row_counts": {"n_holding": 80, "e_holds_instrument": 80, "chunk": 212},
         "items_outside_view": 117, "publish_tests": {"mode": "full", "passed": 14, "failed": 0},
         "built_at": "2026-12-21T08:40:58Z",
     }
@@ -860,6 +861,23 @@ def test_a_build_that_did_not_reach_its_tests_is_not_switched(call, parts, rows,
     response = _publish(call, _manifest())
     assert (response.status_code, error_code(response)) == (409, "build_state_conflict")
     assert made["switch"].calls == [] and parts[1].events == []
+
+
+def test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named(call, parts, rows, at_0841):
+    """REG-07, the row cap: caps.build_row_cap of the policy data (50000). The builder decides
+    it first; the registry refuses to make a build live whose manifest counts more."""
+    _, audit, database, _ = parts
+    assert parts[0].policy.build_row_cap == 50000
+    testing = build_row(status="testing", manifest_sha256=None, published_at=None, live_at=None)
+    made = rows(lock_build_for_publish=testing, switch=(build_row(), None))
+    above = _publish(call, _manifest(row_counts={"n_holding": 30000, "e_holds_instrument": 20000, "chunk": 1}))
+    assert (above.status_code, error_code(above)) == (422, "row_cap_exceeded")
+    assert "caps.build_row_cap" in above.json()["error"]["message"]
+    assert made["switch"].calls == [] and audit.events == []
+    assert database.transactions == [{"read_only": False, "outcome": "rolled_back"}]
+    at_the_cap = _publish(call, _manifest(row_counts={"n_holding": 30000, "e_holds_instrument": 20000}))
+    assert at_the_cap.status_code == 200, at_the_cap.text
+    assert len(made["switch"].calls) == 1 and len(audit.of_type("build.switched")) == 1
 
 
 def _audited_changes(keys):

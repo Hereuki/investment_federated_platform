@@ -4,7 +4,8 @@ File: /app/generated/policy/data.json, key "ifp" (generated-layout.md, 7.8):
   wall_scopes, walls   the registered wall scopes (read with ifp_common.walls)
   contracts            which projections exist
   caps                 requested_build_ttl_hours (default 24),
-                       requested_builds_per_person_per_day (default 3), slots_per_cell
+                       requested_builds_per_person_per_day (default 3), slots_per_cell,
+                       build_row_cap (default 50000)
 
 The file is read once, at start. A file that is missing or wrong stops the start with a
 message that names it. A file that registers nothing (the placeholder of the skeleton) is
@@ -20,6 +21,7 @@ from ifp_common.walls import DEFAULT_POLICY_DATA, WallScope, WallScopes
 
 DEFAULT_TTL_HOURS = 24
 DEFAULT_REQUESTED_PER_PERSON_PER_DAY = 3
+DEFAULT_BUILD_ROW_CAP = 50000  # the platform cap on the rows of one build (data-model.md, 3.3)
 
 
 class PolicyDataProblem(Exception):
@@ -36,6 +38,7 @@ class Policy:
     requested_build_ttl_hours: int
     requested_builds_per_person_per_day: int
     slots_per_cell: int | None  # None: the file does not say
+    build_row_cap: int = DEFAULT_BUILD_ROW_CAP
 
     def scope(self, scope_id: object) -> WallScope | None:
         """The registered wall scope of THIS cell with this id; None for an unknown id and
@@ -98,6 +101,7 @@ def from_document(document: object, cell: str, path: str = DEFAULT_POLICY_DATA) 
             caps, "requested_builds_per_person_per_day", DEFAULT_REQUESTED_PER_PERSON_PER_DAY, path
         ),
         slots_per_cell=_cap(caps, "slots_per_cell", None, path),
+        build_row_cap=_cap(caps, "build_row_cap", DEFAULT_BUILD_ROW_CAP, path),
     )
 
 

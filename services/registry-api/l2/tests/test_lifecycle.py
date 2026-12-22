@@ -276,10 +276,37 @@ def test_reg_07_contract_07a_the_fourth_requested_build_of_one_person_in_a_day_i
     assert reg.audit_events("build.requested") == []  # a person's request is audited by query-api
 
 
+def test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named():
+    """REG-07, second half: the row cap (caps.build_row_cap of the policy data, 50000 rows over
+    the n_, e_, d_, reach_, chunk and tick_slice tables). The builder with the policy engine
+    decides it first; the registry is the last check: a build whose manifest counts more rows
+    than the cap is not made live. Refused with the cap named; nothing changed."""
+    old = reg.make_live("risk", "eu-m001")["build"]["build_id"]
+    testing = reg.to_testing("risk", "eu-m001", reason="age")
+    before, events = reg.dump(), reg.audit_events()
+    for row_counts in ({"n_holding": 20000, "e_holds_instrument": 20000, "chunk": 10001},
+                       {"n_holding": 9_000_000, "e_holds_instrument": 100_000},
+                       {"tick_slice": 50001}, {"d_similar_issuer": 25000, "reach_ownership": 25001}):
+        refused = reg.publish(testing["build_id"], reg.manifest_of(testing, row_counts=row_counts))
+        assert (refused.status_code, reg.code(refused)) == (422, "row_cap_exceeded"), row_counts
+        assert "caps.build_row_cap" in refused.json()["error"]["message"]
+    not_counted = reg.publish(testing["build_id"], reg.manifest_of(testing, row_counts="372"))
+    assert (not_counted.status_code, reg.code(not_counted)) == (422, "validation_failed")
+    assert reg.dump() == before and reg.audit_events() == events
+    assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == old
+    # exactly at the cap the build goes live; tables outside the cap are not counted
+    at_the_cap = reg.manifest_of(testing, row_counts={"n_holding": 20000, "e_holds_instrument": 20000,
+                                                      "chunk": 10000, "score": 70000, "source_stamp": 9})
+    published = reg.publish(testing["build_id"], at_the_cap)
+    assert published.status_code == 200, published.text
+    assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == testing["build_id"]
+
+
 def test_reg_07_a_refused_request_records_the_code_of_the_cap():
-    """REG-07, second half. Whether a build may be made is decided by the builder with the
-    policy engine (section "Choices made here" of the contract); the registry records the
-    refusal with its code. A build above the row cap fails with failure_code row_cap_exceeded."""
+    """REG-07, what the builder reports. Whether a build may be made is decided by the builder
+    with the policy engine (section "Choices made here" of the contract); the registry records
+    the refusal with its code. A build the builder stops at the row cap fails with
+    failure_code row_cap_exceeded."""
     queued = reg.queue_requested("risk", "eu-m001").json()
     claimed = reg.claim().json()
     assert claimed["state"]["requested_today"] == 0

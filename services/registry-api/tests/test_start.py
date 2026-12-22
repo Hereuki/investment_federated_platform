@@ -100,6 +100,7 @@ def test_the_policy_data_gives_the_scopes_of_this_cell_the_projections_and_the_c
     assert policy.requested_build_ttl_hours == 24
     assert policy.requested_builds_per_person_per_day == 3
     assert policy.slots_per_cell == 10
+    assert policy.build_row_cap == 50000
     assert policy.scope("eu-m001").walls == {"M-EU-001"}
     assert policy.scope("eu-all").all_walls is True
 
@@ -125,6 +126,7 @@ def test_the_placeholder_policy_data_of_the_skeleton_is_accepted_and_registers_n
     assert policy.is_empty() and policy.scope_ids() == [] and policy.projections == frozenset()
     assert policy.requested_build_ttl_hours == 24 and policy.requested_builds_per_person_per_day == 3
     assert policy.slots_per_cell is None
+    assert policy.build_row_cap == 50000  # the platform cap of data-model.md, 3.3, when the file names none
     assert policy.scope("eu-m001") is None
 
 
@@ -144,6 +146,8 @@ def test_missing_policy_data_is_a_plain_sentence_with_the_file_name(tmp_path):
     json.dumps({"ifp": {"contracts": {"risk": {}}}}),
     json.dumps({"ifp": {"caps": {"requested_build_ttl_hours": 0}}}),
     json.dumps({"ifp": {"caps": {"requested_builds_per_person_per_day": "3"}}}),
+    json.dumps({"ifp": {"caps": {"build_row_cap": 0}}}),
+    json.dumps({"ifp": {"caps": {"build_row_cap": 50000.5}}}),
     json.dumps({"ifp": {"wall_scopes": {"eu-m001": {"cell": "us", "region": "US", "slug": "m001", "walls": []}}}}),
     json.dumps({"ifp": {"wall_scopes": {"eu-m001": {"cell": "eu", "region": "EU", "slug": "m001",
                                                      "walls": ["M-US-001"]}},

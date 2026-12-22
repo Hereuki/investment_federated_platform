@@ -51,9 +51,9 @@ def manifest(**changes) -> dict:
     return document
 
 
-def check(document, row=None, sha=None, now=NOW, rollback=False):
+def check(document, row=None, sha=None, now=NOW, rollback=False, row_cap=50000):
     return check_manifest(document, sha if sha is not None else manifest_sha256(document), row or build_row(), now,
-                          rollback=rollback)
+                          rollback=rollback, row_cap=row_cap)
 
 
 def code_of(document, **kw) -> str:
@@ -198,3 +198,50 @@ def test_the_hash_is_over_the_canonical_form_so_key_order_does_not_matter():
     shuffled = dict(reversed(list(copy.deepcopy(document).items())))
     assert manifest_sha256(shuffled) == manifest_sha256(document)
     check(shuffled, sha=manifest_sha256(document))
+
+
+# ------------------------------------------------------------------ REG-07: the row cap
+
+
+def test_reg_07_a_manifest_at_the_row_cap_is_accepted_and_one_row_more_is_refused_with_the_cap_named():
+    at_the_cap = manifest(row_counts={"n_holding": 20000, "e_holds_instrument": 20000, "chunk": 10000})
+    assert check(at_the_cap).items_outside_view == 117
+    above = manifest(row_counts={"n_holding": 20000, "e_holds_instrument": 20000, "chunk": 10001})
+    with pytest.raises(IfpError) as refused:
+        check(above)
+    assert (refused.value.status, refused.value.code) == (422, "row_cap_exceeded")
+    assert "caps.build_row_cap" in refused.value.message
+    # the cap is the one given (the policy data), not a number of this module
+    assert check(above, row_cap=50001).items_outside_view == 117
+    assert code_of(manifest(), row_cap=371) == "row_cap_exceeded"   # 80 + 80 + 212 rows
+    assert check(manifest(), row_cap=372).items_outside_view == 117
+
+
+def test_reg_07_the_rows_that_count_are_those_of_the_capped_tables():
+    """data-model.md, 3.3: all n_, e_, d_, reach_, chunk and tick_slice tables."""
+    counted = manifest(row_counts={"n_a": 10000, "e_b": 10000, "d_c": 10000, "reach_d": 10000, "chunk": 5000,
+                                   "tick_slice": 5001})
+    assert code_of(counted) == "row_cap_exceeded"
+    not_counted = manifest(row_counts={"n_a": 50000, "score": 90000, "source_stamp": 12, "build_identity": 1})
+    assert check(not_counted).items_outside_view == 117
+
+
+@pytest.mark.parametrize("row_counts", [..., None, [], "372", {"n_holding": "80"}, {"n_holding": -1},
+                                        {"n_holding": True}, {"score": "many"}, {"": 1}])
+def test_reg_07_a_manifest_that_does_not_count_its_rows_is_validation_failed(row_counts):
+    document = manifest()
+    if row_counts is ...:
+        del document["row_counts"]
+    else:
+        document["row_counts"] = row_counts
+    assert code_of(document) == "validation_failed"
+
+
+def test_reg_07_only_the_manifest_of_this_build_with_passed_tests_is_measured():
+    """A manifest above the cap that is also not this build's report is a mismatch: the row
+    cap is named only for a build that would otherwise go live."""
+    huge = {"n_holding": 9_100_000}
+    assert code_of(manifest(row_counts=huge, wall_scope="eu-m002")) == "manifest_mismatch"
+    assert code_of(manifest(row_counts=huge, publish_tests={"mode": "full", "passed": 13, "failed": 1})) == \
+        "manifest_mismatch"
+    assert code_of(manifest(row_counts=huge)) == "row_cap_exceeded"

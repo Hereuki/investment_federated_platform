@@ -552,7 +552,8 @@ async def publish(build_id: str, body: PublishBody, request: Request,
     now = clock.now()
     async with rt.db.transaction() as conn:
         build = await repo.lock_build_for_publish(conn, _build_id(build_id), rollback=body.rollback)
-        facts = check_manifest(body.manifest, body.manifest_sha256, build, now, rollback=body.rollback)
+        facts = check_manifest(body.manifest, body.manifest_sha256, build, now, rollback=body.rollback,
+                               row_cap=rt.policy.build_row_cap)
         live, replaced = await repo.switch(conn, build, body.manifest, body.manifest_sha256, facts,
                                            ttl_hours=rt.policy.requested_build_ttl_hours, now=now)
         audit_ref = await rt.audit.event(

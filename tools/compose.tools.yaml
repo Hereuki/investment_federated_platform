@@ -1,0 +1,24 @@
+# Developer tools. Not part of the start: "docker compose up" in the repository root never
+# reads this file. Each tool is run on purpose, by a person, with "run --rm".
+#
+#   Write the model pins again (docs/contracts/api/jobs.md, section 4). The new file is
+#   printed, so no folder of the repository is mounted. Build first, so that the build text
+#   does not end up in the file:
+#     docker compose -f tools/compose.tools.yaml build pin-models
+#     docker compose -f tools/compose.tools.yaml run --rm -T pin-models > pins.new.json
+#   Review pins.new.json, then move it over services/model-fetch/pins.json.
+#   Add "--keep-revisions" after "pin-models" to keep the pinned commits and only read the
+#   sizes and checksums again.
+
+name: ifp-tools
+
+services:
+  pin-models:
+    build:
+      context: ..
+      dockerfile: tools/pin_models.Dockerfile
+    image: ifp/pin-models
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m

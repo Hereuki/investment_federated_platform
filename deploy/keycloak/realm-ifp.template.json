@@ -1,0 +1,560 @@
+{
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanLogin": 1800,
+  "accessCodeLifespanUserAction": 300,
+  "accessTokenLifespan": 300,
+  "adminEventsEnabled": true,
+  "bruteForceProtected": false,
+  "clientScopes": [
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "false"
+      },
+      "description": "The claims every token carries: sub and auth_time.",
+      "name": "basic",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "auth_time",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "jsonType.label": "long",
+            "user.session.note": "AUTH_TIME"
+          },
+          "consentRequired": false,
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Display only: preferred_username and name.",
+      "name": "profile",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "preferred_username",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "jsonType.label": "String",
+            "user.attribute": "username",
+            "userinfo.token.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "userinfo.token.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "The person's group paths in one claim, ifp_groups: job role, regions, walls.",
+      "name": "ifp-entitlements",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "ifp_groups",
+            "full.path": "true",
+            "id.token.claim": "false",
+            "introspection.claim": "true",
+            "userinfo.token.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "ifp-groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Adds the audience ifp-platform-eu. Asked for only in the token exchange.",
+      "name": "ifp-aud-platform-eu",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-eu",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Adds the audience ifp-platform-us. Asked for only in the token exchange.",
+      "name": "ifp-aud-platform-us",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-us",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/",
+        "standard.token.exchange.enabled": "true"
+      },
+      "baseUrl": "http://localhost:8080/",
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "ifp-portal-eu",
+      "consentRequired": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "ifp-entitlements"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Portal (EU cell)",
+      "optionalClientScopes": [
+        "ifp-aud-platform-eu",
+        "ifp-aud-platform-us"
+      ],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-portal-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-self",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [
+        "http://localhost:8080/api/v1/auth/callback"
+      ],
+      "rootUrl": "http://localhost:8080/",
+      "secret": "${IFP_KC_SECRET_PORTAL_EU}",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "webOrigins": []
+    },
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8081/",
+        "standard.token.exchange.enabled": "true"
+      },
+      "baseUrl": "http://localhost:8081/",
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "ifp-portal-us",
+      "consentRequired": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "ifp-entitlements"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Portal (US cell)",
+      "optionalClientScopes": [
+        "ifp-aud-platform-us",
+        "ifp-aud-platform-eu"
+      ],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-portal-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-self",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [
+        "http://localhost:8081/api/v1/auth/callback"
+      ],
+      "rootUrl": "http://localhost:8081/",
+      "secret": "${IFP_KC_SECRET_PORTAL_US}",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": true,
+      "clientId": "ifp-platform-eu",
+      "defaultClientScopes": [],
+      "description": "No sign-in flow. Exists only as the audience of tokens meant for this cell's platform.",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Platform audience (EU cell)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": true,
+      "clientId": "ifp-platform-us",
+      "defaultClientScopes": [],
+      "description": "No sign-in flow. Exists only as the audience of tokens meant for this cell's platform.",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Platform audience (US cell)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "sys-sample-dashboard",
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Registered system: sample dashboard",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-eu",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-us",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "ifp_system",
+            "claim.value": "sample-dashboard",
+            "id.token.claim": "false",
+            "introspection.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "ifp-system",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [],
+      "secret": "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "account",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Account (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "account-console",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Account console (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "admin-cli",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Administration command line (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "security-admin-console",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Administration console (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"displayName\":\"User name\",\"name\":\"username\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]},\"validations\":{\"length\":{\"max\":255,\"min\":3}}},{\"displayName\":\"First name\",\"name\":\"firstName\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]}},{\"displayName\":\"Last name\",\"name\":\"lastName\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]}},{\"displayName\":\"E-mail\",\"name\":\"email\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]},\"validations\":{\"email\":{}}}]}"
+          ]
+        },
+        "providerId": "declarative-user-profile",
+        "subComponents": {}
+      }
+    ]
+  },
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "defaultSignatureAlgorithm": "RS256",
+  "displayName": "Investment federated platform (DEMO)",
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "enabled": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "groups": [
+    {
+      "name": "roles",
+      "path": "/roles",
+      "subGroups": [
+        {
+          "name": "research-analyst",
+          "path": "/roles/research-analyst"
+        },
+        {
+          "name": "risk-analyst",
+          "path": "/roles/risk-analyst"
+        },
+        {
+          "name": "client-manager",
+          "path": "/roles/client-manager"
+        },
+        {
+          "name": "trader",
+          "path": "/roles/trader"
+        },
+        {
+          "name": "ops-analyst",
+          "path": "/roles/ops-analyst"
+        },
+        {
+          "name": "data-steward",
+          "path": "/roles/data-steward"
+        },
+        {
+          "name": "compliance-officer",
+          "path": "/roles/compliance-officer"
+        }
+      ]
+    },
+    {
+      "name": "regions",
+      "path": "/regions",
+      "subGroups": [
+        {
+          "name": "EU",
+          "path": "/regions/EU"
+        },
+        {
+          "name": "US",
+          "path": "/regions/US"
+        }
+      ]
+    },
+    {
+      "name": "mandates",
+      "path": "/mandates",
+      "subGroups": [
+        {
+          "name": "M-EU-001",
+          "path": "/mandates/M-EU-001"
+        },
+        {
+          "name": "M-EU-002",
+          "path": "/mandates/M-EU-002"
+        },
+        {
+          "name": "M-US-001",
+          "path": "/mandates/M-US-001"
+        },
+        {
+          "name": "M-US-002",
+          "path": "/mandates/M-US-002"
+        }
+      ]
+    },
+    {
+      "name": "restricted-lists",
+      "path": "/restricted-lists",
+      "subGroups": [
+        {
+          "name": "RL-EU-01",
+          "path": "/restricted-lists/RL-EU-01"
+        },
+        {
+          "name": "RL-US-01",
+          "path": "/restricted-lists/RL-US-01"
+        }
+      ]
+    }
+  ],
+  "loginWithEmailAllowed": false,
+  "realm": "ifp",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "rememberMe": false,
+  "requiredActions": [
+    {
+      "alias": "VERIFY_PROFILE",
+      "config": {},
+      "defaultAction": false,
+      "enabled": false,
+      "name": "Verify Profile",
+      "priority": 90,
+      "providerId": "VERIFY_PROFILE"
+    }
+  ],
+  "resetPasswordAllowed": false,
+  "revokeRefreshToken": false,
+  "sslRequired": "none",
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "verifyEmail": false
+}

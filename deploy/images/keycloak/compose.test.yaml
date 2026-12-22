@@ -1,0 +1,106 @@
+# Sign-in test of ifp/keycloak: a throw-away PostgreSQL, Keycloak, the front door
+# and one test container. Not part of the platform's Compose project.
+#
+# From the repository root (use any free project name):
+#
+#   docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test run --build --rm test
+#   docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi local
+#
+# The test container shares the network of the front door, so it reaches Keycloak
+# the way a browser does: http://localhost:8082. No host port is published.
+# All values below are TEST values.
+
+services:
+  identity-db:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    environment:
+      IFP_DB_ROLE: identity
+      POSTGRES_PASSWORD: test-pg-identity
+      IFP_PW_KEYCLOAK: test-keycloak
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    mem_limit: 256m
+    networks: [id-db]
+
+  keycloak:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/keycloak/Dockerfile
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: test-keycloak
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # No KC_BOOTSTRAP_ADMIN_*: there is no administrator, as in the platform.
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q 'HTTP/1.1 200' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    mem_limit: 1024m
+    networks: [id-db, id-front]
+
+  edge:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/edge/Dockerfile
+    environment:
+      EDGE_PORTAL_EU: "portal-eu:8000"
+      EDGE_PORTAL_US: "portal-us:8000"
+      EDGE_KEYCLOAK: "keycloak:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    networks: [id-front]
+
+  test:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/keycloak/Dockerfile
+      target: signin-test
+    network_mode: "service:edge"
+    environment:
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      edge:
+        condition: service_healthy
+
+networks:
+  id-db:
+    internal: true
+  id-front:
+    internal: true

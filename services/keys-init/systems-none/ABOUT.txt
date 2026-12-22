@@ -1,0 +1,3 @@
+This folder is copied into the image at /app/systems, together with the repository folder
+systems/ when that folder exists. It keeps the image build working while systems/ does not
+exist yet. keys-init looks only at sub-folders, so this file is ignored.

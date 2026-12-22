@@ -1,0 +1,38 @@
+# Stand-ins for the services behind the systems door, used by the tests only.
+# Each answers with its own name and with what it received: method, path and the headers
+# the door must pass on or remove.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy-stubs
+}
+
+(echo) {
+	respond "stub={args[0]} method={method} uri={uri} authorization=[{header.Authorization}] assertion=[{header.X-IFP-Assertion}] request-id=[{header.X-IFP-Request-Id}] content-type=[{header.Content-Type}] accept=[{header.Accept}] mcp-session=[{header.Mcp-Session-Id}] mcp-version=[{header.MCP-Protocol-Version}] last-event=[{header.Last-Event-ID}] approval=[{header.X-IFP-Approval}] remote=[{header.X-IFP-Remote-Authorization}] cookie=[{header.Cookie}] forwarded=[{header.Forwarded}] xff=[{header.X-Forwarded-For}] xfproto=[{header.X-Forwarded-Proto}] xfport=[{header.X-Forwarded-Port}] length=[{header.Content-Length}]" 200
+}
+
+:18003 {
+	import echo keycloak
+}
+
+:18004 {
+	import echo session-service
+}
+
+:18005 {
+	# One path answers in the platform's error shape, to show that it goes back unchanged.
+	handle /v1/refused {
+		header Content-Type application/json
+		respond `{"error":{"code":"forbidden","message":"Not allowed.","audit_ref":"aud_1"}}` 403
+	}
+	# One path is an event stream made by tests/run-tests.sh on port 18006.
+	handle /mcp/stream {
+		reverse_proxy 127.0.0.1:18006 {
+			flush_interval -1
+		}
+	}
+	handle {
+		import echo systems-query
+	}
+}

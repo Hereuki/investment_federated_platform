@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     agent_url_template: str
     # XREGION_URL: Address of the cross-region broker.
     xregion_url: str
+    # Optional settings of api/ask-service.md, section 3 (not set by the topology).
+    keycloak_jwks_cache_seconds: int = 600
+    question_max_chars: int = 2000
+    turn_timeout_seconds: int = 540
+    event_buffer_seconds: int = 600
+    max_running_turns_per_person: int = 2
 
     @field_validator("ifp_service")
     @classmethod

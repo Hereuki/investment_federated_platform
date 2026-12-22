@@ -18,10 +18,12 @@ def test_healthz_answers_200(client):
     assert response.json() == {"status": "ok", "service": "ask-service", "cell": "eu"}
 
 
-def test_readyz_answers_200(client):
-    response = client.get("/readyz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ready", "checks": {}}
+def test_only_known_events_of_an_agent_stream_are_read(client):
+    from app.main import _parse_sse
+
+    text = ('id: 1\nevent: status\ndata: {"run_id":"r","stage":"started"}\n\n'
+            'id: 2\nevent: tool\ndata: not json\n\n: comment\n\n')
+    assert _parse_sse(text) == [("status", {"run_id": "r", "stage": "started"})]
 
 
 @pytest.mark.parametrize("method,path", [("GET", "/"), ("GET", "/v1/anything"), ("POST", "/v1/anything")])

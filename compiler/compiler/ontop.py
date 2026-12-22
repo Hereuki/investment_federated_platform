@@ -93,11 +93,14 @@ def steward_mapping(onto) -> str:
 
 
 def steward_lenses(onto) -> dict:
+    """One Ontop 5.5.0 BasicLens per stw view: `baseRelation` and `columns` are required by Ontop
+    (it stops with a NullPointerException in JsonBasicLens without them); no column is added or hidden."""
     relations = []
     for table in record_tables(onto):
         not_null = list(table.keys) + [c for c, _, required in table.columns if required] + PROV_COLUMNS
         relations.append({
-            "base": ['"stw"', f'"{table.short}"'],
+            "baseRelation": ['"stw"', f'"{table.short}"'],
+            "columns": {"added": [], "hidden": []},
             "name": ['"stwl"', f'"{table.short}"'],
             "nonNullConstraints": {"added": [f'"{c}"' for c in not_null]},
             "type": "BasicLens",

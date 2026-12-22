@@ -129,6 +129,15 @@ one database; then it restarts one, stops opa, stops the database; and removes e
 Step 6 of the Keycloak image's L2 asks a session service with real sign-ins (the slice check
 and KCK-10). The cases: `TESTPLAN.md`.
 
+## Measured
+
+- L1: 133 tests pass, 11 are expected to fail (branches 31 and 33), about 26 seconds.
+- L2 (`checks/l2.sh`, three runs on one machine): every step ok; the main suite about 52
+  seconds (the expiry case waits for the minute sweep). After the whole suite each instance
+  used about 52 MiB of its 160 MiB limit (`docker stats`).
+- A real 202-group token (KCK-10): an `Authorization` header of 6,941 bytes is accepted; the
+  session token issued for it has 1,453 characters.
+
 ## Choices
 
 - The service's own entitlement check and opa's rule are two separate pieces of code (fix

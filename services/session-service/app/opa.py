@@ -107,16 +107,6 @@ class PolicyEngine:
         except httpx.HTTPError:
             return False
 
-    async def provenance(self) -> str | None:
-        """The bundle revision opa serves (POST ...?provenance), for the log at start."""
-        try:
-            response = await self._client.request("POST", PATH, json={"input": {}}, params={"provenance": "true"})
-            bundles = response.json()["provenance"]["bundles"]
-            revisions = [entry.get("revision") for entry in bundles.values() if isinstance(entry, dict)]
-            return revisions[0] if len(revisions) == 1 and isinstance(revisions[0], str) else None
-        except Exception:
-            return None
-
     async def aclose(self) -> None:
         await self._client.aclose()
         await self._health.aclose()

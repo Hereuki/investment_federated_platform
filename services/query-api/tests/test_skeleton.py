@@ -1,4 +1,6 @@
-"""Skeleton cases of query-api, for each of its four modes (see TESTPLAN.md)."""
+"""Skeleton cases of query-api (see TESTPLAN.md). The settings cases run for all four modes; the
+health and 501 cases for the three modes that are still stubs (steward, systems, xregion). The
+agents mode is the real service: tests/test_agents.py."""
 
 import os
 import re
@@ -9,26 +11,26 @@ import pytest
 
 from ifp_common.stub import NOT_IMPLEMENTED_MESSAGE
 
-from conftest import ENV_OF_MODE, MODES
+from conftest import ENV_OF_MODE, MODES, STUB_MODES
 
 REQUIRED = [(mode, name) for mode in MODES for name in ENV_OF_MODE[mode]]
 
 
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", STUB_MODES)
 def test_healthz_answers_200_with_the_identity_of_the_mode(start, mode):
     response = start(mode).get("/healthz")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": ENV_OF_MODE[mode]["IFP_SERVICE"], "cell": "eu"}
 
 
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", STUB_MODES)
 def test_readyz_answers_200(start, mode):
     response = start(mode).get("/readyz")
     assert response.status_code == 200
     assert response.json() == {"status": "ready", "checks": {}}
 
 
-@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("mode", STUB_MODES)
 @pytest.mark.parametrize(
     "method,path", [("GET", "/"), ("POST", "/v1/operations/anything"), ("POST", "/mcp"), ("GET", "/openapi/x.json")]
 )
@@ -41,7 +43,7 @@ def test_every_other_path_answers_501_with_the_standard_error_body(start, mode, 
 
 
 def test_the_request_id_is_returned(start):
-    client = start("agents")
+    client = start("steward")
     made = client.get("/healthz").headers["X-IFP-Request-Id"]
     assert re.fullmatch(r"[0-9a-f]{32}", made)
     given = "0f3b6c1d2e4a49b5a7c8d9e0f1a2b3c4"

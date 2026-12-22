@@ -1,0 +1,22 @@
+"""Markers of the L2 and L3 steps (checks/l2.sh runs one marker per step)."""
+
+import pytest
+
+MARKERS = {
+    "l3": "the stack after first-builds: the slice check, the record, the audit trail, walls, restrictions",
+    "contract": "QRY-27 (REST part): generated requests against the OpenAPI document of every agent contract",
+    "fakereg": "QRY-12: a registry that points the session at a build of another wall scope",
+    "prepare": "opens a session and keeps it in /scratch for the steps that stop a callee",
+    "identity_altered": "case 13: the build_identity row of the live build was altered (l2.sh does it)",
+    "session_down": "session-service stopped",
+    "opa_down": "opa stopped",
+    "registry_down": "registry-api stopped",
+    "audit_down": "audit-service stopped",
+    "slot_down": "the slot of the live build stopped",
+    "release": "QRY-31: release.loaded of query-api in the audit trail",
+}
+
+
+def pytest_configure(config):
+    for name, text in MARKERS.items():
+        config.addinivalue_line("markers", f"{name}: {text}")

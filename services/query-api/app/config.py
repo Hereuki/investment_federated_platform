@@ -16,7 +16,7 @@ A missing or wrong variable stops the start with a plain message.
 import os
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 
 from ifp_common import settings as ifp_settings
 from ifp_common.settings import BaseSettings
@@ -42,6 +42,10 @@ class QuerySettings(BaseSettings):
     registry_url: str
     # AUDIT_URL: Address of this cell's audit-service.
     audit_url: str
+
+    # ---- api/query-api.md, section 3, with their defaults (the topology does not set them)
+    # QUERY_TIMEOUT_SECONDS: time limit of one operation.
+    query_timeout_seconds: int = Field(default=20, ge=1, le=120)
 
     @model_validator(mode="after")
     def _identity_matches_mode(self) -> "QuerySettings":
@@ -74,6 +78,17 @@ class AgentsSettings(QuerySettings):
     build_creds_dir: str
     # XREGION_URL: Address of the cross-region broker .
     xregion_url: str
+
+    # ---- api/query-api.md, section 3, with their defaults (the topology does not set them)
+    # QUERY_ENGINE: how a compiled graph template is run: through the build's slot (ontop) or
+    # as the template's stored SQL on serving-db (translated_sql, the reserved fall-back).
+    query_engine: Literal["ontop", "translated_sql"] = "ontop"
+    # BUILD_DB_POOL_MAX: connections per build at most (the build's reader may have 8; the slot takes 4).
+    build_db_pool_max: int = Field(default=4, ge=1, le=4)
+    # LIVE_FRESH_SECONDS: a live value older than this has freshness_ok = false.
+    live_fresh_seconds: int = Field(default=60, ge=1)
+    # MCP_ALLOWED_HOSTS: host names the MCP library answers to.
+    mcp_allowed_hosts: str = "*"
 
 
 class StewardSettings(QuerySettings):

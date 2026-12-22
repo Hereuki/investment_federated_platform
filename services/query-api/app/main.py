@@ -1,8 +1,14 @@
-"""query-api: skeleton stub, in any of its four modes (see app/config.py).
+"""query-api: one image, four instances (app/config.py; api/query-api.md, section 2).
 
-It reads its settings, answers GET /healthz and GET /readyz with 200, and answers every
-other path with 501 not_implemented. The real service replaces create_stub_app() by
-ifp_common.app.create_app() and adds the routes of its mode.
+Started with: python -m ifp_common.serve app.main:app
+
+Mode agents (query-api-<cell>) is the real EP3 over REST (app/api.py). Importing this module
+does its start-up work (app/startup.py): settings, keys, generated files. The server listens
+only after that, so /healthz answers 200 only when the start-up work is done; release.loaded
+is written in the background afterwards, retried until audit-service takes it.
+
+The modes steward (branch 31), systems (branch 33) and xregion (branch 34) are still the
+skeleton stub: /healthz and /readyz answer 200, every other path 501 not_implemented.
 """
 
 from ifp_common.stub import create_stub_app
@@ -10,4 +16,10 @@ from ifp_common.stub import create_stub_app
 from app.config import load_settings
 
 settings = load_settings()
-app = create_stub_app(settings)
+
+if settings.query_api_mode == "agents":
+    from app.startup import build_agents_app
+
+    app = build_agents_app(settings)
+else:
+    app = create_stub_app(settings)

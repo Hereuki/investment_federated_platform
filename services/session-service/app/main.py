@@ -1,6 +1,6 @@
 """session-service, demo-branch depth (api/session-service.md).
 
-Built: 5.1 JWKS, 5.2 contexts, 5.3 agent sessions, 5.8 state, 5.9 close.
+Built: 5.1 JWKS, 5.2 contexts, 5.3 agent sessions, 5.6 build-test sessions, 5.8 state, 5.9 close.
 Every other path answers 501 not_implemented (README, "Not built in the demo branch").
 """
 
@@ -34,7 +34,8 @@ from ifp_common.stub import NOT_IMPLEMENTED_MESSAGE
 from app import store
 from app.config import load_settings
 from app.keycloak import KeycloakVerifier, entitlements_from_claims
-from app.policy import AGENT_AUD, AGENTS, Policy
+from app.policy import (AGENT_AUD, AGENTS, BUILD_TEST_AUD, BUILD_TEST_PURPOSE, BUILD_TEST_TTL_SECONDS,
+                        BUILDER_ACTOR, Policy)
 
 settings = load_settings()
 policy = Policy.load(settings.ifp_cell, settings.ifp_region)
@@ -127,14 +128,14 @@ async def _person(request: Request):
 
 
 async def _refuse(code: str, *, status: int = 403, actor: str, wall_scope: str | None, agent: str | None,
-                  reasons: list | None = None, decision_id: str | None = None) -> IfpError:
+                  reasons: list | None = None, decision_id: str | None = None, kind: str = "agent") -> IfpError:
     """session.refused, best effort; returns the error to raise."""
     ref = None
     try:
         ref = await audit.event(
             "session.refused", outcome="refused", reason_code=code,
             ids={"actor": actor, "wall_scope": wall_scope, "decision_id": decision_id},
-            fields={"kind": "agent", "agent": agent, "policy_reasons": reasons or [code]},
+            fields={"kind": kind, "agent": agent, "policy_reasons": reasons or [code]},
         )
     except IfpError:
         pass
@@ -258,7 +259,9 @@ async def open_session(body: SessionRequest, request: Request,
     ents = entitlements_from_claims(person, policy.walls_of_cell()).as_dict()
     actor = "person:" + person.sub
     scope = policy.scopes.get(body.context_id)
-    refuse = dict(actor=actor, wall_scope=body.context_id if scope else None, agent=body.agent)
+    # The audit service records only a wall scope of this cell (its README, "Events").
+    in_cell = scope is not None and scope["cell"] == settings.ifp_cell
+    refuse = dict(actor=actor, wall_scope=body.context_id if in_cell else None, agent=body.agent)
 
     # Steps 2 and 3: this service's own check, before opa is asked.
     if scope is None or scope["cell"] != settings.ifp_cell or scope.get("all_walls"):
@@ -339,6 +342,100 @@ async def open_session(body: SessionRequest, request: Request,
             "wall_scope": body.context_id, "walls": sorted(scope["walls"]), "all_walls": False,
             "region": settings.ifp_region, "purpose": contract["purpose"], "run_id": body.run_id,
             "conversation_id": body.conversation_id, "turn_id": body.turn_id, "time_pair": tp,
+            "issued_at": ts(datetime.datetime.fromtimestamp(issued, datetime.timezone.utc)),
+            "expires_at": expires_at, "policy_decision_id": decision_id,
+        },
+        "audit_ref": audit_ref,
+    }
+
+
+# ------------------------------------------------------------------ 5.6 build-test sessions
+
+
+class BuildTestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    projection: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    wall_scope: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    time_pair: TimePair
+
+
+@app.post("/v1/build-test-sessions", status_code=201)
+async def open_build_test_session(body: BuildTestRequest,
+                                  caller: Caller = Depends(require_caller("projection-builder"))):
+    """Assertion only; no person. Token kind build_test, aud ["ontop-slot"], 900 seconds."""
+    tp = _time_pair_claim(body.time_pair)
+    invalid = IfpError(422, "validation_failed", "The request is not valid.")
+    scope = policy.scopes.get(body.wall_scope)
+    if scope is None or scope["cell"] != settings.ifp_cell or scope.get("all_walls"):
+        raise invalid
+    found = policy.projection_contract(body.projection)
+    if found is None:
+        raise invalid
+    contract_name, _contract = found
+
+    opa_input = {
+        "cell": settings.ifp_cell, "region": settings.ifp_region, "caller": caller.identity,
+        "kind": "build_test",
+        "subject": {"type": "service", "id": caller.identity, "auth_time": None},
+        "entitlements": {"roles": [], "regions": [], "walls": []},
+        "requested": {"wall_scope": body.wall_scope, "agent": None, "contract": contract_name,
+                      "purpose": BUILD_TEST_PURPOSE, "all_walls": False, "all_walls_basis": None,
+                      "aggregate_only": False},
+        "approval": None,
+    }
+    allow, deny, decision_id = await _ask_opa(opa_input)
+    if not allow:
+        log_event("policy_denied", ids={"decision_id": decision_id}, reasons=deny)
+        raise await _refuse("policy_denied", reasons=deny, decision_id=decision_id, actor=BUILDER_ACTOR,
+                            wall_scope=body.wall_scope, agent=None, kind="build_test")
+
+    issued = int(now().timestamp())
+    expires = issued + BUILD_TEST_TTL_SECONDS
+    sid = new_id("ses")
+    claims = {
+        "region": settings.ifp_region, "aud": list(BUILD_TEST_AUD), "sid": sid, "kind": "build_test",
+        "sub": BUILDER_ACTOR, "sub_type": "service", "roles": [],
+        "agent": None, "projection": body.projection, "contract": contract_name,
+        "holder": None, "wall_scope": body.wall_scope, "purpose": BUILD_TEST_PURPOSE,
+        "run": None, "cnv": None, "trn": None, "qh": None, "tp": tp,
+        "flags": {"steward": False, "oversight": False, "aggregate_only": False,
+                  "all_walls_basis": None, "approval_id": None, "all_walls_exp": None},
+        "pdi": decision_id, "iat": issued, "nbf": issued, "exp": expires,
+    }
+    token = sign_session_token(claims)
+    expires_at = ts(datetime.datetime.fromtimestamp(expires, datetime.timezone.utc))
+
+    conn = await store.connect(settings)
+    try:
+        async with conn:
+            async with conn.transaction():
+                await conn.execute(store.INSERT, {
+                    "sid": sid, "kind": "build_test", "sub": BUILDER_ACTOR, "agent": None,
+                    "projection": body.projection, "contract": contract_name, "holder": None,
+                    "wall_scope": body.wall_scope, "all_walls": False, "purpose": BUILD_TEST_PURPOSE,
+                    "run_id": None, "conversation_id": None, "turn_id": None,
+                    "pdi": decision_id, "iat": issued, "exp": expires,
+                })
+                audit_ref = await audit.opened(
+                    "session.opened",
+                    ids={"session_id": sid, "actor": BUILDER_ACTOR, "wall_scope": body.wall_scope,
+                         "run_id": None, "turn_id": None, "conversation_id": None, "decision_id": decision_id},
+                    fields={"kind": "build_test", "agent": None, "contract": contract_name,
+                            "purpose": BUILD_TEST_PURPOSE, "holder": None, "time_mode": tp["mode"],
+                            "all_walls": False, "all_walls_basis": None, "approval_id": None,
+                            "expires_at": expires_at, "asked_by": caller.identity},
+                )
+    except psycopg.Error:
+        raise IfpError(503, "platform_db_unavailable", "The platform database cannot be reached.") from None
+
+    return {
+        "session_token": token,
+        "session": {
+            "sid": sid, "kind": "build_test", "sub": BUILDER_ACTOR, "agent": None,
+            "projection": body.projection, "contract": contract_name, "holder": None,
+            "wall_scope": body.wall_scope, "walls": sorted(scope["walls"]), "all_walls": False,
+            "region": settings.ifp_region, "purpose": BUILD_TEST_PURPOSE, "run_id": None,
+            "conversation_id": None, "turn_id": None, "time_pair": tp,
             "issued_at": ts(datetime.datetime.fromtimestamp(issued, datetime.timezone.utc)),
             "expires_at": expires_at, "policy_decision_id": decision_id,
         },

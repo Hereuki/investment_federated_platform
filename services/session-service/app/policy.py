@@ -9,6 +9,10 @@ from ifp_common.walls import DEFAULT_POLICY_DATA
 
 AGENTS = ("research", "risk", "client", "trading", "ops")
 AGENT_AUD = ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
+BUILD_TEST_AUD = ["ontop-slot"]
+BUILD_TEST_TTL_SECONDS = 900
+BUILD_TEST_PURPOSE = "build_verification"
+BUILDER_ACTOR = "service:projection-builder"
 
 
 class Policy:
@@ -47,6 +51,13 @@ class Policy:
     def agent_contract(self, agent: str) -> tuple[str, dict] | None:
         for name, contract in sorted(self.data["contracts"].items()):
             if contract["caller"].get("kind") == "agent" and contract["caller"].get("agent") == agent:
+                return name, contract
+        return None
+
+    def projection_contract(self, projection: str) -> tuple[str, dict] | None:
+        """The agent contract of a projection (5.6: a build-test session carries it)."""
+        for name, contract in sorted(self.data["contracts"].items()):
+            if contract["caller"].get("kind") == "agent" and contract.get("projection") == projection:
                 return name, contract
         return None
 

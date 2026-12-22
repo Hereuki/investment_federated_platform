@@ -37,6 +37,7 @@ ASK = signer("ask-service", "/k/ask")
 AGENT = signer("agent-risk-m001", "/k/agent")
 QUERY = signer("query-api", "/k/query")
 OVERSIGHT = signer("oversight-service", "/k/oversight")
+BUILDER = signer("projection-builder", "/k/builder")
 
 
 def call(method, path, who=ASK, *, json_body=None, bearer=None):
@@ -228,3 +229,47 @@ def test_no_session_without_the_audit_event(tokens):
 def test_unknown_session_state_is_404():
     r = call("GET", "/v1/sessions/ses_" + "0" * 32 + "/state", who=QUERY)
     assert r.status_code == 404
+
+
+# ----------------------------------------------------------------- 5.6 build-test sessions
+
+
+def build_test_body(**extra):
+    return {"projection": "risk", "wall_scope": "eu-m001", "time_pair": {"mode": "latest"}, **extra}
+
+
+def test_the_builder_gets_a_build_test_session_and_closes_it_with_work_done(tokens):
+    r = call("POST", "/v1/build-test-sessions", who=BUILDER, json_body=build_test_body())
+    assert r.status_code == 201, r.text
+    answer = r.json()
+    claims = verify_session_token(answer["session_token"], "ontop-slot", KeySet.load("/k/ask"))
+    assert claims.kind == "build_test" and claims.sub == "service:projection-builder"
+    assert claims.sub_type == "service" and claims.roles == [] and claims.agent is None
+    assert claims.projection == "risk" and claims.contract == "risk" and claims.holder is None
+    assert claims.purpose == "build_verification" and claims.aud == ["ontop-slot"]
+    assert claims.wall_scope == "eu-m001" and list(claims.walls) == ["M-EU-001"]
+    assert claims.exp - claims.iat == 900
+    opened = [e for e in events("session.opened") if e["ids"]["session_id"] == claims.sid]
+    assert len(opened) == 1 and opened[0]["fields"]["kind"] == "build_test"
+    assert opened[0]["ids"]["actor"] == "service:projection-builder"
+
+    sid = claims.sid
+    assert call("POST", f"/v1/sessions/{sid}/close", json_body={"reason": "work_done"}).status_code == 404
+    closed = call("POST", f"/v1/sessions/{sid}/close", who=BUILDER, json_body={"reason": "work_done"})
+    assert closed.status_code == 200 and closed.json()["open"] is False
+    assert closed.json()["close_reason"] == "work_done"
+    assert any(e["ids"].get("session_id") == sid for e in events("session.closed"))
+
+
+def test_only_the_builder_may_ask_for_a_build_test_session():
+    r = call("POST", "/v1/build-test-sessions", who=ASK, json_body=build_test_body())
+    assert r.status_code == 403 and r.json()["error"]["code"] == "caller_not_allowed"
+
+
+@pytest.mark.parametrize("change", [
+    {"projection": "no-such-projection"}, {"wall_scope": "eu-all"}, {"wall_scope": "us-m001"},
+    {"wall_scope": "eu-nowhere"}, {"walls": ["M-EU-002"]},
+])
+def test_a_build_test_session_for_an_unknown_projection_or_scope_is_422(change):
+    r = call("POST", "/v1/build-test-sessions", who=BUILDER, json_body=build_test_body(**change))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "validation_failed", r.text

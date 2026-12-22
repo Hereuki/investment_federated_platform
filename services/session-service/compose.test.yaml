@@ -148,6 +148,7 @@ services:
       - {type: volume, source: keys, target: /k/agent/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
       - {type: volume, source: keys, target: /k/query/own, read_only: true, volume: {subpath: private/query-api}}
       - {type: volume, source: keys, target: /k/oversight/own, read_only: true, volume: {subpath: private/oversight-service}}
+      - {type: volume, source: keys, target: /k/builder/own, read_only: true, volume: {subpath: private/projection-builder}}
     depends_on:
       session-service: {condition: service_started}
       keycloak: {condition: service_healthy}

@@ -26,7 +26,7 @@ def test_readyz_names_the_five_checks_and_is_not_ready_alone(client):
 
 @pytest.mark.parametrize("method,path", [
     ("GET", "/"), ("GET", "/v1/anything"), ("POST", "/v1/anything"),
-    ("POST", "/v1/steward-sessions"), ("POST", "/v1/system-sessions"), ("POST", "/v1/build-test-sessions"),
+    ("POST", "/v1/steward-sessions"), ("POST", "/v1/system-sessions"),
     ("POST", "/v1/xregion-sessions"), ("GET", "/v1/approvals"), ("POST", "/v1/approvals"),
 ])
 def test_every_other_path_answers_501_with_the_standard_error_body(client, method, path):

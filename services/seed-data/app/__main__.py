@@ -3,13 +3,13 @@
 The same image runs as "ref-publish" (SEED_SCOPE=global, the GLOBAL data products) and as
 "seed-data-<cell>" (SEED_SCOPE=cell, that cell's regional data products).
 
-SKELETON: no data product exists yet, so no product folder is written. The job still does
-everything around it for real: it checks its settings and its output folder, writes the
-completion marker last, and skips when the marker of the same scope, cell and seed is there.
+It runs the generator of each batch data product of the scope (docs/contracts/api/ingest.md,
+part B), each into its own folder with its manifest last, then writes the completion marker
+last of all. When the marker of the same scope, cell, seed and products is there, it skips.
 
 Exit codes: 0 done or already complete; 1 a setting is missing or wrong (message of
-ifp_common.settings); 2 the output could not be written or belongs to another run (plain
-message on stderr).
+ifp_common.settings), or a generator failed (its folder has no manifest); 2 the output could
+not be written or belongs to another run (plain message on stderr).
 """
 
 from __future__ import annotations
@@ -21,9 +21,10 @@ from ifp_common.logging import log_event, setup_logging
 from ifp_common.settings import BaseSettings
 from pydantic import field_validator, model_validator
 
-from app.landing import SeedError, write_landing
+from app.landing import GeneratorFailed, SeedError, write_landing
 
 IFP_SERVICE = "seed-data"
+EXIT_GENERATOR_FAILED = 1
 EXIT_NOT_WRITTEN = 2
 
 
@@ -73,21 +74,34 @@ class Settings(BaseSettings):
         return self
 
 
+def _step(line: str) -> None:
+    """One line of seedlib's runner: the first line as a log event, the rest (a traceback of a
+    failed generator) as plain text on stderr."""
+    first, _, rest = str(line).partition("\n")
+    log_event("seed_data.step", step=first)
+    if rest:
+        print(rest, file=sys.stderr, flush=True)
+
+
 def run(settings: Settings) -> int:
-    cell = None if settings.seed_scope == "global" else settings.ifp_cell
+    if settings.seed_scope == "global":
+        cell, region = None, None
+    else:
+        cell, region = settings.ifp_cell, settings.ifp_region
     try:
-        outcome = write_landing(settings.seed_out_dir, settings.seed_scope, cell, settings.seed_value)
+        outcome = write_landing(
+            settings.seed_out_dir, settings.seed_scope, cell, settings.seed_value, region=region, log=_step
+        )
     except SeedError as exc:
         log_event("seed_data.failed", "error", scope=settings.seed_scope)
         print(f"seed-data: {exc}", file=sys.stderr, flush=True)
-        return EXIT_NOT_WRITTEN
+        return EXIT_GENERATOR_FAILED if isinstance(exc, GeneratorFailed) else EXIT_NOT_WRITTEN
     log_event(
         "seed_data.already_complete" if outcome.skipped else "seed_data.done",
         scope=settings.seed_scope,
         seed=settings.seed_value,
         products=outcome.products,
         rows=outcome.rows,
-        skeleton=True,
     )
     return 0
 

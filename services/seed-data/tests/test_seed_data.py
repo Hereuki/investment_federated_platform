@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -43,19 +44,60 @@ def last_log(result):
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
+CELL_PRODUCTS = [
+    "derived.factor_exposures", "internal.clients", "internal.deal_events", "internal.engagements",
+    "internal.holdings", "internal.mandates", "reference.regional_funds",
+]
+GLOBAL_PRODUCT_COUNT = 13
+
+
+def product_folders(out_dir):
+    """The folders a reader takes as products: those with a _manifest.json."""
+    return sorted(
+        name for name in os.listdir(out_dir)
+        if os.path.isdir(os.path.join(out_dir, name)) and os.path.isfile(os.path.join(out_dir, name, "_manifest.json"))
+    )
+
+
+def manifest_rows(out_dir, products):
+    total = 0
+    for product in products:
+        with open(os.path.join(out_dir, product, "_manifest.json"), encoding="utf-8") as handle:
+            total += sum(item["rows"] for item in json.load(handle)["files"])
+    return total
+
+
+def tree(folder):
+    """Every file under the folder with its bytes."""
+    found = {}
+    for root, _, files in os.walk(folder):
+        for name in files:
+            path = os.path.join(root, name)
+            with open(path, "rb") as handle:
+                found[os.path.relpath(path, folder)] = handle.read()
+    return found
+
+
 # ---- what it must do
 
-def test_01_a_cell_run_writes_the_marker_and_no_product_folder(out):
+def test_01_a_cell_run_writes_the_cell_products_and_the_marker(out):
     result = run_job(CELL_ENV, out)
     assert result.returncode == 0, result.stderr
-    assert os.listdir(out) == ["_seed.json"]
+    assert sorted(os.listdir(out)) == sorted(CELL_PRODUCTS + ["_seed.json"])
+    assert product_folders(out) == CELL_PRODUCTS
+    rows = manifest_rows(out, CELL_PRODUCTS)
+    assert rows > 0
     assert marker(out) == {
         "version": 1, "scope": "cell", "cell": "eu", "seed": 20261221,
-        "products": [], "rows": 0, "complete": True,
+        "products": CELL_PRODUCTS, "rows": rows, "complete": True,
     }
+    for product in CELL_PRODUCTS:
+        with open(os.path.join(out, product, "_manifest.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        assert manifest["product"] == product and manifest["cell"] == "eu" and manifest["complete"] is True
     log = last_log(result)
     assert log["event"] == "seed_data.done" and log["service"] == "seed-data"
-    assert log["detail"] == {"scope": "cell", "seed": 20261221, "products": 0, "rows": 0, "skeleton": True}
+    assert log["detail"] == {"scope": "cell", "seed": 20261221, "products": 7, "rows": rows}
 
 
 def test_02_a_global_run_under_the_name_ref_publish_writes_cell_null(out):
@@ -63,6 +105,11 @@ def test_02_a_global_run_under_the_name_ref_publish_writes_cell_null(out):
     assert result.returncode == 0, result.stderr
     assert marker(out)["scope"] == "global" and marker(out)["cell"] is None
     assert last_log(result)["service"] == "ref-publish"
+    products = product_folders(out)
+    assert len(products) == GLOBAL_PRODUCT_COUNT and marker(out)["products"] == products
+    assert not set(products) & set(CELL_PRODUCTS)
+    assert "market.ticks" not in products          # a stream product has no landing file
+    assert marker(out)["rows"] == manifest_rows(out, products)
 
 
 def test_03_the_marker_is_plain_json_with_lf_and_mode_0644(out):
@@ -90,16 +137,20 @@ def test_05_the_same_seed_gives_the_same_bytes(tmp_path):
     first.mkdir(), second.mkdir()
     assert run_job(CELL_ENV, str(first)).returncode == 0
     assert run_job(CELL_ENV, str(second)).returncode == 0
-    assert (first / "_seed.json").read_bytes() == (second / "_seed.json").read_bytes()
+    assert tree(first) == tree(second)
 
 
-def test_06_a_reader_that_looks_for_product_folders_finds_none(out):
+def test_06_each_product_folder_has_its_manifest_and_the_files_match_it(out):
     assert run_job(CELL_ENV, out).returncode == 0
-    products = [
-        name for name in os.listdir(out)
-        if os.path.isdir(os.path.join(out, name)) and os.path.isfile(os.path.join(out, name, "_manifest.json"))
-    ]
-    assert products == []
+    for product in product_folders(out):
+        folder = os.path.join(out, product)
+        with open(os.path.join(folder, "_manifest.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        names = sorted(name for name in os.listdir(folder) if name != "_manifest.json")
+        assert names == [item["name"] for item in manifest["files"]]
+        for item in manifest["files"]:
+            with open(os.path.join(folder, item["name"]), "rb") as handle:
+                assert handle.read().count(b"\n") == item["rows"]
 
 
 def test_07_other_files_in_the_folder_are_left_alone(out):
@@ -129,15 +180,15 @@ def test_20_a_folder_filled_by_another_run_is_refused_and_kept(out, first, secon
 
 
 def test_20b_a_folder_marked_complete_with_another_product_list_is_refused(out, monkeypatch):
-    """A volume kept from a version with other products (the skeleton has none) is not
-    taken for filled."""
-    assert run_job(CELL_ENV, out).returncode == 0          # the skeleton's marker: no product
+    """A volume kept from a version with other products (for example the skeleton, which had
+    none) is not taken for filled."""
+    assert run_job(CELL_ENV, out).returncode == 0          # the marker of this version
     before = open(os.path.join(out, "_seed.json"), "rb").read()
     monkeypatch.setitem(landing.PRODUCTS, "cell", (("ref.instruments", None),))
     with pytest.raises(landing.SeedError, match="another version of this job.*docker compose down -v"):
         landing.write_landing(out, "cell", "eu", 20261221)
     assert open(os.path.join(out, "_seed.json"), "rb").read() == before
-    # The other way round: a marker that lists products, read by a version that makes none.
+    # The other way round: a marker with another list, read by this version.
     content = landing._marker_content("cell", "eu", 20261221)
     with open(os.path.join(out, "_seed.json"), "w", encoding="ascii") as handle:
         json.dump(content, handle)
@@ -214,3 +265,21 @@ def test_26_wrong_settings_stop_the_job_before_it_writes(out, change, word):
     assert result.returncode == 1
     assert word in result.stderr and "cannot start" in result.stderr
     assert os.listdir(out) == []
+
+
+def test_27_a_generator_that_raises_gives_exit_1_and_no_manifest_in_its_folder(out, tmp_path):
+    products = tmp_path / "data-products"
+    shutil.copytree("/app/data-products", products)
+    (products / "internal" / "clients" / "generator.py").write_text(
+        "def generate(cell, region, seed, out_dir):\n"
+        "    (out_dir / 'clients.jsonl').write_text('{}\\n')\n"
+        "    raise RuntimeError('broken on purpose')\n",
+        encoding="utf-8",
+    )
+    result = run_job(dict(CELL_ENV, SEED_PRODUCTS_DIR=str(products)), out)
+    assert result.returncode == 1
+    assert "generator failed" in result.stderr and "broken on purpose" in result.stderr
+    assert last_log(result)["event"] == "seed_data.failed"
+    assert not os.path.exists(os.path.join(out, "internal.clients", "_manifest.json"))
+    assert product_folders(out) == [name for name in CELL_PRODUCTS if name != "internal.clients"]
+    assert not os.path.exists(os.path.join(out, "_seed.json"))

@@ -1,0 +1,296 @@
+# The container tests of llm-gateway (level L2). The gateway owns no database; this project
+# proves the image as the platform builds it: real keys from the platform's key jobs, the
+# platform's opa image with the generated bundle, the run protocol over HTTP, release.loaded,
+# /readyz, and the failure behaviour of api/llm-gateway.md, section 12.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, named
+# volumes only, no bind mount, no Docker socket. Run it with
+#
+#     sh services/llm-gateway/checks/l2.sh
+#
+# which builds, starts, runs every step, and removes everything again (README, "Tests").
+#
+# What runs:
+#   volumes-init-eu, keys-init-eu   the platform's own jobs: the key volume is the real layout
+#   opa-eu                  the platform's policy engine image with the generated bundle (real)
+#   session-service-eu      a stand-in: GET /v1/sessions/{sid}/state (l2/fakes.py)
+#   audit-service-eu        a stand-in that checks credentials and pairs (l2/fakes.py)
+#   llm-gateway-eu          the image under test, exactly as the platform builds it, with the
+#                           EU cell's settings and IFP_LOCAL_ROUTE=stub, no API key
+#   test                    pytest (profile "test"; started with "run"); it holds the key
+#                           volume read-only and signs as ask-service, the agents, session-service
+#                           and query-api
+#
+# The project name and the prefix of its image names are ifp-t19-gateway; another name:
+# L2_PROJECT=<name>.
+
+name: ${L2_PROJECT:-ifp-t19-gateway}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+# A service container as the platform runs it (deploy/compose/cell-eu.yaml).
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-opa:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/opa
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/opa/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-keys-init:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/keys-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/keys-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-volumes-init:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/volumes-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/volumes-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  # The image under test, built exactly as the platform builds ifp/llm-gateway.
+  image-llm-gateway:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/llm-gateway
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/llm-gateway/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-fakes:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/fakes
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/llm-gateway/l2/Dockerfile
+      target: fakes
+    scale: 0
+    network_mode: none
+
+  # ---- the key volume, made by the platform's own jobs
+  volumes-init-eu:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  keys-init-eu:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the policy engine, as the platform runs opa-eu
+  opa-eu:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/opa
+    pull_policy: never
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 96m
+    networks: [test]
+    healthcheck:
+      test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-opa: {condition: service_started}
+
+  # ---- the stand-ins
+  session-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t19-gateway}/fakes
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fakes: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  audit-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t19-gateway}/fakes
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fakes: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the gateway, with the settings of docs/contracts/topology.yaml for the EU cell
+  llm-gateway-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t19-gateway}/llm-gateway
+    mem_limit: 256m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: llm-gateway
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      LOCAL_ROUTE: stub
+      LOCAL_LLM_URL: "http://local-llm-eu:8000"
+      LOCAL_PLAN_MODE: guided
+      HOSTED_PLAN_MODE: model
+      ANTHROPIC_API_KEY: ""
+      HOSTED_BASE_URL: "https://api.anthropic.com"
+      HOSTED_MODEL: claude-opus-5-5
+      HOSTED_PROXY_URL: "http://llm-egress-eu:8000"
+      CELL_SYNTHETIC_DEMO: "false"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/llm-gateway}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-llm-gateway: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the tests
+  test:
+    image: ${L2_PROJECT:-ifp-t19-gateway}/test
+    pull_policy: never
+    build:
+      <<: *base-context
+      dockerfile: services/llm-gateway/l2/Dockerfile
+      target: runner
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 512m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      GATEWAY_URL: "http://llm-gateway-eu:8000"
+      SESSION_URL: "http://session-service-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      TEST_KEYS_DIR: /keys
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: state, target: /state}
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  state: {}

@@ -1,70 +1,211 @@
 # llm-gateway
 
-**Skeleton: stub.** This folder holds the image `ifp/llm-gateway`. Today it only starts and reports
-healthy. A later branch builds the real thing in this same folder.
+The image `ifp/llm-gateway` (container `llm-gateway-<cell>`): enforcement point EP4, the only
+way to a language model. It owns the transcript of every run: it accepts only the registered
+instructions (baked into the image), the recorded question, the history `ask-service` built and
+signed envelopes of the same session and run; it decides with `opa` which model may receive
+that data; and it records the answer of record. It never accepts free text from an agent.
 
-## What it will do
+Contract: `docs/contracts/api/llm-gateway.md`; the routing decision: `docs/contracts/api/opa-policy.md`,
+section 7; envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4. Test
+plan: `docs/test-plans/llm-gateway.md` and `TESTPLAN.md` here.
 
-- `llm-gateway-<cell>`: EP4, the only way to a language model. Owns the run transcript; accepts only the registered instructions, the recorded question, platform-built history and signed envelopes of this session; applies the model routing rule; audits every call. Has a built-in stub model.
+## What is built (branch 19) and what is not yet
 
-Part of the default start. Source of these lines: `docs/contracts/topology.yaml`.
+| Part | State |
+|---|---|
+| 6.1 `POST /v1/route-preview` (`ask-service`, assertion) | built |
+| 6.2 `POST /v1/runs` (`ask-service`, assertion + session) | built: steps 1 to 8 in the contract's order |
+| 6.3 `POST /v1/runs/{run_id}/steps` (the token's `agent-*` holder) | built, with the repair attempt and the step limit |
+| 6.4 `POST /v1/runs/{run_id}/tool-results` (the holder) | built: every check of the table, `model` and `guided` mode |
+| 6.5 `GET /v1/runs/{run_id}/answer`, 6.6 `POST /v1/runs/{run_id}/close` (`ask-service`) | built |
+| 6.7 `/healthz`, `/readyz` (`keys`, `generated`, `session_service`, `policy`, `audit`, `local_route`) | built |
+| 5.3 the routing rule through `opa`, at open and before every step | built |
+| 7.1 the `stub` backend (`LOCAL_ROUTE=stub`) | built |
+| 7.2 the `llama` backend (`LOCAL_ROUTE=llama`) | **branch 28** `feat/access-local-model`. Now: a step on it is 501 `not_implemented` and ends the run as `failed`; `/readyz` already asks `GET /health` of the llama.cpp server |
+| 7.3 the `anthropic` backend (hosted route) | **branch 29** `feat/access-hosted-route-and-fake`. Now: without `ANTHROPIC_API_KEY` the route is "not configured" and never chosen (the only case in the platform's start). With a key it can be chosen, and a step on it is 501 `not_implemented` |
+| 9 the audit events: `release.loaded`, `run.opened`, `model.call.opened`, `model.call.closed`, `run.closed`, `call.refused` | built |
+| the sweep: runs whose session closed or expired end with `session_ended`; finished runs are forgotten after `RUN_KEEP_SECONDS` | built (every 30 s) |
 
-## How it runs
+## For the branches that use it
 
-Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
+### Branch 21, ask-service
 
-Key files: own (assertion.key, question-hash.key) and public. The stub does not read them yet.
+All calls carry ask-service's assertion (audience `llm-gateway`); 6.2, 6.5 and 6.6 also the
+person's session token (`Authorization: Bearer`, kind `agent`, with `run` and `qh`).
 
-## API
+1. Before a question: `POST /v1/route-preview {"wall_scope": "<scope id>", "build": {build_id,
+   synthetic, resident} or null}` gives `route`, `backend`, `model`, `location`, `plan_mode`,
+   `permitted`, `rule`, `hosted_configured`, `refusal_code`. No session, no audit event.
+2. Open: `POST /v1/runs {"question", "history": [{seq, question, answer, envelopes}] (oldest
+   first, at most 5), "build": {build_id, synthetic, resident}, "accept_model_routes": [...]}`.
+   The question must be the very text whose keyed hash is the token's `qh` (NFC, trimmed).
+   201 gives `run_id`, the route fields, `decision_id`, `max_steps`, `history_turns`,
+   `audit_ref`. Refusals: 409 `run_already_open`, 409 `question_mismatch`, 422
+   `envelope_invalid`, 403 `envelope_foreign_session`, 403 `no_model_permitted`, 409
+   `model_route_not_accepted`, 413 `transcript_too_large`, 503 `instructions_unregistered`,
+   `policy_unavailable`, `audit_unavailable`, `session_state_unavailable`.
+3. Then start the agent (`POST /v1/runs` at the agent container) and watch it.
+4. The answer of record: `GET /v1/runs/{run_id}/answer`, while the session is still open: 409
+   `run_not_finished` while the run is open; 404 `not_found` when the gateway does not know the
+   run (also after its restart: mark the turn `interrupted`). 200 gives `status` (`final`,
+   `refused`, `failed`, `cancelled`), `answer.text` with `[1]`, `[2]` and `answer.citations`
+   (`marker` -> `fact_id`), `unresolved_citations`, `refusal`, `failure_code`, `envelopes`
+   (every signed envelope accepted in the run, in order, unchanged), `operation_errors`,
+   `model`, `usage`, `audit_refs`. Verify the envelopes and file; then close the session.
+5. A turn that will not finish: `POST /v1/runs/{run_id}/close {"reason": "cancelled" |
+   "turn_failed"}` before closing the session; 200 `{run_id, status}` (`cancelled`, or the
+   status the run already had).
 
-Not built yet: every path but the two health paths answers 501. The contract is `docs/contracts/api/llm-gateway.md`.
+### Branch 20, agent runtime
+
+Every call carries the agent container's assertion (its identity must be the token's
+`holder`) and the session token. Only two paths, and their bodies carry nothing else:
+
+- Next step: `POST /v1/runs/{run_id}/steps` with body `{}` exactly. 200 `{run_id, step_no,
+  kind, tool_requests, citation_count, refusal, audit_ref}`; `kind` is `tool_requests`
+  (`model` mode), `final` or `refused`. The answer text is never in it.
+- Hand back: `POST /v1/runs/{run_id}/tool-results {"results": [{"request_id", "envelope",
+  "error_code"}]}`, 1 to 16 items, exactly one of `envelope` (the query API's signed envelope,
+  unchanged) and `error_code` (the query API's `error.code`, or `transcript_too_large`,
+  `xregion_leg_unknown`; any other text is recorded as `operation_failed`). 200 `{run_id,
+  accepted, outstanding, envelopes_in_run}`.
+- `guided` mode (the local route's default): hand back every envelope with `request_id: null`
+  BEFORE the first step, then one step gives `final`. A later hand-back is 409
+  `tool_request_unknown` (or `run_closed` after the final step). On 413 `transcript_too_large`
+  hand back one per call; if the very first single one does not fit, the run ends `failed`.
+- `model` mode: answer each `tool_requests[].request_id`; the envelope's `operation.contract`
+  must be the token's contract and `operation.name` the requested operation (a tool ending in
+  `__other_region` is answered by `<operation>/other-region`). A step with requests
+  outstanding is 409 `tool_results_incomplete`.
+- Ending codes: 409 `run_closed`, 409 `step_limit_reached` (the 9th step), 403
+  `no_model_permitted` (the run ends `refused`), 502 `model_output_invalid`, 503 from a
+  backend. Envelope refusals: 422 `envelope_invalid`, 403 `envelope_foreign_session`, 409
+  `envelope_duplicate`, 409 `tool_request_unknown`, 409 `envelope_limit_reached`.
+
+### What the stub writes (7.1)
+
+The stub never invents a value:
+
+- `guided` mode: one step, `final`. The text is the `statement` of every fact in the transcript
+  (history turns first, then the envelopes of this run, in the order handed back), each followed
+  by its reference, joined by one space: `"<statement 1> [F1] <statement 2> [F2]"`. In the
+  answer of record the references become `[1]`, `[2]` in order of first use. With no fact at
+  all the text is exactly `Nothing was found in this view.`
+- `model` mode, step 1: the tool whose name and description share the most words with the
+  question (a small list of common words left out; ties: the first in the tool list), with
+  each required parameter taken literally from the question: a word that holds a digit,
+  matches the parameter's pattern (or enum), and, when the parameter's description gives an
+  example (`for example PRT-EU-M001`), has the example's prefix before the first dash. If a
+  required parameter cannot be filled, no tool is asked for and the text is the "nothing
+  found" sentence. Step 2 (after the results): `final`, as in `guided` mode.
+
+For the slice question in `guided` mode with one envelope of `factor_exposure_changes`, the
+answer of record is therefore `"<statement 1> [1] <statement 2> [2] ..."`, one marker per
+fact of the envelope, and `citations` lists the facts' ids in that order. In `model` mode the
+slice question names the mandate (`M-EU-001`), not the portfolio id (`PRT-EU-M001`): the stub
+asks for no tool and answers "Nothing was found in this view.".
+
+### Starting the stack for the slice
+
+`LOCAL_ROUTE` comes from `IFP_LOCAL_ROUTE`, default `llama` (`topology.yaml`). Until branch 28
+builds the llama route, start the slice with `IFP_LOCAL_ROUTE=stub` (tokens.md, 7.2: "stub for
+tests and weak machines").
+
+## Data it owns
+
+None on disk. Runs live in memory: the transcript, the outstanding tool requests, the answer of
+record, for `RUN_KEEP_SECONDS` after the run ends. A restart loses every open run. Everything
+that must last is in the audit trail.
 
 ## Settings
 
-Environment variables only, read through `ifp_common.settings` in `app/config.py`.
+Environment variables only (`app/config.py`), section 3 of the contract. The topology sets the
+first fourteen; the others take their defaults (`HOSTED_EFFORT` `medium`, `HOSTED_MAX_TOKENS`
+4096, `HOSTED_TIMEOUT_SECONDS` 120, `HOSTED_REFUSAL_FALLBACK` `default`, `LOCAL_MAX_TOKENS` 512,
+`LOCAL_TIMEOUT_SECONDS` 300, `LOCAL_PROMPT_BUDGET_CHARS` 9000, `LOCAL_RESULTS_RESERVE_CHARS`
+3000, `LOCAL_FACTS_PER_ENVELOPE` 12, `MAX_STEPS_PER_RUN` 8, `MAX_ENVELOPES_PER_RUN` 16,
+`RUN_KEEP_SECONDS` 900).
 
-| Variable | Kind | Meaning | Value in the topology |
-|---|---|---|---|
-| `IFP_CELL` | text | The cell: `eu`, `us`, or `global` for a service that exists once. | `<cell>` |
-| `IFP_REGION` | text | The region: `EU`, `US`, or `GLOBAL`. Must match `IFP_CELL`. | `<CELL>` |
-| `IFP_SERVICE` | text | The identity of this container. This image accepts only `llm-gateway`. | `llm-gateway` |
-| `IFP_KEYS_DIR` | text, optional | Folder of the key files. Default `/run/ifp/keys`. | `/run/ifp/keys` |
-| `IFP_LOG_LEVEL` | text, optional | `debug`, `info`, `warning` or `error`. Default `info`. | `info` |
-| `SESSION_URL` | text | Address of this cell's session-service. | `http://session-service-<cell>:8000` |
-| `OPA_URL` | text | Address of this cell's policy engine (opa). | `http://opa-<cell>:8181` |
-| `AUDIT_URL` | text | Address of this cell's audit-service. | `http://audit-service-<cell>:8000` |
-| `LOCAL_ROUTE` | one of `llama`, `stub` | Which local model answers: the llama.cpp server, or the built-in stub model. | `${IFP_LOCAL_ROUTE:-llama}` |
-| `LOCAL_LLM_URL` | text | Address of this cell's local model server. | `http://local-llm-<cell>:8000` |
-| `LOCAL_PLAN_MODE` | one of `guided`, `model` | Plan mode of the local route. | `guided` |
-| `HOSTED_PLAN_MODE` | one of `guided`, `model` | Plan mode of the hosted route. | `model` |
-| `ANTHROPIC_API_KEY` | secret text, optional | Key of the hosted model. Empty or not set = the hosted route answers "not configured". Never has a default. | `${ANTHROPIC_API_KEY:-}` |
-| `HOSTED_BASE_URL` | text | Address of the hosted model API. | `${IFP_HOSTED_BASE_URL:-https://api.anthropic.com}` |
-| `HOSTED_MODEL` | text | Name of the hosted model. | `${IFP_HOSTED_MODEL:-claude-opus-5-5}` |
-| `HOSTED_PROXY_URL` | text | Address of llm-egress, the only way towards the internet. | `http://llm-egress-<cell>:8000` |
-| `CELL_SYNTHETIC_DEMO` | true or false | true if this cell uses the synthetic-demo allowance for model routing. | `false` in eu, `true` in us |
+| Variable | Value in the topology |
+|---|---|
+| `IFP_CELL`, `IFP_REGION`, `IFP_SERVICE` | `<cell>`, `<CELL>`, `llm-gateway` (the image refuses another name and `global`) |
+| `IFP_KEYS_DIR`, `IFP_LOG_LEVEL` | `/run/ifp/keys`, `info` |
+| `SESSION_URL`, `OPA_URL`, `AUDIT_URL` | the cell's session-service, opa, audit-service |
+| `LOCAL_ROUTE` | `${IFP_LOCAL_ROUTE:-llama}`: `llama` or `stub` |
+| `LOCAL_LLM_URL` | `http://local-llm-<cell>:8000` |
+| `LOCAL_PLAN_MODE`, `HOSTED_PLAN_MODE` | `guided`, `model` |
+| `ANTHROPIC_API_KEY` | `${ANTHROPIC_API_KEY:-}`: empty = the hosted route is "not configured" |
+| `HOSTED_BASE_URL`, `HOSTED_MODEL`, `HOSTED_PROXY_URL` | `https://api.anthropic.com`, `claude-opus-5-5`, `http://llm-egress-<cell>:8000` |
+| `CELL_SYNTHETIC_DEMO` | `false` in eu, `true` in us |
 
-## What the stub does now
+## Start-up and health
 
-- It reads its settings. A missing or wrong setting stops the start with a plain message.
-- `GET /healthz` answers 200 `{"status": "ok", "service": ..., "cell": ...}`.
-- `GET /readyz` answers 200 `{"status": "ready", "checks": {}}`.
-- Every other path answers 501 with the standard error body, code `not_implemented`.
-- It returns the header `X-IFP-Request-Id` and writes JSON log lines.
-- It needs no network and no key file to become healthy.
+Before `/healthz` answers 200: settings; keys (`own/assertion.key`, `own/question-hash.key`,
+`public/keys.json` with the session key of session-service and the envelope key of
+query-api); the generated files (`/app/generated`: `release.json`, `policy/data.json`,
+`contracts/`, `instructions/`, `mcp/`). A missing piece stops the start with one sentence and
+exit code 1. Instructions, tool lists or policy data that differ from their fingerprints in
+`release.json` do not stop the start: `/readyz` reports `generated: false` and runs of that
+agent are refused with 503 `instructions_unregistered`. `release.loaded` is then written in
+the background, retried (1 s, doubling, at most 30 s) until audit-service takes it.
 
-## Build and test
+## Tests
 
-Run from the repository root. Only Docker is needed. The base image must exist first
-(`docker compose build` does that; by hand see `deploy/images/python-base/README.md`).
+From the repository root, Docker only.
 
 ```
-docker build -f services/llm-gateway/Dockerfile -t ifp/llm-gateway .
-docker build -f services/llm-gateway/Dockerfile --target test .
+docker build -f services/llm-gateway/Dockerfile --target test .     # L1
+sh services/llm-gateway/checks/l2.sh                                 # L2 (containers)
 ```
 
-The second command runs the unit tests of `tests/` while it builds. The test cases are listed
-in `TESTPLAN.md`.
+L1 runs the unit tests while the image builds: the application with stand-ins for
+session-service and audit-service, test keys, and the real policy engine (the opa binary and
+the generated bundle, started on the loopback). L2 starts a throw-away Compose project
+(`ifp-t19-gateway`, no published port): the platform's key jobs and opa image, stand-ins for
+session-service and audit-service, the gateway image with the EU cell's settings and
+`LOCAL_ROUTE=stub`; it runs the slice question over HTTP, then stops the audit stand-in, the
+session stand-in and opa in turn, restarts the gateway, and removes everything. The gateway owns
+no database; L2 is not part of its merge gate but is kept as the container check. The cases:
+`TESTPLAN.md`.
+
+## Choices
+
+Places where the contract was silent or said two things.
+
+1. **`release.loaded` carries two more fields**, `instructions` (agent -> sha256 of the baked
+   instructions file) and `policy_data` (sha256 of the baked `policy/data.json`), besides the
+   five of section 9. LLM-34 asks for the fingerprint of the baked instructions and policy
+   data; `parts` of `release.json` has no instructions part.
+2. **The local budget** counts the instructions with the answer rules, every text and every
+   tool result of the transcript, in characters; not the tool list of `model` mode, which is
+   fixed per contract (6.2 step 7 names instructions, history and question only).
+3. **A single envelope that does not fit** ends the run (`failed`, `transcript_too_large`) only
+   in `guided` mode and only when no envelope of the run has been accepted yet. 6.4 says "a call
+   with a single item that still does not fit ends the run", while `api/agent-runtime.md`, 7,
+   has the runtime stop at the first 413 and use what fitted, and, in `model` mode, hand back
+   `transcript_too_large` in its place.
+4. **Close**: both reasons give status `cancelled` (6.6 names only that status); `run.closed`
+   has `outcome = error` and `reason_code` = the reason.
+5. **A route withdrawn at a step** ends the run with status `refused`, `refusal` null (no model
+   declined), `run.closed` `outcome = refused`, `reason_code = no_model_permitted`.
+6. **A session that ends without a close** ends the run with status `failed`, `failure_code`
+   `session_ended` (6.6 names the reason code, not the status).
+7. **`run.closed` that cannot be written after a final answer** turns the run `failed`
+   (`audit_unavailable`) and the step is 503: an answer without its closed event is not one of
+   record. A close by `ask-service` or the sweep is not held back by the audit service (logged
+   `run_close_not_audited`; the opened event stays without its pair for the verify command).
+8. **The stub's history**: its answer lists every fact of the transcript, history included, as
+   7.1 says ("in transcript order"); the facts of earlier turns come first.
+9. **Error codes an agent may hand back**: the codes of `api/query-api.md` 5.1, the shared
+   list of README 4.4, and `xregion_leg_unknown`, `transcript_too_large` (named by the agent
+   runtime's contract). Any other text: `operation_failed`.
+10. **Request id of a stub tool request**: `toolu_stub_<step>_01`.
 
 ## Not yet
 
-The run protocol, the model routing rule, the local, hosted and stub routes, audit of every call.
+- The `llama` backend (branch 28) and the `anthropic` backend (branch 29); their cases are
+  written and marked expected to fail (`tests/test_later_branches.py`).
+- The US cell is not run in this branch's tests. LLM-13 and LLM-14 run on an EU gateway with
+  `CELL_SYNTHETIC_DEMO=true`, the US cell's setting; the US cell's own scopes, keys and
+  synthetic builds are not exercised.

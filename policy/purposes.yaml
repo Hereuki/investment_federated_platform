@@ -1,0 +1,11 @@
+purposes:
+  - { id: investment_research,    for: { agent: research } }
+  - { id: risk_oversight,         for: { agent: risk } }
+  - { id: client_service,         for: { agent: client } }
+  - { id: trading,                for: { agent: trading } }
+  - { id: operations,             for: { agent: ops } }
+  - { id: stewardship,            for: { session_kind: steward, role: data-steward } }
+  - { id: compliance_oversight,   for: { session_kind: steward, role: compliance-officer } }
+  - { id: system_integration,     for: { session_kind: system } }
+  - { id: build_verification,     for: { session_kind: build_test } }
+  - { id: cross_region_aggregate, for: { session_kind: xregion } }

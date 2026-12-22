@@ -1,0 +1,9 @@
+# Job role -> agents; the first agent is the default for automatic routing.
+roles:
+  research-analyst:   { agents: [research] }
+  risk-analyst:       { agents: [risk, research] }
+  client-manager:     { agents: [client] }
+  trader:             { agents: [trading, research] }
+  ops-analyst:        { agents: [ops] }
+  data-steward:       { agents: [ops], steward: true }
+  compliance-officer: { agents: [ops], steward: true, oversight: true, all_walls: true }

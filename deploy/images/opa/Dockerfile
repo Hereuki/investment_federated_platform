@@ -13,7 +13,7 @@ COPY generated/policy/bundle/ /policy/bundle/
 # (The OPA image has no shell, so the steps use the exec form.)
 # ---------------------------------------------------------------------------
 FROM runtime-base AS test
-COPY deploy/images/opa/tests/ /policy/tests/
+COPY policy/rego/*_test.rego /policy/tests/
 RUN ["/opa", "check", "--strict", "--bundle", "/policy/bundle"]
 RUN ["/opa", "test", "--verbose", "/policy/bundle", "/policy/tests"]
 

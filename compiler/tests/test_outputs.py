@@ -66,16 +66,22 @@ def test_steward_mapping_and_lenses(real):
     onto = ontology.load(ROOT, Problems(ROOT))
     assert len(lenses) == len(onto.classes) + len(onto.relations)
     holding = next(lens for lens in lenses if lens["name"] == ['"stwl"', '"holding"'])
-    assert holding == {"base": ['"stw"', '"holding"'], "name": ['"stwl"', '"holding"'], "type": "BasicLens",
+    assert holding == {"baseRelation": ['"stw"', '"holding"'], "name": ['"stwl"', '"holding"'], "type": "BasicLens",
+                       "columns": {"added": [], "hidden": []},
                        "nonNullConstraints": {"added": ['"id"', '"source"', '"valid_from"', '"known_at"']},
                        "uniqueConstraints": {"added": [{"determinants": ['"id"'], "name": "holding_uq"}]}}
+    # Ontop 5.5.0 (JsonBasicLens) reads exactly these fields; "base" is not one of them, and a lens
+    # without "baseRelation" or "columns" stops Ontop with a NullPointerException.
+    for lens in lenses:
+        assert {"name", "baseRelation", "columns", "type"} <= lens.keys() and "base" not in lens
+        assert lens["type"] == "BasicLens" and lens["columns"] == {"added": [], "hidden": []}
     relation = next(lens for lens in lenses if lens["name"] == ['"stwl"', '"rel_issued_by"'])
     assert relation["uniqueConstraints"]["added"][0]["determinants"] == ['"src_id"', '"dst_id"']
     mapping = real.files["ontop/steward/mapping.obda"].decode()
     assert 'FROM "stwl"."holding"' in mapping and '"stw".' not in mapping and "ifp:weight {weight}" not in mapping
     views = real.files["db/record/0005_stw_views.sql"].decode()
     for lens in lenses:
-        assert f"CREATE VIEW stw.{lens['base'][1].strip(chr(34))} " in views
+        assert f"CREATE VIEW stw.{lens['baseRelation'][1].strip(chr(34))} " in views
 
 
 def test_builder_plans(real):

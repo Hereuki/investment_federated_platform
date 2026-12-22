@@ -1,10 +1,14 @@
 {
   "relations": [
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"benchmark\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"benchmark\""
@@ -31,10 +35,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"client\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"client\""
@@ -61,10 +69,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"client_contact\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"client_contact\""
@@ -91,10 +103,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"deal_event\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"deal_event\""
@@ -122,10 +138,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"employee\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"employee\""
@@ -152,10 +172,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"engagement\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"engagement\""
@@ -183,10 +207,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"esg_assessment\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"esg_assessment\""
@@ -214,10 +242,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"esg_topic\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"esg_topic\""
@@ -246,10 +278,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"factor_exposure\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"factor_exposure\""
@@ -276,10 +312,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"fund\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"fund\""
@@ -306,10 +346,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"holding\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"holding\""
@@ -335,10 +379,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"instrument\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"instrument\""
@@ -366,10 +414,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"issuer\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"issuer\""
@@ -396,10 +448,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"jurisdiction\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"jurisdiction\""
@@ -427,10 +483,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"macro_indicator\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"macro_indicator\""
@@ -458,10 +518,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"mandate\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"mandate\""
@@ -488,10 +552,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"mandate_restriction\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"mandate_restriction\""
@@ -519,10 +587,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"person\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"person\""
@@ -549,10 +621,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"portfolio\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"portfolio\""
@@ -580,10 +656,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"regulation\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"regulation\""
@@ -611,10 +691,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_assesses\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_assesses\""
@@ -642,10 +726,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_benchmarked_against\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_benchmarked_against\""
@@ -673,10 +761,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_classified_as\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_classified_as\""
@@ -704,10 +796,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_concerns_topic\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_concerns_topic\""
@@ -735,10 +831,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_contact_for\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_contact_for\""
@@ -766,10 +866,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_domiciled_in\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_domiciled_in\""
@@ -797,10 +901,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_engages_with\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_engages_with\""
@@ -828,10 +936,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_excludes_sector\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_excludes_sector\""
@@ -859,10 +971,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_exposure_of\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_exposure_of\""
@@ -890,10 +1006,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_given_by\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_given_by\""
@@ -921,10 +1041,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_governed_by\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_governed_by\""
@@ -952,10 +1076,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_has_mandate_portfolio\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_has_mandate_portfolio\""
@@ -983,10 +1111,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_has_portfolio\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_has_portfolio\""
@@ -1014,10 +1146,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_held_in\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_held_in\""
@@ -1045,10 +1181,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_holds_instrument\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_holds_instrument\""
@@ -1076,10 +1216,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_holds_role_at\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_holds_role_at\""
@@ -1107,10 +1251,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_issued_by\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_issued_by\""
@@ -1138,10 +1286,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_led_by\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_led_by\""
@@ -1169,10 +1321,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_listed_on\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_listed_on\""
@@ -1200,10 +1356,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_part_of_sector\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_part_of_sector\""
@@ -1231,10 +1391,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_part_of_topic\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_part_of_topic\""
@@ -1262,10 +1426,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_peer_of\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_peer_of\""
@@ -1293,10 +1461,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_restricts\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_restricts\""
@@ -1324,10 +1496,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_sensitive_to\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_sensitive_to\""
@@ -1355,10 +1531,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_subject_to\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_subject_to\""
@@ -1386,10 +1566,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_supplies_to\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_supplies_to\""
@@ -1417,10 +1601,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_targets\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_targets\""
@@ -1448,10 +1636,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"rel_to_factor\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"rel_to_factor\""
@@ -1479,10 +1671,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"risk_factor\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"risk_factor\""
@@ -1510,10 +1706,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"sector_node\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"sector_node\""
@@ -1542,10 +1742,14 @@
       }
     },
     {
-      "base": [
+      "baseRelation": [
         "\"stw\"",
         "\"venue\""
       ],
+      "columns": {
+        "added": [],
+        "hidden": []
+      },
       "name": [
         "\"stwl\"",
         "\"venue\""

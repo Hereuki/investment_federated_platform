@@ -89,7 +89,7 @@
     "ontop/research/ontology.ttl": "sha256:0dc334e09804d5d18590e9b07245cd898e2db92feff5503cb588071bd041c94b",
     "ontop/risk/mapping.obda": "sha256:a39c3913deb59c3d0f99b488c72b8c70be853ade6ca9dc828cf1d48044ae31f0",
     "ontop/risk/ontology.ttl": "sha256:cac891f96ed12ae9096837b886efd4098c72f00274b816864783ccae926a902b",
-    "ontop/steward/lenses.json": "sha256:8895b568ff5db34104649088d0a24fcbbc4122c0b47b6a3bf4c22f6113390394",
+    "ontop/steward/lenses.json": "sha256:f7b07799202b197f75d042b69b9430686da5d69f40989699d9589182ba23216b",
     "ontop/steward/mapping.obda": "sha256:d053e556d595891c4076e8d093acc2a8b581531326e548a868342b65c7d6d2de",
     "ontop/steward/ontology.ttl": "sha256:a41c8dcffaf76055f1326c9625c725906286c6f429c71018017e7efa44f5673b",
     "ontop/sys-sample-dashboard/mapping.obda": "sha256:0867ae9e38cdaf0c6636a0d6c7ec311549f22fffbedb057260bc0d8636e15477",
@@ -166,11 +166,11 @@
   "parts": {
     "checks": "sha256:8b38192d1c78951fcd9518db05e2831f43e3f9f095312fff3878725c87dbc281",
     "contracts": "sha256:2c945113d019e4611434fd90a2c5951acab3d916fe4c0f85fa494b82330dd1a4",
-    "mappings": "sha256:cc3f09a3e3bd4f5f239514ed59aaca8be90f48318cb0f8696ee173f5e4659eb5",
+    "mappings": "sha256:475f8439843d451ec986eac3252362c5afd3d88e88d4d078fcc870a19ff4ecc2",
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
     "policy": "sha256:44350bf069782fae0ec3abd4c9b458b312c3204386788f77f8427a578a7e31ca",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
     "templates": "sha256:d66689e9ce5065b261aee0b6f64d7c5f4d65474a7e3a40175385fea7d3cadbf9"
   },
-  "release": "sha256:15ce48a1b1ccbca848430582eaf00fab5e5f3ead11d076772826648cfa58eeb0"
+  "release": "sha256:5061c8e9a4d5b5cbd7b23afa238dfd935902cfcb33d152712a551217d0858ae9"
 }

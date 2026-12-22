@@ -107,13 +107,11 @@ script removes everything (`down --volumes`) at the end. The cases are in `TESTP
 
 ## Known gaps
 
-- **Steward lenses.** `generated/ontop/steward/lenses.json` names the base relation `base` and has
-  no `columns`; Ontop 5.5.0 reads `baseRelation` and needs `columns` (it stops with a
-  NullPointerException in `JsonBasicLens`). The format comes from `generated-layout.md`, 7.3, and
-  the compiler (`compiler/compiler/ontop.py`). Until it is fixed there (CMP-17, branch 31), the
-  steward endpoints of the stack cannot become ready; the L2 test image rewrites the two field
-  names so that ONT-18 tests the steward modes. In the stack they are also `failed` until the
-  record migrations are applied (ingest-batch, branch 12).
+- **Steward endpoints wait for the record migrations.** The generated lenses use the form Ontop
+  5.5.0 reads (`baseRelation`, `columns`; fixed in `fix/compiler-steward-lens-format`), and ONT-18
+  tests the generated file as it is. In the stack the steward endpoints stay `failed` until the
+  record migrations are applied (ingest-batch, branch 12). The full CMP-17 check (every declared
+  key holds in the data) stays with branch 31.
 - **arm64.** Built and tested on amd64 only; the arm64 Python archive is pinned by its checksum
   but was not run*.
 

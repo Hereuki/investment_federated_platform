@@ -1,0 +1,639 @@
+# registry-api: builds, slots, the build queue and restrictions
+
+Terms used here:
+
+- **Build**: one finished copy of a projection for one wall scope and one time pair, in its own
+  schema of `serving-db`. A **standing** build is rebuilt and kept live; a **requested** build is
+  made once for an earlier date and expires.
+- **Slot**: one of the ten Ontop containers of a cell. A slot serves one build at a time.
+- **Generation**: a counter per slot that grows by one on every change of what the slot serves.
+- **Build request**: an entry in the queue the projection builder works through.
+- **Restriction**: an entry of the query-time deny list: entities whose facts must be removed
+  from every answer, in every wall scope.
+
+## 1. Purpose
+
+`registry-api` holds the **dynamic** state of one cell: which builds exist and which is live,
+which slot serves which build, the queue of build requests, and the restriction list. It holds
+no contract, template or policy text (those are baked into images), builds nothing, and never
+touches `serving-db`, a slot file or a credential file.
+
+## 2. Runs as
+
+| Item | Value |
+|---|---|
+| Container | `registry-api-<cell>` |
+| Image | `ifp/registry-api` (`services/registry-api/`); holds `generated/policy/data.json`, `generated/contracts/`, `generated/release.json` |
+| Networks | `<cell>-control`, `<cell>-platform-db` |
+| Keys | `private/registry-api/assertion.key`; the public folder |
+| Waits for | `keys-init-<cell>` completed, `platform-db-<cell>` healthy |
+
+Who may call it (`topology.yaml`, `allowed_calls`). Every caller sends the service assertion
+only, except that restriction changes also need an approval token.
+
+| Caller | Routes |
+|---|---|
+| `ask-service` | 5.1 (which agents have a live build for a context); 5.2 without the restricted entities; 5.7 (state of a build request) |
+| `query-api`, `systems-query`, `xregion-query` | 5.2 (live build, slot, restricted entities); 5.4 |
+| `query-api` | also 5.6 and 5.7 (build requests made for a person) |
+| `steward-query` | 5.4 (restrictions) |
+| `oversight-service` | 5.1 and 5.3 (builds and slots); 5.5 (add or remove a restriction, with approval) |
+| `projection-builder` | 5.3, 5.6, 5.7, 5.8 to 5.14 (the builder protocol) |
+| `first-builds` | 5.6, 5.7 (queue the standing builds; poll them) |
+
+## 3. Settings
+
+| Variable | Type | Default | Meaning |
+|---|---|---|---|
+| common settings | | | `IFP_SERVICE=registry-api` |
+| `PLATFORM_DB_HOST` | string | required | `platform-db-<cell>` |
+| `PLATFORM_DB_PORT` | integer | `5432` | |
+| `DB_NAME` | string | `registry` | |
+| `IFP_PW_REGISTRY_OWNER` | string | required | role `registry_owner`, migrations only |
+| `IFP_PW_REGISTRY_APP` | string | required | role `registry_app` |
+| `AUDIT_URL` | string | required | `http://audit-service-<cell>:8000` |
+| `REGISTRY_SLOT_COUNT` | integer | `10` | rows of `reg.slot`; must equal the number of slot containers |
+
+Read from `generated/policy/data.json` (key `ifp`): `wall_scopes` (id, slug, walls, region,
+cell), `standing_builds`, `contracts` (which projections exist), and `caps`
+(`requested_build_ttl_hours`, default 24).
+
+## 4. Rules that hold on every route
+
+| Rule | Detail |
+|---|---|
+| Wall filter | Every route that returns builds takes a `wall_scope` parameter. The caller must fill it from the session token it holds (never from a person's request). A build is returned only if its `walls` are all among the walls of that scope (`reg.build.walls <@ scope walls`); the all-walls scope `<cell>-all` returns every build. Callers are trusted platform services; an agent or a system cannot reach this service |
+| Who reads restrictions | only `query-api`, `steward-query`, `systems-query`, `xregion-query`. No other caller is ever given a restricted entity |
+| Not secret | `last_restriction_change_at` and the boolean `standing_restriction_notice` |
+| State changes | each is one database transaction. A change that must be audited writes its audit event **before** it commits; if `audit-service` cannot be reached the change is rolled back and the answer is 503 `audit_unavailable` |
+| Unknown ids | 404 `not_found` |
+
+Status of a build (`reg.build.status`):
+
+```
+queued -> building -> testing -> live -> previous -> retired
+                 \-> failed  <-/
+```
+
+| Status | Meaning |
+|---|---|
+| `building` | claimed by the builder; its schema is being filled |
+| `testing` | locked, assigned to a slot, publish tests running |
+| `live` | answers questions. At most one per (`projection`, `wall_scope`) with `time_mode = latest` |
+| `previous` | the build that was live before the last switch; kept (schema and reader role, no slot) for rollback. At most one per pair |
+| `retired` | dropped from `serving-db` |
+| `failed` | never went live; `failure_code` says why. `retired_at` is set once its remains are dropped |
+
+`queued` is the state of a request that has no build yet (`reg.build_request.status`); a row of
+`reg.build` is created when the request is claimed.
+
+A build as returned by every route below (fields are always present; null when not set):
+
+```json
+{
+  "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e",
+  "projection": "risk",
+  "wall_scope": "eu-m001",
+  "walls": ["M-EU-001"],
+  "region": "EU",
+  "kind": "standing",
+  "time_mode": "latest",
+  "as_of": "2026-12-21",
+  "known_at": "2026-12-21T08:40:11Z",
+  "cutoff": "2026-12-21T08:40:11Z",
+  "status": "live",
+  "slot_no": 3,
+  "slot_identity": "ontop-slot-03",
+  "manifest_sha256": "1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e",
+  "synthetic": true,
+  "resident": true,
+  "items_outside_view": 117,
+  "sources_left_out": [],
+  "request_id": "req_8f7e6d5c4b3a29180f7e6d5c4b3a2918",
+  "created_at": "2026-12-21T08:40:11Z",
+  "published_at": "2026-12-21T08:40:58Z",
+  "live_at": "2026-12-21T08:41:31Z",
+  "retired_at": null,
+  "expires_at": null,
+  "failure_code": null
+}
+```
+
+`sources_left_out` is the manifest's list of the same name: the ids of the data products a build
+for an earlier date had to leave out because they do not state when their rows became
+available (for example `["internal.engagements"]`). It is `[]` for a standing build and until
+the build is published. Callers that show a view to a person (`ask-service`) pass it on.
+
+`slot_identity` is `ontop-slot-` + the slot number with two digits; it is the audience of the
+assertion a caller sends to that slot. The manifest document is returned only by 5.3 (one build).
+
+## 5. API
+
+### 5.1 `GET /v1/live-builds` - which projections are live for a wall scope
+
+Callers: `ask-service`, `oversight-service`. Query: `wall_scope` (required).
+
+Returns the live standing builds whose `wall_scope` **equals** the parameter (one per
+projection). Response `200`:
+
+```json
+{
+  "items": [
+    { "projection": "risk", "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e", "wall_scope": "eu-m001",
+      "published_at": "2026-12-21T08:40:58Z", "live_at": "2026-12-21T08:41:31Z",
+      "synthetic": true, "resident": true }
+  ],
+  "next_cursor": null
+}
+```
+
+`published_at` is the moment the build's publish tests passed (the manifest's `built_at`). It is
+the value every service shows as "built at" and measures a view's age from. `live_at` is the
+moment of the switch; it is used only for the standing restriction notice.
+
+An unknown scope gives 404 `not_found`; a scope with no live build gives an empty list (this is
+a statement about the platform, not a refusal about data).
+
+### 5.2 `POST /v1/builds/resolve` - the build to answer from
+
+Callers: `query-api`, `systems-query`, `xregion-query`, on every request, never cached; and
+`ask-service`, to learn the state and stamps of the build a turn will use.
+
+Request:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `projection` | string | yes | the token's `projection` |
+| `wall_scope` | string | yes | the token's `wall_scope` |
+| `time_pair` | object | yes | the token's `tp`: `{ "mode": "latest" }` or `{ "mode": "fixed", "as_of": "...", "known_at": "..." }` |
+
+Selection: mode `latest` - the build with `status = live`, `kind = standing`, this projection
+and scope. Mode `fixed` - the build with `status = live`, `kind = requested`, the same
+projection, scope, `as_of` and `known_at`, and `expires_at` in the future.
+
+Response `200`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `build` | object | section 4 |
+| `standing_restriction_notice` | boolean | true if `last_restriction_change_at` is later than the build's `live_at` |
+| `last_restriction_change_at` | string or null | |
+| `restricted_entities` | array or null | every entity of every restriction in force: `{ "class": "ifp:Issuer", "id": "ISS-GL-0042" }`, without duplicates. Always complete for the three query API instances; always **null** for `ask-service` |
+
+Errors: 404 `no_live_build` (no such build; the caller may offer to request one for a fixed time
+pair); 422 `validation_failed`.
+
+Example:
+
+```json
+{ "projection": "risk", "wall_scope": "eu-m001", "time_pair": { "mode": "latest" } }
+```
+
+```json
+{
+  "build": { "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e", "projection": "risk", "wall_scope": "eu-m001",
+             "walls": ["M-EU-001"], "region": "EU", "kind": "standing", "time_mode": "latest",
+             "as_of": "2026-12-21", "known_at": "2026-12-21T08:40:11Z", "cutoff": "2026-12-21T08:40:11Z",
+             "status": "live", "slot_no": 3, "slot_identity": "ontop-slot-03",
+             "manifest_sha256": "1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e",
+             "synthetic": true, "resident": true, "items_outside_view": 117, "sources_left_out": [],
+             "request_id": "req_8f7e6d5c4b3a29180f7e6d5c4b3a2918",
+             "created_at": "2026-12-21T08:40:11Z", "published_at": "2026-12-21T08:40:58Z",
+             "live_at": "2026-12-21T08:41:31Z", "retired_at": null, "expires_at": null, "failure_code": null },
+  "standing_restriction_notice": true,
+  "last_restriction_change_at": "2026-12-21T10:05:49Z",
+  "restricted_entities": [ { "class": "ifp:Issuer", "id": "ISS-GL-0042" },
+                           { "class": "ifp:Instrument", "id": "INS-GL-0042" } ]
+}
+```
+
+### 5.3 `GET /v1/builds`, `GET /v1/builds/{build_id}`, `GET /v1/slots`
+
+Callers: `oversight-service`, `projection-builder`.
+
+| Route | Query | Response |
+|---|---|---|
+| `GET /v1/builds` | `wall_scope` (required for `oversight-service`: the steward session's scope; optional for `projection-builder`), `status` (repeatable), `projection`, `kind`, `limit`, `cursor` | `{ "items": [ <build> ], "next_cursor": ... }`, newest first, filtered by the wall rule of section 4 |
+| `GET /v1/builds/{build_id}` | `wall_scope` as above | the build, plus `manifest` (the manifest document, `data-model.md` 3.4, or null) |
+| `GET /v1/slots` | - | `{ "items": [ { "slot_no": 3, "slot_identity": "ontop-slot-03", "state": "assigned", "build_id": "b_...", "generation": 17, "updated_at": "..." } ], "next_cursor": null }`. For `oversight-service` the `build_id` of a slot whose build fails the wall filter is null |
+
+Errors: 404 `not_found` (unknown, or outside the wall filter); 422 `validation_failed`
+(`oversight-service` without `wall_scope`).
+
+### 5.4 `GET /v1/restrictions` - the restriction list
+
+Callers: `query-api`, `steward-query`, `systems-query`, `xregion-query`. Anyone else:
+403 `caller_not_allowed`.
+
+Query: `state` = `active` (default) or `all`. `all` (with removed entries, for the compliance
+screen) is allowed for `steward-query` only; otherwise 403 `caller_not_allowed`. The list is
+never cut: `limit` and `cursor` are not accepted.
+
+Response `200`:
+
+```json
+{
+  "items": [
+    { "restriction_id": "rst_3c2b1a0f9e8d4c7b6a5f4e3d2c1b0a9f",
+      "entities": [ { "class": "ifp:Issuer", "id": "ISS-GL-0042" }, { "class": "ifp:Instrument", "id": "INS-GL-0042" } ],
+      "reason_code": "inside_information",
+      "added_at": "2026-12-21T10:05:49Z",
+      "added_by": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "add_approved_by": "9f8e7d6c-5b4a-4f3e-9d2c-1b0a9f8e7d6c",
+      "removed_at": null, "removed_by": null, "remove_approved_by": null }
+  ],
+  "next_cursor": null,
+  "last_restriction_change_at": "2026-12-21T10:05:49Z"
+}
+```
+
+### 5.5 `POST /v1/restrictions` and `DELETE /v1/restrictions/{restriction_id}`
+
+Caller: `oversight-service`. Credential: assertion + approval token in `X-IFP-Approval`
+(`tokens.md`, section 5.3).
+
+Add - request:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `entities` | array | yes, 1 to 50 | `{ "class": "<ontology term>", "id": "<business id>" }` |
+| `reason_code` | string | yes | one of `tokens.md`, section 5.2 |
+
+Remove - no body.
+
+Checks:
+
+| Check | On failure |
+|---|---|
+| approval token: signature (session key), `typ` `ifp-approval+jwt`, `cell`, `aud` is `registry-api`, `exp`, `requested_by` differs from `approved_by` | 403 `approval_invalid` |
+| add: `kind` is `restriction_add`; `target.entities` equals the body's `entities` (same set); `reason_code` equal. Remove: `kind` is `restriction_remove`; `target.restriction_id` equals the path | 403 `approval_invalid` |
+| the `apr` is in no `add_approval_id` or `remove_approval_id` | 409 `approval_already_used` |
+| remove: the restriction exists; is still in force | 404 `not_found`; 409 `restriction_not_active` |
+| the audit event is written | 503 `audit_unavailable`; nothing changed |
+
+Effect, in one transaction: the row is inserted (or `removed_at`, `removed_by`,
+`remove_approved_by`, `remove_approval_id` are set); `reg.cell_state.last_restriction_change_at`
+is set to now; the audit event `restriction.added` or `restriction.removed` is written. From the
+next call of 5.2 on, every query API instance sees the change.
+
+Response `201` (add) or `200` (remove): the restriction as in 5.4, plus `audit_ref`.
+
+Example (add):
+
+```json
+{ "entities": [ { "class": "ifp:Issuer", "id": "ISS-GL-0042" }, { "class": "ifp:Instrument", "id": "INS-GL-0042" } ],
+  "reason_code": "inside_information" }
+```
+
+```json
+{ "restriction_id": "rst_3c2b1a0f9e8d4c7b6a5f4e3d2c1b0a9f",
+  "entities": [ { "class": "ifp:Issuer", "id": "ISS-GL-0042" }, { "class": "ifp:Instrument", "id": "INS-GL-0042" } ],
+  "reason_code": "inside_information", "added_at": "2026-12-21T10:05:49Z",
+  "added_by": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "add_approved_by": "9f8e7d6c-5b4a-4f3e-9d2c-1b0a9f8e7d6c",
+  "removed_at": null, "removed_by": null, "remove_approved_by": null,
+  "audit_ref": "evt_7c6b5a4f3e2d4c1b0a9f8e7d6c5b4a3f" }
+```
+
+### 5.6 `POST /v1/build-requests` - put a build in the queue
+
+Callers: `first-builds` (standing, at every start), `projection-builder` (a rebuild of a
+standing build: its hourly refresh, or a person's `rebuild` command), `query-api` (a build for
+an earlier date, for a person).
+
+Request:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `projection` | string | yes | |
+| `wall_scope` | string | yes | wall scope id |
+| `kind` | string | yes | `standing` or `requested` |
+| `time_mode` | string | yes | `latest` (standing) or `fixed` (requested) |
+| `as_of` | date or null | with `fixed` | |
+| `known_at` | timestamp or null | with `fixed` | |
+| `requested_by` | string | yes | `service:first-builds`, `service:projection-builder`, or `person:<Keycloak sub>` (filled by `query-api` from the session token) |
+| `reason` | string | standing: yes | why the build is asked for. Standing: `first_start` (`first-builds`), `age` (the live build is older than the threshold), `new_data` (a source was loaded after the live build's cut-off), `manual` (a person's `rebuild` command), `repair` (after a failed build). Requested: the registry sets `question`; a caller may leave the field out |
+| `only_if_no_live_build` | boolean | no, default false | standing only. True: if a live build for this projection and scope exists, nothing is queued and the request that made it is returned (`200`, `existing: true`, `status: done`) |
+| `rebuild_if_older_than_seconds` | integer or null | no, default null | standing only, read only together with `only_if_no_live_build: true`. If the live build's `published_at` is older than this many seconds, the request is queued all the same. `first-builds` and the builder's refresh send `302400` (84 hours, half of `max_build_age_hours`), so a view is replaced long before it would be refused as too old |
+
+Checks (structure and two early refusals; whether the build **may** be made is decided by the
+builder with the policy engine, decision point `ifp/build/allow`):
+
+| Check | On failure |
+|---|---|
+| projection and wall scope exist in the policy data; the scope belongs to this cell and is not the all-walls scope | 422 `validation_failed` |
+| `standing` goes with `latest` and a `service:` requester; `requested` goes with `fixed`, both times, and a `person:` requester | 422 `validation_failed` |
+| `first-builds` and `projection-builder` may send `standing` only; `query-api` may send `requested` only | 403 `caller_not_allowed` |
+| `requested` only, early refusal: the requester has already made `caps.requested_builds_per_person_per_day` (3) requests of kind `requested` in the last 24 hours | 429 `queue_cap_reached`; no row is made |
+| `requested` only, early refusal: fewer than 2 slots are `idle`. One idle slot is always kept for a standing rebuild or a rollback | 503 `no_free_slot`; no row is made |
+| a request by a service (`standing`): the audit event `build.requested` is written | 503 `audit_unavailable` |
+
+The two early refusals let a person hear "no" at once. The policy engine applies the same rules
+again when the builder claims the request, and that decision is the one of record. For a request
+by a person, `query-api` writes `build.requested` itself (it holds the session token); the
+registry writes it only for requests by a service, so each request has exactly one event.
+
+De-duplication: if a request with the same projection, scope, kind, `as_of` and `known_at` is
+`queued` or `claimed`, it is returned again (`200`, `existing: true`). For `requested`: if a live,
+unexpired build for the same key exists, the request that made it is returned (`200`,
+`existing: true`). Otherwise a new row is made (`201`).
+
+Response:
+
+```json
+{
+  "request_id": "req_8f7e6d5c4b3a29180f7e6d5c4b3a2918",
+  "projection": "risk", "wall_scope": "eu-m001", "kind": "requested", "time_mode": "fixed",
+  "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z",
+  "requested_by": "person:7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10",
+  "reason": "question",
+  "requested_at": "2026-12-21T09:20:00Z",
+  "status": "queued",
+  "claimed_at": null, "finished_at": null,
+  "build_id": null, "build_status": null,
+  "refusal_code": null, "failure_code": null,
+  "existing": false,
+  "audit_ref": null
+}
+```
+
+`audit_ref` is the id of the `build.requested` event when the registry wrote it (a request by a
+service); null otherwise.
+
+### 5.7 `GET /v1/build-requests/{request_id}` and `GET /v1/build-requests`
+
+Callers: `first-builds`, `query-api`, `projection-builder`, `ask-service`.
+
+`GET /v1/build-requests/{request_id}`: the object of 5.6 (without `existing` and `audit_ref`).
+`build_status` and `failure_code` are copied from the request's build.
+
+`GET /v1/build-requests`: query `status` (repeatable), `kind`, `requested_by`, `projection`,
+`wall_scope`, `as_of`, `known_at`, `limit`, `cursor`; newest first. `ask-service` and
+`query-api` must give `projection` and `wall_scope` (from the session token).
+
+| Request status | Meaning |
+|---|---|
+| `queued` | waiting |
+| `claimed` | the builder is working on it; `build_id` is set |
+| `done` | its build went live |
+| `failed` | the build failed; `failure_code` says why |
+| `refused` | the policy engine said no; `refusal_code` says why (for example `queue_cap_reached`, `no_free_slot`, `time_pair_not_allowed`) |
+
+### 5.8 `POST /v1/build-requests/claim` - the builder takes the next request
+
+Caller: `projection-builder`. Body `{}`.
+
+If a request is already `claimed` and unfinished (the builder restarted), it is returned again
+with `resumed: true`. Otherwise the oldest `queued` request is taken (standing before requested,
+then by `requested_at`): its status becomes `claimed`, and a `reg.build` row is created with a
+new random `build_id` and status `building`.
+
+Response `200`, or `204` with no body when the queue is empty:
+
+```json
+{
+  "request": { "request_id": "req_8f7e6d5c4b3a29180f7e6d5c4b3a2918", "projection": "risk",
+               "wall_scope": "eu-m001", "kind": "requested", "time_mode": "fixed",
+               "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z",
+               "requested_by": "person:7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10",
+               "reason": "question", "requested_at": "2026-12-21T09:20:00Z" },
+  "build_id": "b_7e6d5c4b3a2f4e1d0c9b8a7f6e5d4c3b",
+  "walls": ["M-EU-001"],
+  "region": "EU",
+  "state": { "free_slots": 2, "requested_today": 1 },
+  "resumed": false
+}
+```
+
+`request` also carries `reason`. `state.free_slots` counts slots in state `idle`. `state.requested_today` counts requests of kind
+`requested` by the same `requested_by` in the last 24 hours, this one not counted. Both go into
+the policy input unchanged.
+
+### 5.9 `POST /v1/build-requests/{request_id}/refuse`
+
+Caller: `projection-builder`, after the policy engine said no. Body:
+`{ "refusal_code": "queue_cap_reached", "decision_id": "<string or null>" }`. The request becomes
+`refused`; its build becomes `failed` with the same code and `retired_at` set (nothing was made).
+Response `200`: the request. Errors: 409 `request_not_claimed`.
+
+### 5.10 `POST /v1/builds/{build_id}/reserve-slot`
+
+Caller: `projection-builder`, when the build is locked and ready to be served. Body `{}`.
+
+Takes the idle slot with the lowest number: `state` becomes `assigned`, `build_id` is set,
+`generation` grows by one. The build becomes `testing` with that `slot_no`.
+
+Response `200`: `{ "slot_no": 9, "slot_identity": "ontop-slot-09", "generation": 18 }`.
+The builder writes this `generation` into the slot's assignment file.
+Errors: 409 `no_free_slot`; 409 `build_state_conflict` (the build is not `building`, or is a
+`previous` build being rolled back and already has a slot).
+
+### 5.11 `POST /v1/builds/{build_id}/publish` - switch
+
+Caller: `projection-builder`, after every publish test passed.
+
+Request:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `manifest` | object | yes | the manifest document (`data-model.md`, 3.4) |
+| `manifest_sha256` | string | yes | 64 hex; must equal the SHA-256 of the canonical JSON of `manifest` |
+| `rollback` | boolean | no, default false | true when a `previous` build is made live again |
+
+Checks: the build is `testing` (or `previous` with a reserved slot when `rollback` is true),
+else 409 `build_state_conflict`; the manifest's `build_id`, `projection`, `wall_scope`, `walls`
+and `region` equal the row, and the hash matches, else 422 `manifest_mismatch`.
+
+Effect, in one transaction:
+
+1. the row takes `as_of`, `known_at`, `cutoff`, `synthetic`, `resident`, `items_outside_view`
+   and `sources_left_out` from the manifest; `published_at` = the manifest's `built_at`; `status` = `live`;
+   `live_at` = now; for a requested build `expires_at` = `live_at` + 24 hours;
+2. standing build: the build that was live for the same projection and scope becomes `previous`
+   and its slot becomes `draining`; a build that was `previous` before stays `previous` until
+   the builder retires it (it appears in 5.14);
+3. the request becomes `done`;
+4. the audit event `build.switched` is written.
+
+Response `200`:
+
+```json
+{
+  "build": { "...": "the build, section 4, now live" },
+  "replaced": { "build_id": "b_1a0f9e8d7c6b4a5f4e3d2c1b0a9f8e7d", "slot_no": 3 },
+  "audit_ref": "evt_2f1e0d9c8b7a4f6e5d4c3b2a1f0e9d8c"
+}
+```
+
+`replaced` is null when no build was live before. The builder then drains and releases the old
+slot (5.13).
+
+### 5.12 `POST /v1/builds/{build_id}/fail`
+
+Caller: `projection-builder`. Body: `{ "failure_code": "publish_test_failed", "step": "test" }`.
+`failure_code` is a `snake_case` code without business content (`row_cap_exceeded`,
+`publish_test_failed`, `no_free_slot`, `source_not_registered`, `slot_not_ready`,
+`dependency_unavailable`, `build_identity_mismatch`, `internal_error`); `step` is one of
+`policy`, `select`, `weight`, `augment`, `embed`, `publish`, `test`.
+
+Effect: the build becomes `failed`; its slot, if it had one, becomes `draining`; the request
+becomes `failed`. The live build is not touched. Response `200`:
+`{ "build": { ... }, "slot_no": 9 }` (`slot_no` null if none was reserved). Errors:
+409 `build_state_conflict` (the build is `live`, `previous` or `retired`).
+
+### 5.13 `POST /v1/slots/{slot_no}/release`
+
+Caller: `projection-builder`, after the slot's grace period. Body `{}`. The slot must be
+`draining` (else 409 `slot_state_conflict`). It becomes `idle`, `build_id` NULL, `generation`
+grows by one. Response `200`: `{ "slot_no": 3, "generation": 19 }`. The builder writes an idle
+assignment file with this generation.
+
+### 5.14 `GET /v1/builds/due-for-retire`, `POST /v1/builds/{build_id}/expire` and `POST /v1/builds/{build_id}/retire`
+
+Caller: `projection-builder`.
+
+`POST /v1/builds/{build_id}/expire` (body `{}`) ends the life of a requested build early. It is
+called by the builder's command `expire` (`api/projection-builder.md`, section 14), so that a
+test or an operator can free the slot without waiting 24 hours. The build must be `live` and of
+kind `requested`, else 409 `build_state_conflict`. Effect: `expires_at` = now. The build is then
+listed by `due-for-retire` like any expired build and the builder retires it in its next round.
+Response `200`: the build.
+
+`GET /v1/builds/due-for-retire` returns `{ "items": [ <build> ], "next_cursor": null }` with:
+
+- `failed` builds whose `retired_at` is null;
+- `previous` builds for which a newer `previous` build of the same projection and scope exists;
+- `live` requested builds whose `expires_at` has passed (their slot is set to `draining` when
+  they are listed, and 5.2 no longer returns them).
+
+`POST /v1/builds/{build_id}/retire` (body `{}`), called after the builder has removed the files
+and dropped the schema: `retired_at` = now; `status` = `retired` (a `failed` build keeps
+`failed`). Errors: 409 `build_is_live` (a live standing build, or a requested build that has not
+expired); 409 `slot_state_conflict` (the build still holds a slot).
+
+### 5.15 Health and error codes
+
+`GET /healthz`, `GET /readyz` (checks: `platform_db`, `release_recorded`).
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `approval_invalid` | 5.5 |
+| 404 | `no_live_build` | 5.2 |
+| 409 | `approval_already_used`, `restriction_not_active` | 5.5 |
+| 409 | `no_free_slot`, `build_state_conflict`, `slot_state_conflict`, `request_not_claimed`, `build_is_live` | 5.9 to 5.14 (`no_free_slot` here: reserve-slot found no idle slot) |
+| 429 | `queue_cap_reached` | 5.6: the person's daily cap of requested builds |
+| 503 | `no_free_slot` | 5.6: a requested build while fewer than 2 slots are idle. 503, not 409, because the caller did nothing wrong and may try again later |
+| 422 | `manifest_mismatch` | 5.11 |
+| 503 | `audit_unavailable` | an audited change while `audit-service` is down |
+| 503 | `registry_api_unavailable` | `platform-db` cannot be reached, or `release.loaded` is not recorded yet |
+
+## 6. Audit events
+
+| Event | When | Before or after |
+|---|---|---|
+| `release.loaded` | at every start | before the first request is served |
+| `build.requested` | 5.6, when a new row is made for a request by a service. `fields`: `request_id`, `projection`, `time_mode`, `reason` | before commit |
+| `build.switched` | 5.11 | before commit |
+| `restriction.added`, `restriction.removed` | 5.5. `fields` of `restriction.added`: `restriction_id`, `approval_id`, `requested_by`, `approved_by`, `reason_code`, `entity_count`. The event never names the entities: which entities are restricted is read only through the compliance screen (`api/oversight-service.md`, 5.10) | before commit |
+| `call.refused` | an incoming assertion fails | after the refusal is decided; the id is the error's `audit_ref` |
+
+Reads write no audit event (the query API instance audits the query they belong to).
+
+## 7. Calls it makes, data it owns, start-up
+
+| Callee | Path | When |
+|---|---|---|
+| `platform-db-<cell>` | SQL as `registry_owner` | migrations at start |
+| `platform-db-<cell>` | SQL as `registry_app` | everything else |
+| `audit-service-<cell>` | `POST /v1/events` | section 6 |
+
+Data it owns: database `registry`, schema `reg` (`data-model.md`, section 5.1): `reg.build`,
+`reg.slot`, `reg.build_request`, `reg.restriction`, `reg.cell_state`. Migrations:
+`services/registry-api/migrations/`, lock key `7802`.
+
+Start-up, before `/healthz` answers 200: read keys; read the policy data; apply migrations;
+make sure `reg.slot` has rows 1 to `REGISTRY_SLOT_COUNT` and `reg.cell_state` has its one row.
+Then, in the background, write `release.loaded`; until that succeeded every `/v1/` route answers
+503 `registry_api_unavailable` and `/readyz` shows `release_recorded: false`.
+
+Failure behaviour:
+
+| Dependency down | Behaviour |
+|---|---|
+| `platform-db` | every `/v1/` route: 503 `registry_api_unavailable` |
+| `audit-service` | reads and the unaudited builder steps (claim, reserve, fail, release, retire) keep working; 5.5, 5.6 and 5.11 answer 503 `audit_unavailable` and change nothing |
+
+## 8. Command line
+
+`docker compose exec registry-api-<cell> python -m app.cli <command>`:
+
+| Command | What it does | Exit code |
+|---|---|---|
+| `builds [--status S]` | prints the build table (ids, projection, scope, status, slot) | 0 |
+| `slots` | prints the slot table | 0 |
+| `queue` | prints the unfinished build requests | 0 |
+
+There is no command that changes a restriction: that needs two people and goes through 5.5.
+
+## 9. Test plan
+
+| # | Case | Expected |
+|---|---|---|
+| 1 | first start | ten idle slots, generation 0; one `reg.cell_state` row; `release.loaded` written |
+| 2 | queue, claim, reserve, publish a standing build | statuses `queued` -> `claimed`/`building` -> `testing` -> `live`; request `done`; `build.requested` and `build.switched` written |
+| 3 | publish a second build for the same pair | old build `previous`, its slot `draining`; exactly one `live` row (the partial unique index holds under two concurrent publishes: one gets 409) |
+| 4 | third publish | the oldest `previous` appears in `due-for-retire` |
+| 5 | reserve with no idle slot | 409 `no_free_slot`; nothing changed |
+| 6 | release | slot `idle`, generation + 1 |
+| 7 | same build request twice; `only_if_no_live_build` with a live build | second answer `200`, `existing: true`, same `request_id`; one audit event; nothing queued |
+| 7a | fourth `requested` build of one person within 24 hours; `requested` with exactly one idle slot; `standing` with exactly one idle slot | 429 `queue_cap_reached`; 503 `no_free_slot`, no row; the standing request is queued (201) |
+| 7c | `only_if_no_live_build: true` with `rebuild_if_older_than_seconds: 302400`: the live build was published 1 hour ago; 85 hours ago | `200`, `existing: true`, nothing queued; `201`, a new request with the given `reason` |
+| 7d | expire a live requested build; expire a standing build | `expires_at` = now, the build is in `due-for-retire`, resolve gives 404 `no_live_build`; 409 `build_state_conflict` |
+| 7e | **barrier**: the audit event `restriction.added` | holds `entity_count`, no entity id |
+| 7b | **barrier**: resolve by `ask-service` | `restricted_entities` is null |
+| 8 | claim with an unfinished claimed request | the same request, `resumed: true` |
+| 9 | resolve, mode `latest` and mode `fixed` | the right build; 404 `no_live_build` for another time pair and for an expired requested build |
+| 10 | manifest with another `wall_scope` or a wrong hash | 422 `manifest_mismatch` |
+| 11 | **barrier**: `GET /v1/restrictions` by `ask-service`, `oversight-service`, `projection-builder` | 403 `caller_not_allowed` |
+| 12 | **barrier**: `GET /v1/builds` with `wall_scope=eu-public` | builds of `eu-m001` are not listed; `GET /v1/builds/{id}` of one gives 404 `not_found` |
+| 13 | add a restriction with a valid approval token | 201; row with both people; `last_restriction_change_at` set; `restriction.added` written; the next resolve lists the entities and has `standing_restriction_notice: true` for builds made earlier |
+| 14 | **barrier**: add with no token; token with `aud` `audit-service`; kind `restriction_remove`; other entities than approved; `requested_by` equal to `approved_by`; expired | 403 `approval_invalid` each time; no row |
+| 15 | the same approval token twice | 409 `approval_already_used` |
+| 16 | remove; remove again | 200; then 409 `restriction_not_active`; the notice stays true until a newer build is live |
+| 17 | `audit-service` down during add, switch and queue | 503 `audit_unavailable`; database unchanged |
+| 18 | `platform-db` down | 503 `registry_api_unavailable` |
+| 19 | caller not on a route's list (for example `first-builds` on claim; `query-api` sending `standing`) | 403 `caller_not_allowed` |
+| 20 | expired requested build | listed in `due-for-retire`; its slot `draining`; not resolved |
+| 21 | retire a live standing build | 409 `build_is_live` |
+| 22 | rollback: reserve a slot for the `previous` build, publish with `rollback: true` | it is `live`; the build that was live is `previous`; `build.switched` has `rollback: true` |
+
+## Choices made here
+
+- Callers present the assertion only (as `allowed_calls` says). The wall filter on build
+  listings therefore uses a `wall_scope` parameter that the trusted caller copies from the
+  session token it holds.
+- The restricted entities travel inside the resolve answer, so a query API instance needs one
+  call per request and can never answer from a stale list.
+- `registry-api` creates the build id (at claim) and owns the slot generation; the builder
+  writes what it is given.
+- A `previous` build keeps its schema and reader role but not its slot (ten slots, eight
+  standing builds). Rollback reserves a slot again.
+- Whether a build may be made is decided by the builder with the policy engine; the registry
+  checks structure, gives the two counters the policy needs, and applies the two early refusals
+  named below.
+- `build.requested` is written here for requests by a service and by `query-api` for requests
+  by a person; a request that is only returned again (`existing: true`) writes no second event.
+- A person's request is refused early on the daily cap and on "no free slot" (so the query API
+  can answer at once); the policy engine repeats both checks when the build is claimed.
+- One idle slot is kept for standing builds: a requested build needs two idle slots. With eight
+  standing builds and ten slots, one requested build can be live at a time.
+- A request carries a `reason`. `rebuild_if_older_than_seconds` lets a caller say "rebuild only
+  if the live view is old" in one call, decided inside the registry's transaction.
+- A requested build can be expired early through its own route; the audit event of a new
+  restriction carries a count, not the entities.
+- `ask-service` may resolve a build and read build requests, but is never given a restricted
+  entity.
+- A failed build keeps the status `failed`; `retired_at` shows that its remains were dropped.
+- Own code 404 `no_live_build` (instead of the general `not_found`) because the caller acts on
+  it: it may offer to request a build.
+- No route lists restrictions to `oversight-service`; the compliance screen reads them through
+  `steward-query` (`state=all`).

@@ -1,0 +1,1643 @@
+# topology.yaml - THE single source for what runs.
+# Read topology.md for the same content in words.
+#
+# How to read this file
+# - "global" lists what exists once. "cell" lists what exists once PER CELL, written with the
+#   placeholder <cell> (eu or us). Services carry the cell as a SUFFIX (query-api-<cell>);
+#   networks and volumes carry it as a PREFIX (<cell>-control, <cell>-record-db-data).
+# - <CELL> is the upper-case cell (EU, US). <nn> is a two-digit slot number.
+# - A service entry with "for_each" stands for one service per listed value set.
+# - kind: service (keeps running) | job (does one task and exits 0).
+# - depends_on conditions: started | healthy | completed
+#   (Compose: service_started | service_healthy | service_completed_successfully).
+# - profile: "" means "part of the default start". Any other value starts only when that
+#   profile is asked for.
+# - mem_mb is the memory limit (Compose mem_limit) in MiB.
+# - keys: own = mount sub-path private/<IFP_SERVICE> of <cell>-keys read-only at /run/ifp/keys/own;
+#         public = mount sub-path public of <cell>-keys read-only at /run/ifp/keys/public.
+# - env lists only the variables that wire a service to others. Every in-house service also
+#   gets the common variables under conventions.common_env. A value written "${NAME}" is a
+#   demo secret: its Compose default is in tokens.md, section 7.
+# - Everything not listed under allowed_calls is forbidden and is tested.
+
+version: 1
+project: ifp
+
+conventions:
+  compose_files:
+    root: compose.yaml                       # include: of the three files below
+    global: deploy/compose/global.yaml
+    cell_template: deploy/compose/cell.template.yaml
+    cell_rendered: [deploy/compose/cell-eu.yaml, deploy/compose/cell-us.yaml]
+    renderer: tools/render_compose.py        # reads this file; a test fails if output is stale
+  cells:
+    eu: {region: EU, subnet_prefix: "10.78", portal_port: 8080, systems_port: 8090, synthetic_cell: false}
+    us: {region: US, subnet_prefix: "10.79", portal_port: 8081, systems_port: 8091, synthetic_cell: true}
+  global_subnet_prefix: "10.77"              # network subnet = <prefix>.<subnet_index>.0/24
+  in_house_port: 8000
+  common_env:
+    IFP_CELL: "<cell>"                       # global in-house services get IFP_CELL=global
+    IFP_REGION: "<CELL>"                     # global in-house services get IFP_REGION=GLOBAL
+    IFP_SERVICE: "<service name without the cell suffix>"
+    IFP_KEYS_DIR: /run/ifp/keys
+    IFP_LOG_LEVEL: info
+  in_house_defaults:                         # applied to every image built FROM ifp/python-base
+    user: "10001:10001"
+    read_only_root: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped                  # jobs: "no"
+  logging: {driver: json-file, max_size: 10m, max_file: 3}   # every service
+  # Health check timing. Failures inside start_period do not count, so a long start_period
+  # costs nothing. The renderer writes start_interval for every check, so that a container that
+  # is ready early is noticed within 2 seconds (needs Docker Engine 25 or newer).
+  healthcheck_timing: {interval: 10s, timeout: 5s, retries: 12, start_period: 30s, start_interval: 2s}
+  healthcheck_timing_overrides:              # by health check name; other values as above
+    keycloak: {start_period: 300s}           # realm import at first start
+    llama: {start_period: 300s}              # loads a model file of several gigabytes
+    kafka: {start_period: 300s, timeout: 15s}  # the check starts a Java tool
+    ontop: {start_period: 300s}
+    tei: {start_period: 300s}
+  healthchecks:                              # referenced by name from the service entries
+    python: >-
+      ["CMD","python","-c","import urllib.request,sys;
+      sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+    # Over TCP on purpose: while the image runs its first-start scripts the temporary server
+    # listens on the local socket only, so this check cannot pass before the real server is up.
+    postgres: '["CMD-SHELL","pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]'
+    # keycloak and tei: neither image has curl or wget. The check calls bash by name (never
+    # /bin/sh, which may be a shell without /dev/tcp) and uses bash built-ins only.
+    # In a Compose file every $ of these two checks is written $$.
+    keycloak: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/9000 &&
+      printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+      read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    opa: >-
+      ["CMD","/opa","eval","--fail",
+      "http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}).status_code == 200"]
+    ontop: '["CMD","python","/opt/ifp/supervisor/healthcheck.py"]'
+    caddy_edge: '["CMD","wget","-q","--spider","http://127.0.0.1:8080/healthz"]'
+    caddy_door: '["CMD","wget","-q","--spider","http://127.0.0.1:<systems_port>/healthz"]'
+    llama: '["CMD","curl","-fsS","http://127.0.0.1:8000/health"]'
+    tei: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
+      printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+      read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    kafka: '["CMD-SHELL","/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]'
+
+images:
+  # Third-party images, used as they are.
+  third_party:
+    - {name: "apache/kafka:4.4.0", used_by: [kafka-<cell>]}
+    - {name: "ghcr.io/ggml-org/llama.cpp:server", pin: digest, used_by: [local-llm-<cell>]}
+    - {name: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10", used_by: [embedding-<cell>]}
+  # Images built in this repository. context is always the repository root.
+  # How the base images are built first: Compose builds images side by side and does not order
+  # builds by depends_on. Every service whose Dockerfile says FROM ifp/python-base therefore
+  # declares the build setting below, which makes Compose build the named service's image first
+  # and hand it to the build under that name. Needs Docker Compose 2.22 or newer.
+  build_bases:
+    python-base: {declared_by: "every image built FROM ifp/python-base", additional_contexts: {"ifp/python-base": "service:python-base"}}
+    agent-runtime: {declared_by: "the five ifp/agent-<agent> images and ifp/agent-hostile", additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}}
+  built:
+    - {name: ifp/python-base, dockerfile: deploy/images/python-base/Dockerfile, from: "python:3.13-slim", holds: "libs/ifp_common installed as a package; uid 10001"}
+    - {name: ifp/postgres, dockerfile: deploy/images/postgres/Dockerfile, from: "pgvector/pgvector:1.0.0-pg18", holds: "first-start scripts from deploy/db/<IFP_DB_ROLE>/"}
+    - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/"}
+    - {name: ifp/opa, dockerfile: deploy/images/opa/Dockerfile, from: "openpolicyagent/opa:1.23.3", holds: "generated/policy/bundle/"}
+    - {name: ifp/keycloak, dockerfile: deploy/images/keycloak/Dockerfile, from: "quay.io/keycloak/keycloak:26.8.4", holds: "deploy/keycloak/realm-ifp.json"}
+    - {name: ifp/edge, dockerfile: deploy/images/edge/Dockerfile, from: "caddy:2.11 (web build stage: node:26-alpine)", holds: "Caddyfile, the built React files"}
+    - {name: ifp/api-door, dockerfile: deploy/images/api-door/Dockerfile, from: "caddy:2.11", holds: "Caddyfile"}
+    - {name: ifp/agent-runtime, dockerfile: agents/_runtime/Dockerfile, from: ifp/python-base, holds: "the platform agent runtime"}
+    - {name: "ifp/agent-<agent>", dockerfile: "agents/<agent>/Dockerfile", from: ifp/agent-runtime, holds: "the team layer; generated contract, tool list and instructions of that agent"}
+    - {name: "ifp/<service>", dockerfile: "services/<service>/Dockerfile", from: ifp/python-base, holds: "one in-house service; the generated files it needs"}
+    - {name: ifp/portal, dockerfile: portal/api/Dockerfile, from: ifp/python-base, holds: "the Django project"}
+    - {name: ifp/web-dev, dockerfile: portal/web/Dockerfile, from: "node:26-alpine", holds: "the React dev server (profile dev)"}
+
+# =====================================================================================
+# GLOBAL PART (exists once)
+# =====================================================================================
+global:
+  services:
+    - name: preflight
+      kind: job
+      build: ifp/preflight               # services/preflight
+      does: "Reads the memory and disk Docker really has; prints a plain warning below 32 GB memory or 30 GB free disk. Always exits 0."
+      zone: bootstrap
+      networks: []
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 64
+      volumes: []
+      ports: []
+      profile: ""
+      env: {PREFLIGHT_MIN_MEMORY_GB: "32", PREFLIGHT_MIN_DISK_GB: "30"}
+
+    - name: python-base
+      kind: job
+      build: ifp/python-base             # deploy/images/python-base
+      does: "Exists so that Compose builds the base image of every in-house service before the images that start FROM it (images.build_bases). Its container runs `true` and exits 0."
+      zone: bootstrap
+      networks: []
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 16
+      volumes: []
+      ports: []
+      profile: ""
+      env: {}
+      command: "true"
+
+    - name: agent-runtime
+      kind: job
+      build: ifp/agent-runtime           # agents/_runtime
+      does: "Exists so that Compose builds the agent runtime image before the five agent images that start FROM it. Its container runs `true` and exits 0."
+      zone: bootstrap
+      networks: []
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 16
+      volumes: []
+      ports: []
+      profile: ""
+      env: {}
+      command: "true"
+
+    - name: volumes-init
+      kind: job
+      build: ifp/volumes-init            # services/volumes-init; runs as root
+      does: "Creates the folder layout of the global shared volumes and gives them to uid/gid 10001."
+      zone: bootstrap
+      networks: []
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 64
+      volumes:
+        - {volume: models, mount: /vol/models, ro: false}
+        - {volume: global-ref, mount: /vol/global-ref, ro: false}
+      ports: []
+      profile: ""
+      env: {VOLUMES_INIT_SCOPE: global}
+
+    - name: model-fetch
+      kind: job
+      build: ifp/model-fetch             # services/model-fetch
+      does: "Downloads the language model file and the embedding model once, checks the pinned checksums, writes /models/.complete. Skips what is already there."
+      zone: bootstrap
+      networks: [fetch-egress]
+      depends_on: {volumes-init: completed}
+      healthcheck: null
+      mem_mb: 256
+      volumes:
+        - {volume: models, mount: /models, ro: false}
+      ports: []
+      profile: ""
+      env:
+        MODEL_LLM_REPO: Qwen/Qwen3-4B-GGUF
+        MODEL_LLM_FILE: Qwen3-4B-Q4_K_M.gguf
+        MODEL_LLM_TARGET: /models/llm/Qwen3-4B-Q4_K_M.gguf
+        MODEL_EMBED_REPO: BAAI/bge-small-en-v1.5
+        MODEL_EMBED_TARGET: /models/embedding/bge-small-en-v1.5
+        MODEL_FETCH_BASE_URL: https://huggingface.co
+
+    - name: ref-publish
+      kind: job
+      build: ifp/seed-data               # services/seed-data (same image as seed-data-<cell>)
+      does: "Generates the synthetic GLOBAL data products (fixed seed) into the global-ref volume. Skips if already complete."
+      zone: bootstrap
+      networks: []
+      depends_on: {volumes-init: completed}
+      healthcheck: null
+      mem_mb: 512
+      volumes:
+        - {volume: global-ref, mount: /landing, ro: false}
+      ports: []
+      profile: ""
+      env: {SEED_SCOPE: global, SEED_OUT_DIR: /landing, SEED_VALUE: "20261221"}
+
+    - name: identity-db
+      kind: service
+      build: ifp/postgres
+      does: "Keycloak's database."
+      zone: identity
+      networks: [id-db]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 256
+      volumes:
+        - {volume: identity-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env: {IFP_DB_ROLE: identity, POSTGRES_PASSWORD: "${IFP_PW_PG_IDENTITY}", IFP_PW_KEYCLOAK: "${IFP_PW_KEYCLOAK}"}
+
+    - name: keycloak
+      kind: service
+      build: ifp/keycloak
+      does: "Signs people in; holds demo users, job roles and entitlements; signs in registered systems. Realm ifp is imported at first start."
+      zone: identity
+      networks: [id-db, id-front, eu-id-portal, eu-id-session, eu-id-systems, us-id-portal, us-id-session, us-id-systems]
+      depends_on: {identity-db: healthy}
+      healthcheck: keycloak
+      mem_mb: 1024
+      volumes: []
+      ports: []
+      profile: ""
+      command: "start --import-realm"
+      env:
+        KC_DB: postgres
+        KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+        KC_DB_USERNAME: keycloak
+        KC_DB_PASSWORD: "${IFP_PW_KEYCLOAK}"
+        KC_HOSTNAME: "http://localhost:8082"
+        KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+        KC_HTTP_ENABLED: "true"
+        KC_HTTP_PORT: "8080"
+        KC_HEALTH_ENABLED: "true"
+        KC_PROXY_HEADERS: xforwarded
+        # No KC_BOOTSTRAP_ADMIN_* variables: the stack runs without any Keycloak administrator
+        # (api/keycloak-realm.md, section 9.5).
+        IFP_KC_SECRET_PORTAL_EU: "${IFP_KC_SECRET_PORTAL_EU}"
+        IFP_KC_SECRET_PORTAL_US: "${IFP_KC_SECRET_PORTAL_US}"
+        IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD}"
+
+    - name: edge
+      kind: service
+      build: ifp/edge
+      does: "The front door. Port 8080 = EU portal, 8081 = US portal, 8082 = sign-in. Serves the built React files, passes /api/ to that cell's portal and only the realm's sign-in paths to Keycloak."
+      zone: edge
+      networks: [public, id-front, eu-edge, us-edge, edge-dev, welcome]
+      depends_on: {}
+      healthcheck: caddy_edge
+      mem_mb: 64
+      volumes: []
+      ports: ["127.0.0.1:8080:8080", "127.0.0.1:8081:8081", "127.0.0.1:8082:8082"]
+      profile: ""
+      env:
+        EDGE_PORTAL_EU: "portal-eu:8000"
+        EDGE_PORTAL_US: "portal-us:8000"
+        EDGE_KEYCLOAK: "keycloak:8080"
+      routes:
+        - {port: 8080, path: "/api/*", to: "portal-eu:8000, path unchanged"}
+        - {port: 8080, path: "/healthz", to: "answered by edge: 200"}
+        - {port: 8080, path: "/*", to: "built React files, fallback index.html"}
+        - {port: 8081, path: "/api/*", to: "portal-us:8000, path unchanged"}
+        - {port: 8081, path: "/healthz", to: "answered by edge: 200"}
+        - {port: 8081, path: "/*", to: "built React files, fallback index.html"}
+        - {port: 8082, path: "/realms/ifp/*", to: "keycloak:8080"}
+        - {port: 8082, path: "/resources/*", to: "keycloak:8080"}
+        - {port: 8082, path: "/healthz", to: "answered by edge: 200"}
+        - {port: 8082, path: "/*", to: "404 (admin console and master realm are not reachable)"}
+
+    - name: welcome
+      kind: job
+      build: ifp/welcome                 # services/welcome
+      does: "Last job. Polls the doors until ready (at most 20 minutes), then prints the three addresses, every demo login, the build status of each cell and which model routes are live."
+      zone: bootstrap
+      networks: [welcome]
+      depends_on:
+        preflight: completed
+        volumes-init: completed
+        model-fetch: completed
+        ref-publish: completed
+        edge: healthy
+        volumes-init-eu: completed
+        keys-init-eu: completed
+        seed-data-eu: completed
+        ingest-batch-eu: completed
+        portal-migrate-eu: completed
+        first-builds-eu: completed
+        api-door-eu: healthy
+        volumes-init-us: completed
+        keys-init-us: completed
+        seed-data-us: completed
+        ingest-batch-us: completed
+        portal-migrate-us: completed
+        first-builds-us: completed
+        api-door-us: healthy
+        xregion-broker: healthy
+        xregion-query-eu: healthy
+        xregion-query-us: healthy
+      healthcheck: null
+      mem_mb: 64
+      volumes:
+        - {volume: eu-status, mount: /status/eu, ro: true}
+        - {volume: us-status, mount: /status/us, ro: true}
+      ports: []
+      profile: ""
+      env:
+        WELCOME_PROBE_EU: "http://edge:8080/api/readyz"
+        WELCOME_PROBE_US: "http://edge:8081/api/readyz"
+        WELCOME_PROBE_SIGNIN: "http://edge:8082/realms/ifp/.well-known/openid-configuration"
+        WELCOME_TIMEOUT_SECONDS: "1200"
+        WELCOME_HOSTED_ROUTE: "${ANTHROPIC_API_KEY:+on}"
+
+    - name: xregion-broker
+      kind: service
+      build: ifp/xregion-broker          # services/xregion-broker
+      does: "The only component with a path to both cells. Relays aggregate-only requests for cross-region questions. Holds nothing on disk."
+      zone: xregion
+      networks: [eu-xr, us-xr]
+      depends_on: {keys-init-eu: completed, keys-init-us: completed}
+      healthcheck: python
+      mem_mb: 128
+      volumes:
+        - {volume: eu-keys, subpath: private/xregion-broker, mount: /run/ifp/keys/eu/own, ro: true}
+        - {volume: eu-keys, subpath: public, mount: /run/ifp/keys/eu/public, ro: true}
+        - {volume: us-keys, subpath: private/xregion-broker, mount: /run/ifp/keys/us/own, ro: true}
+        - {volume: us-keys, subpath: public, mount: /run/ifp/keys/us/public, ro: true}
+      ports: []
+      profile: ""
+      env:
+        XR_SESSION_URL_EU: "http://session-service-eu:8000"
+        XR_SESSION_URL_US: "http://session-service-us:8000"
+        XR_QUERY_URL_EU: "http://xregion-query-eu:8000"
+        XR_QUERY_URL_US: "http://xregion-query-us:8000"
+
+    - name: web-dev
+      kind: service
+      build: ifp/web-dev
+      does: "React development server with live reload (developers only)."
+      zone: dev
+      networks: [edge-dev]
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 1024
+      volumes: []
+      ports: []
+      profile: dev
+      env: {}
+
+    - name: e2e
+      kind: job
+      build: ifp/e2e                     # tests/e2e
+      does: "Browser tests through the real front door. Shares the network namespace of edge, so it uses the same addresses as a person: http://localhost:8080, :8081, :8082."
+      zone: test
+      networks: []
+      network_mode: "service:edge"
+      depends_on: {edge: healthy}
+      healthcheck: null
+      mem_mb: 2048
+      volumes: []
+      ports: []
+      profile: test
+      env: {}
+
+  networks:
+    - {name: public, internal: false, subnet_index: 1, members: [edge], purpose: "Lets edge publish its three host ports on 127.0.0.1. Nothing else joins it."}
+    - {name: id-front, internal: true, subnet_index: 2, members: [edge, keycloak], purpose: "Sign-in pages from the front door to Keycloak."}
+    - {name: id-db, internal: true, subnet_index: 3, members: [keycloak, identity-db], purpose: "Only Keycloak reaches its database."}
+    - {name: edge-dev, internal: true, subnet_index: 4, members: [edge, web-dev], purpose: "Development pages (profile dev)."}
+    - {name: fetch-egress, internal: false, subnet_index: 5, members: [model-fetch], purpose: "The model download. No standing container is a member."}
+    - {name: welcome, internal: true, subnet_index: 6, members: [edge, welcome], purpose: "Lets the welcome job poll the doors through edge."}
+
+  volumes:
+    - {name: identity-db-data, writer: identity-db, readers: [], holds: "Keycloak's database files"}
+    - {name: models, writer: model-fetch, readers: [local-llm-eu, local-llm-us, embedding-eu, embedding-us], holds: "llm/Qwen3-4B-Q4_K_M.gguf, embedding/bge-small-en-v1.5/, checksums.json, .complete", prepared_by: volumes-init}
+    - {name: global-ref, writer: ref-publish, readers: [ingest-batch-eu, ingest-batch-us], holds: "the synthetic GLOBAL data products as landing files", prepared_by: volumes-init}
+
+# =====================================================================================
+# ONE CELL (exists once per cell: eu, us)
+# =====================================================================================
+cell:
+  placeholder: "<cell>"
+  services:
+    # ---------------------------------------------------------------- bootstrap jobs
+    - name: volumes-init-<cell>
+      kind: job
+      build: ifp/volumes-init
+      does: "Creates the folder layout of this cell's shared volumes (including keys/private/<identity>, keys/public and slots/slot-<nn>) and gives them to uid/gid 10001."
+      zone: bootstrap
+      networks: []
+      depends_on: {}
+      healthcheck: null
+      mem_mb: 64
+      volumes:
+        - {volume: <cell>-keys, mount: /vol/keys, ro: false}
+        - {volume: <cell>-slots, mount: /vol/slots, ro: false}
+        - {volume: <cell>-build-creds, mount: /vol/build-creds, ro: false}
+        - {volume: <cell>-landing, mount: /vol/landing, ro: false}
+        - {volume: <cell>-audit-anchor, mount: /vol/audit-anchor, ro: false}
+        - {volume: <cell>-status, mount: /vol/status, ro: false}
+      ports: []
+      profile: ""
+      env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+
+    - name: keys-init-<cell>
+      kind: job
+      build: ifp/keys-init               # services/keys-init
+      does: "Generates this cell's key pairs and symmetric keys into the keys volume. Creates only what is missing; never replaces a key."
+      zone: bootstrap
+      networks: []
+      depends_on: {volumes-init-<cell>: completed}
+      healthcheck: null
+      mem_mb: 64
+      volumes:
+        - {volume: <cell>-keys, mount: /keys, ro: false}
+      ports: []
+      profile: ""
+      env: {}
+
+    # ---------------------------------------------------------------- portal zone
+    - name: portal-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "The portal's own database."
+      zone: portal
+      networks: [<cell>-portal-db]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 192
+      volumes:
+        - {volume: <cell>-portal-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env: {IFP_DB_ROLE: portal, POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_PORTAL}", IFP_PW_PORTAL_OWNER: "${IFP_<CELL>_PW_PORTAL_OWNER}", IFP_PW_PORTAL_APP: "${IFP_<CELL>_PW_PORTAL_APP}"}
+
+    - name: portal-migrate-<cell>
+      kind: job
+      build: ifp/portal
+      does: "Creates or upgrades the portal tables (Django migrate)."
+      zone: portal
+      networks: [<cell>-portal-db]
+      depends_on: {portal-db-<cell>: healthy}
+      healthcheck: null
+      mem_mb: 256
+      volumes: []
+      ports: []
+      profile: ""
+      env: {PORTAL_DB_HOST: portal-db-<cell>, PORTAL_DB_NAME: portal, PORTAL_DB_USER: portal_owner, IFP_PW_PORTAL_OWNER: "${IFP_<CELL>_PW_PORTAL_OWNER}"}
+
+    - name: portal-<cell>
+      kind: service
+      build: ifp/portal
+      does: "The web application's back end: sign-in, cookie session, the API React calls, conversation index, feedback; relays the event stream. Holds no session token and no route to data."
+      zone: portal
+      networks: [<cell>-edge, <cell>-id-portal, <cell>-portal-db, <cell>-front]
+      depends_on: {portal-db-<cell>: healthy, portal-migrate-<cell>: completed, keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 320
+      keys: {own: true, public: false}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: portal
+        PORTAL_PUBLIC_URL: "http://localhost:<portal_port>"
+        PORTAL_DB_HOST: portal-db-<cell>
+        PORTAL_DB_NAME: portal
+        PORTAL_DB_USER: portal_app
+        IFP_PW_PORTAL_APP: "${IFP_<CELL>_PW_PORTAL_APP}"
+        ASK_URL: "http://ask-service-<cell>:8000"
+        KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+        KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+        OIDC_CLIENT_ID: ifp-portal-<cell>
+        OIDC_CLIENT_SECRET: "${IFP_KC_SECRET_PORTAL_<CELL>}"
+        PLATFORM_AUDIENCE: ifp-platform-<cell>
+        SESSION_COOKIE_NAME: ifp_<cell>_session
+        CSRF_COOKIE_NAME: ifp_<cell>_csrf
+        COOKIE_SECURE: "false"
+
+    # ---------------------------------------------------------------- access zone
+    - name: platform-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "Database server for the access zone's bookkeeping: databases registry, catalog, session, ask."
+      zone: access
+      networks: [<cell>-platform-db]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 256
+      volumes:
+        - {volume: <cell>-platform-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env:
+        IFP_DB_ROLE: platform
+        POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_PLATFORM}"
+        IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER}"
+        IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP}"
+        IFP_PW_CATALOG_OWNER: "${IFP_<CELL>_PW_CATALOG_OWNER}"
+        IFP_PW_CATALOG_APP: "${IFP_<CELL>_PW_CATALOG_APP}"
+        IFP_PW_SESSION_OWNER: "${IFP_<CELL>_PW_SESSION_OWNER}"
+        IFP_PW_SESSION_APP: "${IFP_<CELL>_PW_SESSION_APP}"
+        IFP_PW_ASK_OWNER: "${IFP_<CELL>_PW_ASK_OWNER}"
+        IFP_PW_ASK_APP: "${IFP_<CELL>_PW_ASK_APP}"
+
+    - name: opa-<cell>
+      kind: service
+      build: ifp/opa
+      does: "Answers 'may this caller do this?' from the baked-in policy bundle. Read-only: the bundle cannot be changed at run time. No answer means refusal."
+      zone: access
+      networks: [<cell>-control]
+      depends_on: {}
+      healthcheck: opa
+      mem_mb: 96
+      volumes: []
+      ports: []
+      profile: ""
+      port: 8181
+      command: "run --server --addr 0.0.0.0:8181 --bundle /policy/bundle --authorization=basic --set decision_logs.console=false"
+      env: {}
+
+    - name: session-service-<cell>
+      kind: service
+      build: ifp/session-service
+      does: "Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, keeps approvals and the list of closed sessions."
+      zone: access
+      networks: [<cell>-control, <cell>-id-session, <cell>-platform-db, <cell>-systems, <cell>-xr]
+      depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        PLATFORM_DB_HOST: platform-db-<cell>
+        DB_NAME: session
+        IFP_PW_SESSION_OWNER: "${IFP_<CELL>_PW_SESSION_OWNER}"
+        IFP_PW_SESSION_APP: "${IFP_<CELL>_PW_SESSION_APP}"
+        KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+        KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+        PLATFORM_AUDIENCE: ifp-platform-<cell>
+        OPA_URL: "http://opa-<cell>:8181"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+
+    - name: registry-api-<cell>
+      kind: service
+      build: ifp/registry-api
+      does: "Dynamic state only: builds, slots and what is live; the build-request queue; query-time restrictions (the deny list)."
+      zone: access
+      networks: [<cell>-control, <cell>-platform-db]
+      depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        PLATFORM_DB_HOST: platform-db-<cell>
+        DB_NAME: registry
+        IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER}"
+        IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP}"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        REGISTRY_SLOT_COUNT: "10"
+
+    - name: catalog-api-<cell>
+      kind: service
+      build: ifp/catalog-api
+      does: "The thin catalog: data-product contracts, lineage events, quality scores, freshness, glossary, owners. Entries carry walls and are filtered by the caller's wall scope."
+      zone: access
+      networks: [<cell>-control, <cell>-platform-db]
+      depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        PLATFORM_DB_HOST: platform-db-<cell>
+        DB_NAME: catalog
+        IFP_PW_CATALOG_OWNER: "${IFP_<CELL>_PW_CATALOG_OWNER}"
+        IFP_PW_CATALOG_APP: "${IFP_<CELL>_PW_CATALOG_APP}"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+
+    - name: ask-service-<cell>
+      kind: service
+      build: ifp/ask-service
+      does: "People's way in. Lists working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent, checks envelope signatures, files the answer, closes the session, reopens stored answers. Passes steward and oversight requests on to oversight-service."
+      zone: access
+      networks:
+        - <cell>-front
+        - <cell>-control
+        - <cell>-platform-db
+        - <cell>-embed
+        - <cell>-xr
+        - <cell>-agent-research-public
+        - <cell>-agent-research-rl01
+        - <cell>-agent-risk-m001
+        - <cell>-agent-risk-m002
+        - <cell>-agent-client-m001
+        - <cell>-agent-client-m002
+        - <cell>-agent-trading-m001
+        - <cell>-agent-ops-public
+      depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 256
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        PLATFORM_DB_HOST: platform-db-<cell>
+        DB_NAME: ask
+        IFP_PW_ASK_OWNER: "${IFP_<CELL>_PW_ASK_OWNER}"
+        IFP_PW_ASK_APP: "${IFP_<CELL>_PW_ASK_APP}"
+        KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+        PLATFORM_AUDIENCE: ifp-platform-<cell>
+        SESSION_URL: "http://session-service-<cell>:8000"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        QUERY_URL: "http://query-api-<cell>:8000"
+        LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        OVERSIGHT_URL: "http://oversight-service-<cell>:8000"
+        EMBEDDING_URL: "http://embedding-<cell>:8000"
+        AGENT_URL_TEMPLATE: "http://agent-{agent}-{scope}-<cell>:8000"
+        XREGION_URL: "http://xregion-broker:8000"
+
+    - name: query-api-<cell>
+      kind: service
+      build: ifp/query-api
+      does: "EP3, agents only. One OpenAPI operation and one identical MCP tool per approved template; checks token, session state and policy, picks the build, probes build identity, fills the template, applies restrictions, signs the envelope, writes the audit records."
+      zone: access
+      networks:
+        - <cell>-control
+        - <cell>-serving
+        - <cell>-serving-db
+        - <cell>-embed
+        - <cell>-live-db
+        - <cell>-xr
+        - <cell>-agent-research-public
+        - <cell>-agent-research-rl01
+        - <cell>-agent-risk-m001
+        - <cell>-agent-risk-m002
+        - <cell>-agent-client-m001
+        - <cell>-agent-client-m002
+        - <cell>-agent-trading-m001
+        - <cell>-agent-ops-public
+      depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 256
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-build-creds, mount: /run/ifp/build-creds, ro: true}
+      ports: []
+      profile: ""
+      env: &query_env
+        IFP_SERVICE: query-api
+        QUERY_API_MODE: agents
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        EMBEDDING_URL: "http://embedding-<cell>:8000"
+        SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+        SERVING_DB_HOST: serving-db-<cell>
+        SERVING_DB_NAME: serving
+        LIVE_DB_HOST: live-db-<cell>
+        LIVE_DB_NAME: live
+        IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER}"
+        BUILD_CREDS_DIR: /run/ifp/build-creds
+        XREGION_URL: "http://xregion-broker:8000"
+
+    - name: llm-gateway-<cell>
+      kind: service
+      build: ifp/llm-gateway
+      does: "EP4, the only way to a language model. Owns the run transcript; accepts only the registered instructions, the recorded question, platform-built history and signed envelopes of this session; applies the model routing rule; audits every call. Has a built-in stub model."
+      zone: access
+      networks:
+        - <cell>-control
+        - <cell>-llm-local
+        - <cell>-llm-out
+        - <cell>-agent-research-public
+        - <cell>-agent-research-rl01
+        - <cell>-agent-risk-m001
+        - <cell>-agent-risk-m002
+        - <cell>-agent-client-m001
+        - <cell>-agent-client-m002
+        - <cell>-agent-trading-m001
+        - <cell>-agent-ops-public
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 256
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"            # llama | stub
+        LOCAL_LLM_URL: "http://local-llm-<cell>:8000"
+        LOCAL_PLAN_MODE: guided                             # guided | model
+        HOSTED_PLAN_MODE: model
+        ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"         # empty = hosted route "not configured"
+        HOSTED_BASE_URL: "${IFP_HOSTED_BASE_URL:-https://api.anthropic.com}"
+        HOSTED_MODEL: "${IFP_HOSTED_MODEL:-claude-opus-5-5}"
+        HOSTED_PROXY_URL: "http://llm-egress-<cell>:8000"
+        CELL_SYNTHETIC_DEMO: "<synthetic_cell>"             # eu: false, us: true
+
+    - name: llm-egress-<cell>
+      kind: service
+      build: ifp/llm-egress              # services/llm-egress
+      does: "The gateway's only way towards the internet: a forward proxy that allows one host and port and refuses everything else."
+      zone: access
+      networks: [<cell>-llm-out, <cell>-egress]
+      depends_on: {}
+      healthcheck: python
+      mem_mb: 64
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        EGRESS_ALLOW: "${IFP_EGRESS_ALLOW:-api.anthropic.com:443}"
+
+    - name: local-llm-<cell>
+      kind: service
+      image: "ghcr.io/ggml-org/llama.cpp:server"
+      does: "The local open-source language model (Qwen3-4B, CPU). Answers only the gateway."
+      zone: access
+      networks: [<cell>-llm-local]
+      depends_on: {model-fetch: completed}
+      healthcheck: llama
+      mem_mb: 3584
+      volumes:
+        - {volume: models, mount: /models, ro: true}
+      ports: []
+      profile: ""
+      command: "--model /models/llm/Qwen3-4B-Q4_K_M.gguf --host 0.0.0.0 --port 8000 --jinja --ctx-size 4096 --parallel 1 --threads 4 --reasoning-budget 0"
+      env: {}
+
+    # ---------------------------------------------------------------- agent zone (8 per cell)
+    - name: agent-<agent>-<scope>-<cell>
+      for_each:
+        - {agent: research, scope: public, surface: mcp}
+        - {agent: research, scope: rl01, surface: mcp}
+        - {agent: risk, scope: m001, surface: rest}
+        - {agent: risk, scope: m002, surface: rest}
+        - {agent: client, scope: m001, surface: rest}
+        - {agent: client, scope: m002, surface: rest}
+        - {agent: trading, scope: m001, surface: rest}
+        - {agent: ops, scope: public, surface: mcp}
+      kind: service
+      build: ifp/agent-<agent>
+      does: "One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway."
+      zone: agent
+      networks: [<cell>-agent-<agent>-<scope>]
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 128
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: agent-<agent>-<scope>
+        AGENT_ID: <agent>
+        AGENT_WALL_SCOPE: <cell>-<scope>
+        AGENT_SURFACE: <surface>
+        QUERY_URL: "http://query-api-<cell>:8000"
+        LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+
+    # ---------------------------------------------------------------- serving zone
+    - name: serving-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "Holds the build tables agents read and their vectors: one schema and one reader role per build."
+      zone: serving
+      networks: [<cell>-serving-db]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 768
+      shm_size: 256m
+      command: "postgres -c max_connections=200"
+      volumes:
+        - {volume: <cell>-serving-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env:
+        IFP_DB_ROLE: serving
+        POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_SERVING}"
+        IFP_PW_BUILDER: "${IFP_<CELL>_PW_BUILDER}"
+        IFP_PW_BUILD_VERIFIER: "${IFP_<CELL>_PW_BUILD_VERIFIER}"
+
+    - name: ontop-slot-<nn>-<cell>
+      for_each:
+        - {nn: "01"}
+        - {nn: "02"}
+        - {nn: "03"}
+        - {nn: "04"}
+        - {nn: "05"}
+        - {nn: "06"}
+        - {nn: "07"}
+        - {nn: "08"}
+        - {nn: "09"}
+        - {nn: "10"}
+      kind: service
+      build: ifp/ontop
+      does: "One translator per live build (SPARQL in, SQL out). The supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Idle slots run no Java."
+      zone: serving
+      networks: [<cell>-serving, <cell>-serving-db]
+      depends_on: {volumes-init-<cell>: completed, keys-init-<cell>: completed}
+      healthcheck: ontop
+      mem_mb: 1024
+      keys: {own: false, public: true}
+      volumes:
+        - {volume: <cell>-slots, subpath: slot-<nn>, mount: /run/ifp/slot, ro: true}
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: ontop-slot-<nn>
+        ONTOP_MODE: slot
+        SLOT_NO: <nn>
+        SLOT_DIR: /run/ifp/slot
+        SERVING_DB_HOST: serving-db-<cell>
+        SERVING_DB_NAME: serving
+        JAVA_HEAP_MB: "384"
+        ONTOP_POOL_MAX: "4"
+
+    - name: embedding-<cell>
+      kind: service
+      image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+      does: "Turns text into 384-number vectors with one shared model (bge-small-en-v1.5), so build and search always match."
+      zone: serving
+      networks: [<cell>-embed]
+      depends_on: {model-fetch: completed}
+      healthcheck: tei
+      mem_mb: 768
+      volumes:
+        - {volume: models, mount: /models, ro: true}
+      ports: []
+      profile: ""
+      command: "--model-id /models/embedding/bge-small-en-v1.5 --hostname 0.0.0.0 --port 8000"
+      env: {HF_HUB_OFFLINE: "1"}
+
+    - name: projection-builder-<cell>
+      kind: service
+      build: ifp/projection-builder
+      does: "EP2. Takes build requests from the registry queue one at a time: select (wall scope and region first), weight, analyse, embed, publish to a free slot, test, switch."
+      zone: serving
+      networks: [<cell>-record, <cell>-serving-db, <cell>-serving, <cell>-embed, <cell>-control]
+      depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed, record-db-<cell>: healthy, serving-db-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 768
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-slots, mount: /run/ifp/slots, ro: false}
+        - {volume: <cell>-build-creds, mount: /run/ifp/build-creds, ro: false}
+      ports: []
+      profile: ""
+      env:
+        RECORD_DB_HOST: record-db-<cell>
+        RECORD_DB_NAME: record
+        IFP_PW_BUILDER_READER: "${IFP_<CELL>_PW_BUILDER_READER}"
+        SERVING_DB_HOST: serving-db-<cell>
+        SERVING_DB_NAME: serving
+        IFP_PW_BUILDER: "${IFP_<CELL>_PW_BUILDER}"
+        IFP_PW_BUILD_VERIFIER: "${IFP_<CELL>_PW_BUILD_VERIFIER}"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        EMBEDDING_URL: "http://embedding-<cell>:8000"
+        SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+        SLOTS_DIR: /run/ifp/slots
+        BUILD_CREDS_DIR: /run/ifp/build-creds
+        BUILD_ROW_CAP: "50000"
+        IFP_DEMO_DATE: "${IFP_DEMO_DATE:-2026-12-18}"   # the as-of date of standing builds (data-model.md, 2.8); empty = today
+        STANDING_REBUILD_AFTER_HOURS: "84"
+
+    - name: first-builds-<cell>
+      kind: job
+      build: ifp/first-builds            # services/first-builds
+      does: "Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0."
+      zone: serving
+      networks: [<cell>-control]
+      depends_on:
+        keys-init-<cell>: completed
+        volumes-init-<cell>: completed
+        ingest-batch-<cell>: completed
+        registry-api-<cell>: healthy
+        projection-builder-<cell>: healthy
+        embedding-<cell>: healthy
+        opa-<cell>: healthy
+        catalog-api-<cell>: healthy
+        audit-service-<cell>: healthy
+        session-service-<cell>: healthy
+      healthcheck: null
+      mem_mb: 64
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-status, mount: /status, ro: false}
+      ports: []
+      profile: ""
+      env:
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+        FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
+
+    # ---------------------------------------------------------------- record zone
+    - name: record-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "The system of record: append-only bitemporal node and edge tables, series and tick history, the quarantine."
+      zone: record
+      networks: [<cell>-record, <cell>-record-steward]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 512
+      shm_size: 256m
+      volumes:
+        - {volume: <cell>-record-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env:
+        IFP_DB_ROLE: record
+        IFP_REGION: "<CELL>"
+        POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_RECORD}"
+        IFP_PW_RECORD_OWNER: "${IFP_<CELL>_PW_RECORD_OWNER}"
+        IFP_PW_INGEST_WRITER: "${IFP_<CELL>_PW_INGEST_WRITER}"
+        IFP_PW_TICK_WRITER: "${IFP_<CELL>_PW_TICK_WRITER}"
+        IFP_PW_BUILDER_READER: "${IFP_<CELL>_PW_BUILDER_READER}"
+        IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO}"
+        IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS}"
+
+    - name: seed-data-<cell>
+      kind: job
+      build: ifp/seed-data
+      does: "Generates this cell's synthetic regional data products (fixed seed) into the landing volume. Skips if already complete."
+      zone: record
+      networks: []
+      depends_on: {volumes-init-<cell>: completed}
+      healthcheck: null
+      mem_mb: 512
+      volumes:
+        - {volume: <cell>-landing, mount: /landing, ro: false}
+      ports: []
+      profile: ""
+      env: {SEED_SCOPE: cell, SEED_OUT_DIR: /landing, SEED_VALUE: "20261221"}
+
+    - name: ingest-batch-<cell>
+      kind: job
+      build: ifp/ingest                  # services/ingest
+      does: "EP1. Applies the generated record-table migrations, registers the data products in the catalog, then maps, validates, resolves and appends tagged rows. Rejects go to the quarantine. Safe to run again."
+      zone: record
+      networks: [<cell>-record, <cell>-control]
+      depends_on:
+        keys-init-<cell>: completed
+        record-db-<cell>: healthy
+        seed-data-<cell>: completed
+        ref-publish: completed
+        catalog-api-<cell>: healthy
+        audit-service-<cell>: healthy
+      healthcheck: null
+      mem_mb: 768
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-landing, mount: /landing/cell, ro: true}
+        - {volume: global-ref, mount: /landing/global, ro: true}
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: ingest-batch
+        RECORD_DB_HOST: record-db-<cell>
+        RECORD_DB_NAME: record
+        IFP_PW_RECORD_OWNER: "${IFP_<CELL>_PW_RECORD_OWNER}"
+        IFP_PW_INGEST_WRITER: "${IFP_<CELL>_PW_INGEST_WRITER}"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        LANDING_DIRS: "/landing/global:/landing/cell"
+
+    # ---------------------------------------------------------------- stream part (default start)
+    - name: kafka-<cell>
+      kind: service
+      image: "apache/kafka:4.4.0"
+      does: "One message broker for the tick replay (single node). Topic ifp.<cell>.ticks.v1."
+      zone: stream
+      networks: [<cell>-stream]
+      depends_on: {}
+      healthcheck: kafka
+      mem_mb: 512
+      volumes:
+        - {volume: <cell>-kafka-data, mount: /var/lib/kafka/data, ro: false}
+      ports: []
+      profile: ""
+      port: 9092
+      env:
+        KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+        KAFKA_NODE_ID: "1"
+        KAFKA_PROCESS_ROLES: "broker,controller"
+        KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+        KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-<cell>:9092"
+        KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+        KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-<cell>:9093"
+        KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+        KAFKA_LOG_DIRS: /var/lib/kafka/data
+        KAFKA_LOG_RETENTION_HOURS: "24"
+
+    - name: tick-replay-<cell>
+      kind: service
+      build: ifp/tick-replay
+      does: "Publishes synthetic ticks in event-time order at a chosen speed."
+      zone: stream
+      networks: [<cell>-stream]
+      depends_on: {kafka-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 64
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
+        TICK_TOPIC: "ifp.<cell>.ticks.v1"
+        TICK_RATE_PER_SECOND: "5"
+        SEED_VALUE: "20261221"
+
+    - name: live-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "Latest tick values only, in a small database of its own, under row-level security."
+      zone: stream
+      networks: [<cell>-live-db]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 128
+      volumes:
+        - {volume: <cell>-live-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env:
+        IFP_DB_ROLE: live
+        POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_LIVE}"
+        IFP_PW_LIVE_OWNER: "${IFP_<CELL>_PW_LIVE_OWNER}"
+        IFP_PW_LIVE_WRITER: "${IFP_<CELL>_PW_LIVE_WRITER}"
+        IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER}"
+
+    - name: tick-ingest-<cell>
+      kind: service
+      build: ifp/tick-ingest
+      does: "EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time), appends to tick history and updates the latest-value table; one audit event per window."
+      zone: stream
+      networks: [<cell>-stream, <cell>-record, <cell>-live-db, <cell>-control]
+      depends_on:
+        keys-init-<cell>: completed
+        kafka-<cell>: healthy
+        record-db-<cell>: healthy
+        live-db-<cell>: healthy
+        ingest-batch-<cell>: completed
+        audit-service-<cell>: healthy
+      healthcheck: python
+      mem_mb: 128
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
+        TICK_TOPIC: "ifp.<cell>.ticks.v1"
+        TICK_GROUP_ID: "tick-ingest-<cell>"
+        RECORD_DB_HOST: record-db-<cell>
+        RECORD_DB_NAME: record
+        IFP_PW_TICK_WRITER: "${IFP_<CELL>_PW_TICK_WRITER}"
+        LIVE_DB_HOST: live-db-<cell>
+        LIVE_DB_NAME: live
+        IFP_PW_LIVE_OWNER: "${IFP_<CELL>_PW_LIVE_OWNER}"
+        IFP_PW_LIVE_WRITER: "${IFP_<CELL>_PW_LIVE_WRITER}"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+
+    # ---------------------------------------------------------------- steward part (default start)
+    - name: steward-query-<cell>
+      kind: service
+      build: ifp/query-api
+      does: "The query API image in steward mode: free-form read-only SPARQL for stewards and compliance. The only caller of the steward Ontop endpoints; not on any agent network."
+      zone: steward
+      networks: [<cell>-control, <cell>-steward]
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: steward-query
+        QUERY_API_MODE: steward
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        STEWARD_ONTOP_URL: "http://ontop-steward-<cell>:8000"
+        STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-<cell>:8000"
+
+    - name: ontop-steward-<cell>
+      kind: service
+      build: ifp/ontop
+      does: "Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall."
+      zone: steward
+      networks: [<cell>-steward, <cell>-record-steward]
+      depends_on: {keys-init-<cell>: completed, record-db-<cell>: healthy, ingest-batch-<cell>: completed}
+      healthcheck: ontop
+      mem_mb: 1024
+      keys: {own: false, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: ontop-steward
+        ONTOP_MODE: steward
+        RECORD_DB_HOST: record-db-<cell>
+        RECORD_DB_NAME: record
+        RECORD_DB_USER: steward_ro
+        IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO}"
+        JAVA_HEAP_MB: "384"
+        ONTOP_POOL_MAX: "4"
+
+    - name: ontop-steward-allwalls-<cell>
+      kind: service
+      build: ifp/ontop
+      does: "Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim."
+      zone: steward
+      networks: [<cell>-steward, <cell>-record-steward]
+      depends_on: {keys-init-<cell>: completed, record-db-<cell>: healthy, ingest-batch-<cell>: completed}
+      healthcheck: ontop
+      mem_mb: 1024
+      keys: {own: false, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: ontop-steward-allwalls
+        ONTOP_MODE: steward-allwalls
+        RECORD_DB_HOST: record-db-<cell>
+        RECORD_DB_NAME: record
+        RECORD_DB_USER: steward_allwalls
+        IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS}"
+        JAVA_HEAP_MB: "384"
+        ONTOP_POOL_MAX: "4"
+
+    - name: oversight-service-<cell>
+      kind: service
+      build: ifp/oversight-service
+      does: "Steward and oversight actions: two-person approvals, all-walls steward sessions, adding or removing a restriction, steward console queries, audit reference look-up, erasure requests. Keeps no data of its own."
+      zone: steward
+      networks: [<cell>-control]
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 128
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+        PLATFORM_AUDIENCE: ifp-platform-<cell>
+        SESSION_URL: "http://session-service-<cell>:8000"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        STEWARD_QUERY_URL: "http://steward-query-<cell>:8000"
+
+    # ---------------------------------------------------------------- systems part (default start)
+    - name: systems-query-<cell>
+      kind: service
+      build: ifp/query-api
+      does: "The query API image in systems mode: the door for other registered internal systems. Serves only the 'no wall' scope."
+      zone: systems
+      networks: [<cell>-control, <cell>-systems, <cell>-serving, <cell>-serving-db]
+      depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-build-creds, mount: /run/ifp/build-creds, ro: true}
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: systems-query
+        QUERY_API_MODE: systems
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        CATALOG_URL: "http://catalog-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+        SERVING_DB_HOST: serving-db-<cell>
+        SERVING_DB_NAME: serving
+        BUILD_CREDS_DIR: /run/ifp/build-creds
+
+    - name: api-door-<cell>
+      kind: service
+      build: ifp/api-door
+      does: "The separate door for other internal systems, on 127.0.0.1. Forwards three path groups and nothing else."
+      zone: systems
+      networks: [<cell>-systems-door, <cell>-systems, <cell>-systems-client, <cell>-id-systems]
+      depends_on: {}
+      healthcheck: caddy_door
+      mem_mb: 64
+      volumes: []
+      ports: ["127.0.0.1:<systems_port>:<systems_port>"]
+      profile: ""
+      env:
+        DOOR_PORT: "<systems_port>"
+        DOOR_KEYCLOAK: "keycloak:8080"
+        DOOR_SESSION: "session-service-<cell>:8000"
+        DOOR_QUERY: "systems-query-<cell>:8000"
+      routes:
+        - {path: "/realms/ifp/protocol/openid-connect/token", to: "keycloak:8080 (POST only)"}
+        - {path: "/session/*", to: "session-service-<cell>:8000, prefix /session removed; only /v1/system-sessions is forwarded"}
+        - {path: "/v1/*", to: "systems-query-<cell>:8000"}
+        - {path: "/mcp/*", to: "systems-query-<cell>:8000"}
+        - {path: "/.well-known/oauth-protected-resource/*", to: "systems-query-<cell>:8000 (GET only)"}
+        - {path: "/openapi/*", to: "systems-query-<cell>:8000"}
+        - {path: "/healthz", to: "answered by the door: 200"}
+        - {path: "/*", to: "404"}
+
+    - name: sample-system-<cell>
+      kind: service
+      build: ifp/sample-system           # services/sample-system
+      does: "A tiny registered system (sample-dashboard). Every 60 seconds it signs in with its client credentials, obtains a system session and calls its two operations through the door."
+      zone: systems
+      networks: [<cell>-systems-client]
+      depends_on: {keys-init-<cell>: completed, api-door-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 64
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: sys-sample-dashboard
+        DOOR_URL: "http://api-door-<cell>:<systems_port>"
+        SYSTEM_CLIENT_ID: sys-sample-dashboard
+        SYSTEM_CLIENT_SECRET: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD}"
+        SAMPLE_INTERVAL_SECONDS: "60"
+
+    # ---------------------------------------------------------------- audit zone
+    - name: audit-db-<cell>
+      kind: service
+      build: ifp/postgres
+      does: "The audit trail: hash-chained events, encrypted payloads, per-person keys."
+      zone: audit
+      networks: [<cell>-audit]
+      depends_on: {}
+      healthcheck: postgres
+      mem_mb: 192
+      volumes:
+        - {volume: <cell>-audit-db-data, mount: /var/lib/postgresql, ro: false}
+      ports: []
+      profile: ""
+      env:
+        IFP_DB_ROLE: audit
+        POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_AUDIT}"
+        IFP_PW_AUDIT_OWNER: "${IFP_<CELL>_PW_AUDIT_OWNER}"
+        IFP_PW_AUDIT_WRITER: "${IFP_<CELL>_PW_AUDIT_WRITER}"
+
+    - name: audit-anchor-<cell>
+      kind: service
+      build: ifp/audit-anchor            # services/audit-anchor
+      does: "Keeps the latest chain hashes outside the audit service's reach: accepts one anchor line at a time from audit-service and appends it to its own volume. Never rewrites."
+      zone: audit
+      networks: [<cell>-anchor]
+      depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 32
+      keys: {own: false, public: true}
+      volumes:
+        - {volume: <cell>-audit-anchor, mount: /anchor, ro: false}
+      ports: []
+      profile: ""
+      env: {ANCHOR_FILE: /anchor/anchor.log}
+
+    - name: audit-service-<cell>
+      kind: service
+      build: ifp/audit-service
+      does: "The single writer of the audit trail: chains events by keyed hash, stores prompts and answers encrypted per person, hands each anchor to audit-anchor, serves receipts and (to their owner) stored answers."
+      zone: audit
+      networks: [<cell>-control, <cell>-audit, <cell>-anchor]
+      depends_on: {keys-init-<cell>: completed, audit-db-<cell>: healthy, audit-anchor-<cell>: healthy}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: ""
+      env:
+        AUDIT_DB_HOST: audit-db-<cell>
+        AUDIT_DB_NAME: audit
+        IFP_PW_AUDIT_OWNER: "${IFP_<CELL>_PW_AUDIT_OWNER}"
+        IFP_PW_AUDIT_WRITER: "${IFP_<CELL>_PW_AUDIT_WRITER}"
+        ANCHOR_URL: "http://audit-anchor-<cell>:8000"
+        AUDIT_ANCHOR_EVERY_EVENTS: "100"
+        AUDIT_ANCHOR_EVERY_SECONDS: "60"
+
+    # ---------------------------------------------------------------- cross-region (default start)
+    - name: xregion-query-<cell>
+      kind: service
+      build: ifp/query-api
+      does: "The query API image in xregion mode: answers the cross-region broker with aggregate-only envelopes (totals over groups of a minimum size)."
+      zone: xregion
+      networks: [<cell>-xr, <cell>-control, <cell>-serving, <cell>-serving-db]
+      depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 160
+      keys: {own: true, public: true}
+      volumes:
+        - {volume: <cell>-build-creds, mount: /run/ifp/build-creds, ro: true}
+      ports: []
+      profile: ""
+      env:
+        IFP_SERVICE: xregion-query
+        QUERY_API_MODE: xregion
+        SESSION_URL: "http://session-service-<cell>:8000"
+        OPA_URL: "http://opa-<cell>:8181"
+        REGISTRY_URL: "http://registry-api-<cell>:8000"
+        AUDIT_URL: "http://audit-service-<cell>:8000"
+        SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+        SERVING_DB_HOST: serving-db-<cell>
+        SERVING_DB_NAME: serving
+        BUILD_CREDS_DIR: /run/ifp/build-creds
+        # The minimum group size and the per-session limit are not settings: they are read from
+        # policy/data.json (caps.xregion_min_group_size, caps.xregion_queries_per_session).
+
+    # ---------------------------------------------------------------- profile test
+    - name: fake-anthropic-<cell>
+      kind: service
+      build: ifp/fake-anthropic          # tests/fake-anthropic
+      does: "Stands in for the hosted model API so the real hosted code path is tested without a key. Reachable as host name fake-anthropic on this cell's egress network."
+      zone: test
+      networks: [<cell>-egress]
+      network_aliases: {<cell>-egress: [fake-anthropic]}
+      depends_on: {}
+      healthcheck: python
+      mem_mb: 96
+      volumes: []
+      ports: []
+      profile: test
+      env: {}
+      notes: "Run the stack with ANTHROPIC_API_KEY=fake-key IFP_HOSTED_BASE_URL=http://fake-anthropic:8000 IFP_EGRESS_ALLOW=fake-anthropic:8000."
+
+    - name: agent-hostile-<cell>
+      kind: service
+      build: ifp/agent-hostile           # tests/hostile-agent
+      does: "A deliberately hostile agent image. It takes the place of agent-client-m001-<cell> (stop that one first), holds that agent's key, and tries to carry facts between sessions, send free text to the model and reach forbidden addresses."
+      zone: test
+      networks: [<cell>-agent-client-m001]
+      network_aliases: {<cell>-agent-client-m001: [agent-client-m001-<cell>]}
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: python
+      mem_mb: 128
+      volumes:
+        - {volume: <cell>-keys, subpath: private/agent-client-m001, mount: /run/ifp/keys/own, ro: true}
+        - {volume: <cell>-keys, subpath: public, mount: /run/ifp/keys/public, ro: true}
+      ports: []
+      profile: test
+      env:
+        IFP_SERVICE: agent-client-m001
+        AGENT_ID: client
+        AGENT_WALL_SCOPE: <cell>-m001
+        QUERY_URL: "http://query-api-<cell>:8000"
+        LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+
+    - name: wall-tests-<cell>
+      kind: job
+      build: ifp/wall-tests              # tests/wall
+      does: "Barrier tests. Acts as an unregistered caller (identity wall-tests, which no service accepts) on the control and front networks and expects a refusal on every forbidden path."
+      zone: test
+      networks: [<cell>-control, <cell>-front]
+      depends_on: {keys-init-<cell>: completed}
+      healthcheck: null
+      mem_mb: 256
+      keys: {own: true, public: true}
+      volumes: []
+      ports: []
+      profile: test
+      env: {IFP_SERVICE: wall-tests}
+
+    - name: contract-tests-<cell>
+      kind: job
+      build: ifp/contract-tests          # tests/contract
+      does: "Generated requests against the systems door's OpenAPI documents. Shares the network namespace of api-door-<cell>, so it uses http://localhost:<systems_port> like an outside system."
+      zone: test
+      networks: []
+      network_mode: "service:api-door-<cell>"
+      depends_on: {api-door-<cell>: healthy}
+      healthcheck: null
+      mem_mb: 512
+      volumes:
+        - {volume: <cell>-keys, subpath: private/sys-sample-dashboard, mount: /run/ifp/keys/own, ro: true}
+        - {volume: <cell>-keys, subpath: public, mount: /run/ifp/keys/public, ro: true}
+      ports: []
+      profile: test
+      env: {IFP_SERVICE: sys-sample-dashboard}
+
+  networks:
+    # Every network is internal (no route out of Docker) unless internal: false.
+    - {name: <cell>-edge, internal: true, subnet_index: 1, members: [edge, portal-<cell>], purpose: "The browser side reaches the portal and nothing else."}
+    - {name: <cell>-id-portal, internal: true, subnet_index: 2, members: [keycloak, portal-<cell>], purpose: "The portal's token traffic with Keycloak."}
+    - {name: <cell>-id-session, internal: true, subnet_index: 3, members: [keycloak, session-service-<cell>], purpose: "The session service fetches Keycloak's public keys. The portal is not a member."}
+    - {name: <cell>-id-systems, internal: true, subnet_index: 4, members: [keycloak, api-door-<cell>], purpose: "Registered systems get their Keycloak token through the systems door."}
+    - {name: <cell>-portal-db, internal: true, subnet_index: 5, members: [portal-<cell>, portal-migrate-<cell>, portal-db-<cell>], purpose: "The portal's own data."}
+    - {name: <cell>-front, internal: true, subnet_index: 6, members: [portal-<cell>, ask-service-<cell>, wall-tests-<cell>], purpose: "The only platform address the portal can reach."}
+    - {name: <cell>-control, internal: true, subnet_index: 7, members: [ask-service-<cell>, session-service-<cell>, opa-<cell>, registry-api-<cell>, catalog-api-<cell>, query-api-<cell>, steward-query-<cell>, systems-query-<cell>, xregion-query-<cell>, llm-gateway-<cell>, oversight-service-<cell>, audit-service-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>, first-builds-<cell>, wall-tests-<cell>], purpose: "Platform services talking to each other. Agents and the portal are not members. Who may call whom on it is fixed by allowed_calls and enforced by each callee."}
+    - {name: <cell>-platform-db, internal: true, subnet_index: 8, members: [platform-db-<cell>, registry-api-<cell>, catalog-api-<cell>, session-service-<cell>, ask-service-<cell>], purpose: "Bookkeeping data; each service reaches only its own database."}
+    - {name: <cell>-embed, internal: true, subnet_index: 9, members: [embedding-<cell>, query-api-<cell>, ask-service-<cell>, projection-builder-<cell>], purpose: "The shared embedding model."}
+    - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (10)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
+    - {name: <cell>-serving-db, internal: true, subnet_index: 11, members: [serving-db-<cell>, query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (10)"], purpose: "Build tables."}
+    - {name: <cell>-record, internal: true, subnet_index: 12, members: [record-db-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>], purpose: "The record tables. The query API instances and the slots are not members."}
+    - {name: <cell>-record-steward, internal: true, subnet_index: 13, members: [record-db-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>], purpose: "The steward Ontop endpoints read the record tables in place."}
+    - {name: <cell>-steward, internal: true, subnet_index: 14, members: [steward-query-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>], purpose: "The steward route. steward-query is the only caller."}
+    - {name: <cell>-audit, internal: true, subnet_index: 15, members: [audit-service-<cell>, audit-db-<cell>], purpose: "Only the single writer touches audit storage."}
+    - {name: <cell>-anchor, internal: true, subnet_index: 16, members: [audit-service-<cell>, audit-anchor-<cell>], purpose: "Anchor lines from the audit service to the anchor keeper."}
+    - {name: <cell>-stream, internal: true, subnet_index: 17, members: [kafka-<cell>, tick-replay-<cell>, tick-ingest-<cell>], purpose: "The tick path."}
+    - {name: <cell>-live-db, internal: true, subnet_index: 18, members: [live-db-<cell>, tick-ingest-<cell>, query-api-<cell>], purpose: "Latest tick values. tick-ingest is not on the serving networks."}
+    - {name: <cell>-llm-local, internal: true, subnet_index: 19, members: [llm-gateway-<cell>, local-llm-<cell>], purpose: "The local model answers only the gateway."}
+    - {name: <cell>-llm-out, internal: true, subnet_index: 20, members: [llm-gateway-<cell>, llm-egress-<cell>], purpose: "The gateway's only way towards the internet."}
+    - {name: <cell>-egress, internal: false, subnet_index: 21, members: [llm-egress-<cell>, fake-anthropic-<cell>], purpose: "The one route out of the cell, behind the allow-list of llm-egress."}
+    - {name: <cell>-systems, internal: true, subnet_index: 22, members: [api-door-<cell>, session-service-<cell>, systems-query-<cell>], purpose: "What the systems door may reach inside the cell."}
+    - {name: <cell>-systems-client, internal: true, subnet_index: 23, members: [sample-system-<cell>, api-door-<cell>], purpose: "The sample system reaches the door and nothing else."}
+    - {name: <cell>-systems-door, internal: false, subnet_index: 24, members: [api-door-<cell>], purpose: "Lets the systems door publish its host port on 127.0.0.1."}
+    - {name: <cell>-xr, internal: true, subnet_index: 25, members: [xregion-broker, ask-service-<cell>, query-api-<cell>, session-service-<cell>, xregion-query-<cell>], purpose: "The one path between cells, aggregate-only."}
+    - {name: <cell>-agent-research-public, internal: true, subnet_index: 31, members: [agent-research-public-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "One untrusted agent container and the three services it talks to."}
+    - {name: <cell>-agent-research-rl01, internal: true, subnet_index: 32, members: [agent-research-rl01-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+    - {name: <cell>-agent-risk-m001, internal: true, subnet_index: 33, members: [agent-risk-m001-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+    - {name: <cell>-agent-risk-m002, internal: true, subnet_index: 34, members: [agent-risk-m002-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+    - {name: <cell>-agent-client-m001, internal: true, subnet_index: 35, members: [agent-client-m001-<cell>, agent-hostile-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above. agent-hostile joins only in profile test."}
+    - {name: <cell>-agent-client-m002, internal: true, subnet_index: 36, members: [agent-client-m002-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+    - {name: <cell>-agent-trading-m001, internal: true, subnet_index: 37, members: [agent-trading-m001-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+    - {name: <cell>-agent-ops-public, internal: true, subnet_index: 38, members: [agent-ops-public-<cell>, ask-service-<cell>, query-api-<cell>, llm-gateway-<cell>], purpose: "As above."}
+
+  volumes:
+    # Every volume has exactly one writer. prepared_by = the job that creates folders and sets the owner.
+    - {name: <cell>-portal-db-data, writer: portal-db-<cell>, readers: [], holds: "portal database files"}
+    - {name: <cell>-platform-db-data, writer: platform-db-<cell>, readers: [], holds: "registry, catalog, session, ask databases"}
+    - {name: <cell>-serving-db-data, writer: serving-db-<cell>, readers: [], holds: "build schemas and vectors"}
+    - {name: <cell>-record-db-data, writer: record-db-<cell>, readers: [], holds: "record tables, series and tick history, quarantine"}
+    - {name: <cell>-live-db-data, writer: live-db-<cell>, readers: [], holds: "latest tick values"}
+    - {name: <cell>-audit-db-data, writer: audit-db-<cell>, readers: [], holds: "the audit trail"}
+    - {name: <cell>-kafka-data, writer: kafka-<cell>, readers: [], holds: "the tick topic log"}
+    - {name: <cell>-keys, writer: keys-init-<cell>, readers: ["every in-house service of the cell, by sub-path", xregion-broker], holds: "private/<identity>/ and public/ (layout in tokens.md, section 1.4)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-slots, writer: projection-builder-<cell>, readers: ["ontop-slot-<nn>-<cell>, each its own sub-path slot-<nn>"], holds: "slot-<nn>/assignment.json (tokens.md, section 6)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-build-creds, writer: projection-builder-<cell>, readers: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>], holds: "<build_id>.json per live build (tokens.md, section 6)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-landing, writer: seed-data-<cell>, readers: [ingest-batch-<cell>], holds: "this cell's synthetic regional data products as landing files", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-audit-anchor, writer: audit-anchor-<cell>, readers: [], holds: "anchor.log, one line per anchored chain hash", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-status, writer: first-builds-<cell>, readers: [welcome], holds: "first-builds.json: agent, scope, state per standing build; no business content", prepared_by: volumes-init-<cell>}
+
+# =====================================================================================
+# ALLOWED CALLS - everything else is forbidden and is tested
+# =====================================================================================
+# caller / callee: service names (global names as they are; cell names without the suffix,
+#   so "portal" means portal-<cell> calling within its own cell). "agent-*" = each of the 8
+#   agent containers; "ontop-slot-*" = each of the 10 slots.
+# network: the network the call travels on (cell networks without the prefix).
+# credential:
+#   none             nothing beyond network membership
+#   cookie           the browser's session cookie plus CSRF header
+#   db:<role>        a database role and its password
+#   client-secret    the caller's Keycloak client secret
+#   assertion        header X-IFP-Assertion (tokens.md, section 1)
+#   +keycloak        also Authorization: Bearer <person's or system's Keycloak token>
+#   +session         also Authorization: Bearer <session token>
+#   +approval        also X-IFP-Approval: <approval token>
+#   "assertion; +x where the path needs it"  some paths of this row need the assertion only;
+#                    the callee's contract says which
+#   api-key          the vendor API key (hosted model only)
+allowed_calls:
+  # ---- doors
+  - {caller: "browser (host)", callee: edge, network: "host 127.0.0.1:8080/8081/8082", credential: cookie, purpose: "pages, /api/, sign-in"}
+  - {caller: edge, callee: portal, network: edge, credential: "none (passes the cookie through)", purpose: "/api/"}
+  - {caller: edge, callee: keycloak, network: id-front, credential: none, purpose: "the realm's sign-in paths only"}
+  - {caller: edge, callee: web-dev, network: edge-dev, credential: none, purpose: "pages, profile dev"}
+  - {caller: welcome, callee: edge, network: welcome, credential: none, purpose: "poll readiness before printing the banner"}
+  - {caller: "other internal system (host)", callee: api-door, network: "host 127.0.0.1:8090/8091", credential: "as the forwarded call requires", purpose: "token, system session, its operations"}
+  - {caller: sample-system, callee: api-door, network: systems-client, credential: "as the forwarded call requires", purpose: "token, system session, its two operations"}
+  - {caller: api-door, callee: keycloak, network: id-systems, credential: "none (forwards client-secret)", purpose: "client-credentials token endpoint only"}
+  - {caller: api-door, callee: session-service, network: systems, credential: "none (forwards assertion+keycloak)", purpose: "POST /v1/system-sessions only"}
+  - {caller: api-door, callee: systems-query, network: systems, credential: "none (forwards assertion+session)", purpose: "the calling system's own operations"}
+  # ---- portal zone
+  - {caller: portal, callee: keycloak, network: id-portal, credential: client-secret, purpose: "code-for-token swap, refresh, token exchange, public keys, sign-out"}
+  - {caller: portal, callee: portal-db, network: portal-db, credential: "db:portal_app", purpose: "its own data"}
+  - {caller: portal-migrate, callee: portal-db, network: portal-db, credential: "db:portal_owner", purpose: "create or upgrade tables"}
+  - {caller: portal, callee: ask-service, network: front, credential: "assertion+keycloak", purpose: "everything a person does"}
+  # ---- ask-service
+  - {caller: ask-service, callee: session-service, network: control, credential: "assertion; +keycloak where the path needs it", purpose: "Keycloak's public keys (GET /v1/keycloak/jwks); working contexts; open and close sessions"}
+  - {caller: ask-service, callee: registry-api, network: control, credential: assertion, purpose: "live builds of a context; resolve the build of a time pair; follow a build request"}
+  - {caller: ask-service, callee: embedding, network: embed, credential: none, purpose: "routing similarity"}
+  - {caller: ask-service, callee: llm-gateway, network: control, credential: "assertion; +session where the path needs it", purpose: "route preview (assertion only); open the run (question + platform-built history); fetch the answer of record; close a run"}
+  - {caller: ask-service, callee: "agent-*", network: "agent-<agent>-<scope>", credential: "assertion+session", purpose: "start, watch, cancel a run"}
+  - {caller: ask-service, callee: query-api, network: control, credential: "assertion+session", purpose: "request a build for an earlier date (request_build); which stored facts are restricted today (restriction_check)"}
+  - {caller: ask-service, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "question received, answer filed, receipt, stored answers for reopening and history; feedback, release loaded, refused calls (assertion only)"}
+  - {caller: ask-service, callee: oversight-service, network: control, credential: "assertion+keycloak", purpose: "passes steward and oversight requests on, unchanged"}
+  - {caller: ask-service, callee: platform-db, network: platform-db, credential: "db:ask_owner (migrations), db:ask_app", purpose: "turn and conversation index"}
+  - {caller: ask-service, callee: xregion-broker, network: xr, credential: "assertion; +keycloak (the person's token for the other cell) to open a leg", purpose: "open and close the other cell's leg of a cross-region question"}
+  # ---- session-service
+  - {caller: session-service, callee: keycloak, network: id-session, credential: none, purpose: "fetch the public keys that verify Keycloak tokens"}
+  - {caller: session-service, callee: opa, network: control, credential: assertion, purpose: "scope within entitlements; role may use agent for purpose in region"}
+  - {caller: session-service, callee: audit-service, network: control, credential: assertion, purpose: "session opened, closed, refused; approval events"}
+  - {caller: session-service, callee: platform-db, network: platform-db, credential: "db:session_owner (migrations), db:session_app", purpose: "sessions, approvals"}
+  # ---- agents
+  - {caller: "agent-*", callee: query-api, network: "agent-<agent>-<scope>", credential: "assertion+session", purpose: "approved operations (REST or MCP)"}
+  - {caller: "agent-*", callee: llm-gateway, network: "agent-<agent>-<scope>", credential: "assertion+session", purpose: "next step of the run; hand back signed envelopes"}
+  # ---- query-api (agents instance)
+  - {caller: query-api, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
+  - {caller: query-api, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
+  - {caller: query-api, callee: registry-api, network: control, credential: assertion, purpose: "live build, slot, restrictions, build requests"}
+  - {caller: query-api, callee: catalog-api, network: control, credential: "assertion+session", purpose: "catalog look-ups"}
+  - {caller: query-api, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only); build requested by a person"}
+  - {caller: query-api, callee: "ontop-slot-*", network: serving, credential: "assertion+session", purpose: "filled-in SPARQL template"}
+  - {caller: query-api, callee: serving-db, network: serving-db, credential: "db:r_<build> (the build's own reader)", purpose: "identity probe, vector search, series slice"}
+  - {caller: query-api, callee: embedding, network: embed, credential: none, purpose: "embed the search text"}
+  - {caller: query-api, callee: live-db, network: live-db, credential: "db:live_reader under row-level security", purpose: "latest tick values"}
+  - {caller: query-api, callee: xregion-broker, network: xr, credential: "assertion; +session to ask for a total", purpose: "one total from the other cell; the other cell's public envelope key (assertion only)"}
+  # ---- steward-query
+  - {caller: steward-query, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
+  - {caller: steward-query, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
+  - {caller: steward-query, callee: registry-api, network: control, credential: assertion, purpose: "restrictions"}
+  - {caller: steward-query, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only)"}
+  - {caller: steward-query, callee: ontop-steward, network: steward, credential: "assertion+session", purpose: "steward SPARQL over rows behind no wall"}
+  - {caller: steward-query, callee: ontop-steward-allwalls, network: steward, credential: "assertion+session (with the all-walls claim)", purpose: "steward SPARQL over every row, approved sessions only"}
+  # ---- systems-query
+  - {caller: systems-query, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
+  - {caller: systems-query, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
+  - {caller: systems-query, callee: registry-api, network: control, credential: assertion, purpose: "live build, slot, restrictions"}
+  - {caller: systems-query, callee: catalog-api, network: control, credential: "assertion+session", purpose: "catalog look-ups"}
+  - {caller: systems-query, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only)"}
+  - {caller: systems-query, callee: "ontop-slot-*", network: serving, credential: "assertion+session", purpose: "filled-in SPARQL template"}
+  - {caller: systems-query, callee: serving-db, network: serving-db, credential: "db:r_<build>", purpose: "identity probe"}
+  # ---- Ontop
+  - {caller: "ontop-slot-*", callee: serving-db, network: serving-db, credential: "db:r_<build> (its one build's reader)", purpose: "generated SQL"}
+  - {caller: ontop-steward, callee: record-db, network: record-steward, credential: "db:steward_ro", purpose: "generated SQL over the steward views"}
+  - {caller: ontop-steward-allwalls, callee: record-db, network: record-steward, credential: "db:steward_allwalls", purpose: "generated SQL over the steward views"}
+  # ---- llm-gateway
+  - {caller: llm-gateway, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
+  - {caller: llm-gateway, callee: opa, network: control, credential: assertion, purpose: "which model may this data go to?"}
+  - {caller: llm-gateway, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "run and model call opened (with session) and closed (assertion only); run transcript"}
+  - {caller: llm-gateway, callee: local-llm, network: llm-local, credential: none, purpose: "local model"}
+  - {caller: llm-gateway, callee: llm-egress, network: llm-out, credential: "api-key (inside the forwarded request)", purpose: "hosted model"}
+  - {caller: llm-egress, callee: "internet: api.anthropic.com:443", network: egress, credential: none, purpose: "the one allowed host and port (api/llm-egress.md)"}
+  # ---- oversight-service
+  - {caller: oversight-service, callee: session-service, network: control, credential: "assertion; +keycloak where the path needs it", purpose: "Keycloak's public keys; approvals (two people); steward sessions; close a session"}
+  - {caller: oversight-service, callee: registry-api, network: control, credential: "assertion; +approval for the two changes", purpose: "add or remove a restriction (with approval); list builds and slots (assertion only)"}
+  - {caller: oversight-service, callee: catalog-api, network: control, credential: "assertion+session", purpose: "steward screens: products, lineage, glossary"}
+  - {caller: oversight-service, callee: steward-query, network: control, credential: "assertion+session", purpose: "steward console queries"}
+  - {caller: oversight-service, callee: audit-service, network: control, credential: "assertion+session; erasure: +approval", purpose: "audit reference look-up; feedback queue; erasure; its own release loaded and refused calls (assertion only)"}
+  # ---- registry, catalog
+  - {caller: registry-api, callee: platform-db, network: platform-db, credential: "db:registry_owner (migrations), db:registry_app", purpose: "its own database"}
+  - {caller: registry-api, callee: audit-service, network: control, credential: assertion, purpose: "build requested by a service, build switched, restriction added or removed"}
+  - {caller: catalog-api, callee: platform-db, network: platform-db, credential: "db:catalog_owner (migrations), db:catalog_app", purpose: "its own database"}
+  - {caller: catalog-api, callee: audit-service, network: control, credential: assertion, purpose: "release loaded"}
+  # ---- projection-builder and first builds
+  - {caller: projection-builder, callee: registry-api, network: control, credential: assertion, purpose: "claim requests, publish, switch, retire, expire; queue standing rebuilds"}
+  - {caller: projection-builder, callee: session-service, network: control, credential: assertion, purpose: "a build-test session for the publish tests"}
+  - {caller: projection-builder, callee: opa, network: control, credential: assertion, purpose: "may this build be made?"}
+  - {caller: projection-builder, callee: catalog-api, network: control, credential: assertion, purpose: "source stamps (quality, freshness, last load, synthetic); lineage"}
+  - {caller: projection-builder, callee: audit-service, network: control, credential: assertion, purpose: "build events"}
+  - {caller: projection-builder, callee: record-db, network: record, credential: "db:builder_reader under row-level security", purpose: "select in-scope rows"}
+  - {caller: projection-builder, callee: serving-db, network: serving-db, credential: "db:builder; db:build_verifier", purpose: "write and lock the build; independent publish check"}
+  - {caller: projection-builder, callee: "ontop-slot-*", network: serving, credential: "assertion+session (build-test session)", purpose: "publish tests"}
+  - {caller: projection-builder, callee: embedding, network: embed, credential: none, purpose: "embed chunks"}
+  - {caller: first-builds, callee: registry-api, network: control, credential: assertion, purpose: "queue the standing builds; poll their state"}
+  # ---- ingestion and stream
+  - {caller: ingest-batch, callee: record-db, network: record, credential: "db:record_owner (migrations), db:ingest_writer", purpose: "record-table migrations; append tagged rows; quarantine"}
+  - {caller: ingest-batch, callee: catalog-api, network: control, credential: assertion, purpose: "register data products; lineage, quality, freshness"}
+  - {caller: ingest-batch, callee: audit-service, network: control, credential: assertion, purpose: "ingestion run events"}
+  - {caller: tick-replay, callee: kafka, network: stream, credential: none, purpose: "publish ticks"}
+  - {caller: tick-ingest, callee: kafka, network: stream, credential: none, purpose: "consume ticks"}
+  - {caller: tick-ingest, callee: record-db, network: record, credential: "db:tick_writer", purpose: "append tick history; quarantine"}
+  - {caller: tick-ingest, callee: live-db, network: live-db, credential: "db:live_owner (migrations), db:live_writer", purpose: "update latest values"}
+  - {caller: tick-ingest, callee: catalog-api, network: control, credential: assertion, purpose: "freshness of the tick data product"}
+  - {caller: tick-ingest, callee: audit-service, network: control, credential: assertion, purpose: "one event per window"}
+  # ---- audit
+  - {caller: audit-service, callee: audit-db, network: audit, credential: "db:audit_owner (migrations), db:audit_writer", purpose: "append events and payloads"}
+  - {caller: audit-service, callee: audit-anchor, network: anchor, credential: assertion, purpose: "hand over each anchor line"}
+  # ---- identity and bootstrap
+  - {caller: keycloak, callee: identity-db, network: id-db, credential: "db:keycloak", purpose: "its own data"}
+  - {caller: model-fetch, callee: "internet: huggingface.co:443", network: fetch-egress, credential: none, purpose: "model files with pinned checksums"}
+  # ---- cross-region
+  - {caller: xregion-broker, callee: session-service, network: xr, credential: "assertion+keycloak (the person's token exchanged for that cell)", purpose: "an aggregate-only session in the other cell"}
+  - {caller: xregion-broker, callee: xregion-query, network: xr, credential: "assertion+session (that cell's session)", purpose: "aggregate-only operations"}
+  - {caller: xregion-query, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
+  - {caller: xregion-query, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
+  - {caller: xregion-query, callee: registry-api, network: control, credential: assertion, purpose: "live build, slot, restrictions"}
+  - {caller: xregion-query, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only)"}
+  - {caller: xregion-query, callee: "ontop-slot-*", network: serving, credential: "assertion+session", purpose: "aggregate templates"}
+  - {caller: xregion-query, callee: serving-db, network: serving-db, credential: "db:r_<build>", purpose: "identity probe"}
+
+# File hand-offs (not network calls). The writer writes to a temporary name, then renames.
+file_handoffs:
+  - {writer: keys-init, volume: keys, readers: "every in-house service", what: "keys (tokens.md, section 1.4)"}
+  - {writer: projection-builder, volume: slots, readers: "ontop-slot-<nn>", what: "slot-<nn>/assignment.json"}
+  - {writer: projection-builder, volume: build-creds, readers: "query-api, systems-query, xregion-query", what: "<build_id>.json"}
+  - {writer: seed-data, volume: landing, readers: ingest-batch, what: "landing files (generated-layout.md, section 3.6)"}
+  - {writer: ref-publish, volume: global-ref, readers: ingest-batch, what: "landing files of the GLOBAL data products"}
+  - {writer: model-fetch, volume: models, readers: "local-llm, embedding", what: "model files"}
+  - {writer: first-builds, volume: status, readers: welcome, what: "first-builds.json"}
+
+# Memory limits of the default start (profile ""), jobs left out because they exit.
+# tools/render_compose.py recomputes these figures and a test fails if they disagree.
+memory_budget:
+  unit: MiB
+  ceiling: 49152            # 48 GiB
+  global_standing: 1472     # identity-db 256, keycloak 1024, edge 64, xregion-broker 128
+  per_cell_standing: 23840  # portal 512, access 5248, agents 1024, serving 12544, record 512, stream 832, steward 2336, systems 288, audit 384, xregion 160
+  total_default_start: 49152  # 1472 + 2 x 23840 = 48.0 GiB: exactly the ceiling. A new standing container must free memory elsewhere.
+  # Cross-region moved into the default start after the review: + xregion-broker (limit lowered
+  # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
+  # + xregion-query 160 per cell. No other limit changed.
+  containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 49, per_cell_jobs: 6, total: 121}

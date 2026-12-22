@@ -1,0 +1,18 @@
+{
+  "walled_resident": {
+    "cell": "eu", "region": "EU", "caller": "llm-gateway",
+    "session": { "sid": "ses_0b6e1f4a9c2d4e7f8a1b3c5d7e9f0a2b", "wall_scope": "eu-m001",
+                 "walls": ["M-EU-001"], "all_walls": false },
+    "data": { "resident": true, "synthetic": true },
+    "cell_synthetic_demo": false,
+    "available": { "local": true, "hosted": true }
+  },
+  "public_global": {
+    "cell": "eu", "region": "EU", "caller": "llm-gateway",
+    "session": { "sid": "ses_7cd3f80b16d9e0f4a5b8c0d2e4f6a7b9", "wall_scope": "eu-public",
+                 "walls": [], "all_walls": false },
+    "data": { "resident": false, "synthetic": true },
+    "cell_synthetic_demo": false,
+    "available": { "local": true, "hosted": true }
+  }
+}

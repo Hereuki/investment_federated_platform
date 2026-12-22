@@ -1,0 +1,137 @@
+{
+  "agent_template": {
+    "cell": "eu", "region": "EU", "instance": "query-api", "caller": "agent-risk-m001",
+    "session": {
+      "sid": "ses_0b6e1f4a9c2d4e7f8a1b3c5d7e9f0a2b", "kind": "agent", "sub_type": "person",
+      "roles": ["risk-analyst"], "agent": "risk", "projection": "risk", "contract": "risk",
+      "holder": "agent-risk-m001", "wall_scope": "eu-m001", "walls": ["M-EU-001"],
+      "all_walls": false, "region": "EU", "purpose": "risk_oversight",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": false, "oversight": false, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "risk", "operation": "fund_holding_weight", "kind": "template",
+                 "surface": "rest", "all_walls": false },
+    "build": { "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e", "projection": "risk",
+               "wall_scope": "eu-m001", "region": "EU", "status": "live",
+               "time_mode": "latest", "as_of": "2026-12-21",
+               "known_at": "2026-12-21T08:40:11Z" }
+  },
+  "agent_template_fixed": {
+    "cell": "eu", "region": "EU", "instance": "query-api", "caller": "agent-risk-m001",
+    "session": {
+      "sid": "ses_1c7f2a5b0d3e4f8a9b2c4d6e8f0a1b3c", "kind": "agent", "sub_type": "person",
+      "roles": ["risk-analyst"], "agent": "risk", "projection": "risk", "contract": "risk",
+      "holder": "agent-risk-m001", "wall_scope": "eu-m001", "walls": ["M-EU-001"],
+      "all_walls": false, "region": "EU", "purpose": "risk_oversight",
+      "tp": { "mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z" },
+      "flags": { "steward": false, "oversight": false, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "risk", "operation": "holding_totals", "kind": "template",
+                 "surface": "rest", "all_walls": false },
+    "build": { "build_id": "b_3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e2f", "projection": "risk",
+               "wall_scope": "eu-m001", "region": "EU", "status": "live",
+               "time_mode": "fixed", "as_of": "2026-06-30",
+               "known_at": "2026-07-15T23:59:59Z" }
+  },
+  "trading_latest_value": {
+    "cell": "eu", "region": "EU", "instance": "query-api", "caller": "agent-trading-m001",
+    "session": {
+      "sid": "ses_2d8a3b6c1e4f5a9b0c3d5e7f9a1b2c4d", "kind": "agent", "sub_type": "person",
+      "roles": ["trader"], "agent": "trading", "projection": "trading", "contract": "trading",
+      "holder": "agent-trading-m001", "wall_scope": "eu-m001", "walls": ["M-EU-001"],
+      "all_walls": false, "region": "EU", "purpose": "trading",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": false, "oversight": false, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "trading", "operation": "latest_value", "kind": "platform",
+                 "surface": "rest", "all_walls": false },
+    "build": { "build_id": "b_4b6d8f0a2c4e6a8b0d2f4a6c8e0b2d4f", "projection": "trading",
+               "wall_scope": "eu-m001", "region": "EU", "status": "live",
+               "time_mode": "latest", "as_of": "2026-12-21",
+               "known_at": "2026-12-21T08:40:11Z" }
+  },
+  "steward_sparql": {
+    "cell": "eu", "region": "EU", "instance": "steward-query", "caller": "oversight-service",
+    "session": {
+      "sid": "ses_3e9b4c7d2f5a6b0c1d4e6f8a0b2c3d5e", "kind": "steward", "sub_type": "person",
+      "roles": ["data-steward"], "agent": null, "projection": null, "contract": "steward",
+      "holder": null, "wall_scope": "eu-public", "walls": [],
+      "all_walls": false, "region": "EU", "purpose": "stewardship",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": true, "oversight": false, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "steward", "operation": "sparql", "kind": "steward_sparql",
+                 "surface": "rest", "all_walls": false },
+    "build": null
+  },
+  "steward_sparql_all_walls": {
+    "cell": "eu", "region": "EU", "instance": "steward-query", "caller": "oversight-service",
+    "session": {
+      "sid": "ses_4fa0c5d8e3a6b7c1d2e5f7a9b1c3d4e6", "kind": "steward", "sub_type": "person",
+      "roles": ["compliance-officer"], "agent": null, "projection": null, "contract": "steward",
+      "holder": null, "wall_scope": "eu-all", "walls": [],
+      "all_walls": true, "region": "EU", "purpose": "compliance_oversight",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": true, "oversight": true, "aggregate_only": false,
+                 "all_walls_basis": "compliance_role", "approval_id": null, "all_walls_exp": 1797846000 }
+    },
+    "request": { "contract": "steward", "operation": "sparql", "kind": "steward_sparql",
+                 "surface": "rest", "all_walls": true },
+    "build": null
+  },
+  "restriction_list": {
+    "cell": "eu", "region": "EU", "instance": "steward-query", "caller": "oversight-service",
+    "session": {
+      "sid": "ses_5ab1d6e9f4b7c8d2e3f6a8b0c2d4e5f7", "kind": "steward", "sub_type": "person",
+      "roles": ["compliance-officer"], "agent": null, "projection": null, "contract": "steward",
+      "holder": null, "wall_scope": "eu-public", "walls": [],
+      "all_walls": false, "region": "EU", "purpose": "compliance_oversight",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": true, "oversight": true, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "steward", "operation": "restriction_list", "kind": "restriction_list",
+                 "surface": "rest", "all_walls": false },
+    "build": null
+  },
+  "system_template": {
+    "cell": "eu", "region": "EU", "instance": "systems-query", "caller": "sys-sample-dashboard",
+    "session": {
+      "sid": "ses_5e4d3c2b1a0f49e8d7c6b5a4f3e2d1c0", "kind": "system", "sub_type": "system",
+      "roles": [], "agent": null, "projection": "ops", "contract": "sys-sample-dashboard",
+      "holder": "sys-sample-dashboard", "wall_scope": "eu-public", "walls": [],
+      "all_walls": false, "region": "EU", "purpose": "system_integration",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": false, "oversight": false, "aggregate_only": false,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "sys-sample-dashboard", "operation": "funds_by_domicile", "kind": "template",
+                 "surface": "rest", "all_walls": false },
+    "build": { "build_id": "b_6c8e0a2b4d6f8a0c2e4b6d8f0a2c4e6b", "projection": "ops",
+               "wall_scope": "eu-public", "region": "EU", "status": "live",
+               "time_mode": "latest", "as_of": "2026-12-21",
+               "known_at": "2026-12-21T08:40:11Z" }
+  },
+  "xregion_aggregate": {
+    "cell": "eu", "region": "EU", "instance": "xregion-query", "caller": "xregion-broker",
+    "session": {
+      "sid": "ses_6bc2e7fa05c8d9e3f4a7b9c1d3e5f6a8", "kind": "xregion", "sub_type": "person",
+      "roles": ["risk-analyst"], "agent": "risk", "projection": "risk", "contract": "risk",
+      "holder": null, "wall_scope": "eu-m001", "walls": ["M-EU-001"],
+      "all_walls": false, "region": "EU", "purpose": "cross_region_aggregate",
+      "tp": { "mode": "latest" },
+      "flags": { "steward": false, "oversight": false, "aggregate_only": true,
+                 "all_walls_basis": null, "approval_id": null, "all_walls_exp": null }
+    },
+    "request": { "contract": "risk", "operation": "holding_totals", "kind": "aggregate",
+                 "surface": "rest", "all_walls": false },
+    "build": { "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e", "projection": "risk",
+               "wall_scope": "eu-m001", "region": "EU", "status": "live",
+               "time_mode": "latest", "as_of": "2026-12-21",
+               "known_at": "2026-12-21T08:40:11Z" }
+  }
+}

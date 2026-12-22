@@ -1,13 +1,58 @@
-"""Shared fixtures: the environment each of the four instances gets from Compose.
+"""Shared fixtures of the unit tests (level L1: no network but the loopback).
 
-The values are those of docs/contracts/topology.yaml, cell eu.
+The skeleton fixtures (ENV_OF_MODE, set_env, start) start the instances that are still stubs.
+The agents instance is built from its parts (app.startup.build_runtime, app.api.create_agents_app)
+with:
+- a key folder as keys-init writes it, new for every test: an assertion key for every caller
+  the tests use, the session key of session-service, the envelope keys of the four query
+  instances, and the own folder of query-api (assertion.key, envelope.key); and the keys of
+  the other cell, which this cell does not hold;
+- the generated files of the image (/app/generated);
+- the REAL policy engine: the opa binary of the platform's image with the generated bundle,
+  started once on 127.0.0.1;
+- stand-ins, each at least as strict as the real service where it matters here:
+  session-service (GET /v1/sessions/{sid}/state), audit-service (the event rules of
+  api/audit-service.md 4.4 and 6: who writes what with which credential, pairs, ids a closed
+  event may add), registry-api (assertion, caller, exact body of 5.2), an Ontop slot (assertion
+  with the slot's identity, session token with ontop-slot, the slot's assignment and build id;
+  it records every query it receives) and the build's own tables (identity row, source stamps,
+  withheld count).
 """
 
-import importlib
-import os
-import sys
+from __future__ import annotations
 
+import importlib
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import uuid
+
+import httpx
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import ifp_common.logging as ifp_logging  # noqa: E402
+from ifp_common import _b64, _jws, clock  # noqa: E402
+from ifp_common.assertion import AssertionSigner, ReplayCache, verify_assertion  # noqa: E402
+from ifp_common.audit import build_event  # noqa: E402
+from ifp_common.envelope import canonical_json  # noqa: E402
+from ifp_common.errors import IfpError  # noqa: E402
+from ifp_common.keys import KeySet  # noqa: E402
+from ifp_common.session import verify_session_token  # noqa: E402
+from ifp_common.walls import WallScopes  # noqa: E402
+
+GENERATED = "/app/generated"
+
+# ------------------------------------------------------------------ the skeleton modes
 
 _SHARED = {
     "IFP_CELL": "eu",
@@ -63,9 +108,16 @@ ENV_OF_MODE = {
 }
 
 MODES = list(ENV_OF_MODE)
+STUB_MODES = ["steward", "systems", "xregion"]
 
 # Variables Python and pytest need themselves; everything else is removed before a test.
 _KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")
+
+
+def _clear_env(monkeypatch) -> None:
+    for name in list(os.environ):
+        if not name.startswith(_KEEP):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture
@@ -73,9 +125,7 @@ def set_env(monkeypatch):
     """Returns a function that sets exactly the environment of one mode."""
 
     def apply(mode: str) -> dict:
-        for name in list(os.environ):
-            if not name.startswith(_KEEP):
-                monkeypatch.delenv(name)
+        _clear_env(monkeypatch)
         for name, value in ENV_OF_MODE[mode].items():
             monkeypatch.setenv(name, value)
         return dict(ENV_OF_MODE[mode])
@@ -83,17 +133,21 @@ def set_env(monkeypatch):
     return apply
 
 
+def _fresh_app_modules() -> None:
+    for name in [name for name in sys.modules if name == "app" or name.startswith("app.")]:
+        del sys.modules[name]
+
+
 @pytest.fixture
 def start(set_env):
-    """Returns a function that starts the stub application in one mode."""
+    """Returns a function that starts the stub application in one of the stub modes."""
     from fastapi.testclient import TestClient
 
     opened = []
 
     def apply(mode: str) -> TestClient:
         set_env(mode)
-        for name in [name for name in sys.modules if name == "app" or name.startswith("app.")]:
-            del sys.modules[name]
+        _fresh_app_modules()
         main = importlib.import_module("app.main")
         client = TestClient(main.app)
         client.__enter__()
@@ -103,3 +157,519 @@ def start(set_env):
     yield apply
     for client in opened:
         client.__exit__(None, None, None)
+
+
+# ------------------------------------------------------------------ keys
+
+IDENTITIES = (
+    "portal", "ask-service", "session-service", "query-api", "steward-query", "systems-query", "xregion-query",
+    "llm-gateway", "audit-service", "oversight-service", "registry-api", "wall-tests", "sys-sample-dashboard",
+    "agent-research-public", "agent-research-rl01", "agent-risk-m001", "agent-risk-m002", "agent-client-m001",
+    "agent-client-m002", "agent-trading-m001", "agent-ops-public",
+)
+ENVELOPE_SIGNERS = ("query-api", "steward-query", "systems-query", "xregion-query")
+
+
+def _write(path: str, data: bytes, mode: int) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+    os.chmod(path, mode)
+
+
+def _private_pem(key: Ed25519PrivateKey) -> bytes:
+    return key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                             serialization.NoEncryption())
+
+
+def _public_pem(key: Ed25519PrivateKey) -> bytes:
+    return key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+class KeyVolume:
+    """A key folder of one cell: own/ of query-api and public/, as keys-init writes them."""
+
+    def __init__(self, folder: str, cell: str = "eu"):
+        self.folder = folder
+        self.cell = cell
+        self.assertion_keys = {identity: Ed25519PrivateKey.generate() for identity in IDENTITIES}
+        self.session_key = Ed25519PrivateKey.generate()
+        self.envelope_keys = {signer: Ed25519PrivateKey.generate() for signer in ENVELOPE_SIGNERS}
+        index = []
+        for identity, key in self.assertion_keys.items():
+            _write(os.path.join(folder, "public", "assertion", f"{identity}.pub"), _public_pem(key), 0o444)
+            index.append({"kid": f"{cell}.{identity}.assertion", "use": "assertion", "identity": identity,
+                          "file": f"assertion/{identity}.pub"})
+        _write(os.path.join(folder, "public", "session", "session-service.pub"), _public_pem(self.session_key), 0o444)
+        index.append({"kid": f"{cell}.session-service.session", "use": "session", "identity": "session-service",
+                      "file": "session/session-service.pub"})
+        for signer, key in self.envelope_keys.items():
+            _write(os.path.join(folder, "public", "envelope", f"{signer}.pub"), _public_pem(key), 0o444)
+            index.append({"kid": f"{cell}.{signer}.envelope", "use": "envelope", "identity": signer,
+                          "file": f"envelope/{signer}.pub"})
+        _write(os.path.join(folder, "public", "keys.json"), json.dumps({"cell": cell, "keys": index}).encode(), 0o444)
+        _write(os.path.join(folder, "own", "assertion.key"), _private_pem(self.assertion_keys["query-api"]), 0o400)
+        _write(os.path.join(folder, "own", "envelope.key"), _private_pem(self.envelope_keys["query-api"]), 0o400)
+
+    def assertion(self, identity: str, method: str, path: str, *, audience: str = "query-api",
+                  cell: str | None = None, key: Ed25519PrivateKey | None = None, lifetime: int | None = None) -> str:
+        signer = AssertionSigner(identity, cell or self.cell, key or self.assertion_keys[identity])
+        return signer.make(audience, method, path)
+
+    def keyset(self) -> KeySet:
+        return KeySet.load(self.folder, cell=self.cell)
+
+
+# ------------------------------------------------------------------ session tokens
+
+SCOPES = WallScopes.load(os.path.join(GENERATED, "policy", "data.json"))
+CONTRACTS = {name[:-5]: json.load(open(os.path.join(GENERATED, "contracts", name)))
+             for name in os.listdir(os.path.join(GENERATED, "contracts")) if name.endswith(".json")}
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(16)}"
+
+
+class Tokens:
+    """Mints session tokens as session-service does."""
+
+    def __init__(self, keys: KeyVolume):
+        self.keys = keys
+
+    def claims(self, *, scope: str = "eu-m001", agent: str = "risk", kind: str = "agent", **changes) -> dict:
+        wall_scope = SCOPES.get(scope)
+        now = int(time.time())
+        sid = new_id("ses")
+        claims = {
+            "iss": "session-service", "cell": "eu", "region": "EU",
+            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "sid": sid, "jti": sid, "kind": kind, "sub": "person:" + str(uuid.uuid4()), "sub_type": "person",
+            "roles": ["risk-analyst"], "agent": agent, "projection": agent, "contract": agent,
+            "holder": f"agent-{agent}-{wall_scope.slug}", "wall_scope": scope, "walls": wall_scope.token_walls(),
+            "all_walls": False, "purpose": CONTRACTS[agent]["purpose"], "run": new_id("run"), "cnv": new_id("cnv"),
+            "trn": new_id("trn"), "qh": None, "tp": {"mode": "latest"},
+            "flags": {"steward": False, "oversight": False, "aggregate_only": False, "all_walls_basis": None,
+                      "approval_id": None, "all_walls_exp": None},
+            "pdi": str(uuid.uuid4()), "iat": now, "nbf": now, "exp": now + 600,
+        }
+        claims.update(changes)
+        return claims
+
+    def sign(self, claims: dict, key: Ed25519PrivateKey | None = None) -> str:
+        return _jws.encode("ifp-session+jwt", f"{claims['cell']}.session-service.session", claims,
+                           key or self.keys.session_key)
+
+    def session(self, **kw) -> tuple[str, dict]:
+        claims = self.claims(**kw)
+        return self.sign(claims), claims
+
+
+# ------------------------------------------------------------------ the build of the slice
+
+BUILD_ID = "b_" + "1" * 32
+OTHER_BUILD_ID = "b_" + "2" * 32
+MANIFEST = "ab" * 32
+
+# The eight factor exposures of PRT-EU-M001 (demo-world.md 7.3), as Ontop returns them: in the
+# order of the template (largest change first), decimals in the forms Ontop may write.
+SLICE_ROWS = [
+    ("MOMENTUM", "Momentum", "-0.3100", "-0.19", "-0.12"),
+    ("SIZE", "Size", "0.18", "0.10", "0.08"),
+    ("VALUE", "Value", "0.42", "0.37", "0.05"),
+    ("GROWTH", "Growth", "0.09", "0.13", "-0.04"),
+    ("QUALITY", "Quality", "0.07", "0.04", "0.03"),
+    ("LOWVOL", "Low volatility", "-0.05", "-0.03", "-0.02"),
+    ("CARRY", "Carry", "0.03", "0.02", "0.01"),
+    ("TERM", "Term", "-0.02", "-0.02", "0.000"),
+]
+ID = "https://ifp.example/id/"
+DEC = "http://www.w3.org/2001/XMLSchema#decimal"
+
+
+def literal(value: str, datatype: str | None = None) -> dict:
+    out = {"type": "literal", "value": value}
+    if datatype:
+        out["datatype"] = datatype
+    return out
+
+
+def slice_bindings(portfolio: str = "PRT-EU-M001") -> list[dict]:
+    rows = []
+    for code, name, value, previous, change in SLICE_ROWS:
+        rows.append({
+            "exposure": {"type": "uri", "value": f"{ID}factor_exposure/FEX-{portfolio}-FAC-{code}"},
+            "portfolio": {"type": "uri", "value": f"{ID}portfolio/{portfolio}"},
+            "portfolio_name": literal("Mandate M-EU-001 portfolio"),
+            "factor": {"type": "uri", "value": f"{ID}risk_factor/FAC-{code}"},
+            "factor_name": literal(name),
+            "exposure_value": literal(value, DEC),
+            "previous_value": literal(previous, DEC),
+            "weekly_change": literal(change, DEC),
+            "_prov_source": literal("derived.factor_exposures"),
+            "_prov_valid_from": literal("2026-12-18", "http://www.w3.org/2001/XMLSchema#date"),
+            "_prov_known_at": literal("2026-12-18T18:00:00+00:00", "http://www.w3.org/2001/XMLSchema#dateTime"),
+        })
+    return rows
+
+
+def a_build(build_id: str = BUILD_ID, *, scope: str = "eu-m001", projection: str = "risk", slot_no: int | None = 3,
+            mode: str = "latest", published_at: str | None = None, **changes) -> dict:
+    build = {
+        "build_id": build_id, "projection": projection, "wall_scope": scope,
+        "walls": SCOPES.get(scope).token_walls(), "region": "EU", "kind": "standing" if mode == "latest" else "requested",
+        "time_mode": mode, "as_of": "2026-12-18", "known_at": "2026-12-18T20:00:00Z", "cutoff": "2026-12-18T20:00:00Z",
+        "status": "live", "slot_no": slot_no, "slot_identity": None if slot_no is None else f"ontop-slot-{slot_no:02d}",
+        "manifest_sha256": MANIFEST, "synthetic": True, "resident": True, "items_outside_view": 117,
+        "sources_left_out": [], "request_id": new_id("req"), "created_at": "2026-12-22T08:00:00Z",
+        "published_at": published_at or clock.ts(clock.now()), "live_at": "2026-12-22T08:01:00Z",
+        "retired_at": None, "expires_at": None, "failure_code": None,
+    }
+    build.update(changes)
+    return build
+
+
+class FakeRegistry:
+    """POST /v1/builds/resolve and GET /v1/restrictions of registry-api, as strict as the real
+    one on what this service sends: the assertion (audience registry-api, this cell, method and
+    path, one use), the caller query-api, and exactly the three fields of 5.2."""
+
+    def __init__(self, keys: KeyVolume):
+        self.keys = keys
+        self.replay = ReplayCache()
+        self.builds: dict[tuple, dict] = {("risk", "eu-m001", "latest"): a_build()}
+        self.restricted: list[dict] = []
+        self.last_change: str | None = None
+        self.notice = False
+        self.down = False
+        self.status: int | None = None  # answer this status to every call
+        self.calls: list[dict] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("registry-api is stopped")
+        caller = verify_assertion(request.headers.get("X-IFP-Assertion"), request.method, request.url.path,
+                                  self.keys.keyset(), audience="registry-api", cell="eu", replay=self.replay)
+        assert caller.identity == "query-api"
+        self.calls.append({"method": request.method, "path": request.url.path})
+        if self.status is not None:
+            return httpx.Response(self.status, json={"error": {"code": "registry_api_unavailable",
+                                                               "message": "x", "audit_ref": None}})
+        if request.url.path == "/v1/restrictions":
+            assert request.url.params.get("state") == "active"
+            items = [{"restriction_id": new_id("rst"), "entities": self.restricted, "reason_code": "inside_information",
+                      "added_at": self.last_change, "added_by": "a", "add_approved_by": "b", "removed_at": None,
+                      "removed_by": None, "remove_approved_by": None}] if self.restricted else []
+            return httpx.Response(200, json={"items": items, "next_cursor": None,
+                                             "last_restriction_change_at": self.last_change})
+        assert request.url.path == "/v1/builds/resolve" and request.method == "POST"
+        body = json.loads(request.content)
+        assert set(body) == {"projection", "wall_scope", "time_pair"}, body
+        self.calls[-1]["body"] = body
+        build = self.builds.get((body["projection"], body["wall_scope"], body["time_pair"]["mode"]))
+        if build is None or (body["time_pair"]["mode"] == "fixed" and (
+                build["as_of"] != body["time_pair"]["as_of"] or build["known_at"] != body["time_pair"]["known_at"])):
+            return httpx.Response(404, json={"error": {"code": "no_live_build", "message": "x", "audit_ref": None}})
+        return httpx.Response(200, json={"build": build, "standing_restriction_notice": self.notice,
+                                         "last_restriction_change_at": self.last_change,
+                                         "restricted_entities": list(self.restricted)})
+
+
+class FakeSlot:
+    """POST /v1/sparql of an Ontop slot (api/ontop-supervisor.md 6.1), with the admission checks
+    the query API must pass: assertion addressed to this slot, caller query-api, session token
+    with ontop-slot and the holder, projection / wall scope / region of the assignment, the
+    body's build id. Records every query that reaches it."""
+
+    def __init__(self, keys: KeyVolume):
+        self.keys = keys
+        self.replay = ReplayCache()
+        # slot identity -> assignment
+        self.assignments = {"ontop-slot-03": {"build_id": BUILD_ID, "projection": "risk", "wall_scope": "eu-m001",
+                                              "region": "EU"}}
+        self.bindings = slice_bindings()
+        self.ask = True
+        self.queries: list[str] = []
+        self.answer: tuple[int, str] | None = None  # (status, code) to refuse with
+        self.delay = 0.0
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        match = re.fullmatch(r"ontop-slot-(\d{2})-eu", request.url.host)
+        assert match, request.url.host
+        identity = f"ontop-slot-{match.group(1)}"
+        caller = verify_assertion(request.headers.get("X-IFP-Assertion"), request.method, request.url.path,
+                                  self.keys.keyset(), audience=identity, cell="eu", replay=self.replay)
+        assert caller.identity == "query-api"
+        token = request.headers["Authorization"].split(" ", 1)[1]
+        claims = verify_session_token(token, "ontop-slot", self.keys.keyset(), caller, cell="eu")
+        body = json.loads(request.content)
+        assert set(body) <= {"query", "build_id", "timeout_seconds"}
+        assignment = self.assignments.get(identity)
+        if self.answer is not None:
+            status, code = self.answer
+            return httpx.Response(status, json={"error": {"code": code, "message": "x", "audit_ref": None}})
+        if assignment is None:
+            return httpx.Response(503, json={"error": {"code": "slot_idle", "message": "x", "audit_ref": None}})
+        if (claims.projection, claims.wall_scope, claims.region) != (
+                assignment["projection"], assignment["wall_scope"], assignment["region"]):
+            return httpx.Response(403, json={"error": {"code": "slot_assignment_mismatch", "message": "x",
+                                                       "audit_ref": None}})
+        if body["build_id"] != assignment["build_id"]:
+            return httpx.Response(409, json={"error": {"code": "build_identity_mismatch", "message": "x",
+                                                       "audit_ref": None}})
+        self.queries.append(body["query"])
+        if self.delay:
+            time.sleep(self.delay)
+        if "\nASK " in body["query"] or body["query"].split("\n")[-1].startswith("ASK"):
+            holds = self.ask and f'ifp:buildId "{assignment["build_id"]}"' in body["query"]
+            return httpx.Response(200, json={"head": {}, "boolean": holds},
+                                  headers={"X-IFP-Slot-Generation": "17"})
+        return httpx.Response(200, json={"head": {"vars": []}, "results": {"bindings": self.bindings}},
+                              headers={"X-IFP-Slot-Generation": "17"})
+
+
+class FakeBuildDb:
+    """The build's own tables, read as the build's reader: the identity row, the source stamps
+    and the withheld count. `refuse` makes the database refuse the reader."""
+
+    def __init__(self):
+        self.identity = {BUILD_ID: [(BUILD_ID, "risk", "eu-m001", "EU")],
+                         OTHER_BUILD_ID: [(OTHER_BUILD_ID, "risk", "eu-m002", "EU")]}
+        self.stamps = {"derived.factor_exposures": {"owner": "risk-data", "quality_score": "1.000",
+                                                    "freshness_ok": True, "synthetic": True}}
+        self.withheld = 117
+        self.refuse = False
+        self.reads: list[str] = []
+
+    async def read(self, creds: dict, probe_sql: str):
+        from app.clients import BuildFacts, build_unavailable
+
+        assert probe_sql == "SELECT build_id, projection, wall_scope, region FROM build_identity"
+        assert creds["db"]["user"] == "r_" + creds["build_id"][2:]
+        if self.refuse:
+            raise build_unavailable()
+        self.reads.append(creds["build_id"])
+        return BuildFacts(identity=list(self.identity.get(creds["build_id"], [])), stamps=dict(self.stamps),
+                          items_outside_view=self.withheld)
+
+    async def run_translated(self, creds, translated, values):
+        raise AssertionError("not used")
+
+
+class FakeSessionService:
+    """GET /v1/sessions/{sid}/state. Sessions are open unless a test closes them."""
+
+    def __init__(self):
+        self.closed: set[str] = set()
+        self.down = False
+        self.asked: list[str] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("session-service is stopped")
+        sid = request.url.path.split("/")[3]
+        self.asked.append(sid)
+        is_open = sid not in self.closed
+        return httpx.Response(200, json={"sid": sid, "open": is_open, "expires_at": "2026-12-22T10:00:00Z",
+                                         "closed_at": None if is_open else "2026-12-22T09:00:00Z",
+                                         "close_reason": None if is_open else "answer_filed"})
+
+
+class FakeAudit:
+    """Stands in for ifp_common.audit.AuditClient, with the rules of audit-service that concern
+    this service (api/audit-service.md 4.4 and 6; services/audit-service/app/eventtypes.py):
+    query.opened needs the session token, query.closed, call.refused and release.loaded the
+    assertion only; a closed event names an opened event of the matching type that is not
+    closed yet; a closed event may add only build_id, operation and decision_id; without a
+    session token the actor is the calling service (a service may name no other). Every event
+    is built with the shared library's build_event, so what the real client refuses is refused
+    here too. `fail` makes every event fail; `fail_types` only those types."""
+
+    WITH_SESSION = ("query.opened",)
+    ASSERTION_ONLY = ("query.closed", "call.refused", "release.loaded")
+    MAY_ADD_ON_CLOSE = {"build_id", "operation", "decision_id"}
+
+    def __init__(self):
+        self.events: list[dict] = []
+        self.fail = False
+        self.fail_types: set[str] = set()
+
+    async def event(self, event_type: str, *, session_token: str | None = None, **kw) -> str:
+        body = build_event(event_type, **kw)
+        if event_type in self.WITH_SESSION:
+            assert session_token is not None, f"{event_type} needs the session token"
+        else:
+            assert event_type in self.ASSERTION_ONLY, event_type
+            assert session_token is None, f"{event_type} needs the assertion only"
+            assert body["ids"].get("actor") in (None, "service:query-api"), "a service names only itself"
+        if event_type == "query.closed":
+            opened = [e for e in self.events if e["event_id"] == body["pair_of"]]
+            assert opened and opened[0]["event_type"] == "query.opened", "pair_not_found"
+            assert not [e for e in self.events if e.get("pair_of") == body["pair_of"]], "pair_already_closed"
+            assert set(body["ids"]) <= self.MAY_ADD_ON_CLOSE, body["ids"]
+            assert not (body["ids"].get("operation") not in (None, opened[0]["ids"].get("operation")))
+        if self.fail or event_type in self.fail_types:
+            raise IfpError(503, "audit_unavailable", "The audit trail cannot be written, so nothing may be done.")
+        event_id = new_id("evt")
+        self.events.append(dict(body, event_id=event_id, with_session=session_token is not None))
+        return event_id
+
+    async def opened(self, event_type: str, **kw) -> str:
+        assert event_type.endswith(".opened")
+        return await self.event(event_type, **kw)
+
+    async def closed(self, opened_ref: str, event_type: str, **kw) -> str:
+        assert event_type.endswith(".closed")
+        return await self.event(event_type, pair_of=opened_ref, **kw)
+
+    async def release_loaded(self, release: dict) -> str:
+        fields = {name: release[name] for name in
+                  ("release", "ontology_version", "compiler_version", "parts", "contract_versions")}
+        return await self.event("release.loaded", fields=fields)
+
+    async def aclose(self) -> None:
+        pass
+
+    def of_type(self, event_type: str) -> list[dict]:
+        return [event for event in self.events if event["event_type"] == event_type]
+
+    def types(self) -> list[str]:
+        return [event["event_type"] for event in self.events]
+
+
+# ------------------------------------------------------------------ the real policy engine
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+@pytest.fixture(scope="session")
+def real_opa():
+    """The platform's opa with the generated bundle, as opa-<cell> runs it, on the loopback."""
+    binary = shutil.which("opa")
+    if binary is None:
+        pytest.fail("the opa binary is not in this image (the test stage copies it from openpolicyagent/opa)")
+    port = _free_port()
+    process = subprocess.Popen(
+        [binary, "run", "--server", "--addr", f"127.0.0.1:{port}", "--bundle", "/opt/opa/bundle",
+         "--authorization=basic", "--set", "decision_logs.console=false"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            if httpx.get(url + "/health", timeout=1).status_code == 200:
+                break
+        except httpx.HTTPError:
+            pass
+        if time.monotonic() > deadline or process.poll() is not None:
+            process.kill()
+            pytest.fail("opa did not start")
+        time.sleep(0.1)
+    yield url
+    process.terminate()
+    process.wait(10)
+
+
+# ------------------------------------------------------------------ the agents instance
+
+
+@pytest.fixture
+def agents_env(monkeypatch, tmp_path):
+    """Exactly the environment of the topology for query-api-eu, with the key folder and the
+    credential folder of this test."""
+    _clear_env(monkeypatch)
+    for name, value in ENV_OF_MODE["agents"].items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("IFP_KEYS_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("BUILD_CREDS_DIR", str(tmp_path / "build-creds"))
+    monkeypatch.setattr(ifp_logging, "_threshold", None)
+    yield
+    clock.unfreeze()
+
+
+def write_creds(folder: str, build_id: str) -> None:
+    _write(os.path.join(folder, build_id + ".json"), json.dumps({
+        "version": 1, "build_id": build_id, "slot_no": 3,
+        "db": {"host": "serving-db-eu", "port": 5432, "name": "serving", "schema": build_id,
+               "user": "r_" + build_id[2:], "password": "throw-away"}}).encode(), 0o440)
+
+
+class Instance:
+    """The agents instance with its stand-ins. Every request carries a fresh assertion."""
+
+    def __init__(self, client, rt, keys, audit, sessions, registry, slot, build_db):
+        self.client = client
+        self.rt = rt
+        self.keys = keys
+        self.audit = audit
+        self.sessions = sessions
+        self.registry = registry
+        self.slot = slot
+        self.build_db = build_db
+        self.tokens = Tokens(keys)
+
+    def __call__(self, identity: str | None, method: str, path: str, *, json=None, bearer: str | None = None,
+                 headers: dict | None = None, content: bytes | None = None):
+        all_headers = dict(headers or {})
+        if identity is not None:
+            all_headers["X-IFP-Assertion"] = self.keys.assertion(identity, method, path.split("?")[0])
+        if bearer is not None:
+            all_headers["Authorization"] = "Bearer " + bearer
+        if content is not None:
+            all_headers.setdefault("Content-Type", "application/json")
+            return self.client.request(method, path, content=content, headers=all_headers)
+        return self.client.request(method, path, json=json, headers=all_headers)
+
+    def session(self, **kw) -> tuple[str, dict]:
+        return self.tokens.session(**kw)
+
+    def ask(self, operation: str = "factor_exposure_changes", body: dict | None = None, *, contract: str = "risk",
+            token: str | None = None, claims: dict | None = None, identity: str | None = None):
+        if token is None:
+            token, claims = self.session()
+        if body is None:
+            body = {"portfolio": "PRT-EU-M001"}
+        return self(identity or claims["holder"], "POST", f"/v1/{contract}/{operation}", json=body, bearer=token)
+
+
+@pytest.fixture
+def instance(agents_env, tmp_path, real_opa):
+    """The agents instance as app.startup builds it, with the stand-ins and the real opa."""
+    from fastapi.testclient import TestClient
+
+    from ifp_common.http import ServiceClient
+
+    keys = KeyVolume(str(tmp_path / "keys"))
+    creds = str(tmp_path / "build-creds")
+    os.makedirs(creds, exist_ok=True)
+    write_creds(creds, BUILD_ID)
+    write_creds(creds, OTHER_BUILD_ID)
+    _fresh_app_modules()
+    from app import clients
+    from app.api import create_agents_app
+    from app.config import load_settings
+    from app.startup import build_runtime
+
+    settings = load_settings()
+    rt = build_runtime(settings)
+    audit, sessions, registry, slot, build_db = FakeAudit(), FakeSessionService(), FakeRegistry(keys), FakeSlot(keys), FakeBuildDb()
+    rt.audit = audit
+    rt.session_client = ServiceClient("session-service", settings.session_url,
+                                      transport=httpx.MockTransport(sessions.handler))
+    rt.registry = clients.Registry(settings.registry_url, client=ServiceClient(
+        "registry-api", settings.registry_url, transport=httpx.MockTransport(registry.handler)))
+    rt.policy = clients.Policy(real_opa)
+    rt.slots = clients.Slots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
+    rt.build_db = build_db
+
+    async def live_ok() -> bool:
+        return True
+
+    rt.live_check = live_ok
+    app = create_agents_app(rt, start_tasks=False)
+    with TestClient(app) as client:
+        yield Instance(client, rt, keys, audit, sessions, registry, slot, build_db)

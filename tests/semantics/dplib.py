@@ -371,11 +371,18 @@ def generator_module(ident: str):
 
 
 def seedlib():
-    """The helper package of the generators, imported from data-products/_lib."""
+    """The helper package of the generators, imported from data-products/_lib.
+
+    The two modules the package does not import by itself are imported here,
+    so that seedlib.miniyaml and seedlib.runner are there whichever test runs
+    first.
+    """
     if str(LIB) not in sys.path:
         sys.path.insert(0, str(LIB))
     import seedlib as package  # noqa: PLC0415 - the path is set just above
 
+    importlib.import_module("seedlib.miniyaml")
+    importlib.import_module("seedlib.runner")
     return package
 
 
@@ -409,6 +416,25 @@ def closed(mapping_object: dict, row: dict, on: str) -> bool:
     return bool(name) and row.get(name) not in (None, "") and str(row[name]) <= on
 
 
+def _filled(template: str, row: dict) -> bool:
+    """True when every source column of an id template has a value."""
+    return all(row.get(name) not in (None, "") for name in placeholders(template))
+
+
+def links(mapping_object: dict, row: dict) -> list[dict]:
+    """The relations of a mapping object that one row writes.
+
+    A relation whose `from` or `to` id is built from a null or empty source
+    column writes no link; that is not an error
+    (docs/contracts/generated-layout.md, 3.3).
+    """
+    return [
+        relation
+        for relation in mapping_object.get("relations") or []
+        if _filled(relation["from"]["id"], row) and _filled(relation["to"]["id"], row)
+    ]
+
+
 def build_graph(lines) -> tuple[Graph, dict]:
     """Turn landing rows into RDF through the mapping of their product.
 
@@ -437,7 +463,7 @@ def build_graph(lines) -> tuple[Graph, dict]:
             for name, source in (entity.get("properties") or {}).items():
                 if row.get(source) is not None:
                     graph.add((subject, IFP[name], literal(IFP[name], row[source])))
-        for relation in mapping_object.get("relations") or []:
+        for relation in links(mapping_object, row):
             start = entity_iri(relation["from"]["class"], fill(relation["from"]["id"], row))
             start = renamed.get(start, start)
             end = entity_iri(relation["to"]["class"], fill(relation["to"]["id"], row))
@@ -546,15 +572,24 @@ def tags(ident: str, row: dict, cell: str) -> tuple[str | None, tuple[str, ...] 
 
 
 def _targets(mapping_object: dict, row: dict) -> list[tuple[str, str]]:
-    """The (class, id) pairs of a row that must already exist."""
+    """The (class, id) pairs of a row that must exist: either end of a relation, and the subject of a series.
+
+    In the order of the mapping, the `from` end of a relation before its `to` end.
+    """
     out = []
-    for relation in mapping_object.get("relations") or []:
-        if relation["to"].get("resolve") == "must_exist":
-            out.append((relation["to"]["class"], fill(relation["to"]["id"], row)))
+    for relation in links(mapping_object, row):
+        for end in ("from", "to"):
+            if relation[end].get("resolve") == "must_exist":
+                out.append((relation[end]["class"], fill(relation[end]["id"], row)))
     for series in mapping_object.get("series") or []:
         if series["subject"].get("resolve") == "must_exist":
             out.append((series["subject"]["class"], fill(series["subject"]["id"], row)))
     return out
+
+
+def _own(mapping_object: dict, row: dict) -> set[tuple[str, str]]:
+    """The (class, id) pairs of the entities one row writes itself."""
+    return {(entity["class"], fill(entity["id"], row)) for entity in mapping_object.get("entities") or []}
 
 
 def _writes(ident: str, mapping_object: dict, row: dict) -> list[tuple]:
@@ -565,7 +600,7 @@ def _writes(ident: str, mapping_object: dict, row: dict) -> list[tuple]:
     out = []
     for entity in mapping_object.get("entities") or []:
         out.append(("entity", entity["class"], fill(entity["id"], row), valid_from, known_at))
-    for relation in mapping_object.get("relations") or []:
+    for relation in links(mapping_object, row):
         out.append(
             (
                 "relation",
@@ -582,8 +617,11 @@ def _writes(ident: str, mapping_object: dict, row: dict) -> list[tuple]:
 
 
 def load_order(cell: str) -> list[str]:
-    """An order in which every product comes after the products whose entities it points to.
+    """An order in which every product comes after the products it needs.
 
+    A product needs the products that write the entities its rows must find,
+    at either end of a relation or as the subject of a series, and the
+    products its lineage names as inputs (docs/contracts/api/ingest.md, A7).
     The rows that are planted to fail are not looked at: a target that no
     product creates gives no order.
     """
@@ -598,6 +636,10 @@ def load_order(cell: str) -> list[str]:
             creator = creators.get(target)
             if creator and creator != ident:
                 needs[ident].add(creator)
+    for ident in needs:
+        for name in (products()[ident]["product"].get("lineage") or {}).get("inputs") or []:
+            if name in needs and name != ident:
+                needs[ident].add(name)
     order: list[str] = []
     while needs:
         ready = sorted(ident for ident, wanted in needs.items() if wanted <= set(order))
@@ -620,7 +662,10 @@ def simulate_ingest(cell: str, repair: tuple | None = None) -> dict:
       rejected   (product, object, line, row, reason, detail)
     The stages and their order are those of docs/contracts/api/ingest.md, A9.
     Stage 4 runs the contract's own checks (required, datatype, unique within
-    the file) and the shapes of the ontology.
+    the file) and the shapes of the ontology. Stage 6 looks at both ends of a
+    relation: an end that must exist is met by an entity accepted before (of
+    another product, another file or an earlier line) or written by the same
+    line.
     """
     order = load_order(cell)
     rejected = []
@@ -688,7 +733,10 @@ def simulate_ingest(cell: str, repair: tuple | None = None) -> dict:
             elif known_at is not None and not (_is_stamp(known_at) and known_at <= INGEST_NOW):
                 reason, detail = "bad_time", "known_at"
         if reason is None:
-            missing = [target for target in _targets(mapping_object, row) if target not in known]
+            own = _own(mapping_object, row)
+            missing = [
+                target for target in _targets(mapping_object, row) if target not in known and target not in own
+            ]
             if missing:
                 reason, detail = "unresolved_entity", f"{missing[0][0]} {missing[0][1]}"
         if reason is None:
@@ -711,7 +759,11 @@ def simulate_ingest(cell: str, repair: tuple | None = None) -> dict:
 
 
 def record_rows(ident: str, object_name: str, lines: int) -> int:
-    """How many record rows a number of landing lines becomes: one per entity and per relation."""
+    """How many record rows a number of landing lines becomes: one per entity and per relation.
+
+    True for lines whose link columns are all filled; a test shows that every
+    accepted line of the demo data is one (rows_written counts line by line).
+    """
     mapping_object = products()[ident]["mapping"]["objects"][object_name]
     per_line = (
         len(mapping_object.get("entities") or [])
@@ -719,6 +771,16 @@ def record_rows(ident: str, object_name: str, lines: int) -> int:
         + (1 if mapping_object.get("series") else 0)
     )
     return per_line * lines
+
+
+def rows_written(ident: str, object_name: str, row: dict) -> int:
+    """How many rows one landing line writes: its entities, its links with both ends, its series point."""
+    mapping_object = products()[ident]["mapping"]["objects"][object_name]
+    return (
+        len(mapping_object.get("entities") or [])
+        + len(links(mapping_object, row))
+        + (1 if mapping_object.get("series") else 0)
+    )
 
 
 # --- The point-in-time selection rule (docs/contracts/data-model.md, 2.8) ---------

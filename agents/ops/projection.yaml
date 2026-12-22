@@ -1,0 +1,52 @@
+# The projection spec of the Ops agent: what each of its builds holds.
+# Format: docs/contracts/generated-layout.md, 4.3. The wall scope, the region
+# and the time pair are not written here; the builder applies them first.
+projection: ops
+version: 1.0.0
+row_cap: 5000
+nodes:
+  - { class: ifp:Fund }
+  - { class: ifp:Portfolio }
+  - { class: ifp:Holding }
+  - { class: ifp:Instrument }
+  - { class: ifp:Jurisdiction }
+  - { class: ifp:Regulation }
+  - { class: ifp:Benchmark }
+edges:
+  - { relation: ifp:hasPortfolio,       weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:domiciledIn,        weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:governedBy,         weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:heldIn,             weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:holdsInstrument,    weight: { kind: attribute, source: "Holding.weightPct", scale: "0.01" } }
+  - { relation: ifp:benchmarkedAgainst, weight: { kind: constant, value: "1.0" } }
+chains:
+  # From a fund through its portfolio and holdings to the instruments it holds.
+  - name: fund_instrument
+    path: ["ifp:hasPortfolio", "^ifp:heldIn", "ifp:holdsInstrument"]
+    depth: 3
+    combine: product
+  # From a jurisdiction through the funds domiciled there to the regulations
+  # that govern them.
+  - name: jurisdiction_regulation
+    path: ["^ifp:domiciledIn", "ifp:governedBy"]
+    depth: 2
+    combine: min
+derived_edges:
+  # Funds that hold the same instruments.
+  - name: similar_fund
+    algorithm: jaccard
+    between: ifp:Fund
+    via: fund_instrument
+    top_k: 3
+scores:
+  - { metric: degree, nodes: [ifp:Jurisdiction], edges: [ifp:domiciledIn] }
+chunks:
+  - profile: fund_summary
+    subject: ifp:Fund
+    text: "{name} is a fund domiciled in {domiciledIn.name}."
+  - profile: regulation_summary
+    subject: ifp:Regulation
+    text: "{name} is a regulation with the code {code}."
+series: []
+extraction:
+  enabled: false

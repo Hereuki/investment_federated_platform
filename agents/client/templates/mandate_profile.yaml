@@ -1,0 +1,22 @@
+operation: mandate_profile
+version: 1.0.0
+summary: Objective of one mandate and the regulation it is subject to.
+description: >-
+  Returns the stated objective of the given mandate and each regulation the mandate is subject
+  to, as of the view's time pair. Regulations are invented stand-ins. A mandate without a
+  stated objective gives no fact.
+parameters:
+  - { name: mandate, type: entity, class: ifp:Mandate, required: true,
+      description: "Mandate id, for example MND-EU-001" }
+result:
+  subject: { var: mandate, class: ifp:Mandate, label: "{mandate_name}" }
+  columns:
+    - { name: mandate,         var: mandate,         type: entity }
+    - { name: mandate_name,    var: mandate_name,    type: string }
+    - { name: objective,       var: objective,       type: string }
+    - { name: regulation,      var: regulation,      type: entity }
+    - { name: regulation_name, var: regulation_name, type: string }
+  statement: "{mandate_name} is subject to {regulation_name}. Its objective: {objective}"
+  provenance_of: mandate
+  limit: 10
+aggregate: false

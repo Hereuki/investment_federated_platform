@@ -1,0 +1,14 @@
+# Investment restrictions of one mandate.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?restriction ?mandate ?mandate_name ?restriction_text ?restriction_type ?limit_pct
+       ?excluded_sector ?excluded_sector_name
+WHERE {
+  ?_p_mandate  a ifp:Mandate ; ifp:name ?mandate_name .
+  ?restriction a ifp:MandateRestriction ; ifp:restricts ?_p_mandate ;
+               ifp:restrictionText ?restriction_text ; ifp:restrictionType ?restriction_type .
+  OPTIONAL { ?restriction ifp:limitPct ?limit_pct }
+  OPTIONAL { ?restriction ifp:excludesSector ?excluded_sector .
+             ?excluded_sector ifp:name ?excluded_sector_name }
+  BIND (?_p_mandate AS ?mandate)
+}
+ORDER BY ?restriction

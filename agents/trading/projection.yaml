@@ -1,0 +1,46 @@
+# The projection spec of the Trading agent: what each of its builds holds.
+# Format: docs/contracts/generated-layout.md, 4.3. The wall scope, the region
+# and the time pair are not written here; the builder applies them first.
+# Live tick values are not part of a build; they are read with latest_value.
+projection: trading
+version: 1.0.0
+row_cap: 10000
+nodes:
+  - { class: ifp:Instrument }
+  - { class: ifp:Issuer }
+  - { class: ifp:Venue }
+  - { class: ifp:Portfolio }
+  - { class: ifp:Holding }
+  - { class: ifp:Mandate }
+edges:
+  - { relation: ifp:issuedBy,            weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:listedOn,            weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:heldIn,              weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:holdsInstrument,     weight: { kind: attribute, source: "Holding.weightPct", scale: "0.01" } }
+  - { relation: ifp:hasMandatePortfolio, weight: { kind: constant, value: "1.0" } }
+chains:
+  # From a portfolio through its holdings and instruments to the venues the
+  # instruments are listed on.
+  - name: portfolio_venue
+    path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:listedOn"]
+    depth: 3
+    combine: product
+  # From a portfolio through its holdings and instruments to the issuers.
+  - name: portfolio_issuer
+    path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy"]
+    depth: 3
+    combine: product
+derived_edges: []
+scores:
+  - { metric: degree, nodes: [ifp:Venue], edges: [ifp:listedOn] }
+chunks:
+  - profile: instrument_profile
+    subject: ifp:Instrument
+    text: "{name} is an instrument of type {instrumentType}, issued by {issuedBy.name}."
+  - profile: position_summary
+    subject: ifp:Holding
+    text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}."
+series:
+  - { kind: eod_close, subjects: ifp:Instrument, window_days: 30 }
+extraction:
+  enabled: false

@@ -1,0 +1,23 @@
+operation: stewardship_engagements
+version: 1.0.0
+summary: Stewardship engagements with issuers, by status.
+description: >-
+  Returns the firm's stewardship engagements with issuers that have the given status (open or
+  closed), as of the view's time pair, each with the issuer and a short summary. Engagements
+  sit behind no wall, so every view of this agent holds the same ones.
+parameters:
+  - { name: status, type: enum, values: [open, closed], required: true,
+      description: "Status of the engagements to list: open or closed" }
+result:
+  subject: { var: engagement, class: ifp:Engagement, label: "Engagement with {issuer_name}" }
+  columns:
+    - { name: engagement,        var: engagement,        type: entity }
+    - { name: issuer,            var: issuer,            type: entity }
+    - { name: issuer_name,       var: issuer_name,       type: string }
+    - { name: engagement_status, var: engagement_status, type: string }
+    - { name: summary,           var: summary,           type: string }
+    - { name: engagement_date,   var: engagement_date,   type: date }
+  statement: "An engagement with {issuer_name} has the status {engagement_status}: {summary}"
+  provenance_of: engagement
+  limit: 50
+aggregate: false

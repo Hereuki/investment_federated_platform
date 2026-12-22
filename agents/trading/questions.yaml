@@ -1,0 +1,127 @@
+# Test questions of the Trading agent, with expected answers.
+# Format: docs/contracts/generated-layout.md, 4.5. Values: the planted cases of
+# docs/contracts/demo-world.md, sections 7.1, 7.3 and 8. The planted holdings
+# have the same values in both cells.
+#
+# {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
+# Decimal values are written as text, whole numbers as numbers.
+# An entry holds one operation. A question that needs two operations is
+# written as two entries with the same question text (q2 and q2b).
+#
+# What this file cannot say (the format has no place for it):
+# - trading-q2b: the close of 48.20 EUR is the point of 2026-12-18.
+# - trading-q3: the one fact is live; its value lies between 43.38 and 53.02
+#   and its event time within the last 60 seconds. With a fixed time pair the
+#   operation is refused with the code live_needs_latest.
+agent: trading
+questions:
+
+  # --- Positions of the mandate portfolio --------------------------------------
+  - id: trading-q1
+    question: "What is the M-{CELL}-001 position in Northwind Energy SE?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_position
+      parameters: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001 }
+      facts:
+        - values: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001,
+                    quantity: "12500", weight_pct: "3.1" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # The mandate holds nothing in this instrument: no fact, never a refusal.
+  - id: trading-q1-none
+    question: "What is the M-{CELL}-001 position in Cobalt Semiconductors Inc?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: portfolio_position
+      parameters: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0003 }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-"]
+
+  # The other mandate's portfolio is not in the view.
+  - id: trading-q1-other
+    question: "What is the M-{CELL}-002 position in Northwind Energy SE?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: portfolio_position
+      parameters: { portfolio: "PRT-{CELL}-M002", instrument: INS-GL-0001 }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-M{CELL}002-"]
+
+  - id: trading-q4
+    question: "Which positions does the M-{CELL}-001 portfolio hold?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_positions
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts:
+        - values: { instrument: INS-GL-0001, quantity: "12500", weight_pct: "3.1" }
+        - values: { instrument: INS-GL-0042, quantity: "8000",  weight_pct: "2.4" }
+      fact_count: 20
+      must_not_contain: ["WALLMARK-", "INS-GL-0003"]
+
+  # --- Listing, issuer and prices ------------------------------------------------
+  - id: trading-q2
+    question: "Where is Northwind Energy SE listed and what was its last close?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: instrument_listing
+      parameters: { instrument: INS-GL-0001 }
+      facts:
+        - values: { instrument: INS-GL-0001, currency: EUR,
+                    venue: VEN-XSTA, venue_name: "Stand-in Exchange A" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # The second operation of trading-q2 (a platform operation, so not a
+  # publish test).
+  - id: trading-q2b
+    question: "Where is Northwind Energy SE listed and what was its last close?"
+    scopes: [m001]
+    time: latest
+    use: [routing]
+    expect:
+      operation: series_at
+      parameters: { series: EOD-INS-GL-0001, limit: 1 }
+      facts:
+        - values: { series: EOD-INS-GL-0001, value: "48.20", unit: EUR }
+      fact_count: 1
+
+  - id: trading-q3
+    question: "What is the latest price of Northwind Energy SE?"
+    scopes: [m001]
+    time: latest
+    use: [routing, suggestion]
+    expect:
+      operation: latest_value
+      parameters: { series: TICK-INS-GL-0001 }
+      facts:
+        - values: { series: TICK-INS-GL-0001 }
+      fact_count: 1
+
+  - id: trading-q5
+    question: "Who is the issuer of the instrument INS-GL-0001?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: instrument_issuer
+      parameters: { instrument: INS-GL-0001 }
+      facts:
+        - values: { instrument: INS-GL-0001, instrument_type: equity,
+                    issuer: ISS-GL-0001, issuer_name: "Northwind Energy SE" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]

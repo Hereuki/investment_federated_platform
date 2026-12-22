@@ -1,0 +1,7 @@
+# The settings of the Trading agent's thin team layer.
+# Format: docs/contracts/generated-layout.md, 4.6.
+agent: trading
+display_name: Trading agent
+description: Positions of a mandate, instruments, venues, closing prices and live prices.
+max_steps: 6
+answer: { citations: required, language: en }

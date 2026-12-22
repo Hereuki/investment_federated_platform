@@ -1,0 +1,21 @@
+operation: issuer_macro_sensitivities
+version: 1.0.0
+summary: Macro indicators one issuer moves with.
+description: >-
+  Returns the stand-in macro indicators the given issuer is sensitive to, as of the view's
+  time pair. A positive sensitivity means the issuer moves the same way as the indicator, a
+  negative one the opposite way; the strongest link comes first.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: indicator, class: ifp:MacroIndicator, label: "{indicator_name}" }
+  columns:
+    - { name: issuer,           var: issuer,           type: entity }
+    - { name: indicator,        var: indicator,        type: entity }
+    - { name: indicator_name,   var: indicator_name,   type: string }
+    - { name: sensitivity_beta, var: sensitivity_beta, type: decimal }
+  statement: "{issuer_name} moves with {indicator_name} with a sensitivity of {sensitivity_beta}."
+  provenance_of: link
+  limit: 50
+aggregate: false

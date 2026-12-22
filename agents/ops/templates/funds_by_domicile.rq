@@ -1,0 +1,9 @@
+# The funds domiciled in one jurisdiction.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?fund ?fund_name ?jurisdiction ?jurisdiction_name
+WHERE {
+  ?_p_jurisdiction a ifp:Jurisdiction ; ifp:name ?jurisdiction_name .
+  ?fund            a ifp:Fund ; ifp:name ?fund_name ; ifp:domiciledIn ?_p_jurisdiction .
+  BIND (?_p_jurisdiction AS ?jurisdiction)
+}
+ORDER BY ?fund

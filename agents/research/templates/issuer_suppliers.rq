@@ -1,0 +1,12 @@
+# Suppliers of one issuer, largest revenue share first.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?link ?issuer ?issuer_name ?supplier ?supplier_name ?revenue_share_pct
+WHERE {
+  ?_p_issuer a ifp:Issuer ; ifp:name ?issuer_name .
+  ?supplier  a ifp:Issuer ; ifp:name ?supplier_name ; ifp:suppliesTo ?_p_issuer .
+  ?link      a ifp:Link ; ifp:linkRelation ifp:suppliesTo ;
+             ifp:linkFrom ?supplier ; ifp:linkTo ?_p_issuer ;
+             ifp:revenueSharePct ?revenue_share_pct .
+  BIND (?_p_issuer AS ?issuer)
+}
+ORDER BY DESC(?revenue_share_pct) ?supplier

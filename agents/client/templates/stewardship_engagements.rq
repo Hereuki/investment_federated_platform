@@ -1,0 +1,11 @@
+# Stewardship engagements with issuers, by status.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?engagement ?issuer ?issuer_name ?engagement_status ?summary ?engagement_date
+WHERE {
+  ?engagement a ifp:Engagement ; ifp:engagesWith ?issuer ;
+              ifp:engagementStatus ?_p_status ; ifp:summary ?summary .
+  ?issuer     a ifp:Issuer ; ifp:name ?issuer_name .
+  OPTIONAL { ?engagement ifp:engagementDate ?engagement_date }
+  BIND (?_p_status AS ?engagement_status)
+}
+ORDER BY ?engagement

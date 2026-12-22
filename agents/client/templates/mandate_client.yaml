@@ -1,0 +1,21 @@
+operation: mandate_client
+version: 1.0.0
+summary: The client behind one mandate and the contact at that client.
+description: >-
+  Returns the client that gave the mandate and each contact person at that client, as of the
+  view's time pair. A contact is a person. A client without a contact gives no fact.
+parameters:
+  - { name: mandate, type: entity, class: ifp:Mandate, required: true,
+      description: "Mandate id, for example MND-EU-001" }
+result:
+  subject: { var: client, class: ifp:Client, label: "{client_name}" }
+  columns:
+    - { name: mandate,      var: mandate,      type: entity }
+    - { name: client,       var: client,       type: entity }
+    - { name: client_name,  var: client_name,  type: string }
+    - { name: contact,      var: contact,      type: entity }
+    - { name: contact_name, var: contact_name, type: string }
+  statement: "{mandate_name} was given by the client {client_name}; the contact there is {contact_name}."
+  provenance_of: client
+  limit: 20
+aggregate: false

@@ -1,0 +1,11 @@
+# Peers of one issuer.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?link ?issuer ?issuer_name ?peer ?peer_name
+WHERE {
+  ?_p_issuer a ifp:Issuer ; ifp:name ?issuer_name ; ifp:peerOf ?peer .
+  ?peer      a ifp:Issuer ; ifp:name ?peer_name .
+  ?link      a ifp:Link ; ifp:linkRelation ifp:peerOf ;
+             ifp:linkFrom ?_p_issuer ; ifp:linkTo ?peer .
+  BIND (?_p_issuer AS ?issuer)
+}
+ORDER BY ?peer

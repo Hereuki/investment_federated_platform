@@ -1,0 +1,24 @@
+operation: mandate_restrictions
+version: 1.0.0
+summary: Investment restrictions of one mandate.
+description: >-
+  Returns every investment restriction of the given mandate, as of the view's time pair: its
+  text, its type (sector_exclusion or issuer_limit), the limit in percent when it has one, and
+  the excluded node of the stand-in sector hierarchy when it has one.
+parameters:
+  - { name: mandate, type: entity, class: ifp:Mandate, required: true,
+      description: "Mandate id, for example MND-EU-001" }
+result:
+  subject: { var: restriction, class: ifp:MandateRestriction, label: "Restriction of {mandate_name}" }
+  columns:
+    - { name: mandate,              var: mandate,              type: entity }
+    - { name: restriction,          var: restriction,          type: entity }
+    - { name: restriction_text,     var: restriction_text,     type: string }
+    - { name: restriction_type,     var: restriction_type,     type: string }
+    - { name: limit_pct,            var: limit_pct,            type: decimal }
+    - { name: excluded_sector,      var: excluded_sector,      type: entity }
+    - { name: excluded_sector_name, var: excluded_sector_name, type: string }
+  statement: "{mandate_name} has the restriction: {restriction_text}"
+  provenance_of: restriction
+  limit: 50
+aggregate: false

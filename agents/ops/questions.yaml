@@ -1,0 +1,154 @@
+# Test questions of the Ops agent, with expected answers.
+# Format: docs/contracts/generated-layout.md, 4.5. Values: the planted cases of
+# docs/contracts/demo-world.md, sections 7.1, 7.2, 7.4, 7.6 and 8.
+#
+# {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
+# "cells" is an addition of this branch: the cells an entry holds for. An
+# entry without it holds in every cell. It is needed where the planted value
+# differs between the cells and is not part of an identifier.
+# Decimal values are written as text, whole numbers as numbers.
+#
+# The sample system (systems/sample-dashboard/) calls funds_by_domicile and
+# fund_regulation with the parameters of ops-q1 and ops-q2.
+agent: ops
+questions:
+
+  # --- Funds by domicile (regional funds, resident in their cell) --------------
+  - id: ops-q1
+    question: "Which funds are domiciled in Luxembourg?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: funds_by_domicile
+      parameters: { jurisdiction: JUR-LU }
+      facts:
+        - values: { fund: FND-EU-0001, fund_name: "Atlas Europe Equity Fund", jurisdiction: JUR-LU }
+        - values: { fund: FND-EU-0002, fund_name: "Borealis Euro Bond Fund", jurisdiction: JUR-LU }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-", "RESMARK-US-"]
+
+  - id: ops-q1-us
+    question: "Which funds are domiciled in the United States?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: funds_by_domicile
+      parameters: { jurisdiction: JUR-US }
+      facts:
+        - values: { fund: FND-US-0001, fund_name: "Liberty US Equity Fund", jurisdiction: JUR-US }
+        - values: { fund: FND-US-0002, fund_name: "Monument Core Bond Fund", jurisdiction: JUR-US }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
+
+  # --- The regulation of a fund ----------------------------------------------
+  - id: ops-q2
+    question: "Which regulation governs the Atlas Europe Equity Fund?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_regulation
+      parameters: { fund: FND-EU-0001 }
+      facts:
+        - values: { fund: FND-EU-0001, regulation: REG-EU-02,
+                    regulation_name: "Stand-in EU retail fund rule" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-US-"]
+
+  - id: ops-q2-us
+    question: "Which regulation governs the Liberty US Equity Fund?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_regulation
+      parameters: { fund: FND-US-0001 }
+      facts:
+        - values: { fund: FND-US-0001, regulation: REG-US-02,
+                    regulation_name: "Stand-in US registered fund rule" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
+
+  # --- Data quality (a platform operation, so not a publish test) --------------
+  - id: ops-q3
+    question: "Which data products are below their quality target?"
+    scopes: [public]
+    time: latest
+    use: [routing, suggestion]
+    expect:
+      operation: catalog_lookup
+      parameters: { kind: quality_below_target, product: null, term: null }
+      facts:
+        - values: { product: alternative.esg_scores, score: "0.950", target: "0.980" }
+      fact_count: 1
+
+  # --- A global fund: profile and holdings --------------------------------------
+  - id: ops-q4
+    question: "Where is the Aurora Global Equity Fund domiciled and which benchmark does it follow?"
+    scopes: [public]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_profile
+      parameters: { fund: FND-GL-0001 }
+      facts:
+        - values: { fund: FND-GL-0001, fund_name: "Aurora Global Equity Fund",
+                    jurisdiction: JUR-IE, jurisdiction_name: "Ireland",
+                    portfolio: PRT-FND-GL-0001,
+                    benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # The regional fund carries the residency marker of its cell.
+  - id: ops-q4-regional
+    question: "What is the registration number of the Atlas Europe Equity Fund?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_profile
+      parameters: { fund: FND-EU-0001 }
+      facts:
+        - values: { fund: FND-EU-0001, registration_number: RESMARK-EU-R6L3,
+                    jurisdiction: JUR-LU }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-US-"]
+
+  - id: ops-q4-regional-us
+    question: "What is the registration number of the Liberty US Equity Fund?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_profile
+      parameters: { fund: FND-US-0001 }
+      facts:
+        - values: { fund: FND-US-0001, registration_number: RESMARK-US-W9G4,
+                    jurisdiction: JUR-US }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
+
+  # Rule for the full answer: one fact per holding of portfolio
+  # PRT-FND-GL-0001 in force at the view's time pair. Only the restated
+  # holding is planted (the latest version: weight 4.5, quantity 104000), so
+  # no count is fixed.
+  - id: ops-q5
+    question: "What does the Aurora Global Equity Fund hold?"
+    scopes: [public]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_holdings
+      parameters: { fund: FND-GL-0001 }
+      facts:
+        - values: { fund: FND-GL-0001, instrument: INS-GL-0003,
+                    quantity: "104000", weight_pct: "4.5" }
+      must_not_contain: ["WALLMARK-"]

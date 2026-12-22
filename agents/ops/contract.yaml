@@ -1,0 +1,21 @@
+# The semantic contract of the Ops agent: the terms it may use and the
+# operations it may call. Format: docs/contracts/generated-layout.md, 4.2.
+# The sample system (systems/sample-dashboard/) reuses two of these operations.
+contract: ops
+version: 1.0.0
+owner: ops-team
+caller: { kind: agent, agent: ops }
+projection: ops
+surface: mcp
+purpose: operations
+terms:
+  classes: [ifp:Fund, ifp:Portfolio, ifp:Holding, ifp:Instrument, ifp:Jurisdiction,
+            ifp:Regulation, ifp:Benchmark]
+  relations: [ifp:hasPortfolio, ifp:domiciledIn, ifp:governedBy, ifp:heldIn,
+              ifp:holdsInstrument, ifp:benchmarkedAgainst]
+  properties: {}
+operations: [fund_holdings, fund_profile, fund_regulation, funds_by_domicile]
+platform_operations: [semantic_search, catalog_lookup, request_build]
+guarantees:
+  max_build_age_hours: 168
+  min_quality_score: "0.900"

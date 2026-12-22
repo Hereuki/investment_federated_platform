@@ -1,0 +1,21 @@
+operation: fund_holdings
+version: 1.0.0
+summary: The holdings of one fund.
+description: >-
+  Returns every holding of the given fund's portfolio with its quantity and its weight
+  (percent of portfolio value), as of the view's time pair, the largest weight first.
+parameters:
+  - { name: fund, type: entity, class: ifp:Fund, required: true,
+      description: "Fund id, for example FND-GL-0001" }
+result:
+  subject: { var: holding, class: ifp:Holding, label: "{fund_name} / {instrument_name}" }
+  columns:
+    - { name: fund,            var: fund,            type: entity }
+    - { name: instrument,      var: instrument,      type: entity }
+    - { name: instrument_name, var: instrument_name, type: string }
+    - { name: quantity,        var: quantity,        type: decimal }
+    - { name: weight_pct,      var: weight_pct,      type: decimal }
+  statement: "{fund_name} holds {quantity} of {instrument_name}, a weight of {weight_pct}%."
+  provenance_of: holding
+  limit: 200
+aggregate: false

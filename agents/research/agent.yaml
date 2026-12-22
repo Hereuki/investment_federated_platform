@@ -1,0 +1,7 @@
+# The settings of the Research agent's thin team layer.
+# Format: docs/contracts/generated-layout.md, 4.6.
+agent: research
+display_name: Research agent
+description: Issuers with their peers, suppliers, officers, ESG scores and deal events.
+max_steps: 6
+answer: { citations: required, language: en }

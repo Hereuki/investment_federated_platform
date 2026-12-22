@@ -1,0 +1,21 @@
+operation: issuer_officers
+version: 1.0.0
+summary: Board members and officers of one issuer.
+description: >-
+  Returns the people who hold a role at the given issuer, with the title of the role and,
+  when known, the body it belongs to (board or executive), as of the view's time pair.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: officer, class: ifp:Person, label: "{officer_name}" }
+  columns:
+    - { name: issuer,          var: issuer,          type: entity }
+    - { name: officer,         var: officer,         type: entity }
+    - { name: officer_name,    var: officer_name,    type: string }
+    - { name: role_title,      var: role_title,      type: string }
+    - { name: governance_body, var: governance_body, type: string }
+  statement: "{officer_name} holds the role {role_title} at {issuer_name}."
+  provenance_of: link
+  limit: 50
+aggregate: false

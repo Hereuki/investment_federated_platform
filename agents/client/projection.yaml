@@ -1,0 +1,56 @@
+# The projection spec of the Client agent: what each of its builds holds.
+# Format: docs/contracts/generated-layout.md, 4.3. The wall scope, the region
+# and the time pair are not written here; the builder applies them first.
+projection: client
+version: 1.0.0
+row_cap: 5000
+nodes:
+  - { class: ifp:Client }
+  - { class: ifp:ClientContact }
+  - { class: ifp:Mandate }
+  - { class: ifp:MandateRestriction }
+  - { class: ifp:Portfolio }
+  - { class: ifp:Regulation }
+  - { class: ifp:SectorNode }
+  - { class: ifp:Benchmark }
+  - { class: ifp:Engagement }
+  - { class: ifp:Issuer }
+edges:
+  - { relation: ifp:contactFor,          weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:givenBy,             weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:hasMandatePortfolio, weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:subjectTo,           weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:restricts,           weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:excludesSector,      weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:benchmarkedAgainst,  weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:engagesWith,         weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:classifiedAs,        weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:partOfSector,        weight: { kind: constant, value: "1.0" } }
+chains:
+  # From a mandate through its restrictions and excluded sector nodes to the
+  # issuers classified there: the issuers the mandate may not hold.
+  - name: mandate_excluded_issuer
+    path: ["^ifp:restricts", "ifp:excludesSector", "^ifp:classifiedAs"]
+    depth: 3
+    combine: min
+  # From a mandate through its client to the client's contacts.
+  - name: mandate_contact
+    path: ["ifp:givenBy", "^ifp:contactFor"]
+    depth: 2
+    combine: min
+derived_edges: []
+scores:
+  - { metric: degree, nodes: [ifp:Issuer], edges: [ifp:engagesWith] }
+chunks:
+  - profile: mandate_summary
+    subject: ifp:Mandate
+    text: "{name} is a mandate given by {givenBy.name}. Objective: {objective}"
+  - profile: restriction_text
+    subject: ifp:MandateRestriction
+    text: "Restriction of {restricts.name}: {restrictionText}"
+  - profile: engagement_note
+    subject: ifp:Engagement
+    text: "Engagement with {engagesWith.name}, status {engagementStatus}: {summary}"
+series: []
+extraction:
+  enabled: false

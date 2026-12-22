@@ -1,0 +1,19 @@
+# The semantic contract of the Trading agent: the terms it may use and the
+# operations it may call. Format: docs/contracts/generated-layout.md, 4.2.
+contract: trading
+version: 1.0.0
+owner: trading-team
+caller: { kind: agent, agent: trading }
+projection: trading
+surface: rest
+purpose: trading
+terms:
+  classes: [ifp:Instrument, ifp:Issuer, ifp:Venue, ifp:Portfolio, ifp:Holding, ifp:Mandate]
+  relations: [ifp:issuedBy, ifp:listedOn, ifp:heldIn, ifp:holdsInstrument,
+              ifp:hasMandatePortfolio]
+  properties: {}
+operations: [instrument_issuer, instrument_listing, portfolio_position, portfolio_positions]
+platform_operations: [semantic_search, series_at, latest_value, request_build]
+guarantees:
+  max_build_age_hours: 168
+  min_quality_score: "0.900"

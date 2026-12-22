@@ -1,0 +1,19 @@
+operation: funds_by_domicile
+version: 1.0.0
+summary: The funds domiciled in one jurisdiction.
+description: >-
+  Returns every fund in this view whose domicile is the given jurisdiction, as of the view's
+  time pair.
+parameters:
+  - { name: jurisdiction, type: entity, class: ifp:Jurisdiction, required: true,
+      description: "Jurisdiction id, for example JUR-LU" }
+result:
+  subject: { var: fund, class: ifp:Fund, label: "{fund_name}" }
+  columns:
+    - { name: fund,         var: fund,         type: entity }
+    - { name: fund_name,    var: fund_name,    type: string }
+    - { name: jurisdiction, var: jurisdiction, type: entity }
+  statement: "{fund_name} is domiciled in {jurisdiction_name}."
+  provenance_of: fund
+  limit: 100
+aggregate: false

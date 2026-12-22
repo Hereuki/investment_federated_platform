@@ -1,0 +1,21 @@
+operation: instrument_listing
+version: 1.0.0
+summary: The venues one instrument is listed on.
+description: >-
+  Returns each venue the given instrument is admitted to trading on, as of the view's time
+  pair, and the instrument's currency when one is known. Venue names are invented. The closing
+  prices of the instrument are in the series EOD-<instrument id>.
+parameters:
+  - { name: instrument, type: entity, class: ifp:Instrument, required: true,
+      description: "Instrument id, for example INS-GL-0001" }
+result:
+  subject: { var: instrument, class: ifp:Instrument, label: "{instrument_name}" }
+  columns:
+    - { name: instrument, var: instrument, type: entity }
+    - { name: currency,   var: currency,   type: string }
+    - { name: venue,      var: venue,      type: entity }
+    - { name: venue_name, var: venue_name, type: string }
+  statement: "{instrument_name} is listed on {venue_name}."
+  provenance_of: link
+  limit: 20
+aggregate: false

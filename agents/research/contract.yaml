@@ -1,0 +1,21 @@
+# The semantic contract of the Research agent: the terms it may use and the
+# operations it may call. Format: docs/contracts/generated-layout.md, 4.2.
+contract: research
+version: 1.0.0
+owner: research-team
+caller: { kind: agent, agent: research }
+projection: research
+surface: mcp
+purpose: investment_research
+terms:
+  classes: [ifp:Issuer, ifp:Instrument, ifp:SectorNode, ifp:Person, ifp:EsgAssessment,
+            ifp:MacroIndicator, ifp:DealEvent]
+  relations: [ifp:issuedBy, ifp:classifiedAs, ifp:partOfSector, ifp:peerOf, ifp:suppliesTo,
+              ifp:sensitiveTo, ifp:holdsRoleAt, ifp:assesses, ifp:targets]
+  properties: {}
+operations: [issuer_deal_events, issuer_esg, issuer_instruments, issuer_macro_sensitivities,
+             issuer_officers, issuer_peers, issuer_profile, issuer_suppliers]
+platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
+guarantees:
+  max_build_age_hours: 168
+  min_quality_score: "0.900"

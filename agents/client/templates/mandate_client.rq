@@ -1,0 +1,10 @@
+# The client behind one mandate and the contact at that client.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?mandate ?mandate_name ?client ?client_name ?contact ?contact_name
+WHERE {
+  ?_p_mandate a ifp:Mandate ; ifp:name ?mandate_name ; ifp:givenBy ?client .
+  ?client     a ifp:Client ; ifp:name ?client_name .
+  ?contact    a ifp:ClientContact ; ifp:contactFor ?client ; ifp:name ?contact_name .
+  BIND (?_p_mandate AS ?mandate)
+}
+ORDER BY ?client ?contact

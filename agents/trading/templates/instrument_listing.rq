@@ -1,0 +1,12 @@
+# The venues one instrument is listed on.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?link ?instrument ?instrument_name ?currency ?venue ?venue_name
+WHERE {
+  ?_p_instrument a ifp:Instrument ; ifp:name ?instrument_name ; ifp:listedOn ?venue .
+  ?venue         a ifp:Venue ; ifp:name ?venue_name .
+  ?link          a ifp:Link ; ifp:linkRelation ifp:listedOn ;
+                 ifp:linkFrom ?_p_instrument ; ifp:linkTo ?venue .
+  OPTIONAL { ?_p_instrument ifp:currency ?currency }
+  BIND (?_p_instrument AS ?instrument)
+}
+ORDER BY ?venue

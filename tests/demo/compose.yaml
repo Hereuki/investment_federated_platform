@@ -1,0 +1,24 @@
+# The end-to-end demo check. NOT part of the platform: "docker compose up" in the repository
+# root never reads this file. Start the platform first, then run:
+#
+#   docker compose -f tests/demo/compose.yaml run --build --rm demo
+#
+# or "sh tests/demo/check.sh", which also checks the audit trail.
+#
+# The container joins the network view of the front door (network_mode "container:..."), so
+# http://localhost:8080 (EU portal) and http://localhost:8082 (sign-in) are the very addresses
+# a browser on the host uses, served by the same front door. It mounts no folder and no socket.
+
+name: ifp-demo-check
+
+services:
+  demo:
+    image: ifp/demo-check
+    build:
+      context: .
+    network_mode: "container:ifp-edge-1"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    restart: "no"

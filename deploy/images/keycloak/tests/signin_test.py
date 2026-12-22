@@ -19,6 +19,13 @@ Phases (deploy/images/keycloak/tests/l2.sh runs them in this order):
     --many-groups   KCK-10: a user in 200 groups, added through a temporary administrator
                     (TMP_ADMIN_USER, TMP_ADMIN_PASSWORD) that l2.sh makes as the contract's
                     operator procedure (docs/contracts/api/keycloak-realm.md, 9.5).
+    --session-tokens  the slice check of branch 17: rob.risk and gina.global sign in through
+                    the EU portal client; their tokens are exchanged for the EU platform.
+
+With KCK_HANDOFF=1, --many-groups and --session-tokens also print each token l2.sh hands to
+the session service on one line "handoff <name> <token>" (TEST tokens of the throw-away
+realm, alive 300 seconds). l2.sh takes these lines out of what it prints, and step 6 sends
+the tokens to a real session-service (services/session-service/l2/tests/kc_probe.py).
 
 A check that needs a later branch is printed as "xfail" with the branch, and does not fail
 the run. Scope of this branch: the EU cell. US-only behaviour that already had a check (B5,
@@ -750,7 +757,32 @@ def many_groups(count: int = 200) -> int:
     jwks = fetch_jwks()
     if status == 200:
         check("KCK-10", "the EU platform's check accepts the exchanged token", platform_check(swapped["access_token"], jwks, "eu") == "accepted")
-    xfail("KCK-10", "the token is accepted by the session service (POST /v1/sessions)", "17 feat/access-session-service")
+    if status == 200:
+        handoff("kck10", swapped["access_token"])
+    info("KCK-10 the session service's acceptance of this token is checked by l2.sh, step 6")
+    return finish()
+
+
+def handoff(name: str, token: str) -> None:
+    """A token for the session service, for l2.sh step 6 (only with KCK_HANDOFF=1)."""
+    if os.environ.get("KCK_HANDOFF") == "1":
+        print(f"handoff {name} {token}")
+
+
+def session_tokens() -> int:
+    """The slice check of branch 17: the tokens the session service is asked with."""
+    print("== branch 17: tokens for the session service")
+    wait_until_ready()
+    for username, name in (("rob.risk", "rob"), ("gina.global", "gina")):
+        result = sign_in("ifp-portal-eu", username, "demo-" + username)
+        if not check("SES", f"{username} signs in through ifp-portal-eu", "tokens" in result, str(result)[:200]):
+            continue
+        signed_in = result["tokens"]["access_token"]
+        status, swapped = token_request(exchange_form("ifp-portal-eu", signed_in, "eu"))
+        if check("SES", f"{username}'s token is exchanged for ifp-platform-eu", status == 200, str(swapped)[:200]):
+            handoff(name, swapped["access_token"])
+        if name == "rob":
+            handoff("rob-signin", signed_in)  # not exchanged: the session service refuses it
     return finish()
 
 
@@ -762,7 +794,8 @@ def finish() -> int:
 
 if __name__ == "__main__":
     option = sys.argv[1] if len(sys.argv) > 1 else ""
-    phases = {"": main_phase, "--watch-start": watch_start, "--after-restart": after_restart, "--many-groups": many_groups}
+    phases = {"": main_phase, "--watch-start": watch_start, "--after-restart": after_restart, "--many-groups": many_groups,
+              "--session-tokens": session_tokens}
     if option not in phases:
         raise SystemExit(f"unknown option {option}; one of {', '.join(p for p in phases if p)}")
     sys.exit(phases[option]())

@@ -1,0 +1,199 @@
+{
+  "checks": [
+    {
+      "column": "currency",
+      "id": "instruments.currency.pattern",
+      "kind": "pattern",
+      "object": "instruments",
+      "pattern": "^[A-Z]{3}$",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "datatype": "xsd:string",
+      "id": "instruments.currency.type",
+      "kind": "datatype",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "instrument_id",
+      "id": "instruments.instrument_id.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "instrument_type",
+      "id": "instruments.instrument_type.in",
+      "kind": "in",
+      "object": "instruments",
+      "severity": "reject",
+      "values": [
+        "equity",
+        "bond"
+      ]
+    },
+    {
+      "column": "instrument_type",
+      "id": "instruments.instrument_type.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "instrument_type",
+      "datatype": "xsd:string",
+      "id": "instruments.instrument_type.type",
+      "kind": "datatype",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "isin",
+      "id": "instruments.isin.pattern",
+      "kind": "pattern",
+      "object": "instruments",
+      "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$",
+      "severity": "reject"
+    },
+    {
+      "column": "isin",
+      "datatype": "xsd:string",
+      "id": "instruments.isin.type",
+      "kind": "datatype",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "instruments.issuer_id.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "instruments.name.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "instruments.name.type",
+      "kind": "datatype",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "instrument_id"
+      ],
+      "id": "instruments.primary_key.unique",
+      "kind": "unique",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "instruments.published_at.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "instruments.valid_from.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "venue_id",
+      "id": "instruments.venue_id.required",
+      "kind": "required",
+      "object": "instruments",
+      "severity": "reject"
+    },
+    {
+      "column": "country_code",
+      "id": "venues.country_code.pattern",
+      "kind": "pattern",
+      "object": "venues",
+      "pattern": "^[A-Z]{2}$",
+      "severity": "reject"
+    },
+    {
+      "column": "country_code",
+      "datatype": "xsd:string",
+      "id": "venues.country_code.type",
+      "kind": "datatype",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "mic",
+      "id": "venues.mic.pattern",
+      "kind": "pattern",
+      "object": "venues",
+      "pattern": "^[A-Z0-9]{4}$",
+      "severity": "reject"
+    },
+    {
+      "column": "mic",
+      "datatype": "xsd:string",
+      "id": "venues.mic.type",
+      "kind": "datatype",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "venues.name.required",
+      "kind": "required",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "venues.name.type",
+      "kind": "datatype",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "venue_id"
+      ],
+      "id": "venues.primary_key.unique",
+      "kind": "unique",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "venues.published_at.required",
+      "kind": "required",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "venues.valid_from.required",
+      "kind": "required",
+      "object": "venues",
+      "severity": "reject"
+    },
+    {
+      "column": "venue_id",
+      "id": "venues.venue_id.required",
+      "kind": "required",
+      "object": "venues",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.security_master"
+}

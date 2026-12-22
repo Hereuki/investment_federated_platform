@@ -1,0 +1,104 @@
+{
+  "checks": [
+    {
+      "column": "issuer_id",
+      "id": "peer_links.issuer_id.required",
+      "kind": "required",
+      "object": "peer_links",
+      "severity": "reject"
+    },
+    {
+      "column": "peer_id",
+      "id": "peer_links.peer_id.required",
+      "kind": "required",
+      "object": "peer_links",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "issuer_id",
+        "peer_id"
+      ],
+      "id": "peer_links.primary_key.unique",
+      "kind": "unique",
+      "object": "peer_links",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "peer_links.published_at.required",
+      "kind": "required",
+      "object": "peer_links",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "peer_links.valid_from.required",
+      "kind": "required",
+      "object": "peer_links",
+      "severity": "reject"
+    },
+    {
+      "column": "customer_id",
+      "id": "supplier_links.customer_id.required",
+      "kind": "required",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "supplier_id",
+        "customer_id"
+      ],
+      "id": "supplier_links.primary_key.unique",
+      "kind": "unique",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "supplier_links.published_at.required",
+      "kind": "required",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "column": "revenue_share_pct",
+      "id": "supplier_links.revenue_share_pct.required",
+      "kind": "required",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "column": "revenue_share_pct",
+      "id": "supplier_links.revenue_share_pct.scale",
+      "kind": "scale",
+      "object": "supplier_links",
+      "scale": 1,
+      "severity": "reject"
+    },
+    {
+      "column": "revenue_share_pct",
+      "datatype": "xsd:decimal",
+      "id": "supplier_links.revenue_share_pct.type",
+      "kind": "datatype",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "column": "supplier_id",
+      "id": "supplier_links.supplier_id.required",
+      "kind": "required",
+      "object": "supplier_links",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "supplier_links.valid_from.required",
+      "kind": "required",
+      "object": "supplier_links",
+      "severity": "reject"
+    }
+  ],
+  "product": "alternative.supply_chain"
+}

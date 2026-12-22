@@ -1,0 +1,60 @@
+{
+  "contract_version": "1.0.0",
+  "family": "derived",
+  "lineage_inputs": [
+    "internal.holdings",
+    "internal.mandates",
+    "market.factor_returns",
+    "reference.security_master"
+  ],
+  "objects": {
+    "exposures": {
+      "file": "exposures.jsonl",
+      "time": {
+        "known_at": "computed_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "exposure_value": "exposure_value",
+            "previous_exposure_value": "previous_exposure_value",
+            "weekly_change": "weekly_change"
+          },
+          "id": "{exposure_id}",
+          "table": "rec.factor_exposure"
+        },
+        {
+          "dst_id": "{portfolio_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.portfolio"
+          },
+          "src_id": "{exposure_id}",
+          "table": "rec.rel_exposure_of"
+        },
+        {
+          "dst_id": "{factor_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.risk_factor"
+          },
+          "src_id": "{exposure_id}",
+          "table": "rec.rel_to_factor"
+        }
+      ]
+    }
+  },
+  "product": "derived.factor_exposures",
+  "records_availability": true,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "column": "mandate_id",
+    "kind": "column",
+    "wall_key": "mandate"
+  }
+}

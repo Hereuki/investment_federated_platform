@@ -1,0 +1,216 @@
+{
+  "agent": "trading",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "instrument": "INS-GL-0001",
+              "portfolio": "PRT-{CELL}-M001",
+              "quantity": "457",
+              "weight_pct": "3.1"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0001",
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q1",
+      "question": "What is the M-{CELL}-001 position in Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0003",
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q1-none",
+      "question": "What is the M-{CELL}-001 position in Cobalt Semiconductors Inc?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-"
+        ],
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0001",
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "trading-q1-other",
+      "question": "What is the M-{CELL}-002 position in Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "currency": "EUR",
+              "instrument": "INS-GL-0001",
+              "venue": "VEN-XSTA",
+              "venue_name": "Stand-in Exchange A"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "instrument_listing",
+        "parameters": {
+          "instrument": "INS-GL-0001"
+        }
+      },
+      "id": "trading-q2",
+      "question": "Where is Northwind Energy SE listed and what was its last close?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 20,
+        "facts": [
+          {
+            "values": {
+              "instrument": "INS-GL-0001",
+              "quantity": "457",
+              "weight_pct": "3.1"
+            }
+          },
+          {
+            "values": {
+              "instrument": "INS-GL-0042",
+              "quantity": "182",
+              "weight_pct": "2.4"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "INS-GL-0003"
+        ],
+        "operation": "portfolio_positions",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q4",
+      "question": "Which positions does the M-{CELL}-001 portfolio hold?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "instrument": "INS-GL-0001",
+              "instrument_type": "equity",
+              "issuer": "ISS-GL-0001",
+              "issuer_name": "Northwind Energy SE"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "instrument_issuer",
+        "parameters": {
+          "instrument": "INS-GL-0001"
+        }
+      },
+      "id": "trading-q5",
+      "question": "Who is the issuer of the instrument INS-GL-0001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

@@ -1,8 +1,7 @@
 # generated/ontop
 
-Placeholder. Nothing is generated yet.
-
-The compiler will write the Ontop mappings here:
+Written by the schema compiler (`compiler/`). Do not edit these files: change the sources and
+compile again (`compiler/README.md`).
 
 ```
 generated/ontop/<contract>/mapping.obda     the Ontop mapping of one contract
@@ -13,10 +12,9 @@ generated/ontop/steward/ontology.ttl
 ```
 
 `<contract>` is each agent contract (`research`, `risk`, `client`, `trading`, `ops`) and each
-system contract (`sys-sample-dashboard`).
+system contract (`sys-sample-dashboard`, whose mapping is that of its projection, `ops`). The token
+`__BUILD_SCHEMA__` stands for the build's schema; the slot's supervisor replaces it.
 
 The image `ifp/ontop` copies this folder to `/opt/ifp/generated/ontop/` when it is built.
-The files are committed. Do not edit them by hand once they exist: change the sources and
-run the compiler.
 
 The format is fixed in `docs/contracts/generated-layout.md`, section 7.3.

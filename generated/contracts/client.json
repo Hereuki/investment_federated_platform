@@ -1,0 +1,81 @@
+{
+  "agent": "client",
+  "caller": {
+    "agent": "client",
+    "kind": "agent"
+  },
+  "contract": "client",
+  "description": "The client, contact, objective, restrictions and regulation of a mandate.",
+  "display_name": "Client agent",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": 6,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "mandate_client",
+      "summary": "The client behind one mandate and the contact at that client."
+    },
+    {
+      "aggregate": false,
+      "name": "mandate_portfolio",
+      "summary": "The portfolio of one mandate, with its value and benchmark."
+    },
+    {
+      "aggregate": false,
+      "name": "mandate_profile",
+      "summary": "Objective of one mandate and the regulation it is subject to."
+    },
+    {
+      "aggregate": false,
+      "name": "mandate_restrictions",
+      "summary": "Investment restrictions of one mandate."
+    },
+    {
+      "aggregate": false,
+      "name": "stewardship_engagements",
+      "summary": "Stewardship engagements with issuers, by status."
+    }
+  ],
+  "owner": "client-team",
+  "platform_operations": [
+    "catalog_lookup",
+    "request_build",
+    "semantic_search"
+  ],
+  "projection": "client",
+  "purpose": "client_service",
+  "surface": "rest",
+  "terms": {
+    "classes": [
+      "ifp:Benchmark",
+      "ifp:Client",
+      "ifp:ClientContact",
+      "ifp:Engagement",
+      "ifp:EsgTopic",
+      "ifp:Issuer",
+      "ifp:Mandate",
+      "ifp:MandateRestriction",
+      "ifp:Portfolio",
+      "ifp:Regulation",
+      "ifp:SectorNode"
+    ],
+    "properties": {},
+    "relations": [
+      "ifp:benchmarkedAgainst",
+      "ifp:classifiedAs",
+      "ifp:concernsTopic",
+      "ifp:contactFor",
+      "ifp:engagesWith",
+      "ifp:excludesSector",
+      "ifp:givenBy",
+      "ifp:hasMandatePortfolio",
+      "ifp:partOfSector",
+      "ifp:restricts",
+      "ifp:subjectTo"
+    ]
+  },
+  "version": "1.0.0"
+}

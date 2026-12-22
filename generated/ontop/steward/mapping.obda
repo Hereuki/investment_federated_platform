@@ -1,0 +1,542 @@
+[PrefixDeclaration]
+ifp:    https://ifp.example/ontology#
+id:     https://ifp.example/id/
+xsd:    http://www.w3.org/2001/XMLSchema#
+
+[MappingDeclaration] @collection [[
+mappingId   n_benchmark
+target      id:benchmark/{id} a ifp:Benchmark ; ifp:currency {currency}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, name, source, valid_from, known_at FROM "stwl"."benchmark"
+
+mappingId   n_benchmark_valid_to
+target      id:benchmark/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."benchmark" WHERE valid_to IS NOT NULL
+
+mappingId   n_client
+target      id:client/{id} a ifp:Client ; ifp:clientType {client_type}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, client_type, name, source, valid_from, known_at FROM "stwl"."client"
+
+mappingId   n_client_valid_to
+target      id:client/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."client" WHERE valid_to IS NOT NULL
+
+mappingId   n_client_contact
+target      id:client_contact/{id} a ifp:ClientContact ; ifp:jobTitle {job_title}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, job_title, name, source, valid_from, known_at FROM "stwl"."client_contact"
+
+mappingId   n_client_contact_valid_to
+target      id:client_contact/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."client_contact" WHERE valid_to IS NOT NULL
+
+mappingId   n_deal_event
+target      id:deal_event/{id} a ifp:DealEvent ; ifp:currency {currency}^^xsd:string ; ifp:dealStatus {deal_status}^^xsd:string ; ifp:headline {headline}^^xsd:string ; ifp:indicativeValue {indicative_value}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, deal_status, headline, indicative_value, source, valid_from, known_at FROM "stwl"."deal_event"
+
+mappingId   n_deal_event_valid_to
+target      id:deal_event/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."deal_event" WHERE valid_to IS NOT NULL
+
+mappingId   n_employee
+target      id:employee/{id} a ifp:Employee ; ifp:jobTitle {job_title}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, job_title, name, source, valid_from, known_at FROM "stwl"."employee"
+
+mappingId   n_employee_valid_to
+target      id:employee/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."employee" WHERE valid_to IS NOT NULL
+
+mappingId   n_engagement
+target      id:engagement/{id} a ifp:Engagement ; ifp:engagementDate {engagement_date}^^xsd:date ; ifp:engagementStatus {engagement_status}^^xsd:string ; ifp:summary {summary}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, engagement_date, engagement_status, summary, source, valid_from, known_at FROM "stwl"."engagement"
+
+mappingId   n_engagement_valid_to
+target      id:engagement/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."engagement" WHERE valid_to IS NOT NULL
+
+mappingId   n_esg_assessment
+target      id:esg_assessment/{id} a ifp:EsgAssessment ; ifp:assessmentDate {assessment_date}^^xsd:date ; ifp:environmentScore {environment_score}^^xsd:decimal ; ifp:governanceScore {governance_score}^^xsd:decimal ; ifp:socialScore {social_score}^^xsd:decimal ; ifp:totalScore {total_score}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, assessment_date, environment_score, governance_score, social_score, total_score, source, valid_from, known_at FROM "stwl"."esg_assessment"
+
+mappingId   n_esg_assessment_valid_to
+target      id:esg_assessment/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."esg_assessment" WHERE valid_to IS NOT NULL
+
+mappingId   n_esg_topic
+target      id:esg_topic/{id} a ifp:EsgTopic ; ifp:code {code}^^xsd:string ; ifp:hierarchyLevel {hierarchy_level}^^xsd:integer ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, code, hierarchy_level, name, source, valid_from, known_at FROM "stwl"."esg_topic"
+
+mappingId   n_esg_topic_valid_to
+target      id:esg_topic/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."esg_topic" WHERE valid_to IS NOT NULL
+
+mappingId   n_factor_exposure
+target      id:factor_exposure/{id} a ifp:FactorExposure ; ifp:exposureValue {exposure_value}^^xsd:decimal ; ifp:previousExposureValue {previous_exposure_value}^^xsd:decimal ; ifp:weeklyChange {weekly_change}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, exposure_value, previous_exposure_value, weekly_change, source, valid_from, known_at FROM "stwl"."factor_exposure"
+
+mappingId   n_factor_exposure_valid_to
+target      id:factor_exposure/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."factor_exposure" WHERE valid_to IS NOT NULL
+
+mappingId   n_fund
+target      id:fund/{id} a ifp:Fund ; ifp:currency {currency}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:registrationNumber {registration_number}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, name, registration_number, source, valid_from, known_at FROM "stwl"."fund"
+
+mappingId   n_fund_valid_to
+target      id:fund/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."fund" WHERE valid_to IS NOT NULL
+
+mappingId   n_holding
+target      id:holding/{id} a ifp:Holding ; ifp:quantity {quantity}^^xsd:decimal ; ifp:weightPct {weight_pct}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, quantity, weight_pct, source, valid_from, known_at FROM "stwl"."holding"
+
+mappingId   n_holding_valid_to
+target      id:holding/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."holding" WHERE valid_to IS NOT NULL
+
+mappingId   n_instrument
+target      id:instrument/{id} a ifp:Instrument ; ifp:currency {currency}^^xsd:string ; ifp:instrumentType {instrument_type}^^xsd:string ; ifp:isin {isin}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, instrument_type, isin, name, source, valid_from, known_at FROM "stwl"."instrument"
+
+mappingId   n_instrument_valid_to
+target      id:instrument/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."instrument" WHERE valid_to IS NOT NULL
+
+mappingId   n_issuer
+target      id:issuer/{id} a ifp:Issuer ; ifp:countryCode {country_code}^^xsd:string ; ifp:lei {lei}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, country_code, lei, name, source, valid_from, known_at FROM "stwl"."issuer"
+
+mappingId   n_issuer_valid_to
+target      id:issuer/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."issuer" WHERE valid_to IS NOT NULL
+
+mappingId   n_jurisdiction
+target      id:jurisdiction/{id} a ifp:Jurisdiction ; ifp:countryCode {country_code}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, country_code, name, source, valid_from, known_at FROM "stwl"."jurisdiction"
+
+mappingId   n_jurisdiction_valid_to
+target      id:jurisdiction/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."jurisdiction" WHERE valid_to IS NOT NULL
+
+mappingId   n_macro_indicator
+target      id:macro_indicator/{id} a ifp:MacroIndicator ; ifp:code {code}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:unit {unit}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, code, name, unit, source, valid_from, known_at FROM "stwl"."macro_indicator"
+
+mappingId   n_macro_indicator_valid_to
+target      id:macro_indicator/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."macro_indicator" WHERE valid_to IS NOT NULL
+
+mappingId   n_mandate
+target      id:mandate/{id} a ifp:Mandate ; ifp:currency {currency}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:objective {objective}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, name, objective, source, valid_from, known_at FROM "stwl"."mandate"
+
+mappingId   n_mandate_valid_to
+target      id:mandate/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."mandate" WHERE valid_to IS NOT NULL
+
+mappingId   n_mandate_restriction
+target      id:mandate_restriction/{id} a ifp:MandateRestriction ; ifp:limitPct {limit_pct}^^xsd:decimal ; ifp:restrictionText {restriction_text}^^xsd:string ; ifp:restrictionType {restriction_type}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, limit_pct, restriction_text, restriction_type, source, valid_from, known_at FROM "stwl"."mandate_restriction"
+
+mappingId   n_mandate_restriction_valid_to
+target      id:mandate_restriction/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."mandate_restriction" WHERE valid_to IS NOT NULL
+
+mappingId   n_person
+target      id:person/{id} a ifp:Person ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, name, source, valid_from, known_at FROM "stwl"."person"
+
+mappingId   n_person_valid_to
+target      id:person/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."person" WHERE valid_to IS NOT NULL
+
+mappingId   n_portfolio
+target      id:portfolio/{id} a ifp:Portfolio ; ifp:currency {currency}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:navAmount {nav_amount}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, currency, name, nav_amount, source, valid_from, known_at FROM "stwl"."portfolio"
+
+mappingId   n_portfolio_valid_to
+target      id:portfolio/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."portfolio" WHERE valid_to IS NOT NULL
+
+mappingId   n_regulation
+target      id:regulation/{id} a ifp:Regulation ; ifp:code {code}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, code, name, source, valid_from, known_at FROM "stwl"."regulation"
+
+mappingId   n_regulation_valid_to
+target      id:regulation/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."regulation" WHERE valid_to IS NOT NULL
+
+mappingId   n_risk_factor
+target      id:risk_factor/{id} a ifp:RiskFactor ; ifp:code {code}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, code, name, source, valid_from, known_at FROM "stwl"."risk_factor"
+
+mappingId   n_risk_factor_valid_to
+target      id:risk_factor/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."risk_factor" WHERE valid_to IS NOT NULL
+
+mappingId   n_sector_node
+target      id:sector_node/{id} a ifp:SectorNode ; ifp:code {code}^^xsd:string ; ifp:hierarchyLevel {hierarchy_level}^^xsd:integer ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, code, hierarchy_level, name, source, valid_from, known_at FROM "stwl"."sector_node"
+
+mappingId   n_sector_node_valid_to
+target      id:sector_node/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."sector_node" WHERE valid_to IS NOT NULL
+
+mappingId   n_venue
+target      id:venue/{id} a ifp:Venue ; ifp:countryCode {country_code}^^xsd:string ; ifp:mic {mic}^^xsd:string ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, country_code, mic, name, source, valid_from, known_at FROM "stwl"."venue"
+
+mappingId   n_venue_valid_to
+target      id:venue/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "stwl"."venue" WHERE valid_to IS NOT NULL
+
+mappingId   rel_assesses
+target      id:esg_assessment/{src_id} ifp:assesses id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_assesses"
+
+mappingId   rel_assesses_link
+target      id:link/assesses/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:assesses ; ifp:linkFrom id:esg_assessment/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_assesses"
+
+mappingId   rel_assesses_link_valid_to
+target      id:link/assesses/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_assesses" WHERE valid_to IS NOT NULL
+
+mappingId   rel_benchmarked_against
+target      id:portfolio/{src_id} ifp:benchmarkedAgainst id:benchmark/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_benchmarked_against"
+
+mappingId   rel_benchmarked_against_link
+target      id:link/benchmarked_against/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:benchmarkedAgainst ; ifp:linkFrom id:portfolio/{src_id} ; ifp:linkTo id:benchmark/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_benchmarked_against"
+
+mappingId   rel_benchmarked_against_link_valid_to
+target      id:link/benchmarked_against/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_benchmarked_against" WHERE valid_to IS NOT NULL
+
+mappingId   rel_classified_as
+target      id:issuer/{src_id} ifp:classifiedAs id:sector_node/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_classified_as"
+
+mappingId   rel_classified_as_link
+target      id:link/classified_as/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:classifiedAs ; ifp:linkFrom id:issuer/{src_id} ; ifp:linkTo id:sector_node/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_classified_as"
+
+mappingId   rel_classified_as_link_valid_to
+target      id:link/classified_as/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_classified_as" WHERE valid_to IS NOT NULL
+
+mappingId   rel_concerns_topic
+target      id:engagement/{src_id} ifp:concernsTopic id:esg_topic/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_concerns_topic"
+
+mappingId   rel_concerns_topic_link
+target      id:link/concerns_topic/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:concernsTopic ; ifp:linkFrom id:engagement/{src_id} ; ifp:linkTo id:esg_topic/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_concerns_topic"
+
+mappingId   rel_concerns_topic_link_valid_to
+target      id:link/concerns_topic/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_concerns_topic" WHERE valid_to IS NOT NULL
+
+mappingId   rel_contact_for
+target      id:client_contact/{src_id} ifp:contactFor id:client/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_contact_for"
+
+mappingId   rel_contact_for_link
+target      id:link/contact_for/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:contactFor ; ifp:linkFrom id:client_contact/{src_id} ; ifp:linkTo id:client/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_contact_for"
+
+mappingId   rel_contact_for_link_valid_to
+target      id:link/contact_for/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_contact_for" WHERE valid_to IS NOT NULL
+
+mappingId   rel_domiciled_in
+target      id:fund/{src_id} ifp:domiciledIn id:jurisdiction/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_domiciled_in"
+
+mappingId   rel_domiciled_in_link
+target      id:link/domiciled_in/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:domiciledIn ; ifp:linkFrom id:fund/{src_id} ; ifp:linkTo id:jurisdiction/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_domiciled_in"
+
+mappingId   rel_domiciled_in_link_valid_to
+target      id:link/domiciled_in/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_domiciled_in" WHERE valid_to IS NOT NULL
+
+mappingId   rel_engages_with
+target      id:engagement/{src_id} ifp:engagesWith id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_engages_with"
+
+mappingId   rel_engages_with_link
+target      id:link/engages_with/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:engagesWith ; ifp:linkFrom id:engagement/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_engages_with"
+
+mappingId   rel_engages_with_link_valid_to
+target      id:link/engages_with/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_engages_with" WHERE valid_to IS NOT NULL
+
+mappingId   rel_excludes_sector
+target      id:mandate_restriction/{src_id} ifp:excludesSector id:sector_node/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_excludes_sector"
+
+mappingId   rel_excludes_sector_link
+target      id:link/excludes_sector/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:excludesSector ; ifp:linkFrom id:mandate_restriction/{src_id} ; ifp:linkTo id:sector_node/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_excludes_sector"
+
+mappingId   rel_excludes_sector_link_valid_to
+target      id:link/excludes_sector/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_excludes_sector" WHERE valid_to IS NOT NULL
+
+mappingId   rel_exposure_of
+target      id:factor_exposure/{src_id} ifp:exposureOf id:portfolio/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_exposure_of"
+
+mappingId   rel_exposure_of_link
+target      id:link/exposure_of/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:exposureOf ; ifp:linkFrom id:factor_exposure/{src_id} ; ifp:linkTo id:portfolio/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_exposure_of"
+
+mappingId   rel_exposure_of_link_valid_to
+target      id:link/exposure_of/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_exposure_of" WHERE valid_to IS NOT NULL
+
+mappingId   rel_given_by
+target      id:mandate/{src_id} ifp:givenBy id:client/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_given_by"
+
+mappingId   rel_given_by_link
+target      id:link/given_by/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:givenBy ; ifp:linkFrom id:mandate/{src_id} ; ifp:linkTo id:client/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_given_by"
+
+mappingId   rel_given_by_link_valid_to
+target      id:link/given_by/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_given_by" WHERE valid_to IS NOT NULL
+
+mappingId   rel_governed_by
+target      id:fund/{src_id} ifp:governedBy id:regulation/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_governed_by"
+
+mappingId   rel_governed_by_link
+target      id:link/governed_by/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:governedBy ; ifp:linkFrom id:fund/{src_id} ; ifp:linkTo id:regulation/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_governed_by"
+
+mappingId   rel_governed_by_link_valid_to
+target      id:link/governed_by/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_governed_by" WHERE valid_to IS NOT NULL
+
+mappingId   rel_has_mandate_portfolio
+target      id:mandate/{src_id} ifp:hasMandatePortfolio id:portfolio/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_has_mandate_portfolio"
+
+mappingId   rel_has_mandate_portfolio_link
+target      id:link/has_mandate_portfolio/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:hasMandatePortfolio ; ifp:linkFrom id:mandate/{src_id} ; ifp:linkTo id:portfolio/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_has_mandate_portfolio"
+
+mappingId   rel_has_mandate_portfolio_link_valid_to
+target      id:link/has_mandate_portfolio/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_has_mandate_portfolio" WHERE valid_to IS NOT NULL
+
+mappingId   rel_has_portfolio
+target      id:fund/{src_id} ifp:hasPortfolio id:portfolio/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_has_portfolio"
+
+mappingId   rel_has_portfolio_link
+target      id:link/has_portfolio/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:hasPortfolio ; ifp:linkFrom id:fund/{src_id} ; ifp:linkTo id:portfolio/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_has_portfolio"
+
+mappingId   rel_has_portfolio_link_valid_to
+target      id:link/has_portfolio/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_has_portfolio" WHERE valid_to IS NOT NULL
+
+mappingId   rel_held_in
+target      id:holding/{src_id} ifp:heldIn id:portfolio/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_held_in"
+
+mappingId   rel_held_in_link
+target      id:link/held_in/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:heldIn ; ifp:linkFrom id:holding/{src_id} ; ifp:linkTo id:portfolio/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_held_in"
+
+mappingId   rel_held_in_link_valid_to
+target      id:link/held_in/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_held_in" WHERE valid_to IS NOT NULL
+
+mappingId   rel_holds_instrument
+target      id:holding/{src_id} ifp:holdsInstrument id:instrument/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_holds_instrument"
+
+mappingId   rel_holds_instrument_link
+target      id:link/holds_instrument/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:holdsInstrument ; ifp:linkFrom id:holding/{src_id} ; ifp:linkTo id:instrument/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_holds_instrument"
+
+mappingId   rel_holds_instrument_link_valid_to
+target      id:link/holds_instrument/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_holds_instrument" WHERE valid_to IS NOT NULL
+
+mappingId   rel_holds_role_at
+target      id:person/{src_id} ifp:holdsRoleAt id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_holds_role_at"
+
+mappingId   rel_holds_role_at_link
+target      id:link/holds_role_at/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:holdsRoleAt ; ifp:linkFrom id:person/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_holds_role_at"
+
+mappingId   rel_holds_role_at_link_governance_body
+target      id:link/holds_role_at/{src_id}/{dst_id} ifp:governanceBody {governance_body}^^xsd:string .
+source      SELECT src_id, dst_id, governance_body FROM "stwl"."rel_holds_role_at" WHERE governance_body IS NOT NULL
+
+mappingId   rel_holds_role_at_link_role_title
+target      id:link/holds_role_at/{src_id}/{dst_id} ifp:roleTitle {role_title}^^xsd:string .
+source      SELECT src_id, dst_id, role_title FROM "stwl"."rel_holds_role_at" WHERE role_title IS NOT NULL
+
+mappingId   rel_holds_role_at_link_valid_to
+target      id:link/holds_role_at/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_holds_role_at" WHERE valid_to IS NOT NULL
+
+mappingId   rel_issued_by
+target      id:instrument/{src_id} ifp:issuedBy id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_issued_by"
+
+mappingId   rel_issued_by_link
+target      id:link/issued_by/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:issuedBy ; ifp:linkFrom id:instrument/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_issued_by"
+
+mappingId   rel_issued_by_link_valid_to
+target      id:link/issued_by/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_issued_by" WHERE valid_to IS NOT NULL
+
+mappingId   rel_led_by
+target      id:engagement/{src_id} ifp:ledBy id:employee/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_led_by"
+
+mappingId   rel_led_by_link
+target      id:link/led_by/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:ledBy ; ifp:linkFrom id:engagement/{src_id} ; ifp:linkTo id:employee/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_led_by"
+
+mappingId   rel_led_by_link_valid_to
+target      id:link/led_by/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_led_by" WHERE valid_to IS NOT NULL
+
+mappingId   rel_listed_on
+target      id:instrument/{src_id} ifp:listedOn id:venue/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_listed_on"
+
+mappingId   rel_listed_on_link
+target      id:link/listed_on/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:listedOn ; ifp:linkFrom id:instrument/{src_id} ; ifp:linkTo id:venue/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_listed_on"
+
+mappingId   rel_listed_on_link_valid_to
+target      id:link/listed_on/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_listed_on" WHERE valid_to IS NOT NULL
+
+mappingId   rel_part_of_sector
+target      id:sector_node/{src_id} ifp:partOfSector id:sector_node/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_part_of_sector"
+
+mappingId   rel_part_of_sector_link
+target      id:link/part_of_sector/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:partOfSector ; ifp:linkFrom id:sector_node/{src_id} ; ifp:linkTo id:sector_node/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_part_of_sector"
+
+mappingId   rel_part_of_sector_link_valid_to
+target      id:link/part_of_sector/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_part_of_sector" WHERE valid_to IS NOT NULL
+
+mappingId   rel_part_of_topic
+target      id:esg_topic/{src_id} ifp:partOfTopic id:esg_topic/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_part_of_topic"
+
+mappingId   rel_part_of_topic_link
+target      id:link/part_of_topic/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:partOfTopic ; ifp:linkFrom id:esg_topic/{src_id} ; ifp:linkTo id:esg_topic/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_part_of_topic"
+
+mappingId   rel_part_of_topic_link_valid_to
+target      id:link/part_of_topic/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_part_of_topic" WHERE valid_to IS NOT NULL
+
+mappingId   rel_peer_of
+target      id:issuer/{src_id} ifp:peerOf id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_peer_of"
+
+mappingId   rel_peer_of_link
+target      id:link/peer_of/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:peerOf ; ifp:linkFrom id:issuer/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_peer_of"
+
+mappingId   rel_peer_of_link_valid_to
+target      id:link/peer_of/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_peer_of" WHERE valid_to IS NOT NULL
+
+mappingId   rel_restricts
+target      id:mandate_restriction/{src_id} ifp:restricts id:mandate/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_restricts"
+
+mappingId   rel_restricts_link
+target      id:link/restricts/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:restricts ; ifp:linkFrom id:mandate_restriction/{src_id} ; ifp:linkTo id:mandate/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_restricts"
+
+mappingId   rel_restricts_link_valid_to
+target      id:link/restricts/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_restricts" WHERE valid_to IS NOT NULL
+
+mappingId   rel_sensitive_to
+target      id:issuer/{src_id} ifp:sensitiveTo id:macro_indicator/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_sensitive_to"
+
+mappingId   rel_sensitive_to_link
+target      id:link/sensitive_to/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:sensitiveTo ; ifp:linkFrom id:issuer/{src_id} ; ifp:linkTo id:macro_indicator/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_sensitive_to"
+
+mappingId   rel_sensitive_to_link_sensitivity_beta
+target      id:link/sensitive_to/{src_id}/{dst_id} ifp:sensitivityBeta {sensitivity_beta}^^xsd:decimal .
+source      SELECT src_id, dst_id, sensitivity_beta FROM "stwl"."rel_sensitive_to" WHERE sensitivity_beta IS NOT NULL
+
+mappingId   rel_sensitive_to_link_valid_to
+target      id:link/sensitive_to/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_sensitive_to" WHERE valid_to IS NOT NULL
+
+mappingId   rel_subject_to
+target      id:mandate/{src_id} ifp:subjectTo id:regulation/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_subject_to"
+
+mappingId   rel_subject_to_link
+target      id:link/subject_to/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:subjectTo ; ifp:linkFrom id:mandate/{src_id} ; ifp:linkTo id:regulation/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_subject_to"
+
+mappingId   rel_subject_to_link_valid_to
+target      id:link/subject_to/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_subject_to" WHERE valid_to IS NOT NULL
+
+mappingId   rel_supplies_to
+target      id:issuer/{src_id} ifp:suppliesTo id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_supplies_to"
+
+mappingId   rel_supplies_to_link
+target      id:link/supplies_to/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:suppliesTo ; ifp:linkFrom id:issuer/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_supplies_to"
+
+mappingId   rel_supplies_to_link_revenue_share_pct
+target      id:link/supplies_to/{src_id}/{dst_id} ifp:revenueSharePct {revenue_share_pct}^^xsd:decimal .
+source      SELECT src_id, dst_id, revenue_share_pct FROM "stwl"."rel_supplies_to" WHERE revenue_share_pct IS NOT NULL
+
+mappingId   rel_supplies_to_link_valid_to
+target      id:link/supplies_to/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_supplies_to" WHERE valid_to IS NOT NULL
+
+mappingId   rel_targets
+target      id:deal_event/{src_id} ifp:targets id:issuer/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_targets"
+
+mappingId   rel_targets_link
+target      id:link/targets/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:targets ; ifp:linkFrom id:deal_event/{src_id} ; ifp:linkTo id:issuer/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_targets"
+
+mappingId   rel_targets_link_valid_to
+target      id:link/targets/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_targets" WHERE valid_to IS NOT NULL
+
+mappingId   rel_to_factor
+target      id:factor_exposure/{src_id} ifp:toFactor id:risk_factor/{dst_id} .
+source      SELECT src_id, dst_id FROM "stwl"."rel_to_factor"
+
+mappingId   rel_to_factor_link
+target      id:link/to_factor/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:toFactor ; ifp:linkFrom id:factor_exposure/{src_id} ; ifp:linkTo id:risk_factor/{dst_id} ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, source, valid_from, known_at FROM "stwl"."rel_to_factor"
+
+mappingId   rel_to_factor_link_valid_to
+target      id:link/to_factor/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "stwl"."rel_to_factor" WHERE valid_to IS NOT NULL
+]]

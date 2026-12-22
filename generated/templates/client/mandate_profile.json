@@ -1,0 +1,60 @@
+{
+  "aggregate": false,
+  "contract": "client",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "mandate_profile",
+  "parameters": [
+    {
+      "class": "mandate",
+      "encoder": "entity",
+      "name": "mandate",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "mandate",
+        "type": "entity",
+        "var": "mandate"
+      },
+      {
+        "name": "mandate_name",
+        "type": "string",
+        "var": "mandate_name"
+      },
+      {
+        "name": "objective",
+        "type": "string",
+        "var": "objective"
+      },
+      {
+        "name": "regulation",
+        "type": "entity",
+        "var": "regulation"
+      },
+      {
+        "name": "regulation_name",
+        "type": "string",
+        "var": "regulation_name"
+      }
+    ],
+    "limit": 10,
+    "statement": "{mandate_name} is subject to {regulation_name}. Its objective: {objective}",
+    "subject": {
+      "class": "ifp:Mandate",
+      "label": "{mandate_name}",
+      "var": "mandate"
+    }
+  },
+  "source_sha256": "sha256:f3bed8268787f55604de2d788347da67c2596ff26fcaa279432e8e0c1f61c45a",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?mandate ?mandate_name ?objective ?regulation ?regulation_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{mandate}} a ifp:Mandate ; ifp:name ?mandate_name ; ifp:objective ?objective ; ifp:subjectTo ?regulation .\n  ?regulation a ifp:Regulation ; ifp:name ?regulation_name .\n  BIND ({{mandate}} AS ?mandate)\n  ?mandate ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?mandate ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?regulation\nLIMIT 11",
+  "version": "1.0.0"
+}

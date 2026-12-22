@@ -1,0 +1,82 @@
+{
+  "aggregate": false,
+  "contract": "client",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "stewardship_engagements",
+  "parameters": [
+    {
+      "encoder": "enum",
+      "name": "status",
+      "required": true,
+      "values": [
+        "open",
+        "closed"
+      ]
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "engagement",
+        "type": "entity",
+        "var": "engagement"
+      },
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "issuer_name",
+        "type": "string",
+        "var": "issuer_name"
+      },
+      {
+        "name": "topic",
+        "type": "entity",
+        "var": "topic"
+      },
+      {
+        "name": "topic_name",
+        "type": "string",
+        "var": "topic_name"
+      },
+      {
+        "name": "engagement_status",
+        "type": "enum",
+        "values": [
+          "open",
+          "closed"
+        ],
+        "var": "engagement_status"
+      },
+      {
+        "name": "summary",
+        "type": "string",
+        "var": "summary"
+      },
+      {
+        "name": "engagement_date",
+        "type": "date",
+        "var": "engagement_date"
+      }
+    ],
+    "limit": 50,
+    "statement": "An engagement with {issuer_name} has the status {engagement_status}: {summary}",
+    "subject": {
+      "class": "ifp:Engagement",
+      "label": "Engagement with {issuer_name}",
+      "var": "engagement"
+    }
+  },
+  "source_sha256": "sha256:7f2161b5c09c509b267d4fcba64814378ac26103db74ad97845046b3299994ff",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?engagement ?issuer ?issuer_name ?topic ?topic_name ?engagement_status ?summary ?engagement_date ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?engagement a ifp:Engagement ; ifp:engagesWith ?issuer ; ifp:concernsTopic ?topic ; ifp:engagementStatus {{status}} ; ifp:summary ?summary .\n  ?issuer a ifp:Issuer ; ifp:name ?issuer_name .\n  ?topic a ifp:EsgTopic ; ifp:name ?topic_name .\n  OPTIONAL { ?engagement ifp:engagementDate ?engagement_date }\n  BIND ({{status}} AS ?engagement_status)\n  ?engagement ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?engagement ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?engagement\nLIMIT 51",
+  "version": "1.0.0"
+}

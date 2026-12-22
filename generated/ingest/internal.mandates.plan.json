@@ -1,0 +1,129 @@
+{
+  "contract_version": "1.0.0",
+  "family": "internal",
+  "lineage_inputs": [],
+  "objects": {
+    "mandates": {
+      "file": "mandates.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "name",
+            "objective": "objective"
+          },
+          "id": "{mandate_entity_id}",
+          "table": "rec.mandate"
+        },
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "portfolio_name",
+            "nav_amount": "nav_amount"
+          },
+          "id": "{portfolio_id}",
+          "table": "rec.portfolio"
+        },
+        {
+          "dst_id": "{client_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.client"
+          },
+          "src_id": "{mandate_entity_id}",
+          "table": "rec.rel_given_by"
+        },
+        {
+          "dst_id": "{portfolio_id}",
+          "src_id": "{mandate_entity_id}",
+          "table": "rec.rel_has_mandate_portfolio"
+        },
+        {
+          "dst_id": "{regulation_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.regulation"
+          },
+          "src_id": "{mandate_entity_id}",
+          "table": "rec.rel_subject_to"
+        },
+        {
+          "dst_id": "{benchmark_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.benchmark"
+          },
+          "src_id": "{portfolio_id}",
+          "table": "rec.rel_benchmarked_against"
+        }
+      ]
+    },
+    "restriction_sectors": {
+      "file": "restriction_sectors.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "dst_id": "{sector_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.sector_node"
+          },
+          "src_id": "{restriction_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.mandate_restriction"
+          },
+          "table": "rec.rel_excludes_sector"
+        }
+      ]
+    },
+    "restrictions": {
+      "file": "restrictions.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "limit_pct": "limit_pct",
+            "restriction_text": "restriction_text",
+            "restriction_type": "restriction_type"
+          },
+          "id": "{restriction_id}",
+          "table": "rec.mandate_restriction"
+        },
+        {
+          "dst_id": "{mandate_entity_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.mandate"
+          },
+          "src_id": "{restriction_id}",
+          "table": "rec.rel_restricts"
+        }
+      ]
+    }
+  },
+  "product": "internal.mandates",
+  "records_availability": true,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "column": "mandate_id",
+    "kind": "column",
+    "wall_key": "mandate"
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "agent": "ops",
+  "questions": [
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "funds_by_domicile",
+        "parameters": {
+          "jurisdiction": "JUR-LU"
+        }
+      },
+      "id": "ops-q1",
+      "question": "Which funds are domiciled in Luxembourg?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "funds_by_domicile",
+        "parameters": {
+          "jurisdiction": "JUR-US"
+        }
+      },
+      "id": "ops-q1",
+      "question": "Which funds are domiciled in the United States?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q2",
+      "question": "Which regulation governs fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q2",
+      "question": "Which regulation governs fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "catalog_lookup",
+        "parameters": {
+          "kind": "quality_below_target",
+          "product": null,
+          "term": null
+        }
+      },
+      "id": "ops-q3",
+      "question": "Which data products are below their quality target?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-GL-0001"
+        }
+      },
+      "id": "ops-q4",
+      "question": "Where is the Aurora Global Equity Fund domiciled and which benchmark does it follow?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q4-regional",
+      "question": "What is the registration number of fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q4-regional",
+      "question": "What is the registration number of fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_holdings",
+        "parameters": {
+          "fund": "FND-GL-0001"
+        }
+      },
+      "id": "ops-q5",
+      "question": "What does the Aurora Global Equity Fund hold?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,291 @@
+{
+  "concept_class": "ifp:SectorNode",
+  "concepts": [
+    {
+      "broader": null,
+      "code": "A",
+      "id": "SEC-A",
+      "label": "Stand-in Sector A",
+      "level": 1
+    },
+    {
+      "broader": "A",
+      "code": "A1",
+      "id": "SEC-A1",
+      "label": "Stand-in Group A1",
+      "level": 2
+    },
+    {
+      "broader": "A1",
+      "code": "A1a",
+      "id": "SEC-A1a",
+      "label": "Stand-in Industry A1a",
+      "level": 3
+    },
+    {
+      "broader": "A1",
+      "code": "A1b",
+      "id": "SEC-A1b",
+      "label": "Stand-in Industry A1b",
+      "level": 3
+    },
+    {
+      "broader": "A",
+      "code": "A2",
+      "id": "SEC-A2",
+      "label": "Stand-in Group A2",
+      "level": 2
+    },
+    {
+      "broader": "A2",
+      "code": "A2a",
+      "id": "SEC-A2a",
+      "label": "Stand-in Industry A2a",
+      "level": 3
+    },
+    {
+      "broader": "A2",
+      "code": "A2b",
+      "id": "SEC-A2b",
+      "label": "Stand-in Industry A2b",
+      "level": 3
+    },
+    {
+      "broader": "A",
+      "code": "A3",
+      "id": "SEC-A3",
+      "label": "Stand-in Group A3",
+      "level": 2
+    },
+    {
+      "broader": "A3",
+      "code": "A3a",
+      "id": "SEC-A3a",
+      "label": "Stand-in Industry A3a",
+      "level": 3
+    },
+    {
+      "broader": "A3",
+      "code": "A3b",
+      "id": "SEC-A3b",
+      "label": "Stand-in Industry A3b",
+      "level": 3
+    },
+    {
+      "broader": null,
+      "code": "B",
+      "id": "SEC-B",
+      "label": "Stand-in Sector B",
+      "level": 1
+    },
+    {
+      "broader": "B",
+      "code": "B1",
+      "id": "SEC-B1",
+      "label": "Stand-in Group B1",
+      "level": 2
+    },
+    {
+      "broader": "B1",
+      "code": "B1a",
+      "id": "SEC-B1a",
+      "label": "Stand-in Industry B1a",
+      "level": 3
+    },
+    {
+      "broader": "B1",
+      "code": "B1b",
+      "id": "SEC-B1b",
+      "label": "Stand-in Industry B1b",
+      "level": 3
+    },
+    {
+      "broader": "B",
+      "code": "B2",
+      "id": "SEC-B2",
+      "label": "Stand-in Group B2",
+      "level": 2
+    },
+    {
+      "broader": "B2",
+      "code": "B2a",
+      "id": "SEC-B2a",
+      "label": "Stand-in Industry B2a",
+      "level": 3
+    },
+    {
+      "broader": "B2",
+      "code": "B2b",
+      "id": "SEC-B2b",
+      "label": "Stand-in Industry B2b",
+      "level": 3
+    },
+    {
+      "broader": "B",
+      "code": "B3",
+      "id": "SEC-B3",
+      "label": "Stand-in Group B3",
+      "level": 2
+    },
+    {
+      "broader": "B3",
+      "code": "B3a",
+      "id": "SEC-B3a",
+      "label": "Stand-in Industry B3a",
+      "level": 3
+    },
+    {
+      "broader": "B3",
+      "code": "B3b",
+      "id": "SEC-B3b",
+      "label": "Stand-in Industry B3b",
+      "level": 3
+    },
+    {
+      "broader": null,
+      "code": "C",
+      "id": "SEC-C",
+      "label": "Stand-in Sector C",
+      "level": 1
+    },
+    {
+      "broader": "C",
+      "code": "C1",
+      "id": "SEC-C1",
+      "label": "Stand-in Group C1",
+      "level": 2
+    },
+    {
+      "broader": "C1",
+      "code": "C1a",
+      "id": "SEC-C1a",
+      "label": "Stand-in Industry C1a",
+      "level": 3
+    },
+    {
+      "broader": "C1",
+      "code": "C1b",
+      "id": "SEC-C1b",
+      "label": "Stand-in Industry C1b",
+      "level": 3
+    },
+    {
+      "broader": "C",
+      "code": "C2",
+      "id": "SEC-C2",
+      "label": "Stand-in Group C2",
+      "level": 2
+    },
+    {
+      "broader": "C2",
+      "code": "C2a",
+      "id": "SEC-C2a",
+      "label": "Stand-in Industry C2a",
+      "level": 3
+    },
+    {
+      "broader": "C2",
+      "code": "C2b",
+      "id": "SEC-C2b",
+      "label": "Stand-in Industry C2b",
+      "level": 3
+    },
+    {
+      "broader": "C",
+      "code": "C3",
+      "id": "SEC-C3",
+      "label": "Stand-in Group C3",
+      "level": 2
+    },
+    {
+      "broader": "C3",
+      "code": "C3a",
+      "id": "SEC-C3a",
+      "label": "Stand-in Industry C3a",
+      "level": 3
+    },
+    {
+      "broader": "C3",
+      "code": "C3b",
+      "id": "SEC-C3b",
+      "label": "Stand-in Industry C3b",
+      "level": 3
+    },
+    {
+      "broader": null,
+      "code": "D",
+      "id": "SEC-D",
+      "label": "Stand-in Sector D",
+      "level": 1
+    },
+    {
+      "broader": "D",
+      "code": "D1",
+      "id": "SEC-D1",
+      "label": "Stand-in Group D1",
+      "level": 2
+    },
+    {
+      "broader": "D1",
+      "code": "D1a",
+      "id": "SEC-D1a",
+      "label": "Stand-in Industry D1a",
+      "level": 3
+    },
+    {
+      "broader": "D1",
+      "code": "D1b",
+      "id": "SEC-D1b",
+      "label": "Stand-in Industry D1b",
+      "level": 3
+    },
+    {
+      "broader": "D",
+      "code": "D2",
+      "id": "SEC-D2",
+      "label": "Stand-in Group D2",
+      "level": 2
+    },
+    {
+      "broader": "D2",
+      "code": "D2a",
+      "id": "SEC-D2a",
+      "label": "Stand-in Industry D2a",
+      "level": 3
+    },
+    {
+      "broader": "D2",
+      "code": "D2b",
+      "id": "SEC-D2b",
+      "label": "Stand-in Industry D2b",
+      "level": 3
+    },
+    {
+      "broader": "D",
+      "code": "D3",
+      "id": "SEC-D3",
+      "label": "Stand-in Group D3",
+      "level": 2
+    },
+    {
+      "broader": "D3",
+      "code": "D3a",
+      "id": "SEC-D3a",
+      "label": "Stand-in Industry D3a",
+      "level": 3
+    },
+    {
+      "broader": "D3",
+      "code": "D3b",
+      "id": "SEC-D3b",
+      "label": "Stand-in Industry D3b",
+      "level": 3
+    }
+  ],
+  "id_prefix": "SEC-",
+  "label": "Stand-in sector hierarchy",
+  "levels": 3,
+  "scheme": "sector-standin",
+  "stand_in_for": "GICS / ICB",
+  "synthetic": true
+}

@@ -1,0 +1,60 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_instruments",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "instrument",
+        "type": "entity",
+        "var": "instrument"
+      },
+      {
+        "name": "instrument_name",
+        "type": "string",
+        "var": "instrument_name"
+      },
+      {
+        "name": "instrument_type",
+        "type": "string",
+        "var": "instrument_type"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "var": "currency"
+      }
+    ],
+    "limit": 50,
+    "statement": "{issuer_name} has issued {instrument_name}, an instrument of type {instrument_type}.",
+    "subject": {
+      "class": "ifp:Instrument",
+      "label": "{instrument_name}",
+      "var": "instrument"
+    }
+  },
+  "source_sha256": "sha256:2b3d0ebc0caba4c5feca05a323b89f99cf007aedd7d96b2d4cce0ed0eebcc74f",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?instrument ?issuer ?issuer_name ?instrument_name ?instrument_type ?currency ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?instrument a ifp:Instrument ; ifp:issuedBy {{issuer}} ; ifp:name ?instrument_name ; ifp:instrumentType ?instrument_type .\n  OPTIONAL { ?instrument ifp:currency ?currency }\n  BIND ({{issuer}} AS ?issuer)\n  ?instrument ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?instrument ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?instrument\nLIMIT 51",
+  "version": "1.0.0"
+}

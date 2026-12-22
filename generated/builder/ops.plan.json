@@ -1,0 +1,293 @@
+{
+  "chains": [
+    {
+      "combine": "product",
+      "depth": 3,
+      "name": "fund_instrument",
+      "steps": [
+        {
+          "edge": "e_has_portfolio",
+          "reverse": false
+        },
+        {
+          "edge": "e_held_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_holds_instrument",
+          "reverse": false
+        }
+      ],
+      "table": "reach_fund_instrument"
+    },
+    {
+      "combine": "min",
+      "depth": 2,
+      "name": "jurisdiction_regulation",
+      "steps": [
+        {
+          "edge": "e_domiciled_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_governed_by",
+          "reverse": false
+        }
+      ],
+      "table": "reach_jurisdiction_regulation"
+    }
+  ],
+  "chunks": [
+    {
+      "profile": "fund_summary",
+      "refs": [
+        [
+          {
+            "edge": "e_domiciled_in",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_fund",
+      "text": "{name} is a fund domiciled in {domiciledIn.name}."
+    },
+    {
+      "profile": "regulation_summary",
+      "refs": [],
+      "subject": "n_regulation",
+      "text": "{name} is a regulation with the code {code}."
+    }
+  ],
+  "derived_edges": [
+    {
+      "algorithm": "jaccard",
+      "between": "n_fund",
+      "name": "similar_fund",
+      "table": "d_similar_fund",
+      "top_k": 3,
+      "via": "reach_fund_instrument"
+    }
+  ],
+  "edges": [
+    {
+      "build_table": "e_has_portfolio",
+      "from": "n_fund",
+      "record_table": "rec.rel_has_portfolio",
+      "relation": "ifp:hasPortfolio",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_domiciled_in",
+      "from": "n_fund",
+      "record_table": "rec.rel_domiciled_in",
+      "relation": "ifp:domiciledIn",
+      "to": "n_jurisdiction",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_governed_by",
+      "from": "n_fund",
+      "record_table": "rec.rel_governed_by",
+      "relation": "ifp:governedBy",
+      "to": "n_regulation",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_held_in",
+      "from": "n_holding",
+      "record_table": "rec.rel_held_in",
+      "relation": "ifp:heldIn",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_holds_instrument",
+      "from": "n_holding",
+      "record_table": "rec.rel_holds_instrument",
+      "relation": "ifp:holdsInstrument",
+      "to": "n_instrument",
+      "weight": {
+        "column": "weight_pct",
+        "kind": "attribute",
+        "scale": "0.01",
+        "table": "n_holding"
+      }
+    },
+    {
+      "build_table": "e_benchmarked_against",
+      "from": "n_portfolio",
+      "record_table": "rec.rel_benchmarked_against",
+      "relation": "ifp:benchmarkedAgainst",
+      "to": "n_benchmark",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    }
+  ],
+  "extraction": {
+    "enabled": false
+  },
+  "nodes": [
+    {
+      "build_table": "n_fund",
+      "class": "ifp:Fund",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "registration_number",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.fund"
+    },
+    {
+      "build_table": "n_portfolio",
+      "class": "ifp:Portfolio",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "nav_amount",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.portfolio"
+    },
+    {
+      "build_table": "n_holding",
+      "class": "ifp:Holding",
+      "columns": [
+        {
+          "name": "quantity",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "weight_pct",
+          "scale": 1,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.holding"
+    },
+    {
+      "build_table": "n_instrument",
+      "class": "ifp:Instrument",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "instrument_type",
+          "type": "text"
+        },
+        {
+          "name": "isin",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.instrument"
+    },
+    {
+      "build_table": "n_jurisdiction",
+      "class": "ifp:Jurisdiction",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.jurisdiction"
+    },
+    {
+      "build_table": "n_regulation",
+      "class": "ifp:Regulation",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.regulation"
+    },
+    {
+      "build_table": "n_benchmark",
+      "class": "ifp:Benchmark",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.benchmark"
+    }
+  ],
+  "projection": "ops",
+  "row_cap": 5000,
+  "scores": [
+    {
+      "edges": [
+        "e_domiciled_in"
+      ],
+      "metric": "degree",
+      "nodes": [
+        "n_jurisdiction"
+      ]
+    }
+  ],
+  "series": [],
+  "sources": [
+    "internal.holdings",
+    "internal.mandates",
+    "reference.fund_holdings",
+    "reference.funds",
+    "reference.regional_funds",
+    "reference.security_master"
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,79 @@
+{
+  "checks": [
+    {
+      "column": "kind",
+      "id": "ticks.kind.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "series_id",
+        "ts",
+        "seq"
+      ],
+      "id": "ticks.primary_key.unique",
+      "kind": "unique",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "schema_version",
+      "id": "ticks.schema_version.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "seq",
+      "id": "ticks.seq.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "series_id",
+      "id": "ticks.series_id.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "subject_class",
+      "id": "ticks.subject_class.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "subject_id",
+      "id": "ticks.subject_id.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "ts",
+      "id": "ticks.ts.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "value",
+      "id": "ticks.value.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    },
+    {
+      "column": "walls",
+      "id": "ticks.walls.required",
+      "kind": "required",
+      "object": "ticks",
+      "severity": "reject"
+    }
+  ],
+  "product": "market.ticks"
+}

@@ -1,0 +1,95 @@
+{
+  "contract_version": "1.0.0",
+  "family": "internal",
+  "lineage_inputs": [],
+  "objects": {
+    "engagements": {
+      "file": "engagements.jsonl",
+      "time": {
+        "known_at": null,
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "engagement_date": "engagement_date",
+            "engagement_status": "engagement_status",
+            "summary": "summary"
+          },
+          "id": "{engagement_id}",
+          "table": "rec.engagement"
+        },
+        {
+          "dst_id": "{issuer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{engagement_id}",
+          "table": "rec.rel_engages_with"
+        },
+        {
+          "dst_id": "{topic_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.esg_topic"
+          },
+          "src_id": "{engagement_id}",
+          "table": "rec.rel_concerns_topic"
+        }
+      ]
+    },
+    "esg_topic_hierarchy": {
+      "file": "esg_topic_hierarchy.jsonl",
+      "time": {
+        "known_at": null,
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "dst_id": "{parent_topic_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.esg_topic"
+          },
+          "src_id": "{topic_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.esg_topic"
+          },
+          "table": "rec.rel_part_of_topic"
+        }
+      ]
+    },
+    "esg_topics": {
+      "file": "esg_topics.jsonl",
+      "time": {
+        "known_at": null,
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "code": "code",
+            "hierarchy_level": "hierarchy_level",
+            "name": "name"
+          },
+          "id": "{topic_id}",
+          "table": "rec.esg_topic"
+        }
+      ]
+    }
+  },
+  "product": "internal.engagements",
+  "records_availability": false,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "concept_class": "ifp:RiskFactor",
+  "concepts": [
+    {
+      "broader": null,
+      "code": "CARRY",
+      "id": "FAC-CARRY",
+      "label": "Stand-in Carry Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "GROWTH",
+      "id": "FAC-GROWTH",
+      "label": "Stand-in Growth Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "LOWVOL",
+      "id": "FAC-LOWVOL",
+      "label": "Stand-in Low Volatility Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "MOMENTUM",
+      "id": "FAC-MOMENTUM",
+      "label": "Stand-in Momentum Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "QUALITY",
+      "id": "FAC-QUALITY",
+      "label": "Stand-in Quality Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "SIZE",
+      "id": "FAC-SIZE",
+      "label": "Stand-in Size Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "TERM",
+      "id": "FAC-TERM",
+      "label": "Stand-in Term Factor",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "VALUE",
+      "id": "FAC-VALUE",
+      "label": "Stand-in Value Factor",
+      "level": 1
+    }
+  ],
+  "id_prefix": "FAC-",
+  "label": "Stand-in risk-factor scheme",
+  "levels": 1,
+  "scheme": "riskfactor-standin",
+  "stand_in_for": "Barra",
+  "synthetic": true
+}

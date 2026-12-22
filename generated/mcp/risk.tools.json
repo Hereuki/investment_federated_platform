@@ -1,0 +1,268 @@
+{
+  "contract": "risk",
+  "tools": [
+    {
+      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "data_product",
+              "quality",
+              "freshness",
+              "lineage",
+              "glossary_term",
+              "quality_below_target"
+            ],
+            "type": "string"
+          },
+          "product": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "term": {
+            "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "catalog_lookup"
+    },
+    {
+      "description": "Factor exposures of one portfolio with their change over the last week. Returns every factor exposure of the given portfolio, as of the view's time pair, with its value one week earlier and the change between the two, the largest change first (a negative change counts by its size). The data product supplies the change. An exposure without an earlier value is not returned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "portfolio": {
+            "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio"
+        ],
+        "type": "object"
+      },
+      "name": "factor_exposure_changes"
+    },
+    {
+      "description": "Weight of one instrument in one fund's portfolio. Returns the weight (percent of portfolio value) of the given instrument in the given fund, as of the view's time pair.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fund": {
+            "description": "Fund id, for example FND-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          },
+          "instrument": {
+            "description": "Instrument id, for example INS-GL-0003",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund",
+          "instrument"
+        ],
+        "type": "object"
+      },
+      "name": "fund_holding_weight"
+    },
+    {
+      "description": "Number of holdings of the mandate portfolio, by weight band. Counts the holdings of the mandate portfolio in this view in two groups: band large holds the holdings with a weight of 3.0 percent or more, band other the holdings below that. A holding without a weight is not counted. It takes no parameter. This is the one operation whose totals may also be asked from the other cell; a group below the platform's minimum size never leaves its cell.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "holding_totals"
+    },
+    {
+      "description": "Number of holdings of the mandate portfolio, by weight band. From the other cell. The same total, asked of the other cell. Counts the holdings of the mandate portfolio in this view in two groups: band large holds the holdings with a weight of 3.0 percent or more, band other the holdings below that. A holding without a weight is not counted. It takes no parameter. This is the one operation whose totals may also be asked from the other cell; a group below the platform's minimum size never leaves its cell.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "holding_totals__other_region"
+    },
+    {
+      "description": "Factor exposures of one portfolio. Returns every factor exposure of the given portfolio, as of the view's time pair, with the largest size first (a negative value counts by its size). The view holds one dated value per portfolio and factor, not a history.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "portfolio": {
+            "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio"
+        ],
+        "type": "object"
+      },
+      "name": "portfolio_factor_exposures"
+    },
+    {
+      "description": "Value, currency and benchmark of one portfolio. Returns the net asset value of the given portfolio, the currency it is counted in and the benchmark it is measured against, as of the view's time pair. A portfolio without a stated value or without a benchmark gives no fact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "portfolio": {
+            "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio"
+        ],
+        "type": "object"
+      },
+      "name": "portfolio_overview"
+    },
+    {
+      "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "known_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "known_at"
+        ],
+        "type": "object"
+      },
+      "name": "request_build"
+    },
+    {
+      "description": "Search the build's text chunks by meaning. Returns the chunks of the view nearest in meaning to the text, nearest first; each fact names the entities the chunk is about.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 5,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "A chunk profile of the projection, or null for all",
+            "enum": [
+              "fund_summary",
+              "holding_summary",
+              "instrument_profile",
+              "portfolio_summary",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject_class": {
+            "description": "An ontology class of the contract, or null for all",
+            "enum": [
+              "ifp:Benchmark",
+              "ifp:FactorExposure",
+              "ifp:Fund",
+              "ifp:Holding",
+              "ifp:Instrument",
+              "ifp:Issuer",
+              "ifp:MacroIndicator",
+              "ifp:Mandate",
+              "ifp:Portfolio",
+              "ifp:RiskFactor",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "semantic_search"
+    },
+    {
+      "description": "Points of a series, as the build holds them. Returns the points of one series of the view, newest first, within the optional dates.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "default": 30,
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "series": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "type": "object"
+      },
+      "name": "series_at"
+    }
+  ],
+  "version": "1.0.0"
+}

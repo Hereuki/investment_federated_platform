@@ -1,0 +1,53 @@
+{
+  "concept_class": "ifp:Regulation",
+  "concepts": [
+    {
+      "broader": null,
+      "code": "EU-01",
+      "id": "REG-EU-01",
+      "label": "Stand-in EU suitability rule",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "EU-02",
+      "id": "REG-EU-02",
+      "label": "Stand-in EU retail fund rule",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "GL-01",
+      "id": "REG-GL-01",
+      "label": "Stand-in cross-border fund rule",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "GL-02",
+      "id": "REG-GL-02",
+      "label": "Stand-in disclosure rule",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "US-01",
+      "id": "REG-US-01",
+      "label": "Stand-in US adviser rule",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "US-02",
+      "id": "REG-US-02",
+      "label": "Stand-in US registered fund rule",
+      "level": 1
+    }
+  ],
+  "id_prefix": "REG-",
+  "label": "Stand-in regulation list",
+  "levels": 1,
+  "scheme": "regulation-standin",
+  "stand_in_for": "a licensed regulatory taxonomy",
+  "synthetic": true
+}

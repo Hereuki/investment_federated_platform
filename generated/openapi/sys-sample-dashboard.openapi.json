@@ -1,0 +1,671 @@
+{
+  "components": {
+    "schemas": {
+      "BuildRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "audit_ref": {
+            "pattern": "^evt_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "build_id": {
+            "pattern": "^b_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "projection": {
+            "type": "string"
+          },
+          "refusal_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "claimed",
+              "done",
+              "failed",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "time_pair": {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "format": "date",
+                "type": "string"
+              },
+              "known_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string"
+              },
+              "mode": {
+                "const": "fixed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "as_of",
+              "known_at"
+            ],
+            "type": "object"
+          },
+          "wall_scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "status",
+          "projection",
+          "wall_scope",
+          "time_pair",
+          "build_id",
+          "refusal_code",
+          "audit_ref"
+        ],
+        "type": "object"
+      },
+      "Envelope": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "audit_ref": {
+                "pattern": "^evt_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "build": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "build_id": {
+                        "pattern": "^b_[0-9a-f]{32}$",
+                        "type": "string"
+                      },
+                      "built_at": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "type": "string"
+                      },
+                      "manifest_ref": {
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "projection": {
+                        "type": "string"
+                      },
+                      "resident": {
+                        "type": "boolean"
+                      },
+                      "synthetic": {
+                        "type": "boolean"
+                      },
+                      "wall_scope": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "build_id",
+                      "manifest_ref",
+                      "projection",
+                      "wall_scope",
+                      "synthetic",
+                      "resident",
+                      "built_at"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "cell": {
+                "enum": [
+                  "eu",
+                  "us"
+                ],
+                "type": "string"
+              },
+              "envelope_id": {
+                "pattern": "^env_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "facts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fact_id": {
+                      "pattern": "^env_[0-9a-f]{32}:[1-9][0-9]*$",
+                      "type": "string"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "provenance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "data_product": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "freshness_ok": {
+                          "type": "boolean"
+                        },
+                        "known_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "quality_score": {
+                          "pattern": "^[01]\\.[0-9]{3}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "synthetic": {
+                          "type": "boolean"
+                        },
+                        "valid_from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "valid_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "data_product",
+                        "owner",
+                        "valid_from",
+                        "valid_to",
+                        "known_at",
+                        "quality_score",
+                        "freshness_ok",
+                        "synthetic"
+                      ],
+                      "type": "object"
+                    },
+                    "statement": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "class": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "class",
+                        "id",
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "values": {
+                      "additionalProperties": {
+                        "type": [
+                          "string",
+                          "integer",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "fact_id",
+                    "statement",
+                    "subject",
+                    "values",
+                    "provenance",
+                    "live"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "issued_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "graph",
+                  "search",
+                  "series",
+                  "live",
+                  "catalog",
+                  "aggregate"
+                ],
+                "type": "string"
+              },
+              "operation": {
+                "additionalProperties": false,
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "enum": [
+                      "rest",
+                      "mcp"
+                    ],
+                    "type": "string"
+                  },
+                  "template_version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contract",
+                  "name",
+                  "template_version",
+                  "surface"
+                ],
+                "type": "object"
+              },
+              "origin": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "audit_ref": {
+                        "type": "string"
+                      },
+                      "cell": {
+                        "type": "string"
+                      },
+                      "envelope_id": {
+                        "type": "string"
+                      },
+                      "kid": {
+                        "type": "string"
+                      },
+                      "region": {
+                        "type": "string"
+                      },
+                      "signer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cell",
+                      "region",
+                      "envelope_id",
+                      "signer",
+                      "kid",
+                      "audit_ref"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "region": {
+                "enum": [
+                  "EU",
+                  "US"
+                ],
+                "type": "string"
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "session_id": {
+                "type": "string"
+              },
+              "signer": {
+                "enum": [
+                  "query-api",
+                  "steward-query",
+                  "systems-query",
+                  "xregion-query"
+                ],
+                "type": "string"
+              },
+              "time_pair": {
+                "additionalProperties": false,
+                "properties": {
+                  "as_of": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "known_at": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "latest",
+                      "fixed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "as_of",
+                  "known_at"
+                ],
+                "type": "object"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "versions": {
+                "additionalProperties": false,
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "ontology": {
+                    "type": "string"
+                  },
+                  "policy": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "release": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contract",
+                  "ontology",
+                  "mapping",
+                  "policy",
+                  "release"
+                ],
+                "type": "object"
+              },
+              "withheld": {
+                "additionalProperties": false,
+                "properties": {
+                  "items_outside_view": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "standing_restriction_notice": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "items_outside_view",
+                  "standing_restriction_notice"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "envelope_id",
+              "kind",
+              "cell",
+              "region",
+              "signer",
+              "issued_at",
+              "session_id",
+              "run_id",
+              "audit_ref",
+              "operation",
+              "build",
+              "time_pair",
+              "versions",
+              "facts",
+              "withheld",
+              "truncated",
+              "origin"
+            ],
+            "type": "object"
+          },
+          "sig": {
+            "additionalProperties": false,
+            "properties": {
+              "alg": {
+                "const": "EdDSA",
+                "type": "string"
+              },
+              "kid": {
+                "type": "string"
+              },
+              "value": {
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "alg",
+              "kid",
+              "value"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "body",
+          "sig"
+        ],
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "audit_ref": {
+                "pattern": "^evt_[0-9a-f]{32}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "audit_ref"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "assertion": {
+        "description": "The calling service's assertion (tokens.md, 1)",
+        "in": "header",
+        "name": "X-IFP-Assertion",
+        "type": "apiKey"
+      },
+      "session": {
+        "bearerFormat": "JWT",
+        "description": "The session token (tokens.md, 3)",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "IFP query API - contract sys-sample-dashboard",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/sys-sample-dashboard/fund_regulation": {
+      "post": {
+        "description": "Returns each regulation the given fund is governed by, as of the view's time pair. Regulations are invented stand-ins.",
+        "operationId": "fund_regulation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fund": {
+                    "description": "Fund id, for example FND-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fund"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "The regulations that govern one fund."
+      }
+    },
+    "/v1/sys-sample-dashboard/funds_by_domicile": {
+      "post": {
+        "description": "Returns every fund in this view whose domicile is the given jurisdiction, as of the view's time pair.",
+        "operationId": "funds_by_domicile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "jurisdiction": {
+                    "description": "Jurisdiction id, for example JUR-IE",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "jurisdiction"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "The funds domiciled in one jurisdiction."
+      }
+    }
+  },
+  "security": [
+    {
+      "assertion": [],
+      "session": []
+    }
+  ]
+}

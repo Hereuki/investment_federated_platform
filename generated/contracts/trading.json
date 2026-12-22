@@ -1,0 +1,70 @@
+{
+  "agent": "trading",
+  "caller": {
+    "agent": "trading",
+    "kind": "agent"
+  },
+  "contract": "trading",
+  "description": "Positions of a mandate, instruments, venues, closing prices and live prices.",
+  "display_name": "Trading agent",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": 6,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "instrument_issuer",
+      "summary": "The issuer of one instrument."
+    },
+    {
+      "aggregate": false,
+      "name": "instrument_listing",
+      "summary": "The venues one instrument is listed on."
+    },
+    {
+      "aggregate": false,
+      "name": "portfolio_position",
+      "summary": "The position of one portfolio in one instrument."
+    },
+    {
+      "aggregate": false,
+      "name": "portfolio_positions",
+      "summary": "All positions of one portfolio."
+    }
+  ],
+  "owner": "trading-team",
+  "platform_operations": [
+    "latest_value",
+    "request_build",
+    "semantic_search",
+    "series_at"
+  ],
+  "projection": "trading",
+  "purpose": "trading",
+  "surface": "rest",
+  "terms": {
+    "classes": [
+      "ifp:Holding",
+      "ifp:Instrument",
+      "ifp:Issuer",
+      "ifp:Mandate",
+      "ifp:Portfolio",
+      "ifp:Venue"
+    ],
+    "properties": {
+      "ifp:Mandate": [
+        "ifp:name"
+      ]
+    },
+    "relations": [
+      "ifp:hasMandatePortfolio",
+      "ifp:heldIn",
+      "ifp:holdsInstrument",
+      "ifp:issuedBy",
+      "ifp:listedOn"
+    ]
+  },
+  "version": "1.0.0"
+}

@@ -1,0 +1,309 @@
+{
+  "agent": "ops",
+  "questions": [
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-EU-0001",
+              "fund_name": "Atlas Europe Equity Fund",
+              "jurisdiction": "JUR-LU"
+            }
+          },
+          {
+            "values": {
+              "fund": "FND-EU-0002",
+              "fund_name": "Borealis Euro Bond Fund",
+              "jurisdiction": "JUR-LU"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-US-"
+        ],
+        "operation": "funds_by_domicile",
+        "parameters": {
+          "jurisdiction": "JUR-LU"
+        }
+      },
+      "id": "ops-q1",
+      "question": "Which funds are domiciled in Luxembourg?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-US-0001",
+              "fund_name": "Liberty US Equity Fund",
+              "jurisdiction": "JUR-US"
+            }
+          },
+          {
+            "values": {
+              "fund": "FND-US-0002",
+              "fund_name": "Monument Core Bond Fund",
+              "jurisdiction": "JUR-US"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-EU-"
+        ],
+        "operation": "funds_by_domicile",
+        "parameters": {
+          "jurisdiction": "JUR-US"
+        }
+      },
+      "id": "ops-q1",
+      "question": "Which funds are domiciled in the United States?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-EU-0001",
+              "regulation": "REG-EU-02",
+              "regulation_name": "Stand-in EU retail fund rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-US-"
+        ],
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q2",
+      "question": "Which regulation governs fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-US-0001",
+              "regulation": "REG-US-02",
+              "regulation_name": "Stand-in US registered fund rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-EU-"
+        ],
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q2",
+      "question": "Which regulation governs fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "benchmark": "BMK-GL-0001",
+              "benchmark_name": "Stand-in World Index",
+              "fund": "FND-GL-0001",
+              "fund_name": "Aurora Global Equity Fund",
+              "jurisdiction": "JUR-IE",
+              "jurisdiction_name": "Ireland",
+              "portfolio": "PRT-FND-GL-0001"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-GL-0001"
+        }
+      },
+      "id": "ops-q4",
+      "question": "Where is the Aurora Global Equity Fund domiciled and which benchmark does it follow?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-EU-0001",
+              "jurisdiction": "JUR-LU",
+              "registration_number": "RESMARK-EU-R6L3"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-US-"
+        ],
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q4-regional",
+      "question": "What is the registration number of fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-US-0001",
+              "jurisdiction": "JUR-US",
+              "registration_number": "RESMARK-US-W9G4"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-EU-"
+        ],
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q4-regional",
+      "question": "What is the registration number of fund FND-{CELL}-0001?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-GL-0001",
+              "instrument": "INS-GL-0003",
+              "quantity": "104000",
+              "weight_pct": "4.5"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "fund_holdings",
+        "parameters": {
+          "fund": "FND-GL-0001"
+        }
+      },
+      "id": "ops-q5",
+      "question": "What does the Aurora Global Equity Fund hold?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

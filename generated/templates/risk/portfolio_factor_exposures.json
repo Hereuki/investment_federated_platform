@@ -1,0 +1,56 @@
+{
+  "aggregate": false,
+  "contract": "risk",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "portfolio_factor_exposures",
+  "parameters": [
+    {
+      "class": "portfolio",
+      "encoder": "entity",
+      "name": "portfolio",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "factor",
+        "type": "entity",
+        "var": "factor"
+      },
+      {
+        "name": "factor_name",
+        "type": "string",
+        "var": "factor_name"
+      },
+      {
+        "name": "exposure_value",
+        "scale": 2,
+        "type": "decimal",
+        "var": "exposure_value"
+      }
+    ],
+    "limit": 100,
+    "statement": "{portfolio_name} has an exposure of {exposure_value} to the factor {factor_name}.",
+    "subject": {
+      "class": "ifp:FactorExposure",
+      "label": "{portfolio_name} / {factor_name}",
+      "var": "exposure"
+    }
+  },
+  "source_sha256": "sha256:8987b237d3c4f1e21ce77fc230e47d7336e1d4089a5753e3fce75aa9f603f188",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?exposure ?portfolio ?portfolio_name ?factor ?factor_name ?exposure_value ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name .\n  ?exposure a ifp:FactorExposure ; ifp:exposureOf {{portfolio}} ; ifp:toFactor ?factor ; ifp:exposureValue ?exposure_value .\n  ?factor a ifp:RiskFactor ; ifp:name ?factor_name .\n  BIND ({{portfolio}} AS ?portfolio)\n  ?exposure ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?exposure ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(ABS(?exposure_value)) ?factor\nLIMIT 101",
+  "version": "1.0.0"
+}

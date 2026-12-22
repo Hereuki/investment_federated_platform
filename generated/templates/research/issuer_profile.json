@@ -1,0 +1,65 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_profile",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "issuer_name",
+        "type": "string",
+        "var": "issuer_name"
+      },
+      {
+        "name": "country_code",
+        "type": "string",
+        "var": "country_code"
+      },
+      {
+        "name": "sector",
+        "type": "entity",
+        "var": "sector"
+      },
+      {
+        "name": "sector_name",
+        "type": "string",
+        "var": "sector_name"
+      },
+      {
+        "name": "sector_code",
+        "type": "string",
+        "var": "sector_code"
+      }
+    ],
+    "limit": 10,
+    "statement": "{issuer_name} is classified in the sector node {sector_name} (code {sector_code}).",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{issuer_name}",
+      "var": "issuer"
+    }
+  },
+  "source_sha256": "sha256:3481fd85365379d3a82f6d4bdde919a490e2804f85497ddc3a11876025649d99",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?country_code ?sector ?sector_name ?sector_code ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name ; ifp:classifiedAs ?sector .\n  ?sector a ifp:SectorNode ; ifp:name ?sector_name ; ifp:code ?sector_code .\n  ?link a ifp:Link ; ifp:linkRelation ifp:classifiedAs ; ifp:linkFrom {{issuer}} ; ifp:linkTo ?sector .\n  OPTIONAL { {{issuer}} ifp:countryCode ?country_code }\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?sector\nLIMIT 11",
+  "version": "1.0.0"
+}

@@ -1,0 +1,66 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_deal_events",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "deal",
+        "type": "entity",
+        "var": "deal"
+      },
+      {
+        "name": "deal_status",
+        "type": "string",
+        "var": "deal_status"
+      },
+      {
+        "name": "headline",
+        "type": "string",
+        "var": "headline"
+      },
+      {
+        "name": "indicative_value",
+        "scale": 2,
+        "type": "decimal",
+        "var": "indicative_value"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "var": "currency"
+      }
+    ],
+    "limit": 50,
+    "statement": "A deal event with status {deal_status} targets {issuer_name}. Headline: {headline}",
+    "subject": {
+      "class": "ifp:DealEvent",
+      "label": "Deal event for {issuer_name}",
+      "var": "deal"
+    }
+  },
+  "source_sha256": "sha256:02527857cbd2f1bf45cff060904e7a1b130cb4b0bb59b651012f47816be8e5b8",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?deal ?issuer ?issuer_name ?deal_status ?headline ?indicative_value ?currency ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?deal a ifp:DealEvent ; ifp:targets {{issuer}} ; ifp:dealStatus ?deal_status ; ifp:headline ?headline .\n  OPTIONAL { ?deal ifp:indicativeValue ?indicative_value }\n  OPTIONAL { ?deal ifp:currency ?currency }\n  BIND ({{issuer}} AS ?issuer)\n  ?deal ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?deal ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?deal\nLIMIT 51",
+  "version": "1.0.0"
+}

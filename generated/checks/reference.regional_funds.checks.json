@@ -1,0 +1,117 @@
+{
+  "checks": [
+    {
+      "column": "currency",
+      "id": "funds.currency.pattern",
+      "kind": "pattern",
+      "object": "funds",
+      "pattern": "^[A-Z]{3}$",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "id": "funds.currency.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "datatype": "xsd:string",
+      "id": "funds.currency.type",
+      "kind": "datatype",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "domicile_id",
+      "id": "funds.domicile_id.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "fund_id",
+      "id": "funds.fund_id.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "funds.name.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "funds.name.type",
+      "kind": "datatype",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_id",
+      "id": "funds.portfolio_id.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_name",
+      "id": "funds.portfolio_name.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_name",
+      "datatype": "xsd:string",
+      "id": "funds.portfolio_name.type",
+      "kind": "datatype",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "fund_id"
+      ],
+      "id": "funds.primary_key.unique",
+      "kind": "unique",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "funds.published_at.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "registration_number",
+      "datatype": "xsd:string",
+      "id": "funds.registration_number.type",
+      "kind": "datatype",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "regulation_id",
+      "id": "funds.regulation_id.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "funds.valid_from.required",
+      "kind": "required",
+      "object": "funds",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.regional_funds"
+}

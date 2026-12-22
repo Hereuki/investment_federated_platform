@@ -9,10 +9,11 @@ surface: rest
 purpose: client_service
 terms:
   classes: [ifp:Client, ifp:ClientContact, ifp:Mandate, ifp:MandateRestriction, ifp:Portfolio,
-            ifp:Regulation, ifp:SectorNode, ifp:Benchmark, ifp:Engagement, ifp:Issuer]
+            ifp:Regulation, ifp:SectorNode, ifp:Benchmark, ifp:Engagement, ifp:Issuer,
+            ifp:EsgTopic]
   relations: [ifp:contactFor, ifp:givenBy, ifp:hasMandatePortfolio, ifp:subjectTo, ifp:restricts,
-              ifp:excludesSector, ifp:benchmarkedAgainst, ifp:engagesWith, ifp:classifiedAs,
-              ifp:partOfSector]
+              ifp:excludesSector, ifp:benchmarkedAgainst, ifp:engagesWith, ifp:concernsTopic,
+              ifp:classifiedAs, ifp:partOfSector]
   properties: {}
 operations: [mandate_client, mandate_portfolio, mandate_profile, mandate_restrictions,
              stewardship_engagements]

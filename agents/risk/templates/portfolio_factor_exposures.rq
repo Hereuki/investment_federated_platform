@@ -1,4 +1,4 @@
-# The slice template. Factor exposures of one portfolio, largest size first.
+# Factor exposures of one portfolio, largest size first.
 PREFIX ifp: <https://ifp.example/ontology#>
 SELECT ?exposure ?portfolio ?portfolio_name ?factor ?factor_name ?exposure_value
 WHERE {

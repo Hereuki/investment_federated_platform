@@ -43,9 +43,12 @@ derived_edges:
 scores:
   - { metric: pagerank, nodes: [ifp:Issuer], edges: [ifp:suppliesTo, ifp:peerOf] }
 chunks:
-  # A chunk text names its subject and nothing that can be restricted. The
-  # restriction rule removes a chunk by its subject only, so a text that names
-  # another issuer or instrument would stay when that one is restricted.
+  # A chunk records the entities it is about: its subject, every entity a
+  # placeholder reads, every entity on a path of "refs", and every entity of
+  # the build whose name stands in the text. The query API removes a chunk
+  # when any entity it references is restricted. "refs" lists what the text
+  # names without a placeholder: an instrument stands for its issuer, and the
+  # headline of a deal names the issuer it targets.
   # There is no chunk for an ESG assessment: without the name of the issuer
   # the text finds nothing. The scores are read with issuer_esg.
   - profile: issuer_profile
@@ -54,9 +57,11 @@ chunks:
   - profile: instrument_profile
     subject: ifp:Instrument
     text: "{name} is an instrument of type {instrumentType}."
+    refs: [["ifp:issuedBy"]]
   - profile: deal_note
     subject: ifp:DealEvent
     text: "{headline} Status: {dealStatus}."
+    refs: [["ifp:targets"]]
 series:
   - { kind: eod_close, subjects: ifp:Instrument, window_days: 30 }
 extraction:

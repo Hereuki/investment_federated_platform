@@ -15,6 +15,7 @@ nodes:
   - { class: ifp:Benchmark }
   - { class: ifp:Engagement }
   - { class: ifp:Issuer }
+  - { class: ifp:EsgTopic }
 edges:
   - { relation: ifp:contactFor,          weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:givenBy,             weight: { kind: constant, value: "1.0" } }
@@ -24,6 +25,7 @@ edges:
   - { relation: ifp:excludesSector,      weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:benchmarkedAgainst,  weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:engagesWith,         weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:concernsTopic,       weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:classifiedAs,        weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:partOfSector,        weight: { kind: constant, value: "1.0" } }
 chains:
@@ -42,9 +44,12 @@ derived_edges: []
 scores:
   - { metric: degree, nodes: [ifp:Issuer], edges: [ifp:engagesWith] }
 chunks:
-  # A chunk text names its subject and nothing that can be restricted. The
-  # restriction rule removes a chunk by its subject only, so a text that names
-  # another issuer or instrument would stay when that one is restricted.
+  # A chunk records the entities it is about: its subject, every entity a
+  # placeholder reads, every entity on a path of "refs", and every entity of
+  # the build whose name stands in the text. The query API removes a chunk
+  # when any entity it references is restricted. "refs" lists what the text
+  # names without a placeholder: the summary of an engagement names the
+  # issuer it is held with.
   - profile: mandate_summary
     subject: ifp:Mandate
     text: "{name} is a mandate given by {givenBy.name}. Objective: {objective}"
@@ -54,6 +59,7 @@ chunks:
   - profile: engagement_note
     subject: ifp:Engagement
     text: "Stewardship engagement, status {engagementStatus}: {summary}"
+    refs: [["ifp:engagesWith"]]
 series: []
 extraction:
   enabled: false

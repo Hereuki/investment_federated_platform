@@ -3,10 +3,11 @@
 # docs/contracts/demo-world.md, sections 7.1, 7.2, 7.4, 7.6 and 8.
 #
 # {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
-# "cells" is an addition of this branch: the cells an entry holds for. An
-# entry without it holds in every cell. It is needed where the planted value
-# differs between the cells and is not part of an identifier.
-# Decimal values are written as text, whole numbers as numbers.
+# "cells" is a key of the format: the cells an entry holds for. An entry
+# without it holds in both cells. No id has a cell suffix: two entries share
+# an id only when their cells do not overlap (ops-q1 for eu and for us).
+# Decimals are written as text in the form of generated-layout.md, 2.4 (the
+# fixed scale of the property: "4.5", "104000"); whole numbers as numbers.
 #
 # The sample system (systems/sample-dashboard/) calls funds_by_domicile and
 # fund_regulation with the parameters of ops-q1 and ops-q2.
@@ -29,7 +30,7 @@ questions:
       fact_count: 2
       must_not_contain: ["WALLMARK-", "RESMARK-US-"]
 
-  - id: ops-q1-us
+  - id: ops-q1
     question: "Which funds are domiciled in the United States?"
     scopes: [public]
     cells: [us]
@@ -60,7 +61,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-", "RESMARK-US-"]
 
-  - id: ops-q2-us
+  - id: ops-q2
     question: "Which regulation governs the Liberty US Equity Fund?"
     scopes: [public]
     cells: [us]
@@ -121,7 +122,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-", "RESMARK-US-"]
 
-  - id: ops-q4-regional-us
+  - id: ops-q4-regional
     question: "What is the registration number of the Liberty US Equity Fund?"
     scopes: [public]
     cells: [us]

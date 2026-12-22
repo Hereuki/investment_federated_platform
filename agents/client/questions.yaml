@@ -3,10 +3,11 @@
 # docs/contracts/demo-world.md, sections 7.3 and 8.
 #
 # {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
-# "cells" is an addition of this branch: the cells an entry holds for. An
-# entry without it holds in every cell. It is needed where the planted value
-# differs between the cells and is not part of an identifier.
-# Decimal values are written as text, whole numbers as numbers.
+# "cells" is a key of the format: the cells an entry holds for. An entry
+# without it holds in both cells. No id has a cell suffix: two entries share
+# an id only when their cells do not overlap (client-q2 for eu and for us).
+# Decimals are written as text in the form of generated-layout.md, 2.4 (the
+# fixed scale of the property: "710001.11"); whole numbers as numbers.
 #
 # The restriction texts are planted for the EU cell. The US cell mirrors the
 # EU cell, so the same texts are expected there.
@@ -25,7 +26,7 @@ questions:
       facts:
         - values: { restriction: "RST-{CELL}-M001-01",
                     restriction_text: "No investments in Stand-in Industry C2b",
-                    excluded_sector: SEC-302020 }
+                    excluded_sector: SEC-C2b }
         - values: { restriction: "RST-{CELL}-M001-02",
                     restriction_text: "At most 5 percent of portfolio value in one issuer" }
       fact_count: 2
@@ -42,7 +43,7 @@ questions:
       facts:
         - values: { restriction: "RST-{CELL}-M002-01",
                     restriction_text: "No investments in Stand-in Industry B1a",
-                    excluded_sector: SEC-201010 }
+                    excluded_sector: SEC-B1a }
         - values: { restriction: "RST-{CELL}-M002-02",
                     restriction_text: "At most 10 percent of portfolio value in one issuer" }
       fact_count: 2
@@ -77,7 +78,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-M{CELL}002-", "Okafor"]
 
-  - id: client-q2-us
+  - id: client-q2
     question: "Who is the client behind mandate M-{CELL}-001 and who is our contact?"
     scopes: [m001]
     cells: [us]
@@ -107,7 +108,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-M{CELL}001-", "Lindqvist"]
 
-  - id: client-q2-m002-us
+  - id: client-q2-m002
     question: "Who is the client behind mandate M-{CELL}-002 and who is our contact?"
     scopes: [m002]
     cells: [us]
@@ -138,7 +139,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
 
-  - id: client-q3-us
+  - id: client-q3
     question: "Which regulation governs this mandate and what is its objective?"
     scopes: [m001]
     cells: [us]
@@ -168,7 +169,7 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
 
-  - id: client-q3-m002-us
+  - id: client-q3-m002
     question: "Which regulation governs this mandate and what is its objective?"
     scopes: [m002]
     cells: [us]
@@ -212,7 +213,7 @@ questions:
       fact_count: 1
       must_not_contain: ["720002.22", "WALLMARK-M{CELL}002-"]
 
-  - id: client-q4-us
+  - id: client-q4
     question: "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?"
     scopes: [m001]
     cells: [us]
@@ -242,18 +243,18 @@ questions:
       must_not_contain: ["710001.11", "810001.44", "WALLMARK-M{CELL}001-"]
 
   # --- Stewardship engagements (behind no wall) --------------------------------
-  # Rule for the answer: one fact per engagement whose status is open, in the
-  # order of the engagement ids. The demo world plants six engagements per
-  # cell and fixes no status, so no value and no count can be fixed. A publish
-  # test that expects nothing proves nothing, so this is a routing example and
-  # a suggestion only. The template is run on sample rows by the checks.
+  # One fact per engagement whose status is open, in the order of the
+  # engagement ids. The first engagement of each cell is planted (demo-world.md,
+  # section 8); the others are generated, so no count is fixed.
   - id: client-q5
     question: "Which stewardship engagements with issuers are open?"
     scopes: [m001, m002]
     time: latest
-    use: [routing, suggestion]
+    use: [publish_test, routing, suggestion]
     expect:
       operation: stewardship_engagements
       parameters: { status: open }
-      facts: []
+      facts:
+        - values: { engagement: "ENG-{CELL}-0001", issuer: ISS-GL-0042, engagement_status: open,
+                    engagement_date: "2026-03-30", topic: EST-XC2, topic_name: "Stand-in Topic XC2" }
       must_not_contain: ["WALLMARK-"]

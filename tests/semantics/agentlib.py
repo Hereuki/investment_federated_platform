@@ -7,18 +7,20 @@ findings. A finding has a code and a plain sentence. Codes that the compiler
 of the contract also has (section 8) carry the same name here:
 
     unknown_term, term_outside_contract, forbidden_sparql, parameter_mismatch,
-    row_cap_too_high, unknown_operation, unknown_scope, aggregate_rule
+    subject_class, column_type, row_cap_too_high, unknown_operation,
+    unknown_scope, aggregate_rule, missing_scale, chain_rule, chunk_rule,
+    question_rule, instructions_rule
 
 The other codes are rules of this checker. Every one is listed in
-agents/TESTPLAN.md. Four of them close holes an independent review found:
-
-    chunk_names_restrictable, column_type, subject_class, publish_test_empty
+agents/TESTPLAN.md.
 
 Nothing here writes a file or talks to a network.
 """
 
 from __future__ import annotations
 
+import datetime
+import decimal
 import functools
 import pathlib
 import re
@@ -112,10 +114,9 @@ def demo_world() -> dict:
 AGENTS = tuple(demo_world()["agents"])
 PLATFORM_OPERATIONS = tuple(demo_world()["platform_operations"])
 CELLS = tuple(demo_world()["cells"])
-# Classes whose entities the demo restricts (demo-world.md, 7.7), and classes
-# whose id holds the id of such an entity (demo-world.md, section 6).
-RESTRICTABLE = frozenset(demo_world()["restrictable"]["classes"])
-RESTRICTABLE_IN_ID = frozenset(demo_world()["restrictable"]["named_in_the_id_of"])
+# generated-layout.md, 4.3: what a chunk about one of these classes names
+# without a placeholder, as the path its "refs" must list (class -> path).
+CHUNK_REFS = {cls: tuple(path) for cls, path in demo_world()["chunk_refs"].items()}
 
 
 @functools.lru_cache(maxsize=None)
@@ -286,6 +287,19 @@ def value_types() -> dict:
 
 
 @functools.lru_cache(maxsize=None)
+def scales() -> dict:
+    """A decimal property or relation attribute (as a term) -> its fixed scale (section 2.4)."""
+    found = semlib.scales(semlib.terms_graph())
+    return {IFP[name]: scale for kind in ("properties", "attributes") for name, scale in found[kind].items()}
+
+
+def fixed(value, scale: int) -> str:
+    """A decimal written with exactly `scale` decimals, rounded half up; a zero has no minus sign."""
+    number = decimal.Decimal(str(value)).quantize(decimal.Decimal(1).scaleb(-scale), rounding=decimal.ROUND_HALF_UP)
+    return f"{abs(number):f}" if number == 0 else f"{number:f}"
+
+
+@functools.lru_cache(maxsize=None)
 def all_attribute_terms() -> frozenset:
     """An attribute is read on the link node as ifp:<attribute name>."""
     return frozenset(IFP[name] for relation in relations() for name in relation_attributes(relation))
@@ -317,6 +331,24 @@ class Vocabulary(NamedTuple):
         )
 
 
+def contract_properties(contract_document: dict) -> dict:
+    """Class -> the properties the contract has for it (section 4.2).
+
+    A class listed under terms.properties has only the listed ones; a class
+    that is not listed keeps all its properties. This limits what a template
+    may read and what a build copies.
+    """
+    terms = contract_document["terms"]
+    listed = {term(cls): values for cls, values in (terms.get("properties") or {}).items()}
+    out = {}
+    for cls in filter(None, (term(c) for c in terms["classes"])):
+        if cls in listed:
+            out[cls] = frozenset(filter(None, (term(p) for p in listed[cls]))) & frozenset(class_properties(cls))
+        elif cls in classes():
+            out[cls] = frozenset(class_properties(cls))
+    return out
+
+
 def vocabulary(contract_document: dict) -> Vocabulary:
     """The terms a template of this contract may use (section 4.2).
 
@@ -325,13 +357,9 @@ def vocabulary(contract_document: dict) -> Vocabulary:
     terms = contract_document["terms"]
     contract_classes = frozenset(filter(None, (term(c) for c in terms["classes"])))
     contract_relations = frozenset(filter(None, (term(r) for r in terms["relations"])))
-    listed = {term(cls): values for cls, values in (terms.get("properties") or {}).items()}
     properties = set()
-    for cls in contract_classes:
-        if cls in listed:
-            properties |= {term(p) for p in listed[cls]}
-        else:
-            properties |= set(class_properties(cls))
+    for found in contract_properties(contract_document).values():
+        properties |= found
     attributes = frozenset(
         IFP[name] for relation in contract_relations for name in relation_attributes(relation)
     )
@@ -416,7 +444,8 @@ def check_contract(agent: str, document: dict, operations_found: dict[str, set[s
 # --- Projection specs --------------------------------------------------------------
 
 PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
-CHUNK_PLACEHOLDER_RE = re.compile(r"^([a-z][A-Za-z0-9]*)(?:\.([a-z][A-Za-z0-9]*))?$")
+# {property}, {relation.property} or, against the direction, {^relation.property}.
+CHUNK_PLACEHOLDER_RE = re.compile(r"^(?:(\^?)([a-z][A-Za-z0-9]*)\.)?([a-z][A-Za-z0-9]*)$")
 STEP_RE = re.compile(r"^(\^?)ifp:([a-z][A-Za-z0-9]*)$")
 
 
@@ -444,9 +473,60 @@ def chain_ends(path: list[str]) -> tuple[URIRef | None, URIRef | None, list[str]
     return start, end, problems
 
 
-def check_projection(spec: dict, row_cap: int) -> list[Finding]:
+def walk_path(path: list[str], start: URIRef, edges: set) -> tuple[URIRef | None, list[str]]:
+    """Follow a path of relations from a class. Returns the class it ends at and what is wrong.
+
+    A step is ifp:<relation>, or ^ifp:<relation> against the direction. Every
+    step is an edge of the projection and starts where the step before ended.
+    """
+    here = start
+    for number, step in enumerate(path, 1):
+        match = STEP_RE.match(str(step))
+        relation = IFP[match.group(2)] if match else None
+        if relation not in relations():
+            return None, [f"step {number} ({step}) is not a relation of the ontology"]
+        if relation not in edges:
+            return None, [f"step {number} ({step}) is not an edge of this projection"]
+        source, target = relation_ends(relation)
+        if match.group(1):
+            source, target = target, source
+        if source != here:
+            return None, [f"step {number} ({step}) starts at {semlib.curie(source)}, not at {semlib.curie(here)}"]
+        here = target
+    return here, []
+
+
+def chunk_placeholder(placeholder: str, subject: URIRef, edges: set) -> tuple[tuple | None, str | None]:
+    """One placeholder of a chunk text: ((relation, against, class read, property), None) or (None, why not).
+
+    relation is None for a property of the subject itself.
+    """
+    match = CHUNK_PLACEHOLDER_RE.match(placeholder)
+    if not match:
+        return None, f"{{{placeholder}}} is not {{property}}, {{relation.property}} or {{^relation.property}}"
+    against, first, name = match.groups()
+    if first is None:
+        if IFP[name] not in class_properties(subject):
+            return None, f"{semlib.curie(subject)} has no property {name}"
+        return (None, False, subject, IFP[name]), None
+    relation = IFP[first]
+    if relation not in edges:
+        return None, f"{first} is not an edge of this projection"
+    source, target = relation_ends(relation)
+    if against:
+        source, target = target, source
+    if source != subject:
+        return None, f"{'^' if against else ''}{first} does not start at {semlib.curie(subject)}"
+    if IFP[name] not in class_properties(target):
+        return None, f"the class at the end of {first} has no property {name}"
+    return (relation, bool(against), target, IFP[name]), None
+
+
+def check_projection(spec: dict, row_cap: int, chain_depth_cap: int | None = None) -> list[Finding]:
     """The rules of section 4.3 that a schema cannot say."""
     out = []
+    if chain_depth_cap is None:
+        chain_depth_cap = demo_world()["chain_depth_cap"]
     if spec["row_cap"] > row_cap:
         out.append(Finding("row_cap_too_high", f"row_cap {spec['row_cap']} is above the platform cap {row_cap}"))
 
@@ -500,7 +580,7 @@ def check_projection(spec: dict, row_cap: int) -> list[Finding]:
             out.append(Finding("duplicate", f"chains: {name} is listed twice"))
         start, _, problems = chain_ends(chain["path"])
         chain_start[name] = start
-        out += [Finding("chain_broken", f"chains: {name}: {problem}") for problem in problems]
+        out += [Finding("chain_rule", f"chains: {name}: {problem}") for problem in problems]
         for step in chain["path"]:
             match = STEP_RE.match(step)
             if match and IFP[match.group(2)] in relations() and IFP[match.group(2)] not in edge_set:
@@ -508,9 +588,13 @@ def check_projection(spec: dict, row_cap: int) -> list[Finding]:
         if not 1 <= chain["depth"] <= len(chain["path"]):
             out.append(
                 Finding(
-                    "chain_depth",
+                    "chain_rule",
                     f"chains: {name}: depth {chain['depth']} must be from 1 to the {len(chain['path'])} steps of the path",
                 )
+            )
+        elif chain["depth"] > chain_depth_cap:
+            out.append(
+                Finding("chain_rule", f"chains: {name}: depth {chain['depth']} is above the platform cap {chain_depth_cap}")
             )
 
     seen = set()
@@ -550,42 +634,31 @@ def check_projection(spec: dict, row_cap: int) -> list[Finding]:
         if subject not in node_set:
             out.append(Finding("not_a_node", f"chunks: {profile}: {chunk['subject']} is not a node"))
             continue
-        if semlib.local(subject) in RESTRICTABLE_IN_ID:
-            out.append(
-                Finding(
-                    "chunk_names_restrictable",
-                    f"chunks: {profile}: a chunk about a {semlib.local(subject)} names an entity that can be "
-                    f"restricted (its id holds that id), and the restriction rule sees the subject only",
-                )
-            )
         placeholders = PLACEHOLDER_RE.findall(chunk["text"])
         if not placeholders:
-            out.append(Finding("chunk_placeholder", f"chunks: {profile}: the text names no property"))
+            out.append(Finding("chunk_rule", f"chunks: {profile}: the text names no property"))
         for placeholder in placeholders:
-            match = CHUNK_PLACEHOLDER_RE.match(placeholder)
-            if not match:
-                out.append(Finding("chunk_placeholder", f"chunks: {profile}: {{{placeholder}}} is not {{property}} or {{relation.property}}"))
-                continue
-            first, second = match.groups()
-            if second is None:
-                if IFP[first] not in class_properties(subject):
-                    out.append(Finding("chunk_placeholder", f"chunks: {profile}: {chunk['subject']} has no property {first}"))
-                continue
-            relation = IFP[first]
-            if relation not in edge_set or relation_ends(relation)[0] != subject:
-                out.append(Finding("chunk_placeholder", f"chunks: {profile}: {first} is not an edge that starts at {chunk['subject']}"))
-            elif IFP[second] not in class_properties(relation_ends(relation)[1]):
-                out.append(Finding("chunk_placeholder", f"chunks: {profile}: the class at the end of {first} has no property {second}"))
-            elif semlib.local(relation_ends(relation)[1]) in RESTRICTABLE:
-                out.append(
-                    Finding(
-                        "chunk_names_restrictable",
-                        f"chunks: {profile}: {{{placeholder}}} names a {semlib.local(relation_ends(relation)[1])} that is "
-                        f"not the subject; the restriction rule removes a chunk by its subject only",
-                    )
-                )
+            _, problem = chunk_placeholder(placeholder, subject, edge_set)
+            if problem:
+                out.append(Finding("chunk_rule", f"chunks: {profile}: {problem}"))
         if "{" in PLACEHOLDER_RE.sub("", chunk["text"]) or "}" in PLACEHOLDER_RE.sub("", chunk["text"]):
-            out.append(Finding("chunk_placeholder", f"chunks: {profile}: a brace is not closed"))
+            out.append(Finding("chunk_rule", f"chunks: {profile}: a brace is not closed"))
+        # "refs": the paths to the entities the text, or the id of the subject,
+        # names without a placeholder. Each path starts at the subject and
+        # walks edges of the projection.
+        paths = [list(path) for path in chunk.get("refs") or []]
+        for path in paths:
+            _, problems = walk_path(path, subject, edge_set)
+            out += [Finding("chunk_rule", f"chunks: {profile}: refs {path}: {problem}") for problem in problems]
+        wanted = CHUNK_REFS.get(semlib.local(subject))
+        if wanted and not any(tuple(path[: len(wanted)]) == wanted for path in paths):
+            out.append(
+                Finding(
+                    "chunk_rule",
+                    f"chunks: {profile}: a chunk about a {semlib.local(subject)} names entities without a placeholder; "
+                    f"refs must hold a path that starts with {list(wanted)}",
+                )
+            )
 
     seen = set()
     for series in spec["series"]:
@@ -611,6 +684,37 @@ def check_projection_serves(agent: str, spec: dict, contract_document: dict) -> 
     for text in contract_document["terms"]["relations"]:
         if text not in edges:
             out.append(Finding("term_outside_projection", f"the contract uses {text}; the projection has no such edge"))
+    # The other way round: a projection lists only terms of its own contract,
+    # and a chunk text or a weight source uses only the properties the
+    # contract has for the class (a build copies no other).
+    for text in sorted(nodes - set(contract_document["terms"]["classes"])):
+        out.append(Finding("term_outside_contract", f"nodes: {text} is not a class of the contract"))
+    for text in sorted(edges - set(contract_document["terms"]["relations"])):
+        out.append(Finding("term_outside_contract", f"edges: {text} is not a relation of the contract"))
+    has = contract_properties(contract_document)
+    edge_set = {term(text) for text in edges} & relations()
+    for edge in spec["edges"]:
+        weight = edge["weight"]
+        if weight["kind"] == "attribute":
+            owner, _, name = weight["source"].partition(".")
+            if IFP[owner] in has and IFP[name] in class_properties(IFP[owner]) and IFP[name] not in has[IFP[owner]]:
+                out.append(
+                    Finding("term_outside_contract", f"edges: {edge['relation']}: the contract has no {weight['source']}; a build does not copy it")
+                )
+    for chunk in spec["chunks"]:
+        subject = term(chunk["subject"])
+        if subject not in classes():
+            continue
+        for placeholder in PLACEHOLDER_RE.findall(chunk["text"]):
+            found, _ = chunk_placeholder(placeholder, subject, edge_set)
+            if found and found[2] in has and found[3] not in has[found[2]]:
+                out.append(
+                    Finding(
+                        "term_outside_contract",
+                        f"chunks: {chunk['profile']}: the contract has no {semlib.local(found[3])} of "
+                        f"{semlib.curie(found[2])}; a build does not copy it",
+                    )
+                )
     for name in facts["classes"]:
         if f"ifp:{name}" not in nodes:
             out.append(Finding("demo_world", f"the demo world puts ifp:{name} in this projection; it is missing"))
@@ -714,6 +818,10 @@ class Query(NamedTuple):
     triples: tuple  # every triple pattern, sub-queries included
     binds: tuple  # (variable, what it is bound to): BIND and (expression AS ?variable)
     counts: frozenset  # the variables that hold the result of a COUNT
+    ordered: bool  # the outer query ends with an ORDER BY
+    subqueries: int  # the number of sub-queries
+    nested_subquery: bool  # a sub-query inside a sub-query
+    outer_total: bool  # GROUP BY or an aggregate function outside every sub-query
 
 
 def parse(text: str) -> tuple[Query | None, list[Finding]]:
@@ -771,6 +879,34 @@ def parse(text: str) -> tuple[Query | None, list[Finding]]:
         variable = _item(item, "var") or _item(item, "evar")
         if variable is not None:
             selected.append(str(variable))
+        # (expression AS ?v) in the outer SELECT binds ?v when every variable
+        # of the expression is bound; a COUNT or another aggregate always
+        # gives a value.
+        if _item(item, "evar") is not None:
+            inside = {str(name) for name in _variables_in(_item(item, "expr"))}
+            kinds = set()
+            _walk(_item(item, "expr"), lambda node, _optional: kinds.add(node.name) if isinstance(node, CompValue) else None)
+            if inside <= required or any(kind.startswith("Aggregate_") for kind in kinds):
+                required.add(str(_item(item, "evar")))
+
+    # Sub-queries, and totals outside them.
+    depths = []
+    outer_total = [_item(query, "groupby") is not None]
+
+    def visit_depth(node, depth):
+        if isinstance(node, CompValue):
+            if node.name == "SubSelect":
+                depth += 1
+                depths.append(depth)
+            elif depth == 0 and node.name.startswith("Aggregate_"):
+                outer_total[0] = True
+            for value in dict.values(node):
+                visit_depth(value, depth)
+        elif isinstance(node, (list, tuple, set, frozenset, ParseResults)):
+            for value in node:
+                visit_depth(value, depth)
+
+    visit_depth(query, 0)
 
     variable_predicates = []
     groups = _Groups()
@@ -822,6 +958,10 @@ def parse(text: str) -> tuple[Query | None, list[Finding]]:
             triples=tuple(triples),
             binds=tuple(binds),
             counts=frozenset(counts),
+            ordered=_item(query, "orderby") is not None,
+            subqueries=len(depths),
+            nested_subquery=any(depth > 1 for depth in depths),
+            outer_total=outer_total[0],
         ),
         findings,
     )
@@ -841,11 +981,17 @@ def check_query_form(query: Query) -> list[Finding]:
     for name in query.variable_predicates:
         out.append(Finding("term_outside_contract", f"?{name} stands where a relation or property must be named"))
     if "DatasetClause" in query.names or "GraphGraphPattern" in query.names:
-        out.append(Finding("house_rule", "FROM and GRAPH are not allowed: a build is one graph"))
+        out.append(Finding("forbidden_sparql", "FROM and GRAPH are not allowed: a build is one graph"))
     if query.has_top_limit:
-        out.append(Finding("house_rule", "LIMIT and OFFSET are not written by the team: the compiler sets LIMIT"))
+        out.append(Finding("forbidden_sparql", "LIMIT and OFFSET are not written by the team: the compiler sets LIMIT"))
     if query.form == "SelectQuery" and not query.selected:
-        out.append(Finding("house_rule", "SELECT * is not allowed: name the variables"))
+        out.append(Finding("forbidden_sparql", "SELECT * is not allowed: name the variables"))
+    if query.form == "SelectQuery" and not query.ordered:
+        out.append(
+            Finding("forbidden_sparql", "a SELECT template ends with an ORDER BY, so that a cut at the limit is the same every time")
+        )
+    if query.subqueries > 1 or query.nested_subquery:
+        out.append(Finding("forbidden_sparql", "at most one sub-query, not nested"))
     if len(query.parts) > 1:
         shown = "; ".join(", ".join(f"?{name}" for name in part if not name.startswith("__")) for part in query.parts)
         out.append(Finding("cross_product", f"the query has parts that share no variable: {shown}"))
@@ -854,6 +1000,47 @@ def check_query_form(query: Query) -> list[Finding]:
     for name in sorted(query.variables):
         if name.startswith("_") and not name.startswith("_p_"):
             out.append(Finding("reserved_variable", f"?{name}: names that start with _ belong to the compiler"))
+    return out
+
+
+def typed_classes(query: Query, spec: dict | None) -> dict[str, set]:
+    """Variable -> the classes the query gives it: "?x a <class>", or an entity parameter."""
+    out: dict[str, set] = {}
+    for subject, predicate, value in query.triples:
+        if predicate == RDF.type and isinstance(subject, Variable) and isinstance(value, URIRef):
+            out.setdefault(str(subject), set()).add(value)
+    for parameter in (spec or {}).get("parameters", []):
+        if parameter["type"] == "entity" and term(parameter.get("class", "")):
+            out.setdefault(f"_p_{parameter['name']}", set()).add(term(parameter["class"]))
+    return out
+
+
+def check_property_reads(query: Query, spec: dict | None, contract_document: dict) -> list[Finding]:
+    """terms.properties, read class by class (section 4.2).
+
+    A read "?x ifp:<property> ?v" is admitted when ?x is typed in the query
+    and the contract has the property for that class. A subject without a
+    type is covered by check_query_terms: one class of the contract has it.
+    """
+    out = []
+    has = contract_properties(contract_document)
+    types = typed_classes(query, spec)
+    seen = set()
+    for subject, predicate, _ in query.triples:
+        if not isinstance(subject, Variable) or predicate not in value_properties():
+            continue
+        found = types.get(str(subject), set()) - {IFP.Link}
+        if not found or (str(subject), predicate) in seen:
+            continue
+        seen.add((str(subject), predicate))
+        if not any(predicate in has.get(cls, ()) for cls in found):
+            shown = " or ".join(sorted(semlib.curie(cls) for cls in found))
+            out.append(
+                Finding(
+                    "term_outside_contract",
+                    f"?{subject} is a {shown}; the contract has no {semlib.curie(predicate)} for that class",
+                )
+            )
     return out
 
 
@@ -880,9 +1067,10 @@ def variable_types(query: Query, spec: dict) -> dict[str, set]:
 
     "entity" for the subject of a pattern and for the end of a relation or of
     a link node; the type of the ontology for the value of a property or of a
-    relation attribute; the type of the parameter for a blank; "integer" for
-    a COUNT. A BIND of one variable passes its types on. A variable that only
-    an expression fills is left out: its type cannot be read off the query.
+    relation attribute; the type of the parameter for a blank ("enum" for
+    an enum parameter); "integer" for a COUNT. A BIND of one variable passes
+    its types on. A variable that only an expression fills is left out: its
+    type cannot be read off the query.
     """
     out: dict[str, set] = {}
 
@@ -892,7 +1080,7 @@ def variable_types(query: Query, spec: dict) -> dict[str, set]:
         return len(out[name]) != before
 
     for parameter in spec["parameters"]:
-        add(f"_p_{parameter['name']}", {"string" if parameter["type"] == "enum" else parameter["type"]})
+        add(f"_p_{parameter['name']}", {parameter["type"]})
     for subject, predicate, value in query.triples:
         if isinstance(subject, Variable):
             add(str(subject), {"entity"})
@@ -913,7 +1101,46 @@ def variable_types(query: Query, spec: dict) -> dict[str, set]:
             elif isinstance(source, Literal) and source.datatype in COLUMN_TYPE:
                 changed = add(name, {COLUMN_TYPE[source.datatype]}) or changed
             elif isinstance(source, Literal) and source.datatype is None and source.language is None:
-                changed = add(name, {"string"}) or changed
+                # A fixed text can be the one text of an enum column.
+                changed = add(name, {"string", "enum"}) or changed
+    return out
+
+
+def variable_scales(query: Query) -> dict[str, set]:
+    """For each variable: the scales of the decimal properties and attributes it is bound to."""
+    out: dict[str, set] = {}
+    for _, predicate, value in query.triples:
+        if isinstance(value, Variable) and predicate in scales():
+            out.setdefault(str(value), set()).add(scales()[predicate])
+    changed = True
+    while changed:
+        changed = False
+        for name, source in query.binds:
+            if isinstance(source, Variable) and str(source) in out:
+                before = len(out.setdefault(name, set()))
+                out[name] |= out[str(source)]
+                changed = changed or len(out[name]) != before
+    return out
+
+
+def column_scale(query: Query, column: dict) -> int | None:
+    """The scale of a decimal column: stated, or that of the one property it is bound to."""
+    if "scale" in column:
+        return column["scale"]
+    found = variable_scales(query).get(column["var"], set())
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def bound_from(query: Query, blank: str) -> set[str]:
+    """The variables that a BIND fills from one typed blank, the blank itself included."""
+    out = {blank}
+    changed = True
+    while changed:
+        changed = False
+        for name, source in query.binds:
+            if isinstance(source, Variable) and str(source) in out and name not in out:
+                out.add(name)
+                changed = True
     return out
 
 
@@ -1028,6 +1255,9 @@ def code_findings(document) -> list[Finding]:
     return out
 
 
+TOTAL_COLUMN_TYPES = ("integer", "decimal", "boolean", "enum")
+
+
 def check_template(operation: str, text: str, spec: dict, contract_document: dict) -> list[Finding]:
     """Every rule for one template: the .rq file, the .yaml file and how they fit."""
     out = []
@@ -1043,6 +1273,15 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
         return out
     out += check_query_form(query)
     out += check_query_terms(query, words)
+    out += check_property_reads(query, spec, contract_document)
+    total = spec["aggregate"]
+    if not total and query.outer_total:
+        out.append(
+            Finding(
+                "forbidden_sparql",
+                "a template with aggregate: false has no GROUP BY and no aggregate function outside the sub-query",
+            )
+        )
 
     # Blanks and parameters are the same set (parameter_mismatch).
     declared = [p["name"] for p in spec["parameters"]]
@@ -1059,23 +1298,42 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
                 Finding("term_outside_contract", f"parameter {parameter['name']}: {parameter['class']} is not a class of the contract")
             )
 
-    # The result names variables the query selects.
+    # The result names variables the query selects. A total has a subject
+    # with a label only and no provenance_of; every other template has both.
     result = spec["result"]
-    if term(result["subject"]["class"]) not in words.classes:
-        out.append(Finding("term_outside_contract", f"result.subject: {result['subject']['class']} is not a class of the contract"))
+    subject = result["subject"]
+    subject_var = subject.get("var")
+    provenance_var = result.get("provenance_of")
+    if total:
+        if "var" in subject or "class" in subject:
+            out.append(Finding("aggregate_rule", "a total names no entity: result.subject has a label only"))
+        if provenance_var is not None:
+            out.append(Finding("aggregate_rule", "a total has no provenance_of: it is not the fact of one record"))
+    else:
+        if "var" not in subject or "class" not in subject:
+            out.append(Finding("result_mismatch", "result.subject needs var and class"))
+        if provenance_var is None:
+            out.append(Finding("result_mismatch", "result.provenance_of is missing"))
+    if "class" in subject and term(subject["class"]) not in words.classes:
+        out.append(Finding("term_outside_contract", f"result.subject: {subject['class']} is not a class of the contract"))
     if query.form == "SelectQuery" and query.selected:
         selected = set(query.selected)
         if len(selected) != len(query.selected):
             out.append(Finding("result_mismatch", "a variable is selected twice"))
-        wanted = [("result.subject.var", result["subject"]["var"]), ("result.provenance_of", result["provenance_of"])]
+        wanted = []
+        if subject_var is not None:
+            wanted.append(("result.subject.var", subject_var))
+        if provenance_var is not None:
+            wanted.append(("result.provenance_of", provenance_var))
+        anchors = len(wanted)
         wanted += [(f"column {column['name']}", column["var"]) for column in result["columns"]]
         for where, name in wanted:
             if name not in selected:
                 out.append(Finding("result_mismatch", f"{where}: ?{name} is not selected by the query"))
-        for where, name in wanted[:2]:
+        for where, name in wanted[:anchors]:
             if name in selected and name not in query.required:
                 out.append(Finding("result_mismatch", f"{where}: ?{name} is bound only inside OPTIONAL"))
-        for where, sentence in (("result.statement", result["statement"]), ("result.subject.label", result["subject"]["label"])):
+        for where, sentence in (("result.statement", result["statement"]), ("result.subject.label", subject["label"])):
             for name in PLACEHOLDER_RE.findall(sentence):
                 if name not in selected:
                     out.append(Finding("result_mismatch", f"{where}: {{{name}}} is not selected by the query"))
@@ -1084,15 +1342,15 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
             rest = PLACEHOLDER_RE.sub("", sentence)
             if "{" in rest or "}" in rest:
                 out.append(Finding("result_mismatch", f"{where}: a brace is not closed"))
-        columns_used = {column["var"] for column in result["columns"]} | {result["subject"]["var"], result["provenance_of"]}
-        columns_used |= set(PLACEHOLDER_RE.findall(result["statement"])) | set(PLACEHOLDER_RE.findall(result["subject"]["label"]))
+        columns_used = {column["var"] for column in result["columns"]} | {name for _, name in wanted[:anchors]}
+        columns_used |= set(PLACEHOLDER_RE.findall(result["statement"])) | set(PLACEHOLDER_RE.findall(subject["label"]))
         for name in sorted(selected - columns_used):
             out.append(Finding("result_mismatch", f"?{name} is selected, but no column, label or statement uses it"))
 
-        # The next two rules read the patterns of the query. A query that could
+        # The next rules read the patterns of the query. A query that could
         # not be read (reported above) has none.
         if not findings:
-            # A column has the type of the property, attribute or entity its variable holds.
+            # A column has the type of the property, attribute, entity or blank its variable holds.
             types = variable_types(query, spec)
             for column in result["columns"]:
                 found = types.get(column["var"])
@@ -1103,24 +1361,59 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
                             f"column {column['name']}: declared {column['type']}, but ?{column['var']} holds {' or '.join(sorted(found))}",
                         )
                     )
+                # A decimal column has a scale: that of the one property or
+                # attribute it is bound to, or the one it states. A variable
+                # of another type, or one the query does not bind, is
+                # reported above; it gets no second finding here.
+                computed = not found and column["var"] in selected and column["var"] in {name for name, _ in query.binds}
+                if column["type"] == "decimal" and column_scale(query, column) is None and ("decimal" in (found or ()) or computed):
+                    out.append(
+                        Finding(
+                            "missing_scale",
+                            f"column {column['name']}: ?{column['var']} is computed or bound to more than one property; state its scale",
+                        )
+                    )
 
             # The query itself says that the subject is of the declared class. The
             # restriction rule and the per-person keys take the class from the fact.
-            subject = result["subject"]
-            if subject["var"] in selected and term(subject["class"]) not in subject_classes(query, spec, subject["var"]):
+            if (
+                subject_var in selected
+                and "class" in subject
+                and term(subject["class"]) not in subject_classes(query, spec, subject_var)
+            ):
                 out.append(
                     Finding(
                         "subject_class",
-                        f"result.subject: the query does not say that ?{subject['var']} is a {subject['class']} "
-                        f"(write ?{subject['var']} a {subject['class']}, or bind an entity parameter of that class)",
+                        f"result.subject: the query does not say that ?{subject_var} is a {subject['class']} "
+                        f"(write ?{subject_var} a {subject['class']}, or bind an entity parameter of that class)",
                     )
                 )
+
+            # Every entity parameter comes back in every row, as an entity
+            # column or as the subject, so that the restriction rule sees it.
+            entity_columns = {column["var"] for column in result["columns"] if column["type"] == "entity"}
+            for parameter in spec["parameters"]:
+                if parameter["type"] != "entity" or parameter["name"] not in blanks:
+                    continue
+                shown = bound_from(query, f"_p_{parameter['name']}") & selected
+                if not shown & (entity_columns | {subject_var}):
+                    out.append(
+                        Finding(
+                            "parameter_mismatch",
+                            f"the entity parameter {parameter['name']} is not returned as an entity column or as the subject",
+                        )
+                    )
     names = [column["name"] for column in result["columns"]]
     if len(set(names)) != len(names):
         out.append(Finding("result_mismatch", "two columns have the same name"))
+    for column in result["columns"]:
+        if "values" in column and column["type"] != "enum":
+            out.append(Finding("result_mismatch", f"column {column['name']}: only an enum column states values"))
+        if "scale" in column and column["type"] != "decimal":
+            out.append(Finding("result_mismatch", f"column {column['name']}: only a decimal column states a scale"))
 
     # Totals over groups (aggregate_rule).
-    if spec["aggregate"]:
+    if total:
         group_size = [c for c in result["columns"] if c["name"] == "group_size"]
         if not group_size or group_size[0]["type"] != "integer":
             out.append(Finding("aggregate_rule", "an aggregate needs a column group_size of type integer"))
@@ -1132,8 +1425,28 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
         if "GroupClause" not in query.names:
             out.append(Finding("aggregate_rule", "an aggregate must group its rows (GROUP BY)"))
         for column in result["columns"]:
-            if column["type"] == "entity":
-                out.append(Finding("aggregate_rule", f"an aggregate returns no record: column {column['name']} is an entity"))
+            if column["type"] not in TOTAL_COLUMN_TYPES:
+                out.append(
+                    Finding(
+                        "aggregate_rule",
+                        f"a total carries no record and no free text: column {column['name']} is {column['type']}, "
+                        f"not one of {', '.join(TOTAL_COLUMN_TYPES)}",
+                    )
+                )
+            elif column["type"] == "enum" and not column.get("values"):
+                out.append(Finding("aggregate_rule", f"a total states the values of an enum column: {column['name']} has none"))
+        column_vars = {column["var"] for column in result["columns"]}
+        if query.form == "SelectQuery" and query.selected and set(query.selected) != column_vars:
+            extra = sorted(set(query.selected) - column_vars)
+            if extra:
+                out.append(Finding("aggregate_rule", f"a total returns exactly the variables of its columns; also selected: {extra}"))
+        enum_vars = {column["var"] for column in result["columns"] if column["type"] == "enum"}
+        for name in PLACEHOLDER_RE.findall(subject["label"]):
+            if name not in enum_vars:
+                out.append(Finding("aggregate_rule", f"the label of a total names enum columns only; {{{name}}} is not one"))
+        for name in PLACEHOLDER_RE.findall(result["statement"]):
+            if name not in column_vars:
+                out.append(Finding("aggregate_rule", f"the statement of a total names columns only; {{{name}}} is not one"))
     elif any(column["name"] == "group_size" for column in result["columns"]):
         out.append(Finding("aggregate_rule", "a column group_size belongs to an aggregate only"))
 
@@ -1168,10 +1481,36 @@ def question_cells(question: dict) -> list[str]:
     return list(question.get("cells") or CELLS)
 
 
-def check_question(agent: str, question: dict, contract_document: dict, specs: dict[str, dict]) -> list[Finding]:
+PROVENANCE_KEYS = ("data_product", "valid_from", "valid_to", "known_at")
+
+
+def check_question_ids(document: dict) -> list[Finding]:
+    """An id is unique among the entries that hold in one cell (section 4.5).
+
+    Two entries may share an id only if their cells do not overlap. No id
+    carries a cell suffix: the ids of the demo world are used in both cells.
+    """
+    out = []
+    seen: dict[tuple, int] = {}
+    for question in document["questions"]:
+        for cell in question_cells(question):
+            if cell not in CELLS:
+                continue  # reported by check_question
+            seen[(question["id"], cell)] = seen.get((question["id"], cell), 0) + 1
+        if any(question["id"].endswith(f"-{cell}") for cell in CELLS):
+            out.append(Finding("question_rule", f"{question['id']}: an id has no cell suffix; write cells: [...] instead"))
+    for (name, cell), count in sorted(seen.items()):
+        if count > 1:
+            out.append(Finding("question_rule", f"{name}: the id is used {count} times in the cell {cell}"))
+    return out
+
+
+def check_question(agent: str, question: dict, contract_document: dict, specs: dict[str, dict], queries: dict | None = None) -> list[Finding]:
     """One entry of questions.yaml against the contract and the templates.
 
     specs: operation -> the .yaml file of its template.
+    queries: operation -> the text of its .rq file; with it the written form
+    of an expected decimal is checked against the scale of its column.
     """
     out = []
     name = question["id"]
@@ -1181,6 +1520,10 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
     for scope in question["scopes"]:
         if scope not in facts["scopes"]:
             out.append(Finding("unknown_scope", f"{name}: the agent {agent} has no standing build in scope {scope}"))
+    for cell in question_cells(question):
+        if cell not in CELLS:
+            out.append(Finding("question_rule", f"{name}: there is no cell {cell}"))
+    cells = [cell for cell in question_cells(question) if cell in CELLS]
     for path, value in walk_values(question):
         if isinstance(value, str) and CELL_PLACEHOLDER_RE.search(value):
             out.append(Finding("placeholder", f"{name}{path}: only {{cell}} and {{CELL}} may stand in braces"))
@@ -1190,15 +1533,16 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
     count = expect.get("fact_count")
     if count is not None and count < len(expect["facts"]):
         out.append(Finding("fact_count", f"{name}: fact_count {count} is below the {len(expect['facts'])} facts listed"))
-    for cell in question_cells(question):
+    for cell in cells:
         for fact in for_cell(expect["facts"], cell):
             for forbidden in for_cell(expect.get("must_not_contain", []), cell):
-                if any(forbidden in str(value) for value in fact["values"].values()):
+                texts = [*fact.get("values", {}).values(), *fact.get("contains", {}).values()]
+                if any(forbidden in str(value) for value in texts):
                     out.append(Finding("fact_count", f"{name}: an expected value holds the forbidden text {forbidden!r}"))
 
     if operation in contract_document["platform_operations"]:
         if "publish_test" in question["use"]:
-            out.append(Finding("publish_test_not_template", f"{name}: a publish test runs a template; {operation} is a platform operation"))
+            out.append(Finding("question_rule", f"{name}: a publish test runs a template; {operation} is a platform operation"))
         return out
     if operation not in contract_document["operations"] or operation not in specs:
         out.append(Finding("unknown_operation", f"{name}: {operation} is not an operation of the contract {agent}"))
@@ -1211,7 +1555,7 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
         out.append(Finding("parameter_mismatch", f"{name}: {operation} has no parameter {parameter}"))
     for parameter in sorted(p for p in declared if declared[p]["required"] and p not in given):
         out.append(Finding("parameter_mismatch", f"{name}: the parameter {parameter} of {operation} is missing"))
-    for cell in question_cells(question):
+    for cell in cells:
         for parameter, value in for_cell(given, cell).items():
             if parameter in declared:
                 try:
@@ -1219,16 +1563,145 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
                 except ValueError as error:
                     out.append(Finding("parameter_mismatch", f"{name}: parameter {parameter}: {error}"))
     columns = {column["name"]: column for column in spec["result"]["columns"]}
+    query = parse(queries[operation])[0] if queries and operation in queries else None
     for fact in expect["facts"]:
-        for column in fact["values"]:
+        for column, value in fact.get("values", {}).items():
             if column not in columns:
-                out.append(Finding("unknown_column", f"{name}: {operation} has no column {column}"))
+                out.append(Finding("question_rule", f"{name}: {operation} has no column {column}"))
+                continue
+            problem = written_form_problem(columns[column], value, query)
+            if problem:
+                out.append(Finding("value_form", f"{name}: column {column}: {problem}"))
+        for column in fact.get("contains", {}):
+            if column not in columns:
+                out.append(Finding("question_rule", f"{name}: {operation} has no column {column}"))
+            elif columns[column]["type"] != "string":
+                out.append(
+                    Finding("question_rule", f"{name}: contains is for a string column; {column} is {columns[column]['type']}")
+                )
+        if "provenance" in fact and spec["aggregate"]:
+            out.append(Finding("question_rule", f"{name}: {operation} is a total; a total has no provenance"))
     if count is not None and count > spec["result"]["limit"]:
         out.append(Finding("fact_count", f"{name}: fact_count {count} is above the limit {spec['result']['limit']} of {operation}"))
     if "publish_test" in question["use"] and not expect["facts"] and count is None:
         out.append(
-            Finding("publish_test_empty", f"{name}: a publish test states facts or a fact_count; this one passes whatever the build holds")
+            Finding("question_rule", f"{name}: a publish test states facts or a fact_count; this one passes whatever the build holds")
         )
+    return out
+
+
+# --- How expected values are written and compared (section 4.5) ------------------------------------
+
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MOMENT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def written_form_problem(column: dict, value, query: Query | None = None) -> str | None:
+    """Why an expected value is not written the way its column type asks, or None."""
+    kind = column["type"]
+    if kind == "integer":
+        return None if isinstance(value, int) and not isinstance(value, bool) else "a whole number is written as a number"
+    if kind == "boolean":
+        return None if isinstance(value, bool) else "true or false is written as a boolean"
+    if not isinstance(value, str):
+        return f"a value of type {kind} is written as text"
+    if kind == "decimal":
+        if not DECIMAL_RE.match(value):
+            return f"{value!r} is not a decimal number"
+        scale = column_scale(query, column) if query is not None else column.get("scale")
+        if scale is not None and value != fixed(value, scale):
+            return f"{value!r} is not written with the {scale} decimals of the column: {fixed(value, scale)!r}"
+    if kind == "entity" and not semlib.ENTITY_ID_RE.match(for_cell(value, CELLS[0])):
+        return f"{value!r} is not an entity id"
+    if kind == "enum" and "values" in column and value not in column["values"]:
+        return f"{value!r} is not one of {column['values']}"
+    if kind == "date" and not DATE_RE.match(value):
+        return f"{value!r} is not a date"
+    if kind == "dateTime" and not MOMENT_RE.match(value):
+        return f"{value!r} is not a UTC time with Z"
+    return None
+
+
+def moment(text) -> datetime.datetime:
+    """A timestamp as a moment: "...Z" and "...+00:00" are the same one."""
+    found = datetime.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    return found if found.tzinfo else found.replace(tzinfo=datetime.timezone.utc)
+
+
+def entity_id(value) -> str:
+    """The id at the end of a returned address; an id stays as it is."""
+    text = str(value)
+    return text.rsplit("/", 1)[1] if text.startswith(str(ID)) else text
+
+
+def value_equal(kind: str, expected, actual) -> bool:
+    """One expected value against one returned value, by the type of the column."""
+    if actual is None:
+        return False
+    try:
+        if kind == "entity":
+            return entity_id(actual) == str(expected)
+        if kind == "decimal":
+            return decimal.Decimal(str(actual)) == decimal.Decimal(str(expected))
+        if kind == "integer":
+            return not isinstance(expected, bool) and int(str(actual)) == int(str(expected))
+        if kind == "boolean":
+            return isinstance(expected, bool) and str(actual).lower() == ("true" if expected else "false")
+        if kind == "dateTime":
+            return moment(actual) == moment(expected)
+    except (ArithmeticError, ValueError):
+        return False
+    return str(actual) == str(expected)
+
+
+def provenance_equal(key: str, expected, actual) -> bool:
+    if actual is None:
+        return False
+    if key == "known_at":
+        try:
+            return moment(actual) == moment(expected)
+        except ValueError:
+            return False
+    return str(actual) == str(expected)
+
+
+def fact_matches(fact: dict, row: dict, spec: dict) -> bool:
+    """One entry of expect.facts against one result row.
+
+    row: {"values": column name -> returned value, "provenance": key -> value}.
+    The row holds all the values, contains every text of "contains" in the
+    named column, and has every value of "provenance".
+    """
+    kinds = {column["name"]: column["type"] for column in spec["result"]["columns"]}
+    values = row["values"]
+    for name, expected in fact.get("values", {}).items():
+        if not value_equal(kinds.get(name, "string"), expected, values.get(name)):
+            return False
+    for name, text in fact.get("contains", {}).items():
+        if values.get(name) is None or str(text) not in str(values[name]):
+            return False
+    for key, expected in fact.get("provenance", {}).items():
+        if not provenance_equal(key, expected, (row.get("provenance") or {}).get(key)):
+            return False
+    return True
+
+
+def publish_test_failures(expect: dict, rows: list[dict], spec: dict, raw_texts=()) -> list[str]:
+    """A publish test the way the builder judges it (api/projection-builder.md, 7).
+
+    Every expected fact is met by some row; the number of rows equals
+    fact_count when given; no text of must_not_contain is anywhere in the
+    result. Returns what fails, as plain sentences without a returned value.
+    """
+    out = []
+    for number, fact in enumerate(expect["facts"], 1):
+        if not any(fact_matches(fact, row, spec) for row in rows):
+            out.append(f"no row holds the expected fact {number}: {fact}")
+    if expect.get("fact_count") is not None and len(rows) != expect["fact_count"]:
+        out.append(f"{len(rows)} rows, fact_count is {expect['fact_count']}")
+    for forbidden in expect.get("must_not_contain", []):
+        if any(forbidden in str(text) for text in raw_texts):
+            out.append(f"the forbidden text {forbidden!r} is in the result")
     return out
 
 
@@ -1262,7 +1735,7 @@ def check_binding(name: str, binding: dict, question: dict, contract_document: d
         if for_cell(expect["parameters"], cell) != for_cell(binding["parameters"], cell):
             wrong(f"the parameters are {expect['parameters']}, the demo world says {binding['parameters']}")
             break
-        listed = [fact["values"] for fact in for_cell(expect["facts"], cell)]
+        listed = [fact.get("values", {}) for fact in for_cell(expect["facts"], cell)]
         missing = [
             wanted
             for wanted in for_cell(binding["facts"], cell)
@@ -1271,7 +1744,28 @@ def check_binding(name: str, binding: dict, question: dict, contract_document: d
         if missing:
             wrong(f"no expected fact holds {missing[0]} (cell {cell})")
             break
+    if "provenance" in binding and not any(
+        all(fact.get("provenance", {}).get(key) == value for key, value in binding["provenance"].items())
+        for fact in expect["facts"]
+    ):
+        wrong(f"no expected fact states the provenance {binding['provenance']}")
     return out
+
+
+# --- Instructions ---------------------------------------------------------------------------------
+
+MAX_INSTRUCTION_CHARACTERS = 2500
+
+
+def check_instructions(text: str) -> list[Finding]:
+    """instructions.md is not empty and at most 2,500 characters (section 4.6)."""
+    if not text.strip():
+        return [Finding("instructions_rule", "instructions.md is empty")]
+    if len(text) > MAX_INSTRUCTION_CHARACTERS:
+        return [
+            Finding("instructions_rule", f"instructions.md has {len(text)} characters, at most {MAX_INSTRUCTION_CHARACTERS}")
+        ]
+    return []
 
 
 # --- Planted values ---------------------------------------------------------------------------------
@@ -1400,6 +1894,7 @@ def patched(document, set_values: dict | None = None, drop: list | None = None):
 
     A key with dots is a path; a number in it is a place in a list. A path
     that names no existing place is an error, so a case cannot miss its file.
+    The one exception: the number one past the end of a list adds a place.
     """
     import copy
 
@@ -1409,7 +1904,9 @@ def patched(document, set_values: dict | None = None, drop: list | None = None):
         node = out
         for key in parents:
             node = _step(node, key)
-        if isinstance(node, list):
+        if isinstance(node, list) and int(last) == len(node):
+            node.append(value)
+        elif isinstance(node, list):
             node[int(last)] = value
         else:
             node[last] = value

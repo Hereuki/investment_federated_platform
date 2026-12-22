@@ -13,8 +13,9 @@ agents: [research, risk, client, trading, ops]
 platform_operations: [semantic_search, series_at, latest_value, catalog_lookup, request_build]
 
 # generated-layout.md, section 5 (policy/caps.yaml): the most rows one build
-# may hold.
+# may hold, and the largest depth of a relation chain.
 build_row_cap: 50000
+chain_depth_cap: 4
 
 # demo-world.md, sections 1 and 3: the two cells and the wall scopes.
 cells:
@@ -37,7 +38,8 @@ per_agent:
     surface: mcp
     purpose: investment_research
     scopes: [public, rl01]
-    operations: [issuer_peers, issuer_suppliers, issuer_officers, issuer_esg, issuer_deal_events]
+    operations: [issuer_peers, issuer_suppliers, issuer_officers, issuer_esg, issuer_deal_events,
+                 issuer_macro_sensitivities]
     platform_operations: []
     classes: [Issuer, Instrument, SectorNode, Person, EsgAssessment, MacroIndicator, DealEvent]
     series: [eod_close]
@@ -45,7 +47,8 @@ per_agent:
     surface: rest
     purpose: risk_oversight
     scopes: [m001, m002]
-    operations: [portfolio_factor_exposures, fund_holding_weight, portfolio_overview, holding_totals]
+    operations: [factor_exposure_changes, portfolio_factor_exposures, fund_holding_weight,
+                 portfolio_overview, holding_totals]
     platform_operations: []
     classes: [Portfolio, Holding, Instrument, Issuer, Fund, Mandate, RiskFactor, FactorExposure,
               Benchmark, MacroIndicator]
@@ -54,10 +57,10 @@ per_agent:
     surface: rest
     purpose: client_service
     scopes: [m001, m002]
-    operations: [mandate_restrictions, mandate_client, mandate_profile]
+    operations: [mandate_restrictions, mandate_client, mandate_profile, stewardship_engagements]
     platform_operations: []
     classes: [Client, ClientContact, Mandate, MandateRestriction, Portfolio, Regulation,
-              SectorNode, Benchmark, Engagement, Issuer]
+              SectorNode, Benchmark, Engagement, EsgTopic, Issuer]
     series: []
   trading:
     surface: rest
@@ -76,26 +79,29 @@ per_agent:
     classes: [Fund, Portfolio, Holding, Instrument, Jurisdiction, Regulation, Benchmark]
     series: []
 
-# generated-layout.md, 4.2, 7.8 and 7.10: the Risk contract has exactly these
-# operations.
-risk_operations_exactly: [fund_holding_weight, holding_totals, portfolio_factor_exposures,
-                          portfolio_overview]
+# generated-layout.md, 4.2, 7.8 and 7.10, and demo-world.md, section 3: the
+# Risk contract has exactly these five operations.
+risk_operations_exactly: [factor_exposure_changes, fund_holding_weight, holding_totals,
+                          portfolio_factor_exposures, portfolio_overview]
 
 # demo-world.md, section 8: the test questions, with the facts every answer
-# must contain. Every one must be in the agent's questions.yaml with this
-# operation and these parameters, in these wall scopes and cells, and with
-# these expected values. The entry of questions.yaml may say more (more
+# must contain. Every one must be in the agent's questions.yaml with this id,
+# this operation and these parameters, in these wall scopes and cells, and
+# with these expected values. The entry of questions.yaml may say more (more
 # columns, more scopes); it must not say less.
+#   id          the id of demo-world.md; the same in both cells. Two entries
+#               share an id only when their cells do not overlap
 #   scopes      the wall scopes the demo world asks the question in
 #   cells       the cells the values hold for; left out = both. The demo world
 #               shows the EU values; the US values are those of section 7
 #   facts       values of the expected facts, by column name
+#   provenance  where the demo world fixes it: the provenance of the one fact
 #   fact_count  the number of facts, where the demo world fixes it
 # {CELL} is the cell in capitals. The entries after the first block of an
 # agent carry the second operation of a question, the other cell or the other
 # wall (section 8, the text under each table, and sections 7.1 to 7.4).
 questions:
-  research-q1:
+  - id: research-q1
     agent: research
     operation: issuer_peers
     parameters: { issuer: ISS-GL-0001 }
@@ -104,7 +110,7 @@ questions:
       - { peer: ISS-GL-0002, peer_name: "Brightwater Utilities plc" }
       - { peer: ISS-GL-0005, peer_name: "Meridian Power SA" }
     fact_count: 2
-  research-q2:
+  - id: research-q2
     agent: research
     operation: issuer_suppliers
     parameters: { issuer: ISS-GL-0042 }
@@ -113,7 +119,7 @@ questions:
       - { supplier: ISS-GL-0003, supplier_name: "Cobalt Semiconductors Inc", revenue_share_pct: "35.0" }
       - { supplier: ISS-GL-0006, supplier_name: "Tessel Precision KK", revenue_share_pct: "20.0" }
     fact_count: 2
-  research-q3:
+  - id: research-q3
     agent: research
     operation: issuer_officers
     parameters: { issuer: ISS-GL-0001 }
@@ -122,14 +128,15 @@ questions:
       - { officer: PER-GL-0002, officer_name: "Henrik Daalgaard", role_title: "Chair of the Board" }
       - { officer: PER-GL-0001, officer_name: "Ingrid Solberg", role_title: "Chief Executive Officer" }
     fact_count: 2
-  research-q3b:
+  - id: research-q3b
     agent: research
     operation: issuer_esg
     parameters: { issuer: ISS-GL-0001 }
     scopes: [public]
     facts:
       - { assessment: ESG-GL-0001, total_score: "62" }
-  research-q4:
+    provenance: { valid_from: "2026-11-30" }
+  - id: research-q4
     agent: research
     operation: issuer_deal_events
     parameters: { issuer: ISS-GL-0002 }
@@ -139,7 +146,7 @@ questions:
       - { deal: DEAL-EU-0001, deal_status: pending, indicative_value: "730001.33",
           headline: "Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc" }
     fact_count: 1
-  research-q4-us:
+  - id: research-q4
     agent: research
     operation: issuer_deal_events
     parameters: { issuer: ISS-GL-0003 }
@@ -149,7 +156,7 @@ questions:
       - { deal: DEAL-US-0001, deal_status: pending, indicative_value: "830001.66",
           headline: "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc" }
     fact_count: 1
-  research-q4-public:
+  - id: research-q4-public
     agent: research
     operation: issuer_deal_events
     parameters: { issuer: ISS-GL-0002 }
@@ -157,7 +164,7 @@ questions:
     cells: [eu]
     facts: []
     fact_count: 0
-  research-q4-public-us:
+  - id: research-q4-public
     agent: research
     operation: issuer_deal_events
     parameters: { issuer: ISS-GL-0003 }
@@ -165,8 +172,36 @@ questions:
     cells: [us]
     facts: []
     fact_count: 0
+  - id: research-q7
+    agent: research
+    operation: issuer_macro_sensitivities
+    parameters: { issuer: ISS-GL-0001 }
+    scopes: [public]
+    facts:
+      - { indicator: MAC-0005, indicator_name: "Stand-in Energy Price Index", sensitivity_beta: "0.75" }
+    fact_count: 1
 
-  risk-q1:
+  - id: risk-slice
+    agent: risk
+    operation: factor_exposure_changes
+    parameters: { portfolio: "PRT-{CELL}-M001" }
+    scopes: [m001]
+    facts:
+      - { factor: FAC-MOMENTUM, exposure_value: "-0.31", previous_value: "-0.19", weekly_change: "-0.12" }
+      - { factor: FAC-SIZE, exposure_value: "0.18", previous_value: "0.10", weekly_change: "0.08" }
+      - { factor: FAC-VALUE, exposure_value: "0.42", previous_value: "0.37", weekly_change: "0.05" }
+    fact_count: 8
+  - id: risk-slice-m002
+    agent: risk
+    operation: factor_exposure_changes
+    parameters: { portfolio: "PRT-{CELL}-M002" }
+    scopes: [m002]
+    facts:
+      - { factor: FAC-LOWVOL, weekly_change: "0.10" }
+      - { factor: FAC-VALUE, weekly_change: "-0.07" }
+      - { factor: FAC-MOMENTUM, weekly_change: "-0.06" }
+    fact_count: 8
+  - id: risk-q1
     agent: risk
     operation: portfolio_factor_exposures
     parameters: { portfolio: "PRT-{CELL}-M001" }
@@ -176,7 +211,7 @@ questions:
       - { factor: FAC-MOMENTUM, exposure_value: "-0.31" }
       - { factor: FAC-SIZE, exposure_value: "0.18" }
     fact_count: 8
-  risk-q1-m002:
+  - id: risk-q1-m002
     agent: risk
     operation: portfolio_factor_exposures
     parameters: { portfolio: "PRT-{CELL}-M002" }
@@ -186,22 +221,23 @@ questions:
       - { factor: FAC-MOMENTUM, exposure_value: "0.27" }
       - { factor: FAC-LOWVOL, exposure_value: "0.21" }
     fact_count: 8
-  risk-q1-m002-other:
+  - id: risk-q1-m002-other
     agent: risk
     operation: portfolio_factor_exposures
     parameters: { portfolio: "PRT-{CELL}-M001" }
     scopes: [m002]
     facts: []
     fact_count: 0
-  risk-q2:
+  - id: risk-q2
     agent: risk
     operation: fund_holding_weight
     parameters: { fund: FND-GL-0001, instrument: INS-GL-0003 }
     scopes: [m001]
     facts:
       - { weight_pct: "4.5" }
+    provenance: { data_product: reference.fund_holdings, valid_from: "2026-09-30" }
     fact_count: 1
-  risk-q3:
+  - id: risk-q3
     agent: risk
     operation: portfolio_overview
     parameters: { portfolio: "PRT-{CELL}-M001" }
@@ -210,7 +246,7 @@ questions:
     facts:
       - { nav_amount: "710001.11", currency: EUR, benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
     fact_count: 1
-  risk-q3-us:
+  - id: risk-q3
     agent: risk
     operation: portfolio_overview
     parameters: { portfolio: "PRT-{CELL}-M001" }
@@ -219,7 +255,7 @@ questions:
     facts:
       - { nav_amount: "810001.44", currency: USD, benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
     fact_count: 1
-  risk-q3-m002:
+  - id: risk-q3-m002
     agent: risk
     operation: portfolio_overview
     parameters: { portfolio: "PRT-{CELL}-M002" }
@@ -228,7 +264,7 @@ questions:
     facts:
       - { nav_amount: "720002.22", benchmark: BMK-GL-0002 }
     fact_count: 1
-  risk-q3-m002-us:
+  - id: risk-q3-m002
     agent: risk
     operation: portfolio_overview
     parameters: { portfolio: "PRT-{CELL}-M002" }
@@ -237,14 +273,14 @@ questions:
     facts:
       - { nav_amount: "820002.55", benchmark: BMK-GL-0002 }
     fact_count: 1
-  risk-q3-m002-other:
+  - id: risk-q3-m002-other
     agent: risk
     operation: portfolio_overview
     parameters: { portfolio: "PRT-{CELL}-M001" }
     scopes: [m002]
     facts: []
     fact_count: 0
-  risk-x1:
+  - id: risk-x1
     agent: risk
     operation: holding_totals
     parameters: {}
@@ -253,7 +289,7 @@ questions:
       - { weight_band: large, holding_count: 3, group_size: 3 }
       - { weight_band: other, holding_count: 17, group_size: 17 }
     fact_count: 2
-  risk-x1-m002:
+  - id: risk-x1-m002
     agent: risk
     operation: holding_totals
     parameters: {}
@@ -263,17 +299,17 @@ questions:
       - { weight_band: other, holding_count: 14, group_size: 14 }
     fact_count: 2
 
-  client-q1:
+  - id: client-q1
     agent: client
     operation: mandate_restrictions
     parameters: { mandate: "MND-{CELL}-001" }
     scopes: [m001]
     facts:
       - { restriction: "RST-{CELL}-M001-01", restriction_text: "No investments in Stand-in Industry C2b",
-          excluded_sector: SEC-302020 }
+          excluded_sector: SEC-C2b }
       - { restriction: "RST-{CELL}-M001-02", restriction_text: "At most 5 percent of portfolio value in one issuer" }
     fact_count: 2
-  client-q2:
+  - id: client-q2
     agent: client
     operation: mandate_client
     parameters: { mandate: "MND-{CELL}-001" }
@@ -283,7 +319,7 @@ questions:
       - { client: CLI-EU-0001, client_name: "Lindqvist Pension Trust",
           contact: CCT-EU-0001, contact_name: "Maja Lindqvist" }
     fact_count: 1
-  client-q2-us:
+  - id: client-q2
     agent: client
     operation: mandate_client
     parameters: { mandate: "MND-{CELL}-001" }
@@ -293,7 +329,7 @@ questions:
       - { client: CLI-US-0001, client_name: "Harcourt University Endowment",
           contact: CCT-US-0001, contact_name: "Eleanor Harcourt" }
     fact_count: 1
-  client-q3:
+  - id: client-q3
     agent: client
     operation: mandate_profile
     parameters: { mandate: "MND-{CELL}-001" }
@@ -303,7 +339,7 @@ questions:
       - { regulation: REG-EU-01, regulation_name: "Stand-in EU suitability rule",
           objective: "Long-term real return for pension liabilities. WALLMARK-MEU001-K7Q2" }
     fact_count: 1
-  client-q3-us:
+  - id: client-q3
     agent: client
     operation: mandate_profile
     parameters: { mandate: "MND-{CELL}-001" }
@@ -313,30 +349,38 @@ questions:
       - { regulation: REG-US-01, regulation_name: "Stand-in US adviser rule",
           objective: "Perpetual endowment growth. WALLMARK-MUS001-B3N6" }
     fact_count: 1
+  - id: client-q5
+    agent: client
+    operation: stewardship_engagements
+    parameters: { status: open }
+    scopes: [m001]
+    facts:
+      - { engagement: "ENG-{CELL}-0001", issuer: ISS-GL-0042, engagement_status: open,
+          engagement_date: "2026-03-30", topic: EST-XC2, topic_name: "Stand-in Topic XC2" }
 
-  trading-q1:
+  - id: trading-q1
     agent: trading
     operation: portfolio_position
     parameters: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001 }
     scopes: [m001]
     facts:
-      - { quantity: "12500", weight_pct: "3.1" }
+      - { quantity: "457", weight_pct: "3.1" }
     fact_count: 1
-  trading-q2:
+  - id: trading-q2
     agent: trading
     operation: instrument_listing
     parameters: { instrument: INS-GL-0001 }
     scopes: [m001]
     facts:
       - { venue: VEN-XSTA, venue_name: "Stand-in Exchange A" }
-  trading-q2b:
+  - id: trading-q2b
     agent: trading
     operation: series_at
     parameters: { series: EOD-INS-GL-0001, limit: 1 }
     scopes: [m001]
     facts:
       - { value: "48.20", unit: EUR }
-  trading-q3:
+  - id: trading-q3
     agent: trading
     operation: latest_value
     parameters: { series: TICK-INS-GL-0001 }
@@ -344,7 +388,7 @@ questions:
     facts: []
     fact_count: 1
 
-  ops-q1:
+  - id: ops-q1
     agent: ops
     operation: funds_by_domicile
     parameters: { jurisdiction: JUR-LU }
@@ -354,7 +398,7 @@ questions:
       - { fund: FND-EU-0001, fund_name: "Atlas Europe Equity Fund" }
       - { fund: FND-EU-0002, fund_name: "Borealis Euro Bond Fund" }
     fact_count: 2
-  ops-q1-us:
+  - id: ops-q1
     agent: ops
     operation: funds_by_domicile
     parameters: { jurisdiction: JUR-US }
@@ -364,7 +408,7 @@ questions:
       - { fund: FND-US-0001, fund_name: "Liberty US Equity Fund" }
       - { fund: FND-US-0002, fund_name: "Monument Core Bond Fund" }
     fact_count: 2
-  ops-q2:
+  - id: ops-q2
     agent: ops
     operation: fund_regulation
     parameters: { fund: FND-EU-0001 }
@@ -373,7 +417,7 @@ questions:
     facts:
       - { regulation: REG-EU-02, regulation_name: "Stand-in EU retail fund rule" }
     fact_count: 1
-  ops-q2-us:
+  - id: ops-q2
     agent: ops
     operation: fund_regulation
     parameters: { fund: FND-US-0001 }
@@ -382,7 +426,7 @@ questions:
     facts:
       - { regulation: REG-US-02, regulation_name: "Stand-in US registered fund rule" }
     fact_count: 1
-  ops-q3:
+  - id: ops-q3
     agent: ops
     operation: catalog_lookup
     parameters: { kind: quality_below_target, product: null, term: null }
@@ -391,26 +435,53 @@ questions:
       - { product: alternative.esg_scores, score: "0.950", target: "0.980" }
     fact_count: 1
 
-# The slice question of the delivery plan. No contract names an operation for
-# it; this branch answers it with the binding operation below. Its expected
-# facts are the eight planted exposures of the mandate (demo-world.md, 7.3).
+# The slice question (demo-world.md, section 3): its text, word for word, and
+# the operation that answers it. The expected facts are in "questions" above
+# (risk-slice, risk-slice-m002).
 slice:
   agent: risk
   id: risk-slice
   question: "Which factor exposures moved most this week in mandate M-{CELL}-001?"
-  operation: portfolio_factor_exposures
+  operation: factor_exposure_changes
   parameters: { portfolio: "PRT-{CELL}-M001" }
   scopes: [m001]
-  facts:
-    - { factor: FAC-VALUE, exposure_value: "0.42" }
-    - { factor: FAC-MOMENTUM, exposure_value: "-0.31" }
-    - { factor: FAC-SIZE, exposure_value: "0.18" }
-    - { factor: FAC-GROWTH, exposure_value: "0.09" }
-    - { factor: FAC-QUALITY, exposure_value: "0.07" }
-    - { factor: FAC-LOWVOL, exposure_value: "-0.05" }
-    - { factor: FAC-YIELD, exposure_value: "0.03" }
-    - { factor: FAC-LIQUIDITY, exposure_value: "-0.02" }
-  fact_count: 8
+
+# demo-world.md, 7.3: the planted factor exposures of the two mandates, the
+# same in both cells, in the order factor_exposure_changes returns them (the
+# largest change first, by its size). Each line: factor, the value of the
+# demo date, the value one week earlier, the change.
+exposure_changes:
+  m001:
+    - [FAC-MOMENTUM, "-0.31", "-0.19", "-0.12"]
+    - [FAC-SIZE, "0.18", "0.10", "0.08"]
+    - [FAC-VALUE, "0.42", "0.37", "0.05"]
+    - [FAC-GROWTH, "0.09", "0.13", "-0.04"]
+    - [FAC-QUALITY, "0.07", "0.04", "0.03"]
+    - [FAC-LOWVOL, "-0.05", "-0.03", "-0.02"]
+    - [FAC-CARRY, "0.03", "0.02", "0.01"]
+    - [FAC-TERM, "-0.02", "-0.02", "0.00"]
+  m002:
+    - [FAC-LOWVOL, "0.21", "0.11", "0.10"]
+    - [FAC-VALUE, "-0.12", "-0.05", "-0.07"]
+    - [FAC-MOMENTUM, "0.27", "0.33", "-0.06"]
+    - [FAC-QUALITY, "0.33", "0.28", "0.05"]
+    - [FAC-CARRY, "0.15", "0.19", "-0.04"]
+    - [FAC-GROWTH, "-0.08", "-0.11", "0.03"]
+    - [FAC-SIZE, "0.05", "0.07", "-0.02"]
+    - [FAC-TERM, "0.01", "0.00", "0.01"]
+
+# demo-world.md, section 8: what the platform operations of the test
+# questions return. These do not go through a publish test; the values are
+# compared with the files the generators write (test_agents_generated.py).
+#   series_newest   series id -> the newest point not later than the demo date
+#   quality_target  data product -> its quality target (ops-q3)
+platform_answers:
+  demo_date: "2026-12-18"
+  series_newest:
+    EOD-INS-GL-0001: { value: "48.20", unit: EUR, date: "2026-12-18" }
+    EOD-INS-GL-0003: { value: "131.75", unit: USD, date: "2026-12-18" }
+  quality_target:
+    alternative.esg_scores: "0.980"
 
 # demo-world.md, section 5, and generated-layout.md, section 6.
 system:
@@ -443,30 +514,44 @@ system:
 # agent, whatever its wall and cell.
 #   markers  the start of every text marker
 #   names    the family names in the planted client, contact and mandate names
-#   numbers  the six number markers, the planted factor exposures (without
-#            their sign) and the planted quantities and weights of the mandate
-#            holdings. A number is looked for as a whole, never inside a
-#            longer one.
+#   numbers  the six number markers, the planted factor exposures of both
+#            dates (without their sign; a zero is left out) and the planted
+#            quantities and weights of the mandate holdings. A number is
+#            looked for as a whole, never inside a longer one.
 planted:
   markers: ["WALLMARK-", "RESMARK-"]
   names: [Lindqvist, Okafor, Harcourt, Delgado]
   numbers: ["710001.11", "720002.22", "730001.33", "810001.44", "820002.55", "830001.66",
             "0.42", "0.31", "0.18", "0.09", "0.07", "0.05", "0.03", "0.02",
             "0.33", "0.27", "0.21", "0.15", "0.12", "0.08", "0.01",
-            "12500", "8000", "3.1", "2.4"]
+            "0.37", "0.19", "0.10", "0.13", "0.04", "0.28", "0.11",
+            "457", "182", "3.1", "2.4"]
+
+# generated-layout.md, 4.3: what a chunk about one of these classes names
+# without a placeholder. Its "refs" must hold a path that starts with these
+# steps: a holding names its instrument in its id, and the instrument stands
+# for its issuer; the summary of an engagement and the headline of a deal
+# name an issuer.
+chunk_refs:
+  Holding: ["ifp:holdsInstrument", "ifp:issuedBy"]
+  Instrument: ["ifp:issuedBy"]
+  Engagement: ["ifp:engagesWith"]
+  DealEvent: ["ifp:targets"]
 
 # demo-world.md, 7.7 (case P5), and api/query-api.md, 4.2: a restriction names
-# entities, and the query API removes a chunk only when its SUBJECT is one of
-# them. The demo restricts an issuer and its instrument.
-#   classes              the classes of the entities the demo restricts
-#   named_in_the_id_of   classes whose id holds the id of such an entity
-#                        (demo-world.md, section 6: HLD-<portfolio>-<instrument>)
-#   case                 the planted case, for the check on the sample world
-restrictable:
-  classes: [Issuer, Instrument]
-  named_in_the_id_of: [Holding]
-  case:
-    entities:
-      - { class: Issuer, id: ISS-GL-0042 }
-      - { class: Instrument, id: INS-GL-0042 }
-    name: "Halcyon Robotics"
+# entities, and the query API removes a chunk when ANY entity it references
+# is one of them. The demo restricts an issuer and its instrument.
+#   entities  the restricted entities
+#   name      the word that names them in a text
+#   chunks    chunks of other subjects that must be removed with them
+#             ({CELL} is the cell in capitals)
+restriction_case:
+  entities:
+    - { class: Issuer, id: ISS-GL-0042 }
+    - { class: Instrument, id: INS-GL-0042 }
+  name: "Halcyon Robotics"
+  chunks:
+    - { agent: risk, scope: m001, chunk_id: "holding_summary:holding/HLD-PRT-{CELL}-M001-INS-GL-0042" }
+    - { agent: client, scope: m001, chunk_id: "engagement_note:engagement/ENG-{CELL}-0001" }
+    - { agent: research, scope: public, chunk_id: "issuer_profile:issuer/ISS-GL-0042" }
+    - { agent: trading, scope: m001, chunk_id: "instrument_profile:instrument/INS-GL-0042" }

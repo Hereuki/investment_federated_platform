@@ -1,0 +1,22 @@
+# Source columns of internal.engagements -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: internal.engagements
+version: 1.0.0
+objects:
+  engagements:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: null
+    entities:
+      - class: ifp:Engagement
+        id: "{engagement_id}"
+        properties:
+          summary: summary
+          engagementStatus: engagement_status
+          engagementDate: engagement_date
+    relations:
+      - relation: ifp:engagesWith
+        from: { class: ifp:Engagement, id: "{engagement_id}" }
+        to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+    series: []

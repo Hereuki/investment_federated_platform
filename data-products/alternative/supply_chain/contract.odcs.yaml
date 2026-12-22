@@ -1,0 +1,40 @@
+# The data contract of alternative.supply_chain (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: alternative.supply_chain
+name: Supply chain and peers
+version: 1.0.0
+status: active
+domain: alternative
+dataProduct: alternative.supply_chain
+description:
+  purpose: "Who supplies whom, with the revenue share, and which issuers are peers."
+  limitations: "Synthetic demo data."
+schema:
+  - name: supplier_links
+    physicalName: supplier_links.jsonl
+    description: "One row per supplier and customer."
+    properties:
+      - { name: supplier_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The issuer that sells." }
+      - { name: customer_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The issuer that buys." }
+      - { name: revenue_share_pct, logicalType: number,    required: true,  description: "Share of the supplier's revenue from this customer, in percent." }
+      - { name: valid_from,        logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,      logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty supplier_id or customer_id" }
+  - name: peer_links
+    physicalName: peer_links.jsonl
+    description: "One row per issuer and peer. A pair of peers has two rows, one each way."
+    properties:
+      - { name: issuer_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The issuer." }
+      - { name: peer_id,      logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 2, description: "A peer of the issuer." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty issuer_id or peer_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: alternative-data }

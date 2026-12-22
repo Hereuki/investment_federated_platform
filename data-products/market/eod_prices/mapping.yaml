@@ -1,0 +1,19 @@
+# Source columns of market.eod_prices -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: market.eod_prices
+version: 1.0.0
+objects:
+  prices:
+    time:
+      valid_from: price_date
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations: []
+    series:
+      - series_id: "EOD-{instrument_id}"
+        subject: { class: ifp:Instrument, id: "{instrument_id}", resolve: must_exist }
+        kind: eod_close
+        ts: price_date
+        value: close
+        unit: "{currency}"

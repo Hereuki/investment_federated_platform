@@ -1,0 +1,41 @@
+# The data contract of reference.officers (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.officers
+name: Officers and board members
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.officers
+description:
+  purpose: "The people who hold a role at an issuer, and their roles."
+  limitations: "Synthetic demo data."
+schema:
+  - name: persons
+    physicalName: persons.jsonl
+    description: "One row per person."
+    properties:
+      - { name: person_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the person." }
+      - { name: name,         logicalType: string,    required: true,  description: "Name of the person (invented)." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty person_id" }
+  - name: roles
+    physicalName: roles.jsonl
+    description: "One row per person and issuer: the role held."
+    properties:
+      - { name: person_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The person." }
+      - { name: issuer_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The issuer the role is held at." }
+      - { name: role_title,      logicalType: string,    required: true,  description: "Title of the role." }
+      - { name: governance_body, logicalType: string,    required: true,  description: "board or executive." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,    logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty person_id or issuer_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

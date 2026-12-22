@@ -1,0 +1,16 @@
+# Tags, lineage and targets of internal.deal_events.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: internal.deal_events
+family: internal
+owner: internal-data
+synthetic: true
+records_availability: true
+residency: { kind: cell }
+walls: { kind: column, column: restricted_list_id, wall_key: restricted_list }
+core_graphs: [security_corporate]
+lineage:
+  inputs: []
+public_approved_by: null
+freshness_target_seconds: 86400
+quality_target: "0.980"
+ingest: { mode: batch }

@@ -1,0 +1,32 @@
+# Source columns of alternative.macro_linkages -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: alternative.macro_linkages
+version: 1.0.0
+objects:
+  indicators:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:MacroIndicator
+        id: "{indicator_id}"
+        properties:
+          code: code
+          name: name
+          unit: unit
+    relations: []
+    series: []
+  sensitivities:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations:
+      - relation: ifp:sensitiveTo
+        from: { class: ifp:Issuer, id: "{issuer_id}" }
+        to:   { class: ifp:MacroIndicator, id: "{indicator_id}", resolve: must_exist }
+        attributes:
+          sensitivityBeta: sensitivity_beta
+    series: []

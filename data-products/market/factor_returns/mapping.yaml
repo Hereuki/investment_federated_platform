@@ -1,0 +1,19 @@
+# Source columns of market.factor_returns -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: market.factor_returns
+version: 1.0.0
+objects:
+  returns:
+    time:
+      valid_from: return_date
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations: []
+    series:
+      - series_id: "FACRET-{factor_id}"
+        subject: { class: ifp:RiskFactor, id: "{factor_id}", resolve: must_exist }
+        kind: factor_return
+        ts: return_date
+        value: return_pct
+        unit: "pct"

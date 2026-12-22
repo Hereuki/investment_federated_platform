@@ -1,0 +1,31 @@
+# The data contract of reference.issuers (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.issuers
+name: Issuers
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.issuers
+description:
+  purpose: "The companies that issue the instruments of the demo world."
+  limitations: "Synthetic demo data."
+schema:
+  - name: issuers
+    physicalName: issuers.jsonl
+    description: "One row per issuer."
+    properties:
+      - { name: issuer_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the issuer." }
+      - { name: name,         logicalType: string,    required: true,  description: "Legal name." }
+      - { name: country_code, logicalType: string,    required: false, description: "Country of the issuer, two letters." }
+      - { name: lei,          logicalType: string,    required: false, description: "Invented legal entity identifier." }
+      - { name: valid_from,   logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty issuer_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

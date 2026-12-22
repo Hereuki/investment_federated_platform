@@ -1,0 +1,34 @@
+# The data contract of alternative.esg_scores (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: alternative.esg_scores
+name: ESG scores
+version: 1.0.0
+status: active
+domain: alternative
+dataProduct: alternative.esg_scores
+description:
+  purpose: "One ESG assessment per issuer in the invented stand-in ESG framework."
+  limitations: "Synthetic demo data."
+schema:
+  - name: assessments
+    physicalName: assessments.jsonl
+    description: "One row per ESG assessment."
+    properties:
+      - { name: assessment_id,     logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the assessment." }
+      - { name: issuer_id,         logicalType: string,    required: true,  description: "The issuer the assessment is about." }
+      - { name: total_score,       logicalType: number,    required: true,  description: "Overall score, 0 to 100." }
+      - { name: environment_score, logicalType: number,    required: false, description: "Score for environmental matters, 0 to 100." }
+      - { name: social_score,      logicalType: number,    required: false, description: "Score for social matters, 0 to 100." }
+      - { name: governance_score,  logicalType: number,    required: false, description: "Score for governance matters, 0 to 100." }
+      - { name: assessed_on,       logicalType: date,      required: true,  description: "The day the assessment was made.", quality: [{ type: custom, engine: ifp, implementation: not_future, severity: score, dimension: timeliness, description: "A date in the future lowers the quality score; the row is kept." }] }
+      - { name: valid_from,        logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,      logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty assessment_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: alternative-data }

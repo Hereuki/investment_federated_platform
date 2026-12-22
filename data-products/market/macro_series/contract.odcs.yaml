@@ -1,0 +1,30 @@
+# The data contract of market.macro_series (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: market.macro_series
+name: Macro series
+version: 1.0.0
+status: active
+domain: market
+dataProduct: market.macro_series
+description:
+  purpose: "Monthly values of every stand-in macro indicator for twelve months."
+  limitations: "Synthetic demo data."
+schema:
+  - name: observations
+    physicalName: observations.jsonl
+    description: "One row per macro indicator and month."
+    properties:
+      - { name: indicator_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The macro indicator." }
+      - { name: period_end,   logicalType: date,      required: true,  primaryKey: true, primaryKeyPosition: 2, description: "Last day of the month the value is for." }
+      - { name: value,        logicalType: number,    required: true,  description: "Value of the indicator for that month." }
+      - { name: unit,         logicalType: string,    required: true,  description: "Unit of the value: pct or index." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty indicator_id or period_end" }
+slaProperties:
+  - { property: frequency, value: 31, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: market-data }

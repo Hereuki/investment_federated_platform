@@ -1,0 +1,52 @@
+# The data contract of reference.sector_classification (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.sector_classification
+name: Sector classification
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.sector_classification
+description:
+  purpose: "The invented stand-in sector hierarchy and the dated sector of each issuer."
+  limitations: "Synthetic demo data."
+schema:
+  - name: sector_nodes
+    physicalName: sector_nodes.jsonl
+    description: "One row per node of the stand-in sector hierarchy."
+    properties:
+      - { name: sector_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the sector node." }
+      - { name: code,            logicalType: string,    required: true,  description: "Code of the node in the stand-in scheme." }
+      - { name: name,            logicalType: string,    required: true,  description: "Label of the node." }
+      - { name: hierarchy_level, logicalType: integer,   required: true,  description: "Level of the node: 1, 2 or 3." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,    logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty sector_id" }
+  - name: sector_hierarchy
+    physicalName: sector_hierarchy.jsonl
+    description: "One row per node below level 1: the node and its parent."
+    properties:
+      - { name: sector_id,        logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The node." }
+      - { name: parent_sector_id, logicalType: string,    required: true,  description: "The node one level up." }
+      - { name: valid_from,       logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,     logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty sector_id" }
+  - name: issuer_sectors
+    physicalName: issuer_sectors.jsonl
+    description: "One row per issuer, sector node and period: dated membership."
+    properties:
+      - { name: issuer_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The issuer." }
+      - { name: sector_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The sector node the issuer belongs to." }
+      - { name: valid_from,   logicalType: date,      required: true,  primaryKey: true, primaryKeyPosition: 3, description: "First day of the membership." }
+      - { name: valid_to,     logicalType: date,      required: false, description: "First day the row is no longer true; empty while it still holds." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty issuer_id or sector_id or valid_from" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

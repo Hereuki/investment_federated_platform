@@ -1,0 +1,34 @@
+# Source columns of internal.clients -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: internal.clients
+version: 1.0.0
+objects:
+  clients:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:Client
+        id: "{client_id}"
+        properties:
+          name: name
+          clientType: client_type
+    relations: []
+    series: []
+  contacts:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:ClientContact
+        id: "{contact_id}"
+        properties:
+          name: name
+          jobTitle: job_title
+    relations:
+      - relation: ifp:contactFor
+        from: { class: ifp:ClientContact, id: "{contact_id}" }
+        to:   { class: ifp:Client, id: "{client_id}", resolve: must_exist }
+    series: []

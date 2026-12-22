@@ -1,0 +1,33 @@
+# The data contract of internal.holdings (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: internal.holdings
+name: Mandate holdings
+version: 1.0.0
+status: active
+domain: internal
+dataProduct: internal.holdings
+description:
+  purpose: "Positions held in each client mandate's portfolio."
+  limitations: "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall."
+schema:
+  - name: holdings
+    physicalName: holdings.jsonl
+    description: "One row per portfolio and instrument and reporting date."
+    properties:
+      - { name: holding_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the holding." }
+      - { name: mandate_id,    logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: portfolio_id,  logicalType: string,    required: true,  description: "The portfolio that holds the instrument." }
+      - { name: instrument_id, logicalType: string,    required: true,  description: "The instrument held." }
+      - { name: quantity,      logicalType: number,    required: true,  description: "Units held." }
+      - { name: weight_pct,    logicalType: number,    required: true,  description: "Share of the portfolio's value, in percent." }
+      - { name: valid_from,    logicalType: date,      required: true,  description: "The reporting date." }
+      - { name: reported_at,   logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty holding_id" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: internal-data }

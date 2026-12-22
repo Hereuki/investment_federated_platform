@@ -1,0 +1,24 @@
+# Source columns of reference.fund_holdings -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.fund_holdings
+version: 1.0.0
+objects:
+  holdings:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:Holding
+        id: "{holding_id}"
+        properties:
+          quantity: quantity
+          weightPct: weight_pct
+    relations:
+      - relation: ifp:heldIn
+        from: { class: ifp:Holding, id: "{holding_id}" }
+        to:   { class: ifp:Portfolio, id: "{portfolio_id}", resolve: must_exist }
+      - relation: ifp:holdsInstrument
+        from: { class: ifp:Holding, id: "{holding_id}" }
+        to:   { class: ifp:Instrument, id: "{instrument_id}", resolve: must_exist }
+    series: []

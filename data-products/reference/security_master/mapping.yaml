@@ -1,0 +1,40 @@
+# Source columns of reference.security_master -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: reference.security_master
+version: 1.0.0
+objects:
+  venues:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:Venue
+        id: "{venue_id}"
+        properties:
+          name: name
+          countryCode: country_code
+          mic: mic
+    relations: []
+    series: []
+  instruments:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:Instrument
+        id: "{instrument_id}"
+        properties:
+          name: name
+          instrumentType: instrument_type
+          currency: currency
+          isin: isin
+    relations:
+      - relation: ifp:issuedBy
+        from: { class: ifp:Instrument, id: "{instrument_id}" }
+        to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+      - relation: ifp:listedOn
+        from: { class: ifp:Instrument, id: "{instrument_id}" }
+        to:   { class: ifp:Venue, id: "{venue_id}", resolve: must_exist }
+    series: []

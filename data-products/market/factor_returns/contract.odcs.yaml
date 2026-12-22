@@ -1,0 +1,29 @@
+# The data contract of market.factor_returns (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: market.factor_returns
+name: Factor returns
+version: 1.0.0
+status: active
+domain: market
+dataProduct: market.factor_returns
+description:
+  purpose: "The daily return of every stand-in risk factor on each of the last 30 trading days."
+  limitations: "Synthetic demo data."
+schema:
+  - name: returns
+    physicalName: returns.jsonl
+    description: "One row per risk factor and trading day."
+    properties:
+      - { name: factor_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The risk factor." }
+      - { name: return_date,  logicalType: date,      required: true,  primaryKey: true, primaryKeyPosition: 2, description: "The trading day." }
+      - { name: return_pct,   logicalType: number,    required: true,  description: "Return of the factor on that day, in percent." }
+      - { name: published_at, logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty factor_id or return_date" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: market-data }

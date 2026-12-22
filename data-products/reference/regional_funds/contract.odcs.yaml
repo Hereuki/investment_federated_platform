@@ -1,0 +1,35 @@
+# The data contract of reference.regional_funds (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: reference.regional_funds
+name: Regional funds
+version: 1.0.0
+status: active
+domain: reference
+dataProduct: reference.regional_funds
+description:
+  purpose: "The funds registered in the cell's region, each with its one portfolio."
+  limitations: "Synthetic demo data. Resident in the cell's region."
+schema:
+  - name: funds
+    physicalName: funds.jsonl
+    description: "One row per regional fund, with its one portfolio."
+    properties:
+      - { name: fund_id,             logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the fund." }
+      - { name: name,                logicalType: string,    required: true,  description: "Name of the fund." }
+      - { name: registration_number, logicalType: string,    required: false, description: "Registration number of the fund in its region." }
+      - { name: currency,            logicalType: string,    required: true,  description: "Currency of the fund and of its portfolio." }
+      - { name: portfolio_id,        logicalType: string,    required: true,  description: "Id of the fund's portfolio." }
+      - { name: portfolio_name,      logicalType: string,    required: true,  description: "Name of the fund's portfolio." }
+      - { name: domicile_id,         logicalType: string,    required: true,  description: "The jurisdiction the fund is domiciled in." }
+      - { name: regulation_id,       logicalType: string,    required: true,  description: "The regulation that governs the fund." }
+      - { name: valid_from,          logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: published_at,        logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty fund_id" }
+slaProperties:
+  - { property: frequency, value: 7, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: reference-data }

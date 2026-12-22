@@ -1,0 +1,65 @@
+# Source columns of internal.mandates -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: internal.mandates
+version: 1.0.0
+objects:
+  mandates:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:Mandate
+        id: "{mandate_entity_id}"
+        properties:
+          name: name
+          objective: objective
+          currency: currency
+      - class: ifp:Portfolio
+        id: "{portfolio_id}"
+        properties:
+          name: portfolio_name
+          navAmount: nav_amount
+          currency: currency
+    relations:
+      - relation: ifp:givenBy
+        from: { class: ifp:Mandate, id: "{mandate_entity_id}" }
+        to:   { class: ifp:Client, id: "{client_id}", resolve: must_exist }
+      - relation: ifp:hasMandatePortfolio
+        from: { class: ifp:Mandate, id: "{mandate_entity_id}" }
+        to:   { class: ifp:Portfolio, id: "{portfolio_id}", resolve: none }
+      - relation: ifp:subjectTo
+        from: { class: ifp:Mandate, id: "{mandate_entity_id}" }
+        to:   { class: ifp:Regulation, id: "{regulation_id}", resolve: must_exist }
+      - relation: ifp:benchmarkedAgainst
+        from: { class: ifp:Portfolio, id: "{portfolio_id}" }
+        to:   { class: ifp:Benchmark, id: "{benchmark_id}", resolve: must_exist }
+    series: []
+  restrictions:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities:
+      - class: ifp:MandateRestriction
+        id: "{restriction_id}"
+        properties:
+          restrictionText: restriction_text
+          restrictionType: restriction_type
+          limitPct: limit_pct
+    relations:
+      - relation: ifp:restricts
+        from: { class: ifp:MandateRestriction, id: "{restriction_id}" }
+        to:   { class: ifp:Mandate, id: "{mandate_entity_id}", resolve: must_exist }
+    series: []
+  restriction_sectors:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: reported_at
+    entities: []
+    relations:
+      - relation: ifp:excludesSector
+        from: { class: ifp:MandateRestriction, id: "{restriction_id}" }
+        to:   { class: ifp:SectorNode, id: "{sector_id}", resolve: must_exist }
+    series: []

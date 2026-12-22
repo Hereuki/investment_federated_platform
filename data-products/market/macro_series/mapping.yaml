@@ -1,0 +1,19 @@
+# Source columns of market.macro_series -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: market.macro_series
+version: 1.0.0
+objects:
+  observations:
+    time:
+      valid_from: period_end
+      valid_to: null
+      known_at: published_at
+    entities: []
+    relations: []
+    series:
+      - series_id: "MACRO-{indicator_id}"
+        subject: { class: ifp:MacroIndicator, id: "{indicator_id}", resolve: must_exist }
+        kind: macro_value
+        ts: period_end
+        value: value
+        unit: "{unit}"

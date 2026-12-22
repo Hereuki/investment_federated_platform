@@ -1,0 +1,16 @@
+# Tags, lineage and targets of reference.fund_holdings.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: reference.fund_holdings
+family: reference
+owner: reference-data
+synthetic: true
+records_availability: true
+residency: { kind: global }
+walls: { kind: none }
+core_graphs: [fund_mandate_benchmark]
+lineage:
+  inputs: []
+public_approved_by: null
+freshness_target_seconds: 604800
+quality_target: "0.980"
+ingest: { mode: batch }

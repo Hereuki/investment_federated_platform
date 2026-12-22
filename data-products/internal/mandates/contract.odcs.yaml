@@ -1,0 +1,63 @@
+# The data contract of internal.mandates (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: internal.mandates
+name: Mandates
+version: 1.0.0
+status: active
+domain: internal
+dataProduct: internal.mandates
+description:
+  purpose: "The client mandates with their portfolios and investment restrictions."
+  limitations: "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall."
+schema:
+  - name: mandates
+    physicalName: mandates.jsonl
+    description: "One row per mandate, with its one portfolio."
+    properties:
+      - { name: mandate_entity_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the mandate." }
+      - { name: mandate_id,        logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: name,              logicalType: string,    required: true,  description: "Name of the mandate." }
+      - { name: objective,         logicalType: string,    required: false, description: "What the mandate is meant to achieve, in the client's words." }
+      - { name: currency,          logicalType: string,    required: true,  description: "Currency of the mandate and of its portfolio." }
+      - { name: client_id,         logicalType: string,    required: true,  description: "The client that gave the mandate." }
+      - { name: portfolio_id,      logicalType: string,    required: true,  description: "Id of the mandate's portfolio." }
+      - { name: portfolio_name,    logicalType: string,    required: true,  description: "Name of the mandate's portfolio." }
+      - { name: nav_amount,        logicalType: number,    required: false, description: "Total value of the portfolio, in its currency." }
+      - { name: benchmark_id,      logicalType: string,    required: true,  description: "The benchmark the portfolio is measured against." }
+      - { name: regulation_id,     logicalType: string,    required: true,  description: "The regulation the mandate must follow." }
+      - { name: valid_from,        logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: reported_at,       logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty mandate_entity_id" }
+  - name: restrictions
+    physicalName: restrictions.jsonl
+    description: "One row per investment restriction of a mandate."
+    properties:
+      - { name: restriction_id,    logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the restriction." }
+      - { name: mandate_id,        logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: mandate_entity_id, logicalType: string,    required: true,  description: "The mandate the restriction applies to." }
+      - { name: restriction_text,  logicalType: string,    required: true,  description: "The wording of the restriction." }
+      - { name: restriction_type,  logicalType: string,    required: true,  description: "sector_exclusion or issuer_limit." }
+      - { name: limit_pct,         logicalType: number,    required: false, description: "The highest share of the portfolio's value allowed, in percent." }
+      - { name: valid_from,        logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: reported_at,       logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty restriction_id" }
+  - name: restriction_sectors
+    physicalName: restriction_sectors.jsonl
+    description: "One row per restriction that forbids a sector: the sector node it forbids."
+    properties:
+      - { name: restriction_id, logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The restriction." }
+      - { name: mandate_id,     logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: sector_id,      logicalType: string,    required: true,  description: "The sector node that may not be bought." }
+      - { name: valid_from,     logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: reported_at,    logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty restriction_id" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: internal-data }

@@ -1,0 +1,116 @@
+# product.yaml files that must be refused, and a few that must pass
+# (test cases DPR-01, DPR-03, DPR-04, DPR-05).
+#
+# Each case starts from the product.yaml of a real product ("base"), removes
+# the keys under "drop" and sets the keys under "set". "expect" lists every
+# code the check must report; an empty list means the file is good.
+#
+# The rules are those of docs/contracts/generated-layout.md, section 3.4.
+
+cases:
+  # --- docs/test-plans/data-products.md, "What it must refuse" ---
+  - case: a product with no wall rule
+    base: internal.holdings
+    drop: [walls]
+    expect: [no_wall_rule]
+  - case: a wall rule of an unknown kind
+    base: internal.holdings
+    set: { walls: { kind: default } }
+    expect: [no_wall_rule]
+  - case: a column wall rule that does not say which kind of wall the column names
+    base: internal.holdings
+    set: { walls: { kind: column, column: mandate_id } }
+    expect: [no_wall_rule]
+  - case: a constant wall rule with no wall
+    base: internal.holdings
+    set: { walls: { kind: constant, walls: [] } }
+    expect: [no_wall_rule]
+  - case: a product with no residency tag
+    base: internal.holdings
+    drop: [residency]
+    expect: [no_residency]
+  - case: a column residency tag that names no column
+    base: internal.clients
+    set: { residency: { kind: column } }
+    expect: [no_residency]
+  - case: a product with no owner
+    base: internal.holdings
+    drop: [owner]
+    expect: [no_owner]
+  - case: a product with an empty owner
+    base: internal.holdings
+    set: { owner: "" }
+    expect: [no_owner]
+  - case: a product that does not say whether its data is synthetic
+    base: internal.holdings
+    drop: [synthetic]
+    expect: [no_synthetic_flag]
+  - case: several things missing at once
+    base: internal.holdings
+    drop: [walls, residency, owner, synthetic]
+    expect: [no_owner, no_residency, no_synthetic_flag, no_wall_rule]
+
+  # --- A derived product declares its inputs (DPR-03) ---
+  - case: a derived product with no declared inputs
+    base: derived.factor_exposures
+    set: { lineage: { inputs: [] } }
+    expect: [derived_without_inputs]
+  - case: a derived product with no lineage at all
+    base: derived.factor_exposures
+    drop: [lineage]
+    expect: [derived_without_inputs]
+  - case: a derived product with an input that is not a registered product
+    base: derived.factor_exposures
+    set: { lineage: { inputs: [internal.holdings, internal.no_such_product] } }
+    expect: [unknown_input]
+
+  # --- A derived product may not be weaker than its inputs (DPR-04) ---
+  - case: behind no wall, with inputs behind a mandate's wall
+    base: derived.factor_exposures
+    set: { walls: { kind: none } }
+    expect: [weaker_wall_rule]
+  - case: a fixed set of walls, with inputs behind the wall each row names
+    base: derived.factor_exposures
+    set: { walls: { kind: constant, walls: [M-EU-001] } }
+    expect: [weaker_wall_rule]
+  - case: a column rule for another kind of wall than its inputs
+    base: derived.factor_exposures
+    set: { walls: { kind: column, column: restricted_list_id, wall_key: restricted_list } }
+    expect: [weaker_wall_rule]
+  - case: a column rule, with an input whose rows list their own walls
+    base: derived.factor_exposures
+    set: { lineage: { inputs: [market.ticks] } }
+    expect: [weaker_wall_rule]
+
+  # --- An internal product behind no wall needs a named approval (DPR-05) ---
+  - case: an internal product behind no wall with no approval
+    base: internal.engagements
+    set: { public_approved_by: null }
+    expect: [missing_public_approval]
+  - case: an internal product behind no wall with an empty approval
+    base: internal.engagements
+    set: { public_approved_by: "  " }
+    expect: [missing_public_approval]
+  - case: an internal product that drops its wall rule to none
+    base: internal.holdings
+    set: { walls: { kind: none } }
+    expect: [missing_public_approval]
+
+  # --- These must pass ---
+  - case: the same rule as its walled inputs
+    base: derived.factor_exposures
+    expect: []
+  - case: a stronger rule than its inputs (each row lists its walls)
+    base: derived.factor_exposures
+    set: { walls: { kind: rows, column: walls } }
+    expect: []
+  - case: a derived product behind no wall whose inputs are behind none
+    base: derived.factor_exposures
+    set: { walls: { kind: none }, lineage: { inputs: [reference.security_master, market.factor_returns] } }
+    expect: []
+  - case: a reference product behind no wall needs no approval
+    base: reference.issuers
+    expect: []
+  - case: an internal product behind no wall with a named approval
+    base: internal.engagements
+    expect: []

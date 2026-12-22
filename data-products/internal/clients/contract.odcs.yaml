@@ -1,0 +1,46 @@
+# The data contract of internal.clients (Open Data Contract Standard 3.2.0).
+# Format: docs/contracts/generated-layout.md, section 3.2.
+apiVersion: v3.2.0
+kind: DataContract
+id: internal.clients
+name: Clients
+version: 1.0.0
+status: active
+domain: internal
+dataProduct: internal.clients
+description:
+  purpose: "The clients behind the mandates and the firm's contact person at each."
+  limitations: "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall."
+schema:
+  - name: clients
+    physicalName: clients.jsonl
+    description: "One row per client."
+    properties:
+      - { name: client_id,       logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the client." }
+      - { name: mandate_id,      logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: domicile_region, logicalType: string,    required: true,  description: "The residency of the row: the region the client is domiciled in." }
+      - { name: name,            logicalType: string,    required: true,  description: "Name of the client (invented)." }
+      - { name: client_type,     logicalType: string,    required: false, description: "pension_fund, family_office, endowment or foundation." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: reported_at,     logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty client_id" }
+  - name: contacts
+    physicalName: contacts.jsonl
+    description: "One row per contact person at a client."
+    properties:
+      - { name: contact_id,      logicalType: string,    required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the contact." }
+      - { name: client_id,       logicalType: string,    required: true,  description: "The client the person is the contact for." }
+      - { name: mandate_id,      logicalType: string,    required: true,  description: "The wall of the row: the id of the mandate it belongs to." }
+      - { name: domicile_region, logicalType: string,    required: true,  description: "The residency of the row: the region the client is domiciled in." }
+      - { name: name,            logicalType: string,    required: true,  description: "Name of the person (invented)." }
+      - { name: job_title,       logicalType: string,    required: false, description: "Job title of the person." }
+      - { name: valid_from,      logicalType: date,      required: true,  description: "First day the row is true." }
+      - { name: reported_at,     logicalType: timestamp, required: true,  description: "Moment the source made the row available." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty contact_id" }
+slaProperties:
+  - { property: frequency, value: 1, unit: d }
+  - { property: latency, value: 24, unit: h }
+customProperties:
+  - { property: ifpOwner, value: internal-data }

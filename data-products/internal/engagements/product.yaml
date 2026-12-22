@@ -1,0 +1,16 @@
+# Tags, lineage and targets of internal.engagements.
+# Format: docs/contracts/generated-layout.md, section 3.4.
+product: internal.engagements
+family: internal
+owner: internal-data
+synthetic: true
+records_availability: false
+residency: { kind: cell }
+walls: { kind: none }
+core_graphs: [esg_stewardship]
+lineage:
+  inputs: []
+public_approved_by: compliance-demo-approval-0003
+freshness_target_seconds: 604800
+quality_target: "0.980"
+ingest: { mode: batch }

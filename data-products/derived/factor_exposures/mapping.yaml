@@ -1,0 +1,23 @@
+# Source columns of derived.factor_exposures -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: derived.factor_exposures
+version: 1.0.0
+objects:
+  exposures:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: computed_at
+    entities:
+      - class: ifp:FactorExposure
+        id: "{exposure_id}"
+        properties:
+          exposureValue: exposure_value
+    relations:
+      - relation: ifp:exposureOf
+        from: { class: ifp:FactorExposure, id: "{exposure_id}" }
+        to:   { class: ifp:Portfolio, id: "{portfolio_id}", resolve: must_exist }
+      - relation: ifp:toFactor
+        from: { class: ifp:FactorExposure, id: "{exposure_id}" }
+        to:   { class: ifp:RiskFactor, id: "{factor_id}", resolve: must_exist }
+    series: []

@@ -1,0 +1,24 @@
+# Source columns of alternative.esg_scores -> ontology terms.
+# Format: docs/contracts/generated-layout.md, section 3.3.
+product: alternative.esg_scores
+version: 1.0.0
+objects:
+  assessments:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: published_at
+    entities:
+      - class: ifp:EsgAssessment
+        id: "{assessment_id}"
+        properties:
+          totalScore: total_score
+          environmentScore: environment_score
+          socialScore: social_score
+          governanceScore: governance_score
+          assessmentDate: assessed_on
+    relations:
+      - relation: ifp:assesses
+        from: { class: ifp:EsgAssessment, id: "{assessment_id}" }
+        to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+    series: []

@@ -1,0 +1,47 @@
+# L2 checks of ifp/opa. NOT part of the platform: "docker compose up" in the repository root
+# never reads this file. Run it with deploy/images/opa/tests/l2/l2.sh, which gives it a
+# project name of its own and removes it afterwards. No port is published; the network is
+# closed (internal), so nothing here reaches the internet or the running platform.
+#
+# OPA_TARGET selects the image: "preview" (the bundle rendered from policy/) or "runtime"
+# (the bundle of generated/policy/, the image the stack runs).
+
+services:
+  opa:
+    image: ifp/opa:l2-${OPA_TARGET:-preview}
+    build:
+      context: ../../../../..
+      dockerfile: deploy/images/opa/Dockerfile
+      target: ${OPA_TARGET:-preview}
+    # The hardening of topology.yaml, image entry ifp/opa.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    networks: [l2]
+    # The image's own HEALTHCHECK is used: nothing is set here.
+
+  checks:
+    image: python:3.13-slim
+    command: ["python", "-I", "/checks/l2_checks.py"]
+    environment:
+      OPA_URL: http://opa:8181
+      FIXTURES: /fixtures
+      CHECK_DECISIONS: ${CHECK_DECISIONS:-1}
+      EXPECTED_REVISION: ${EXPECTED_REVISION:-}
+    volumes:
+      - ./l2_checks.py:/checks/l2_checks.py:ro
+      - ../../../../../policy/tests/fixtures:/fixtures:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    mem_limit: 64m
+    networks: [l2]
+    depends_on:
+      opa:
+        condition: service_healthy
+
+networks:
+  l2:
+    internal: true

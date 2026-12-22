@@ -1,0 +1,14 @@
+# The registered walls of each cell (docs/contracts/generated-layout.md, section 5).
+#
+# A wall is an information barrier around one mandate or one restricted list. A wall counts in
+# a cell only if it is registered here for that cell (tokens.md, 2.4).
+#
+# The same walls are groups of the Keycloak realm (/mandates/<id>, /restricted-lists/<id>) and
+# entries of deploy/keycloak/demo-users.yaml; a test (POL-25) keeps the three equal.
+walls:
+  - { id: M-EU-001, kind: mandate,         cell: eu, label: "Mandate M-EU-001" }
+  - { id: M-EU-002, kind: mandate,         cell: eu, label: "Mandate M-EU-002" }
+  - { id: RL-EU-01, kind: restricted_list, cell: eu, label: "Restricted list RL-EU-01" }
+  - { id: M-US-001, kind: mandate,         cell: us, label: "Mandate M-US-001" }
+  - { id: M-US-002, kind: mandate,         cell: us, label: "Mandate M-US-002" }
+  - { id: RL-US-01, kind: restricted_list, cell: us, label: "Restricted list RL-US-01" }

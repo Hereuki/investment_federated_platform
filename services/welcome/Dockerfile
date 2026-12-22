@@ -15,6 +15,8 @@ RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/welcome/app /app/app
 # The one source file of the demo logins. The Keycloak realm is made from the same file.
 COPY deploy/keycloak/demo-users.yaml /app/demo-users.yaml
+# The labels of the working contexts: the policy's named wall scopes.
+COPY policy/wall_scopes.yaml /app/policy/wall_scopes.yaml
 RUN python -m compileall -q /app/app
 USER 10001:10001
 CMD ["python", "-m", "app"]

@@ -1,0 +1,27 @@
+# The model routing table (docs/contracts/generated-layout.md, section 5; decision Q6, fix F1).
+#
+# The first rule whose "when" holds decides which routes are permitted; "prefer" picks among
+# the permitted routes that are available. How "when" is read: any_of holds if at least one
+# named fact is true; all_of if all are true; not_all if NOT all are true; an absent key
+# holds. All keys present must hold.
+#
+# Facts (derived by the policy, api/opa-policy.md, 7.2):
+#   session_walled       the session's walls are not empty, or it is an all-walls session
+#   data_resident        the build stamp or any envelope of the run says resident
+#   data_synthetic       the build stamp and every envelope of the run say synthetic
+#   cell_synthetic_demo  the cell setting (eu: false, us: true)
+routes:
+  local:  { plan_mode: guided }       # the model inside the cell (or the stub)
+  hosted: { plan_mode: model }        # the hosted API; available only when a key is set
+rules:
+  - id: walled-or-resident
+    when: { any_of: [session_walled, data_resident], not_all: [data_synthetic, cell_synthetic_demo] }
+    permit: [local]
+  - id: walled-or-resident-synthetic-demo
+    when: { any_of: [session_walled, data_resident], all_of: [data_synthetic, cell_synthetic_demo] }
+    permit: [local, hosted]
+  - id: public-global
+    when: {}
+    permit: [local, hosted]
+prefer: [hosted, local]
+on_none: refuse                       # error no_model_permitted

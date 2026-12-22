@@ -424,6 +424,47 @@ def test_27_a_broken_users_file_is_refused(tmp_path):
             users.load_users(str(path))
 
 
+def test_33_the_labels_of_the_working_contexts_come_from_the_policy_wall_scopes(tmp_path):
+    scopes = tmp_path / "wall_scopes.yaml"
+    with open(users.SCOPES_FILE, encoding="utf-8") as handle:
+        text = handle.read()
+    scopes.write_text(text.replace('"Public (EU)"', '"Open data (EU)"'), encoding="utf-8")
+    people = users.load_users(users.USERS_FILE, str(scopes))
+    rita = next(user for user in people if user.username == "rita.research")
+    assert rita.contexts == ("Open data (EU)", "Restricted list RL-EU-01 (EU)")
+
+
+def test_34_every_working_context_of_the_users_file_is_a_wall_scope_of_the_policy():
+    labels = users.load_labels()
+    assert {"eu-public", "eu-m001", "eu-m002", "eu-rl01", "eu-all"} <= set(labels)
+    assert labels["eu-m001"] == "Mandate M-EU-001 (EU)"
+    for user in users.load_users():
+        assert all(label in labels.values() for label in user.contexts)
+
+
+def test_36_the_rendered_policy_data_gives_the_same_labels(tmp_path):
+    # generated/policy/data.json holds the scopes as a map under "ifp" (generated-layout.md, 7.8).
+    labels = users.load_labels()
+    data = {"ifp": {"wall_scopes": {sid: {"label": label, "cell": sid[:2]} for sid, label in labels.items()},
+                    "walls": {}}}
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert users.load_labels(str(path)) == labels
+    path.write_text('{"ifp": {}}', encoding="utf-8")
+    with pytest.raises(users.UsersFileError):
+        users.load_labels(str(path))
+
+
+def test_35_a_missing_or_broken_wall_scopes_file_is_refused(tmp_path):
+    with pytest.raises(users.UsersFileError):
+        users.load_users(users.USERS_FILE, str(tmp_path / "missing.yaml"))
+    for content in ("scopes: []\n", "scopes:\n  - {id: eu-public}\n", "- a\n"):
+        path = tmp_path / "scopes.yaml"
+        path.write_text(content, encoding="utf-8")
+        with pytest.raises(users.UsersFileError):
+            users.load_users(users.USERS_FILE, str(path))
+
+
 @pytest.mark.parametrize(
     "change, word",
     [

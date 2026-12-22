@@ -1,0 +1,18 @@
+# Job role -> agents (docs/contracts/generated-layout.md, section 5).
+#
+# The first agent listed is the default for automatic routing. The roles are the groups
+# /roles/<role> of the Keycloak realm.
+#
+#   steward: true     the role may open steward sessions (steward area)
+#   oversight: true   steward sessions of this role carry flags.oversight (restricted entities,
+#                     approval events)
+#   all_walls: true   the role may open an all-walls steward session without a second person,
+#                     within 1800 seconds of its sign-in (tokens.md, 5.1)
+roles:
+  research-analyst:   { agents: [research] }
+  risk-analyst:       { agents: [risk, research] }
+  client-manager:     { agents: [client] }
+  trader:             { agents: [trading, research] }
+  ops-analyst:        { agents: [ops] }
+  data-steward:       { agents: [ops], steward: true }
+  compliance-officer: { agents: [ops], steward: true, oversight: true, all_walls: true }

@@ -116,7 +116,8 @@ class HealthTests(unittest.TestCase):
                 ready_status, _, ready_raw = sup.call("GET", "/readyz")
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(raw)["service"], service)
-            self.assertEqual((ready_status, json.loads(ready_raw)), (200, self.READY))
+            # No Ontop process runs, so no check is claimed: 200 with an empty list.
+            self.assertEqual((ready_status, json.loads(ready_raw)), (200, {"status": "ready", "checks": {}}))
 
     def test_04_health_check_script_passes_and_fails(self):
         script = "/opt/ifp/supervisor/healthcheck.py"
@@ -140,13 +141,31 @@ class HealthTests(unittest.TestCase):
 class NoBuildTests(unittest.TestCase):
     EXPECTED = {"error": {"code": "slot_idle", "message": server.SLOT_IDLE_MESSAGE, "audit_ref": None}}
 
-    def test_10_every_query_path_of_an_empty_slot_is_503_slot_idle(self):
+    NOT_BUILT = {"error": {"code": "not_implemented", "message": server.NOT_IMPLEMENTED_MESSAGE, "audit_ref": None}}
+
+    def test_10_a_query_on_an_empty_slot_is_503_slot_idle(self):
+        with RunningSupervisor() as sup:
+            for path in ("/v1/sparql", "/v1/sparql?x=1"):
+                status, headers, raw = sup.call("POST", path, body=b"")
+                self.assertEqual(status, 503, path)
+                self.assertEqual(json.loads(raw), self.EXPECTED, path)
+                self.assertEqual(headers["content-type"], "application/json")
+
+    def test_10b_a_query_on_a_steward_endpoint_is_503_slot_not_ready(self):
+        env = {"ONTOP_MODE": "steward", "IFP_SERVICE": "ontop-steward", "SLOT_NO": "", "SLOT_DIR": ""}
+        with RunningSupervisor(env) as sup:
+            status, _, raw = sup.call("POST", "/v1/sparql", body=b"")
+        self.assertEqual((status, json.loads(raw)["error"]["code"]), (503, "slot_not_ready"))
+
+    def test_10c_every_other_path_is_501_not_implemented(self):
         with RunningSupervisor() as sup:
             for method, path in (
                 ("GET", "/"),
                 ("GET", "/sparql?query=SELECT%20*%20%7B%7D"),
                 ("POST", "/sparql"),
-                ("POST", "/v1/sparql"),
+                ("GET", "/v1/sparql"),
+                ("PUT", "/v1/sparql"),
+                ("POST", "/v1/sparql/extra"),
                 ("GET", "/v1/status"),
                 ("GET", "/v1/slot"),
                 ("PUT", "/v1/assignment"),
@@ -158,15 +177,15 @@ class NoBuildTests(unittest.TestCase):
                 ("GET", "/ontop/reformulate"),
             ):
                 status, headers, raw = sup.call(method, path, body=b"" if method != "GET" else None)
-                self.assertEqual(status, 503, f"{method} {path}")
-                self.assertEqual(json.loads(raw), self.EXPECTED, f"{method} {path}")
+                self.assertEqual(status, 501, f"{method} {path}")
+                self.assertEqual(json.loads(raw), self.NOT_BUILT, f"{method} {path}")
                 self.assertEqual(headers["content-type"], "application/json")
 
     def test_11_a_query_body_is_never_echoed_or_logged(self):
         secret = "SELECT ?s WHERE { ?s ?p 'WALLMARK-SECRET-TEXT' }"
         with RunningSupervisor() as sup:
             status, _, raw = sup.call(
-                "POST", "/sparql", body=secret.encode(), headers={"Content-Type": "application/sparql-query", "Authorization": "Bearer abc.def.ghi"}
+                "POST", "/v1/sparql", body=secret.encode(), headers={"Content-Type": "application/sparql-query", "Authorization": "Bearer abc.def.ghi"}
             )
             # The log line is written after the answer was sent: wait for it.
             deadline = time.monotonic() + 5
@@ -185,19 +204,20 @@ class NoBuildTests(unittest.TestCase):
 
     def test_12_a_large_body_still_gets_the_refusal(self):
         with RunningSupervisor() as sup:
-            status, _, raw = sup.call("POST", "/sparql", body=b"x" * (300 * 1024))
+            status, _, raw = sup.call("POST", "/v1/sparql", body=b"x" * (300 * 1024))
         self.assertEqual(status, 503)
         self.assertEqual(json.loads(raw), self.EXPECTED)
 
-    def test_13_head_on_a_query_path_has_no_body(self):
+    def test_13_head_has_no_body(self):
         with RunningSupervisor() as sup:
-            status, _, raw = sup.call("HEAD", "/sparql")
-        self.assertEqual(status, 503)
-        self.assertEqual(raw, b"")
+            status, _, raw = sup.call("HEAD", "/v1/sparql")
+            self.assertEqual((status, raw), (501, b""))
+            status, _, raw = sup.call("HEAD", "/healthz")
+            self.assertEqual((status, raw), (200, b""))
 
     def test_14_an_unknown_method_is_405(self):
         with RunningSupervisor() as sup:
-            status, _, raw = sup.call("BREW", "/sparql")
+            status, _, raw = sup.call("BREW", "/v1/sparql")
         self.assertEqual(status, 405)
         self.assertEqual(json.loads(raw)["error"]["code"], "method_not_allowed")
 
@@ -213,7 +233,7 @@ class NoBuildTests(unittest.TestCase):
 
     def test_16_no_java_process_is_started(self):
         with RunningSupervisor() as sup:
-            sup.call("POST", "/sparql", body=b"SELECT * {}")
+            sup.call("POST", "/v1/sparql", body=b"SELECT * {}")
             time.sleep(0.2)
             commands = []
             for pid in filter(str.isdigit, os.listdir("/proc")):

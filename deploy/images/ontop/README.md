@@ -20,7 +20,8 @@ It starts **no Java process**. It answers on port 8000:
 |---|---|
 | `GET /healthz` | 200 `{"status": "ok", "service": "...", "cell": "..."}` |
 | `GET /readyz` | 200 `{"status": "ready", "checks": {"assignment": true, "endpoint": true}}`, or 503 `not_ready` (see below) |
-| any other path, any usual method | 503 with the standard error body, code `slot_idle` or `slot_not_ready` |
+| `POST /v1/sparql` (the query path) | 503 with the standard error body, code `slot_idle` or `slot_not_ready`. The caller's credentials are not looked at yet |
+| any other path, also `GET /v1/status` | 501 `not_implemented`: not built yet |
 | an unknown method | 405 `method_not_allowed` |
 | bytes that are not HTTP | 400, code `validation_failed` |
 
@@ -31,7 +32,7 @@ What `/readyz` says, by the state of the container:
 | Slot with no assignment (every slot of the skeleton) | 200, both checks true: an empty slot is a healthy slot | 503 `slot_idle` |
 | Slot whose `assignment.json` cannot be read or is not valid | 503, `assignment: false` | 503 `slot_not_ready` |
 | Slot with a valid assignment | 503, `endpoint: false`: the skeleton starts no Ontop, so it cannot serve the build | 503 `slot_not_ready` |
-| Steward modes | 200, both checks true, although no Ontop runs yet | 503 `slot_not_ready` |
+| Steward modes | 200 with no checks (`"checks": {}`): no Ontop runs yet, so nothing is claimed | 503 `slot_not_ready` |
 
 The health check of the container asks `/readyz`.
 
@@ -85,7 +86,7 @@ The second command runs the tests of `tests/` inside the image. The cases are in
 
 ## Measured
 
-- Test stage: 30 tests pass.
+- Test stage: 32 tests pass.
 - A slot container (hardened as above, slot folder mounted read-only) was healthy, used
   18 MiB, and its only process was the supervisor. Measured once.
 - In the full start all 20 slots and the 4 steward endpoints were healthy.

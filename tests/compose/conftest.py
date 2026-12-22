@@ -19,7 +19,14 @@ import yaml
 ROOT = Path(os.environ.get("IFP_REPO_ROOT", Path(__file__).resolve().parents[2]))
 TOPOLOGY = ROOT / "docs" / "contracts" / "topology.yaml"
 TOKENS = ROOT / "docs" / "contracts" / "tokens.md"
-BUILDER_PREFIX = "image-"
+RENDERER = ROOT / "tools" / "render_compose.py"
+# conventions.image_builders.prefix; a test pins the value.
+BUILDER_PREFIX = yaml.safe_load(TOPOLOGY.read_text(encoding="utf-8"))["conventions"]["image_builders"]["prefix"]
+# conventions.in_house_defaults and "hardening" of an image entry: key -> Compose key.
+HARDENING_KEYS = {
+    "user": "user", "read_only_root": "read_only", "tmpfs": "tmpfs", "init": "init",
+    "cap_drop": "cap_drop", "cap_add": "cap_add", "security_opt": "security_opt",
+}
 
 
 def _replace(node, mapping):
@@ -104,48 +111,63 @@ class Expected:
 
     # -- images ---------------------------------------------------------------------------
 
-    def build_notes(self) -> dict[str, str]:
-        notes = {}
-        for match in re.finditer(r"^\s*build:\s*(\S+)[ \t]+#[ \t]*(.+?)\s*$", self.text, re.M):
-            notes.setdefault(match.group(1), match.group(2))
-        return notes
-
     def built_images(self) -> set[str]:
         return {e["build"] for e in self.services.values() if e.get("build")}
 
-    def image_from(self, image: str) -> str:
-        """The image a built image starts from, read from images.built."""
+    def image_entry(self, image: str) -> tuple[dict, dict]:
+        """The entry of a built image under images.built and the values of its placeholders:
+        the entry with that exact name, else the first pattern (ifp/agent-<agent>,
+        ifp/<service>) that fits."""
         patterns = []
         for entry in self.topo["images"]["built"]:
             if entry["name"] == image:
-                return entry["from"]
+                return entry, {}
             if "<" in entry["name"]:
                 patterns.append(entry)
         for entry in patterns:
-            regex = re.sub(r"<\w+>", "[a-z0-9-]+", entry["name"])
-            if re.fullmatch(regex, image):
-                return entry["from"]
+            names = re.findall(r"<(\w+)>", entry["name"])
+            regex = re.sub(r"<\w+>", "([a-z0-9-]+)", entry["name"])
+            match = re.fullmatch(regex, image)
+            if match:
+                return entry, {f"<{n}>": v for n, v in zip(names, match.groups())}
         raise AssertionError(f"{image} is not covered by images.built")
 
+    def image_from(self, image: str) -> str:
+        """The image a built image starts from, read from images.built."""
+        return self.image_entry(image)[0]["from"]
+
     def dockerfile(self, image: str) -> str:
-        for entry in self.topo["images"]["built"]:
-            if entry["name"] == image:
-                return entry["dockerfile"]
-        note = self.build_notes().get(image, "")
-        folder = re.match(r"[A-Za-z0-9_./-]+", note)
-        if folder and "/" in folder.group(0):
-            return folder.group(0).rstrip("/") + "/Dockerfile"
-        if image.startswith("ifp/agent-"):
-            return f"agents/{image[len('ifp/agent-'):]}/Dockerfile"
-        return f"services/{image[len('ifp/'):]}/Dockerfile"
+        entry, values = self.image_entry(image)
+        return _replace(entry["dockerfile"], values)
 
     def from_python_base(self, image: str) -> bool:
         base = self.image_from(image)
         while base.startswith("ifp/"):
-            if base == "ifp/python-base":
+            if base == self.conv["in_house_base"]:
                 return True
             base = self.image_from(base)
         return False
+
+    def in_house(self, image: str | None) -> bool:
+        """conventions: built FROM the in-house base, or its entry says in_house_defaults."""
+        if not image:
+            return False
+        return (image == self.conv["in_house_base"] or self.from_python_base(image)
+                or self.image_entry(image)[0].get("in_house_defaults") is True)
+
+    def hardening(self, entry: dict) -> dict:
+        """What a service's container must carry, as {Compose key: value}: the in-house
+        defaults with the image's own values on top, or only the image's own values."""
+        if entry.get("build"):
+            own = self.image_entry(entry["build"])[0].get("hardening")
+            if self.in_house(entry["build"]):
+                own = {**{k: v for k, v in self.conv["in_house_defaults"].items() if k in HARDENING_KEYS},
+                       **(own or {})}
+        else:
+            (image,) = [e for e in self.topo["images"]["third_party"] if e["name"] == entry["image"]]
+            own = image.get("hardening")
+        assert own is not None, f"{entry['name']}: its image says nothing about hardening"
+        return {HARDENING_KEYS[k]: v for k, v in own.items() if v != []}
 
     def identity(self, name: str) -> str:
         entry = self.services[name]

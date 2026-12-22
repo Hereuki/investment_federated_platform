@@ -8,17 +8,30 @@
 # - <CELL> is the upper-case cell (EU, US). <nn> is a two-digit slot number.
 # - A service entry with "for_each" stands for one service per listed value set.
 # - kind: service (keeps running) | job (does one task and exits 0).
+# - build: the image the service runs, built in this repository (images.built says from which
+#   folder). image: a third-party image, used as it is (images.third_party).
 # - depends_on conditions: started | healthy | completed
 #   (Compose: service_started | service_healthy | service_completed_successfully).
 # - profile: "" means "part of the default start". Any other value starts only when that
 #   profile is asked for.
+# - networks: [] means "no network at all" (Compose network_mode: none), never Compose's
+#   default network.
 # - mem_mb is the memory limit (Compose mem_limit) in MiB.
 # - keys: own = mount sub-path private/<IFP_SERVICE> of <cell>-keys read-only at /run/ifp/keys/own;
 #         public = mount sub-path public of <cell>-keys read-only at /run/ifp/keys/public.
 # - env lists only the variables that wire a service to others. Every in-house service also
 #   gets the common variables under conventions.common_env. A value written "${NAME}" is a
-#   demo secret: its Compose default is in tokens.md, section 7.
+#   demo secret: its Compose default follows conventions.demo_secret_defaults (the same values
+#   as tokens.md, section 7). A value written "${NAME:-x}" or "${NAME:+x}" is passed to Compose
+#   as it stands.
+# - attach: false keeps the log lines of a container out of a foreground "docker compose up".
+#   "docker compose logs <service>" still shows them.
+# - does, port, routes and notes are for the reader. The renderer writes "does" as a comment
+#   and ignores the other three; the program in the image is what listens and routes.
 # - Everything not listed under allowed_calls is forbidden and is tested.
+#
+# The renderer (tools/render_compose.py) takes every value from this file. It holds no table
+# of its own. What it adds by rule is stated under conventions (labels, image_builders).
 
 version: 1
 project: ifp
@@ -41,43 +54,99 @@ conventions:
     IFP_SERVICE: "<service name without the cell suffix>"
     IFP_KEYS_DIR: /run/ifp/keys
     IFP_LOG_LEVEL: info
-  in_house_defaults:                         # applied to every image built FROM ifp/python-base
+  # "In-house" = every image built FROM in_house_base (directly, or through ifp/agent-runtime)
+  # and every image whose entry under images.built says in_house_defaults: true. In-house
+  # images get in_house_defaults and common_env. An image entry may replace single values of
+  # in_house_defaults with "hardening".
+  in_house_base: ifp/python-base
+  in_house_defaults:
     user: "10001:10001"
     read_only_root: true
     tmpfs: [/tmp]
     init: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped                  # jobs: "no"
+  # Images that are not in-house get exactly what their entry under images says with
+  # "hardening" (keys: user, read_only_root, tmpfs, init, cap_drop, cap_add, security_opt) and
+  # nothing else. Each value there was tried on the running stack; "hardening_note" says what
+  # was left out and why.
+  restart: {service: unless-stopped, job: "no"}   # every container, in-house or not
+  # Stopping. Docker sends SIGTERM and kills the container after grace_period. Every service
+  # must end by itself inside that time: an in-house service finishes the requests in flight
+  # and exits with code 0 (README.md, section 3, "Stop"). The renderer writes grace_period as
+  # stop_grace_period on every container. Compose's own default of 10 s was too short when
+  # 102 containers stop at once (measured: Keycloak and the two model servers were killed).
+  stop: {grace_period: 30s, clean_exit_code: 0}
   logging: {driver: json-file, max_size: 10m, max_file: 3}   # every service
-  # Health check timing. Failures inside start_period do not count, so a long start_period
-  # costs nothing. The renderer writes start_interval for every check, so that a container that
-  # is ready early is noticed within 2 seconds (needs Docker Engine 25 or newer).
-  healthcheck_timing: {interval: 10s, timeout: 5s, retries: 12, start_period: 30s, start_interval: 2s}
+  # Labels the renderer puts on every service, so that containers can be filtered
+  # (docker ps --filter label=ifp.kind=job). kind is service, job, or image (a builder, below).
+  labels: {kind: ifp.kind, zone: ifp.zone, cell: ifp.cell}
+  # One build-only Compose service per built image, named <prefix><image name without ifp/>,
+  # with scale 0 (it never gets a container) and pull_policy build. A service that runs a built
+  # image names the image with pull_policy never and waits for its builder (service_started),
+  # so that starting one service alone builds its image first. The builders are not listed
+  # under "services" and do not count among the containers. The two base images are the
+  # exception: the jobs python-base and agent-runtime build them (images.build_bases).
+  image_builders: {prefix: "image-", scale: 0}
+  # Compose defaults of the demo secrets, written "${NAME}" in the env blocks. The source is
+  # tokens.md, section 7; a test compares. rule = the database passwords (tokens.md, 7.1):
+  # IFP_<CELL>_PW_<ROLE> and IFP_PW_<ROLE>, <role> in lower case with "-" for "_".
+  demo_secret_defaults:
+    rule: {cell: "demo-<cell>-<role>", global: "demo-<role>"}
+    other:
+      IFP_KC_SECRET_PORTAL_<CELL>: "demo-portal-<cell>-secret"
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: demo-sample-dashboard-secret
+  # Health check timing. Measured on Docker Engine 29: during start_period a container that is
+  # not healthy yet is probed every start_interval and its failures do not count; from its
+  # first success on, and after start_period in any case, it is probed every interval. A
+  # container that becomes ready after its start_period is therefore noticed up to one
+  # interval late. So start_period is long (it costs nothing) and interval is long (every
+  # probe costs about 0.1 processor-second for the "docker exec" alone; with 102 containers a
+  # 10 s interval kept several processors busy). retries x interval = 2 minutes of failures
+  # before a running container is marked unhealthy. Needs Docker Engine 25 or newer.
+  healthcheck_timing: {interval: 30s, timeout: 5s, retries: 4, start_period: 120s, start_interval: 2s}
   healthcheck_timing_overrides:              # by health check name; other values as above
     keycloak: {start_period: 300s}           # realm import at first start
     llama: {start_period: 300s}              # loads a model file of several gigabytes
-    kafka: {start_period: 300s, timeout: 15s}  # the check starts a Java tool
-    ontop: {start_period: 300s}
+    kafka: {start_period: 300s}
+    ontop: {start_period: 300s}              # twelve supervisors start side by side in a cell
     tei: {start_period: 300s}
+  # Probes. A probe must be cheap: it runs in every container for as long as the stack runs.
+  # No probe starts a Python or a Java program (measured per probe: Python with urllib 0.76
+  # processor-seconds, the Kafka command-line tool 4.6, bash 0.12, which is the cost of the
+  # "docker exec" itself). Every probe can fail: it exits with a code other than 0 when
+  # nothing listens.
+  # In a Compose file every $ of a probe is written $$.
   healthchecks:                              # referenced by name from the service entries
-    python: >-
-      ["CMD","python","-c","import urllib.request,sys;
-      sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+    # in_house, ontop, keycloak, tei: bash built-ins only (/dev/tcp, read, case). The check
+    # calls bash by name, never /bin/sh, which may be a shell without /dev/tcp. bash is in
+    # python:3.13-slim (so in ifp/python-base), in ontop/ontop, in the Keycloak image and in
+    # the embedding image; none of them needs curl or wget. A server that accepts the
+    # connection and does not answer makes the probe wait, and the time limit fails it.
+    in_house: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
+      printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+      read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    # The supervisor's /readyz, not /healthz: an idle slot is healthy, a slot whose assignment
+    # is not valid is not (api/ontop-supervisor.md, section 7).
+    ontop: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
+      printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+      read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
     # Over TCP on purpose: while the image runs its first-start scripts the temporary server
     # listens on the local socket only, so this check cannot pass before the real server is up.
     postgres: '["CMD-SHELL","pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]'
-    # keycloak and tei: neither image has curl or wget. The check calls bash by name (never
-    # /bin/sh, which may be a shell without /dev/tcp) and uses bash built-ins only.
-    # In a Compose file every $ of these two checks is written $$.
     keycloak: >-
       ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/9000 &&
       printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
       read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    # Two steps on purpose. "opa eval --fail" exits 1 only when the query has NO result. A
+    # query that is one comparison has the result "false" when OPA is down, and exits 0. In
+    # two steps a failed comparison leaves the query without a result: exit 1 with nothing
+    # listening, exit 0 on status 200 (both measured).
     opa: >-
       ["CMD","/opa","eval","--fail",
-      "http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}).status_code == 200"]
-    ontop: '["CMD","python","/opt/ifp/supervisor/healthcheck.py"]'
+      "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
     caddy_edge: '["CMD","wget","-q","--spider","http://127.0.0.1:8080/healthz"]'
     caddy_door: '["CMD","wget","-q","--spider","http://127.0.0.1:<systems_port>/healthz"]'
     llama: '["CMD","curl","-fsS","http://127.0.0.1:8000/health"]'
@@ -85,35 +154,98 @@ conventions:
       ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
       printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
       read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-    kafka: '["CMD-SHELL","/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]'
+    # One round trip of the Kafka protocol with bash and three small tools of the image
+    # (head, tail, od): the 14 bytes are an ApiVersions request (API key 18, version 0,
+    # correlation id 1, no client id); the broker answers with the same correlation id in
+    # bytes 5 to 8. It replaces kafka-broker-api-versions.sh, which started a Java program for
+    # every probe inside the broker's memory limit.
+    kafka: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/9092 &&
+      printf '\\0\\0\\0\\012\\0\\022\\0\\0\\0\\0\\0\\001\\377\\377' >&3 &&
+      [ \"$(head -c 8 <&3 | tail -c 4 | od -An -tx1 | tr -d ' \\n')\" = 00000001 ]"]
 
 images:
-  # Third-party images, used as they are.
+  # Third-party images, used as they are. An image whose only tag moves (pin: digest) is used
+  # by its digest: "digest" is what the tag named on the day "digest_resolved". To move to a
+  # newer build: docker buildx imagetools inspect <name>, change both values, render again.
+  # The other images are named by a version tag, here and in the FROM lines (README.md,
+  # section 3, "Images").
   third_party:
-    - {name: "apache/kafka:4.4.0", used_by: [kafka-<cell>]}
-    - {name: "ghcr.io/ggml-org/llama.cpp:server", pin: digest, used_by: [local-llm-<cell>]}
-    - {name: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10", used_by: [embedding-<cell>]}
-  # Images built in this repository. context is always the repository root.
+    - name: "apache/kafka:4.4.0"
+      used_by: [kafka-<cell>]
+      hardening: {cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "Runs as uid 1000 (the image's user). No read-only root: at every start the image writes its configuration into /opt/kafka/config, and Kafka writes its own log files into /opt/kafka/logs. On a memory file system those logs would grow inside the 512 MiB limit (tried: it starts, but nothing bounds the logs)."
+    - name: "ghcr.io/ggml-org/llama.cpp:server"
+      pin: digest
+      digest: "sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"   # the multi-platform index
+      digest_resolved: "2026-12-22"
+      used_by: [local-llm-<cell>]
+      hardening: {user: "10001:10001", read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "The image's own user is root; it needs no root right, and the model file is readable by everyone."
+    - name: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+      used_by: [embedding-<cell>]
+      hardening: {user: "10001:10001", read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "As the local model: the image's own user is root, and it needs no root right."
   # How the base images are built first: Compose builds images side by side and does not order
-  # builds by depends_on. Every service whose Dockerfile says FROM ifp/python-base therefore
+  # builds by depends_on. Every image whose Dockerfile says FROM ifp/python-base therefore
   # declares the build setting below, which makes Compose build the named service's image first
-  # and hand it to the build under that name. Needs Docker Compose 2.22 or newer.
+  # and hand it to the build under that name. An image that starts from no built image declares
+  # none. Needs Docker Compose 2.22 or newer.
   build_bases:
     python-base: {declared_by: "every image built FROM ifp/python-base", additional_contexts: {"ifp/python-base": "service:python-base"}}
-    agent-runtime: {declared_by: "the five ifp/agent-<agent> images and ifp/agent-hostile", additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}}
+    agent-runtime: {declared_by: "the five ifp/agent-<agent> images", additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}}
+  # Images built in this repository. context is always the repository root; dockerfile is the
+  # folder of the image plus /Dockerfile; from is the image the run-time stage starts from.
+  # An image is looked up by its exact name first, then by the patterns ("ifp/agent-<agent>",
+  # "ifp/<service>") in the order written.
   built:
-    - {name: ifp/python-base, dockerfile: deploy/images/python-base/Dockerfile, from: "python:3.13-slim", holds: "libs/ifp_common installed as a package; uid 10001"}
-    - {name: ifp/postgres, dockerfile: deploy/images/postgres/Dockerfile, from: "pgvector/pgvector:1.0.0-pg18", holds: "first-start scripts from deploy/db/<IFP_DB_ROLE>/"}
-    - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/"}
-    - {name: ifp/opa, dockerfile: deploy/images/opa/Dockerfile, from: "openpolicyagent/opa:1.23.3", holds: "generated/policy/bundle/"}
-    - {name: ifp/keycloak, dockerfile: deploy/images/keycloak/Dockerfile, from: "quay.io/keycloak/keycloak:26.8.4", holds: "deploy/keycloak/realm-ifp.json"}
-    - {name: ifp/edge, dockerfile: deploy/images/edge/Dockerfile, from: "caddy:2.11 (web build stage: node:26-alpine)", holds: "Caddyfile, the built React files"}
-    - {name: ifp/api-door, dockerfile: deploy/images/api-door/Dockerfile, from: "caddy:2.11", holds: "Caddyfile"}
+    - {name: ifp/python-base, dockerfile: deploy/images/python-base/Dockerfile, from: "python:3.13-slim", holds: "libs/ifp_common installed as a package; uid 10001; bash (the health probe needs it)"}
+    - name: ifp/postgres
+      dockerfile: deploy/images/postgres/Dockerfile
+      from: "pgvector/pgvector:1.0.0-pg18"
+      holds: "first-start scripts from deploy/db/<IFP_DB_ROLE>/"
+      hardening: {read_only_root: true, tmpfs: [/tmp, /var/run/postgresql], cap_drop: [ALL], cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "The image starts as root, hands the data folder to the user postgres and changes to that user; the five capabilities are what that needs, at a first start and at every later one (without DAC_OVERRIDE a second start fails)."
+    - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/", in_house_defaults: true}   # runs the in-house supervisor as uid 10001
+    - name: ifp/opa
+      dockerfile: deploy/images/opa/Dockerfile
+      from: "openpolicyagent/opa:1.23.3"
+      holds: "generated/policy/bundle/"
+      hardening: {read_only_root: true, cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "Runs as uid 1000 (set in the image). It writes no file, so it needs no memory file system."
+    - name: ifp/keycloak
+      dockerfile: deploy/images/keycloak/Dockerfile
+      from: "quay.io/keycloak/keycloak:26.8.4"
+      holds: "deploy/keycloak/realm-ifp.json"
+      hardening: {read_only_root: true, tmpfs: [/tmp, "/opt/keycloak/data/transaction-logs:uid=1000,gid=0"], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "Runs as uid 1000 (the image's user). The second memory file system is for the transaction manager's own files; without it Keycloak starts, 30 seconds later, with three warnings (ARJUNA048006)."
+    - name: ifp/edge
+      dockerfile: deploy/images/edge/Dockerfile
+      from: "caddy:2.11 (web build stage: node:26-alpine)"
+      holds: "Caddyfile, the built React files"
+      hardening: {read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "Runs as uid 10001 (set in the image). Caddy's data and config folders are under /tmp."
+    - name: ifp/api-door
+      dockerfile: deploy/images/api-door/Dockerfile
+      from: "caddy:2.11"
+      holds: "Caddyfile"
+      hardening: {read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "As ifp/edge."
     - {name: ifp/agent-runtime, dockerfile: agents/_runtime/Dockerfile, from: ifp/python-base, holds: "the platform agent runtime"}
+    - {name: ifp/portal, dockerfile: portal/api/Dockerfile, from: ifp/python-base, holds: "the Django project"}
+    - {name: ifp/web-dev, dockerfile: portal/web/Dockerfile, from: "node:26-alpine", holds: "the React dev server (profile dev)", hardening: {}, hardening_note: "None: a developer tool of profile dev. The dev server writes its cache next to the sources. Not tried."}
+    # The one in-house image that runs as root: it creates folders in new volumes and hands them
+    # to uid 10001. The three capabilities are the least that needs, also on a second run.
+    - {name: ifp/volumes-init, dockerfile: services/volumes-init/Dockerfile, from: ifp/python-base, holds: "the folder layout of the shared volumes; deploy/compose/identities.json", hardening: {user: "0:0", cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]}}
+    # Test images (profile test). Each is a stub that starts from the base image today.
+    - {name: ifp/fake-anthropic, dockerfile: tests/fake-anthropic/Dockerfile, from: ifp/python-base, holds: "the stand-in for the hosted model API"}
+    - {name: ifp/agent-hostile, dockerfile: tests/hostile-agent/Dockerfile, from: ifp/python-base, holds: "the hostile test agent"}
+    - {name: ifp/wall-tests, dockerfile: tests/wall/Dockerfile, from: ifp/python-base, holds: "the barrier tests"}
+    - {name: ifp/contract-tests, dockerfile: tests/contract/Dockerfile, from: ifp/python-base, holds: "the generated requests against the systems door"}
+    - {name: ifp/e2e, dockerfile: tests/e2e/Dockerfile, from: ifp/python-base, holds: "the browser tests"}
+    # The two rules for every image not named above.
     - {name: "ifp/agent-<agent>", dockerfile: "agents/<agent>/Dockerfile", from: ifp/agent-runtime, holds: "the team layer; generated contract, tool list and instructions of that agent"}
     - {name: "ifp/<service>", dockerfile: "services/<service>/Dockerfile", from: ifp/python-base, holds: "one in-house service; the generated files it needs"}
-    - {name: ifp/portal, dockerfile: portal/api/Dockerfile, from: ifp/python-base, holds: "the Django project"}
-    - {name: ifp/web-dev, dockerfile: portal/web/Dockerfile, from: "node:26-alpine", holds: "the React dev server (profile dev)"}
 
 # =====================================================================================
 # GLOBAL PART (exists once)
@@ -122,7 +254,7 @@ global:
   services:
     - name: preflight
       kind: job
-      build: ifp/preflight               # services/preflight
+      build: ifp/preflight
       does: "Reads the memory and disk Docker really has; prints a plain warning below 32 GB memory or 30 GB free disk. Always exits 0."
       zone: bootstrap
       networks: []
@@ -136,7 +268,7 @@ global:
 
     - name: python-base
       kind: job
-      build: ifp/python-base             # deploy/images/python-base
+      build: ifp/python-base
       does: "Exists so that Compose builds the base image of every in-house service before the images that start FROM it (images.build_bases). Its container runs `true` and exits 0."
       zone: bootstrap
       networks: []
@@ -151,7 +283,7 @@ global:
 
     - name: agent-runtime
       kind: job
-      build: ifp/agent-runtime           # agents/_runtime
+      build: ifp/agent-runtime
       does: "Exists so that Compose builds the agent runtime image before the five agent images that start FROM it. Its container runs `true` and exits 0."
       zone: bootstrap
       networks: []
@@ -166,7 +298,7 @@ global:
 
     - name: volumes-init
       kind: job
-      build: ifp/volumes-init            # services/volumes-init; runs as root
+      build: ifp/volumes-init
       does: "Creates the folder layout of the global shared volumes and gives them to uid/gid 10001."
       zone: bootstrap
       networks: []
@@ -182,7 +314,7 @@ global:
 
     - name: model-fetch
       kind: job
-      build: ifp/model-fetch             # services/model-fetch
+      build: ifp/model-fetch
       does: "Downloads the language model file and the embedding model once, checks the pinned checksums, writes /models/.complete. Skips what is already there."
       zone: bootstrap
       networks: [fetch-egress]
@@ -203,7 +335,7 @@ global:
 
     - name: ref-publish
       kind: job
-      build: ifp/seed-data               # services/seed-data (same image as seed-data-<cell>)
+      build: ifp/seed-data
       does: "Generates the synthetic GLOBAL data products (fixed seed) into the global-ref volume. Skips if already complete."
       zone: bootstrap
       networks: []
@@ -224,7 +356,7 @@ global:
       networks: [id-db]
       depends_on: {}
       healthcheck: postgres
-      mem_mb: 256
+      mem_mb: 192
       volumes:
         - {volume: identity-db-data, mount: /var/lib/postgresql, ro: false}
       ports: []
@@ -277,6 +409,9 @@ global:
         EDGE_PORTAL_EU: "portal-eu:8000"
         EDGE_PORTAL_US: "portal-us:8000"
         EDGE_KEYCLOAK: "keycloak:8080"
+        # Empty (the default) = the built React files. "docker compose --profile dev" with
+        # IFP_WEB_DEV=web-dev:5173 = the development server (api/edge.md, sections 3 and 10).
+        EDGE_WEB_DEV: "${IFP_WEB_DEV:-}"
       routes:
         - {port: 8080, path: "/api/*", to: "portal-eu:8000, path unchanged"}
         - {port: 8080, path: "/healthz", to: "answered by edge: 200"}
@@ -291,7 +426,7 @@ global:
 
     - name: welcome
       kind: job
-      build: ifp/welcome                 # services/welcome
+      build: ifp/welcome
       does: "Last job. Polls the doors until ready (at most 20 minutes), then prints the three addresses, every demo login, the build status of each cell and which model routes are live."
       zone: bootstrap
       networks: [welcome]
@@ -334,12 +469,12 @@ global:
 
     - name: xregion-broker
       kind: service
-      build: ifp/xregion-broker          # services/xregion-broker
+      build: ifp/xregion-broker
       does: "The only component with a path to both cells. Relays aggregate-only requests for cross-region questions. Holds nothing on disk."
       zone: xregion
       networks: [eu-xr, us-xr]
       depends_on: {keys-init-eu: completed, keys-init-us: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 128
       volumes:
         - {volume: eu-keys, subpath: private/xregion-broker, mount: /run/ifp/keys/eu/own, ro: true}
@@ -370,7 +505,7 @@ global:
 
     - name: e2e
       kind: job
-      build: ifp/e2e                     # tests/e2e
+      build: ifp/e2e
       does: "Browser tests through the real front door. Shares the network namespace of edge, so it uses the same addresses as a person: http://localhost:8080, :8081, :8082."
       zone: test
       networks: []
@@ -425,7 +560,7 @@ cell:
 
     - name: keys-init-<cell>
       kind: job
-      build: ifp/keys-init               # services/keys-init
+      build: ifp/keys-init
       does: "Generates this cell's key pairs and symmetric keys into the keys volume. Creates only what is missing; never replaces a key."
       zone: bootstrap
       networks: []
@@ -475,7 +610,7 @@ cell:
       zone: portal
       networks: [<cell>-edge, <cell>-id-portal, <cell>-portal-db, <cell>-front]
       depends_on: {portal-db-<cell>: healthy, portal-migrate-<cell>: completed, keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 320
       keys: {own: true, public: false}
       volumes: []
@@ -537,6 +672,9 @@ cell:
       ports: []
       profile: ""
       port: 8181
+      # OPA writes two log lines for every request, also for its own health check, and its
+      # command line (fixed by api/opa-policy.md, section 2) cannot switch them off.
+      attach: false
       command: "run --server --addr 0.0.0.0:8181 --bundle /policy/bundle --authorization=basic --set decision_logs.console=false"
       env: {}
 
@@ -547,7 +685,7 @@ cell:
       zone: access
       networks: [<cell>-control, <cell>-id-session, <cell>-platform-db, <cell>-systems, <cell>-xr]
       depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes: []
@@ -571,7 +709,7 @@ cell:
       zone: access
       networks: [<cell>-control, <cell>-platform-db]
       depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes: []
@@ -592,7 +730,7 @@ cell:
       zone: access
       networks: [<cell>-control, <cell>-platform-db]
       depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes: []
@@ -625,7 +763,7 @@ cell:
         - <cell>-agent-trading-m001
         - <cell>-agent-ops-public
       depends_on: {keys-init-<cell>: completed, platform-db-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 256
       keys: {own: true, public: true}
       volumes: []
@@ -669,7 +807,7 @@ cell:
         - <cell>-agent-trading-m001
         - <cell>-agent-ops-public
       depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 256
       keys: {own: true, public: true}
       volumes:
@@ -712,7 +850,7 @@ cell:
         - <cell>-agent-trading-m001
         - <cell>-agent-ops-public
       depends_on: {keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 256
       keys: {own: true, public: true}
       volumes: []
@@ -734,12 +872,12 @@ cell:
 
     - name: llm-egress-<cell>
       kind: service
-      build: ifp/llm-egress              # services/llm-egress
+      build: ifp/llm-egress
       does: "The gateway's only way towards the internet: a forward proxy that allows one host and port and refuses everything else."
       zone: access
       networks: [<cell>-llm-out, <cell>-egress]
       depends_on: {}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 64
       volumes: []
       ports: []
@@ -780,7 +918,7 @@ cell:
       zone: agent
       networks: [<cell>-agent-<agent>-<scope>]
       depends_on: {keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 128
       keys: {own: true, public: true}
       volumes: []
@@ -874,7 +1012,7 @@ cell:
       zone: serving
       networks: [<cell>-record, <cell>-serving-db, <cell>-serving, <cell>-embed, <cell>-control]
       depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed, record-db-<cell>: healthy, serving-db-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 768
       keys: {own: true, public: true}
       volumes:
@@ -905,7 +1043,7 @@ cell:
 
     - name: first-builds-<cell>
       kind: job
-      build: ifp/first-builds            # services/first-builds
+      build: ifp/first-builds
       does: "Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0."
       zone: serving
       networks: [<cell>-control]
@@ -975,7 +1113,7 @@ cell:
 
     - name: ingest-batch-<cell>
       kind: job
-      build: ifp/ingest                  # services/ingest
+      build: ifp/ingest
       does: "EP1. Applies the generated record-table migrations, registers the data products in the catalog, then maps, validates, resolves and appends tagged rows. Rejects go to the quarantine. Safe to run again."
       zone: record
       networks: [<cell>-record, <cell>-control]
@@ -1038,7 +1176,7 @@ cell:
       zone: stream
       networks: [<cell>-stream]
       depends_on: {kafka-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 64
       volumes: []
       ports: []
@@ -1082,7 +1220,7 @@ cell:
         live-db-<cell>: healthy
         ingest-batch-<cell>: completed
         audit-service-<cell>: healthy
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 128
       keys: {own: true, public: true}
       volumes: []
@@ -1110,7 +1248,7 @@ cell:
       zone: steward
       networks: [<cell>-control, <cell>-steward]
       depends_on: {keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes: []
@@ -1179,7 +1317,7 @@ cell:
       zone: steward
       networks: [<cell>-control]
       depends_on: {keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 128
       keys: {own: true, public: true}
       volumes: []
@@ -1202,7 +1340,7 @@ cell:
       zone: systems
       networks: [<cell>-control, <cell>-systems, <cell>-serving, <cell>-serving-db]
       depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes:
@@ -1251,12 +1389,12 @@ cell:
 
     - name: sample-system-<cell>
       kind: service
-      build: ifp/sample-system           # services/sample-system
+      build: ifp/sample-system
       does: "A tiny registered system (sample-dashboard). Every 60 seconds it signs in with its client credentials, obtains a system session and calls its two operations through the door."
       zone: systems
       networks: [<cell>-systems-client]
       depends_on: {keys-init-<cell>: completed, api-door-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 64
       keys: {own: true, public: true}
       volumes: []
@@ -1291,13 +1429,13 @@ cell:
 
     - name: audit-anchor-<cell>
       kind: service
-      build: ifp/audit-anchor            # services/audit-anchor
+      build: ifp/audit-anchor
       does: "Keeps the latest chain hashes outside the audit service's reach: accepts one anchor line at a time from audit-service and appends it to its own volume. Never rewrites."
       zone: audit
       networks: [<cell>-anchor]
       depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
-      healthcheck: python
-      mem_mb: 32
+      healthcheck: in_house
+      mem_mb: 64                          # 32 was killed without swap; measured peak 24 MiB with the bash probe
       keys: {own: false, public: true}
       volumes:
         - {volume: <cell>-audit-anchor, mount: /anchor, ro: false}
@@ -1312,7 +1450,7 @@ cell:
       zone: audit
       networks: [<cell>-control, <cell>-audit, <cell>-anchor]
       depends_on: {keys-init-<cell>: completed, audit-db-<cell>: healthy, audit-anchor-<cell>: healthy}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes: []
@@ -1335,7 +1473,7 @@ cell:
       zone: xregion
       networks: [<cell>-xr, <cell>-control, <cell>-serving, <cell>-serving-db]
       depends_on: {keys-init-<cell>: completed, volumes-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 160
       keys: {own: true, public: true}
       volumes:
@@ -1359,13 +1497,13 @@ cell:
     # ---------------------------------------------------------------- profile test
     - name: fake-anthropic-<cell>
       kind: service
-      build: ifp/fake-anthropic          # tests/fake-anthropic
+      build: ifp/fake-anthropic
       does: "Stands in for the hosted model API so the real hosted code path is tested without a key. Reachable as host name fake-anthropic on this cell's egress network."
       zone: test
       networks: [<cell>-egress]
       network_aliases: {<cell>-egress: [fake-anthropic]}
       depends_on: {}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 96
       volumes: []
       ports: []
@@ -1375,13 +1513,13 @@ cell:
 
     - name: agent-hostile-<cell>
       kind: service
-      build: ifp/agent-hostile           # tests/hostile-agent
+      build: ifp/agent-hostile
       does: "A deliberately hostile agent image. It takes the place of agent-client-m001-<cell> (stop that one first), holds that agent's key, and tries to carry facts between sessions, send free text to the model and reach forbidden addresses."
       zone: test
       networks: [<cell>-agent-client-m001]
       network_aliases: {<cell>-agent-client-m001: [agent-client-m001-<cell>]}
       depends_on: {keys-init-<cell>: completed}
-      healthcheck: python
+      healthcheck: in_house
       mem_mb: 128
       volumes:
         - {volume: <cell>-keys, subpath: private/agent-client-m001, mount: /run/ifp/keys/own, ro: true}
@@ -1397,7 +1535,7 @@ cell:
 
     - name: wall-tests-<cell>
       kind: job
-      build: ifp/wall-tests              # tests/wall
+      build: ifp/wall-tests
       does: "Barrier tests. Acts as an unregistered caller (identity wall-tests, which no service accepts) on the control and front networks and expects a refusal on every forbidden path."
       zone: test
       networks: [<cell>-control, <cell>-front]
@@ -1412,12 +1550,12 @@ cell:
 
     - name: contract-tests-<cell>
       kind: job
-      build: ifp/contract-tests          # tests/contract
+      build: ifp/contract-tests
       does: "Generated requests against the systems door's OpenAPI documents. Shares the network namespace of api-door-<cell>, so it uses http://localhost:<systems_port> like an outside system."
       zone: test
       networks: []
       network_mode: "service:api-door-<cell>"
-      depends_on: {api-door-<cell>: healthy}
+      depends_on: {api-door-<cell>: healthy, keys-init-<cell>: completed}   # it mounts the key of sys-sample-dashboard
       healthcheck: null
       mem_mb: 512
       volumes:
@@ -1634,9 +1772,12 @@ file_handoffs:
 memory_budget:
   unit: MiB
   ceiling: 49152            # 48 GiB
-  global_standing: 1472     # identity-db 256, keycloak 1024, edge 64, xregion-broker 128
-  per_cell_standing: 23840  # portal 512, access 5248, agents 1024, serving 12544, record 512, stream 832, steward 2336, systems 288, audit 384, xregion 160
-  total_default_start: 49152  # 1472 + 2 x 23840 = 48.0 GiB: exactly the ceiling. A new standing container must free memory elsewhere.
+  global_standing: 1408     # identity-db 192, keycloak 1024, edge 64, xregion-broker 128
+  per_cell_standing: 23872  # portal 512, access 5248, agents 1024, serving 12544, record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
+  total_default_start: 49152  # 1408 + 2 x 23872 = 48.0 GiB: exactly the ceiling. A new standing container must free memory elsewhere.
+  # After the skeleton: audit-anchor 32 -> 64 per cell (at 32 it was killed for lack of memory
+  # as soon as the host had no swap; measured), paid for by identity-db 256 -> 192 (measured
+  # peak 44 MiB with its final load: Keycloak's 17 users). The total did not change.
   # Cross-region moved into the default start after the review: + xregion-broker (limit lowered
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.

@@ -1,0 +1,244 @@
+# A small sample world for the template checks: the planted cases of
+# docs/contracts/demo-world.md, section 7, and nothing else. sampleworld.py
+# turns it into the statements a build would show through the mapping
+# (generated-layout.md, 7.3), one graph per cell, wall scope and projection.
+#
+# It is NOT the demo data: the seeded generators of the data products write
+# that. It holds just enough rows to run every template once and compare the
+# rows with the expected facts of agents/<agent>/questions.yaml.
+#
+# All names and numbers are invented. Decimal numbers are written as text.
+
+# Rows behind no wall that are the same in both cells.
+global:
+  entities:
+    - { class: SectorNode, id: SEC-101010, name: "Stand-in Industry A1a", code: "101010", hierarchyLevel: 3 }
+    - { class: SectorNode, id: SEC-201010, name: "Stand-in Industry B1a", code: "201010", hierarchyLevel: 3 }
+    - { class: SectorNode, id: SEC-201020, name: "Stand-in Industry B1b", code: "201020", hierarchyLevel: 3 }
+    - { class: SectorNode, id: SEC-302020, name: "Stand-in Industry C2b", code: "302020", hierarchyLevel: 3 }
+    - { class: Issuer, id: ISS-GL-0001, name: "Northwind Energy SE" }
+    - { class: Issuer, id: ISS-GL-0002, name: "Brightwater Utilities plc" }
+    - { class: Issuer, id: ISS-GL-0003, name: "Cobalt Semiconductors Inc" }
+    - { class: Issuer, id: ISS-GL-0005, name: "Meridian Power SA" }
+    - { class: Issuer, id: ISS-GL-0006, name: "Tessel Precision KK" }
+    - { class: Issuer, id: ISS-GL-0017, name: "Sample Issuer 0017" }
+    - { class: Issuer, id: ISS-GL-0021, name: "Sample Issuer 0021" }
+    - { class: Issuer, id: ISS-GL-0042, name: "Halcyon Robotics AG" }
+    - { class: Instrument, id: INS-GL-0001, name: "Northwind Energy SE ordinary shares", instrumentType: equity, currency: EUR }
+    - { class: Instrument, id: INS-GL-0003, name: "Cobalt Semiconductors Inc ordinary shares", instrumentType: equity, currency: USD }
+    - { class: Instrument, id: INS-GL-0042, name: "Halcyon Robotics AG ordinary shares", instrumentType: equity, currency: CHF }
+    - { class: Venue, id: VEN-XSTA, name: "Stand-in Exchange A" }
+    - { class: Person, id: PER-GL-0001, name: "Ingrid Solberg" }
+    - { class: Person, id: PER-GL-0002, name: "Henrik Daalgaard" }
+    - { class: EsgAssessment, id: ESG-GL-0001, totalScore: "62", assessmentDate: "2026-11-30" }
+    - { class: Benchmark, id: BMK-GL-0001, name: "Stand-in World Index" }
+    - { class: Benchmark, id: BMK-GL-0002, name: "Stand-in Euro Bond Index" }
+    - { class: Jurisdiction, id: JUR-LU, name: "Luxembourg", countryCode: LU }
+    - { class: Jurisdiction, id: JUR-IE, name: "Ireland", countryCode: IE }
+    - { class: Jurisdiction, id: JUR-DE, name: "Germany", countryCode: DE }
+    - { class: Jurisdiction, id: JUR-GB, name: "United Kingdom", countryCode: GB }
+    - { class: Jurisdiction, id: JUR-US, name: "United States", countryCode: US }
+    - { class: Jurisdiction, id: JUR-KY, name: "Cayman Islands", countryCode: KY }
+    - { class: Regulation, id: REG-GL-01, name: "Stand-in cross-border fund rule", code: "GL-01" }
+    - { class: Regulation, id: REG-EU-01, name: "Stand-in EU suitability rule", code: "EU-01" }
+    - { class: Regulation, id: REG-EU-02, name: "Stand-in EU retail fund rule", code: "EU-02" }
+    - { class: Regulation, id: REG-US-01, name: "Stand-in US adviser rule", code: "US-01" }
+    - { class: Regulation, id: REG-US-02, name: "Stand-in US registered fund rule", code: "US-02" }
+    - { class: Regulation, id: REG-GL-02, name: "Stand-in disclosure rule", code: "GL-02" }
+    - { class: RiskFactor, id: FAC-VALUE, name: "Stand-in Value Factor", code: VALUE }
+    - { class: RiskFactor, id: FAC-MOMENTUM, name: "Stand-in Momentum Factor", code: MOMENTUM }
+    - { class: RiskFactor, id: FAC-SIZE, name: "Stand-in Size Factor", code: SIZE }
+    - { class: RiskFactor, id: FAC-QUALITY, name: "Stand-in Quality Factor", code: QUALITY }
+    - { class: RiskFactor, id: FAC-LOWVOL, name: "Stand-in Low Volatility Factor", code: LOWVOL }
+    - { class: RiskFactor, id: FAC-GROWTH, name: "Stand-in Growth Factor", code: GROWTH }
+    - { class: RiskFactor, id: FAC-YIELD, name: "Stand-in Yield Factor", code: YIELD }
+    - { class: RiskFactor, id: FAC-LIQUIDITY, name: "Stand-in Liquidity Factor", code: LIQUIDITY }
+    - { class: Fund, id: FND-GL-0001, name: "Aurora Global Equity Fund" }
+    - { class: Portfolio, id: PRT-FND-GL-0001, name: "Aurora Global Equity Fund portfolio", currency: USD }
+    - { class: Holding, id: HLD-PRT-FND-GL-0001-INS-GL-0003, quantity: "104000", weightPct: "4.5" }
+  links:
+    - { relation: classifiedAs, from: ISS-GL-0001, to: SEC-101010 }
+    - { relation: classifiedAs, from: ISS-GL-0002, to: SEC-101010 }
+    - { relation: classifiedAs, from: ISS-GL-0003, to: SEC-201010 }
+    - { relation: classifiedAs, from: ISS-GL-0005, to: SEC-101010 }
+    - { relation: classifiedAs, from: ISS-GL-0006, to: SEC-201020 }
+    - { relation: classifiedAs, from: ISS-GL-0042, to: SEC-201020 }
+    - { relation: peerOf, from: ISS-GL-0001, to: ISS-GL-0002 }
+    - { relation: peerOf, from: ISS-GL-0001, to: ISS-GL-0005 }
+    - { relation: suppliesTo, from: ISS-GL-0003, to: ISS-GL-0042, revenueSharePct: "35.0" }
+    - { relation: suppliesTo, from: ISS-GL-0006, to: ISS-GL-0042, revenueSharePct: "20.0" }
+    - { relation: issuedBy, from: INS-GL-0001, to: ISS-GL-0001 }
+    - { relation: issuedBy, from: INS-GL-0003, to: ISS-GL-0003 }
+    - { relation: issuedBy, from: INS-GL-0042, to: ISS-GL-0042 }
+    - { relation: listedOn, from: INS-GL-0001, to: VEN-XSTA }
+    - { relation: holdsRoleAt, from: PER-GL-0001, to: ISS-GL-0001, roleTitle: "Chief Executive Officer" }
+    - { relation: holdsRoleAt, from: PER-GL-0002, to: ISS-GL-0001, roleTitle: "Chair of the Board", governanceBody: "Board" }
+    - { relation: assesses, from: ESG-GL-0001, to: ISS-GL-0001 }
+    - { relation: hasPortfolio, from: FND-GL-0001, to: PRT-FND-GL-0001 }
+    - { relation: domiciledIn, from: FND-GL-0001, to: JUR-IE }
+    - { relation: governedBy, from: FND-GL-0001, to: REG-GL-01 }
+    - { relation: benchmarkedAgainst, from: PRT-FND-GL-0001, to: BMK-GL-0001 }
+    - { relation: heldIn, from: HLD-PRT-FND-GL-0001-INS-GL-0003, to: PRT-FND-GL-0001 }
+    - { relation: holdsInstrument, from: HLD-PRT-FND-GL-0001-INS-GL-0003, to: INS-GL-0003 }
+
+# Instruments for the generated holdings of the mandates: INS-GL-<number>.
+generated_instruments: { first: 10, count: 20 }
+
+# Rows of one cell. "funds" are behind no wall and resident in the cell
+# (demo-world.md, 7.4). "mandates" are behind a mandate wall, "deals" behind
+# the restricted list of the cell (7.3).
+cells:
+  eu:
+    CELL: EU
+    currency: EUR
+    funds:
+      - { id: FND-EU-0001, name: "Atlas Europe Equity Fund", registrationNumber: RESMARK-EU-R6L3, domicile: JUR-LU, regulation: REG-EU-02 }
+      - { id: FND-EU-0002, name: "Borealis Euro Bond Fund", registrationNumber: RESMARK-EU-T2H8, domicile: JUR-LU, regulation: REG-EU-02 }
+      - { id: FND-EU-0003, name: "Cassini Ireland Income Fund", registrationNumber: RESMARK-EU-V5N1, domicile: JUR-IE, regulation: REG-EU-02 }
+    mandates:
+      m001:
+        mandate: { id: MND-EU-001, name: "Lindqvist Pension Mandate", objective: "Long-term real return for pension liabilities. WALLMARK-MEU001-K7Q2" }
+        client: { id: CLI-EU-0001, name: "Lindqvist Pension Trust" }
+        contact: { id: CCT-EU-0001, name: "Maja Lindqvist" }
+        portfolio: { id: PRT-EU-M001, name: "Lindqvist Pension Mandate portfolio", navAmount: "710001.11" }
+        benchmark: BMK-GL-0001
+        regulation: REG-EU-01
+        restrictions:
+          - { id: RST-EU-M001-01, restrictionText: "No investments in Stand-in Industry C2b", restrictionType: sector_exclusion, sector: SEC-302020 }
+          - { id: RST-EU-M001-02, restrictionText: "At most 5 percent of portfolio value in one issuer", restrictionType: issuer_limit, limitPct: "5" }
+        holdings:
+          planted:
+            - { instrument: INS-GL-0001, quantity: "12500", weightPct: "3.1" }
+            - { instrument: INS-GL-0042, quantity: "8000", weightPct: "2.4" }
+          generated: { large: 2, other: 16 }
+        exposures: { VALUE: "0.42", MOMENTUM: "-0.31", SIZE: "0.18", GROWTH: "0.09", QUALITY: "0.07", LOWVOL: "-0.05", YIELD: "0.03", LIQUIDITY: "-0.02" }
+      m002:
+        mandate: { id: MND-EU-002, name: "Okafor Family Office Mandate", objective: "Capital preservation with income. WALLMARK-MEU002-P4X9" }
+        client: { id: CLI-EU-0002, name: "Okafor Family Office" }
+        contact: { id: CCT-EU-0002, name: "Chidi Okafor" }
+        portfolio: { id: PRT-EU-M002, name: "Okafor Family Office Mandate portfolio", navAmount: "720002.22" }
+        benchmark: BMK-GL-0002
+        regulation: REG-EU-01
+        restrictions:
+          - { id: RST-EU-M002-01, restrictionText: "No investments in Stand-in Industry B1a", restrictionType: sector_exclusion, sector: SEC-201010 }
+          - { id: RST-EU-M002-02, restrictionText: "At most 10 percent of portfolio value in one issuer", restrictionType: issuer_limit, limitPct: "10" }
+        holdings:
+          planted: []
+          generated: { large: 6, other: 14 }
+        exposures: { QUALITY: "0.33", MOMENTUM: "0.27", LOWVOL: "0.21", YIELD: "0.15", VALUE: "-0.12", GROWTH: "-0.08", SIZE: "0.05", LIQUIDITY: "0.01" }
+    deals:
+      - { id: DEAL-EU-0001, target: ISS-GL-0002, dealStatus: pending, headline: "Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc", indicativeValue: "730001.33" }
+      - { id: DEAL-EU-0002, target: ISS-GL-0017, dealStatus: pending, headline: "Sample deal 0002" }
+  us:
+    CELL: US
+    currency: USD
+    funds:
+      - { id: FND-US-0001, name: "Liberty US Equity Fund", registrationNumber: RESMARK-US-W9G4, domicile: JUR-US, regulation: REG-US-02 }
+      - { id: FND-US-0002, name: "Monument Core Bond Fund", registrationNumber: RESMARK-US-Y3K7, domicile: JUR-US, regulation: REG-US-02 }
+      - { id: FND-US-0003, name: "Pioneer Cayman Growth Fund", registrationNumber: RESMARK-US-Z6M2, domicile: JUR-KY, regulation: REG-US-02 }
+    mandates:
+      m001:
+        mandate: { id: MND-US-001, name: "Harcourt Endowment Mandate", objective: "Perpetual endowment growth. WALLMARK-MUS001-B3N6" }
+        client: { id: CLI-US-0001, name: "Harcourt University Endowment" }
+        contact: { id: CCT-US-0001, name: "Eleanor Harcourt" }
+        portfolio: { id: PRT-US-M001, name: "Harcourt Endowment Mandate portfolio", navAmount: "810001.44" }
+        benchmark: BMK-GL-0001
+        regulation: REG-US-01
+        restrictions:
+          - { id: RST-US-M001-01, restrictionText: "No investments in Stand-in Industry C2b", restrictionType: sector_exclusion, sector: SEC-302020 }
+          - { id: RST-US-M001-02, restrictionText: "At most 5 percent of portfolio value in one issuer", restrictionType: issuer_limit, limitPct: "5" }
+        holdings:
+          planted:
+            - { instrument: INS-GL-0001, quantity: "12500", weightPct: "3.1" }
+            - { instrument: INS-GL-0042, quantity: "8000", weightPct: "2.4" }
+          generated: { large: 2, other: 16 }
+        exposures: { VALUE: "0.42", MOMENTUM: "-0.31", SIZE: "0.18", GROWTH: "0.09", QUALITY: "0.07", LOWVOL: "-0.05", YIELD: "0.03", LIQUIDITY: "-0.02" }
+      m002:
+        mandate: { id: MND-US-002, name: "Delgado Foundation Mandate", objective: "Grant funding with low volatility. WALLMARK-MUS002-H5V1" }
+        client: { id: CLI-US-0002, name: "Delgado Foundation" }
+        contact: { id: CCT-US-0002, name: "Rafael Delgado" }
+        portfolio: { id: PRT-US-M002, name: "Delgado Foundation Mandate portfolio", navAmount: "820002.55" }
+        benchmark: BMK-GL-0002
+        regulation: REG-US-01
+        restrictions:
+          - { id: RST-US-M002-01, restrictionText: "No investments in Stand-in Industry B1a", restrictionType: sector_exclusion, sector: SEC-201010 }
+          - { id: RST-US-M002-02, restrictionText: "At most 10 percent of portfolio value in one issuer", restrictionType: issuer_limit, limitPct: "10" }
+        holdings:
+          planted: []
+          generated: { large: 6, other: 14 }
+        exposures: { QUALITY: "0.33", MOMENTUM: "0.27", LOWVOL: "0.21", YIELD: "0.15", VALUE: "-0.12", GROWTH: "-0.08", SIZE: "0.05", LIQUIDITY: "0.01" }
+    deals:
+      - { id: DEAL-US-0001, target: ISS-GL-0003, dealStatus: pending, headline: "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc", indicativeValue: "830001.66" }
+      - { id: DEAL-US-0002, target: ISS-GL-0021, dealStatus: pending, headline: "Sample deal 0002" }
+
+# Rows that the demo world does not plant. They are here so that the two
+# templates no planted case covers return a row once, and so that every view
+# holds rows about other entities than the ones a question asks about.
+# "extra" is the same in both cells; the engagements are resident in their
+# cell, behind no wall.
+extra:
+  entities:
+    - { class: MacroIndicator, id: MAC-0001, name: "Stand-in indicator 0001", code: "0001" }
+    - { class: Person, id: PER-GL-0003, name: "Sample Person 0003" }
+    - { class: EsgAssessment, id: ESG-GL-0002, totalScore: "55", assessmentDate: "2026-11-30" }
+    - { class: Venue, id: VEN-XSTB, name: "Stand-in Exchange B" }
+  links:
+    - { relation: sensitiveTo, from: ISS-GL-0002, to: MAC-0001, sensitivityBeta: "1.2" }
+    # Rows about other entities. A template that forgets to tie its rows to
+    # the entity it was asked about returns them, and the count is wrong.
+    - { relation: peerOf, from: ISS-GL-0003, to: ISS-GL-0006 }
+    - { relation: peerOf, from: ISS-GL-0002, to: ISS-GL-0001 }
+    - { relation: suppliesTo, from: ISS-GL-0001, to: ISS-GL-0002, revenueSharePct: "5.0" }
+    - { relation: holdsRoleAt, from: PER-GL-0003, to: ISS-GL-0002, roleTitle: "Chief Financial Officer" }
+    - { relation: assesses, from: ESG-GL-0002, to: ISS-GL-0002 }
+    - { relation: listedOn, from: INS-GL-0003, to: VEN-XSTB }
+    - { relation: listedOn, from: INS-GL-0042, to: VEN-XSTA }
+    - { relation: peerOf, from: ISS-GL-0003, to: ISS-GL-0002 }
+    - { relation: sensitiveTo, from: ISS-GL-0005, to: MAC-0001, sensitivityBeta: "0.4" }
+engagements:
+  - { number: "0001", issuer: ISS-GL-0005, engagementStatus: open, summary: "Sample engagement 0001", engagementDate: "2026-10-05" }
+  - { number: "0002", issuer: ISS-GL-0006, engagementStatus: closed, summary: "Sample engagement 0002" }
+
+# Runs of templates on the sample world that no test question makes.
+# "rows" lists values that must be among the rows; "row_count" the number of
+# rows. {CELL} is the cell in capitals.
+probes:
+  - id: probe-macro
+    agent: research
+    operation: issuer_macro_sensitivities
+    scope: public
+    parameters: { issuer: ISS-GL-0002 }
+    rows:
+      - { issuer: ISS-GL-0002, indicator: MAC-0001, indicator_name: "Stand-in indicator 0001", sensitivity_beta: "1.2" }
+    row_count: 1
+  - id: probe-engagements-open
+    agent: client
+    operation: stewardship_engagements
+    scope: m001
+    parameters: { status: open }
+    rows:
+      - { engagement: "ENG-{CELL}-0001", issuer: ISS-GL-0005, engagement_status: open, engagement_date: "2026-10-05" }
+    row_count: 1
+  - id: probe-engagements-closed
+    agent: client
+    operation: stewardship_engagements
+    scope: m002
+    parameters: { status: closed }
+    rows:
+      - { engagement: "ENG-{CELL}-0002", issuer: ISS-GL-0006, engagement_status: closed }
+    row_count: 1
+  - id: probe-fund-holdings-count
+    agent: ops
+    operation: fund_holdings
+    scope: public
+    parameters: { fund: FND-GL-0001 }
+    rows:
+      - { fund: FND-GL-0001, instrument: INS-GL-0003, quantity: "104000", weight_pct: "4.5" }
+    row_count: 1
+  - id: probe-regional-fund-has-no-holdings
+    agent: ops
+    operation: fund_holdings
+    scope: public
+    parameters: { fund: "FND-{CELL}-0001" }
+    rows: []
+    row_count: 0

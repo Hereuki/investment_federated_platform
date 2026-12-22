@@ -1,0 +1,19 @@
+operation: fund_regulation
+version: 1.0.0
+summary: The regulations that govern one fund.
+description: >-
+  Returns each regulation the given fund is governed by, as of the view's time pair.
+  Regulations are invented stand-ins.
+parameters:
+  - { name: fund, type: entity, class: ifp:Fund, required: true,
+      description: "Fund id, for example FND-GL-0001" }
+result:
+  subject: { var: fund, class: ifp:Fund, label: "{fund_name}" }
+  columns:
+    - { name: fund,            var: fund,            type: entity }
+    - { name: regulation,      var: regulation,      type: entity }
+    - { name: regulation_name, var: regulation_name, type: string }
+  statement: "{fund_name} is governed by {regulation_name}."
+  provenance_of: fund
+  limit: 20
+aggregate: false

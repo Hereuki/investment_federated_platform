@@ -1,0 +1,22 @@
+operation: issuer_profile
+version: 1.0.0
+summary: Sector node and country of one issuer.
+description: >-
+  Returns the node of the stand-in sector hierarchy the given issuer is classified in, as of
+  the view's time pair, and the issuer's country code when one is known.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: issuer, class: ifp:Issuer, label: "{issuer_name}" }
+  columns:
+    - { name: issuer,       var: issuer,       type: entity }
+    - { name: issuer_name,  var: issuer_name,  type: string }
+    - { name: country_code, var: country_code, type: string }
+    - { name: sector,       var: sector,       type: entity }
+    - { name: sector_name,  var: sector_name,  type: string }
+    - { name: sector_code,  var: sector_code,  type: string }
+  statement: "{issuer_name} is classified in the sector node {sector_name} (code {sector_code})."
+  provenance_of: link
+  limit: 10
+aggregate: false

@@ -1,0 +1,23 @@
+operation: issuer_deal_events
+version: 1.0.0
+summary: Deal events that target one issuer.
+description: >-
+  Returns the deal events in this view whose target is the given issuer, with their status
+  (pending, completed or withdrawn), headline and, when known, indicative value. Deal events
+  sit behind a restricted list; a view without that list holds none.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the target issuer, for example ISS-GL-0002" }
+result:
+  subject: { var: deal, class: ifp:DealEvent, label: "Deal event for {issuer_name}" }
+  columns:
+    - { name: issuer,           var: issuer,           type: entity }
+    - { name: deal,             var: deal,             type: entity }
+    - { name: deal_status,      var: deal_status,      type: string }
+    - { name: headline,         var: headline,         type: string }
+    - { name: indicative_value, var: indicative_value, type: decimal }
+    - { name: currency,         var: currency,         type: string }
+  statement: "A deal event with status {deal_status} targets {issuer_name}. Headline: {headline}"
+  provenance_of: deal
+  limit: 50
+aggregate: false

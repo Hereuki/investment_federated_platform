@@ -1,0 +1,21 @@
+operation: issuer_suppliers
+version: 1.0.0
+summary: Suppliers of one issuer.
+description: >-
+  Returns the issuers that supply the given issuer, as of the view's time pair. The revenue
+  share is the part of the supplier's revenue that comes from this customer, in percent; the
+  largest share comes first. A supplier link without a revenue share is not returned.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the issuer that is supplied, for example ISS-GL-0042" }
+result:
+  subject: { var: supplier, class: ifp:Issuer, label: "{supplier_name}" }
+  columns:
+    - { name: issuer,            var: issuer,            type: entity }
+    - { name: supplier,          var: supplier,          type: entity }
+    - { name: supplier_name,     var: supplier_name,     type: string }
+    - { name: revenue_share_pct, var: revenue_share_pct, type: decimal }
+  statement: "{supplier_name} supplies {issuer_name}; {revenue_share_pct} percent of the supplier's revenue comes from this customer."
+  provenance_of: link
+  limit: 50
+aggregate: false

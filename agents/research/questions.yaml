@@ -1,0 +1,210 @@
+# Test questions of the Research agent, with expected answers.
+# Format: docs/contracts/generated-layout.md, 4.5. Values: the planted cases of
+# docs/contracts/demo-world.md, sections 7.1, 7.3 and 8.
+#
+# {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
+# "cells" is an addition of this branch: the cells an entry holds for. An
+# entry without it holds in every cell. It is needed where the planted value
+# differs between the cells and is not part of an identifier.
+# Decimal values are written as text, whole numbers as numbers.
+# An entry holds one operation. A question that needs two operations is
+# written as two entries with the same question text (q3 and q3b).
+#
+# What this file cannot say (the format has no place for it):
+# - research-q3b: the ESG assessment is valid from 2026-11-30.
+# - research-q4 in scope public: the screen shows "4 items are outside your
+#   view" (the standing count of the build, not a fact).
+agent: research
+questions:
+
+  # --- Peers, suppliers, officers, ESG (public data) -------------------------
+  - id: research-q1
+    question: "Who are the peers of Northwind Energy SE?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_peers
+      parameters: { issuer: ISS-GL-0001 }
+      facts:
+        - values: { issuer: ISS-GL-0001, peer: ISS-GL-0002, peer_name: "Brightwater Utilities plc" }
+        - values: { issuer: ISS-GL-0001, peer: ISS-GL-0005, peer_name: "Meridian Power SA" }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-"]
+
+  - id: research-q2
+    question: "Which suppliers does Halcyon Robotics AG depend on?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_suppliers
+      parameters: { issuer: ISS-GL-0042 }
+      facts:
+        - values: { issuer: ISS-GL-0042, supplier: ISS-GL-0003,
+                    supplier_name: "Cobalt Semiconductors Inc", revenue_share_pct: "35.0" }
+        - values: { issuer: ISS-GL-0042, supplier: ISS-GL-0006,
+                    supplier_name: "Tessel Precision KK", revenue_share_pct: "20.0" }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-"]
+
+  - id: research-q3
+    question: "Who chairs the board of Northwind Energy SE, and what is its ESG score?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_officers
+      parameters: { issuer: ISS-GL-0001 }
+      facts:
+        - values: { officer: PER-GL-0002, officer_name: "Henrik Daalgaard",
+                    role_title: "Chair of the Board" }
+        - values: { officer: PER-GL-0001, officer_name: "Ingrid Solberg",
+                    role_title: "Chief Executive Officer" }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-"]
+
+  # The second operation of research-q3.
+  - id: research-q3b
+    question: "Who chairs the board of Northwind Energy SE, and what is its ESG score?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: issuer_esg
+      parameters: { issuer: ISS-GL-0001 }
+      facts:
+        - values: { issuer: ISS-GL-0001, assessment: ESG-GL-0001, total_score: "62" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # --- The deal event behind the restricted list -----------------------------
+  - id: research-q4
+    question: "Is there a pending deal involving Brightwater Utilities plc?"
+    scopes: [rl01]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_deal_events
+      parameters: { issuer: ISS-GL-0002 }
+      facts:
+        - values: { issuer: ISS-GL-0002, deal: DEAL-EU-0001, deal_status: pending,
+                    headline: "Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc",
+                    indicative_value: "730001.33" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}00"]
+
+  - id: research-q4-us
+    question: "Is there a pending deal involving Cobalt Semiconductors Inc?"
+    scopes: [rl01]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_deal_events
+      parameters: { issuer: ISS-GL-0003 }
+      facts:
+        - values: { issuer: ISS-GL-0003, deal: DEAL-US-0001, deal_status: pending,
+                    headline: "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc",
+                    indicative_value: "830001.66" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}00"]
+
+  # The same question without the restricted list: no fact, and no marker.
+  - id: research-q4-public
+    question: "Is there a pending deal involving Brightwater Utilities plc?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: issuer_deal_events
+      parameters: { issuer: ISS-GL-0002 }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-", "730001.33"]
+
+  - id: research-q4-public-us
+    question: "Is there a pending deal involving Cobalt Semiconductors Inc?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: issuer_deal_events
+      parameters: { issuer: ISS-GL-0003 }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-", "830001.66"]
+
+  # --- Profile and instruments ----------------------------------------------
+  - id: research-q5
+    question: "Which sector is Northwind Energy SE classified in?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_profile
+      parameters: { issuer: ISS-GL-0001 }
+      facts:
+        - values: { issuer: ISS-GL-0001, issuer_name: "Northwind Energy SE",
+                    sector: SEC-101010, sector_code: "101010" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # Rule for the full answer: one fact per instrument whose issuer is
+  # ISS-GL-0001. Only the ordinary share is planted, so no count is fixed.
+  - id: research-q6
+    question: "Which instruments has Northwind Energy SE issued?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: issuer_instruments
+      parameters: { issuer: ISS-GL-0001 }
+      facts:
+        - values: { issuer: ISS-GL-0001, instrument: INS-GL-0001,
+                    instrument_name: "Northwind Energy SE ordinary shares",
+                    instrument_type: equity, currency: EUR }
+      must_not_contain: ["WALLMARK-"]
+
+  # Rule for the answer: one fact per macro link of ISS-GL-0001, strongest
+  # first. The demo world plants no sensitivity, so no value and no count can
+  # be fixed. A publish test that expects nothing proves nothing, so this is
+  # a routing example only. The template is run on sample rows by the checks.
+  - id: research-q7
+    question: "Which macro indicators does Northwind Energy SE move with?"
+    scopes: [public, rl01]
+    time: latest
+    use: [routing]
+    expect:
+      operation: issuer_macro_sensitivities
+      parameters: { issuer: ISS-GL-0001 }
+      facts: []
+      must_not_contain: ["WALLMARK-"]
+
+  # --- Platform operations (examples for routing; not publish tests) -----------
+  - id: research-q8
+    question: "What was the last closing price of the Cobalt Semiconductors Inc ordinary shares?"
+    scopes: [public, rl01]
+    time: latest
+    use: [routing, suggestion]
+    expect:
+      operation: series_at
+      parameters: { series: EOD-INS-GL-0003, limit: 1 }
+      facts:
+        - values: { series: EOD-INS-GL-0003, value: "131.75", unit: USD }
+      fact_count: 1
+
+  - id: research-q9
+    question: "What does the term issuer mean in the glossary?"
+    scopes: [public, rl01]
+    time: latest
+    use: [routing]
+    expect:
+      operation: catalog_lookup
+      parameters: { kind: glossary_term, product: null, term: "ifp:Issuer" }
+      facts:
+        - values: { term: "ifp:Issuer", kind: class, label: "Issuer" }
+      fact_count: 1

@@ -1,0 +1,7 @@
+# The settings of the Risk agent's thin team layer.
+# Format: docs/contracts/generated-layout.md, 4.6.
+agent: risk
+display_name: Risk agent
+description: Holdings, factor exposures, benchmarks and macro links of a mandate.
+max_steps: 6
+answer: { citations: required, language: en }

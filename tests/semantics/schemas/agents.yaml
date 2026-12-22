@@ -1,0 +1,312 @@
+# The form of the source files of an agent (JSON Schema, written in YAML),
+# from docs/contracts/generated-layout.md, section 4. One schema per file
+# kind under "schemas"; "$defs" holds the parts they share.
+#
+# A schema says what a file may look like. What it cannot say (a term exists,
+# a chain connects, a blank is declared) is checked by agentlib.py.
+
+$defs:
+  version: { type: string, pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
+  snake: { type: string, pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", maxLength: 60 }
+  variable: { type: string, pattern: "^[a-z][a-z0-9_]*$", maxLength: 60 }
+  class_term: { type: string, pattern: "^ifp:[A-Z][A-Za-z0-9]*$" }
+  lower_term: { type: string, pattern: "^ifp:[a-z][A-Za-z0-9]*$" }
+  decimal_text: { type: string, pattern: "^-?[0-9]{1,18}(\\.[0-9]{1,8})?$" }
+  line: { type: string, minLength: 1, pattern: "^[^\\n]*$" }
+  agent: { enum: [research, risk, client, trading, ops] }
+  wall_scope: { enum: [public, m001, m002, rl01] }
+  platform_operation: { enum: [semantic_search, series_at, latest_value, catalog_lookup, request_build] }
+  guarantees:
+    type: object
+    additionalProperties: false
+    required: [max_build_age_hours, min_quality_score]
+    properties:
+      max_build_age_hours: { type: integer, minimum: 1, maximum: 8760 }
+      min_quality_score: { type: string, pattern: "^(0\\.[0-9]{3}|1\\.000)$" }
+
+schemas:
+
+  # 4.2 contract.yaml
+  contract:
+    type: object
+    additionalProperties: false
+    required: [contract, version, owner, caller, projection, surface, purpose, terms, operations,
+               platform_operations, guarantees]
+    properties:
+      contract: { $ref: "#/$defs/agent" }
+      version: { $ref: "#/$defs/version" }
+      owner: { type: string, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }
+      caller:
+        type: object
+        additionalProperties: false
+        required: [kind, agent]
+        properties:
+          kind: { const: agent }
+          agent: { $ref: "#/$defs/agent" }
+      projection: { $ref: "#/$defs/agent" }
+      surface: { enum: [rest, mcp] }
+      purpose: { $ref: "#/$defs/snake" }
+      terms:
+        type: object
+        additionalProperties: false
+        required: [classes, relations, properties]
+        properties:
+          classes: { type: array, minItems: 1, items: { $ref: "#/$defs/class_term" } }
+          relations: { type: array, items: { $ref: "#/$defs/lower_term" } }
+          properties:
+            type: object
+            additionalProperties: false
+            patternProperties:
+              "^ifp:[A-Z][A-Za-z0-9]*$":
+                type: array
+                uniqueItems: true
+                items: { $ref: "#/$defs/lower_term" }
+      operations: { type: array, minItems: 1, items: { $ref: "#/$defs/snake" } }
+      platform_operations: { type: array, items: { $ref: "#/$defs/platform_operation" } }
+      guarantees: { $ref: "#/$defs/guarantees" }
+
+  # 4.3 projection.yaml
+  projection:
+    type: object
+    additionalProperties: false
+    required: [projection, version, row_cap, nodes, edges, chains, derived_edges, scores, chunks,
+               series, extraction]
+    properties:
+      projection: { $ref: "#/$defs/agent" }
+      version: { $ref: "#/$defs/version" }
+      row_cap: { type: integer, minimum: 1 }
+      nodes:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [class]
+          properties:
+            class: { $ref: "#/$defs/class_term" }
+      edges:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [relation, weight]
+          properties:
+            relation: { $ref: "#/$defs/lower_term" }
+            weight:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [kind, value]
+                  properties:
+                    kind: { const: constant }
+                    value: { $ref: "#/$defs/decimal_text" }
+                - type: object
+                  additionalProperties: false
+                  required: [kind, source, scale]
+                  properties:
+                    kind: { const: attribute }
+                    source: { type: string, pattern: "^[A-Za-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$" }
+                    scale: { $ref: "#/$defs/decimal_text" }
+      chains:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, path, depth, combine]
+          properties:
+            name: { $ref: "#/$defs/snake" }
+            path:
+              type: array
+              minItems: 1
+              items: { type: string, pattern: "^\\^?ifp:[a-z][A-Za-z0-9]*$" }
+            depth: { type: integer, minimum: 1 }
+            combine: { enum: [product, min, sum] }
+      derived_edges:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, algorithm, between, via, top_k]
+          properties:
+            name: { $ref: "#/$defs/snake" }
+            algorithm: { enum: [jaccard, cosine, shared_neighbours] }
+            between: { $ref: "#/$defs/class_term" }
+            via: { $ref: "#/$defs/snake" }
+            top_k: { type: integer, minimum: 1, maximum: 100 }
+      scores:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [metric, nodes, edges]
+          properties:
+            metric: { enum: [pagerank, degree, community] }
+            nodes: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/class_term" } }
+            edges: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/lower_term" } }
+      chunks:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [profile, subject, text]
+          properties:
+            profile: { $ref: "#/$defs/snake" }
+            subject: { $ref: "#/$defs/class_term" }
+            text: { $ref: "#/$defs/line" }
+      series:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [kind, subjects, window_days]
+          properties:
+            # trade_price and mandate_mark are live ticks; a build holds none.
+            kind: { enum: [eod_close, factor_return, macro_value] }
+            subjects: { $ref: "#/$defs/class_term" }
+            window_days: { type: integer, minimum: 1, maximum: 3660 }
+      extraction:
+        type: object
+        additionalProperties: false
+        required: [enabled]
+        properties:
+          # Relationship extraction by a model is designed and switched off.
+          enabled: { const: false }
+
+  # 4.4 templates/<operation>.yaml
+  template:
+    type: object
+    additionalProperties: false
+    required: [operation, version, summary, description, parameters, result, aggregate]
+    properties:
+      operation: { $ref: "#/$defs/snake" }
+      version: { $ref: "#/$defs/version" }
+      summary: { type: string, minLength: 1, maxLength: 120, pattern: "^[^\\n]*$" }
+      description: { type: string, minLength: 1, maxLength: 600 }
+      parameters:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, type, required, description]
+          properties:
+            name: { $ref: "#/$defs/snake" }
+            type: { enum: [entity, string, integer, decimal, date, dateTime, boolean, enum] }
+            class: { $ref: "#/$defs/class_term" }
+            required: { type: boolean }
+            description: { $ref: "#/$defs/line" }
+            values: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/line" } }
+            max_length: { type: integer, minimum: 1, maximum: 2000 }
+            minimum: { type: integer }
+            maximum: { type: integer }
+          allOf:
+            - if: { properties: { type: { const: entity } } }
+              then: { required: [class] }
+              else: { not: { required: [class] } }
+            - if: { properties: { type: { const: enum } } }
+              then: { required: [values] }
+              else: { not: { required: [values] } }
+            - if: { properties: { type: { const: string } } }
+              else: { not: { required: [max_length] } }
+            - if: { properties: { type: { const: integer } } }
+              else: { not: { anyOf: [ { required: [minimum] }, { required: [maximum] } ] } }
+      result:
+        type: object
+        additionalProperties: false
+        required: [subject, columns, statement, provenance_of, limit]
+        properties:
+          subject:
+            type: object
+            additionalProperties: false
+            required: [var, class, label]
+            properties:
+              var: { $ref: "#/$defs/variable" }
+              class: { $ref: "#/$defs/class_term" }
+              label: { $ref: "#/$defs/line" }
+          columns:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              additionalProperties: false
+              required: [name, var, type]
+              properties:
+                name: { $ref: "#/$defs/snake" }
+                var: { $ref: "#/$defs/variable" }
+                type: { enum: [entity, string, integer, decimal, date, dateTime, boolean] }
+          statement: { type: string, minLength: 1, maxLength: 300, pattern: "^[^\\n]*$" }
+          provenance_of: { $ref: "#/$defs/variable" }
+          limit: { type: integer, minimum: 1, maximum: 1000 }
+      aggregate: { type: boolean }
+
+  # 4.5 questions.yaml. "cells" is an addition of this branch: the cells an
+  # entry holds for; without it the entry holds in every cell.
+  questions:
+    type: object
+    additionalProperties: false
+    required: [agent, questions]
+    properties:
+      agent: { $ref: "#/$defs/agent" }
+      questions:
+        type: array
+        minItems: 5
+        items:
+          type: object
+          additionalProperties: false
+          required: [id, question, scopes, time, use, expect]
+          properties:
+            id: { type: string, pattern: "^[a-z]+(-[a-z0-9]+)+$", maxLength: 60 }
+            question: { type: string, minLength: 10, maxLength: 300, pattern: "^[^\\n]*$" }
+            scopes: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/wall_scope" } }
+            cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
+            time: { const: latest }
+            use:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items: { enum: [publish_test, routing, suggestion] }
+            expect:
+              type: object
+              additionalProperties: false
+              required: [operation, parameters, facts]
+              properties:
+                operation: { $ref: "#/$defs/snake" }
+                parameters:
+                  type: object
+                  propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
+                  additionalProperties: { type: [string, integer, boolean, "null"] }
+                facts:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [values]
+                    properties:
+                      values:
+                        type: object
+                        minProperties: 1
+                        propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
+                        additionalProperties: { type: [string, integer, boolean] }
+                fact_count: { type: integer, minimum: 0 }
+                must_not_contain:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: string, minLength: 4 }
+
+  # 4.6 agent.yaml
+  agent:
+    type: object
+    additionalProperties: false
+    required: [agent, display_name, description, max_steps, answer]
+    properties:
+      agent: { $ref: "#/$defs/agent" }
+      display_name: { type: string, minLength: 1, maxLength: 40, pattern: "^[^\\n]*$" }
+      description: { type: string, minLength: 1, maxLength: 200, pattern: "^[^\\n]*$" }
+      max_steps: { type: integer, minimum: 1, maximum: 8 }
+      answer:
+        type: object
+        additionalProperties: false
+        required: [citations, language]
+        properties:
+          citations: { const: required }
+          language: { const: en }

@@ -1,0 +1,20 @@
+operation: instrument_issuer
+version: 1.0.0
+summary: The issuer of one instrument.
+description: >-
+  Returns the issuer of the given instrument and the instrument's type (equity or bond), as of
+  the view's time pair.
+parameters:
+  - { name: instrument, type: entity, class: ifp:Instrument, required: true,
+      description: "Instrument id, for example INS-GL-0001" }
+result:
+  subject: { var: instrument, class: ifp:Instrument, label: "{instrument_name}" }
+  columns:
+    - { name: instrument,      var: instrument,      type: entity }
+    - { name: instrument_type, var: instrument_type, type: string }
+    - { name: issuer,          var: issuer,          type: entity }
+    - { name: issuer_name,     var: issuer_name,     type: string }
+  statement: "{instrument_name} is an instrument of type {instrument_type}, issued by {issuer_name}."
+  provenance_of: instrument
+  limit: 10
+aggregate: false

@@ -1,0 +1,11 @@
+# Instruments one issuer has issued.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?instrument ?issuer ?issuer_name ?instrument_name ?instrument_type ?currency
+WHERE {
+  ?_p_issuer  a ifp:Issuer ; ifp:name ?issuer_name .
+  ?instrument a ifp:Instrument ; ifp:issuedBy ?_p_issuer ;
+              ifp:name ?instrument_name ; ifp:instrumentType ?instrument_type .
+  OPTIONAL { ?instrument ifp:currency ?currency }
+  BIND (?_p_issuer AS ?issuer)
+}
+ORDER BY ?instrument

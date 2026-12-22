@@ -1,0 +1,12 @@
+# Deal events that target one issuer.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?deal ?issuer ?issuer_name ?deal_status ?headline ?indicative_value ?currency
+WHERE {
+  ?_p_issuer a ifp:Issuer ; ifp:name ?issuer_name .
+  ?deal      a ifp:DealEvent ; ifp:targets ?_p_issuer ;
+             ifp:dealStatus ?deal_status ; ifp:headline ?headline .
+  OPTIONAL { ?deal ifp:indicativeValue ?indicative_value }
+  OPTIONAL { ?deal ifp:currency ?currency }
+  BIND (?_p_issuer AS ?issuer)
+}
+ORDER BY ?deal

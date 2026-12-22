@@ -1,0 +1,7 @@
+# The settings of the Ops agent's thin team layer.
+# Format: docs/contracts/generated-layout.md, 4.6.
+agent: ops
+display_name: Ops agent
+description: Funds, their domiciles, regulations and holdings, and the state of data products.
+max_steps: 6
+answer: { citations: required, language: en }

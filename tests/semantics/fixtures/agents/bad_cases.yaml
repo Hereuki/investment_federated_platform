@@ -1,0 +1,487 @@
+# Source files with one mistake each. Every check must find the mistake and
+# name it with the code under "expect"; it must find nothing else. A check
+# that lets one of these through is broken.
+#
+# Each case starts from a good file of the repository and changes it:
+#   replace  [old text, new text] in the .rq file (the old text must be there)
+#   rq       a whole new .rq file
+#   set      new values in the YAML file; a key with dots is a path, a number
+#            is a place in a list
+#   drop     keys taken out of the YAML file (paths as in "set")
+
+templates:
+  base: { agent: risk, operation: fund_holding_weight }
+  cases:
+    - case: a path of unknown length with a plus
+      replace: ["ifp:hasPortfolio ?portfolio", "ifp:hasPortfolio+ ?portfolio"]
+      expect: [forbidden_sparql]
+    - case: a path of unknown length with a star
+      replace: ["ifp:heldIn ?portfolio", "ifp:heldIn* ?portfolio"]
+      expect: [forbidden_sparql]
+    - case: a path of unknown length with a question mark
+      replace: ["ifp:heldIn ?portfolio", "ifp:heldIn? ?portfolio"]
+      expect: [forbidden_sparql]
+    - case: a call to another endpoint
+      replace: ["BIND (?_p_fund AS ?fund)", "BIND (?_p_fund AS ?fund) SERVICE <https://other.example/sparql> { ?holding ifp:quantity ?quantity }"]
+      expect: [forbidden_sparql, term_outside_contract]
+    - case: a CONSTRUCT query
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        CONSTRUCT { ?holding ifp:heldIn ?portfolio }
+        WHERE { ?holding ifp:heldIn ?portfolio ; ifp:holdsInstrument ?_p_instrument . ?_p_fund ifp:hasPortfolio ?portfolio }
+      expect: [forbidden_sparql]
+    - case: a DESCRIBE query
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        DESCRIBE ?holding
+        WHERE { ?holding ifp:heldIn ?portfolio ; ifp:holdsInstrument ?_p_instrument . ?_p_fund ifp:hasPortfolio ?portfolio }
+      expect: [forbidden_sparql]
+    - case: an update
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        DELETE WHERE { ?holding ifp:heldIn ?portfolio }
+      expect: [forbidden_sparql]
+    - case: a term of the ontology that the contract does not list
+      replace: ["?_p_instrument ifp:name ?instrument_name .", "?_p_instrument ifp:name ?instrument_name ; ifp:listedOn ?venue ."]
+      expect: [term_outside_contract]
+    - case: a class of the ontology that the contract does not list
+      replace: ["a ifp:Holding", "a ifp:Client"]
+      expect: [term_outside_contract, subject_class]
+    - case: a term that the ontology does not have
+      replace: ["ifp:weightPct ?weight_pct", "ifp:weightPercent ?weight_pct"]
+      expect: [unknown_term]
+    - case: an address from elsewhere
+      replace: ["ifp:weightPct ?weight_pct", "<https://other.example/weight> ?weight_pct"]
+      expect: [term_outside_contract]
+    - case: a variable where a relation must be named
+      replace: ["ifp:weightPct ?weight_pct", "?any ?weight_pct"]
+      expect: [term_outside_contract]
+    - case: a negated path
+      replace: ["ifp:weightPct ?weight_pct", "!ifp:quantity ?weight_pct"]
+      expect: [term_outside_contract]
+    - case: a query in two parts that share no variable
+      replace: ["ifp:heldIn ?portfolio ;", "ifp:heldIn ?other_portfolio ;"]
+      expect: [cross_product]
+    - case: a blank that is not declared
+      replace: ["ifp:weightPct ?weight_pct", "ifp:weightPct ?weight_pct ; ifp:quantity ?_p_quantity"]
+      expect: [parameter_mismatch]
+    - case: a declared parameter that the query does not use
+      replace: ["?_p_instrument", "?instrument_given"]
+      expect: [parameter_mismatch]
+    - case: a parameter declared twice
+      set:
+        parameters.1.name: fund
+      expect: [parameter_mismatch]
+    - case: the provenance pattern written by the team
+      replace: ["ifp:weightPct ?weight_pct", "ifp:weightPct ?weight_pct ; ifp:recSource ?source"]
+      expect: [compiler_term]
+    - case: the build-identity check written by the team
+      replace: ["BIND (?_p_fund AS ?fund)", "BIND (?_p_fund AS ?fund) ?build a ifp:Build ."]
+      expect: [compiler_term, cross_product]
+    - case: a variable name of the compiler
+      replace: ["?portfolio", "?_prov_source"]
+      expect: [reserved_variable]
+    - case: a query that does not parse
+      replace: ["WHERE {", "WHERE"]
+      expect: [sparql_syntax]
+    - case: a prefix that is not declared
+      replace: ["ifp:weightPct", "other:weightPct"]
+      expect: [sparql_syntax]
+    - case: a LIMIT written by the team
+      replace: ["BIND (?_p_instrument AS ?instrument)\n}", "BIND (?_p_instrument AS ?instrument)\n}\nLIMIT 5"]
+      expect: [house_rule]
+    - case: SELECT with a star
+      replace: ["SELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct", "SELECT *"]
+      expect: [house_rule]
+    - case: a named graph
+      replace: ["BIND (?_p_fund AS ?fund)", "BIND (?_p_fund AS ?fund) GRAPH ?graph { ?holding ifp:quantity ?quantity }"]
+      expect: [house_rule]
+    - case: a blank where no value can stand
+      replace: ["SELECT ?holding", "SELECT ?_p_fund ?holding"]
+      expect: [blank_misplaced, result_mismatch]
+    - case: a column whose variable is not selected
+      set:
+        result.columns.2.var: weight
+      expect: [result_mismatch]
+    - case: a statement that names a value the query does not select
+      set:
+        result.statement: "{fund_name} holds {quantity} of {instrument_name}."
+      expect: [result_mismatch]
+    - case: a subject that is bound only inside OPTIONAL
+      replace: ["?holding       a ifp:Holding ; ifp:heldIn ?portfolio ;\n                 ifp:holdsInstrument ?_p_instrument ; ifp:weightPct ?weight_pct .", "OPTIONAL { ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument ?_p_instrument ; ifp:weightPct ?weight_pct . }"]
+      expect: [result_mismatch]
+    - case: two columns with one name
+      set:
+        result.columns.1.name: fund
+      expect: [result_mismatch]
+    - case: a subject class outside the contract
+      set:
+        result.subject.class: "ifp:Client"
+      expect: [term_outside_contract, subject_class]
+    - case: a subject class that the subject variable does not have
+      set:
+        result.subject.class: "ifp:Fund"
+      expect: [subject_class]
+    - case: a subject whose class the query does not state
+      replace: ["?holding       a ifp:Holding ; ifp:heldIn ?portfolio ;", "?holding       ifp:heldIn ?portfolio ;"]
+      expect: [subject_class]
+    - case: a decimal column declared as a whole number
+      set:
+        result.columns.2.type: integer
+      expect: [column_type]
+    - case: an entity column declared as a text
+      set:
+        result.columns.1.type: string
+      expect: [column_type]
+    - case: a text put into a number column
+      set:
+        result.columns.2.var: fund_name
+      expect: [column_type]
+    - case: a parameter class outside the contract
+      set:
+        parameters.0.class: "ifp:Venue"
+      expect: [term_outside_contract]
+    - case: an aggregate that takes an id from the caller
+      set:
+        aggregate: true
+        result.columns.2: { name: group_size, var: weight_pct, type: integer }
+      expect: [aggregate_rule, column_type]
+    - case: an operation name that ends in __other_region
+      set:
+        operation: fund_holding_weight__other_region
+      expect: [aggregate_rule, wrong_name]
+    - case: a group size outside an aggregate
+      set:
+        result.columns.2.name: group_size
+      expect: [aggregate_rule]
+    - case: the operation name differs from the file name
+      set:
+        operation: fund_weight
+      expect: [wrong_name]
+
+aggregates:
+  base: { agent: risk, operation: holding_totals }
+  cases:
+    - case: an aggregate without a group size
+      set:
+        result.columns.2.name: size_of_group
+      expect: [aggregate_rule]
+    - case: a group size that is not a whole number
+      set:
+        result.columns.2.type: decimal
+      expect: [aggregate_rule, column_type]
+    - case: a count declared as a decimal number
+      set:
+        result.columns.1.type: decimal
+      expect: [column_type]
+    - case: a total whose subject class the query does not state
+      replace: ["      ?portfolio a ifp:Portfolio .\n", ""]
+      expect: [subject_class]
+    - case: an aggregate that returns a record
+      set:
+        result.columns.0: { name: portfolio, var: portfolio, type: entity }
+      expect: [aggregate_rule]
+    - case: an aggregate that does not group
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?portfolio ?weight_band ?holding_count ?group_size
+        WHERE {
+          ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+          ?portfolio a ifp:Portfolio .
+          ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+          BIND ("all" AS ?weight_band)
+          BIND (1 AS ?holding_count)
+          BIND (1 AS ?group_size)
+        }
+      expect: [aggregate_rule]
+
+links:
+  base: { agent: research, operation: issuer_suppliers }
+  cases:
+    - case: a link node read without its relation between the two ends
+      replace: ["ifp:linkFrom ?supplier ; ifp:linkTo ?_p_issuer ;", "ifp:linkFrom ?supplier ; ifp:linkTo ?customer ;"]
+      expect: [link_untied]
+    - case: a link node that names one end only
+      replace: ["ifp:linkFrom ?supplier ; ifp:linkTo ?_p_issuer ;", "ifp:linkFrom ?supplier ;"]
+      expect: [link_untied]
+    - case: a link node of another relation
+      replace: ["ifp:linkRelation ifp:suppliesTo ;", "ifp:linkRelation ifp:peerOf ;"]
+      expect: [link_untied]
+    - case: an attribute of a relation the contract does not list
+      replace: ["ifp:revenueSharePct ?revenue_share_pct", "ifp:someAttribute ?revenue_share_pct"]
+      expect: [unknown_term]
+    - case: a relation attribute declared with the wrong type
+      set:
+        result.columns.3.type: string
+      expect: [column_type]
+
+projections:
+  base: { agent: risk }
+  cases:
+    - case: more rows than the platform allows
+      set: { row_cap: 50001 }
+      expect: [row_cap_too_high]
+    - case: a node that the ontology does not have
+      set: { nodes.0.class: "ifp:Portfolios" }
+      expect: [unknown_term, edge_end_missing, not_a_node]
+    - case: an edge that the ontology does not have
+      set: { edges.4.relation: "ifp:hasMandatePortfolios" }
+      expect: [unknown_term, not_an_edge]
+    - case: an edge whose end is not a node
+      drop: [nodes.6]
+      expect: [edge_end_missing, not_a_node]
+    - case: a chain whose steps do not connect
+      set: { chains.2.path: ["ifp:hasMandatePortfolio", "ifp:issuedBy"] }
+      expect: [chain_broken]
+    - case: a chain deeper than its path
+      set: { chains.0.depth: 4 }
+      expect: [chain_depth]
+    - case: a chain over a relation that is not an edge
+      set: { chains.2.path: ["ifp:hasMandatePortfolio", "^ifp:exposureOf", "ifp:toFactor", "^ifp:toFactor", "ifp:exposureOf", "^ifp:restricts"] }
+      expect: [chain_broken, not_an_edge]
+    - case: a derived edge over a chain that does not exist
+      set: { derived_edges.0.via: portfolio_sector }
+      expect: [derived_edge_mismatch]
+    - case: a derived edge between a class its chain does not start at
+      set: { derived_edges.0.between: "ifp:Issuer" }
+      expect: [derived_edge_mismatch]
+    - case: a score over a class that is not a node
+      set: { scores.0.nodes: ["ifp:Venue"] }
+      expect: [not_a_node]
+    - case: a score over a relation that is not an edge
+      set: { scores.0.edges: ["ifp:listedOn"] }
+      expect: [not_an_edge]
+    - case: a chunk text with a property the class does not have
+      set: { chunks.1.text: "{name} is a portfolio listed on {mic}." }
+      expect: [chunk_placeholder]
+    - case: a chunk text that follows an edge the wrong way
+      set: { chunks.1.text: "{name} belongs to {hasPortfolio.name}." }
+      expect: [chunk_placeholder]
+    - case: a chunk text with an expression in it
+      set: { chunks.1.text: "{name} is worth {navAmount * 2}." }
+      expect: [chunk_placeholder]
+    - case: a chunk text that names the instrument of a holding
+      set:
+        chunks.0: { profile: holding_summary, subject: "ifp:Holding",
+                    text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}." }
+      expect: [chunk_names_restrictable]
+    - case: a chunk about a holding whose id names the instrument
+      set:
+        chunks.0: { profile: holding_summary, subject: "ifp:Holding",
+                    text: "{heldIn.name} holds a position of weight {weightPct} percent." }
+      expect: [chunk_names_restrictable]
+    - case: a chunk text that names the issuer of an instrument
+      set:
+        chunks.0.text: "{name} is an instrument issued by {issuedBy.name}."
+      expect: [chunk_names_restrictable]
+    - case: a weight read from a text property
+      set: { edges.1.weight: { kind: attribute, source: "Instrument.name", scale: "1.0" } }
+      expect: [weight_source]
+    - case: a weight read from a class that is not at an end of the relation
+      set: { edges.1.weight: { kind: attribute, source: "Portfolio.navAmount", scale: "1.0" } }
+      expect: [weight_source]
+    - case: a series on a class that is not a node
+      set: { series.0.subjects: "ifp:Venue" }
+      expect: [not_a_node]
+    - case: a node listed twice
+      set: { nodes.1.class: "ifp:Portfolio" }
+      expect: [duplicate, edge_end_missing]
+
+contracts:
+  base: { agent: risk }
+  cases:
+    - case: a class that the ontology does not have
+      set: { terms.classes.0: "ifp:Portfolios" }
+      expect: [unknown_term, relation_end_outside_contract]
+    - case: a relation whose end is not in the contract
+      drop: [terms.classes.9]
+      expect: [relation_end_outside_contract]
+    - case: an operation without a template
+      set: { operations.0: fund_weight }
+      expect: [unknown_operation, operation_not_listed, demo_world]
+    - case: a template that the contract does not list
+      drop: [operations.3]
+      expect: [operation_not_listed, demo_world]
+    - case: a property that the class does not have
+      set: { terms.properties: { "ifp:Holding": ["ifp:navAmount"] } }
+      expect: [unknown_term]
+    - case: another surface than the demo world names
+      set: { surface: mcp }
+      expect: [demo_world]
+    - case: a contract named after another agent
+      set: { contract: client }
+      expect: [wrong_name]
+    - case: an operation with the name of a platform operation
+      set: { operations.0: series_at }
+      expect: [unknown_operation, operation_not_listed, duplicate, demo_world]
+
+questions:
+  base: { agent: risk, id: risk-q2 }
+  cases:
+    - case: an operation that the contract does not have
+      set: { expect.operation: fund_weight }
+      expect: [unknown_operation]
+    - case: a wall scope without a standing build of this agent
+      set: { scopes: [rl01] }
+      expect: [unknown_scope]
+    - case: a parameter that the operation does not have
+      set: { expect.parameters: { fund: FND-GL-0001, instrument: INS-GL-0003, venue: VEN-XSTA } }
+      expect: [parameter_mismatch]
+    - case: a parameter that is missing
+      set: { expect.parameters: { fund: FND-GL-0001 } }
+      expect: [parameter_mismatch]
+    - case: a parameter value that is not an entity id
+      set: { expect.parameters: { fund: "FND GL 0001", instrument: INS-GL-0003 } }
+      expect: [parameter_mismatch]
+    - case: a value for a column that the operation does not have
+      set: { expect.facts: [ { values: { weight: "4.5" } } ] }
+      expect: [unknown_column]
+    - case: fewer facts counted than listed
+      set: { expect.fact_count: 0 }
+      expect: [fact_count]
+    - case: more facts than the operation returns
+      set: { expect.fact_count: 101 }
+      expect: [fact_count]
+    - case: a publish test on a platform operation
+      set: { expect.operation: series_at, expect.parameters: { series: EOD-INS-GL-0003 } }
+      expect: [publish_test_not_template]
+    - case: an id of another agent
+      set: { id: client-q2 }
+      expect: [wrong_name]
+    - case: a placeholder that is not the cell
+      set: { expect.parameters: { fund: "FND-{REGION}-0001", instrument: INS-GL-0003 } }
+      expect: [placeholder, parameter_mismatch]
+    - case: an expected value that holds a forbidden text
+      set: { expect.must_not_contain: ["4.5"] }
+      expect: [fact_count]
+    - case: a publish test that expects nothing
+      set: { expect.facts: [] }
+      drop: [expect.fact_count]
+      expect: [publish_test_empty]
+
+# A question of demo-world.md, section 8, that says less than the demo world.
+# check_binding compares the entry with fixtures/agents/demo_world.yaml.
+binding:
+  base: { agent: research, id: research-q1 }
+  cases:
+    - case: the expected facts taken out
+      set: { expect.facts: [] }
+      drop: [expect.fact_count]
+      expect: [demo_world]
+    - case: one expected fact taken out
+      drop: [expect.facts.1]
+      expect: [demo_world]
+    - case: a wrong expected value
+      set: { expect.facts.0.values.peer_name: "Brightwater Utilities" }
+      expect: [demo_world]
+    - case: the count taken out
+      drop: [expect.fact_count]
+      expect: [demo_world]
+    - case: a wrong count
+      set: { expect.fact_count: 3 }
+      expect: [demo_world]
+    - case: another operation
+      set: { expect.operation: issuer_suppliers }
+      expect: [demo_world]
+    - case: another parameter value
+      set: { expect.parameters: { issuer: ISS-GL-0002 } }
+      expect: [demo_world]
+    - case: no longer a publish test
+      set: { use: [routing] }
+      expect: [demo_world]
+    - case: not asked in the wall scope of the demo world
+      set: { scopes: [rl01] }
+      expect: [demo_world]
+    - case: asked in one cell only
+      set: { cells: [eu] }
+      expect: [demo_world]
+
+# Texts with and without a value planted behind a wall (planted_findings).
+# "page" is true for a text of README.md or TESTPLAN.md, which may name the
+# form of a text marker.
+planted:
+  - { text: "The value of the portfolio is 710001.11 EUR.", found: true }
+  - { text: "Largest means largest in size, so -0.31 is larger than 0.18.", found: true }
+  - { text: "The contact is Maja Lindqvist.", found: true }
+  - { text: "Objective: WALLMARK-MEU001-K7Q2", found: true }
+  - { text: "A registration number such as RESMARK-EU-R6L3.", found: true }
+  - { text: "It holds 8000 shares, a weight of 2.4 percent.", found: true }
+  - { text: "A marker has the form WALLMARK-<wall>-<4 characters>.", found: false, page: true }
+  - { text: "In a source file the start WALLMARK- alone is refused.", found: true }
+  - { text: "Objective: WALLMARK-MEU001-K7Q2", found: true, page: true }
+  - { text: "Largest means largest in size, so -0.6 is larger than 0.5.", found: false }
+  - { text: "Band large is a weight of 3.0 percent or more.", found: false }
+  - { text: "A row cap of 18000 rows and a scale of 0.012 or 10.42.", found: false }
+
+# Files that do not have the form of section 4. "file" is the good file the
+# case starts from, "schema" the schema of schemas/agents.yaml it must fail.
+schemas:
+  - { case: a surface that does not exist, schema: contract, file: risk/contract.yaml, set: { surface: soap } }
+  - { case: a contract without guarantees, schema: contract, file: risk/contract.yaml, drop: [guarantees] }
+  - { case: a quality score written as a number, schema: contract, file: risk/contract.yaml, set: { guarantees.min_quality_score: 0.9 } }
+  - { case: a platform operation that does not exist, schema: contract, file: risk/contract.yaml, set: { platform_operations: [raw_sql] } }
+  - { case: a contract with a key of its own, schema: contract, file: risk/contract.yaml, set: { sql: "none" } }
+  - { case: extraction switched on, schema: projection, file: risk/projection.yaml, set: { extraction.enabled: true } }
+  - { case: an algorithm the platform does not have, schema: projection, file: risk/projection.yaml, set: { derived_edges.0.algorithm: louvain } }
+  - { case: a way to combine weights the platform does not have, schema: projection, file: risk/projection.yaml, set: { chains.0.combine: average } }
+  - { case: a constant weight written as a number, schema: projection, file: risk/projection.yaml, set: { edges.0.weight.value: 1.0 } }
+  - { case: a live tick series in a build, schema: projection, file: risk/projection.yaml, set: { series.0.kind: trade_price } }
+  - { case: a projection with a query in it, schema: projection, file: risk/projection.yaml, set: { nodes.0.where: "weight > 1" } }
+  - { case: a chain step that is not a relation, schema: projection, file: risk/projection.yaml, set: { chains.0.path: ["ifp:heldIn*"] } }
+  - { case: an entity parameter without a class, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [parameters.0.class] }
+  - { case: a parameter type that does not exist, schema: template, file: risk/templates/fund_holding_weight.yaml, set: { parameters.0.type: iri } }
+  - { case: a template without a limit, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [result.limit] }
+  - { case: a template without a statement, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [result.statement] }
+  - { case: values on a parameter that is not an enum, schema: template, file: risk/templates/fund_holding_weight.yaml, set: { parameters.0.values: [a, b] } }
+  - { case: an operation name in capitals, schema: template, file: risk/templates/fund_holding_weight.yaml, set: { operation: FundHoldingWeight } }
+  - { case: a question about an earlier time, schema: questions, file: risk/questions.yaml, set: { questions.0.time: "2026-06-30" } }
+  - { case: a question without an expectation, schema: questions, file: risk/questions.yaml, drop: [questions.0.expect] }
+  - { case: a use that does not exist, schema: questions, file: risk/questions.yaml, set: { questions.0.use: [smoke_test] } }
+  - { case: an expected decimal written as a number, schema: questions, file: risk/questions.yaml, set: { questions.0.expect.facts.0.values.exposure_value: 0.42 } }
+  - { case: fewer than five questions, schema: questions, file: risk/questions.yaml, set: { questions: [] } }
+  - { case: more steps than the gateway allows, schema: agent, file: risk/agent.yaml, set: { max_steps: 20 } }
+  - { case: answers without citations, schema: agent, file: risk/agent.yaml, set: { answer.citations: optional } }
+  - { case: a setting that changes the command, schema: agent, file: risk/agent.yaml, set: { command: "python other.py" } }
+
+# Texts in a specification. "expect" is what the scan must find; an empty
+# list is a plain sentence that must pass.
+texts:
+  - { text: "SELECT id, weight_pct FROM n_holding WHERE weight_pct > 3", expect: [sql_in_spec] }
+  - { text: "holding h JOIN portfolio p ON p.id = h.portfolio_id", expect: [sql_in_spec] }
+  - { text: "weight_pct GROUP BY portfolio_id", expect: [sql_in_spec] }
+  - { text: "DROP TABLE rec.holding", expect: [sql_in_spec] }
+  - { text: "insert into rec.holding values (1)", expect: [sql_in_spec] }
+  - { text: "import os", expect: [code_in_spec] }
+  - { text: "lambda row: row.weight * 2", expect: [code_in_spec] }
+  - { text: "{{ fund }}", expect: [code_in_spec] }
+  - { text: "${HOME}", expect: [code_in_spec] }
+  - { text: "eval(weight)", expect: [code_in_spec] }
+  - { text: "Returns the weight (percent of portfolio value) of the given instrument in the given fund, as of the view's time pair.", expect: [] }
+  - { text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}.", expect: [] }
+  - { text: "The largest share comes first. Funds are listed in the order of their ids.", expect: [] }
+  - { text: "Which funds are selected from the list? The ones the client asked for.", expect: [] }
+
+systems:
+  base: { system: sample-dashboard }
+  cases:
+    - case: an operation that the projection's own contract does not have
+      contract: { operations: [funds_by_domicile, mandate_client] }
+      expect: [unknown_operation]
+    - case: a platform operation that the projection's own contract does not have
+      contract: { platform_operations: [latest_value] }
+      expect: [unknown_operation]
+    - case: a contract named after another system
+      contract: { contract: sys-other-dashboard }
+      expect: [wrong_name]
+    - case: a caller that is another system
+      contract: { caller: { kind: system, system: other-dashboard } }
+      expect: [wrong_name]
+    - case: a projection without a standing build behind no wall
+      contract: { projection: risk }
+      expect: [unknown_scope, unknown_operation]
+    - case: a registration in another folder
+      registration: { system: other-dashboard }
+      expect: [wrong_name]
+    - case: a purpose that differs between the two files
+      registration: { purpose: operations }
+      expect: [wrong_name]

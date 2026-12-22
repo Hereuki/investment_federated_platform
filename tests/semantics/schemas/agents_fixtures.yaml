@@ -1,0 +1,405 @@
+# The form of the fixture files of the agent and system checks (JSON Schema,
+# written in YAML). test_agents_fixtures.py checks each file against its
+# schema, so that a typing mistake in a fixture cannot make a test pass by
+# accident.
+
+"fixtures/agents/demo_world.yaml":
+  type: object
+  additionalProperties: false
+  required: [agents, platform_operations, build_row_cap, cells, wall_scopes, max_steps_per_run,
+             per_agent, risk_operations_exactly, questions, slice, system, planted, restrictable]
+  properties:
+    agents: { type: array, minItems: 5, maxItems: 5, uniqueItems: true, items: { type: string } }
+    platform_operations: { type: array, minItems: 5, maxItems: 5, uniqueItems: true, items: { type: string } }
+    build_row_cap: { type: integer, minimum: 1 }
+    cells:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      properties:
+        eu: { $ref: "#/$defs/cell" }
+        us: { $ref: "#/$defs/cell" }
+    wall_scopes: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+    max_steps_per_run: { type: integer, minimum: 1 }
+    per_agent:
+      type: object
+      additionalProperties: false
+      required: [research, risk, client, trading, ops]
+      patternProperties:
+        "^[a-z]+$":
+          type: object
+          additionalProperties: false
+          required: [surface, purpose, scopes, operations, platform_operations, classes, series]
+          properties:
+            surface: { enum: [rest, mcp] }
+            purpose: { type: string }
+            scopes: { type: array, minItems: 1, uniqueItems: true, items: { enum: [public, m001, m002, rl01] } }
+            operations: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+            platform_operations: { type: array, uniqueItems: true, items: { type: string } }
+            classes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z][A-Za-z]+$" } }
+            series: { type: array, uniqueItems: true, items: { type: string } }
+    risk_operations_exactly: { type: array, minItems: 4, maxItems: 4, items: { type: string } }
+    questions:
+      type: object
+      minProperties: 20
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        required: [agent, operation, parameters, scopes, facts]
+        properties:
+          agent: { enum: [research, risk, client, trading, ops] }
+          operation: { type: string }
+          parameters: { type: object }
+          scopes: { $ref: "#/$defs/scopes" }
+          cells: { $ref: "#/$defs/cells" }
+          facts: { $ref: "#/$defs/facts" }
+          fact_count: { type: integer, minimum: 0 }
+    slice:
+      type: object
+      additionalProperties: false
+      required: [agent, id, question, operation, parameters, scopes, facts, fact_count]
+      properties:
+        agent: { const: risk }
+        id: { type: string }
+        question: { type: string }
+        operation: { type: string }
+        parameters: { type: object }
+        scopes: { $ref: "#/$defs/scopes" }
+        facts: { $ref: "#/$defs/facts" }
+        fact_count: { const: 8 }
+    system:
+      type: object
+      additionalProperties: false
+      required: [folder, registration, contract]
+      properties:
+        folder: { type: string }
+        registration: { type: object, minProperties: 9, maxProperties: 9 }
+        contract: { type: object, minProperties: 10, maxProperties: 10 }
+    planted:
+      type: object
+      additionalProperties: false
+      required: [markers, names, numbers]
+      properties:
+        markers: { type: array, minItems: 2, uniqueItems: true, items: { type: string, minLength: 4 } }
+        names: { type: array, minItems: 4, uniqueItems: true, items: { type: string, minLength: 4 } }
+        numbers:
+          type: array
+          minItems: 6
+          uniqueItems: true
+          items: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?$" }
+    restrictable:
+      type: object
+      additionalProperties: false
+      required: [classes, named_in_the_id_of, case]
+      properties:
+        classes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z][A-Za-z]+$" } }
+        named_in_the_id_of: { type: array, uniqueItems: true, items: { type: string, pattern: "^[A-Z][A-Za-z]+$" } }
+        case:
+          type: object
+          additionalProperties: false
+          required: [entities, name]
+          properties:
+            entities:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                additionalProperties: false
+                required: [class, id]
+                properties:
+                  class: { type: string, pattern: "^[A-Z][A-Za-z]+$" }
+                  id: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+            name: { type: string, minLength: 4 }
+  $defs:
+    cell:
+      type: object
+      additionalProperties: false
+      required: [CELL]
+      properties:
+        CELL: { enum: [EU, US] }
+    scopes: { type: array, minItems: 1, uniqueItems: true, items: { enum: [public, m001, m002, rl01] } }
+    cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
+    facts:
+      type: array
+      items:
+        type: object
+        minProperties: 1
+        propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
+        additionalProperties: { type: [string, integer] }
+
+"fixtures/agents/sample_world.yaml":
+  type: object
+  additionalProperties: false
+  required: [global, generated_instruments, cells, extra, engagements, probes]
+  properties:
+    global: { $ref: "#/$defs/rows" }
+    extra: { $ref: "#/$defs/rows" }
+    generated_instruments:
+      type: object
+      additionalProperties: false
+      required: [first, count]
+      properties:
+        first: { type: integer, minimum: 7, maximum: 41 }
+        count: { type: integer, minimum: 20, maximum: 30 }
+    cells:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        "^(eu|us)$":
+          type: object
+          additionalProperties: false
+          required: [CELL, currency, funds, mandates, deals]
+          properties:
+            CELL: { enum: [EU, US] }
+            currency: { enum: [EUR, USD] }
+            funds:
+              type: array
+              minItems: 3
+              maxItems: 3
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, name, registrationNumber, domicile, regulation]
+                properties:
+                  id: { $ref: "#/$defs/id" }
+                  name: { type: string }
+                  registrationNumber: { type: string, pattern: "^RESMARK-(EU|US)-[A-Z0-9]{4}$" }
+                  domicile: { $ref: "#/$defs/id" }
+                  regulation: { $ref: "#/$defs/id" }
+            mandates:
+              type: object
+              additionalProperties: false
+              required: [m001, m002]
+              patternProperties:
+                "^m00[12]$":
+                  type: object
+                  additionalProperties: false
+                  required: [mandate, client, contact, portfolio, benchmark, regulation, restrictions, holdings, exposures]
+                  properties:
+                    mandate: { $ref: "#/$defs/entity_part" }
+                    client: { $ref: "#/$defs/entity_part" }
+                    contact: { $ref: "#/$defs/entity_part" }
+                    portfolio: { $ref: "#/$defs/entity_part" }
+                    benchmark: { $ref: "#/$defs/id" }
+                    regulation: { $ref: "#/$defs/id" }
+                    restrictions: { type: array, minItems: 2, maxItems: 2, items: { $ref: "#/$defs/entity_part" } }
+                    holdings:
+                      type: object
+                      additionalProperties: false
+                      required: [planted, generated]
+                      properties:
+                        planted:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required: [instrument, quantity, weightPct]
+                            properties:
+                              instrument: { $ref: "#/$defs/id" }
+                              quantity: { $ref: "#/$defs/number_text" }
+                              weightPct: { $ref: "#/$defs/number_text" }
+                        generated:
+                          type: object
+                          additionalProperties: false
+                          required: [large, other]
+                          properties:
+                            large: { type: integer, minimum: 0, maximum: 6 }
+                            other: { type: integer, minimum: 0, maximum: 20 }
+                    exposures:
+                      type: object
+                      minProperties: 8
+                      maxProperties: 8
+                      propertyNames: { pattern: "^[A-Z]+$" }
+                      additionalProperties: { $ref: "#/$defs/number_text" }
+            deals:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, target, dealStatus, headline]
+                properties:
+                  id: { $ref: "#/$defs/id" }
+                  target: { $ref: "#/$defs/id" }
+                  dealStatus: { enum: [pending, completed, withdrawn] }
+                  headline: { type: string }
+                  indicativeValue: { $ref: "#/$defs/number_text" }
+    engagements:
+      type: array
+      minItems: 2
+      items:
+        type: object
+        additionalProperties: false
+        required: [number, issuer, engagementStatus, summary]
+        properties:
+          number: { type: string, pattern: "^[0-9]{4}$" }
+          issuer: { $ref: "#/$defs/id" }
+          engagementStatus: { enum: [open, closed] }
+          summary: { type: string }
+          engagementDate: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+    probes:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, agent, operation, scope, parameters, rows, row_count]
+        properties:
+          id: { type: string, pattern: "^probe-[a-z0-9-]+$" }
+          agent: { enum: [research, risk, client, trading, ops] }
+          operation: { type: string }
+          scope: { enum: [public, m001, m002, rl01] }
+          parameters: { type: object }
+          rows: { type: array, items: { type: object, additionalProperties: { type: [string, integer] } } }
+          row_count: { type: integer, minimum: 0 }
+  $defs:
+    id: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+    number_text: { type: string, pattern: "^-?[0-9]+(\\.[0-9]+)?$" }
+    entity_part:
+      type: object
+      required: [id]
+      properties:
+        id: { $ref: "#/$defs/id" }
+      additionalProperties: { type: [string, integer] }
+    rows:
+      type: object
+      additionalProperties: false
+      required: [entities, links]
+      properties:
+        entities:
+          type: array
+          items:
+            type: object
+            required: [class, id]
+            properties:
+              class: { type: string, pattern: "^[A-Z][A-Za-z]+$" }
+              id: { $ref: "#/$defs/id" }
+            additionalProperties: { type: [string, integer] }
+        links:
+          type: array
+          items:
+            type: object
+            required: [relation, from, to]
+            properties:
+              relation: { type: string, pattern: "^[a-z][A-Za-z]+$" }
+              from: { $ref: "#/$defs/id" }
+              to: { $ref: "#/$defs/id" }
+            additionalProperties: { type: string }
+
+"fixtures/agents/bad_cases.yaml":
+  type: object
+  additionalProperties: false
+  required: [templates, aggregates, links, projections, contracts, questions, binding, planted, schemas,
+             texts, systems]
+  properties:
+    templates: { $ref: "#/$defs/group" }
+    binding: { $ref: "#/$defs/group" }
+    planted:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, found]
+        properties:
+          text: { type: string }
+          found: { type: boolean }
+          page: { type: boolean }
+    links: { $ref: "#/$defs/group" }
+    aggregates: { $ref: "#/$defs/group" }
+    projections: { $ref: "#/$defs/group" }
+    contracts: { $ref: "#/$defs/group" }
+    questions: { $ref: "#/$defs/group" }
+    schemas:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [case, schema, file]
+        anyOf: [ { required: [set] }, { required: [drop] } ]
+        properties:
+          case: { type: string }
+          schema: { enum: [contract, projection, template, questions, agent] }
+          file: { type: string }
+          set: { type: object }
+          drop: { type: array, items: { type: string } }
+    texts:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, expect]
+        properties:
+          text: { type: string }
+          expect: { type: array, uniqueItems: true, items: { enum: [sql_in_spec, code_in_spec] } }
+    systems:
+      type: object
+      additionalProperties: false
+      required: [base, cases]
+      properties:
+        base:
+          type: object
+          additionalProperties: false
+          required: [system]
+          properties:
+            system: { type: string }
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [case, expect]
+            anyOf: [ { required: [contract] }, { required: [registration] } ]
+            properties:
+              case: { type: string }
+              contract: { type: object }
+              registration: { type: object }
+              expect: { $ref: "#/$defs/codes" }
+  $defs:
+    codes:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        enum: [unknown_term, term_outside_contract, forbidden_sparql, parameter_mismatch,
+               row_cap_too_high, unknown_operation, unknown_scope, aggregate_rule,
+               sparql_syntax, house_rule, reserved_variable, compiler_term, result_mismatch,
+               blank_misplaced, wrong_name, demo_world, duplicate, relation_end_outside_contract,
+               operation_not_listed, edge_end_missing, weight_source, chain_broken, chain_depth,
+               not_a_node, not_an_edge, derived_edge_mismatch, chunk_placeholder,
+               term_outside_projection, unknown_column, fact_count, publish_test_not_template,
+               placeholder, unknown_projection, cross_product, link_untied,
+               chunk_names_restrictable, column_type, subject_class, publish_test_empty]
+    group:
+      type: object
+      additionalProperties: false
+      required: [base, cases]
+      properties:
+        base:
+          type: object
+          additionalProperties: false
+          required: [agent]
+          properties:
+            agent: { enum: [research, risk, client, trading, ops] }
+            operation: { type: string }
+            id: { type: string }
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [case, expect]
+            anyOf: [ { required: [replace] }, { required: [rq] }, { required: [set] }, { required: [drop] } ]
+            properties:
+              case: { type: string }
+              replace: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
+              rq: { type: string }
+              set: { type: object }
+              drop: { type: array, items: { type: string } }
+              expect: { $ref: "#/$defs/codes" }

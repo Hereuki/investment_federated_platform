@@ -1,0 +1,22 @@
+# The semantic contract of the Client agent: the terms it may use and the
+# operations it may call. Format: docs/contracts/generated-layout.md, 4.2.
+contract: client
+version: 1.0.0
+owner: client-team
+caller: { kind: agent, agent: client }
+projection: client
+surface: rest
+purpose: client_service
+terms:
+  classes: [ifp:Client, ifp:ClientContact, ifp:Mandate, ifp:MandateRestriction, ifp:Portfolio,
+            ifp:Regulation, ifp:SectorNode, ifp:Benchmark, ifp:Engagement, ifp:Issuer]
+  relations: [ifp:contactFor, ifp:givenBy, ifp:hasMandatePortfolio, ifp:subjectTo, ifp:restricts,
+              ifp:excludesSector, ifp:benchmarkedAgainst, ifp:engagesWith, ifp:classifiedAs,
+              ifp:partOfSector]
+  properties: {}
+operations: [mandate_client, mandate_portfolio, mandate_profile, mandate_restrictions,
+             stewardship_engagements]
+platform_operations: [semantic_search, catalog_lookup, request_build]
+guarantees:
+  max_build_age_hours: 168
+  min_quality_score: "0.900"

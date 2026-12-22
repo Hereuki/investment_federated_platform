@@ -1,0 +1,24 @@
+operation: issuer_esg
+version: 1.0.0
+summary: ESG scores of one issuer.
+description: >-
+  Returns the ESG assessment of the given issuer in force at the view's time pair: the total
+  score from 0 to 100 and, when known, the three part scores. The scores follow an invented
+  stand-in framework.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: assessment, class: ifp:EsgAssessment, label: "ESG assessment of {issuer_name}" }
+  columns:
+    - { name: issuer,            var: issuer,            type: entity }
+    - { name: assessment,        var: assessment,        type: entity }
+    - { name: total_score,       var: total_score,       type: decimal }
+    - { name: environment_score, var: environment_score, type: decimal }
+    - { name: social_score,      var: social_score,      type: decimal }
+    - { name: governance_score,  var: governance_score,  type: decimal }
+    - { name: assessment_date,   var: assessment_date,   type: date }
+  statement: "{issuer_name} has a total ESG score of {total_score}, assessed on {assessment_date}."
+  provenance_of: assessment
+  limit: 10
+aggregate: false

@@ -1,0 +1,21 @@
+operation: fund_holding_weight
+version: 1.0.0
+summary: Weight of one instrument in one fund's portfolio.
+description: >-
+  Returns the weight (percent of portfolio value) of the given instrument in the given fund,
+  as of the view's time pair.
+parameters:
+  - { name: fund,       type: entity, class: ifp:Fund,       required: true,
+      description: "Fund id, for example FND-GL-0001" }
+  - { name: instrument, type: entity, class: ifp:Instrument, required: true,
+      description: "Instrument id, for example INS-GL-0003" }
+result:
+  subject: { var: holding, class: ifp:Holding, label: "{fund_name} / {instrument_name}" }
+  columns:
+    - { name: fund,       var: fund,       type: entity }
+    - { name: instrument, var: instrument, type: entity }
+    - { name: weight_pct, var: weight_pct, type: decimal }
+  statement: "{fund_name} holds {instrument_name} at a weight of {weight_pct}%."
+  provenance_of: holding
+  limit: 100
+aggregate: false

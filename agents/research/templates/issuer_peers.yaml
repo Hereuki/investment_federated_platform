@@ -1,0 +1,19 @@
+operation: issuer_peers
+version: 1.0.0
+summary: Peers of one issuer.
+description: >-
+  Returns the issuers recorded as peers of the given issuer: comparable companies in the same
+  line of business, as of the view's time pair.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: peer, class: ifp:Issuer, label: "{peer_name}" }
+  columns:
+    - { name: issuer,    var: issuer,    type: entity }
+    - { name: peer,      var: peer,      type: entity }
+    - { name: peer_name, var: peer_name, type: string }
+  statement: "{peer_name} is a peer of {issuer_name}."
+  provenance_of: link
+  limit: 50
+aggregate: false

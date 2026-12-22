@@ -1,0 +1,18 @@
+# Number of holdings of the mandate portfolio, by weight band. An aggregate:
+# it takes no value from the caller and returns one row per group.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?portfolio ?weight_band ?holding_count ?group_size
+WHERE {
+  {
+    SELECT ?portfolio ?weight_band
+           (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
+    WHERE {
+      ?mandate   a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+      ?portfolio a ifp:Portfolio .
+      ?holding   a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+      BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+    }
+    GROUP BY ?portfolio ?weight_band
+  }
+}
+ORDER BY ?portfolio ?weight_band

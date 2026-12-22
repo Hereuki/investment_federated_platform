@@ -1,0 +1,9 @@
+# The regulations that govern one fund.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?fund ?fund_name ?regulation ?regulation_name
+WHERE {
+  ?_p_fund    a ifp:Fund ; ifp:name ?fund_name ; ifp:governedBy ?regulation .
+  ?regulation a ifp:Regulation ; ifp:name ?regulation_name .
+  BIND (?_p_fund AS ?fund)
+}
+ORDER BY ?regulation

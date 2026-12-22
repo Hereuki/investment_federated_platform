@@ -1,0 +1,21 @@
+operation: issuer_instruments
+version: 1.0.0
+summary: Instruments one issuer has issued.
+description: >-
+  Returns the shares and bonds the given issuer has issued, with their type and currency. The
+  closing prices of an instrument are in the series EOD-<instrument id>.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+result:
+  subject: { var: instrument, class: ifp:Instrument, label: "{instrument_name}" }
+  columns:
+    - { name: issuer,          var: issuer,          type: entity }
+    - { name: instrument,      var: instrument,      type: entity }
+    - { name: instrument_name, var: instrument_name, type: string }
+    - { name: instrument_type, var: instrument_type, type: string }
+    - { name: currency,        var: currency,        type: string }
+  statement: "{issuer_name} has issued {instrument_name}, an instrument of type {instrument_type}."
+  provenance_of: instrument
+  limit: 50
+aggregate: false

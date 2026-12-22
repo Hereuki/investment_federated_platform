@@ -28,8 +28,10 @@ failed check.
 | `conftest.py` | Shared fixtures. |
 | `semlib.py` | Shared helpers: load the ontology, read shapes, the glossary, the deny list. |
 | `dplib.py` | Helpers of the data-product checks: run the generators, read the landing files, the row pipeline of ingestion in plain Python. |
+| `agentlib.py` | Helpers of the agent and system checks: read the source files, check a contract, a projection, a template, a question. |
+| `sampleworld.py` | A small sample world made from the planted cases, and the running of templates on it. |
 | `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. |
-| `schemas/` | The form of each YAML fixture file and of the YAML source files. Also the public JSON Schema of the Open Data Contract Standard 3.2.0, see below. |
+| `schemas/` | The form of each YAML fixture file and of the YAML source files of data products, agents and systems. Also the public JSON Schema of the Open Data Contract Standard 3.2.0, see below. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |
 | `test_<folder>_*.py` | The checks, one group of modules per source folder. |
 

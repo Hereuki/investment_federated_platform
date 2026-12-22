@@ -1,0 +1,21 @@
+operation: portfolio_positions
+version: 1.0.0
+summary: All positions of one portfolio.
+description: >-
+  Returns every holding of the given portfolio with its quantity and its weight (percent of
+  portfolio value), as of the view's time pair, the largest weight first.
+parameters:
+  - { name: portfolio, type: entity, class: ifp:Portfolio, required: true,
+      description: "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001" }
+result:
+  subject: { var: holding, class: ifp:Holding, label: "{portfolio_name} / {instrument_name}" }
+  columns:
+    - { name: portfolio,       var: portfolio,       type: entity }
+    - { name: instrument,      var: instrument,      type: entity }
+    - { name: instrument_name, var: instrument_name, type: string }
+    - { name: quantity,        var: quantity,        type: decimal }
+    - { name: weight_pct,      var: weight_pct,      type: decimal }
+  statement: "{portfolio_name} holds {quantity} of {instrument_name}, a weight of {weight_pct}%."
+  provenance_of: holding
+  limit: 200
+aggregate: false

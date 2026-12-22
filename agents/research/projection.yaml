@@ -1,0 +1,63 @@
+# The projection spec of the Research agent: what each of its builds holds.
+# Format: docs/contracts/generated-layout.md, 4.3. The wall scope, the region
+# and the time pair are not written here; the builder applies them first.
+projection: research
+version: 1.0.0
+row_cap: 12000
+nodes:
+  - { class: ifp:Issuer }
+  - { class: ifp:Instrument }
+  - { class: ifp:SectorNode }
+  - { class: ifp:Person }
+  - { class: ifp:EsgAssessment }
+  - { class: ifp:MacroIndicator }
+  - { class: ifp:DealEvent }
+edges:
+  - { relation: ifp:issuedBy,     weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:classifiedAs, weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:partOfSector, weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:peerOf,       weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:suppliesTo,   weight: { kind: attribute, source: "suppliesTo.revenueSharePct", scale: "0.01" } }
+  - { relation: ifp:sensitiveTo,  weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:holdsRoleAt,  weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:assesses,     weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:targets,      weight: { kind: constant, value: "1.0" } }
+chains:
+  # From an issuer to its suppliers and to the suppliers of those suppliers.
+  - name: supply_chain
+    path: ["^ifp:suppliesTo", "^ifp:suppliesTo"]
+    depth: 2
+    combine: product
+  # From an issuer to its sector node and up the two levels above it.
+  - name: issuer_sector
+    path: ["ifp:classifiedAs", "ifp:partOfSector", "ifp:partOfSector"]
+    depth: 3
+    combine: min
+derived_edges:
+  # Issuers that share sector nodes.
+  - name: similar_issuer
+    algorithm: jaccard
+    between: ifp:Issuer
+    via: issuer_sector
+    top_k: 5
+scores:
+  - { metric: pagerank, nodes: [ifp:Issuer], edges: [ifp:suppliesTo, ifp:peerOf] }
+chunks:
+  # A chunk text names its subject and nothing that can be restricted. The
+  # restriction rule removes a chunk by its subject only, so a text that names
+  # another issuer or instrument would stay when that one is restricted.
+  # There is no chunk for an ESG assessment: without the name of the issuer
+  # the text finds nothing. The scores are read with issuer_esg.
+  - profile: issuer_profile
+    subject: ifp:Issuer
+    text: "{name} is an issuer. Its sector node is {classifiedAs.name}."
+  - profile: instrument_profile
+    subject: ifp:Instrument
+    text: "{name} is an instrument of type {instrumentType}."
+  - profile: deal_note
+    subject: ifp:DealEvent
+    text: "{headline} Status: {dealStatus}."
+series:
+  - { kind: eod_close, subjects: ifp:Instrument, window_days: 30 }
+extraction:
+  enabled: false

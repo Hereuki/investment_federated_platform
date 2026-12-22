@@ -1,0 +1,7 @@
+# The settings of the Client agent's thin team layer.
+# Format: docs/contracts/generated-layout.md, 4.6.
+agent: client
+display_name: Client agent
+description: The client, contact, objective, restrictions and regulation of a mandate.
+max_steps: 6
+answer: { citations: required, language: en }

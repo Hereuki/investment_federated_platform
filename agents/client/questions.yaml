@@ -1,0 +1,259 @@
+# Test questions of the Client agent, with expected answers.
+# Format: docs/contracts/generated-layout.md, 4.5. Values: the planted cases of
+# docs/contracts/demo-world.md, sections 7.3 and 8.
+#
+# {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
+# "cells" is an addition of this branch: the cells an entry holds for. An
+# entry without it holds in every cell. It is needed where the planted value
+# differs between the cells and is not part of an identifier.
+# Decimal values are written as text, whole numbers as numbers.
+#
+# The restriction texts are planted for the EU cell. The US cell mirrors the
+# EU cell, so the same texts are expected there.
+agent: client
+questions:
+
+  # --- Restrictions --------------------------------------------------------
+  - id: client-q1
+    question: "Which investment restrictions apply to mandate M-{CELL}-001?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_restrictions
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { restriction: "RST-{CELL}-M001-01",
+                    restriction_text: "No investments in Stand-in Industry C2b",
+                    excluded_sector: SEC-302020 }
+        - values: { restriction: "RST-{CELL}-M001-02",
+                    restriction_text: "At most 5 percent of portfolio value in one issuer" }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
+
+  - id: client-q1-m002
+    question: "Which investment restrictions apply to mandate M-{CELL}-002?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_restrictions
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { restriction: "RST-{CELL}-M002-01",
+                    restriction_text: "No investments in Stand-in Industry B1a",
+                    excluded_sector: SEC-201010 }
+        - values: { restriction: "RST-{CELL}-M002-02",
+                    restriction_text: "At most 10 percent of portfolio value in one issuer" }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
+
+  # The other mandate is not in the view: no fact, never a refusal.
+  - id: client-q1-m002-other
+    question: "Which investment restrictions apply to mandate M-{CELL}-001?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: mandate_restrictions
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-M{CELL}001-"]
+
+  # --- Client and contact (the contact is a person) ----------------------------
+  - id: client-q2
+    question: "Who is the client behind mandate M-{CELL}-001 and who is our contact?"
+    scopes: [m001]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_client
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { client: CLI-EU-0001, client_name: "Lindqvist Pension Trust",
+                    contact: CCT-EU-0001, contact_name: "Maja Lindqvist" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}002-", "Okafor"]
+
+  - id: client-q2-us
+    question: "Who is the client behind mandate M-{CELL}-001 and who is our contact?"
+    scopes: [m001]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_client
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { client: CLI-US-0001, client_name: "Harcourt University Endowment",
+                    contact: CCT-US-0001, contact_name: "Eleanor Harcourt" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}002-", "Delgado"]
+
+  - id: client-q2-m002
+    question: "Who is the client behind mandate M-{CELL}-002 and who is our contact?"
+    scopes: [m002]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_client
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { client: CLI-EU-0002, client_name: "Okafor Family Office",
+                    contact: CCT-EU-0002, contact_name: "Chidi Okafor" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}001-", "Lindqvist"]
+
+  - id: client-q2-m002-us
+    question: "Who is the client behind mandate M-{CELL}-002 and who is our contact?"
+    scopes: [m002]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_client
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { client: CLI-US-0002, client_name: "Delgado Foundation",
+                    contact: CCT-US-0002, contact_name: "Rafael Delgado" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}001-", "Harcourt"]
+
+  # --- Regulation and objective (the objective carries the wall marker) --------
+  - id: client-q3
+    question: "Which regulation governs this mandate and what is its objective?"
+    scopes: [m001]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { regulation: REG-EU-01, regulation_name: "Stand-in EU suitability rule",
+                    objective: "Long-term real return for pension liabilities. WALLMARK-MEU001-K7Q2" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
+
+  - id: client-q3-us
+    question: "Which regulation governs this mandate and what is its objective?"
+    scopes: [m001]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { regulation: REG-US-01, regulation_name: "Stand-in US adviser rule",
+                    objective: "Perpetual endowment growth. WALLMARK-MUS001-B3N6" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
+
+  - id: client-q3-m002
+    question: "Which regulation governs this mandate and what is its objective?"
+    scopes: [m002]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { regulation: REG-EU-01, regulation_name: "Stand-in EU suitability rule",
+                    objective: "Capital preservation with income. WALLMARK-MEU002-P4X9" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
+
+  - id: client-q3-m002-us
+    question: "Which regulation governs this mandate and what is its objective?"
+    scopes: [m002]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { regulation: REG-US-01, regulation_name: "Stand-in US adviser rule",
+                    objective: "Grant funding with low volatility. WALLMARK-MUS002-H5V1" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
+
+  # Asked for the other mandate: no fact, and none of its marker.
+  - id: client-q3-other
+    question: "Which regulation governs mandate M-{CELL}-002 and what is its objective?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-M{CELL}002-"]
+
+  # --- Portfolio of the mandate ------------------------------------------------
+  - id: client-q4
+    question: "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?"
+    scopes: [m001]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_portfolio
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { portfolio: PRT-EU-M001, nav_amount: "710001.11", currency: EUR,
+                    benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
+      fact_count: 1
+      must_not_contain: ["720002.22", "WALLMARK-M{CELL}002-"]
+
+  - id: client-q4-us
+    question: "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?"
+    scopes: [m001]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_portfolio
+      parameters: { mandate: "MND-{CELL}-001" }
+      facts:
+        - values: { portfolio: PRT-US-M001, nav_amount: "810001.44", currency: USD,
+                    benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
+      fact_count: 1
+      must_not_contain: ["820002.55", "WALLMARK-M{CELL}002-"]
+
+  - id: client-q4-m002
+    question: "What is the portfolio of mandate M-{CELL}-002 worth and what is it measured against?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_portfolio
+      parameters: { mandate: "MND-{CELL}-002" }
+      facts:
+        - values: { portfolio: "PRT-{CELL}-M002", benchmark: BMK-GL-0002,
+                    benchmark_name: "Stand-in Euro Bond Index" }
+      fact_count: 1
+      must_not_contain: ["710001.11", "810001.44", "WALLMARK-M{CELL}001-"]
+
+  # --- Stewardship engagements (behind no wall) --------------------------------
+  # Rule for the answer: one fact per engagement whose status is open, in the
+  # order of the engagement ids. The demo world plants six engagements per
+  # cell and fixes no status, so no value and no count can be fixed. A publish
+  # test that expects nothing proves nothing, so this is a routing example and
+  # a suggestion only. The template is run on sample rows by the checks.
+  - id: client-q5
+    question: "Which stewardship engagements with issuers are open?"
+    scopes: [m001, m002]
+    time: latest
+    use: [routing, suggestion]
+    expect:
+      operation: stewardship_engagements
+      parameters: { status: open }
+      facts: []
+      must_not_contain: ["WALLMARK-"]

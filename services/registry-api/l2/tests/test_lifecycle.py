@@ -241,11 +241,11 @@ def test_contract_07c_rebuild_if_older_than_decides_inside_the_registry():
     build_id = live["build"]["build_id"]
     body = {"only_if_no_live_build": True, "rebuild_if_older_than_seconds": 302400, "reason": "age",
             "by": "projection-builder"}
-    reg.sql("UPDATE reg.build SET published_at = now() - interval '1 hour' WHERE build_id = %s", (build_id,))
+    reg.backdate_published_at(build_id, "1 hour")
     young = reg.queue_standing("risk", "eu-m001", **body)
     assert young.status_code == 200 and young.json()["existing"] is True
     assert reg.sql("SELECT count(*) AS n FROM reg.build_request WHERE status = 'queued'")[0]["n"] == 0
-    reg.sql("UPDATE reg.build SET published_at = now() - interval '85 hours' WHERE build_id = %s", (build_id,))
+    reg.backdate_published_at(build_id, "85 hours")
     old = reg.queue_standing("risk", "eu-m001", **body)
     assert old.status_code == 201 and old.json()["existing"] is False
     assert (old.json()["reason"], old.json()["requested_by"]) == ("age", "service:projection-builder")

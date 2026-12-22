@@ -302,6 +302,17 @@ def test_the_tables_refuse_a_second_live_build_for_one_projection_and_scope():
     "UPDATE reg.build SET kind = 'requested', time_mode = 'fixed' WHERE status = 'building'",
     "UPDATE reg.build SET manifest_sha256 = repeat('0', 64) WHERE status = 'live'",
     "UPDATE reg.build SET manifest_sha256 = NULL WHERE status = 'live'",
+    # ... nor does the manifest under the same hash, nor what the row took from it
+    "UPDATE reg.build SET manifest = manifest || '{\"items_outside_view\": 0}'::jsonb WHERE status = 'live'",
+    "UPDATE reg.build SET manifest = NULL WHERE status = 'live'",
+    "UPDATE reg.build SET published_at = published_at + interval '1 day' WHERE status = 'live'",
+    "UPDATE reg.build SET published_at = published_at - interval '1 day' WHERE status = 'live'",
+    "UPDATE reg.build SET cutoff = cutoff - interval '1 day', known_at = known_at - interval '1 day' "
+    "WHERE status = 'live'",
+    "UPDATE reg.build SET items_outside_view = 0, synthetic = false WHERE status = 'live'",
+    "UPDATE reg.build SET sources_left_out = '[\"internal.holdings\"]'::jsonb WHERE status = 'live'",
+    # a live standing build always holds a slot
+    "UPDATE reg.build SET slot_no = NULL WHERE status = 'live'",
     # a build is not born live
     "INSERT INTO reg.build (build_id, projection, wall_scope, walls, region, kind, time_mode, status, created_at) "
     "VALUES ('b_" + "7" * 32 + "', 'risk', 'eu-m002', '{M-EU-002}', 'EU', 'standing', 'latest', 'live', now())",
@@ -333,7 +344,8 @@ def test_the_tables_refuse_a_second_live_build_for_one_projection_and_scope():
     "INSERT INTO reg.cell_state (one_row) VALUES (true)",
 ])
 def test_the_tables_refuse_what_no_route_does(statement):
-    """One build live (slot 1), one tested (slot 2), one being built and claimed, one queued."""
+    """One build live (slot 1), one tested (slot 2), one being built and claimed, one queued.
+    Tried as the owner role and as the role of the service: the rules are in the tables."""
     reg.make_live("risk", "eu-m001")
     seeded = reg.seed_building("risk", "eu-m002", 1)[0]
     assert reg.reserve(seeded).status_code == 200
@@ -342,4 +354,6 @@ def test_the_tables_refuse_what_no_route_does(statement):
     assert reg.queue_standing("client", "eu-m002").status_code == 201
     before = reg.dump()
     owner_refuses(statement)
+    with pytest.raises(psycopg.Error):
+        reg.sql(statement, user="registry_app")
     assert reg.dump() == before

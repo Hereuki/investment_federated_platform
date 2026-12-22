@@ -262,10 +262,23 @@ def sql(query: str, params=(), *, user: str = "registry_owner", host: str = DB_H
 def reset_state() -> None:
     """An empty registry: no build, no request, no restriction, ten idle slots of generation 0."""
     with connect() as connection, connection.transaction():
-        connection.execute("TRUNCATE reg.build_request, reg.build, reg.slot, reg.restriction")
+        # reg.cell_state is emptied and made again: its trigger lets nobody, not even the
+        # owner, set the time of the last restriction change back.
+        connection.execute("TRUNCATE reg.build_request, reg.build, reg.slot, reg.restriction, reg.cell_state")
         connection.execute("INSERT INTO reg.slot (slot_no, state, generation, updated_at) "
                            "SELECT n, 'idle', 0, now() FROM generate_series(1, %s) AS n", (SLOTS,))
-        connection.execute("UPDATE reg.cell_state SET last_restriction_change_at = NULL")
+        connection.execute("INSERT INTO reg.cell_state (one_row) VALUES (true)")
+
+
+def backdate_published_at(build_id: str, interval: str) -> None:
+    """Make a build look as if its tests had passed `interval` ago. The tables refuse a change
+    of published_at even to the owner (trigger build_guard), so the owner switches the trigger
+    off for this one statement - something no role of the service can do."""
+    with connect() as connection, connection.transaction():
+        connection.execute("ALTER TABLE reg.build DISABLE TRIGGER build_guard")
+        connection.execute("UPDATE reg.build SET published_at = now() - %s::interval WHERE build_id = %s",
+                           (interval, build_id))
+        connection.execute("ALTER TABLE reg.build ENABLE TRIGGER build_guard")
 
 
 def dump() -> dict:

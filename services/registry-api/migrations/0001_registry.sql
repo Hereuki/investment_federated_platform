@@ -10,7 +10,9 @@
 --   one open request per projection, scope, kind and time pair      (index build_request_one_open)
 --   a build goes live only from testing or previous, with a manifest (trigger build_guard, check build_live_has_manifest)
 --   a live standing build holds a slot                              (check build_live_standing_has_slot)
+--   what a manifest said about a build never changes                (trigger build_guard)
 --   a restriction has two different people and is removed once      (checks, trigger restriction_guard)
+--   the time of the last restriction change never goes back         (trigger cell_state_guard)
 -- registry_app gets no DELETE: no row of this database is ever deleted by the service.
 
 CREATE TABLE reg.build_request (
@@ -137,8 +139,23 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'a build cannot go from % to %', OLD.status, NEW.status USING ERRCODE = 'check_violation';
     END IF;
-    IF OLD.manifest_sha256 IS NOT NULL AND NEW.manifest_sha256 IS DISTINCT FROM OLD.manifest_sha256 THEN
-        RAISE EXCEPTION 'the manifest of a build never changes' USING ERRCODE = 'check_violation';
+    -- Once a build was published, its manifest and everything the row took from it stay as
+    -- they are. A rollback writes the same values again. live_at is the moment of the last
+    -- switch and does change with a rollback.
+    IF OLD.manifest_sha256 IS NOT NULL AND (
+           NEW.manifest_sha256 IS DISTINCT FROM OLD.manifest_sha256
+        OR NEW.manifest IS DISTINCT FROM OLD.manifest
+        OR NEW.published_at IS DISTINCT FROM OLD.published_at
+        OR NEW.as_of IS DISTINCT FROM OLD.as_of
+        OR NEW.known_at IS DISTINCT FROM OLD.known_at
+        OR NEW.cutoff IS DISTINCT FROM OLD.cutoff
+        OR NEW.synthetic IS DISTINCT FROM OLD.synthetic
+        OR NEW.resident IS DISTINCT FROM OLD.resident
+        OR NEW.items_outside_view IS DISTINCT FROM OLD.items_outside_view
+        OR NEW.sources_left_out IS DISTINCT FROM OLD.sources_left_out
+    ) THEN
+        RAISE EXCEPTION 'the manifest of a build, and what the row took from it, never change'
+            USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END
@@ -238,6 +255,27 @@ CREATE TABLE reg.cell_state (
     one_row                     boolean PRIMARY KEY DEFAULT true CHECK (one_row),
     last_restriction_change_at  timestamptz
 );
+
+-- The standing restriction notice is true for a build that is older than the last change of
+-- the restriction list. If that time went back, or was emptied, the notice would vanish.
+CREATE FUNCTION reg.cell_state_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog
+AS $$
+BEGIN
+    IF OLD.last_restriction_change_at IS NOT NULL AND (
+           NEW.last_restriction_change_at IS NULL
+        OR NEW.last_restriction_change_at < OLD.last_restriction_change_at
+    ) THEN
+        RAISE EXCEPTION 'the time of the last restriction change never goes back'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER cell_state_guard BEFORE UPDATE ON reg.cell_state
+    FOR EACH ROW EXECUTE FUNCTION reg.cell_state_guard();
 
 -- The service's day-to-day role. No DELETE on any table; on a restriction only the four
 -- columns of a removal may be set.

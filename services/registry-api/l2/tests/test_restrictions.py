@@ -83,6 +83,30 @@ def test_reg_12_contract_13_a_restriction_is_added_with_an_approved_two_person_s
     assert len(after["restricted_entities"]) == 3  # the entities are still restricted
 
 
+def test_the_time_of_the_last_restriction_change_cannot_be_set_back_or_emptied():
+    """If it could, the standing notice would vanish. Neither the service's role nor the owner
+    role can do it; moving it forward is what every change of the list does."""
+    reg.make_live("risk", "eu-m001")
+    time.sleep(1.1)
+    assert add(ISSUER).status_code == 201
+    changed = last_change()
+    for user in ("registry_app", "registry_owner"):
+        for statement in ("UPDATE reg.cell_state SET last_restriction_change_at = NULL",
+                          "UPDATE reg.cell_state SET last_restriction_change_at = '2000-01-01T00:00:00Z'",
+                          "UPDATE reg.cell_state SET last_restriction_change_at = last_restriction_change_at "
+                          "- interval '1 microsecond'"):
+            with pytest.raises(Exception) as refused_by:
+                reg.sql(statement, user=user)
+            assert getattr(refused_by.value, "sqlstate", None) == "23514", (user, statement)
+        for statement in ("DELETE FROM reg.cell_state", "TRUNCATE reg.cell_state"):
+            if user == "registry_app":
+                with pytest.raises(Exception) as refused_by:
+                    reg.sql(statement, user=user)
+                assert getattr(refused_by.value, "sqlstate", None) == "42501", statement  # no such right
+    assert last_change() == changed
+    assert reg.resolve("risk", "eu-m001").json()["standing_restriction_notice"] is True
+
+
 def test_contract_07b_resolve_by_ask_service_never_carries_a_restricted_entity():
     reg.make_live("risk", "eu-m001")
     add(TWO)

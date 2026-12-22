@@ -338,13 +338,67 @@ def test_a_wrong_algorithm_is_refused_even_with_a_signature_that_would_fit(volum
         mac = hmac.new(secret, unsigned.encode(), hashlib.sha256).digest()
         token = unsigned + "." + base64.urlsafe_b64encode(mac).rstrip(b"=").decode()
         assert refused(token, keyset) == (401, "assertion_invalid")
-    # A correct Ed25519 signature, but the header names another algorithm.
-    good = hand_made(volume)
-    head_part, claims_part, signature_part = good.split(".")
-    for alg in ("ES256", "RS256", "EdDSA ", "eddsa", "Ed25519", "HS256"):
-        fake_head = base64.urlsafe_b64encode(
-            json.dumps(dict(header, alg=alg), separators=(",", ":")).encode()).rstrip(b"=").decode()
-        assert refused(".".join([fake_head, claims_part, signature_part]), keyset) == (401, "assertion_invalid")
+    # A correct Ed25519 signature by the real key over exactly this header and these claims,
+    # but the header names another algorithm: only the check of "alg" can refuse it.
+    key = volume.keys[("agent-risk-m001", "assertion")]
+    for alg in ("ES256", "RS256", "EdDSA ", "eddsa", "EDDSA", "Ed25519", "HS256", "none", "", None, 5, ["EdDSA"]):
+        unsigned = raw_token(dict(header, alg=alg), claims_now()).rsplit(".", 1)[0]
+        signature = key.sign(unsigned.encode())
+        key.public_key().verify(signature, unsigned.encode())  # the signature itself fits
+        token = unsigned + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
+        assert refused(token, keyset) == (401, "assertion_invalid"), alg
+    # the same construction with the one right name is accepted: the loop tests "alg" alone
+    unsigned = raw_token(dict(header, alg="EdDSA"), claims_now()).rsplit(".", 1)[0]
+    token = unsigned + "." + base64.urlsafe_b64encode(key.sign(unsigned.encode())).rstrip(b"=").decode()
+    assert accepted(token, keyset).identity == "agent-risk-m001"
+
+
+def signed_raw(key, header_json: str, claims_json: str) -> str:
+    """A token over the exact JSON texts given, signed with a real key."""
+    def part(text: str) -> str:
+        return base64.urlsafe_b64encode(text.encode()).rstrip(b"=").decode()
+
+    unsigned = part(header_json) + "." + part(claims_json)
+    return unsigned + "." + base64.urlsafe_b64encode(key.sign(unsigned.encode())).rstrip(b"=").decode()
+
+
+def test_a_json_object_that_repeats_a_key_is_refused(volume, frozen_now):
+    """Two readers of {"aud": "a", "aud": "b"} may each believe another value. Signed with
+    the real key, so only the strict JSON reading can refuse it."""
+    keyset = volume.keyset()
+    key = volume.keys[("agent-risk-m001", "assertion")]
+    header = json.dumps({"alg": "EdDSA", "typ": "ifp-sa+jwt", "kid": "eu.agent-risk-m001.assertion"},
+                        separators=(",", ":"))
+    claims = json.dumps(claims_now(), separators=(",", ":"))
+    assert accepted(signed_raw(key, header, claims), keyset).identity == "agent-risk-m001"  # the base case
+
+    def twice(text: str, name: str, first, second) -> str:
+        """`text` with the member `name` written twice: first value, then second."""
+        value = json.loads(text)
+        rest = {key: item for key, item in value.items() if key != name}
+        tail = json.dumps(rest, separators=(",", ":"))[1:]
+        return "{" + json.dumps(name) + ":" + json.dumps(first) + "," + json.dumps(name) + ":" + json.dumps(
+            second) + "," + tail
+
+    repeated_claims = [
+        twice(claims, "aud", "llm-gateway", "query-api"),   # last one would win in Python
+        twice(claims, "aud", "query-api", "llm-gateway"),   # first one would win elsewhere
+        twice(claims, "aud", "query-api", "query-api"),     # even the same value twice
+        twice(claims, "iss", "ask-service", "agent-risk-m001"),
+        twice(claims, "exp", T0 + 10**6, T0 + 60),
+        twice(claims, "pth", "/v1/other", PATH),
+    ]
+    for text in repeated_claims:
+        assert len(json.loads(text)) == 8  # an ordinary reader sees nothing wrong
+        assert refused(signed_raw(key, header, text), keyset) == (401, "assertion_invalid"), text
+    for text in (twice(header, "alg", "none", "EdDSA"), twice(header, "kid", "eu.ask-service.assertion",
+                                                             "eu.agent-risk-m001.assertion"),
+                 twice(header, "typ", "JWT", "ifp-sa+jwt")):
+        assert refused(signed_raw(key, text, claims), keyset) == (401, "assertion_invalid"), text
+    with pytest.raises(_jws.TokenFormatError):
+        _jws.json_object(b'{"a":1,"a":1}')
+    with pytest.raises(_jws.TokenFormatError):
+        _jws.json_object(b'{"a":{"b":1,"b":2}}')  # at any depth
 
 
 @pytest.mark.parametrize("typ", ["JWT", "ifp-session+jwt", "ifp-approval+jwt", "IFP-SA+JWT", "ifp-sa+jwt ", ""])

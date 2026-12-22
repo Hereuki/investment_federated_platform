@@ -220,7 +220,9 @@ def test_lib_12_a_changed_signature_fails(signed):
     value = envelope["sig"]["value"]
     for bad in (
         value[:10] + ("A" if value[10] != "A" else "B") + value[11:],
-        value[:-2], value + "AA", "", value + "=", value.replace("-", "+").replace("_", "/"),
+        value[:-2], value + "AA", "", value + "=",
+        # a character of the standard alphabet, which base64url does not have
+        value[:10] + "+" + value[11:], value[:10] + "/" + value[11:],
         _b64.encode(bytes(64)), "Zm9yLWlsbHVzdHJhdGlvbi1vbmx5LW5vdC1hLXJlYWwtc2lnbmF0dXJlLXZhbHVlLXBhZGRlZC10by02NC1ieXRlcw",
         None, 5,
     ):
@@ -339,9 +341,27 @@ def test_an_envelope_of_the_other_cell_is_refused(signed, tmp_path, monkeypatch)
     value = _b64.encode(us.keys[("query-api", "envelope")].sign(canonical_json(us_body)))
     foreign = {"body": us_body, "sig": {"alg": "EdDSA", "kid": "us.query-api.envelope", "value": value}}
     assert refused(foreign, keyset) == (422, "envelope_invalid")
-    # The US key under the EU key id, and an EU-signed envelope that says it was made in the US.
+    # The US key under the EU key id.
     assert refused({"body": body(), "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope", "value": value}},
                    keyset) == (422, "envelope_invalid")
+
+
+def test_an_envelope_signed_here_that_says_it_was_made_in_the_other_cell_is_refused(signed, session_volume):
+    """The signature is good and the key is this cell's own envelope key: only the
+    comparison of the body's cell with the cell of the key set can refuse it."""
+    _, keyset = signed
+    key = session_volume.keys[("query-api", "envelope")]
+    for us_body in (body(cell="us", region="US"), body(cell="us")):
+        value = _b64.encode(key.sign(canonical_json(us_body)))
+        key.public_key().verify(_b64.decode(value), canonical_json(us_body))  # the signature itself fits
+        forged = {"body": us_body, "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope", "value": value}}
+        assert refused(forged, keyset) == (422, "envelope_invalid")
+        assert refused(forged, keyset, signer="query-api") == (422, "envelope_invalid")
+    # the same key over the same body with this cell's name: accepted
+    eu_body = body()
+    good = {"body": eu_body, "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope",
+                                     "value": _b64.encode(key.sign(canonical_json(eu_body)))}}
+    assert verify_envelope(good, keyset) == eu_body
 
 
 @pytest.mark.parametrize("envelope", [

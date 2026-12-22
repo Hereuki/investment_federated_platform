@@ -1,0 +1,365 @@
+# The database tests of session-service (level L2): test plan cases SES-08, SES-09, SES-21, the
+# L2 half of SES-01, SES-02, SES-16 and SES-20, and the failure behaviour of
+# docs/contracts/api/session-service.md, section 10.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, named
+# volumes only, no bind mount, no Docker socket. Run it with
+#
+#     sh services/session-service/checks/l2.sh
+#
+# which builds, starts, runs every step, and removes everything again (README, "Tests").
+#
+# What runs:
+#   platform-db-eu          the platform's database image, first start with deploy/db/platform/
+#   volumes-init-eu, keys-init-eu   the platform's own jobs: the key volume is the real layout
+#   opa-eu                  the platform's policy engine image with the generated bundle (real)
+#   audit-service-eu        a stand-in for audit-service that can be told to fail (l2/fake_audit.py)
+#   keycloak                a stand-in for Keycloak: a realm key and its JWKS (l2/fake_keycloak.py)
+#   session-service-eu      the image under test, exactly as the platform builds it
+#   session-service-twin-eu a second instance on the same database (SES-21), with 3-second
+#                           sessions (SESSION_TTL_SECONDS) for the expiry cases (SES-09)
+#   test                    pytest (profile "test"; started with "run"); it holds the key
+#                           volume read-only and signs as ask-service, projection-builder,
+#                           query-api and xregion-broker
+#
+# The service names are those of the platform's cell "eu". The project name and the prefix of
+# its image names are ifp-t17-session; another name: L2_PROJECT=<name>.
+#
+# The passwords below are for this throw-away project only. They protect nothing: no port is
+# published and "down --volumes" deletes the database.
+
+name: ${L2_PROJECT:-ifp-t17-session}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-db-passwords: &db-passwords
+  POSTGRES_PASSWORD: throw-away-pg-platform
+  IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+  IFP_PW_REGISTRY_APP: throw-away-registry-app
+  IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+  IFP_PW_CATALOG_APP: throw-away-catalog-app
+  IFP_PW_SESSION_OWNER: throw-away-session-owner
+  IFP_PW_SESSION_APP: throw-away-session-app
+  IFP_PW_ASK_OWNER: throw-away-ask-owner
+  IFP_PW_ASK_APP: throw-away-ask-app
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+# A service container as the platform runs it (deploy/compose/cell-eu.yaml).
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+x-session: &session
+  <<: *service
+  image: ${L2_PROJECT:-ifp-t17-session}/session-service
+  mem_limit: 160m
+  environment: &session-env
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: session-service
+    IFP_KEYS_DIR: /run/ifp/keys
+    IFP_LOG_LEVEL: info
+    PLATFORM_DB_HOST: platform-db-eu
+    DB_NAME: session
+    IFP_PW_SESSION_OWNER: throw-away-session-owner
+    IFP_PW_SESSION_APP: throw-away-session-app
+    KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+    KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+    PLATFORM_AUDIENCE: ifp-platform-eu
+    OPA_URL: "http://opa-eu:8181"
+    AUDIT_URL: "http://audit-service-eu:8000"
+  volumes:
+    - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+    - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+  healthcheck: *http-health
+  depends_on: &session-needs
+    image-session-service: {condition: service_started}
+    keys-init-eu: {condition: service_completed_successfully}
+    platform-db-eu: {condition: service_healthy}
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L2_PROJECT:-ifp-t17-session}/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-postgres:
+    image: ${L2_PROJECT:-ifp-t17-session}/postgres
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-opa:
+    image: ${L2_PROJECT:-ifp-t17-session}/opa
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/opa/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-keys-init:
+    image: ${L2_PROJECT:-ifp-t17-session}/keys-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/keys-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-volumes-init:
+    image: ${L2_PROJECT:-ifp-t17-session}/volumes-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/volumes-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  # The image under test, built exactly as the platform builds ifp/session-service.
+  image-session-service:
+    image: ${L2_PROJECT:-ifp-t17-session}/session-service
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/session-service/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-fake-audit:
+    image: ${L2_PROJECT:-ifp-t17-session}/fake-audit
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/session-service/l2/Dockerfile
+      target: fake-audit
+    scale: 0
+    network_mode: none
+
+  image-fake-keycloak:
+    image: ${L2_PROJECT:-ifp-t17-session}/fake-keycloak
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/session-service/l2/Dockerfile
+      target: fake-keycloak
+    scale: 0
+    network_mode: none
+
+  # ---- the key volume, made by the platform's own jobs
+  volumes-init-eu:
+    image: ${L2_PROJECT:-ifp-t17-session}/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  keys-init-eu:
+    image: ${L2_PROJECT:-ifp-t17-session}/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the database
+  platform-db-eu:
+    image: ${L2_PROJECT:-ifp-t17-session}/postgres
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 256m
+    environment:
+      <<: *db-passwords
+      IFP_DB_ROLE: platform
+    networks: [test]
+    volumes:
+      - {type: volume, source: db-data, target: /var/lib/postgresql}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-postgres: {condition: service_started}
+
+  # ---- the policy engine, as the platform runs opa-eu
+  opa-eu:
+    image: ${L2_PROJECT:-ifp-t17-session}/opa
+    pull_policy: never
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 96m
+    networks: [test]
+    healthcheck:
+      test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-opa: {condition: service_started}
+
+  # ---- the stand-ins
+  audit-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t17-session}/fake-audit
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-audit: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  keycloak:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t17-session}/fake-keycloak
+    mem_limit: 128m
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+      start_interval: 2s
+    depends_on:
+      image-fake-keycloak: {condition: service_started}
+
+  # ---- the session service
+  session-service-eu:
+    <<: *session
+
+  session-service-twin-eu:
+    <<: *session
+    environment:
+      <<: *session-env
+      SESSION_TTL_SECONDS: "3"
+
+  # ---- the tests
+  test:
+    image: ${L2_PROJECT:-ifp-t17-session}/test
+    pull_policy: never
+    build:
+      <<: *base-context
+      dockerfile: services/session-service/l2/Dockerfile
+      target: runner
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 1g
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      SESSION_URL: "http://session-service-eu:8000"
+      SESSION_TWIN_URL: "http://session-service-twin-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      KEYCLOAK_URL: "http://keycloak:8080"
+      PLATFORM_DB_HOST: platform-db-eu
+      IFP_PW_SESSION_OWNER: throw-away-session-owner
+      IFP_PW_SESSION_APP: throw-away-session-app
+      TEST_KEYS_DIR: /keys
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  db-data: {}

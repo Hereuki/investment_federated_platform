@@ -68,7 +68,10 @@
 ## How to run
 
 ```
-docker compose build python-base
-docker build --target test services/session-service
-docker compose -f services/session-service/compose.test.yaml -p ifp-test-session run --rm test
+docker build -f services/session-service/Dockerfile --target test .     # L1
+sh services/session-service/checks/l2.sh                                 # L2, a throw-away project
+sh deploy/images/keycloak/tests/l2.sh                                    # L2 with real Keycloak tokens (step 6)
+sh services/session-service/checks/stack.sh                              # L3, L4 on the running platform
 ```
+
+Where each case is, and which wait for a later branch: `services/session-service/TESTPLAN.md`.

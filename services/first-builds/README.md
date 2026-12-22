@@ -1,63 +1,50 @@
 # first-builds
 
-**Skeleton: stub.** This folder holds the image `ifp/first-builds`. Today it only starts and reports
-healthy. A later branch builds the real thing in this same folder.
-
-## What it will do
-
-- `first-builds-<cell>`: Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0.
-
-Part of the default start. Source of these lines: `docs/contracts/topology.yaml`.
+The job `first-builds-<cell>` (`docs/contracts/api/jobs.md`, section 5), demo depth. It queues
+the eight standing builds of the cell through the real builder and the real queue, waits until
+each is live or has failed (at most `FIRST_BUILDS_TIMEOUT_SECONDS`), and writes the outcome to
+the status volume for `welcome`. It always exits 0.
 
 ## How it runs
 
-A job: it runs once and exits. Started with `python -m app`. Runs as user 10001 with a read-only root file system.
+Started with `python -m app`. Runs as user 10001 with a read-only root file system. Key files:
+own (`assertion.key`) and public. The image holds `generated/policy/data.json`.
 
-Key files: own (assertion.key) and public. The stub does not read them yet.
+## What a run does
 
+1. Reads `standing_builds` from `generated/policy/data.json`; `wall_scope` = `<cell>-<scope>`,
+   `projection` = the projection of the agent's contract.
+2. `POST /v1/build-requests` at `registry-api` for each, `kind: standing`, `reason: first_start`,
+   `only_if_no_live_build: true`, `rebuild_if_older_than_seconds: 302400`. A 5xx (or no answer)
+   is retried (1 s doubling to 10 s) inside the time limit; a 4xx is reported as `failed`,
+   `request_refused`. A 501 (a registry that is still the skeleton stub) is reported as `failed`,
+   `not_implemented`, and not asked again.
+3. Polls `GET /v1/build-requests/{id}` every `FIRST_BUILDS_POLL_SECONDS`: `done` is `live`;
+   `failed` and `refused` are `failed` with the registry's code.
+4. Writes the status file after step 2, after every change, and at the end (temporary name, then
+   rename), in the layout of jobs.md, section 5.
 
 ## Settings
 
-Environment variables only, read through `ifp_common.settings` in `app/config.py`.
-
 | Variable | Kind | Meaning | Value in the topology |
 |---|---|---|---|
-| `IFP_CELL` | text | The cell: `eu`, `us`, or `global` for a service that exists once. | `<cell>` |
-| `IFP_REGION` | text | The region: `EU`, `US`, or `GLOBAL`. Must match `IFP_CELL`. | `<CELL>` |
-| `IFP_SERVICE` | text | The identity of this container. This image accepts only `first-builds`. | `first-builds` |
-| `IFP_KEYS_DIR` | text, optional | Folder of the key files. Default `/run/ifp/keys`. | `/run/ifp/keys` |
-| `IFP_LOG_LEVEL` | text, optional | `debug`, `info`, `warning` or `error`. Default `info`. | `info` |
-| `REGISTRY_URL` | text | Address of this cell's registry-api. | `http://registry-api-<cell>:8000` |
-| `FIRST_BUILDS_TIMEOUT_SECONDS` | whole number, optional | The longest time to wait for the builds, in seconds. Default 900. | `900` |
-| `FIRST_BUILDS_STATUS_FILE` | text, optional | The file the outcome is written to (volume <cell>-status, read by the welcome job). Default `/status/first-builds.json`. | `/status/first-builds.json` |
-| `FIRST_BUILDS_POLL_SECONDS` | whole number, optional | The pause between two polls of the registry. Default 5. Not used by the stub. | not set |
-
-## What the stub does now
-
-- It reads its settings. A missing or wrong setting stops the start with a plain message (exit code 1).
-- It logs one line: `skeleton: nothing to do yet`.
-- It writes the status file in the layout of `docs/contracts/api/jobs.md`, section 5 (code in
-  `app/status.py`): `complete: true`, `timed_out: false`, the eight standing builds, each with
-  state `failed` and `failure_code: not_implemented`, and the summary `total 8, live 0,
-  failed 8, pending 0`. Nothing was built, so nothing is reported as live. The welcome text
-  then says `0 of 8 live (failed: ...)`.
-- It logs `status_written`, or `status_not_written` when the file cannot be written.
-- It always exits with code 0 after that, also when the status file cannot be written.
-- It is safe to run again.
+| `IFP_CELL`, `IFP_REGION`, `IFP_SERVICE`, `IFP_KEYS_DIR`, `IFP_LOG_LEVEL` | | common settings | `first-builds` |
+| `REGISTRY_URL` | text | this cell's registry-api | `http://registry-api-<cell>:8000` |
+| `FIRST_BUILDS_TIMEOUT_SECONDS` | whole number, default 900 | how long to wait for the builds in all | `900` |
+| `FIRST_BUILDS_STATUS_FILE` | text, default `/status/first-builds.json` | the outcome (volume `<cell>-status`) | `/status/first-builds.json` |
+| `FIRST_BUILDS_POLL_SECONDS` | whole number, default 5 | pause between polls | not set |
 
 ## Build and test
 
-Run from the repository root. Only Docker is needed. The base image must exist first
-(`docker compose build` does that; by hand see `deploy/images/python-base/README.md`).
-
 ```
-docker build -f services/first-builds/Dockerfile -t ifp/first-builds .
 docker build -f services/first-builds/Dockerfile --target test .
 ```
 
-The second command runs the unit tests of `tests/` while it builds. The test cases are listed
-in `TESTPLAN.md`.
+Unit cases: `TESTPLAN.md`. The run against the real builder (with a registry fake) is part of
+the projection builder's slice check (`services/projection-builder/README.md`).
 
-## Not yet
+## Not built in the demo branch
 
-Queueing the eight standing builds at registry-api and waiting for each to be live or failed.
+Nothing of jobs.md, section 5 is left out. On this branch the registry is still the skeleton
+stub, so in the full stack every standing build is reported `failed`, `not_implemented`, until
+`registry-api` (built on another branch) is merged.

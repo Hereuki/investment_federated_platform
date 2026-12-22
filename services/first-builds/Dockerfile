@@ -12,6 +12,7 @@ FROM ifp/python-base AS service
 USER root
 COPY services/first-builds/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
+COPY generated/policy/data.json /app/generated/policy/data.json
 COPY services/first-builds/app /app/app
 RUN python -m compileall -q /app/app
 USER 10001:10001

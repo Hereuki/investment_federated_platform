@@ -1,67 +1,147 @@
 # session-service
 
-**Skeleton: stub.** This folder holds the image `ifp/session-service`. Today it only starts and reports
-healthy. A later branch builds the real thing in this same folder.
+The image `ifp/session-service` (container `session-service-<cell>`). It turns a verified
+Keycloak token into the platform's own session token, bound to ONE wall scope, one region and
+one purpose, and it is the only signer of that token. It keeps the list of sessions and knows
+which are closed. It never reads business data and never answers a question.
 
-## What it will do
+Contract: `docs/contracts/api/session-service.md`; token formats: `docs/contracts/tokens.md`
+(sections 2, 3, 5); policy input: `docs/contracts/api/opa-policy.md`, section 5; table:
+`docs/contracts/data-model.md`, 5.3. Test plan: `docs/test-plans/session-service.md` and
+`TESTPLAN.md` here.
 
-- `session-service-<cell>`: Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, keeps approvals and the list of closed sessions.
+## What is built (branch 17) and what is not yet
 
-Part of the default start. Source of these lines: `docs/contracts/topology.yaml`.
+| Path | Callers | State |
+|---|---|---|
+| 5.1 `GET /v1/keycloak/jwks` | `ask-service`, `oversight-service` | built |
+| 5.2 `GET /v1/contexts` | `ask-service` | built, with `other_cell_contexts` |
+| 5.3 `POST /v1/sessions` | `ask-service` | built |
+| 5.4 `POST /v1/steward-sessions` | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31 |
+| 5.5 `POST /v1/system-sessions` | `sys-*` | 501 `not_implemented` after the assertion check: branch 33 |
+| 5.6 `POST /v1/build-test-sessions` | `projection-builder` | built |
+| 5.7 `POST /v1/xregion-sessions` | `xregion-broker` | built: the side of the cell that is asked (entitlement, `azp` of either portal, the daily budget of 20 from `caps`) |
+| 5.8 `GET /v1/sessions/{sid}/state` | the four query API instances, `llm-gateway` | built |
+| 5.9 `POST /v1/sessions/{sid}/close` | `ask-service`, `oversight-service`, `projection-builder`, `xregion-broker` | built, and the sweep that closes expired sessions once a minute |
+| 5.10 approvals | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31. The table `ses.approval` exists already |
 
-## How it runs
+## How a session is issued (5.3)
 
-Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
+1. The service assertion (checks 1 to 8 of `tokens.md`, 1.2), then the Keycloak token
+   (`ifp_common.keycloak.KeycloakVerifier`: RS256 against the JWKS of
+   `KEYCLOAK_INTERNAL_URL`, `iss` = `KEYCLOAK_ISSUER` (never fetched), `exp`, `aud` contains
+   `PLATFORM_AUDIENCE`, `azp` is `ifp-portal-<cell>` or `sys-<system>` of a registered
+   system). A refused credential is audited as `call.refused`.
+2. The body: exactly the seven fields; the agent one of five; the time pair `latest` or a
+   fixed pair with `known_at` not in the future and `as_of` not after it; the run id,
+   conversation id, turn id and question hash all given (a turn) or all null (a session
+   without a question). Anything else: 422 `validation_failed`.
+3. The service's own entitlement check (`app.api.entitled`): the scope is looked up by id;
+   one scope of this cell, not `<cell>-all`; its region held; every wall held and registered
+   for the cell; one of the person's roles may use the agent; a standing build exists for
+   (agent, scope slug). Otherwise 403 `not_entitled` and `session.refused`; `opa` is not asked.
+4. Contract, projection, purpose and holder are derived, never read from the request.
+5. `opa` (`POST <OPA_URL>/v1/data/ifp/session`, 2 seconds): only `result.allow == true`
+   goes on; a "no", no decision or another status is 403 `policy_denied`; no answer 503
+   `policy_unavailable`. Both audited as `session.refused` with the policy's reason codes.
+   The decision id is opa's `decision_id` or a new UUID (log `decision_id_made`).
+6. The token is signed (`ifp_common.session.sign_session_token`, which refuses a token with
+   walls that are not exactly those of the one scope); the row of `ses.session` is inserted
+   and `session.opened` is written inside the same transaction. If the event cannot be
+   written the row is rolled back: 503 `audit_unavailable`, no token.
 
-Key files: own (assertion.key, session.key) and public. The stub does not read them yet.
+## For the branches that use it
 
-## API
+| Branch | Uses | What to know |
+|---|---|---|
+| 16 projection builder | `POST /v1/build-test-sessions` `{projection, wall_scope, time_pair}` with its assertion | token `kind = build_test`, `aud = ["ontop-slot"]`, `exp = iat + 900`, `sub = service:projection-builder`, `contract` = the agent contract of the projection, `purpose = build_verification`. Unknown projection, unknown or all-walls scope: 422. Close it with `POST /v1/sessions/{sid}/close {"reason": "work_done"}` |
+| 18 query API, 19 gateway | `GET /v1/sessions/{sid}/state` on every request (`ifp_common.session.require_open`) | `{sid, open, expires_at, closed_at, close_reason}`; unknown id 404. Verify the token with `ifp_common.session.verify_session_token(token, "<audience>", keyset, caller)` against `public/session/session-service.pub` (kid `<cell>.session-service.session`) |
+| 21 ask-service | `GET /v1/contexts`, `POST /v1/sessions`, `POST /v1/sessions/{sid}/close`, `GET /v1/keycloak/jwks` | the Keycloak token exchanged for `ifp-platform-<cell>` in `Authorization`; close with `answer_filed`, `turn_failed` or `cancelled` |
+| 22 portal | nothing directly (no network to this service) | the contexts reach it through ask-service |
 
-Not built yet: every path but the two health paths answers 501. The contract is `docs/contracts/api/session-service.md`.
+The session token is an EdDSA JWT, header `typ = ifp-session+jwt`, with exactly the 28 claims
+of `tokens.md`, 3.1; `exp = iat + SESSION_TTL_SECONDS` (600) for every kind but
+`build_test` (900). A session is open until it is closed or `expires_at` passes; a closed
+session's token still verifies, so the query instances and the gateway must ask the state.
+
+## Data
+
+Database `session`, schema `ses` (`migrations/0001_session.sql`, applied at start as
+`session_owner` under the advisory lock 7203): `ses.session` and `ses.approval` as in
+`data-model.md`, 5.3. `session_app` may insert and read, and may update only the close
+(`closed_at`, `close_reason`) and the decision columns of an approval; it has no `DELETE`. A
+trigger refuses any change to a closed session and any change of another column. Checks keep
+one wall scope id per row, a close with its reason, and two different people on an approval.
 
 ## Settings
 
-Environment variables only, read through `ifp_common.settings` in `app/config.py`.
+Environment variables only (`app/config.py`); section 3 of the contract. The topology sets
+the first twelve; the others take their defaults.
 
-| Variable | Kind | Meaning | Value in the topology |
-|---|---|---|---|
-| `IFP_CELL` | text | The cell: `eu`, `us`, or `global` for a service that exists once. | `<cell>` |
-| `IFP_REGION` | text | The region: `EU`, `US`, or `GLOBAL`. Must match `IFP_CELL`. | `<CELL>` |
-| `IFP_SERVICE` | text | The identity of this container. This image accepts only `session-service`. | `session-service` |
-| `IFP_KEYS_DIR` | text, optional | Folder of the key files. Default `/run/ifp/keys`. | `/run/ifp/keys` |
-| `IFP_LOG_LEVEL` | text, optional | `debug`, `info`, `warning` or `error`. Default `info`. | `info` |
-| `PLATFORM_DB_HOST` | text | Host name of this cell's platform database server. | `platform-db-<cell>` |
-| `DB_NAME` | text | Name of this service's own database on that server. | `session` |
-| `IFP_PW_SESSION_OWNER` | secret text | Password of the database role session_owner (applies the migrations). | demo secret (tokens.md, section 7.1) |
-| `IFP_PW_SESSION_APP` | secret text | Password of the database role session_app (day-to-day work). | demo secret (tokens.md, section 7.1) |
-| `KEYCLOAK_ISSUER` | text | The issuer written in Keycloak tokens (the address a browser sees). | `http://localhost:8082/realms/ifp` |
-| `KEYCLOAK_INTERNAL_URL` | text | Address of Keycloak inside Docker, used to fetch its public keys. | `http://keycloak:8080` |
-| `PLATFORM_AUDIENCE` | text | The audience a Keycloak token must carry to be accepted in this cell. | `ifp-platform-<cell>` |
-| `OPA_URL` | text | Address of this cell's policy engine (opa). | `http://opa-<cell>:8181` |
-| `AUDIT_URL` | text | Address of this cell's audit-service. | `http://audit-service-<cell>:8000` |
+| Variable | Default | Meaning |
+|---|---|---|
+| `IFP_CELL`, `IFP_REGION`, `IFP_SERVICE` | set by Compose | `eu`/`us`, `EU`/`US`, `session-service` (the image refuses another) |
+| `IFP_KEYS_DIR`, `IFP_LOG_LEVEL` | `/run/ifp/keys`, `info` | |
+| `PLATFORM_DB_HOST`, `PLATFORM_DB_PORT`, `DB_NAME` | -, `5432`, `session` | the database |
+| `IFP_PW_SESSION_OWNER`, `IFP_PW_SESSION_APP` | demo secrets | the two roles |
+| `KEYCLOAK_ISSUER` | - | `http://localhost:8082/realms/ifp`; compared with `iss`, never fetched |
+| `KEYCLOAK_INTERNAL_URL` | - | `http://keycloak:8080`; the JWKS is fetched from it |
+| `PLATFORM_AUDIENCE` | - | must be `ifp-platform-<IFP_CELL>` |
+| `OPA_URL`, `AUDIT_URL` | - | `http://opa-<cell>:8181`, `http://audit-service-<cell>:8000` |
+| `SESSION_TTL_SECONDS` | `600` | at most 600 |
+| `BUILD_TEST_TTL_SECONDS` | `900` | at most 900 |
+| `KEYCLOAK_JWKS_CACHE_SECONDS` | `600` | |
+| `APPROVAL_MAX_AUTH_AGE_SECONDS`, `APPROVAL_PENDING_SECONDS`, `APPROVAL_USE_SECONDS`, `ALL_WALLS_WINDOW_SECONDS`, `APPROVAL_TOKEN_TTL_SECONDS` | `900`, `1800`, `600`, `1800`, `120` | read now, used by branch 31 |
 
-## What the stub does now
+## Start-up and health
 
-- It reads its settings. A missing or wrong setting stops the start with a plain message.
-- `GET /healthz` answers 200 `{"status": "ok", "service": ..., "cell": ...}`.
-- `GET /readyz` answers 200 `{"status": "ready", "checks": {}}`.
-- Every other path answers 501 with the standard error body, code `not_implemented`.
-- It returns the header `X-IFP-Request-Id` and writes JSON log lines.
-- It needs no network and no key file to become healthy.
+Before `/healthz` answers 200: settings, keys (`own/assertion.key`, `own/session.key`,
+`public/keys.json` with the session key), `generated/policy/data.json`,
+`generated/contracts/` (checked against the policy data), `generated/release.json`, the
+migrations. A missing piece stops the start with one sentence and exit code 1.
+`release.loaded` is then written in the background, retried (1 s, doubling, at most 30 s)
+until `audit-service` takes it. `/readyz` checks `db`, `keys`, `identity` (a JWKS is held or
+can be fetched), `policy` (`GET /health` on opa) and `audit` (`/healthz` of audit-service).
 
-## Build and test
+Failure behaviour as section 10: without Keycloak and without a kept JWKS every path with a
+Keycloak token is 503 `identity_unavailable` (state, close and build-test sessions go on);
+without opa no session (503 `policy_unavailable`); without the audit service no session
+(503 `audit_unavailable`) but contexts, state, the JWKS and close (not audited, log
+`close_not_audited`); without the database 503 `platform_db_unavailable` everywhere but the
+JWKS.
 
-Run from the repository root. Only Docker is needed. The base image must exist first
-(`docker compose build` does that; by hand see `deploy/images/python-base/README.md`).
+## Tests
+
+From the repository root, Docker only.
 
 ```
-docker build -f services/session-service/Dockerfile -t ifp/session-service .
-docker build -f services/session-service/Dockerfile --target test .
+docker build -f services/session-service/Dockerfile --target test .     # L1
+sh services/session-service/checks/l2.sh                                 # L2
+sh deploy/images/keycloak/tests/l2.sh                                    # real Keycloak tokens (step 6)
 ```
 
-The second command runs the unit tests of `tests/` while it builds. The test cases are listed
-in `TESTPLAN.md`.
+L1 runs the unit tests while the image builds: the application with a database in memory, an
+audit stand-in, a test realm key, and the real policy engine (the opa binary and the
+generated bundle, started on the loopback). L2 starts a throw-away Compose project
+(`ifp-t17-session`, no published port): the platform's database image and key jobs, the
+platform's opa image, stand-ins for audit-service and Keycloak, two instances of this image on
+one database; then it restarts one, stops opa, stops the database; and removes everything.
+Step 6 of the Keycloak image's L2 asks a session service with real sign-ins (the slice check
+and KCK-10). The cases: `TESTPLAN.md`.
 
-## Not yet
+## Choices
 
-The session API, the Keycloak token check, approvals, migrations of database `session`.
+- The service's own entitlement check and opa's rule are two separate pieces of code (fix
+  D3). opa is asked only after the own check passes.
+- The row and `session.opened` are one transaction; the token is signed before, and thrown
+  away if the transaction fails. A commit that fails after the event was stored leaves a
+  `session.opened` without a row and no token (the verify command of audit-service reports an
+  opened event without its close).
+- A second close returns the first close (`closed_at`, `close_reason`) with `audit_ref: null`:
+  the table has no column for the event id of the first close.
+- `session.refused` names `wall_scope` only when the requested text has the form of one scope
+  id, so that free text never lands in the trail.
+- The cross-region budget is counted per person and UTC day under a lock per person, so two
+  instances never give a 21st session.
+- The steward, system and approval paths answer 501 after the assertion check until their
+  branches; their test cases are written and marked expected to fail.

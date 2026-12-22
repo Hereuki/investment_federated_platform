@@ -24,8 +24,9 @@ docker compose up --build
 ```
 
 Run it in the folder of this file. The first start builds 37 images and downloads two
-models (2.6 GB) from the internet. Wait for the welcome text. It is the last thing printed.
-It shows the addresses and the demo logins:
+models (2.6 GB) from the internet. Wait for the welcome text. It shows the addresses and the
+demo logins. After it the screen stays almost still: a few lines follow while the two model
+servers finish loading, and later lines come only when the system is used.
 
 ```
 ==========================================================================================
@@ -97,14 +98,14 @@ No real secret is in this repository.
 The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk,
 and goes on.
 
-Measured once each, on Windows 11 with Docker Desktop (Linux containers, 12 processors,
+Measured on Windows 11 with Docker Desktop (Linux containers, 12 processors,
 62 GB for Docker, swap on), Docker Engine 29.10.2, Compose v5.8.1:
 
 | What | Time |
 |---|---|
 | Building all 37 images with no build cache (base images already on the machine) | 1 minute 11 seconds |
-| First start, from the command to the end of the welcome text (images built, models downloaded) | 7 minutes 26 seconds |
-| Of that, the model download | 6 minutes 16 seconds; this depends on the internet line |
+| First start, from the command to the end of the welcome text (images built, models downloaded) | 7 minutes 26 seconds in one run, 14 minutes 52 seconds in another |
+| Of that, the model download | 6 minutes 16 seconds and 13 minutes 9 seconds; this depends on the internet line |
 | Second start, from the command to the end of the welcome text | 2 minutes 17 seconds |
 | `docker compose down` | 55 seconds |
 

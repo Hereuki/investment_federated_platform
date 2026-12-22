@@ -60,7 +60,7 @@ The other codes are rules of this checker only.
 | The five agent folders exist. Each has exactly the five files and a `templates/` folder with a `.rq` and a `.yaml` file per operation. The parts of the agent image (`Dockerfile`, pages, `team/`, `tests/`) are let be. | layout 4.1 |
 | Every file is ASCII, has LF line ends, one final newline, no tab, no trailing space. Code `hygiene`. | layout 1 |
 | No file holds a machine path, an e-mail address (code `private`) or the name of a licensed scheme. | owner decisions |
-| A value planted behind a wall or in one cell appears in `questions.yaml` only: the text markers, the planted family names, and the walled numbers (number markers, factor exposures of both dates, mandate holdings). A number is looked for as a whole. In `projection.yaml` the numbers are looked for in the chunk texts. Code `planted_value`. | demo world 7.3, 7.4 |
+| A value planted behind a wall or in one cell appears in `questions.yaml` only, and there only among the expected values: the text markers, the planted family names, the names of the six regional funds, and the walled numbers (number markers, factor exposures of both dates, mandate holdings). A number is looked for as a whole. In `projection.yaml` the numbers are looked for in the chunk texts. Code `planted_value`. | demo world 7.3, 7.4 |
 | Every YAML file validates against a JSON Schema (`schemas/agents.yaml`); code `schema`. A decimal number is written as text; code `float`. | layout 4.2 to 4.6 |
 | `agent.yaml`: at most 8 steps, citations required, language `en`. | agent runtime |
 | `instructions.md` is not empty and at most 2,500 characters. Code `instructions_rule`. It names only operations of the contract, and names every template. | layout 4.6 |
@@ -87,7 +87,7 @@ The other codes are rules of this checker only.
 | Scores, chunks and series name nodes and edges of the projection. | `not_a_node`, `not_an_edge` |
 | A chunk text names only what exists: `{property}`, `{relation.property}` or `{^relation.property}` (against the direction), over an edge of the projection that starts or ends at the subject. | `chunk_rule` |
 | A `refs` path starts at the subject, uses edges of the projection, and its steps connect. | `chunk_rule` |
-| A chunk about a holding states the path to its instrument and on to the issuer; a chunk about an instrument, an engagement or a deal event states the path to the issuer. | `chunk_rule` |
+| A chunk about a holding states the path to its instrument and on to the issuer; a chunk about an instrument, an engagement or a deal event states the path to the issuer; a chunk about a mandate restriction states the path to the sector node it excludes. | `chunk_rule` |
 | A weight is read from a number on the relation or on one of its ends. | `weight_source` |
 | The projection holds every class and relation of the contract, and the classes and series of the demo world. | `term_outside_projection`, `demo_world` |
 | The projection lists no class or relation outside its contract. A chunk text and a weight use only the properties the contract has for a class: a view copies no other. | `term_outside_contract` |
@@ -132,6 +132,7 @@ The other codes are rules of this checker only.
 | A publish test runs a template, not a platform operation, and expects something: at least one fact or a `fact_count`. | `question_rule` |
 | Every question of the demo world is there with its operation, parameters, wall scope, cells, expected values, count and provenance. The entry may say more; it must not say less. | `demo_world` |
 | The slice question is there word for word, with its eight rows, and again behind the second mandate. | demo world 8 |
+| The routing form of an entry (its id, text, scopes, cells, time, use, operation and parameters) holds no planted value: a question names a walled or resident record by its id. The expected values are not searched. | `planted_value` |
 | Every template has a publish test. Every standing view has a publish test in each cell. | - |
 
 ### Expected answers on the sample world (`test_agents_answers.py`)
@@ -183,6 +184,7 @@ generated data cannot drift apart.
 | Names fit: folder, system, contract, Keycloak client, identity. | `wrong_name` |
 | The projection exists and has a standing view behind no wall. | `unknown_projection`, `unknown_scope` |
 | Both files are exactly those of the demo world. | demo world 5 |
+| No file of a system holds a planted value. | `planted_value` |
 
 ### The checks themselves (`test_agents_fixtures.py`)
 

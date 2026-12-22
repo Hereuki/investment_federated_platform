@@ -9,6 +9,13 @@
 # Decimals are written as text in the form of generated-layout.md, 2.4 (the
 # fixed scale of the property: "4.5", "104000"); whole numbers as numbers.
 #
+# A question text and its parameters hold identifiers, never a value of a
+# walled or resident record (generated-layout.md, 4.5): this file is compiled
+# into the routing form, which is in the images of both cells. So a regional
+# fund is named by its id, not by its name (ops-q2, ops-q4-regional). The
+# names of the regional funds stand only among the expected values, which
+# stay with the builder.
+#
 # The sample system (systems/sample-dashboard/) calls funds_by_domicile and
 # fund_regulation with the parameters of ops-q1 and ops-q2.
 agent: ops
@@ -45,9 +52,9 @@ questions:
       fact_count: 2
       must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
 
-  # --- The regulation of a fund ----------------------------------------------
+  # --- The regulation of a fund (a regional fund, named by its id) -----------
   - id: ops-q2
-    question: "Which regulation governs the Atlas Europe Equity Fund?"
+    question: "Which regulation governs fund FND-{CELL}-0001?"
     scopes: [public]
     cells: [eu]
     time: latest
@@ -62,7 +69,7 @@ questions:
       must_not_contain: ["WALLMARK-", "RESMARK-US-"]
 
   - id: ops-q2
-    question: "Which regulation governs the Liberty US Equity Fund?"
+    question: "Which regulation governs fund FND-{CELL}-0001?"
     scopes: [public]
     cells: [us]
     time: latest
@@ -108,7 +115,7 @@ questions:
 
   # The regional fund carries the residency marker of its cell.
   - id: ops-q4-regional
-    question: "What is the registration number of the Atlas Europe Equity Fund?"
+    question: "What is the registration number of fund FND-{CELL}-0001?"
     scopes: [public]
     cells: [eu]
     time: latest
@@ -123,7 +130,7 @@ questions:
       must_not_contain: ["WALLMARK-", "RESMARK-US-"]
 
   - id: ops-q4-regional
-    question: "What is the registration number of the Liberty US Equity Fund?"
+    question: "What is the registration number of fund FND-{CELL}-0001?"
     scopes: [public]
     cells: [us]
     time: latest

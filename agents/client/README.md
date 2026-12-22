@@ -19,9 +19,10 @@ Part of the default start. Source of this line: `docs/contracts/topology.yaml`.
 | `tests/` | unit tests of this image |
 | `TESTPLAN.md` | the test cases |
 
-The team's source files come with the semantics branch, in this same folder:
-`contract.yaml`, `projection.yaml`, `templates/`, `questions.yaml`, `instructions.md` and
-`agent.yaml` (`docs/contracts/generated-layout.md`, section 4).
+The team's source files are in this same folder: `contract.yaml`, `projection.yaml`,
+`templates/`, `questions.yaml`, `instructions.md` and `agent.yaml`
+(`docs/contracts/generated-layout.md`, section 4). `agents/README.md` describes them, and the
+semantics checker checks them (`TESTPLAN.md`).
 
 ## Settings
 

@@ -48,7 +48,8 @@ chunks:
   # placeholder reads, every entity on a path of "refs", and every entity of
   # the build whose name stands in the text. The query API removes a chunk
   # when any entity it references is restricted. "refs" lists what the text
-  # names without a placeholder: the summary of an engagement names the
+  # names without a placeholder: the wording of a restriction names the
+  # sector node it excludes, and the summary of an engagement names the
   # issuer it is held with.
   - profile: mandate_summary
     subject: ifp:Mandate
@@ -56,6 +57,7 @@ chunks:
   - profile: restriction_text
     subject: ifp:MandateRestriction
     text: "Restriction of {restricts.name}: {restrictionText}"
+    refs: [["ifp:excludesSector"]]
   - profile: engagement_note
     subject: ifp:Engagement
     text: "Stewardship engagement, status {engagementStatus}: {summary}"

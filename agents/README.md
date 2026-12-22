@@ -176,6 +176,7 @@ So a chunk may name another entity, when the projection says how to reach it:
 | an instrument | `[["ifp:issuedBy"]]` | an instrument stands for its issuer |
 | an engagement | `[["ifp:engagesWith"]]` | the summary names the issuer |
 | a deal event | `[["ifp:targets"]]` | the headline names the issuer |
+| a mandate restriction | `[["ifp:excludesSector"]]` | the wording names the sector node it excludes |
 
 A `refs` path starts at the subject and uses edges of the projection; `^`
 before a relation follows it against its direction. The check `chunk_rule`
@@ -193,7 +194,7 @@ The chunk profiles of the five agents:
 | `risk` | `portfolio_summary` | portfolio | - |
 | `risk` | `fund_summary` | fund | - |
 | `client` | `mandate_summary` | mandate | - |
-| `client` | `restriction_text` | mandate restriction | - |
+| `client` | `restriction_text` | mandate restriction | excluded sector node |
 | `client` | `engagement_note` | engagement | issuer |
 | `trading` | `instrument_profile` | instrument | issuer |
 | `trading` | `portfolio_summary` | portfolio | - |
@@ -228,6 +229,13 @@ objective of a mandate, a walled text, is in the Client views only.
   entries (`research-q3` and `research-q3b`).
 - `must_not_contain` lists texts that must appear nowhere in the answer, for
   example the markers of another wall.
+- The text and the parameters of a question hold no value of a walled or
+  resident record. They are compiled into the routing form, which is in the
+  images of both cells. Name a mandate, a portfolio or a regional fund by its
+  id ("fund FND-{CELL}-0001"), not by its name. The name of a global record
+  (an issuer, a global fund) may stand in a text. Such values belong among
+  the expected values only, which stay with the builder
+  (`generated-layout.md`, 4.5 and 4.6).
 - A question that the demo world names (`docs/contracts/demo-world.md`,
   section 8) keeps the expected values and the count given there. The checks
   compare them.

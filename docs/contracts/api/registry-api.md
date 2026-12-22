@@ -178,7 +178,7 @@ Response `200`:
 | `build` | object | section 4 |
 | `standing_restriction_notice` | boolean | true if `last_restriction_change_at` is later than the build's `live_at` |
 | `last_restriction_change_at` | string or null | |
-| `restricted_entities` | array or null | every entity of every restriction in force: `{ "class": "ifp:Issuer", "id": "ISS-GL-0042" }`, without duplicates. Always complete for the three query API instances; always **null** for `ask-service` |
+| `restricted_entities` | array or null | every entity of every restriction in force: `{ "class": "ifp:Issuer", "id": "ISS-GL-0042" }`, without duplicates. Always complete for the three query API instances that call this route (`query-api`, `systems-query`, `xregion-query`; the fourth, `steward-query`, reads restrictions through 5.4); always **null** for `ask-service` |
 
 Errors: 404 `no_live_build` (no such build; the caller may offer to request one for a fixed time
 pair); 422 `validation_failed`.

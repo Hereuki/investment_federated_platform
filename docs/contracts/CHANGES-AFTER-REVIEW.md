@@ -141,7 +141,7 @@ container and an interval of 10 seconds.
 | Interval after the start phase | 10 s | 30 s |
 | Start phase | every 2 s inside 30 s (300 s for five slow starters) | every 2 s inside 120 s (300 s for the same five) |
 | Unhealthy after | 12 failures (2 minutes) | 4 failures (2 minutes) |
-| Processor time of one probe, with its `docker exec` | Python 0.76 s; Ontop script 0.77 s; Kafka tool about 4.6 s (estimate from 7.3 s measured with the container's own checks running) | bash 0.12 s (in-house), 0.21 s (Ontop); `docker exec true` alone: 0.11 s |
+| Processor time of one probe, with its `docker exec` | Python 0.76 s; Ontop script 0.77 s; Kafka tool 7.3 s measured with the container's own checks running, about 4.6 s net (estimate) | bash 0.12 s (in-house), 0.21 s (Ontop); `docker exec true` alone: 0.11 s |
 | Idle load, sum of `docker stats` CPU over the 102 containers, samples 20 s apart | 597, 563, 1047, 511, 913, 812, 158 % (7 samples, mean 657 %: 6.6 of 12 processors) | 56, 88, 141, 110, 80, 42, 49 %; 22, 31, 51, 49, 58, 124, 31 %; after a second start 72, 56, 58 % (17 samples, mean 66 %: two thirds of one processor) |
 | Idle memory, sum over the 102 containers | 9.2 to 9.4 GiB | 9.1 to 9.2 GiB |
 | `kafka-<cell>` memory peak of 512 MiB | 512 (its limit; 6 MiB in swap) | 340 and 346 |
@@ -191,7 +191,7 @@ contract says.
 | `ifp/opa` | read-only root, no memory file system, no capability, no new privileges |
 | `ghcr.io/ggml-org/llama.cpp` | uid 10001 instead of the image's root, read-only root, `/tmp` in memory, no capability, no new privileges; a chat request was answered |
 | `ghcr.io/huggingface/text-embeddings-inference` | the same; embeddings were returned |
-| `apache/kafka` | no capability, no new privileges. **Not** read-only: at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own logs into `/opt/kafka/logs`. With both folders on memory file systems it starts, but the logs would then grow inside the 512 MiB limit. Left writable; stated in `topology.md`, 5.6 |
+| `apache/kafka` | no capability, no new privileges. **Not** read-only: at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own logs into `/opt/kafka/logs`. With both folders on memory file systems it starts, but the logs would then grow inside the 512 MiB limit. Left writable; stated in `topology.md`, 5.6. Two memory file systems were added later for the volume paths the image declares (4.6) |
 | `ifp/edge`, `ifp/api-door` | as the skeleton had them (read-only, `/tmp`, no capability, no new privileges); now fields of the contract |
 | `ifp/web-dev` (profile `dev`) | not hardened and not tried |
 
@@ -261,7 +261,7 @@ rule: every 4xx except 429 is a caller error and is never retried.
 | 36 | The web placeholder derives the cell from the port | (c) | a placeholder; branch 23 builds the web application |
 | 37 | The local model still begins answers with thinking-style prose | (b) | to do in branch 28. Seen again in this work: with `--reasoning-budget 0` a chat answer began "Okay, the user said". `README.md` section 3 says "thinking switched off"; the flag alone does not do it |
 | 38 | Dockerfile shape | (a) | `README.md` 3, row "Dockerfile" |
-| 39 | `portal-migrate` has no command; it grants `portal_app` its rights | (a) | `api/portal.md` 2 and 9 |
+| 39 | `portal-migrate` has no command; it grants `portal_app` its rights | (a) | `api/portal.md` 2 and 10 |
 | 40 | The hostile agent starts from `ifp/python-base`; `e2e` is a placeholder | (a) for now | both have entries under `images.built` with what is built today. To do in branch 20 (hostile agent on the agent runtime) and branch 36 (`e2e` on its browser image): change `from` in the entry |
 | 41 | Agent images carry `AGENT_IMAGE` | (a) | `api/agent-runtime.md`, settings |
 | 42 | Settings rules of the shared library | (a) | `README.md` 3 ("Settings") and 4.2 (a malformed request id is replaced) |
@@ -310,6 +310,7 @@ rule: every 4xx except 429 is a caller error and is never retried.
 | open | Not run: a start with an empty build cache, profiles `test` and `dev`, a real browser, other machines | (c) | not a contract matter; still not run. Branch 37 owns the clean run |
 | open | "error" lines in the `edge` log | (c) | access-log lines for the stubs' 501 |
 | open | `/data` and `/config` of the Caddy base image remain as unused folders | (c) | harmless: the root is read-only and Caddy uses `/tmp/caddy` |
+| open | The measured figures of the `README.md` were left as they were | (c) | = m11 |
 
 ### 4.5 To do, by branch
 
@@ -319,7 +320,7 @@ rule: every 4xx except 429 is a caller error and is never retried.
 | 03 (follow-up) | Keep `bash` in `ifp/python-base` (the health probe needs it); add an image test that `bash -c 'exec 3<>/dev/tcp/127.0.0.1/1'` fails cleanly, so a base image without `/dev/tcp` is noticed at build time |
 | 07 `feat/policy-opa-bundle` | Write the real `generated/policy/data.json`; add a test that its wall scopes, role agents and standing builds equal those of `deploy/keycloak/demo-users.yaml`; switch `welcome` to the policy data |
 | 10 `feat/record-audit-service` | `services/audit-anchor/`: the README, the comments in `app/main.py`, `app/config.py` and the Dockerfile, and the docstring of one test still say that the limit is 32 MiB and that the health check starts a second Python every ten seconds. The limit is 64 MiB and the probe is bash (4.1). Correct the texts; decide with the measured figures whether the real service can use the common stub and settings helper |
-| 14 `feat/serving-ontop-supervisor` | Build sections 6.1 to 6.3 of `api/ontop-supervisor.md` as written (assertion first; `GET /v1/status`; the two checks of `/readyz` in every mode). Remove `/opt/ifp/supervisor/healthcheck.py` and its mention in `deploy/images/ontop/README.md` and `TESTPLAN.md`: the health check is the contract's bash probe. Exit code 0 on SIGTERM after stopping the Java child |
+| 14 `feat/serving-ontop-supervisor` | Build sections 6.1 to 6.3 of `api/ontop-supervisor.md` as written (assertion first; `GET /v1/status`; the two checks of `/readyz` in every mode). Remove the health check script: the file `services/ontop-supervisor/supervisor/healthcheck.py` (in the image `/opt/ifp/supervisor/healthcheck.py`), the two test cases that run it in `services/ontop-supervisor/tests/test_supervisor.py`, and its mention in `deploy/images/ontop/README.md` and `TESTPLAN.md` (case 60). The health check is the contract's bash probe. Exit code 0 on SIGTERM after stopping the Java child |
 | 15 `feat/serving-embedding-and-model-fetch` | Callers of the embedding server follow the status rule of `api/embedding.md` 4.1 (stub cases 4b); test cases 4 and 4a against the real server |
 | 16 `feat/serving-projection-builder` | Build the real `first-builds` (registry calls, states from the registry) |
 | 20 `feat/agents-runtime` | The hostile agent image starts from `ifp/agent-runtime`: change `from` in its entry under `images.built` and render again |
@@ -329,3 +330,18 @@ rule: every 4xx except 429 is a caller error and is never retried.
 | 36 `feat/proof-browser-tests` | `e2e`: change `from` in its entry under `images.built` to the browser image and state its hardening if it cannot take the in-house defaults |
 | 37 `feat/proof-clean-run-and-runbook` | A first start with new volumes on the hardened Compose files (in this work the databases, Kafka and Keycloak were tried with new volumes in throw-away containers, the whole stack on kept volumes); a start on a host without swap; the profiles `test` and `dev` |
 | any branch that adds a standing container | The memory limits add up to exactly 49,152 MiB. Measured headroom is in `topology.md`, section 7 |
+| any branch that adds or changes an image | Look up the volume paths the image declares (`docker image inspect <image> --format '{{json .Config.Volumes}}'`), write them as `declared_volumes` in its entry in `topology.yaml`, and cover each (`topology.md`, 5.6) |
+
+The delivery plan points here: item 6 of its standard gate.
+
+### 4.6 Found by the review of these corrections
+
+The corrections above were reviewed in their turn. What that review found in the contracts:
+
+| Finding | Decision | What and where |
+|---|---|---|
+| "Named volumes only" did not hold for Kafka: `apache/kafka:4.4.0` declares three volume paths and only one had a named volume, so every start left four volumes without a name behind | (a), changed | the image entry lists what the image declares (`declared_volumes`) and covers the two unused paths with memory file systems: `topology.yaml`, `topology.md` 5.6. The renderer stops when a declared path is not covered; a Compose test and the skeleton check "all healthy" look for it. Tried in a throw-away container with the rendered settings, no capability, 512 MiB and no swap: first and second start healthy, a topic created, no volume without a name |
+| The embedding rule "a caller error is never retried" against the builder's "tried again, three times" | (a) | a caller error fails the build at once, with the same code `dependency_unavailable`: `api/embedding.md` 5 and case 4b; `api/projection-builder.md` 4, 13 and case 19a |
+| Naming rules stood only in the renderer (the form of the database password variables, `global` and `GLOBAL` for the global part, the path of `identities.json`) | (a) | fields: `conventions.demo_secret_defaults.rule` (name and default), `conventions.global_scope`, `conventions.compose_files.identities`. The header of `topology.yaml` names the rules the renderer applies |
+| Design, plan, test plans and traceability still named the removed `admin` container and the old health checks | (c) | corrected there; no contract changed. The old design said that every action of the `admin` tool is audited; the command lines of `api/audit-service.md` 8 and `api/registry-api.md` 8 only read, and write no audit event. Open: whether `verify` should write one |
+| One figure stated three ways (the cost of Kafka's own tool as a probe), one peak stated as 44 and as 45 MiB | (c) | one wording everywhere: 7.3 s measured with the container's own checks running, about 4.6 s net (estimate); 45 MiB |

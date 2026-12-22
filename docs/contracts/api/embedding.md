@@ -154,7 +154,7 @@ path, its re-ranking or its sparse-embedding paths.
 |---|---|
 | all | time limit 10 seconds per call; check that the answer has one vector per input and that every vector has exactly 384 numbers; a wrong length is a failure, never stored or used |
 | all | never log the text or the vector; log counts and durations only |
-| `projection-builder` | embeds only chunk texts of rows it selected for the build's wall scope. On failure the build is dropped and tried again; after three tries it fails with `dependency_unavailable`. A wrong vector length fails the build: `embedding_dimension_mismatch` |
+| `projection-builder` | embeds only chunk texts of rows it selected for the build's wall scope. On a server failure (5xx, no answer, time limit, or still 429 after the retries of 4.1) the build is dropped and tried again; after three tries it fails with `dependency_unavailable`. A caller error (4.1) is not tried again, because the same request would be refused again: the build fails at once, with the same code `dependency_unavailable`. A wrong vector length fails the build: `embedding_dimension_mismatch` |
 | `query-api` | embeds the search text of `semantic_search` after the policy decision and after the `query.opened` audit event. On failure: 503 `embedding_unavailable`, never an empty result |
 | `ask-service` | embeds the question and the example questions for routing. On failure it falls back as its own contract says; it never sends the text anywhere else |
 
@@ -183,7 +183,7 @@ suites (with a stub server) and to the cross-service tests in `tests/` (with the
 | 3 | a text of 5,000 words | accepted (cut), one vector |
 | 4 | 33 inputs in one call | 422 `Validation`; the builder never sends more than 32 |
 | 4a | an empty array; an array holding one empty string | 400 `Empty` |
-| 4b | stub answering 400, 413 or 422 once | the caller does not try again; one log line `embedding_caller_error` without text |
+| 4b | stub answering 400, 413 or 422 once | the caller does not try again; one log line `embedding_caller_error` without text. Builder: the build fails at once with `dependency_unavailable`, and the stub saw one call. Query API: 503 `embedding_unavailable` |
 | 5 | stub answering vectors of 383 numbers | builder: `embedding_dimension_mismatch`; query API: 503 `embedding_unavailable` |
 | 6 | stub answering 429 twice, then 200 | the caller succeeds on the third try |
 | 7 | server stopped | query API: 503 `embedding_unavailable`; builder: `dependency_unavailable` after three tries |
@@ -204,5 +204,7 @@ suites (with a stub server) and to the cross-service tests in `tests/` (with the
   (the 422 and 400 rows); the others are those of the server's documentation for the 1.x line.
 - Callers act on the status code alone: 200, 429 (retry), any other 4xx (caller error, never
   retried), everything else (server failure).
+- "Never retried" also holds one level up: the builder does not start a build again after a
+  caller error. A build is tried again only after a server failure.
 - The 503 code of the query API is `embedding_unavailable` (the general rule of `README.md`,
   4.4, for a callee that cannot be reached).

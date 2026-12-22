@@ -88,7 +88,9 @@ Rules:
 - **A dependency that is down is not a failed build.** Before the schema exists the builder
   waits (1 s, doubling to 10 s) and tries again. Once the schema exists, it drops the schema and
   starts the request again, at most `BUILDER_MAX_ATTEMPTS` times; then the build fails with
-  `dependency_unavailable`.
+  `dependency_unavailable`. One case is not tried again: the embedding server refuses a
+  request as a caller error (`api/embedding.md`, 4.1). The same request would be refused
+  again, so the build fails at once with `dependency_unavailable`.
 - **The live build is never touched** until the new one has passed every test.
 
 ## 5. The five build steps
@@ -356,6 +358,7 @@ reconciliation of section 9.
 | `audit-service` | no build starts (`build.started` must be written first) |
 | `opa` | no build starts; the request stays claimed |
 | `catalog-api`, `embedding`, `record-db`, `serving-db` during a build | the build is dropped and tried again, at most `BUILDER_MAX_ATTEMPTS` times, then `dependency_unavailable` |
+| `embedding` answers a caller error (a 4xx other than 429) | the build is dropped and fails at once with `dependency_unavailable`; it is not tried again (section 4) |
 | `session-service` or the slot at test time | the same |
 | the slots volume is not writable | the build fails with `slot_not_ready`; the old build stays live |
 
@@ -399,6 +402,7 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 | 17 | requested build, as-of 2026-06-30, known-at 2026-06-30 and known-at 2026-07-15 (case P1) | weight `4.0` and `4.2`; these two builds are made one after the other, with `expire` in between (`demo-world.md`, 7.2); for the client projection `sources_left_out` is `["internal.engagements"]`, for risk it is `[]`; `publish_tests.mode = structural`; `expires_at` = `live_at` + 24 h |
 | 18 | embedding server returns vectors of another length | `embedding_dimension_mismatch` |
 | 19 | embedding server down during step 4 | schema dropped, tried again; after three tries `dependency_unavailable` |
+| 19a | embedding stub answers 422 once during step 4 | schema dropped; `dependency_unavailable` at once; the stub saw one call; one log line `embedding_caller_error` |
 | 20 | slot never becomes ready; slot reports `assignment_invalid` | `slot_not_ready`; old build stays live |
 | 21 | files | assignment and credential files appear only by rename; owner 10001, mode `0440`; `generation` equals the registry's |
 | 22 | switch | the replaced build's slot is emptied after the grace period; the previous build's schema remains; a third build makes the oldest previous build retire (`build.retired`, reason `replaced`) |

@@ -27,7 +27,8 @@ id:esg_topic\/E a ifp:EsgTopic ;
 id:esg_topic\/E1 a ifp:EsgTopic ;
     ifp:name "Stand-in Topic E1" ;
     ifp:code "E1" ;
-    ifp:hierarchyLevel 2 .
+    ifp:hierarchyLevel 2 ;
+    ifp:partOfTopic id:esg_topic\/E .
 
 id:engagement\/ENG-EU-9001 a ifp:Engagement ;
     ifp:summary "Asked the issuer for a plan to cut the gases it releases." ;

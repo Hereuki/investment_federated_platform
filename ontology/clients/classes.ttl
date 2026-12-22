@@ -12,7 +12,7 @@
 
 ifp:Client a owl:Class ;
     rdfs:label "Client" ;
-    skos:altLabel "investor", "client organisation" ;
+    skos:altLabel "client organisation" ;
     skos:definition "An organisation that has given the firm money to manage, such as a pension trust or a foundation." ;
     ifp:domain "clients" ;
     ifp:coreGraph "client" ;
@@ -100,7 +100,7 @@ ifp:subjectTo a owl:ObjectProperty ;
 
 ifp:benchmarkedAgainst a owl:ObjectProperty ;
     rdfs:label "benchmarked against" ;
-    skos:altLabel "measured against", "tracks" ;
+    skos:altLabel "measured against" ;
     skos:definition "The portfolio's result is measured against the benchmark." ;
     rdfs:domain ifp:Portfolio ;
     rdfs:range ifp:Benchmark ;

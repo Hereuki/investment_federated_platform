@@ -153,7 +153,7 @@ ifp:name a owl:DatatypeProperty ;
 ifp:countryCode a owl:DatatypeProperty ;
     rdfs:label "country code" ;
     skos:altLabel "country" ;
-    skos:definition "The two-letter code of the country a thing belongs to." ;
+    skos:definition "The two-letter ISO 3166 code of a country: where an issuer is incorporated, where a venue operates, or the country of a jurisdiction." ;
     rdfs:range xsd:string ;
     ifp:domain "instruments" ;
     ifp:coreGraph "security_corporate", "fund_mandate_benchmark" .
@@ -178,3 +178,31 @@ ifp:registrationNumber a owl:DatatypeProperty ;
     rdfs:range xsd:string ;
     ifp:domain "instruments" ;
     ifp:coreGraph "fund_mandate_benchmark" .
+
+# The three market identifiers below are public ISO standards, not licensed
+# taxonomies. Every value in this platform is invented. A value is dated like
+# any other value: each version of a record row has its own from-date.
+
+ifp:isin a owl:DatatypeProperty ;
+    rdfs:label "ISIN" ;
+    skos:altLabel "international securities identification number" ;
+    skos:definition "The twelve-character international number of an instrument (ISO 6166). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:lei a owl:DatatypeProperty ;
+    rdfs:label "LEI" ;
+    skos:altLabel "legal entity identifier" ;
+    skos:definition "The twenty-character code of a legal entity (ISO 17442). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:mic a owl:DatatypeProperty ;
+    rdfs:label "MIC" ;
+    skos:altLabel "market identifier code" ;
+    skos:definition "The four-character code of a venue (ISO 10383). The values held here are invented." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .

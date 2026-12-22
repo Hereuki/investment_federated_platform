@@ -7,7 +7,7 @@ docs/contracts/generated-layout.md, sections 2.1 and 2.2.
 import re
 
 import pytest
-from rdflib import Literal
+from rdflib import Literal, URIRef
 from rdflib.namespace import OWL, RDF, SH, SKOS
 
 import semlib
@@ -16,6 +16,7 @@ from semlib import DOMAINS, IFP, ONTOLOGY, SCHEMES
 semlib.require_folder("ontology")
 
 TTL_FILES = semlib.ontology_ttl_files()
+ALL_FILES = semlib.ontology_files()
 
 # Files that are not part of the contract layout but belong to the folder.
 EXTRA_FILES = {"README.md", "TESTPLAN.md", ".gitattributes"}
@@ -55,9 +56,9 @@ def test_olg01_prefixes_are_the_contract_namespaces(path):
     assert not unused, f"{semlib.rel(path)}: prefixes declared but never used: {unused}"
 
 
-@pytest.mark.parametrize("path", TTL_FILES, ids=semlib.rel)
+@pytest.mark.parametrize("path", ALL_FILES, ids=semlib.rel)
 def test_olg01_file_is_utf8_with_lf(path):
-    """UTF-8, LF line endings, a final newline, no tab and no trailing space."""
+    """Every file of the folder: UTF-8, LF line endings, a final newline, no tab and no trailing space."""
     raw = path.read_bytes()
     text = raw.decode("utf-8")
     assert b"\r" not in raw, f"{semlib.rel(path)} has CR characters; line endings must be LF"
@@ -65,6 +66,21 @@ def test_olg01_file_is_utf8_with_lf(path):
     assert "\t" not in text, f"{semlib.rel(path)} has a tab"
     trailing = [n for n, line in enumerate(text.split("\n"), 1) if line != line.rstrip()]
     assert not trailing, f"{semlib.rel(path)} has trailing spaces on lines {trailing}"
+
+
+def test_olg01_every_subject_says_what_it_is():
+    """A subject without rdf:type is seen by no other check, so there must be none.
+
+    Blank nodes (the property rules of a shape, the attributes of a relation)
+    are part of the term that holds them and need no type.
+    """
+    problems = []
+    for path in TTL_FILES:
+        graph = semlib.parse_file(path)
+        for subject in sorted(set(graph.subjects())):
+            if isinstance(subject, URIRef) and not list(graph.objects(subject, RDF.type)):
+                problems.append(f"{semlib.rel(path)}: {semlib.curie(subject)} has no rdf:type")
+    assert not problems, "\n".join(problems)
 
 
 def test_olg01_header_carries_the_version():

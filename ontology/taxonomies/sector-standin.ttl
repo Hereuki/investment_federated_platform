@@ -2,8 +2,11 @@
 #
 # Invented. It takes the place of a licensed sector scheme, for which no
 # licence is held. It has three levels: 4 sectors,
-# 12 groups and 24 industries (40 nodes). Names are letters and codes are
-# running numbers; no name, code or text of a licensed scheme appears here.
+# 12 groups and 24 industries (40 nodes). Names are letters. The code form
+# (two digits per level, in steps of ten) is fixed by
+# docs/contracts/demo-world.md. It has the same form as the codes of a
+# licensed scheme, and many of these numbers exist there with another
+# meaning. No name or text of a licensed scheme appears here.
 #
 # A code is the code of the node above it plus two digits: sector 20,
 # group 2010, industry 201020. The entity of a node is id:sector_node/SEC-<code>.

@@ -28,7 +28,7 @@ ifp:FactorExposure a owl:Class ;
 
 ifp:Benchmark a owl:Class ;
     rdfs:label "Benchmark" ;
-    skos:altLabel "index", "reference index" ;
+    skos:altLabel "market index", "reference index" ;
     skos:definition "A market index that a portfolio is measured against." ;
     ifp:domain "risk" ;
     ifp:coreGraph "fund_mandate_benchmark" ;

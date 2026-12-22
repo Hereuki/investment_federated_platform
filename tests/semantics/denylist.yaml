@@ -1,15 +1,29 @@
 # What must never appear in the semantic source files (test case OLG-11).
 #
 # No taxonomy licence is held. The repository holds only invented stand-in
-# schemes. This list names real schemes, their owners, some of their category
-# names and the form of their codes, so that a test can prove none of them
-# crept in. The list is kept short on purpose: it holds names that are public
-# knowledge, never the content of a licensed scheme.
+# schemes. This list lets a test prove that no licensed content crept in.
+#
+# What is written here in plain text: the names of real schemes and of their
+# owners, and the form of their codes. The contract itself names these
+# schemes (docs/contracts/generated-layout.md, 2.5).
+#
+# What is NOT written here in plain text: the category names of the schemes
+# (their sectors, industries, dimensions and factors). The file holds only a
+# SHA-256 hash of each such name. So the repository does not hold the content
+# of a licensed scheme, and the test can still find a copied name. A hash of
+# a well-known name can be guessed; the hashes are not a secret. Whether a
+# list of this kind may be kept at all is the owner's call
+# (ontology/README.md, "Open points").
+#
+# To add a category name, hash it with the checker and add the hash:
+#
+#   docker build -f tests/semantics/Dockerfile --target base -t semantics-base .
+#   docker run --rm semantics-base python tests/semantics/semlib.py "The Name"
 #
 # One exception is built into the test: the value of ifp:standInFor, which by
 # contract names the kind of scheme a stand-in replaces.
 
-# Short names. Matched as whole words, capital letters as written.
+# Short names. Matched as whole words, in capital or small letters.
 acronyms:
   - GICS
   - ICB
@@ -46,55 +60,65 @@ names:
   - Moody
   - Fitch
 
-# Category names of real schemes with two or more words. Matched as whole
-# words, in any case, anywhere in the files.
-phrases:
-  - Consumer Discretionary
-  - Consumer Staples
-  - Health Care
-  - Information Technology
-  - Communication Services
-  - Real Estate
-  - Basic Materials
-  - Consumer Goods
-  - Extractives & Minerals Processing
-  - Food & Beverage
-  - Renewable Resources & Alternative Energy
-  - Resource Transformation
-  - Technology & Communications
-  - Social Capital
-  - Human Capital
-  - Business Model & Innovation
-  - Leadership & Governance
-  - Residual Volatility
-  - Non-linear Size
-  - Book-to-Price
-  - Earnings Yield
-  - Dividend Yield
-  - Earnings Quality
-  - Earnings Variability
-  - Investment Quality
-  - Long-Term Reversal
-  - Mid Capitalization
+# Category names of real schemes with two or more words: 27 names, held as
+# SHA-256 hashes, plus one made-up name ("Canary Category Name") that the
+# test uses to prove the search works. A text is cut into words (small
+# letters and digits); every run of 2 to 6 words is hashed and looked up
+# here. Searched in every ontology file.
+category_name_hashes:
+  - 16adc343aa8e050d8bcd7101394db1e453b6e6b9f56c9e0f30588686ef94af4b
+  - 1fb94c0a12b3585168e8fb4f9302ee2037e6314c34b937dbb36ebfc3dceecb0f
+  - 2020ed5563b0f4acad7db01aac3dc2b2207f974a02b35d0161af14078ec6612b
+  - 26a205299951e5a6107db81057ceacd2196c637321e76463ed18b5797468b775
+  - 29c8ba8f32d6884d45af1946a59374bd6596bce3dbbe6dda442638435a0c67b8
+  - 2cedc867f27a838ab283dc0d96651112093a2df83ff3ec89c559b46a9a2ffb07
+  - 31bcbfab53c33627fc1e8c37234ed7c3c1d5a503485a58262b1d495cdd797a46
+  - 3605dd868f2c1455d2e411260b81a0bf02c4ae726d5bd793d9e765c9841e4100
+  - 3729b5060bf754f0ff64cae5ed3ff652836fc7e26ba60bc2e0c5e03848708b35
+  - 3cbaef92661de823b955f2c64397844e99bd55da1b9d13f75fce6446ceec513e
+  - 3fb9810919e122f7e3cf4c7cb00387a1c4621877080a810e350775434a80d0ae
+  - 480bbfe8b01dc7964a7419ec979de19b42ceda3ce5f31044ddf2f8ace0e5f4bd
+  - 6d8f0960e0f52e9cfdf70db6b08c58619f7a1f478a4809ae7a1af03680335284
+  - 79c533aeeff8065719edcf9ca227b31431ca6ea27e112b8f16b31b3e53f4f79c
+  - 891b4f2958a5d4a83516c14b2597bb52f40c4e87857e7874aac032c916d7dc1b
+  - 93e20626ac38017d26c41236022f6d03a733df09c9e3486d167be35bf36b2f9c
+  - 9b1634f6547ea356ea2c5d9fc1a020b3293a36aa302a5bc9181156ed626b0620
+  - 9da4925c250a6afedd61e68162899e19a6188ded1457f6a64b378c6a6b5c7e2c
+  - a284807064f84e3c2de27ec94fa53e5e12028cc610979474b79f4277380499d2
+  - ad3b3b7120d1531c9e2cfca372fd6be9bc0ea19ca2ba8d1011dd355c05ab38e4
+  - b163264b690162cb90dc5494f0587fdd960ab12251c0d574982e0c950bc06a93
+  - ce63262fbde8e81164dff11f52c4ef1d7f593413657449a5eba2c71cacef8892
+  - d7efa2f7a9e1b512fd646d3e89e22e529f2b1e852a2864d654d9a867ca4a4624
+  - e56c3cbf60368895166f8c7e5d4766ffa3a897d0c251e628d28747389df7879e
+  - e8c0c98f0a8a9c02f7f065d21a12d861d783f2b5ec19ccb61a3ab43bbcfaac3b
+  - ece4809a71e7f7ef4936bc8a78d2cf2bcc66b284f8ac5a686e301f7928d1bed9
+  - f0dcbf4c204a77c10c2a95789ea255d22841906cb2888edb4ff784ced2decf60
+  - f3e253ebec65b0a941800554c3e8cf6d373c487058008e283cd37d264c1c03a0
 
-# Category names of real schemes with one word. A taxonomy label must not be
-# one of them (the words "Stand-in" at the start are not counted). They are
-# ordinary English words, so they may appear inside longer text.
-single_word_labels:
-  - Energy
-  - Materials
-  - Industrials
-  - Financials
-  - Utilities
-  - Technology
-  - Telecommunications
-  - Infrastructure
-  - Services
-  - Transportation
-  - Environment
-  - Beta
-  - Leverage
-  - Profitability
+# Category names of real schemes with one word: 14 names, held as SHA-256
+# hashes. They are ordinary English words, so they may appear in running
+# text. No word of a taxonomy label may be one of them (the words "Stand-in"
+# at the start are not counted).
+label_word_hashes:
+  - 0b349c79e44d2b99d730dd75fa754c9e5c9c055bdd78ad07504e4464479d8f5c
+  - 1576cdf8b20de21196f0b1ea86e2f403f47404c134179858628d2b9115485a42
+  - 381cfb6e1e428419d5d6b5d113be06a9023d6407ebe388791ec3d59100d87ec5
+  - 3d192e1294672d33a5a23a7a6a8e1434eff8f13be9e628f06844dc14463787b4
+  - 717a1cda828d2c9a2678dedb09948a5d5dcf7e2d12bba75947cbde0bdf7c0271
+  - 7af063d6aa29c1c3f787da366b17ed90fa7dd9214dce577c8a54ace8f9d9f87e
+  - 89939c5e8c9cd6e1afcf4f587dcbd2f89751af2d2efaffa8bacc2054b46457c2
+  - 9fec08e4574bcb96d535c9616cbf153b8dc686f5be9c30eed44946910750acec
+  - abe2c417d1ddae1e3be903c7733aacf4116eb94109562930886b63538cbf63a5
+  - afba1a0ce1c8af744d1951b94989616cd777a1e709b570c717f957784835dd88
+  - ba5285161ba6eed0085fb13784ce5c92f70ebc268b94fd66aa1d68a32884204d
+  - e91fadf24f78c081972a2015146e9b7ad4636bb5a208f5733b54ee4407682078
+  - ef1c4b45f2ed763283f8de890730defb2e7d1f8f0cc4214b740dd8cc5f10364d
+  - f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753
+
+# Labels of our own that hold one of those ordinary words on purpose. Each
+# entry is a full label, and it is invented.
+allowed_labels:
+  - Stand-in Energy Price Index
 
 # Forms of real codes. Looked for in the taxonomy files (codes and text).
 code_patterns:

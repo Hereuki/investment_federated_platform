@@ -27,7 +27,7 @@ failed check.
 | `pytest.ini` | The pytest settings. A warning is an error. |
 | `conftest.py` | Shared fixtures. |
 | `semlib.py` | Shared helpers: load the ontology, read shapes, the glossary, the deny list. |
-| `denylist.yaml` | Names and code forms of licensed schemes that must never appear. |
+| `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. |
 | `schemas/` | The form of each YAML fixture file. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |
 | `test_<folder>_*.py` | The checks, one group of modules per source folder. |
@@ -37,7 +37,8 @@ failed check.
 You do not change the `Dockerfile`.
 
 1. Name the modules after the source folder: `test_<folder>_<topic>.py`. For
-   example `test_data_products_contracts.py` for `data-products/`.
+   example `test_dataproducts_contracts.py` for `data-products/` (the folder
+   name without the dash).
 2. Start each module with `semlib.require_folder("<folder>")`. The module is
    then skipped, with a reason, when the folder does not exist.
 3. Put test records in `fixtures/<folder>/`. Give every YAML fixture a schema
@@ -50,8 +51,8 @@ You do not change the `Dockerfile`.
    then runs `pip check`, so a missing or clashing pin fails the build.
 6. Reuse `semlib.py`. It can load the ontology, resolve a business word to a
    term (`glossary_index`), list the property rules of a class
-   (`shape_paths_by_class`) and search a text for licensed scheme names
-   (`scan_denylist`).*
+   (`shape_paths_by_class`), search a text for licensed scheme names
+   (`scan_denylist`) and check dated membership rows (`check_membership`).*
 
 ## Rules of this folder
 
@@ -59,3 +60,8 @@ You do not change the `Dockerfile`.
   list of addresses that were checked by hand.
 - Every file is plain ASCII with LF line ends.
 - No file names a real person, a real client or a path on one machine.
+- No file holds a category name of a licensed scheme in plain text, not even
+  as a test sample. `denylist.yaml` holds hashes of such names; the file says
+  how to add one.
+- The image needs BuildKit (the default builder of Docker today). The build
+  stops if the ignore file was not read.

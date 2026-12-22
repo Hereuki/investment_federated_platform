@@ -32,3 +32,10 @@ id:esg_topic\/BAD-TOPIC-CODE a ifp:EsgTopic ;
     ifp:name "Bad topic: unknown code" ;
     ifp:code "X9" ;
     ifp:hierarchyLevel 2 .
+
+# Part of something that is not an ESG topic.
+id:esg_topic\/BAD-TOPIC-PARENT a ifp:EsgTopic ;
+    ifp:name "Bad topic: parent is an issuer" ;
+    ifp:code "S1" ;
+    ifp:hierarchyLevel 2 ;
+    ifp:partOfTopic id:issuer\/ISS-GL-0001 .

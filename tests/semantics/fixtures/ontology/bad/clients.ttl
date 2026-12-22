@@ -20,11 +20,10 @@ id:holding\/BAD-HLD-WEIGHT-HIGH a ifp:Holding ;
     ifp:heldIn id:portfolio\/PRT-EU-M901 ;
     ifp:holdsInstrument id:instrument\/INS-GL-0001 .
 
-# No quantity.
-id:holding\/BAD-HLD-NO-QUANTITY a ifp:Holding ;
-    ifp:weightPct 1.0 ;
-    ifp:heldIn id:portfolio\/PRT-EU-M901 ;
-    ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+# No currency: an amount must say what it is counted in.
+id:portfolio\/BAD-PRT-NO-CURRENCY a ifp:Portfolio ;
+    ifp:name "Bad portfolio: value without a currency" ;
+    ifp:navAmount 500.0 .
 
 # A client type that is not in the list.
 id:client\/BAD-CLI-TYPE a ifp:Client ;
@@ -46,7 +45,8 @@ id:mandate\/BAD-MND-CLIENT a ifp:Mandate ;
 # A value below zero.
 id:portfolio\/BAD-PRT-NAV a ifp:Portfolio ;
     ifp:name "Bad portfolio: negative value" ;
-    ifp:navAmount -1.0 .
+    ifp:navAmount -1.0 ;
+    ifp:currency "EUR" .
 
 # Two job titles.
 id:client_contact\/BAD-CCT-TWO-TITLES a ifp:ClientContact ;

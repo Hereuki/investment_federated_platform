@@ -43,7 +43,7 @@ ifp:DealEvent a owl:Class ;
 ifp:holdsRoleAt a owl:ObjectProperty ;
     rdfs:label "holds role at" ;
     skos:altLabel "officer of", "role at" ;
-    skos:definition "The person holds a role at the issuer. There is one link per person and issuer; it carries the person's main role there." ;
+    skos:definition "The person holds a role at the issuer. There is one link per person and issuer." ;
     rdfs:domain ifp:Person ;
     rdfs:range ifp:Issuer ;
     ifp:attribute [
@@ -51,7 +51,7 @@ ifp:holdsRoleAt a owl:ObjectProperty ;
         ifp:datatype xsd:string ;
         rdfs:label "role title" ;
         skos:altLabel "role" ;
-        skos:definition "The title of the role, for example Chief Executive Officer or Chair of the Board." ] ;
+        skos:definition "The title of the role, for example Chief Executive Officer or Chair of the Board. When a person holds two roles at one issuer, both are written in this one title." ] ;
     ifp:attribute [
         ifp:name "governanceBody" ;
         ifp:datatype xsd:string ;

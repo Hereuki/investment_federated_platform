@@ -30,6 +30,7 @@ id:portfolio\/PRT-EU-M901 a ifp:Portfolio ;
 
 id:portfolio\/PRT-FND-GL-0001 a ifp:Portfolio ;
     ifp:name "Aurora Global Equity Fund portfolio" ;
+    ifp:currency "USD" ;
     ifp:benchmarkedAgainst id:benchmark\/BMK-GL-0001 .
 
 id:holding\/HLD-PRT-EU-M901-INS-GL-0001 a ifp:Holding ;
@@ -50,6 +51,12 @@ id:holding\/HLD-PRT-FND-GL-0001-INS-GL-0001 a ifp:Holding ;
     ifp:weightPct 100.0 ;
     ifp:heldIn id:portfolio\/PRT-FND-GL-0001 ;
     ifp:holdsInstrument id:instrument\/INS-GL-0001 .
+
+# Quantity and weight may be absent: the record table allows it
+# (docs/contracts/data-model.md, 2.3).
+id:holding\/HLD-PRT-FND-GL-0001-INS-GL-0101 a ifp:Holding ;
+    ifp:heldIn id:portfolio\/PRT-FND-GL-0001 ;
+    ifp:holdsInstrument id:instrument\/INS-GL-0101 .
 
 id:mandate_restriction\/RST-EU-M901-01 a ifp:MandateRestriction ;
     ifp:restrictionText "No investments in Stand-in Industry A1a" ;

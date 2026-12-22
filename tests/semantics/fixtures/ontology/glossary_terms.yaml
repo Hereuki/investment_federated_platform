@@ -46,12 +46,18 @@ terms:
   - { words: instrument, term: "ifp:Instrument" }
   - { words: listed on, term: "ifp:listedOn" }
   - { words: venue, term: "ifp:Venue" }
+  # market identifiers
+  - { words: ISIN, term: "ifp:isin" }
+  - { words: LEI, term: "ifp:lei" }
+  - { words: legal entity identifier, term: "ifp:lei" }
+  - { words: MIC, term: "ifp:mic" }
   # ops
   - { words: domiciled in, term: "ifp:domiciledIn" }
   - { words: jurisdiction, term: "ifp:Jurisdiction" }
   - { words: governed by, term: "ifp:governedBy" }
   # where a fact comes from
-  - { words: data product, term: "ifp:recSource" }
+  - { words: data product, term: "ifp:DataProduct" }
+  - { words: source data product, term: "ifp:recSource" }
   - { words: valid from, term: "ifp:recValidFrom" }
   - { words: known at, term: "ifp:recKnownAt" }
   - { words: build, term: "ifp:Build" }

@@ -28,6 +28,10 @@ RUN pip install --no-deps -r /tmp/requirements.txt && pip check
 # this test folder.
 COPY . /repo/
 
+# The ignore file next to this Dockerfile is read by BuildKit only. With the
+# old builder the whole repository would have been copied. Stop then.
+RUN test ! -e /repo/.git && test ! -e /repo/docs
+
 FROM base AS test
 
 RUN python -m pytest -c tests/semantics/pytest.ini tests/semantics

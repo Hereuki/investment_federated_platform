@@ -152,12 +152,14 @@
 "denylist.yaml":
   type: object
   additionalProperties: false
-  required: [acronyms, names, phrases, single_word_labels, code_patterns, forbidden_structures]
+  required: [acronyms, names, category_name_hashes, label_word_hashes, allowed_labels, code_patterns,
+             forbidden_structures]
   properties:
     acronyms: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z0-9]{2,}$" } }
     names: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 3 } }
-    phrases: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "[ -]" } }
-    single_word_labels: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Za-z]+$" } }
+    category_name_hashes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[0-9a-f]{64}$" } }
+    label_word_hashes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[0-9a-f]{64}$" } }
+    allowed_labels: { type: array, uniqueItems: true, items: { type: string, pattern: "^Stand-in " } }
     code_patterns:
       type: array
       minItems: 1

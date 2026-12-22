@@ -21,6 +21,30 @@ MEMBERSHIP = semlib.load_yaml(FIXTURES / "ontology" / "membership.yaml")
 
 TRUE = Literal(True)
 
+# The one place where a licensed scheme may be named: the value of
+# ifp:standInFor. Only these values are allowed (generated-layout.md, 2.5).
+STAND_IN_FOR = {
+    "sector-standin": "GICS / ICB",
+    "esg-standin": "SASB",
+    "riskfactor-standin": "Barra",
+    "regulation-standin": "a licensed regulatory taxonomy",
+    "macro-standin": "a licensed macro indicator taxonomy",
+}
+
+# The labels of the schemes with levels are letters and numbers only, so no
+# real category name can sit in them. One form per level.
+LABEL_FORMS = {
+    "sector-standin": {
+        1: r"Stand-in Sector [A-Z]",
+        2: r"Stand-in Group [A-Z][1-9]",
+        3: r"Stand-in Industry [A-Z][1-9][a-z]",
+    },
+    "esg-standin": {
+        1: r"Stand-in Pillar [ESG]",
+        2: r"Stand-in Topic [ESG][1-9]",
+    },
+}
+
 
 def _notation(scheme: str, concept) -> str:
     return str(semlib.taxonomy_graph(scheme).value(concept, SKOS.notation))
@@ -46,7 +70,10 @@ def test_a_scheme_is_marked_as_an_invented_stand_in(scheme):
     assert schemes == [semlib.scheme_iri(scheme)], "one scheme per file, named after the file"
     node = schemes[0]
     stand_in = semlib.strings(graph, node, IFP.standInFor)
-    assert len(stand_in) == 1 and stand_in[0].strip(), "ifp:standInFor is missing"
+    assert stand_in == [STAND_IN_FOR[scheme]], (
+        f"ifp:standInFor of {scheme} must be {STAND_IN_FOR[scheme]!r}; it is the one place that may name a "
+        "licensed scheme, so its value is fixed"
+    )
     assert list(graph.objects(node, IFP.synthetic)) == [TRUE], "ifp:synthetic true is missing"
     classes = list(graph.objects(node, IFP.conceptClass))
     assert len(classes) == 1 and classes[0] in semlib.all_classes(), "ifp:conceptClass must be a class of the ontology"
@@ -136,6 +163,15 @@ def test_concepts_fit_the_shape_of_their_class(scheme):
     assert (IFP.hierarchyLevel in paths) == (levels > 1), (
         f"{semlib.curie(cls)}: ifp:hierarchyLevel is needed when, and only when, the scheme has more than one level"
     )
+    terms = semlib.terms_graph()
+    to_parent = [
+        r for r in semlib.all_relations()
+        if terms.value(r, RDFS.domain) == cls and terms.value(r, RDFS.range) == cls
+    ]
+    assert (len(to_parent) == 1) == (levels > 1), (
+        f"{semlib.curie(cls)}: a scheme with more than one level needs exactly one relation from the class to "
+        f"itself, to hold skos:broader (found {sorted(semlib.curie(r) for r in to_parent)})"
+    )
     data = Graph()
     table = semlib.snake(semlib.local(cls))
     for concept in semlib.concepts(scheme):
@@ -189,8 +225,36 @@ def test_olg11_labels_are_stand_ins(scheme, denylist):
             if not label.startswith("Stand-in "):
                 problems.append(f"{semlib.curie(concept)}: the label {label!r} must start with 'Stand-in '")
             if semlib.denied_label(label, denylist):
-                problems.append(f"{semlib.curie(concept)}: the label {label!r} is the name of a real category")
+                problems.append(f"{semlib.curie(concept)}: the label {label!r} holds the name of a real category")
     assert not problems, "\n".join(problems)
+
+
+@pytest.mark.parametrize("scheme", sorted(LABEL_FORMS))
+def test_olg11_labels_of_a_scheme_with_levels_are_letters_and_numbers(scheme):
+    """Stand-in Sector A, Stand-in Group A1, ...: a fixed form per level, and the code of the parent in the name."""
+    graph = semlib.taxonomy_graph(scheme)
+    assert int(graph.value(semlib.scheme_iri(scheme), IFP.levels)) == len(LABEL_FORMS[scheme])
+    problems = []
+    for concept in semlib.concepts(scheme):
+        label = str(graph.value(concept, SKOS.prefLabel))
+        form = LABEL_FORMS[scheme][_level(scheme, concept)]
+        if not re.fullmatch(form, label):
+            problems.append(f"{semlib.curie(concept)}: the label {label!r} must have the form {form}")
+        if semlib.strings(graph, concept, SKOS.altLabel):
+            problems.append(f"{semlib.curie(concept)}: a concept of this scheme has no other name")
+        for parent in graph.objects(concept, SKOS.broader):
+            parent_key = str(graph.value(parent, SKOS.prefLabel)).split()[-1]
+            if not label.split()[-1].startswith(parent_key):
+                problems.append(f"{semlib.curie(concept)}: the label {label!r} must start with the key of its parent, {parent_key}")
+    assert not problems, "\n".join(problems)
+
+
+def test_olg11_every_scheme_with_levels_has_a_label_form():
+    """A scheme with more than one level cannot be added without a fixed label form."""
+    for scheme in SCHEMES:
+        graph = semlib.taxonomy_graph(scheme)
+        if int(graph.value(semlib.scheme_iri(scheme), IFP.levels)) > 1:
+            assert scheme in LABEL_FORMS, f"{scheme} has levels: give it a label form in LABEL_FORMS"
 
 
 def test_olg11_the_structure_of_a_licensed_scheme_is_not_copied(denylist):
@@ -204,21 +268,59 @@ def test_olg11_the_structure_of_a_licensed_scheme_is_not_copied(denylist):
 
 
 def test_olg11_the_deny_list_finds_what_it_must(denylist):
-    """The search itself works: a text with real names and codes is caught."""
+    """The search itself works: a text with scheme names, a category name and code forms is caught.
+
+    The sample holds no content of a licensed scheme: the two codes are made
+    up in the form of real ones, and the category name is the made-up canary
+    of the deny list.
+    """
     sample = (
         'tax:x a skos:ConceptScheme ; ifp:standInFor "GICS" .\n'
-        'tax:x\\/45102010 skos:prefLabel "Consumer Staples" ; skos:altLabel "see SASB code FB-AG" .\n'
-        "# built with the Barra model\n"
+        'tax:x\\/12345678 skos:prefLabel "Canary  category-NAME" ; skos:altLabel "see SASB code XX-YY" .\n'
+        "# built with the Barra model, sorted the gics way\n"
     )
     found = " ".join(semlib.scan_denylist(semlib.strip_stand_in_values(sample), denylist, codes=True))
-    for needle in ("'SASB'", "'Barra'", "'Consumer Staples'", "'45102010'", "'FB-AG'"):
+    for needle in ("'SASB'", "'Barra'", "'canary category name'", "'12345678'", "'XX-YY'", "'GICS'"):
         assert needle in found, f"{needle} was not found in the sample"
-    assert "'GICS'" not in found, "the value of ifp:standInFor is the one allowed place"
+    quiet = semlib.strip_stand_in_values('tax:x a skos:ConceptScheme ; ifp:standInFor "GICS" .')
+    assert not semlib.scan_denylist(quiet, denylist, codes=True), "the value of ifp:standInFor is the one allowed place"
     assert semlib.scan_denylist('skos:prefLabel "the GICS scheme"', denylist), "the name is caught elsewhere"
-    assert semlib.denied_label("Stand-in Energy", denylist) and semlib.denied_label("Utilities", denylist)
-    assert not semlib.denied_label("Stand-in Energy Price Index", denylist)
+    assert semlib.scan_denylist("the sasb way", denylist), "a scheme name in small letters is caught"
     clean = "Stand-in Sector A, code 101010, rule EU-01, Stand-in Value Factor"
     assert not semlib.scan_denylist(clean, denylist, codes=True)
+
+
+def test_olg11_a_real_category_word_inside_a_label_is_caught(denylist):
+    """Not only a label that IS such a word: any label that holds one.
+
+    The words used here are ordinary English words that the demo world itself
+    uses in invented company names.
+    """
+    for label in ("Stand-in Energy", "Utilities", "Stand-in Energy Sector", "Stand-in energy-sector", "Stand-in Beta Factor"):
+        assert semlib.denied_label(label, denylist), label
+    for label in ("Stand-in Energy Price Index", "Stand-in Sector A", "Stand-in Value Factor", "Stand-in Alphabet Factor"):
+        assert not semlib.denied_label(label, denylist), label
+
+
+def test_olg11_category_names_are_held_as_hashes_only(denylist):
+    """The deny list names schemes and owners in plain text, and category names only as hashes."""
+    assert set(denylist) == {
+        "acronyms", "names", "category_name_hashes", "label_word_hashes", "allowed_labels", "code_patterns",
+        "forbidden_structures",
+    }
+    assert semlib.name_hash("Canary  category-NAME") == semlib.name_hash("canary category name")
+    assert semlib.name_hash("Canary Category Name") in denylist["category_name_hashes"]
+    # Each allowed label is really one of ours, and it needs its place on the list.
+    labels = {
+        label
+        for scheme in SCHEMES
+        for concept in semlib.concepts(scheme)
+        for label in semlib.strings(semlib.taxonomy_graph(scheme), concept, SKOS.prefLabel)
+    }
+    for label in denylist["allowed_labels"]:
+        assert label in labels, f"{label!r} is on the allowed list but is no label of a stand-in scheme"
+        without = dict(denylist, allowed_labels=[])
+        assert semlib.denied_label(label, without), f"{label!r} does not need to be on the allowed list"
 
 
 # --- OLG-12: membership is dated --------------------------------------------

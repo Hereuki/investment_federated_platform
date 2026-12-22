@@ -4,6 +4,7 @@
 # platform terms. The business terms live in the eight domain folders next to
 # this file. Every term in this file is a platform term: teams do not declare
 # it and the rules for domain terms (domain, core graph) do not apply to it.
+# No class of this file becomes a record table.
 
 @prefix ifp:  <https://ifp.example/ontology#> .
 @prefix owl:  <http://www.w3.org/2002/07/owl#> .
@@ -226,7 +227,7 @@ ifp:buildRegion a owl:DatatypeProperty ;
 
 ifp:recSource a owl:DatatypeProperty ;
     rdfs:label "source data product" ;
-    skos:altLabel "data product", "source" ;
+    skos:altLabel "source" ;
     skos:definition "The data product an entity's row came from, for example internal.holdings." ;
     rdfs:range xsd:string .
 
@@ -244,6 +245,17 @@ ifp:recKnownAt a owl:DatatypeProperty ;
     rdfs:label "known at" ;
     skos:definition "The moment the source made the row available." ;
     rdfs:range xsd:dateTime .
+
+# ---------------------------------------------------------------------------
+# Platform terms: the catalog
+# ---------------------------------------------------------------------------
+
+# docs/contracts/api/query-api.md names this class as the subject of a
+# catalog fact. It has no table: the catalog holds the data products.
+ifp:DataProduct a owl:Class ;
+    rdfs:label "Data product" ;
+    skos:definition "A named set of data that one team owns and offers to the platform under a contract, for example internal.holdings. Every row in the graph comes from exactly one data product." ;
+    ifp:noFiboEquivalent true .
 
 # ---------------------------------------------------------------------------
 # Platform terms: the link node

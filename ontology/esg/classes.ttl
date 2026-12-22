@@ -38,6 +38,15 @@ ifp:Engagement a owl:Class ;
 # Relations
 # ---------------------------------------------------------------------------
 
+ifp:partOfTopic a owl:ObjectProperty ;
+    rdfs:label "part of topic" ;
+    skos:altLabel "parent pillar" ;
+    skos:definition "The ESG topic sits directly under the broader node, one level up: a topic under its pillar." ;
+    rdfs:domain ifp:EsgTopic ;
+    rdfs:range ifp:EsgTopic ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
 ifp:assesses a owl:ObjectProperty ;
     rdfs:label "assesses" ;
     skos:altLabel "assessment of" ;

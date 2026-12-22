@@ -5,8 +5,9 @@
 # Names are letters and numbers; no name, code or text of a licensed
 # framework appears here.
 #
-# The entity of a node is id:esg_topic/<code>. No data product of the first
-# build loads these nodes into the record tables.
+# The entity of a node is id:esg_topic/<code>. A topic is tied to its pillar
+# by the relation ifp:partOfTopic. No data product of the first build loads
+# these nodes into the record tables.
 
 @prefix ifp:  <https://ifp.example/ontology#> .
 @prefix tax:  <https://ifp.example/taxonomy/> .

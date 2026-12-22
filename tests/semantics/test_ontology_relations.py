@@ -216,7 +216,7 @@ def test_platform_terms_of_the_contract_exist():
     header = semlib.header_graph()
     classes = {semlib.local(c) for c in semlib.subjects_of_type(header, OWL.Class)}
     assert set(semlib.PLATFORM_CLASSES) <= classes
-    assert classes - set(semlib.PLATFORM_CLASSES) == {"OntologyDomain", "CoreGraph"}
+    assert classes - set(semlib.PLATFORM_CLASSES) == set(semlib.EXTRA_PLATFORM_CLASSES)
     properties = {
         semlib.local(p)
         for kind in (OWL.ObjectProperty, OWL.DatatypeProperty)

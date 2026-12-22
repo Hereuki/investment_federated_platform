@@ -31,15 +31,18 @@ ifp:PortfolioShape a sh:NodeShape ;
     sh:property [ sh:path ifp:name ;               sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ifp:navAmount ;          sh:datatype xsd:decimal ; sh:maxCount 1 ;
                   sh:minInclusive 0 ] ;
-    sh:property [ sh:path ifp:currency ;           sh:datatype xsd:string ;  sh:maxCount 1 ;
+    sh:property [ sh:path ifp:currency ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
                   sh:pattern "^[A-Z]{3}$" ] ;
     sh:property [ sh:path ifp:benchmarkedAgainst ; sh:class ifp:Benchmark ] .
 
+# Quantity and weight carry no "at least one" rule here: the record table of
+# docs/contracts/data-model.md, 2.3, has both columns without NOT NULL. That a
+# source row must carry them is said by the data product's own contract.
 ifp:HoldingShape a sh:NodeShape ;
     sh:targetClass ifp:Holding ;
-    sh:property [ sh:path ifp:quantity ;        sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:property [ sh:path ifp:quantity ;        sh:datatype xsd:decimal ; sh:maxCount 1 ;
                   sh:minInclusive 0 ] ;
-    sh:property [ sh:path ifp:weightPct ;       sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:property [ sh:path ifp:weightPct ;       sh:datatype xsd:decimal ; sh:maxCount 1 ;
                   sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
     sh:property [ sh:path ifp:heldIn ;          sh:class ifp:Portfolio ] ;
     sh:property [ sh:path ifp:holdsInstrument ; sh:class ifp:Instrument ] .

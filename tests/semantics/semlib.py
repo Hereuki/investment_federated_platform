@@ -6,15 +6,21 @@ docs/contracts/generated-layout.md. Test modules are named after the folder
 they check: test_ontology_*.py, test_dataproducts_*.py, and so on.
 
 Nothing here writes a file or talks to a network.
+
+Run as a program it prints the hash of a name for denylist.yaml:
+
+    python tests/semantics/semlib.py "The Name"
 """
 
 from __future__ import annotations
 
 import datetime
 import functools
+import hashlib
 import os
 import pathlib
 import re
+import sys
 
 import pytest
 import yaml
@@ -84,6 +90,11 @@ SCHEMES = (
 
 # Section 2.2: platform terms that must be defined in ifp.ttl.
 PLATFORM_CLASSES = ("Build", "Link")
+# Classes of ifp.ttl that section 2.2 does not list. OntologyDomain and
+# CoreGraph name the eight domains and the eight core graphs. DataProduct is
+# the subject class of a catalog fact (docs/contracts/api/query-api.md, 6.5).
+# None of them becomes a table.
+EXTRA_PLATFORM_CLASSES = ("OntologyDomain", "CoreGraph", "DataProduct")
 PLATFORM_PROPERTIES = (
     "buildId",
     "buildProjection",
@@ -148,6 +159,11 @@ def rel(path: pathlib.Path) -> str:
 
 def ontology_ttl_files() -> list[pathlib.Path]:
     return sorted(ONTOLOGY.rglob("*.ttl"))
+
+
+def ontology_files() -> list[pathlib.Path]:
+    """Every file under ontology/, the pages and the settings too."""
+    return sorted(path for path in ONTOLOGY.rglob("*") if path.is_file())
 
 
 # --- Parsing ----------------------------------------------------------------
@@ -278,6 +294,23 @@ def attributes(relation: URIRef) -> list[dict]:
             }
         )
     return sorted(out, key=lambda a: a["names"])
+
+
+def core_graph_classes(name: str) -> dict[str, set[URIRef]]:
+    """The classes of one core graph.
+
+    "named": the classes that carry ifp:coreGraph with this name.
+    "implied": the classes at an end of a relation of this core graph that do
+    not name the graph themselves. They are members through the relation
+    (ontology/README.md, section 1).
+    """
+    graph = terms_graph()
+    named = {c for c in all_classes() if name in strings(graph, c, IFP.coreGraph)}
+    ends = set()
+    for relation in all_relations():
+        if name in strings(graph, relation, IFP.coreGraph):
+            ends |= set(graph.objects(relation, RDFS.domain)) | set(graph.objects(relation, RDFS.range))
+    return {"named": named, "implied": ends - named}
 
 
 def node_shape_of(cls: URIRef) -> URIRef:
@@ -471,12 +504,30 @@ def strip_stand_in_values(text: str) -> str:
     return re.sub(r'(ifp:standInFor\s+)"[^"]*"', r'\1""', text)
 
 
-def _whole_words(phrase: str, flags: int = 0) -> re.Pattern:
-    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(phrase) + r"(?![A-Za-z0-9])", flags)
+# Category names are compared by hash, in runs of 2 to this many words.
+MAX_NAME_WORDS = 6
+
+
+def name_words(text: str) -> list[str]:
+    """A text cut into words: small letters and digits, nothing else."""
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def name_hash(name: str) -> str:
+    """The form in which denylist.yaml holds a category name."""
+    return hashlib.sha256(" ".join(name_words(name)).encode("ascii")).hexdigest()
+
+
+def _whole_words(phrase: str) -> re.Pattern:
+    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(phrase) + r"(?![A-Za-z0-9])", re.IGNORECASE)
 
 
 def scan_denylist(text: str, denylist: dict, codes: bool = False) -> list[str]:
     """Find names of licensed schemes in a text. Returns what was found.
+
+    Scheme and owner names are looked for as written in the deny list, in
+    capital or small letters. Category names are looked for by hash: every
+    run of 2 to MAX_NAME_WORDS words of the text is hashed and looked up.
 
     With codes=True the forms of real codes are looked for as well (use it
     for taxonomy files). Later branches can call this on generated rows.
@@ -486,11 +537,17 @@ def scan_denylist(text: str, denylist: dict, codes: bool = False) -> list[str]:
         if _whole_words(acronym).search(text):
             found.append(f"scheme name {acronym!r}")
     for name in denylist["names"]:
-        if _whole_words(name, re.IGNORECASE).search(text):
+        if _whole_words(name).search(text):
             found.append(f"scheme or owner name {name!r}")
-    for phrase in denylist["phrases"]:
-        if _whole_words(phrase, re.IGNORECASE).search(text):
-            found.append(f"category name {phrase!r}")
+    hashes = set(denylist["category_name_hashes"])
+    words = name_words(text)
+    for size in range(2, MAX_NAME_WORDS + 1):
+        for start in range(len(words) - size + 1):
+            run = " ".join(words[start:start + size])
+            if hashlib.sha256(run.encode("ascii")).hexdigest() in hashes:
+                message = f"category name {run!r}"
+                if message not in found:
+                    found.append(message)
     if codes:
         for pattern in denylist["code_patterns"]:
             match = re.search(pattern["regex"], text)
@@ -500,6 +557,18 @@ def scan_denylist(text: str, denylist: dict, codes: bool = False) -> list[str]:
 
 
 def denied_label(label: str, denylist: dict) -> bool:
-    """True when a taxonomy label is the name of a real category."""
-    bare = normalise(re.sub(r"^\s*stand-in\s+", "", label, flags=re.IGNORECASE))
-    return bare in {normalise(word) for word in denylist["single_word_labels"]}
+    """True when a word of a taxonomy label is the name of a real category.
+
+    The words "Stand-in" at the start are not counted. A label listed under
+    allowed_labels is let through.
+    """
+    if label in denylist["allowed_labels"]:
+        return False
+    bare = re.sub(r"^\s*stand-in\s+", "", label, flags=re.IGNORECASE)
+    hashes = set(denylist["label_word_hashes"])
+    return any(name_hash(word) in hashes for word in re.findall(r"[A-Za-z]+", bare))
+
+
+if __name__ == "__main__":
+    for argument in sys.argv[1:]:
+        print(f"{name_hash(argument)}  {' '.join(name_words(argument))}")

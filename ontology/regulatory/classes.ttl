@@ -28,7 +28,7 @@ ifp:Jurisdiction a owl:Class ;
 
 ifp:Regulation a owl:Class ;
     rdfs:label "Regulation" ;
-    skos:altLabel "rule", "regulatory regime" ;
+    skos:altLabel "regulatory regime" ;
     skos:definition "A set of rules, made under a law, that a fund or a mandate must follow. The regulations held here are invented stand-ins." ;
     ifp:domain "regulatory" ;
     ifp:coreGraph "fund_mandate_benchmark" ;

@@ -217,6 +217,20 @@ def test_olg06_all_eight_core_graphs_have_members():
     assert not empty, f"core graphs without a class or relation: {empty}"
 
 
+def test_olg06_every_core_graph_has_classes():
+    """A core graph is a group of classes and relations, so each one has classes.
+
+    A class is a member when it names the graph, or when it is an end of a
+    relation of the graph. supply_chain_peer has only members of the second
+    kind: its relations link issuers.
+    """
+    for name in CORE_GRAPHS:
+        members = semlib.core_graph_classes(name)
+        assert members["named"] | members["implied"], f"core graph {name} has no class"
+    supply = semlib.core_graph_classes("supply_chain_peer")
+    assert supply == {"named": set(), "implied": {IFP.Issuer}}
+
+
 def test_olg06_a_property_is_in_the_core_graphs_of_the_classes_that_use_it():
     """A data property carries exactly the core graphs of the classes whose shape uses it."""
     graph = semlib.terms_graph()

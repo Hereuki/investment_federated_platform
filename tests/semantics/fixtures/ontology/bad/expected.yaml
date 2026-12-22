@@ -13,6 +13,9 @@ instruments:
   - { node: instrument/BAD-INS-TYPE,      shape: InstrumentShape, path: instrumentType, component: InConstraintComponent }
   - { node: instrument/BAD-INS-CURRENCY,  shape: InstrumentShape, path: currency,       component: PatternConstraintComponent }
   - { node: instrument/BAD-INS-LISTING,   shape: InstrumentShape, path: listedOn,       component: ClassConstraintComponent }
+  - { node: instrument/BAD-INS-ISIN,      shape: InstrumentShape, path: isin,           component: PatternConstraintComponent }
+  - { node: issuer/BAD-ISS-LEI,           shape: IssuerShape,     path: lei,            component: PatternConstraintComponent }
+  - { node: venue/BAD-VEN-MIC,            shape: VenueShape,      path: mic,            component: PatternConstraintComponent }
   - { node: fund/BAD-FND-TWO-NAMES,       shape: FundShape,       path: name,           component: MaxCountConstraintComponent }
 
 sectors:
@@ -27,6 +30,7 @@ esg:
   - { node: esg_assessment/BAD-ESG-DATE-TYPE, shape: EsgAssessmentShape, path: assessmentDate,   component: DatatypeConstraintComponent }
   - { node: engagement/BAD-ENG-STATUS,        shape: EngagementShape,    path: engagementStatus, component: InConstraintComponent }
   - { node: esg_topic/BAD-TOPIC-CODE,         shape: EsgTopicShape,      path: code,             component: PatternConstraintComponent }
+  - { node: esg_topic/BAD-TOPIC-PARENT,       shape: EsgTopicShape,      path: partOfTopic,      component: ClassConstraintComponent }
 
 risk:
   - { node: factor_exposure/BAD-FEX-NO-VALUE, shape: FactorExposureShape, path: exposureValue, component: MinCountConstraintComponent }
@@ -37,7 +41,7 @@ risk:
 clients:
   - { node: holding/HLD-PRT-EU-M001-INS-GL-0053, shape: HoldingShape,            path: weightPct,  component: MinInclusiveConstraintComponent }
   - { node: holding/BAD-HLD-WEIGHT-HIGH,         shape: HoldingShape,            path: weightPct,  component: MaxInclusiveConstraintComponent }
-  - { node: holding/BAD-HLD-NO-QUANTITY,         shape: HoldingShape,            path: quantity,   component: MinCountConstraintComponent }
+  - { node: portfolio/BAD-PRT-NO-CURRENCY,       shape: PortfolioShape,          path: currency,   component: MinCountConstraintComponent }
   - { node: client/BAD-CLI-TYPE,                 shape: ClientShape,             path: clientType, component: InConstraintComponent }
   - { node: mandate_restriction/BAD-RST-LIMIT,   shape: MandateRestrictionShape, path: limitPct,   component: MaxInclusiveConstraintComponent }
   - { node: mandate/BAD-MND-CLIENT,              shape: MandateShape,            path: givenBy,    component: ClassConstraintComponent }

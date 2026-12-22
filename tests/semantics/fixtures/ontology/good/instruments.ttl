@@ -1,4 +1,6 @@
-# Good records of the domain "instruments". All invented.
+# Good records of the domain "instruments". All invented. The identifiers
+# (ISIN, LEI, MIC) are made up too; the ones starting with ZZ use a country
+# code that no real country has.
 
 @prefix ifp: <https://ifp.example/ontology#> .
 @prefix id:  <https://ifp.example/id/> .
@@ -6,6 +8,7 @@
 id:issuer\/ISS-GL-0001 a ifp:Issuer ;
     ifp:name "Northwind Energy SE" ;
     ifp:countryCode "DE" ;
+    ifp:lei "ZZZZ00ISSGL000000100" ;
     ifp:classifiedAs id:sector_node\/SEC-101010 ;
     ifp:peerOf id:issuer\/ISS-GL-0002 , id:issuer\/ISS-GL-0005 ;
     ifp:sensitiveTo id:macro_indicator\/MAC-0005 .
@@ -31,6 +34,7 @@ id:instrument\/INS-GL-0001 a ifp:Instrument ;
     ifp:name "Northwind Energy SE ordinary shares" ;
     ifp:instrumentType "equity" ;
     ifp:currency "EUR" ;
+    ifp:isin "ZZ000INSGL00" ;
     ifp:issuedBy id:issuer\/ISS-GL-0001 ;
     ifp:listedOn id:venue\/VEN-XSTA .
 
@@ -41,7 +45,8 @@ id:instrument\/INS-GL-0101 a ifp:Instrument ;
 
 id:venue\/VEN-XSTA a ifp:Venue ;
     ifp:name "Stand-in Exchange A" ;
-    ifp:countryCode "DE" .
+    ifp:countryCode "DE" ;
+    ifp:mic "XSTA" .
 
 id:fund\/FND-GL-0001 a ifp:Fund ;
     ifp:name "Aurora Global Equity Fund" ;

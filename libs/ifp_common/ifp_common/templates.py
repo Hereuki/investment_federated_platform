@@ -1,0 +1,125 @@
+"""Filling a compiled query template (tokens.md, 8.11; generated-layout.md, 4.4 and 7.5).
+
+    query = fill(template, {"portfolio": "PRT-EU-M001"},
+                 {"_build_id": "b_...", "_projection": "risk", "_wall_scope": "eu-m001", "_region": "EU"})
+
+The query API and the projection builder's publish tests both use this one routine, so a test
+question and a served question build the same query. Every value is written as a typed literal
+by the encoder the compiler named; a value is never pasted into the text as it came. A value an
+encoder refuses raises ValueError (the query API answers 422 validation_failed); the query is
+never built. Platform slots (`_build_id`, ...) are written as strings and come only from the
+platform, never from a request.
+"""
+
+from __future__ import annotations
+
+import datetime
+import re
+
+ID_BASE = "https://ifp.example/id/"
+XSD = "http://www.w3.org/2001/XMLSchema#"
+SLOT = re.compile(r"\{\{([A-Za-z0-9_]+)\}\}")
+_ENTITY_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_DECIMAL = re.compile(r"^-?\d{1,18}(\.\d{1,8})?$")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$")
+_CLASS = re.compile(r"^[a-z][a-z0-9_]*$")
+DEFAULT_MAX_LENGTH = 200
+
+
+def string_literal(value: str) -> str:
+    """A double-quoted SPARQL literal with backslash, quote, line breaks and tab escaped."""
+    if not isinstance(value, str):
+        raise ValueError("a string value is text")
+    for character in value:
+        if ord(character) < 0x20 and character not in "\t\n\r":
+            raise ValueError("a string value holds a control character")
+    escaped = (value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+               .replace("\r", "\\r").replace("\t", "\\t"))
+    return f'"{escaped}"'
+
+
+def encode(parameter: dict, value) -> str:
+    """The SPARQL text of one parameter value, by the parameter's encoder."""
+    kind = parameter.get("encoder")
+    name = parameter.get("name", "?")
+    if kind == "entity":
+        cls = parameter.get("class")
+        if not isinstance(cls, str) or not _CLASS.fullmatch(cls):
+            raise ValueError(f"parameter {name}: the template names no entity class")
+        if not isinstance(value, str) or not _ENTITY_ID.fullmatch(value):
+            raise ValueError(f"parameter {name}: not an entity id")
+        return f"<{ID_BASE}{cls}/{value}>"
+    if kind == "string":
+        limit = parameter.get("max_length", DEFAULT_MAX_LENGTH)
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValueError(f"parameter {name}: not a text of at most {limit} characters")
+        if any(ord(c) < 0x20 and c != "\t" for c in value):
+            raise ValueError(f"parameter {name}: holds a control character")
+        return string_literal(value)
+    if kind == "enum":
+        if not isinstance(value, str) or value not in (parameter.get("values") or []):
+            raise ValueError(f"parameter {name}: not one of the allowed values")
+        return string_literal(value)
+    if kind == "integer":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"parameter {name}: not an integer")
+        if "minimum" in parameter and value < parameter["minimum"]:
+            raise ValueError(f"parameter {name}: below the minimum")
+        if "maximum" in parameter and value > parameter["maximum"]:
+            raise ValueError(f"parameter {name}: above the maximum")
+        return f'"{value}"^^<{XSD}integer>'
+    if kind == "decimal":
+        if not isinstance(value, str) or not _DECIMAL.fullmatch(value):
+            raise ValueError(f"parameter {name}: not a decimal written as text")
+        return f'"{value}"^^<{XSD}decimal>'
+    if kind == "date":
+        if not isinstance(value, str) or not _DATE.fullmatch(value):
+            raise ValueError(f"parameter {name}: not a date YYYY-MM-DD")
+        try:
+            datetime.date.fromisoformat(value)
+        except ValueError:
+            raise ValueError(f"parameter {name}: not a real date") from None
+        return f'"{value}"^^<{XSD}date>'
+    if kind == "dateTime":
+        if not isinstance(value, str) or not _DATETIME.fullmatch(value):
+            raise ValueError(f"parameter {name}: not a UTC timestamp with Z")
+        try:
+            datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError(f"parameter {name}: not a real moment") from None
+        return f'"{value}"^^<{XSD}dateTime>'
+    if kind == "boolean":
+        if not isinstance(value, bool):
+            raise ValueError(f"parameter {name}: not true or false")
+        return "true" if value else "false"
+    raise ValueError(f"parameter {name}: unknown encoder")
+
+
+def fill(template: dict, parameters: dict, platform_values: dict) -> str:
+    """The query text of one compiled template with its slots filled (see the module text)."""
+    declared = {p["name"]: p for p in template.get("parameters", [])}
+    platform_slots = set(template.get("platform_slots", []))
+    unknown = set(parameters) - set(declared)
+    if unknown:
+        raise ValueError("a parameter the template does not declare: " + ", ".join(sorted(unknown)))
+    for name, parameter in declared.items():
+        if parameter.get("required", True) and name not in parameters:
+            raise ValueError(f"parameter {name} is required")
+    for name in platform_slots:
+        if not isinstance(platform_values.get(name), str) or not platform_values[name]:
+            raise ValueError(f"the platform value {name} is missing")
+
+    def replace(match: re.Match) -> str:
+        name = match.group(1)
+        if name.startswith("_"):
+            if name not in platform_slots:
+                raise ValueError(f"the template uses the undeclared platform slot {name}")
+            return string_literal(platform_values[name])
+        if name not in declared:
+            raise ValueError(f"the template uses the undeclared slot {name}")
+        if name not in parameters:
+            raise ValueError(f"parameter {name} has no value")
+        return encode(declared[name], parameters[name])
+
+    return SLOT.sub(replace, template["sparql"])

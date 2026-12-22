@@ -231,6 +231,20 @@ PostgreSQL advisory lock, so a second instance waits and then finds nothing to d
 that was changed, renamed or removed after it was applied stops the start with a
 `MigrationError` that names the file.
 
+### Query templates, decimals, test questions (`ifp_common.templates`, `ifp_common.decimals`, `ifp_common.questions`)
+
+| Function | Example |
+|---|---|
+| `templates.fill(template, parameters, platform_values)` | the query text of a compiled template (`generated-layout.md`, 7.5); every value by its encoder (4.4); a refused value is `ValueError` |
+| `templates.encode(parameter, value)` | one typed literal: `<https://ifp.example/id/fund/FND-GL-0001>`, `"4.5"^^<...#decimal>` |
+| `decimals.fixed(value, scale)` | `fixed("4.50", 1)` gives `"4.5"`; half up, away from zero; a float is `TypeError` |
+| `questions.holds_here(entry, cell, scope_slug)` | is a test question for this cell and scope? |
+| `questions.fill_cell(entry, cell)` | `{cell}` and `{CELL}` filled |
+| `questions.matches(entry, rows, template)` | `[]` when the SPARQL rows hold what the entry expects; otherwise short codes such as `"fact 2: no row"`, never a value |
+
+Used by the projection builder's publish tests (branch 16) and by the query API (branch 18), so
+a test question and a served question build the same query.
+
 ## Rules the package keeps
 
 - Settings come from environment variables only. An empty value counts as not set.
@@ -326,7 +340,6 @@ gap.
 
 ## Not yet
 
-- `templates`: prompt templates.
 - `ServiceClient.stream()` for Server-Sent Events.
 - `AuditClient` covers `POST /v1/events` only. The other paths of audit-service are called
   with `service_client("audit-service", ...)`.

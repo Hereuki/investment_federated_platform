@@ -523,7 +523,7 @@ services:
       SESSION_URL: "http://session-service-us:8000"
       OPA_URL: "http://opa-us:8181"
       AUDIT_URL: "http://audit-service-us:8000"
-      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-stub}"
+      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"
       LOCAL_LLM_URL: "http://local-llm-us:8000"
       LOCAL_PLAN_MODE: guided
       HOSTED_PLAN_MODE: model

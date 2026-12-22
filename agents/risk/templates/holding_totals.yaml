@@ -1,0 +1,20 @@
+operation: holding_totals
+version: 1.0.0
+summary: Number of holdings of the mandate portfolio, by weight band.
+description: >-
+  Counts the holdings of the mandate portfolio in this view in two groups: band large holds
+  the holdings with a weight of 3.0 percent or more, band other the holdings below that. A
+  holding without a weight is not counted. It takes no parameter. This is the one operation
+  whose totals may also be asked from the other cell; a group below the platform's minimum
+  size never leaves its cell.
+parameters: []
+result:
+  subject: { var: portfolio, class: ifp:Portfolio, label: "Mandate portfolio / {weight_band}" }
+  columns:
+    - { name: weight_band,   var: weight_band,   type: string }
+    - { name: holding_count, var: holding_count, type: integer }
+    - { name: group_size,    var: group_size,    type: integer }
+  statement: "The mandate portfolio has {holding_count} holdings in the weight band {weight_band}."
+  provenance_of: portfolio
+  limit: 10
+aggregate: true

@@ -1,0 +1,66 @@
+# The projection spec of the Risk agent: what each of its builds holds.
+# Format: docs/contracts/generated-layout.md, 4.3. The wall scope, the region
+# and the time pair are not written here; the builder applies them first.
+projection: risk
+version: 1.0.0
+row_cap: 20000
+nodes:
+  - { class: ifp:Portfolio }
+  - { class: ifp:Holding }
+  - { class: ifp:Instrument }
+  - { class: ifp:Issuer }
+  - { class: ifp:Fund }
+  - { class: ifp:Mandate }
+  - { class: ifp:RiskFactor }
+  - { class: ifp:FactorExposure }
+  - { class: ifp:Benchmark }
+  - { class: ifp:MacroIndicator }
+edges:
+  - { relation: ifp:heldIn,              weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:holdsInstrument,     weight: { kind: attribute, source: "Holding.weightPct", scale: "0.01" } }
+  - { relation: ifp:issuedBy,            weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:hasPortfolio,        weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:hasMandatePortfolio, weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:exposureOf,          weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:toFactor,            weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:benchmarkedAgainst,  weight: { kind: constant, value: "1.0" } }
+  - { relation: ifp:sensitiveTo,         weight: { kind: constant, value: "1.0" } }
+chains:
+  # From a portfolio through its holdings and instruments to the issuers.
+  - name: portfolio_issuer
+    path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy"]
+    depth: 3
+    combine: product
+  # One step further: the macro indicators those issuers move with.
+  - name: portfolio_macro
+    path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy", "ifp:sensitiveTo"]
+    depth: 4
+    combine: product
+  # From a mandate through its portfolio to the benchmark.
+  - name: mandate_benchmark
+    path: ["ifp:hasMandatePortfolio", "ifp:benchmarkedAgainst"]
+    depth: 2
+    combine: min
+derived_edges:
+  - name: similar_portfolio
+    algorithm: jaccard
+    between: ifp:Portfolio
+    via: portfolio_issuer
+    top_k: 5
+scores:
+  - { metric: pagerank, nodes: [ifp:Issuer], edges: [ifp:issuedBy, ifp:holdsInstrument] }
+chunks:
+  - profile: holding_summary
+    subject: ifp:Holding
+    text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}."
+  - profile: portfolio_summary
+    subject: ifp:Portfolio
+    text: "{name} is a portfolio valued in {currency}."
+  - profile: fund_summary
+    subject: ifp:Fund
+    text: "{name} is a fund. Its portfolio is {hasPortfolio.name}."
+series:
+  - { kind: factor_return, subjects: ifp:RiskFactor,     window_days: 30 }
+  - { kind: macro_value,   subjects: ifp:MacroIndicator, window_days: 365 }
+extraction:
+  enabled: false

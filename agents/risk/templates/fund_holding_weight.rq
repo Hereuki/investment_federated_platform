@@ -1,0 +1,11 @@
+# Weight of one instrument in one fund's portfolio.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct
+WHERE {
+  ?_p_fund       a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .
+  ?holding       a ifp:Holding ; ifp:heldIn ?portfolio ;
+                 ifp:holdsInstrument ?_p_instrument ; ifp:weightPct ?weight_pct .
+  ?_p_instrument ifp:name ?instrument_name .
+  BIND (?_p_fund AS ?fund)
+  BIND (?_p_instrument AS ?instrument)
+}

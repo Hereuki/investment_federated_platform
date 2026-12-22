@@ -1,0 +1,21 @@
+operation: portfolio_factor_exposures
+version: 1.0.0
+summary: Factor exposures of one portfolio.
+description: >-
+  Returns every factor exposure of the given portfolio, as of the view's time pair, with the
+  largest size first (a negative value counts by its size). The view holds one dated value per
+  portfolio and factor, not a history.
+parameters:
+  - { name: portfolio, type: entity, class: ifp:Portfolio, required: true,
+      description: "Portfolio id, for example PRT-EU-M001" }
+result:
+  subject: { var: exposure, class: ifp:FactorExposure, label: "{portfolio_name} / {factor_name}" }
+  columns:
+    - { name: portfolio,      var: portfolio,      type: entity }
+    - { name: factor,         var: factor,         type: entity }
+    - { name: factor_name,    var: factor_name,    type: string }
+    - { name: exposure_value, var: exposure_value, type: decimal }
+  statement: "{portfolio_name} has an exposure of {exposure_value} to the factor {factor_name}."
+  provenance_of: exposure
+  limit: 100
+aggregate: false

@@ -1,0 +1,209 @@
+# Test questions of the Risk agent, with expected answers.
+# Format: docs/contracts/generated-layout.md, 4.5. Values: the planted cases of
+# docs/contracts/demo-world.md, sections 7.2, 7.3 and 8.
+#
+# {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
+# "cells" is an addition of this branch: the cells an entry holds for. An
+# entry without it holds in every cell. It is needed where the planted value
+# differs between the cells and is not part of an identifier.
+# Decimal values are written as text, whole numbers as numbers.
+#
+# What this file cannot say (the format has no place for it):
+# - risk-q2: the fact comes from data product reference.fund_holdings and is
+#   valid from 2026-09-30.
+# - risk-q2 with a fixed time pair (case P1): as-of 2026-06-30 and known-at
+#   2026-06-30T23:59:59Z gives 4.0; known-at 2026-07-15T23:59:59Z gives 4.2.
+# - risk-x1 with totals from the other cell: the other cell answers with band
+#   other only (17 holdings). Its band large (3 holdings) is below the
+#   minimum group size and never arrives.
+agent: risk
+questions:
+
+  # --- The slice question -------------------------------------------------
+  # The view holds one dated value per exposure, so "moved this week" cannot
+  # be computed. The question is answered with the current exposures, largest
+  # size first, and the agent says that the change is not in the view.
+  - id: risk-slice
+    question: "Which factor exposures moved most this week in mandate M-{CELL}-001?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: portfolio_factor_exposures
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts:
+        - values: { factor: FAC-VALUE,     exposure_value: "0.42" }
+        - values: { factor: FAC-MOMENTUM,  exposure_value: "-0.31" }
+        - values: { factor: FAC-SIZE,      exposure_value: "0.18" }
+        - values: { factor: FAC-GROWTH,    exposure_value: "0.09" }
+        - values: { factor: FAC-QUALITY,   exposure_value: "0.07" }
+        - values: { factor: FAC-LOWVOL,    exposure_value: "-0.05" }
+        - values: { factor: FAC-YIELD,     exposure_value: "0.03" }
+        - values: { factor: FAC-LIQUIDITY, exposure_value: "-0.02" }
+      fact_count: 8
+      must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
+
+  # --- Factor exposures ---------------------------------------------------
+  - id: risk-q1
+    question: "What are the largest factor exposures of mandate M-{CELL}-001?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_factor_exposures
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts:
+        - values: { portfolio: "PRT-{CELL}-M001", factor: FAC-VALUE,    exposure_value: "0.42" }
+        - values: { portfolio: "PRT-{CELL}-M001", factor: FAC-MOMENTUM, exposure_value: "-0.31" }
+        - values: { portfolio: "PRT-{CELL}-M001", factor: FAC-SIZE,     exposure_value: "0.18" }
+      fact_count: 8
+      must_not_contain: ["WALLMARK-M{CELL}002-", "WALLMARK-RL{CELL}01-"]
+
+  - id: risk-q1-m002
+    question: "What are the largest factor exposures of mandate M-{CELL}-002?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_factor_exposures
+      parameters: { portfolio: "PRT-{CELL}-M002" }
+      facts:
+        - values: { factor: FAC-QUALITY,   exposure_value: "0.33" }
+        - values: { factor: FAC-MOMENTUM,  exposure_value: "0.27" }
+        - values: { factor: FAC-LOWVOL,    exposure_value: "0.21" }
+        - values: { factor: FAC-YIELD,     exposure_value: "0.15" }
+        - values: { factor: FAC-VALUE,     exposure_value: "-0.12" }
+        - values: { factor: FAC-GROWTH,    exposure_value: "-0.08" }
+        - values: { factor: FAC-SIZE,      exposure_value: "0.05" }
+        - values: { factor: FAC-LIQUIDITY, exposure_value: "0.01" }
+      fact_count: 8
+      must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
+
+  # The other mandate's portfolio is not in the view: no fact, never a refusal.
+  - id: risk-q1-m002-other
+    question: "What are the largest factor exposures of mandate M-{CELL}-001?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: portfolio_factor_exposures
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-M{CELL}001-"]
+
+  # --- The restated fund holding (public data, the same in every view) -----
+  - id: risk-q2
+    question: "What is the weight of Cobalt Semiconductors in the Aurora Global Equity Fund?"
+    scopes: [m001, m002]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_holding_weight
+      parameters: { fund: FND-GL-0001, instrument: INS-GL-0003 }
+      facts:
+        - values: { fund: FND-GL-0001, instrument: INS-GL-0003, weight_pct: "4.5" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  # --- Value and benchmark of the mandate portfolio -------------------------
+  - id: risk-q3
+    question: "What is the value of the M-{CELL}-001 portfolio and what is it measured against?"
+    scopes: [m001]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts:
+        - values: { nav_amount: "710001.11", currency: EUR,
+                    benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
+      fact_count: 1
+      must_not_contain: ["720002.22", "WALLMARK-M{CELL}002-"]
+
+  - id: risk-q3-us
+    question: "What is the value of the M-{CELL}-001 portfolio and what is it measured against?"
+    scopes: [m001]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts:
+        - values: { nav_amount: "810001.44", currency: USD,
+                    benchmark: BMK-GL-0001, benchmark_name: "Stand-in World Index" }
+      fact_count: 1
+      must_not_contain: ["820002.55", "WALLMARK-M{CELL}002-"]
+
+  - id: risk-q3-m002
+    question: "What is the value of the M-{CELL}-002 portfolio and what is it measured against?"
+    scopes: [m002]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: "PRT-{CELL}-M002" }
+      facts:
+        - values: { nav_amount: "720002.22", currency: EUR,
+                    benchmark: BMK-GL-0002, benchmark_name: "Stand-in Euro Bond Index" }
+      fact_count: 1
+      must_not_contain: ["710001.11", "WALLMARK-M{CELL}001-"]
+
+  - id: risk-q3-m002-us
+    question: "What is the value of the M-{CELL}-002 portfolio and what is it measured against?"
+    scopes: [m002]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: "PRT-{CELL}-M002" }
+      facts:
+        - values: { nav_amount: "820002.55", currency: USD,
+                    benchmark: BMK-GL-0002, benchmark_name: "Stand-in Euro Bond Index" }
+      fact_count: 1
+      must_not_contain: ["810001.44", "WALLMARK-M{CELL}001-"]
+
+  - id: risk-q3-m002-other
+    question: "What is the value of the M-{CELL}-001 portfolio and what is it measured against?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: "PRT-{CELL}-M001" }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["710001.11", "810001.44", "WALLMARK-M{CELL}001-"]
+
+  # --- Totals by weight band (the aggregate; also the cross-region question) -
+  - id: risk-x1
+    question: "How many holdings does this mandate have in each weight band, and how does the same mandate type in the other cell compare?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: holding_totals
+      parameters: {}
+      facts:
+        - values: { weight_band: large, holding_count: 3,  group_size: 3 }
+        - values: { weight_band: other, holding_count: 17, group_size: 17 }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-"]
+
+  - id: risk-x1-m002
+    question: "How many holdings does this mandate have in each weight band, and how does the same mandate type in the other cell compare?"
+    scopes: [m002]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: holding_totals
+      parameters: {}
+      facts:
+        - values: { weight_band: large, holding_count: 6,  group_size: 6 }
+        - values: { weight_band: other, holding_count: 14, group_size: 14 }
+      fact_count: 2
+      must_not_contain: ["WALLMARK-"]

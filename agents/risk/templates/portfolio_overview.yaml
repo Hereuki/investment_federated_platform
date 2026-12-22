@@ -1,0 +1,22 @@
+operation: portfolio_overview
+version: 1.0.0
+summary: Value, currency and benchmark of one portfolio.
+description: >-
+  Returns the net asset value of the given portfolio, the currency it is counted in and the
+  benchmark it is measured against, as of the view's time pair. A portfolio without a stated
+  value or without a benchmark gives no fact.
+parameters:
+  - { name: portfolio, type: entity, class: ifp:Portfolio, required: true,
+      description: "Portfolio id, for example PRT-EU-M001" }
+result:
+  subject: { var: portfolio, class: ifp:Portfolio, label: "{portfolio_name}" }
+  columns:
+    - { name: portfolio,      var: portfolio,      type: entity }
+    - { name: nav_amount,     var: nav_amount,     type: decimal }
+    - { name: currency,       var: currency,       type: string }
+    - { name: benchmark,      var: benchmark,      type: entity }
+    - { name: benchmark_name, var: benchmark_name, type: string }
+  statement: "{portfolio_name} has a value of {nav_amount} {currency} and is measured against {benchmark_name}."
+  provenance_of: portfolio
+  limit: 10
+aggregate: false

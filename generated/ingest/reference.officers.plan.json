@@ -1,0 +1,60 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "persons": {
+      "file": "persons.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "name": "name"
+          },
+          "id": "{person_id}",
+          "table": "rec.person"
+        }
+      ]
+    },
+    "roles": {
+      "file": "roles.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "governance_body": "governance_body",
+            "role_title": "role_title"
+          },
+          "dst_id": "{issuer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{person_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.person"
+          },
+          "table": "rec.rel_holds_role_at"
+        }
+      ]
+    }
+  },
+  "product": "reference.officers",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

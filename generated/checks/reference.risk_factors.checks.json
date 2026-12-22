@@ -1,0 +1,73 @@
+{
+  "checks": [
+    {
+      "column": "code",
+      "id": "risk_factors.code.pattern",
+      "kind": "pattern",
+      "object": "risk_factors",
+      "pattern": "^[A-Z]{2,12}$",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "risk_factors.code.required",
+      "kind": "required",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "datatype": "xsd:string",
+      "id": "risk_factors.code.type",
+      "kind": "datatype",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "factor_id",
+      "id": "risk_factors.factor_id.required",
+      "kind": "required",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "risk_factors.name.required",
+      "kind": "required",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "risk_factors.name.type",
+      "kind": "datatype",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "factor_id"
+      ],
+      "id": "risk_factors.primary_key.unique",
+      "kind": "unique",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "risk_factors.published_at.required",
+      "kind": "required",
+      "object": "risk_factors",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "risk_factors.valid_from.required",
+      "kind": "required",
+      "object": "risk_factors",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.risk_factors"
+}

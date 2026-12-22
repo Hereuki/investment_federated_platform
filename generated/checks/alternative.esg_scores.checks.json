@@ -1,0 +1,171 @@
+{
+  "checks": [
+    {
+      "column": "assessed_on",
+      "id": "assessments.assessed_on.not_future",
+      "kind": "not_future",
+      "object": "assessments",
+      "severity": "score"
+    },
+    {
+      "column": "assessed_on",
+      "id": "assessments.assessed_on.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "assessed_on",
+      "datatype": "xsd:date",
+      "id": "assessments.assessed_on.type",
+      "kind": "datatype",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "assessment_id",
+      "id": "assessments.assessment_id.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "environment_score",
+      "id": "assessments.environment_score.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "environment_score",
+      "id": "assessments.environment_score.scale",
+      "kind": "scale",
+      "object": "assessments",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "environment_score",
+      "datatype": "xsd:decimal",
+      "id": "assessments.environment_score.type",
+      "kind": "datatype",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "governance_score",
+      "id": "assessments.governance_score.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "governance_score",
+      "id": "assessments.governance_score.scale",
+      "kind": "scale",
+      "object": "assessments",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "governance_score",
+      "datatype": "xsd:decimal",
+      "id": "assessments.governance_score.type",
+      "kind": "datatype",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "assessments.issuer_id.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "assessment_id"
+      ],
+      "id": "assessments.primary_key.unique",
+      "kind": "unique",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "assessments.published_at.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "social_score",
+      "id": "assessments.social_score.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "social_score",
+      "id": "assessments.social_score.scale",
+      "kind": "scale",
+      "object": "assessments",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "social_score",
+      "datatype": "xsd:decimal",
+      "id": "assessments.social_score.type",
+      "kind": "datatype",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "total_score",
+      "id": "assessments.total_score.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "total_score",
+      "id": "assessments.total_score.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "total_score",
+      "id": "assessments.total_score.scale",
+      "kind": "scale",
+      "object": "assessments",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "total_score",
+      "datatype": "xsd:decimal",
+      "id": "assessments.total_score.type",
+      "kind": "datatype",
+      "object": "assessments",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "assessments.valid_from.required",
+      "kind": "required",
+      "object": "assessments",
+      "severity": "reject"
+    }
+  ],
+  "product": "alternative.esg_scores"
+}

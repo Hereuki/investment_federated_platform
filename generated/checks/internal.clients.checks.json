@@ -1,0 +1,159 @@
+{
+  "checks": [
+    {
+      "column": "client_id",
+      "id": "clients.client_id.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "client_type",
+      "id": "clients.client_type.in",
+      "kind": "in",
+      "object": "clients",
+      "severity": "reject",
+      "values": [
+        "pension_fund",
+        "family_office",
+        "endowment",
+        "foundation"
+      ]
+    },
+    {
+      "column": "client_type",
+      "datatype": "xsd:string",
+      "id": "clients.client_type.type",
+      "kind": "datatype",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "domicile_region",
+      "id": "clients.domicile_region.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "clients.mandate_id.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "clients.name.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "clients.name.type",
+      "kind": "datatype",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "client_id"
+      ],
+      "id": "clients.primary_key.unique",
+      "kind": "unique",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "clients.reported_at.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "clients.valid_from.required",
+      "kind": "required",
+      "object": "clients",
+      "severity": "reject"
+    },
+    {
+      "column": "client_id",
+      "id": "contacts.client_id.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "contact_id",
+      "id": "contacts.contact_id.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "domicile_region",
+      "id": "contacts.domicile_region.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "job_title",
+      "datatype": "xsd:string",
+      "id": "contacts.job_title.type",
+      "kind": "datatype",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "contacts.mandate_id.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "contacts.name.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "contacts.name.type",
+      "kind": "datatype",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "contact_id"
+      ],
+      "id": "contacts.primary_key.unique",
+      "kind": "unique",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "contacts.reported_at.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "contacts.valid_from.required",
+      "kind": "required",
+      "object": "contacts",
+      "severity": "reject"
+    }
+  ],
+  "product": "internal.clients"
+}

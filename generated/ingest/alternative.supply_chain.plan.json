@@ -1,0 +1,65 @@
+{
+  "contract_version": "1.0.0",
+  "family": "alternative",
+  "lineage_inputs": [],
+  "objects": {
+    "peer_links": {
+      "file": "peer_links.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "dst_id": "{peer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{issuer_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "table": "rec.rel_peer_of"
+        }
+      ]
+    },
+    "supplier_links": {
+      "file": "supplier_links.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "revenue_share_pct": "revenue_share_pct"
+          },
+          "dst_id": "{customer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{supplier_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "table": "rec.rel_supplies_to"
+        }
+      ]
+    }
+  },
+  "product": "alternative.supply_chain",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

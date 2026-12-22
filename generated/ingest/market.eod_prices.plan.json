@@ -1,0 +1,42 @@
+{
+  "contract_version": "1.0.0",
+  "family": "market",
+  "lineage_inputs": [],
+  "objects": {
+    "prices": {
+      "file": "prices.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "price_date",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "kind": "eod_close",
+          "series_id": "EOD-{instrument_id}",
+          "subject": {
+            "id": "{instrument_id}",
+            "resolve": {
+              "mode": "must_exist",
+              "table": "rec.instrument"
+            },
+            "table": "rec.instrument"
+          },
+          "table": "ts.series_value",
+          "ts": "price_date",
+          "unit": "{currency}",
+          "value": "close"
+        }
+      ]
+    }
+  },
+  "product": "market.eod_prices",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

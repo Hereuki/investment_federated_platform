@@ -1,0 +1,173 @@
+{
+  "checks": [
+    {
+      "column": "issuer_id",
+      "id": "issuer_sectors.issuer_id.required",
+      "kind": "required",
+      "object": "issuer_sectors",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "issuer_id",
+        "sector_id",
+        "valid_from"
+      ],
+      "id": "issuer_sectors.primary_key.unique",
+      "kind": "unique",
+      "object": "issuer_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "issuer_sectors.published_at.required",
+      "kind": "required",
+      "object": "issuer_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "sector_id",
+      "id": "issuer_sectors.sector_id.required",
+      "kind": "required",
+      "object": "issuer_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "issuer_sectors.valid_from.required",
+      "kind": "required",
+      "object": "issuer_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "parent_sector_id",
+      "id": "sector_hierarchy.parent_sector_id.required",
+      "kind": "required",
+      "object": "sector_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "sector_id"
+      ],
+      "id": "sector_hierarchy.primary_key.unique",
+      "kind": "unique",
+      "object": "sector_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "sector_hierarchy.published_at.required",
+      "kind": "required",
+      "object": "sector_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "sector_id",
+      "id": "sector_hierarchy.sector_id.required",
+      "kind": "required",
+      "object": "sector_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "sector_hierarchy.valid_from.required",
+      "kind": "required",
+      "object": "sector_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "sector_nodes.code.pattern",
+      "kind": "pattern",
+      "object": "sector_nodes",
+      "pattern": "^[A-Z]([1-9][a-z]?)?$",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "sector_nodes.code.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "datatype": "xsd:string",
+      "id": "sector_nodes.code.type",
+      "kind": "datatype",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "id": "sector_nodes.hierarchy_level.range",
+      "kind": "range",
+      "max": "3",
+      "min": "1",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "id": "sector_nodes.hierarchy_level.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "datatype": "xsd:integer",
+      "id": "sector_nodes.hierarchy_level.type",
+      "kind": "datatype",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "sector_nodes.name.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "sector_nodes.name.type",
+      "kind": "datatype",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "sector_id"
+      ],
+      "id": "sector_nodes.primary_key.unique",
+      "kind": "unique",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "sector_nodes.published_at.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "sector_id",
+      "id": "sector_nodes.sector_id.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "sector_nodes.valid_from.required",
+      "kind": "required",
+      "object": "sector_nodes",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.sector_classification"
+}

@@ -1,0 +1,34 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "risk_factors": {
+      "file": "risk_factors.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "code": "code",
+            "name": "name"
+          },
+          "id": "{factor_id}",
+          "table": "rec.risk_factor"
+        }
+      ]
+    }
+  },
+  "product": "reference.risk_factors",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

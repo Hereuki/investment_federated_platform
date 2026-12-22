@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "column": "factor_id",
+      "id": "returns.factor_id.required",
+      "kind": "required",
+      "object": "returns",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "factor_id",
+        "return_date"
+      ],
+      "id": "returns.primary_key.unique",
+      "kind": "unique",
+      "object": "returns",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "returns.published_at.required",
+      "kind": "required",
+      "object": "returns",
+      "severity": "reject"
+    },
+    {
+      "column": "return_date",
+      "id": "returns.return_date.required",
+      "kind": "required",
+      "object": "returns",
+      "severity": "reject"
+    },
+    {
+      "column": "return_pct",
+      "id": "returns.return_pct.required",
+      "kind": "required",
+      "object": "returns",
+      "severity": "reject"
+    }
+  ],
+  "product": "market.factor_returns"
+}

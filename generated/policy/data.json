@@ -1,3 +1,443 @@
 {
-  "ifp": {}
+  "ifp": {
+    "caps": {
+      "build_row_cap": 50000,
+      "chain_depth_cap": 4,
+      "requested_build_ttl_hours": 24,
+      "requested_builds_per_person_per_day": 3,
+      "session_ttl_seconds": 600,
+      "slots_per_cell": 10,
+      "xregion_min_group_size": 5,
+      "xregion_queries_per_session": 3,
+      "xregion_sessions_per_person_per_day": 20
+    },
+    "contracts": {
+      "client": {
+        "caller": {
+          "agent": "client",
+          "kind": "agent"
+        },
+        "operations": [
+          "mandate_client",
+          "mandate_portfolio",
+          "mandate_profile",
+          "mandate_restrictions",
+          "stewardship_engagements"
+        ],
+        "platform_operations": [
+          "catalog_lookup",
+          "request_build",
+          "semantic_search"
+        ],
+        "projection": "client",
+        "purpose": "client_service",
+        "surface": "rest"
+      },
+      "ops": {
+        "caller": {
+          "agent": "ops",
+          "kind": "agent"
+        },
+        "operations": [
+          "fund_holdings",
+          "fund_profile",
+          "fund_regulation",
+          "funds_by_domicile"
+        ],
+        "platform_operations": [
+          "catalog_lookup",
+          "request_build",
+          "semantic_search"
+        ],
+        "projection": "ops",
+        "purpose": "operations",
+        "surface": "mcp"
+      },
+      "research": {
+        "caller": {
+          "agent": "research",
+          "kind": "agent"
+        },
+        "operations": [
+          "issuer_deal_events",
+          "issuer_esg",
+          "issuer_instruments",
+          "issuer_macro_sensitivities",
+          "issuer_officers",
+          "issuer_peers",
+          "issuer_profile",
+          "issuer_suppliers"
+        ],
+        "platform_operations": [
+          "catalog_lookup",
+          "request_build",
+          "semantic_search",
+          "series_at"
+        ],
+        "projection": "research",
+        "purpose": "investment_research",
+        "surface": "mcp"
+      },
+      "risk": {
+        "caller": {
+          "agent": "risk",
+          "kind": "agent"
+        },
+        "operations": [
+          "factor_exposure_changes",
+          "fund_holding_weight",
+          "holding_totals",
+          "portfolio_factor_exposures",
+          "portfolio_overview"
+        ],
+        "platform_operations": [
+          "catalog_lookup",
+          "request_build",
+          "semantic_search",
+          "series_at"
+        ],
+        "projection": "risk",
+        "purpose": "risk_oversight",
+        "surface": "rest"
+      },
+      "sys-sample-dashboard": {
+        "caller": {
+          "kind": "system",
+          "system": "sample-dashboard"
+        },
+        "operations": [
+          "fund_regulation",
+          "funds_by_domicile"
+        ],
+        "platform_operations": [],
+        "projection": "ops",
+        "purpose": "system_integration",
+        "surface": "rest"
+      },
+      "trading": {
+        "caller": {
+          "agent": "trading",
+          "kind": "agent"
+        },
+        "operations": [
+          "instrument_issuer",
+          "instrument_listing",
+          "portfolio_position",
+          "portfolio_positions"
+        ],
+        "platform_operations": [
+          "latest_value",
+          "request_build",
+          "semantic_search",
+          "series_at"
+        ],
+        "projection": "trading",
+        "purpose": "trading",
+        "surface": "rest"
+      }
+    },
+    "model_routing": {
+      "on_none": "refuse",
+      "prefer": [
+        "hosted",
+        "local"
+      ],
+      "routes": {
+        "hosted": {
+          "plan_mode": "model"
+        },
+        "local": {
+          "plan_mode": "guided"
+        }
+      },
+      "rules": [
+        {
+          "id": "walled-or-resident",
+          "permit": [
+            "local"
+          ],
+          "when": {
+            "any_of": [
+              "session_walled",
+              "data_resident"
+            ],
+            "not_all": [
+              "data_synthetic",
+              "cell_synthetic_demo"
+            ]
+          }
+        },
+        {
+          "id": "walled-or-resident-synthetic-demo",
+          "permit": [
+            "local",
+            "hosted"
+          ],
+          "when": {
+            "all_of": [
+              "data_synthetic",
+              "cell_synthetic_demo"
+            ],
+            "any_of": [
+              "session_walled",
+              "data_resident"
+            ]
+          }
+        },
+        {
+          "id": "public-global",
+          "permit": [
+            "local",
+            "hosted"
+          ],
+          "when": {}
+        }
+      ]
+    },
+    "purposes": {
+      "build_verification": {
+        "session_kind": "build_test"
+      },
+      "client_service": {
+        "agent": "client"
+      },
+      "compliance_oversight": {
+        "role": "compliance-officer",
+        "session_kind": "steward"
+      },
+      "cross_region_aggregate": {
+        "session_kind": "xregion"
+      },
+      "investment_research": {
+        "agent": "research"
+      },
+      "operations": {
+        "agent": "ops"
+      },
+      "risk_oversight": {
+        "agent": "risk"
+      },
+      "stewardship": {
+        "role": "data-steward",
+        "session_kind": "steward"
+      },
+      "system_integration": {
+        "session_kind": "system"
+      },
+      "trading": {
+        "agent": "trading"
+      }
+    },
+    "role_agents": {
+      "client-manager": {
+        "agents": [
+          "client"
+        ]
+      },
+      "compliance-officer": {
+        "agents": [
+          "ops"
+        ],
+        "all_walls": true,
+        "oversight": true,
+        "steward": true
+      },
+      "data-steward": {
+        "agents": [
+          "ops"
+        ],
+        "steward": true
+      },
+      "ops-analyst": {
+        "agents": [
+          "ops"
+        ]
+      },
+      "research-analyst": {
+        "agents": [
+          "research"
+        ]
+      },
+      "risk-analyst": {
+        "agents": [
+          "risk",
+          "research"
+        ]
+      },
+      "trader": {
+        "agents": [
+          "trading",
+          "research"
+        ]
+      }
+    },
+    "standing_builds": [
+      {
+        "agent": "research",
+        "scope": "public"
+      },
+      {
+        "agent": "research",
+        "scope": "rl01"
+      },
+      {
+        "agent": "risk",
+        "scope": "m001"
+      },
+      {
+        "agent": "risk",
+        "scope": "m002"
+      },
+      {
+        "agent": "client",
+        "scope": "m001"
+      },
+      {
+        "agent": "client",
+        "scope": "m002"
+      },
+      {
+        "agent": "trading",
+        "scope": "m001"
+      },
+      {
+        "agent": "ops",
+        "scope": "public"
+      }
+    ],
+    "wall_scopes": {
+      "eu-all": {
+        "all_walls": true,
+        "cell": "eu",
+        "label": "All walls (EU)",
+        "region": "EU",
+        "slug": "all",
+        "walls": [
+          "M-EU-001",
+          "M-EU-002",
+          "RL-EU-01"
+        ]
+      },
+      "eu-m001": {
+        "all_walls": false,
+        "cell": "eu",
+        "label": "Mandate M-EU-001 (EU)",
+        "region": "EU",
+        "slug": "m001",
+        "walls": [
+          "M-EU-001"
+        ]
+      },
+      "eu-m002": {
+        "all_walls": false,
+        "cell": "eu",
+        "label": "Mandate M-EU-002 (EU)",
+        "region": "EU",
+        "slug": "m002",
+        "walls": [
+          "M-EU-002"
+        ]
+      },
+      "eu-public": {
+        "all_walls": false,
+        "cell": "eu",
+        "label": "Public (EU)",
+        "region": "EU",
+        "slug": "public",
+        "walls": []
+      },
+      "eu-rl01": {
+        "all_walls": false,
+        "cell": "eu",
+        "label": "Restricted list RL-EU-01 (EU)",
+        "region": "EU",
+        "slug": "rl01",
+        "walls": [
+          "RL-EU-01"
+        ]
+      },
+      "us-all": {
+        "all_walls": true,
+        "cell": "us",
+        "label": "All walls (US)",
+        "region": "US",
+        "slug": "all",
+        "walls": [
+          "M-US-001",
+          "M-US-002",
+          "RL-US-01"
+        ]
+      },
+      "us-m001": {
+        "all_walls": false,
+        "cell": "us",
+        "label": "Mandate M-US-001 (US)",
+        "region": "US",
+        "slug": "m001",
+        "walls": [
+          "M-US-001"
+        ]
+      },
+      "us-m002": {
+        "all_walls": false,
+        "cell": "us",
+        "label": "Mandate M-US-002 (US)",
+        "region": "US",
+        "slug": "m002",
+        "walls": [
+          "M-US-002"
+        ]
+      },
+      "us-public": {
+        "all_walls": false,
+        "cell": "us",
+        "label": "Public (US)",
+        "region": "US",
+        "slug": "public",
+        "walls": []
+      },
+      "us-rl01": {
+        "all_walls": false,
+        "cell": "us",
+        "label": "Restricted list RL-US-01 (US)",
+        "region": "US",
+        "slug": "rl01",
+        "walls": [
+          "RL-US-01"
+        ]
+      }
+    },
+    "walls": {
+      "M-EU-001": {
+        "cell": "eu",
+        "kind": "mandate",
+        "label": "Mandate M-EU-001"
+      },
+      "M-EU-002": {
+        "cell": "eu",
+        "kind": "mandate",
+        "label": "Mandate M-EU-002"
+      },
+      "M-US-001": {
+        "cell": "us",
+        "kind": "mandate",
+        "label": "Mandate M-US-001"
+      },
+      "M-US-002": {
+        "cell": "us",
+        "kind": "mandate",
+        "label": "Mandate M-US-002"
+      },
+      "RL-EU-01": {
+        "cell": "eu",
+        "kind": "restricted_list",
+        "label": "Restricted list RL-EU-01"
+      },
+      "RL-US-01": {
+        "cell": "us",
+        "kind": "restricted_list",
+        "label": "Restricted list RL-US-01"
+      }
+    }
+  }
 }

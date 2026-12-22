@@ -43,7 +43,7 @@ def test_every_chain_states_its_depth(agent):
 
 @pytest.mark.parametrize("agent", AGENTS)
 def test_a_chunk_about_another_entity_states_the_path_to_it(agent):
-    """A chunk of a holding, an instrument, an engagement or a deal names its path in "refs" (section 4.3)."""
+    """A chunk of a holding, an instrument, an engagement, a deal or a restriction names its path in "refs" (section 4.3)."""
     for chunk in agentlib.projection(agent)["chunks"]:
         needed = agentlib.CHUNK_REFS.get(chunk["subject"].removeprefix("ifp:"))
         if needed:

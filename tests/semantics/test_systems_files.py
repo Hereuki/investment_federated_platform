@@ -87,6 +87,18 @@ def test_system_file_is_plain_text_with_lf(path, denylist):
         assert not agentlib.code_findings(agentlib.load(path))
 
 
+@pytest.mark.parametrize("path", ALL_FILES, ids=semlib.rel)
+def test_system_file_holds_no_planted_value(path):
+    """A system is registered in both cells, so its files hold no walled or resident value.
+
+    The same search as for the files of an agent (generated-layout.md, 4.6):
+    the markers, the planted names and the walled numbers of the demo world.
+    A page may name the form of a text marker, not a whole one.
+    """
+    findings = agentlib.planted_findings(path.read_text(encoding="utf-8"), whole_markers_only=path.suffix == ".md")
+    assert not findings, f"{semlib.rel(path)} holds:\n{agentlib.report(findings)}"
+
+
 @pytest.mark.parametrize("case", [pytest.param(c, id=c["case"].replace(" ", "_")) for c in CASES["cases"]])
 def test_bad_system_is_refused(case):
     system = CASES["base"]["system"]

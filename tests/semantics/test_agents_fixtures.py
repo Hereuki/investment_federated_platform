@@ -215,6 +215,21 @@ def test_every_question_of_the_demo_world_states_what_it_expects():
         assert binding["facts"] or "fact_count" in binding, f"demo_world.yaml: {binding['id']} expects nothing"
 
 
+@pytest.mark.parametrize("case", _params("routing"))
+def test_planted_value_in_the_routing_form_of_a_question_is_found(case):
+    """A resident or walled value in a question text or a parameter is found; among the expected values it is not."""
+    base = CASES["routing"]["base"]
+    good = next(
+        q
+        for q in agentlib.questions(base["agent"])["questions"]
+        if q["id"] == base["id"] and agentlib.question_cells(q) == base["cells"]
+    )
+    assert not agentlib.routing_form_findings(good)
+    question = agentlib.patched(good, case.get("set"), case.get("drop"))
+    findings = agentlib.routing_form_findings(question)
+    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
+
+
 @pytest.mark.parametrize("case", [pytest.param(c, id=c["text"][:40].replace(" ", "_")) for c in CASES["planted"]])
 def test_planted_value_in_a_text_is_found(case):
     """Walled markers, names and numbers are found; a number inside a longer one is not."""

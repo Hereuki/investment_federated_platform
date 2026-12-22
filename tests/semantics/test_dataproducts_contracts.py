@@ -7,6 +7,7 @@ products is the table of docs/contracts/demo-world.md, section 6.
 """
 
 import copy
+import decimal
 import hashlib
 import json
 import re
@@ -33,10 +34,8 @@ ODCS_SHA256 = "f16a70e21518250ace294bc964d4bd3f255cba8157b693d8657079684d9f7c0b"
 BAD = semlib.load_yaml(FIXTURES / "bad_products.yaml")["cases"]
 REGISTERED = {ident: item["product"] for ident, item in PRODUCTS.items()}
 
-NEEDS_AGENT_CONTRACTS = (
-    "expected to fail until branch 06: needs the agent contracts (agents/<agent>/contract.yaml), "
-    "which are not written yet"
-)
+NEEDS_AGENT_CONTRACTS = "needs the agent contracts (agents/<agent>/contract.yaml): the folder agents/ is not there"
+AGENTS_DIR = semlib.ROOT / "agents"
 NEEDS_CATALOG = (
     "expected to fail until branch 11: needs the catalog service (services/catalog-api), which is not written yet"
 )
@@ -352,9 +351,122 @@ def test_dpr17_the_quality_check_of_the_planted_case_is_stated():
     assert others == [(case["product"], "assessments", "assessed_on")]
 
 
-@pytest.mark.skip(reason=NEEDS_AGENT_CONTRACTS)
-def test_dpr17_targets_are_used_by_an_agent_contract():
-    """Second half of DPR-17: at least one agent contract's guarantee uses these targets."""
+def _agent_documents() -> dict[str, dict]:
+    """agent -> its contract.yaml and projection.yaml, for every agent folder that has both."""
+    out = {}
+    if AGENTS_DIR.is_dir():
+        for folder in sorted(AGENTS_DIR.iterdir()):
+            if (folder / "contract.yaml").is_file() and (folder / "projection.yaml").is_file():
+                out[folder.name] = {
+                    "contract": semlib.load_yaml(folder / "contract.yaml"),
+                    "projection": semlib.load_yaml(folder / "projection.yaml"),
+                }
+    return out
+
+
+def _reads(item: dict, contract: dict, projection: dict) -> bool:
+    """An agent contract reads a product when a build or a call of the agent can hold a row of it.
+
+    A batch product: the contract has a class or a relation the mapping
+    writes, or the projection holds a series kind the mapping writes. A
+    stream product is in no build; its values are read with latest_value.
+    """
+    objects = list(item["mapping"]["objects"].values())
+    kinds = {series["kind"] for mapping_object in objects for series in mapping_object["series"]}
+    if item["product"]["ingest"]["mode"] == "stream":
+        return bool(kinds) and "latest_value" in contract["platform_operations"]
+    classes = {entity["class"] for mapping_object in objects for entity in mapping_object["entities"]}
+    relations = {relation["relation"] for mapping_object in objects for relation in mapping_object["relations"]}
+    return bool(
+        classes & set(contract["terms"]["classes"])
+        or relations & set(contract["terms"]["relations"])
+        or kinds & {series["kind"] for series in projection["series"]}
+    )
+
+
+def _guarantee_problems(ident: str, item: dict, documents: dict[str, dict]) -> list[str]:
+    """What keeps the targets of a product from being used by the guarantee of an agent contract."""
+    readers = {
+        agent: found["contract"]
+        for agent, found in documents.items()
+        if _reads(item, found["contract"], found["projection"])
+    }
+    if not readers:
+        return [f"{ident}: no agent contract reads this product, so no guarantee uses its targets"]
+    out = []
+    target = decimal.Decimal(item["product"]["quality_target"])
+    for agent, contract in readers.items():
+        guarantees = contract.get("guarantees") or {}
+        floor, age = guarantees.get("min_quality_score"), guarantees.get("max_build_age_hours")
+        if not isinstance(floor, str) or not isinstance(age, int) or isinstance(age, bool) or age <= 0:
+            out.append(f"{ident}: the contract of {agent} reads it and states no whole guarantee")
+        elif not 0 < decimal.Decimal(floor) <= target:
+            out.append(
+                f"{ident}: the floor {floor} of the contract of {agent} is not between 0 and the quality target "
+                f"{target} of the product: a product that meets its target would still be shown as below the floor"
+            )
+    return out
+
+
+@pytest.mark.parametrize("ident", list(PRODUCTS))
+def test_dpr17_targets_are_used_by_an_agent_contract(ident):
+    """Second half of DPR-17: at least one agent contract's guarantee uses these targets.
+
+    "Used" is read as: at least one agent contract reads the product, and
+    every contract that reads it states both guarantees
+    (generated-layout.md, 4.2). The quality target of the product is held
+    against min_quality_score: a source below that floor is flagged in every
+    fact's provenance, so the floor may not be above the target. The
+    freshness target is carried into the stamp "freshness_ok" of each fact;
+    the contract adds the largest age of a build, max_build_age_hours.
+    """
+    documents = _agent_documents()
+    if not documents:
+        pytest.skip(NEEDS_AGENT_CONTRACTS)
+    problems = _guarantee_problems(ident, PRODUCTS[ident], documents)
+    assert not problems, "\n".join(problems)
+
+
+def test_dpr17_a_product_without_a_reader_or_under_a_higher_floor_is_found():
+    """The check of the second half of DPR-17 finds the three mistakes it is meant to find."""
+    documents = _agent_documents()
+    if not documents:
+        pytest.skip(NEEDS_AGENT_CONTRACTS)
+    ident = "alternative.esg_scores"
+    item = PRODUCTS[ident]
+    assert not _guarantee_problems(ident, item, documents)
+
+    # No contract has a term of the mapping: nobody reads the product.
+    unread = copy.deepcopy(item)
+    for mapping_object in unread["mapping"]["objects"].values():
+        for entity in mapping_object["entities"]:
+            entity["class"] = "ifp:NoSuchClass"
+        for relation in mapping_object["relations"]:
+            relation["relation"] = "ifp:noSuchRelation"
+    assert any("no agent contract reads" in problem for problem in _guarantee_problems(ident, unread, documents))
+
+    # The floor of a reading contract is above the target of the product.
+    higher = copy.deepcopy(documents)
+    for found in higher.values():
+        found["contract"]["guarantees"]["min_quality_score"] = "0.990"
+    assert any("floor 0.990" in problem for problem in _guarantee_problems(ident, item, higher))
+
+    # A reading contract without its guarantees.
+    without = copy.deepcopy(documents)
+    for found in without.values():
+        del found["contract"]["guarantees"]
+    assert any("no whole guarantee" in problem for problem in _guarantee_problems(ident, item, without))
+
+    # A stream product is read through latest_value only.
+    stream = next(name for name, found in PRODUCTS.items() if found["product"]["ingest"]["mode"] == "stream")
+    assert not _guarantee_problems(stream, PRODUCTS[stream], documents)
+    no_live = copy.deepcopy(documents)
+    for found in no_live.values():
+        found["contract"]["platform_operations"] = [
+            operation for operation in found["contract"]["platform_operations"] if operation != "latest_value"
+        ]
+    problems = _guarantee_problems(stream, PRODUCTS[stream], no_live)
+    assert any("no agent contract reads" in problem for problem in problems)
 
 
 # --- DPR-19: the owner is a team --------------------------------------------------------

@@ -27,9 +27,11 @@ The cases of level L2 and L4 (DPR-14, DPR-15, DPR-16, DPR-20) run when the
 ingestion branch exists. `docs/test-plans/data-products.md` gives their
 commands.
 
-Last run in this branch: 2608 passed, 9 skipped. Of these, 1303 passed and 6
-skipped are in the modules of this folder (`test_dataproducts_*.py`); the
-others are the ontology's and the agents'.
+Last run in this branch, after the review of the finished branch
+(`docs/contracts/CHANGES-AFTER-SEMANTICS.md`, section 11): 3025 passed, 7
+skipped. Of these, 1316 passed and 5 skipped are in the modules of this folder
+(`test_dataproducts_*.py`); the others are the ontology's, the agents' and the
+systems'. A later branch changes these numbers; the command is what counts.
 
 ## The products
 
@@ -60,12 +62,12 @@ none.
 | DPR-09 | The restated figure: two rows for one fact; the selection rule gives the expected weight for every time pair of the contract | `test_dataproducts_planted.py` | done |
 | DPR-10 | The five rows to reject, among them the wrong-residency row; the deal event `DEAL-<R>-0001` behind the restricted list with its marker headline; the walled mark series `MARK-PRT-<R>-M001`; the bad tick (the 50th message, value -1): each exists once per cell, where the contract puts it. The word `Halcyon` occurs only in rows of `ISS-GL-0042`, `INS-GL-0042` and `ENG-<R>-0001`. No accepted row is behind two walls: such a row is a fixture of ING-07 | `test_dataproducts_planted.py` | done |
 | DPR-11 | No name of a licensed scheme, no e-mail or web address, no real company name, no licensed code form in generated data; public identifiers are plainly invented | `test_dataproducts_synthetic.py`, `test_dataproducts_generators.py` | done, with the limit below |
-| DPR-12 | The EU and US packs have the same shape, their own identifiers and markers, and share no row, with one exception: the two files of the ESG topics | `test_dataproducts_planted.py` | done; the exception is not in the wording of the plan, see "Open points" |
+| DPR-12 | The EU and US packs have the same shape, their own identifiers and markers, and share no row, with one exception: the two files of the ESG topics (12 topic rows, 9 hierarchy links) | `test_dataproducts_planted.py` | done |
 | DPR-13 | Every product is in one of the five families and feeds a core graph or the series store; all eight core graphs are fed | `test_dataproducts_contracts.py`, `test_dataproducts_mappings.py` | done |
 | DPR-14 | `ref-publish` then `seed-data-eu` into empty volumes; a second run changes nothing | `test_dataproducts_generators.py` | the runner is checked (second run, damaged folders, exit codes); the jobs and their volumes are skipped |
 | DPR-15 | The ingestion image accepts the packs, except the planted bad rows | `test_dataproducts_ingest.py` | skipped; the same rules are run in plain Python, see below |
 | DPR-16 | Every product is registered synthetic in the catalog | `test_dataproducts_contracts.py` | skipped; `synthetic: true` in every `product.yaml` is checked |
-| DPR-17 | Freshness and quality targets are present and used by an agent contract | `test_dataproducts_contracts.py` | half: present (done); "used by an agent contract" is skipped |
+| DPR-17 | Freshness and quality targets are present and used by an agent contract: at least one agent contract reads each product, and every contract that reads it states both guarantees, with a quality floor that is not above the product's target | `test_dataproducts_contracts.py` | done |
 | DPR-18 | Every instrument and issuer has one platform id (`INS-GL-<nnnn>`, `ISS-GL-<nnnn>`); the invented ISIN and LEI values are properties, each used once; every reference between products uses the platform id; no product is a dated crosswalk and no identifier is used twice | `test_dataproducts_synthetic.py` | done |
 | DPR-19 | The owner of every product is a team, not a person | `test_dataproducts_contracts.py` | done |
 | DPR-20 | Row counts in the record tables after a clean start | not here | level L4; skipped |
@@ -91,7 +93,6 @@ The skipped checks and their reasons:
 | DPR-14, the jobs | expected to fail until branch 12: needs the jobs `ref-publish` and `seed-data-<cell>` |
 | DPR-15 | expected to fail until branch 12: needs the ingestion image |
 | DPR-16 | expected to fail until branch 11: needs the catalog service |
-| DPR-17, second half | expected to fail until branch 06: needs the agent contracts |
 | DPR-20 | expected to fail until branch 37: needs the whole stack after a clean start |
 
 The branch that brings the missing part replaces the skip with the real
@@ -196,17 +197,19 @@ These are limits of the data, listed in `README.md`, section 8.
 
 ## Open points
 
-- The whole checker took 54 seconds in the last build. The checks of this
-  folder are half of its tests.
+- The whole checker takes one to three minutes (80 and 153 seconds in the
+  last two builds, on two machines). The checks of this folder are under half
+  of its tests.
 - The real ingestion may read a detail of the contract in another way than
   `dplib.simulate_ingest` does. Then DPR-15 shows it in branch 12.*
 - The count "4 items are outside your view" is checked on the rows of this
   branch. Which rows the research projection really holds is decided by the
   projection spec of a later branch.*
-- DPR-12 says "no shared resident row". `demo-world.md`, 7.8, makes the ESG
-  topics the same rows in both cells. The check follows the demo world and
-  names the two files as its one exception. The wording of the plan does not
-  say so yet.
-- DPR-17, second half: the skip says that the agent contracts are not written.
-  The files `agents/<agent>/contract.yaml` exist now. Nobody has replaced the
-  skip with the check yet.*
+- DPR-17, second half: the plan says "used by at least one agent contract's
+  guarantee" and not what "used" means. The check reads it as: a contract
+  reads the product (a class or a relation of the mapping is among its terms,
+  a series kind of the mapping is in its projection, or, for the stream
+  product, it lists `latest_value`), states both guarantees, and its
+  `min_quality_score` is not above the product's `quality_target`. The
+  freshness target is not compared with `max_build_age_hours`: one is about
+  the age of the source, the other about the age of a build.

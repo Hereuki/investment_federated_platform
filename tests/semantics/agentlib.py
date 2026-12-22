@@ -1800,6 +1800,41 @@ def planted_findings(text: str, whole_markers_only: bool = False, numbers: bool 
     return out
 
 
+# The keys of an entry that the routing form keeps (generated-layout.md, 4.5).
+ROUTING_KEYS = ("id", "question", "scopes", "cells", "time", "use")
+ROUTING_EXPECT_KEYS = ("operation", "parameters")
+
+
+def routing_form(question: dict) -> dict:
+    """What the compiler writes of an entry into generated/questions/<agent>.json.
+
+    That file is in the images of the ask service and of the agent, in both
+    cells. The expected values are not in it; they stay with the builder.
+    """
+    form = {key: question[key] for key in ROUTING_KEYS if key in question}
+    expect = question.get("expect") or {}
+    form["expect"] = {key: expect[key] for key in ROUTING_EXPECT_KEYS if key in expect}
+    return form
+
+
+def _texts(value) -> list[str]:
+    """Every key and every value of a YAML value, as texts."""
+    if isinstance(value, dict):
+        return [text for key, item in value.items() for text in [str(key), *_texts(item)]]
+    if isinstance(value, list):
+        return [text for item in value for text in _texts(item)]
+    return [] if value is None else [str(value)]
+
+
+def routing_form_findings(question: dict) -> list[Finding]:
+    """The routing form of an entry holds no planted value (sections 4.5 and 4.6).
+
+    A question text and its parameters name a walled or resident record by
+    its id, never by one of its values.
+    """
+    return planted_findings("\n".join(_texts(routing_form(question))))
+
+
 # --- Systems ------------------------------------------------------------------------------------
 
 

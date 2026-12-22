@@ -651,6 +651,36 @@ binding:
       set: { cells: [eu] }
       expect: [demo_world]
 
+# A question whose routing form holds a planted value (routing_form_findings).
+# The routing form is the text, the parameters and the other keys that leave
+# the builder (generated-layout.md, 4.5); it is in the images of both cells.
+routing:
+  base: { agent: ops, id: ops-q2, cells: [eu] }
+  cases:
+    - case: the name of a regional fund in the question text
+      set: { question: "Which regulation governs the Atlas Europe Equity Fund?" }
+      expect: [planted_value]
+    - case: the name of a regional fund of the other cell in the question text
+      set: { question: "Which regulation governs the Liberty US Equity Fund?" }
+      expect: [planted_value]
+    - case: a residency marker as a parameter value
+      set: { expect.parameters: { fund: RESMARK-EU-R6L3 } }
+      expect: [planted_value]
+    - case: a planted client name in the question text
+      set: { question: "Which regulation governs the funds of Lindqvist Pension?" }
+      expect: [planted_value]
+    - case: a walled number in the question text
+      set: { question: "Which fund has a value of 710001.11?" }
+      expect: [planted_value]
+    - case: the name of a regional fund among the expected values only
+      good: true
+      set: { expect.facts.0.values.fund_name: "Atlas Europe Equity Fund" }
+      expect: []
+    - case: the name of a global fund in the question text
+      good: true
+      set: { question: "Which regulation governs the Aurora Global Equity Fund?" }
+      expect: []
+
 # Texts with and without a value planted behind a wall (planted_findings).
 # "page" is true for a text of README.md or TESTPLAN.md, which may name the
 # form of a text marker.
@@ -660,6 +690,9 @@ planted:
   - { text: "The contact is Maja Lindqvist.", found: true }
   - { text: "Objective: WALLMARK-MEU001-K7Q2", found: true }
   - { text: "A registration number such as RESMARK-EU-R6L3.", found: true }
+  - { text: "Ask about the Atlas Europe Equity Fund.", found: true }
+  - { text: "The Pioneer Cayman Growth Fund is a fund of the US cell.", found: true }
+  - { text: "Ask about fund FND-EU-0001 or the Aurora Global Equity Fund.", found: false }
   - { text: "It holds 182 shares, a weight of 2.4 percent.", found: true }
   - { text: "The position is 457 shares.", found: true }
   - { text: "A week earlier the exposure was 0.37.", found: true }

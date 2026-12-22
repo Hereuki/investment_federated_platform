@@ -235,7 +235,7 @@ extra:
     - { class: EsgAssessment, id: ESG-GL-0002, totalScore: "55", assessmentDate: "2026-11-30" }
     - { class: Venue, id: VEN-XSTB, name: "Stand-in Exchange B" }
   links:
-    - { relation: sensitiveTo, from: ISS-GL-0002, to: MAC-0001, sensitivityBeta: "1.2" }
+    - { relation: sensitiveTo, from: ISS-GL-0002, to: MAC-0001, sensitivityBeta: "1.20" }
     # Rows about other entities. A template that forgets to tie its rows to
     # the entity it was asked about returns them, and the count is wrong.
     - { relation: peerOf, from: ISS-GL-0003, to: ISS-GL-0006 }
@@ -246,7 +246,7 @@ extra:
     - { relation: listedOn, from: INS-GL-0003, to: VEN-XSTB }
     - { relation: listedOn, from: INS-GL-0042, to: VEN-XSTA }
     - { relation: peerOf, from: ISS-GL-0003, to: ISS-GL-0002 }
-    - { relation: sensitiveTo, from: ISS-GL-0005, to: MAC-0001, sensitivityBeta: "0.4" }
+    - { relation: sensitiveTo, from: ISS-GL-0005, to: MAC-0001, sensitivityBeta: "0.40" }
 engagements:
   - { number: "0001", issuer: ISS-GL-0042, topic: EST-XC2, engagementStatus: open, summary: "Dialogue with Halcyon Robotics AG on executive pay.", engagementDate: "2026-03-30" }
   - { number: "0002", issuer: ISS-GL-0005, topic: EST-XA1, engagementStatus: open, summary: "Sample engagement 0002", engagementDate: "2026-10-05" }
@@ -263,7 +263,7 @@ probes:
     scope: public
     parameters: { issuer: ISS-GL-0002 }
     rows:
-      - { issuer: ISS-GL-0002, indicator: MAC-0001, indicator_name: "Stand-in indicator 0001", sensitivity_beta: "1.2" }
+      - { issuer: ISS-GL-0002, indicator: MAC-0001, indicator_name: "Stand-in indicator 0001", sensitivity_beta: "1.20" }
     row_count: 1
   - id: probe-engagements-open
     agent: client

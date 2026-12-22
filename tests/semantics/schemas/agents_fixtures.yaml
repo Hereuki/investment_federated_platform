@@ -377,10 +377,11 @@
   type: object
   additionalProperties: false
   required: [templates, aggregates, links, narrowed, projections, serves, contracts, questions,
-             total_questions, question_ids, binding, planted, schemas, texts, systems]
+             total_questions, question_ids, binding, routing, planted, schemas, texts, systems]
   properties:
     templates: { $ref: "#/$defs/group" }
     binding: { $ref: "#/$defs/group" }
+    routing: { $ref: "#/$defs/group" }
     planted:
       type: array
       minItems: 1
@@ -481,7 +482,7 @@
                not_a_node, not_an_edge, derived_edge_mismatch, chunk_rule,
                term_outside_projection, fact_count, question_rule, value_form,
                placeholder, unknown_projection, cross_product, link_untied,
-               column_type, subject_class, missing_scale]
+               column_type, subject_class, missing_scale, planted_value]
     group:
       type: object
       additionalProperties: false
@@ -495,6 +496,7 @@
             agent: { enum: [research, risk, client, trading, ops] }
             operation: { type: string }
             id: { type: string }
+            cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
         cases:
           type: array
           minItems: 1

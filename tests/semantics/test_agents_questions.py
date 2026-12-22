@@ -162,6 +162,28 @@ def test_questions_hold_no_sql_and_no_code(agent):
     assert not findings, f"agents/{agent}/questions.yaml:\n{agentlib.report(findings)}"
 
 
+@pytest.mark.parametrize(("agent", "question"), _entries())
+def test_routing_form_of_a_question_holds_no_planted_value(agent, question):
+    """The text and the parameters of a question hold ids, never a walled or resident value.
+
+    generated-layout.md, 4.5 and 4.6. The compiler writes these keys into the
+    routing form, which is in the images of the ask service and of the agent
+    in both cells. The expected values stay with the builder and are not
+    searched here.
+    """
+    findings = agentlib.routing_form_findings(question)
+    assert not findings, f"agents/{agent}/questions.yaml, {_name(question)}:\n{agentlib.report(findings)}"
+
+
+def test_routing_form_is_the_one_of_the_contract():
+    """The routing form keeps id, question, scopes, cells, time, use, and of expect the operation and the parameters."""
+    question = next(q for q in agentlib.questions("ops")["questions"] if q["id"] == "ops-q1")
+    form = agentlib.routing_form(question)
+    assert sorted(form) == ["cells", "expect", "id", "question", "scopes", "time", "use"]
+    assert sorted(form["expect"]) == ["operation", "parameters"]
+    assert question["expect"]["facts"], "ops-q1 states expected facts; they are no part of the routing form"
+
+
 @pytest.mark.parametrize("agent", AGENTS)
 def test_a_walled_question_forbids_the_markers_of_the_other_walls(agent):
     """A question asked behind a wall names at least one marker that must not appear."""

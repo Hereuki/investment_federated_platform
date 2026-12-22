@@ -27,8 +27,8 @@ docker build --target test -f compiler/Dockerfile .
 ```
 
 Last run of the modules of this folder (`test_ontology_*.py`), after the
-steps A-1 to A-14 of `docs/contracts/CHANGES-AFTER-SEMANTICS.md`: 320 passed,
-2 skipped.
+review of the finished branch (`docs/contracts/CHANGES-AFTER-SEMANTICS.md`,
+section 11): 322 passed, 2 skipped.
 
 ## Cases of the plan
 

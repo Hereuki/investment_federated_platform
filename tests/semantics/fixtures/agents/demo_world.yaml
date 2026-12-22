@@ -511,16 +511,23 @@ system:
 # Values that are planted behind a wall or in one cell (demo-world.md, 7.3
 # and 7.4). A source file outside questions.yaml must hold none of them: the
 # instructions, the descriptions and the chunk texts go to every session of an
-# agent, whatever its wall and cell.
+# agent, whatever its wall and cell. In questions.yaml the keys of the routing
+# form (the text, the parameters) must hold none of them either; the expected
+# values may.
 #   markers  the start of every text marker
-#   names    the family names in the planted client, contact and mandate names
+#   names    the family names in the planted client, contact and mandate
+#            names, and the names of the six regional funds (7.4): rows
+#            resident in one cell. A question text names such a fund by its
+#            id, never by its name.
 #   numbers  the six number markers, the planted factor exposures of both
 #            dates (without their sign; a zero is left out) and the planted
 #            quantities and weights of the mandate holdings. A number is
 #            looked for as a whole, never inside a longer one.
 planted:
   markers: ["WALLMARK-", "RESMARK-"]
-  names: [Lindqvist, Okafor, Harcourt, Delgado]
+  names: [Lindqvist, Okafor, Harcourt, Delgado,
+          "Atlas Europe Equity Fund", "Borealis Euro Bond Fund", "Cassini Ireland Income Fund",
+          "Liberty US Equity Fund", "Monument Core Bond Fund", "Pioneer Cayman Growth Fund"]
   numbers: ["710001.11", "720002.22", "730001.33", "810001.44", "820002.55", "830001.66",
             "0.42", "0.31", "0.18", "0.09", "0.07", "0.05", "0.03", "0.02",
             "0.33", "0.27", "0.21", "0.15", "0.12", "0.08", "0.01",
@@ -531,10 +538,12 @@ planted:
 # without a placeholder. Its "refs" must hold a path that starts with these
 # steps: a holding names its instrument in its id, and the instrument stands
 # for its issuer; the summary of an engagement and the headline of a deal
-# name an issuer.
+# name an issuer; the wording of a mandate restriction names the sector node
+# it excludes.
 chunk_refs:
   Holding: ["ifp:holdsInstrument", "ifp:issuedBy"]
   Instrument: ["ifp:issuedBy"]
+  MandateRestriction: ["ifp:excludesSector"]
   Engagement: ["ifp:engagesWith"]
   DealEvent: ["ifp:targets"]
 

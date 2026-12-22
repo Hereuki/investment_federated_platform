@@ -1,52 +1,36 @@
-"""Start of the supervisor:  python -m supervisor  (working folder /opt/ifp)."""
+"""Start of the supervisor:  python -m supervisor  (working folder /opt/ifp).
+
+Order (api/ontop-supervisor.md, section 8): read public/keys.json (wait until it exists),
+start the slot watcher, listen on port 8000. On SIGTERM the launcher of ifp_common stops the
+server; the Java child is stopped here before the process ends with exit code 0.
+"""
 
 from __future__ import annotations
 
-import signal
 import sys
-import threading
+import time
 
-from . import assignment, log, server, settings
+from ifp_common.keys import KeySet
+from ifp_common.logging import log_event
+from ifp_common.serve import serve
 
 
 def main() -> int:
+    from . import main as service  # loads the settings; a wrong setting stops the start here
+
+    while True:
+        try:
+            service.app.state.keyset = KeySet.load(service.settings.ifp_keys_dir)
+            break
+        except Exception as exc:  # keys-init has not written the index yet
+            log_event("keys_not_ready", "warning", exception=type(exc).__name__)
+            time.sleep(2)
+    service.manager.start()
     try:
-        config = settings.load()
-    except settings.SettingsError as error:
-        print(f"ifp/ontop supervisor: {error}. The supervisor does not start.", file=sys.stderr)
-        return 64
-
-    log.setup(config.service, config.cell, config.log_level)
-    httpd = server.make_server(config)
-
-    def stop(signum, _frame):
-        log.log_event("supervisor.stopping", signal=signum)
-        threading.Thread(target=httpd.shutdown, daemon=True).start()
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
-
-    slot = assignment.read_state(config.slot_dir, config.slot_no)
-    log.log_event(
-        "supervisor.started",
-        mode=config.mode,
-        port=config.port,
-        slot_no=config.slot_no,
-        slot_state=slot["state"],
-        generation=slot["generation"],
-        java="not_started",
-        skeleton=True,
-    )
-    if slot["state"] == assignment.ASSIGNED:
-        log.log_event("assignment.ignored", "warning", reason="skeleton_serves_no_build", generation=slot["generation"])
-    elif slot["state"] == assignment.INVALID:
-        log.log_event("assignment.invalid", "warning")
-
-    try:
-        httpd.serve_forever(poll_interval=0.25)
+        serve("supervisor.main:app")
     finally:
-        httpd.server_close()
-    log.log_event("supervisor.stopped")
+        service.manager.shutdown()
+        log_event("supervisor_stopped")
     return 0
 
 

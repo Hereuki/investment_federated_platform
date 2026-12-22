@@ -1,0 +1,27 @@
+# Hand-made fixture ontology: only the terms of the fixture mapping. Not the compiler's output.
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://ifp.example/ontology/fixture> a owl:Ontology .
+
+ifp:Build a owl:Class .
+ifp:Portfolio a owl:Class .
+ifp:RiskFactor a owl:Class .
+ifp:FactorExposure a owl:Class .
+
+ifp:exposureOf a owl:ObjectProperty .
+ifp:toFactor a owl:ObjectProperty .
+
+ifp:buildId a owl:DatatypeProperty .
+ifp:buildProjection a owl:DatatypeProperty .
+ifp:buildWallScope a owl:DatatypeProperty .
+ifp:buildRegion a owl:DatatypeProperty .
+ifp:name a owl:DatatypeProperty .
+ifp:exposureValue a owl:DatatypeProperty .
+ifp:previousExposureValue a owl:DatatypeProperty .
+ifp:weeklyChange a owl:DatatypeProperty .
+ifp:recSource a owl:DatatypeProperty .
+ifp:recValidFrom a owl:DatatypeProperty .
+ifp:recKnownAt a owl:DatatypeProperty .
+ifp:recValidTo a owl:DatatypeProperty .

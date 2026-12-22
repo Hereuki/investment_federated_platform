@@ -1,9 +1,12 @@
 # ifp/ontop - Ontop, the PostgreSQL driver, and the Python supervisor.
 # Build context: the repository root.
+#   docker build -f deploy/images/ontop/Dockerfile -t ifp/ontop .
+#   docker build -f deploy/images/ontop/Dockerfile --target test .     (unit tests, no Java)
 #
 # The Ontop image has no Python. The supervisor needs one, so a self-contained
-# Python build is added: one archive, pinned by its SHA-256, no package manager.
-# The PostgreSQL JDBC driver is pinned the same way.
+# Python build is added: one archive, pinned by its SHA-256. The packages of ifp_common are
+# installed from libs/ifp_common/requirements.txt (every version pinned), then pip is removed.
+# The PostgreSQL JDBC driver is pinned by its SHA-256.
 
 # ---------------------------------------------------------------------------
 # Python for the supervisor (python-build-standalone 3.13.18, release 20261215).
@@ -21,10 +24,16 @@ ADD --checksum=sha256:6ba18019c976442543df14609e3c8d32943a85dff417900cea3fc9290a
 
 FROM python-${TARGETARCH} AS python
 USER root
-# Unpack, then drop what the supervisor never uses: tests, GUI, installers, headers,
-# and the shared library (the python program does not need it; it is for embedding).
+COPY libs/ifp_common/requirements.txt /tmp/requirements.txt
+COPY libs/ifp_common/ifp_common /tmp/ifp_common
+# Unpack; install the pinned packages and ifp_common; then drop what the supervisor never
+# uses: pip, tests, GUI, installers, headers, the shared library (it is for embedding).
 RUN mkdir -p /opt/python \
  && tar -xzf /tmp/python.tar.gz -C /opt/python --strip-components=1 \
+ && PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 PIP_ROOT_USER_ACTION=ignore \
+    /opt/python/bin/python3 -m pip install --no-deps -r /tmp/requirements.txt \
+ && /opt/python/bin/python3 -m pip check \
+ && cp -r /tmp/ifp_common /opt/python/lib/python3.13/site-packages/ifp_common \
  && cd /opt/python \
  && rm -rf include share lib/pkgconfig lib/tcl* lib/tk* lib/itcl* lib/thread* lib/libtcl* lib/libtk* \
            lib/libpython3* \
@@ -34,7 +43,7 @@ RUN mkdir -p /opt/python \
            lib/python3.13/lib-dynload/_test* lib/python3.13/lib-dynload/_ctypes_test* \
            lib/python3.13/lib-dynload/_tkinter* lib/python3.13/lib-dynload/xxlimited* \
  && PYTHONDONTWRITEBYTECODE=1 /opt/python/bin/python3 -c \
-      "import http.server, json, ssl, hashlib, urllib.request, zipfile, unittest, subprocess, sqlite3; print('python ok')" \
+      "import fastapi, uvicorn, httpx, cryptography, ifp_common.deps, ifp_common.serve; print('python ok')" \
  && find /opt/python -name '__pycache__' -type d -prune -exec rm -rf {} +
 
 # ---------------------------------------------------------------------------
@@ -56,6 +65,8 @@ ADD --checksum=sha256:9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95
 
 COPY services/ontop-supervisor/supervisor/ /opt/ifp/supervisor/
 COPY generated/ontop/ /opt/ifp/generated/ontop/
+# The registered wall scopes: every session token is checked against them (ifp_common.walls).
+COPY generated/policy/data.json /app/generated/policy/data.json
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -63,7 +74,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /opt/ifp
 USER 10001:10001
 EXPOSE 8000
-# The supervisor is the only process at start. It starts no Java in this skeleton.
+# The supervisor is the only process at start; it starts the Java child when a build is assigned.
 ENTRYPOINT ["python", "-m", "supervisor"]
 CMD []
 
@@ -73,6 +84,24 @@ CMD []
 FROM runtime-base AS test
 COPY services/ontop-supervisor/tests/ /opt/ifp/tests/
 RUN python -m unittest discover -s /opt/ifp/tests -v
+
+# ---------------------------------------------------------------------------
+# Integration test images (services/ontop-supervisor/compose.test.yaml). Never the default.
+# ---------------------------------------------------------------------------
+# A slot that also holds the hand-made fixture mapping as generated/ontop/fixture-risk/.
+FROM runtime-base AS itest-slot
+COPY services/ontop-supervisor/itest/fixture/mapping.obda services/ontop-supervisor/itest/fixture/ontology.ttl \
+     /opt/ifp/generated/ontop/fixture-risk/
+
+# The test runner: signs as query-api and as session-service with the test keys.
+FROM runtime-base AS itest-runner
+COPY services/ontop-supervisor/itest/run_itest.py /opt/ifp/itest/run_itest.py
+COPY agents/risk/templates/factor_exposure_changes.rq /opt/ifp/itest/factor_exposure_changes.rq
+ENTRYPOINT ["python", "/opt/ifp/itest/run_itest.py"]
+
+# A PostgreSQL with the fixture builds (serving-db stand-in).
+FROM pgvector/pgvector:1.0.0-pg18 AS itest-db
+COPY services/ontop-supervisor/itest/fixture/builds.sql /docker-entrypoint-initdb.d/10-builds.sql
 
 # ---------------------------------------------------------------------------
 # runtime (default target)

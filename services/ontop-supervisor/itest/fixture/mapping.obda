@@ -1,0 +1,42 @@
+[PrefixDeclaration]
+ifp:    https://ifp.example/ontology#
+id:     https://ifp.example/id/
+xsd:    http://www.w3.org/2001/XMLSchema#
+
+[MappingDeclaration] @collection [[
+mappingId   build_identity
+target      id:build/{build_id} a ifp:Build ; ifp:buildId {build_id}^^xsd:string ; ifp:buildProjection {projection}^^xsd:string ; ifp:buildWallScope {wall_scope}^^xsd:string ; ifp:buildRegion {region}^^xsd:string .
+source      SELECT build_id, projection, wall_scope, region FROM "__BUILD_SCHEMA__"."build_identity"
+
+mappingId   n_portfolio
+target      id:portfolio/{id} a ifp:Portfolio ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, name, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."n_portfolio"
+
+mappingId   n_risk_factor
+target      id:risk_factor/{id} a ifp:RiskFactor ; ifp:name {name}^^xsd:string ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, name, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."n_risk_factor"
+
+mappingId   n_factor_exposure
+target      id:factor_exposure/{id} a ifp:FactorExposure ; ifp:exposureValue {exposure_value}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT id, exposure_value, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."n_factor_exposure"
+
+mappingId   n_factor_exposure_previous
+target      id:factor_exposure/{id} ifp:previousExposureValue {previous_exposure_value}^^xsd:decimal .
+source      SELECT id, previous_exposure_value FROM "__BUILD_SCHEMA__"."n_factor_exposure" WHERE previous_exposure_value IS NOT NULL
+
+mappingId   n_factor_exposure_change
+target      id:factor_exposure/{id} ifp:weeklyChange {weekly_change}^^xsd:decimal .
+source      SELECT id, weekly_change FROM "__BUILD_SCHEMA__"."n_factor_exposure" WHERE weekly_change IS NOT NULL
+
+mappingId   n_factor_exposure_valid_to
+target      id:factor_exposure/{id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT id, valid_to FROM "__BUILD_SCHEMA__"."n_factor_exposure" WHERE valid_to IS NOT NULL
+
+mappingId   e_exposure_of
+target      id:factor_exposure/{src_id} ifp:exposureOf id:portfolio/{dst_id} .
+source      SELECT src_id, dst_id FROM "__BUILD_SCHEMA__"."e_exposure_of"
+
+mappingId   e_to_factor
+target      id:factor_exposure/{src_id} ifp:toFactor id:risk_factor/{dst_id} .
+source      SELECT src_id, dst_id FROM "__BUILD_SCHEMA__"."e_to_factor"
+]]

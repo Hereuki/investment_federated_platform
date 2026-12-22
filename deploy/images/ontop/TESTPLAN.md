@@ -1,65 +1,54 @@
 # Test plan: ifp/ontop
 
-The tests are in `services/ontop-supervisor/tests/test_supervisor.py` (standard library
-`unittest`; the image has no pytest). They run inside the image while the stage `test` is
-built:
+Case numbers are those of `docs/contracts/api/ontop-supervisor.md`, section 9.
+
+## Unit tests (no Java)
+
+`services/ontop-supervisor/tests/test_supervisor.py` (standard library `unittest`), run while
+the stage `test` is built. The Ontop child is replaced by a small HTTP server on a loopback port.
 
 ```
 docker build -f deploy/images/ontop/Dockerfile --target test .
 ```
 
-The number of a case is the number in its test name (`test_10_...`). The case text is the
-test name in plain words.
-
-| # | Case |
+| Test | Cases |
 |---|---|
-| 01 | Healthz answers 200 with exactly three fields. |
-| 02 | An empty slot is ready. |
-| 02b | A slot with a broken assignment file is not ready. |
-| 02c | The skeleton cannot serve an assigned build. |
-| 03 | Healthy in steward modes too, with no check claimed. |
-| 04 | Health check script passes and fails. |
-| 05 | Request id is echoed or made. |
-| 10 | A query on an empty slot is 503 slot idle. |
-| 10b | A query on a steward endpoint is 503 slot not ready. |
-| 10c | Every other path is 501 not implemented. |
-| 11 | A query body is never echoed or logged. |
-| 12 | A large body still gets the refusal. |
-| 13 | Head has no body. |
-| 14 | An unknown method is 405. |
-| 15 | Garbage instead of http is 400 with the standard body. |
-| 16 | No java process is started. |
-| 20 | No file means idle. |
-| 21 | An idle file means idle. |
-| 22 | An assignment is recognised and its password is not returned. |
-| 23 | Broken files are invalid never an error. |
-| 24 | Steward modes have no slot folder. |
-| 30 | Slot settings. |
-| 30b | The slot folder has the default of the contract. |
-| 31 | Steward settings need no slot. |
-| 32 | Refuses missing or wrong settings. |
-| 33 | Start with a wrong setting exits 64 and says why. |
-| 40 | The process starts serves and stops on sigterm. |
-| 50 | The postgresql driver is where ontop looks. |
-| 51 | Ontop itself still runs as this user. |
-| 52 | Runs as user 10001. |
-| 53 | The generated folder is baked in. |
-| 54 | Python is the pinned one. |
+| `test_01_...` | 1: no assignment file: idle, `/readyz` 200 with both checks, query 503 `slot_idle` |
+| `test_02_03_...` | 2, 3, 27: assignment -> child started, probe passed, `ready`; status needs the assertion and holds no password; happy path 200 with `X-IFP-Slot-Generation` |
+| `test_04_05_...` | 4, 5: no assertion, assertion for slot 04, `agent-risk-m001`, `steward-query` |
+| `test_06_...` | 6: no session, bad signature, audience without `ontop-slot` |
+| `test_07_09_10_...` | 7, 9, 10, 20: other wall scope, other projection, `build_test` from `query-api`, agent session from `projection-builder`, other `build_id`, empty query, CONSTRUCT / INSERT DATA / DESCRIBE -> 422 `sparql_rejected`; none reaches the child |
+| `test_11_12_...` | 11, 12, 15: re-pointing to another scope, lower generation ignored, idle generation |
+| `test_13_...` | 13: other host, other slot number, other region, unknown mapping |
+| `test_16_...` | 16: probe answers false -> `failed`, `identity_probe_failed` |
+| `SettingsTest` | 26 and the slot-mode settings |
 
-## Checked by hand (a running container)
+## Integration test (real Ontop 5.5.0): the slice check ONT-10
 
-In the full start all 20 slots and the 4 steward endpoints are healthy
-(`docker compose ps`). Cases 60 and 61 were run by hand with an earlier build of the
-supervisor*.
+`services/ontop-supervisor/compose.test.yaml`: volumes-init, keys-init, a PostgreSQL with two
+hand-made fixture builds (`itest/fixture/builds.sql`), the slot `ontop-slot-03-eu` hardened as
+in the stack (read-only root, `/tmp` tmpfs, no capabilities, 1024 MiB), and a runner
+(`itest/run_itest.py`). The mapping is hand-made in the format of generated-layout.md 7.3
+(`itest/fixture/mapping.obda`), baked as `generated/ontop/fixture-risk/` in the stage `itest-slot`.
 
-| # | Case | How |
-|---|---|---|
-| 60 | A slot container with read-only root, `/tmp` tmpfs, no capabilities, and its slot folder mounted read-only from a sub-path of a volume becomes healthy with the contract's health check. | `docker run -d --read-only --tmpfs /tmp --cap-drop ALL -e IFP_SERVICE=ontop-slot-03 -e IFP_CELL=eu -e ONTOP_MODE=slot -e SLOT_NO=03 -e SLOT_DIR=/run/ifp/slot --mount type=volume,src=<volume>,dst=/run/ifp/slot,volume-subpath=slot-03,readonly --health-cmd "python /opt/ifp/supervisor/healthcheck.py" ifp/ontop` |
-| 61 | In that container `POST /v1/sparql` gives 503 `slot_idle`, the only process is the supervisor, and `docker stop` ends it within a second with exit code 0. | `docker exec`, `docker top`, `docker stop` |
+```
+docker compose -f services/ontop-supervisor/compose.test.yaml -p do-ontop run --build --rm tests
+docker compose -f services/ontop-supervisor/compose.test.yaml -p do-ontop down -v --rmi local
+```
+
+The runner checks, in order: idle slot (cases 1); assignment written as the builder writes it ->
+`ready` (2); the real template `agents/risk/templates/factor_exposure_changes.rq`, compiled by
+hand as generated-layout.md 7.5 says, returns exactly the rows a SQL query on the build computes,
+in the same order (ONT-10); the barriers of cases 4 to 7, 10 and 20 on the real slot; port 8080
+refused from another container (19); a build whose identity row names another wall scope ->
+`failed` / `identity_probe_failed`, `/readyz` 503 (16); re-pointing back -> `ready` and served
+(11); idle assignment (12). Result of the last run: 21 checks passed, exit code 0.
+
+Measured once on one machine: an idle slot uses 49 MiB; a ready slot with Ontop 286 MiB; the
+slice query took 0.5 s after start; `docker stop` with a running child ended in 1.3 s with
+exit code 0.
 
 ## Not tested
 
-- Starting Ontop on a real mapping and database: that is not built yet.
-- The arm64 image*.
-
-\* Not repeated with this build.
+- Steward modes beyond their settings (not built in the demo branch).
+- Cases 8, 14, 17, 18, 21 to 25, 28 of the contract; the arm64 image.

@@ -37,7 +37,9 @@ REGISTERED = {ident: item["product"] for ident, item in PRODUCTS.items()}
 NEEDS_AGENT_CONTRACTS = "needs the agent contracts (agents/<agent>/contract.yaml): the folder agents/ is not there"
 AGENTS_DIR = semlib.ROOT / "agents"
 NEEDS_CATALOG = (
-    "expected to fail until branch 11: needs the catalog service (services/catalog-api), which is not written yet"
+    "runs in the database tests of branch 12 (services/ingest/l2/tests/test_main.py, "
+    "test_dpr16_every_product_is_registered_synthetic_and_each_build_sees_all_synthetic): it needs the "
+    "products registered by ingest-batch in a running catalog-api, which this checker does not start"
 )
 
 

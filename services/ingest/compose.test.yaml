@@ -1,0 +1,492 @@
+# The database tests of ingest-batch (level L2): the cases ING-01 to ING-18 and ING-20 of
+# docs/test-plans/ingest.md, DBR-01 to DBR-17 of docs/test-plans/db-record.md, DPR-16 of
+# docs/test-plans/data-products.md, and the slice check of branch 12.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, named
+# volumes only, no bind mount, no Docker socket. Run it with
+#
+#     services/ingest/checks/l2.sh
+#
+# which builds, starts, runs every step, and removes everything again (README, "Build and test").
+#
+# What runs (the service names are those of the platform's cell "eu"):
+#   volumes-init, volumes-init-eu, keys-init-eu   the platform's own jobs: real volume layout, real keys
+#   ref-publish, seed-data-eu                     the platform's own generators: the real landing files
+#   record-db-eu                                  the record server of the platform's image, first start
+#                                                 with deploy/db/record/; ingest-batch-eu loads it
+#   record-db-scratch-eu                          a second record server for the cases with fixture files
+#                                                 (the tests empty its schemas as record_owner)
+#   platform-db-eu, catalog-api-eu                the real catalog (branch 11) on its own database
+#   audit-service-eu                              a stand-in for audit-service that can be told to fail
+#   ingest-batch-eu                               the image under test, exactly as the platform runs it
+#   ingest-twin-a-eu, ingest-twin-b-eu            two more containers of the image, started at once (ING-17)
+#   test                                          pytest (profile "test"; started with "run")
+#
+# The passwords below are for this throw-away project only. They protect nothing: no port is
+# published and "down --volumes" deletes the databases.
+
+name: ${L2_PROJECT:-ifp-t12}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-record-passwords: &record-passwords
+  POSTGRES_PASSWORD: throw-away-pg-record
+  IFP_PW_RECORD_OWNER: throw-away-record-owner
+  IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+  IFP_PW_TICK_WRITER: throw-away-tick-writer
+  IFP_PW_BUILDER_READER: throw-away-builder-reader
+  IFP_PW_STEWARD_RO: throw-away-steward-ro
+  IFP_PW_STEWARD_ALLWALLS: throw-away-steward-allwalls
+
+x-platform-passwords: &platform-passwords
+  POSTGRES_PASSWORD: throw-away-pg-platform
+  IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+  IFP_PW_REGISTRY_APP: throw-away-registry-app
+  IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+  IFP_PW_CATALOG_APP: throw-away-catalog-app
+  IFP_PW_SESSION_OWNER: throw-away-session-owner
+  IFP_PW_SESSION_APP: throw-away-session-app
+  IFP_PW_ASK_OWNER: throw-away-ask-owner
+  IFP_PW_ASK_APP: throw-away-ask-app
+
+x-db: &db
+  image: ${L2_PROJECT:-ifp-t12}/postgres
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp, /var/run/postgresql]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  mem_limit: 512m
+  shm_size: 256m
+  networks: [test]
+  healthcheck:
+    test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 120s
+    start_interval: 2s
+  depends_on:
+    image-postgres: {condition: service_started}
+
+x-record-db: &record-db
+  <<: *db
+  environment:
+    <<: *record-passwords
+    IFP_DB_ROLE: record
+    IFP_REGION: EU
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+# A container as the platform runs it (deploy/compose/cell-eu.yaml).
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+# ingest-batch-eu as deploy/compose/cell-eu.yaml has it, on this project's volumes.
+x-ingest: &ingest
+  <<: *service
+  image: ${L2_PROJECT:-ifp-t12}/ingest
+  mem_limit: 768m
+  environment: &ingest-env
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: ingest-batch
+    IFP_KEYS_DIR: /run/ifp/keys
+    IFP_LOG_LEVEL: info
+    RECORD_DB_HOST: record-db-eu
+    RECORD_DB_NAME: record
+    IFP_PW_RECORD_OWNER: throw-away-record-owner
+    IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+    CATALOG_URL: "http://catalog-api-eu:8000"
+    AUDIT_URL: "http://audit-service-eu:8000"
+    LANDING_DIRS: "/landing/global:/landing/cell"
+  volumes:
+    - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+    - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    - {type: volume, source: landing, target: /landing/cell, read_only: true}
+    - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L2_PROJECT:-ifp-t12}/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-postgres:
+    image: ${L2_PROJECT:-ifp-t12}/postgres
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-keys-init:
+    image: ${L2_PROJECT:-ifp-t12}/keys-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/keys-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-volumes-init:
+    image: ${L2_PROJECT:-ifp-t12}/volumes-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/volumes-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-seed-data:
+    image: ${L2_PROJECT:-ifp-t12}/seed-data
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/seed-data/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-catalog-api:
+    image: ${L2_PROJECT:-ifp-t12}/catalog-api
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/catalog-api/Dockerfile
+    scale: 0
+    network_mode: none
+
+  # The image under test, built exactly as the platform builds ifp/ingest.
+  image-ingest:
+    image: ${L2_PROJECT:-ifp-t12}/ingest
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/ingest/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-fake-audit:
+    image: ${L2_PROJECT:-ifp-t12}/fake-audit
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/ingest/l2/Dockerfile
+      target: fake-audit
+    scale: 0
+    network_mode: none
+
+  # ---- the volumes, made by the platform's own jobs
+  volumes-init:
+    image: ${L2_PROJECT:-ifp-t12}/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: global
+    network_mode: none
+    volumes:
+      - {type: volume, source: models, target: /vol/models}
+      - {type: volume, source: global-ref, target: /vol/global-ref}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  volumes-init-eu:
+    image: ${L2_PROJECT:-ifp-t12}/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  keys-init-eu:
+    image: ${L2_PROJECT:-ifp-t12}/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the landing files, made by the platform's own generators
+  ref-publish:
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    image: ${L2_PROJECT:-ifp-t12}/seed-data
+    mem_limit: 512m
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: ref-publish
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SEED_SCOPE: global
+      SEED_OUT_DIR: /landing
+      SEED_VALUE: "20261221"
+    network_mode: none
+    volumes:
+      - {type: volume, source: global-ref, target: /landing}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init: {condition: service_completed_successfully}
+
+  seed-data-eu:
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    image: ${L2_PROJECT:-ifp-t12}/seed-data
+    mem_limit: 512m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: seed-data
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SEED_SCOPE: cell
+      SEED_OUT_DIR: /landing
+      SEED_VALUE: "20261221"
+    network_mode: none
+    volumes:
+      - {type: volume, source: landing, target: /landing}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the databases
+  record-db-eu:
+    <<: *record-db
+    volumes:
+      - {type: volume, source: record-data, target: /var/lib/postgresql}
+
+  record-db-scratch-eu:
+    <<: *record-db
+    volumes:
+      - {type: volume, source: record-scratch-data, target: /var/lib/postgresql}
+
+  platform-db-eu:
+    <<: *db
+    environment:
+      <<: *platform-passwords
+      IFP_DB_ROLE: platform
+    volumes:
+      - {type: volume, source: platform-data, target: /var/lib/postgresql}
+
+  # ---- the stand-in for audit-service, and the real catalog
+  audit-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t12}/fake-audit
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-audit: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  catalog-api-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t12}/catalog-api
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: catalog-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: catalog
+      IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+      IFP_PW_CATALOG_APP: throw-away-catalog-app
+      AUDIT_URL: "http://audit-service-eu:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/catalog-api}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-catalog-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+
+  # ---- the job under test, as the platform starts it
+  ingest-batch-eu:
+    <<: *ingest
+    depends_on:
+      image-ingest: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      seed-data-eu: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      catalog-api-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+
+  # ---- ING-17: two containers at once on one database (the scratch server)
+  ingest-twin-a-eu:
+    <<: *ingest
+    profiles: [twin]
+    environment:
+      <<: *ingest-env
+      RECORD_DB_HOST: record-db-scratch-eu
+    depends_on:
+      record-db-scratch-eu: {condition: service_healthy}
+
+  ingest-twin-b-eu:
+    <<: *ingest
+    profiles: [twin]
+    environment:
+      <<: *ingest-env
+      RECORD_DB_HOST: record-db-scratch-eu
+    depends_on:
+      record-db-scratch-eu: {condition: service_healthy}
+
+  # ---- the tests
+  test:
+    image: ${L2_PROJECT:-ifp-t12}/test
+    pull_policy: never
+    build:
+      <<: *base-context
+      dockerfile: services/ingest/l2/Dockerfile
+      target: runner
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 1g
+    environment:
+      <<: [*record-passwords, *platform-passwords]
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ingest-batch
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+      RECORD_DB_HOST: record-db-eu
+      SCRATCH_DB_HOST: record-db-scratch-eu
+      PLATFORM_DB_HOST: platform-db-eu
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      TEST_KEYS_DIR: /keys
+      RECORD_PG_PASSWORD: throw-away-pg-record
+      TEST_STATE_DIR: /state
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: landing, target: /landing/cell, read_only: true}
+      - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+      - {type: volume, source: state, target: /state}
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  models: {}
+  global-ref: {}
+  record-data: {}
+  record-scratch-data: {}
+  platform-data: {}
+  state: {}

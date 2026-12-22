@@ -19,6 +19,7 @@ import uuid
 from ifp_common.errors import IfpError
 from ifp_common.http import ServiceClient
 
+from app.audit import retrying
 from app.generated import Generated, Plan
 
 AUDIENCE = "catalog-api"
@@ -30,7 +31,7 @@ BODY_FIELDS = ("family", "name", "owner", "contract", "contract_version", "resid
 
 
 class CatalogDown(Exception):
-    """catalog-api cannot be reached or answers 5xx."""
+    """catalog-api could not be reached, or answered 5xx, for INGEST_WAIT_SECONDS."""
 
 
 def walls_for(rule: dict, cell_walls: dict) -> list[str]:
@@ -83,17 +84,30 @@ def error_code(response) -> str | None:
 
 
 class Catalog:
-    def __init__(self, base_url: str, *, client: ServiceClient | None = None, timeout: float = 30.0):
+    """Every call is tried again, with a short growing pause, while catalog-api cannot be reached,
+    does not answer in time or answers 5xx (it answers 503 until its own release.loaded is
+    recorded), until `wait_seconds` have passed since the call began. A 4xx is final."""
+
+    def __init__(self, base_url: str, *, wait_seconds: float, client: ServiceClient | None = None,
+                 timeout: float = 30.0):
         self._client = client or ServiceClient(AUDIENCE, base_url, timeout=timeout)
+        self._wait = wait_seconds
 
     async def _call(self, method: str, path: str, body: dict):
-        try:
-            response = await self._client.request(method, path, json=body)
-        except IfpError:
-            raise CatalogDown(f"{method} {path}: catalog-api cannot be reached") from None
-        if response.status_code >= 500:
-            raise CatalogDown(f"{method} {path}: catalog-api answered {response.status_code}")
-        return response
+        async def call():
+            return await self._client.request(method, path, json=body)
+
+        def again(outcome) -> bool:
+            return isinstance(outcome, IfpError) or (not isinstance(outcome, Exception) and outcome.status_code >= 500)
+
+        outcome = await retrying(call, what=f"catalog {method} {path}", wait_seconds=self._wait, retry=again)
+        if isinstance(outcome, IfpError):
+            raise CatalogDown(f"{method} {path}: catalog-api could not be reached within {int(self._wait)} seconds")
+        if isinstance(outcome, Exception):
+            raise outcome
+        if outcome.status_code >= 500:
+            raise CatalogDown(f"{method} {path}: catalog-api answered {outcome.status_code} for {int(self._wait)} seconds")
+        return outcome
 
     async def put_owners(self, generated: Generated):
         return await self._call("PUT", "/v1/owners", {"owners": generated.owners})

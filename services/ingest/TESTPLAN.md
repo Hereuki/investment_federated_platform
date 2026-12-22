@@ -75,7 +75,7 @@ Full plans: `docs/test-plans/ingest.md` (ING-01 to ING-20) and `docs/test-plans/
 | 16 | `test_rows.py::test_score_checks_never_reject`; `test_main.py::test_ing16_*` (0.950, target 0.980) |
 | 17, 18 | `test_run.py`; `test_scenarios.py::test_contract_cases_17_18_*` |
 | 19 | ING-15 |
-| 20 | `test_run.py::test_catalog_down_nothing_is_loaded`; `test_scenarios.py::test_contract_case_20_*` |
+| 20 | `test_run.py::test_catalog_down_nothing_is_loaded`; `test_scenarios.py::test_contract_case_20_*`; not ready yet: `test_retry.py` (503 twice then exit 0; 503 past the deadline exit 3; every call retried; 4xx final; the audit writer the same) and `l2.sh` step 3b |
 | 21 | not built: the database lost in the middle of a file (the code marks the batch failed on a new connection; no test stops the server mid-file) |
 | 22 | `test_generated.py::test_load_order_*` |
 | 23 | `test_scenarios.py::test_ing08_with_the_approval_*` |

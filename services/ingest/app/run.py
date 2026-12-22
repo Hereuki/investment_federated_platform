@@ -22,7 +22,6 @@ import httpx
 import psycopg
 
 from ifp_common import clock
-from ifp_common.audit import AuditClient
 from ifp_common.errors import IfpError
 from ifp_common.ids import new_id
 from ifp_common.logging import log_event
@@ -30,6 +29,7 @@ from ifp_common.migrate import MigrationError, connect_with_retry
 
 from app import generated as generated_module
 from app import store as store_module
+from app.audit import Audit
 from app.catalog import Catalog, CatalogDown, error_code, lineage_event, registration_body
 from app.generated import Generated, GeneratedError, Plan, load_order, not_weaker
 from app.rows import FilePipeline, split_lines
@@ -121,7 +121,7 @@ def _flat(counts: dict) -> list[str]:
 
 
 class Run:
-    def __init__(self, options: Options, *, audit: AuditClient | None = None, catalog: Catalog | None = None,
+    def __init__(self, options: Options, *, audit: Audit | None = None, catalog: Catalog | None = None,
                  writer_factory=None, owner_step=None):
         self.o = options
         self.audit = audit
@@ -173,9 +173,9 @@ class Run:
         if self.o.product is not None and self.o.product not in self.generated.plans:
             raise Stop(EXIT_GENERATED, f"{self.o.product} is not a data product of generated/ingest.")
         if self.audit is None:
-            self.audit = AuditClient(self.o.audit_url)
+            self.audit = Audit(self.o.audit_url, wait_seconds=self.o.wait_seconds)
         if self.catalog is None:
-            self.catalog = Catalog(self.o.catalog_url)
+            self.catalog = Catalog(self.o.catalog_url, wait_seconds=self.o.wait_seconds)
 
         await self._wait_for_services()                                         # step 1
         try:                                                                    # step 2

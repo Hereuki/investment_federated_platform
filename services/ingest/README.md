@@ -48,6 +48,13 @@ behind no wall without `public_approved_by` has every row quarantined `missing_w
 catalog refuses both registrations too (an expected refusal). Another refusal by the catalog makes
 the product's files failed batches (`catalog_refused`).
 
+**Dependencies that are not ready yet.** Every call to `catalog-api` and every audit event is
+tried again, with a pause growing from 0.5 to 5 seconds, while the callee cannot be reached, does
+not answer in time or answers 5xx, until `INGEST_WAIT_SECONDS` have passed since the call began.
+`catalog-api` answers 503 until its own `release.loaded` is recorded, which can come after
+`audit-service` is healthy. A 4xx is final. An audit event is sent again with the same
+idempotency key, so it is never stored twice.
+
 Exit codes (A12): 0 every found file loaded or loaded before (rejected rows are not an error); 1 a
 batch failed; 2 the generated files are faulty or a migration failed; 3 a dependency did not
 answer in time, or `audit-service` refused an event.
@@ -104,7 +111,9 @@ services/ingest/checks/l2.sh
 published port; another name with `L2_PROJECT=<name>`), runs every step and removes the project,
 its volumes and its images. `KEEP=1` leaves it running; `checks/l2.sh down` removes it. Steps:
 (0) DBR-03; (1) the platform's jobs and `ingest-batch-eu` as the platform starts them; (2) the
-main suite; (3) the container run again; (4) the fixture scenarios on the scratch server; (5) two
+main suite; (3) the container run again; (3b) `catalog-api` restarted while `audit-service`
+refuses its events (503 until its release is recorded), and the container started meanwhile
+retries; (4) the fixture scenarios on the scratch server; (5) two
 containers at once; (6) a class added to the ontology and the repository's compiler run again;
 (7) a restart of the database; (8) the command line.
 

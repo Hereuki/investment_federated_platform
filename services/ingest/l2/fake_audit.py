@@ -8,7 +8,8 @@ seq, event_time and payload_refs.
 It can be told to fail, through paths under /_test/ that the real service does not have. They
 take no credential: this container exists only inside the throw-away test project.
 
-    POST /_test/mode     {"mode": "ok" | "unavailable"}
+    POST /_test/mode     {"mode": "ok" | "unavailable", "only": <caller, optional>}
+                         with "only", the mode holds for that caller; the others are served
     POST /_test/reset    forget every event, mode ok
     GET  /_test/events   everything stored, in order
 
@@ -44,6 +45,7 @@ class State:
     def __init__(self) -> None:
         self.events: list[dict] = []
         self.mode = "ok"
+        self.only: str | None = None
 
 
 state = State()
@@ -92,7 +94,7 @@ async def append(request: Request, caller: Caller = Depends(caller_of)) -> JSONR
     except Exception:
         raise _refuse(422, "validation_failed") from None
     event = _check(body, caller)
-    if state.mode == "unavailable":
+    if state.mode == "unavailable" and state.only in (None, caller.identity):
         raise _refuse(503, "audit_unavailable")
     stored = {"seq": len(state.events) + 1, "event_id": "evt_" + secrets.token_hex(16),
               "event_time": clock.ts(clock.now()), "service": caller.identity, **event}
@@ -104,9 +106,10 @@ async def append(request: Request, caller: Caller = Depends(caller_of)) -> JSONR
 @app.post("/_test/mode")
 async def set_mode(request: Request) -> dict:
     body = await request.json()
-    if body.get("mode") not in ("ok", "unavailable"):
+    if body.get("mode") not in ("ok", "unavailable") or not isinstance(body.get("only"), (str, type(None))):
         raise _refuse(422, "validation_failed")
     state.mode = body["mode"]
+    state.only = body.get("only")
     return {"mode": state.mode}
 
 
@@ -114,6 +117,7 @@ async def set_mode(request: Request) -> dict:
 async def reset() -> dict:
     state.events.clear()
     state.mode = "ok"
+    state.only = None
     return {"mode": state.mode}
 
 

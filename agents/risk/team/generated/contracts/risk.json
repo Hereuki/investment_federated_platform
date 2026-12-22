@@ -1,0 +1,93 @@
+{
+ "contract": "risk",
+ "version": "1.0.0",
+ "agent": "risk",
+ "surface": "rest",
+ "projection": "risk",
+ "display_name": "Risk agent",
+ "description": "Holdings, factor exposures, benchmarks and macro links of a mandate.",
+ "guarantees": {
+  "max_build_age_hours": 168
+ },
+ "operations": [
+  {
+   "name": "factor_exposure_changes",
+   "version": "1.0.0",
+   "summary": "Factor exposures of one portfolio with their change over the last week.",
+   "description": "Returns every factor exposure of the given portfolio, as of the view's time pair, with its value one week earlier and the change between the two, the largest change first (a negative change counts by its size). The data product supplies the change. An exposure without an earlier value is not returned.",
+   "aggregate": false,
+   "parameters": [
+    {
+     "name": "portfolio",
+     "type": "entity",
+     "class": "ifp:Portfolio",
+     "required": true,
+     "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001"
+    }
+   ]
+  },
+  {
+   "name": "fund_holding_weight",
+   "version": "1.0.0",
+   "summary": "Weight of one instrument in one fund's portfolio.",
+   "description": "Returns the weight (percent of portfolio value) of the given instrument in the given fund, as of the view's time pair.",
+   "aggregate": false,
+   "parameters": [
+    {
+     "name": "fund",
+     "type": "entity",
+     "class": "ifp:Fund",
+     "required": true,
+     "description": "Fund id, for example FND-GL-0001"
+    },
+    {
+     "name": "instrument",
+     "type": "entity",
+     "class": "ifp:Instrument",
+     "required": true,
+     "description": "Instrument id, for example INS-GL-0003"
+    }
+   ]
+  },
+  {
+   "name": "holding_totals",
+   "version": "1.0.0",
+   "summary": "Number of holdings of the mandate portfolio, by weight band.",
+   "description": "Counts the holdings of the mandate portfolio in this view in two groups: band large holds the holdings with a weight of 3.0 percent or more, band other the holdings below that. A holding without a weight is not counted. It takes no parameter. This is the one operation whose totals may also be asked from the other cell; a group below the platform's minimum size never leaves its cell.",
+   "aggregate": true,
+   "parameters": []
+  },
+  {
+   "name": "portfolio_factor_exposures",
+   "version": "1.0.0",
+   "summary": "Factor exposures of one portfolio.",
+   "description": "Returns every factor exposure of the given portfolio, as of the view's time pair, with the largest size first (a negative value counts by its size). The view holds one dated value per portfolio and factor, not a history.",
+   "aggregate": false,
+   "parameters": [
+    {
+     "name": "portfolio",
+     "type": "entity",
+     "class": "ifp:Portfolio",
+     "required": true,
+     "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001"
+    }
+   ]
+  },
+  {
+   "name": "portfolio_overview",
+   "version": "1.0.0",
+   "summary": "Value, currency and benchmark of one portfolio.",
+   "description": "Returns the net asset value of the given portfolio, the currency it is counted in and the benchmark it is measured against, as of the view's time pair. A portfolio without a stated value or without a benchmark gives no fact.",
+   "aggregate": false,
+   "parameters": [
+    {
+     "name": "portfolio",
+     "type": "entity",
+     "class": "ifp:Portfolio",
+     "required": true,
+     "description": "Id of a mandate portfolio: PRT-<EU or US>-M<mandate number>, for example PRT-EU-M001 for mandate M-EU-001"
+    }
+   ]
+  }
+ ]
+}

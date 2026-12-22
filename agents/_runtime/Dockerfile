@@ -13,6 +13,7 @@ USER root
 COPY agents/_runtime/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY agents/_runtime/app /app/app
+COPY generated/policy/data.json /app/generated/policy/data.json
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000

@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # AGENT_IMAGE: Set inside each agent image (agents/<agent>/Dockerfile) to the agent the
     # image was built for. Not set in the bare runtime image. Compose never sets it.
     agent_image: str | None = None
+    # Optional limits of api/agent-runtime.md, section 3 (not set by the topology).
+    agent_max_concurrent_runs: int = 2
+    agent_run_timeout_seconds: int = 540
+    agent_guided_max_operations: int = 4
 
     @model_validator(mode="after")
     def _one_agent_one_scope(self) -> "Settings":

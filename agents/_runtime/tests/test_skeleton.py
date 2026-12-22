@@ -27,13 +27,11 @@ def test_healthz_answers_200(client):
     assert response.json() == {"status": "ok", "service": "agent-risk-m001", "cell": "eu"}
 
 
-def test_readyz_answers_200(client):
-    response = client.get("/readyz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ready", "checks": {}}
+def test_readyz_names_its_checks(client):
+    assert set(client.get("/readyz").json()["checks"]) == {"keys", "generated"}
 
 
-@pytest.mark.parametrize("method,path", [("GET", "/"), ("POST", "/v1/runs"), ("GET", "/v1/runs/x/events")])
+@pytest.mark.parametrize("method,path", [("GET", "/"), ("GET", "/v1/runs/x/events")])
 def test_every_other_path_answers_501_with_the_standard_error_body(client, method, path):
     response = client.request(method, path)
     assert response.status_code == 501

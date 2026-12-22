@@ -130,7 +130,8 @@ def signin(username: str) -> str:
                           cookies=cookies)
     if status != 200:
         stop(f"the login page answered {status}")
-    found = re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page)
+    found = (re.search(r'<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"', page)
+             or re.search(r'<form[^>]*action="([^"]+)"[^>]*id="kc-form-login"', page))
     if not found:
         stop("the login page has no login form")
     action = urllib.parse.urlsplit(html.unescape(found.group(1)))

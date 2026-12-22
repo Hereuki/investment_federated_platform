@@ -66,6 +66,18 @@ def main() -> int:
     dup = q(owner, "SELECT product_id, landing_file, count(*) FROM ctl.ingest_batch GROUP BY 1, 2 HAVING count(*) > 1")
     expect(dup == [], "the second run loaded nothing again")
 
+    # builder_reader sees only the rows inside its wall scope (data-model.md, 2.6); no scope, no rows.
+    reader = psycopg.connect(host="record-db", dbname="record", user="builder_reader",
+                             password="test-builder-reader")
+    seen = "SELECT count(*) FROM rec.factor_exposure WHERE id LIKE 'FEX-PRT-EU-M001-%%'"
+    for scope, want in [(None, 0), ("{}", 0), ("{M-EU-002}", 0), ("{M-EU-001}", 16)]:
+        with reader.transaction():
+            if scope is not None:
+                reader.execute("SELECT set_config('ifp.walls', %s, true)", (scope,))
+            got = q(reader, seen)[0][0]
+        expect(got == want, f"builder_reader with scope {scope} sees {got} exposures of M-EU-001 (want {want})")
+    reader.close()
+
     # The database barriers hold whatever the loader does (data-model.md, 2.4).
     writer = psycopg.connect(host="record-db", dbname="record", user="ingest_writer",
                              password="test-ingest-writer", autocommit=True)

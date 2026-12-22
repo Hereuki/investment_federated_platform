@@ -11,7 +11,9 @@ or an IP address.
 
 - allow: the name must resolve and the port must accept a TCP connection.
 - deny:  the connection must NOT open. A name that does not resolve, an unreachable network,
-         a refused connection and a time-out all count as "closed".
+         a refused connection and a time-out all count as "closed". The line says which one
+         it was. A misspelt name would also "not resolve": tests/skeleton/check.sh therefore
+         checks that every name asked for is a service of the platform.
 
 One line is printed per expectation. The exit code is 0 when every expectation holds,
 1 otherwise. Nothing is sent to the other side but the TCP handshake.

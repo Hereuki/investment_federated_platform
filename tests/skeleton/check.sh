@@ -9,10 +9,12 @@
 # platform. It reads the state of the containers, starts the check containers of
 # tests/skeleton/compose.yaml and removes them again.
 #
-#   1  all healthy   every service is running and healthy, every job ended with code 0,
-#                    nothing restarts, nothing was stopped for lack of memory
+#   1  all healthy   every container of the default start exists, every service is running
+#                    and healthy, every job ended with code 0, nothing restarts, nothing
+#                    was stopped for lack of memory
 #   2  ports         only 127.0.0.1:8080, 8081, 8082, 8090 and 8091 are published
-#   3  barriers      allowed pairs connect, forbidden pairs do not (by name)
+#   3  barriers      allowed pairs connect, forbidden pairs do not (by name); every name
+#                    asked for is a service of the platform, so a misspelt name fails
 #   4  barriers      forbidden pairs do not connect by IP address either
 #   5  front door    placeholder pages, sign-in pages of realm ifp, a demo sign-in
 #   6  no admin      Keycloak has no administrator account
@@ -51,6 +53,22 @@ else
     printf '%s\n' "$wrong" | sed 's/^/        /'
 fi
 
+# Every service of the default start must have a container. The image-* services only build
+# an image (scale 0) and never have one.
+expected=$(docker compose config --services | tr -d '\r' | grep -v '^image-' | sort)
+present=$(printf '%s\n' "$states" | cut -d'|' -f1 | sort -u)
+missing=$(printf '%s\n' "$expected" | while read -r name; do
+    printf '%s\n' "$present" | grep -qx "$name" || printf '%s\n' "$name"; done)
+extra=$(printf '%s\n' "$present" | while read -r name; do
+    printf '%s\n' "$expected" | grep -qx "$name" || printf '%s\n' "$name"; done)
+if [ -z "$missing" ] && [ -z "$extra" ] && [ "$total" = "$(printf '%s\n' "$expected" | wc -l | tr -d ' ')" ]; then
+    ok "the containers are exactly the $total services and jobs of the default start"
+else
+    fail "the containers are not the ones of the default start ($total containers)"
+    [ -z "$missing" ] || printf '%s\n' "$missing" | sed 's/^/        no container: /'
+    [ -z "$extra" ] || printf '%s\n' "$extra" | sed 's/^/        not in the default start: /'
+fi
+
 ids=$(docker compose ps -a -q)
 # shellcheck disable=SC2086
 inspected=$(docker inspect --format '{{.Name}} restarts={{.RestartCount}} out_of_memory={{.State.OOMKilled}}' $ids)
@@ -76,6 +94,21 @@ fi
 
 # ---------------------------------------------------------------------------------------
 title "3 barriers by name, and 5 front door"
+
+# A "deny" by name also holds when the name does not exist at all. So every name the check
+# containers ask for must be a service of the platform (part 1 showed that each of those has
+# a container). Then "the name does not resolve" can only mean: not on a shared network.
+asked=$(grep -o -E '(allow|deny)=[A-Za-z0-9.-]+:[0-9]+' tests/skeleton/compose.yaml \
+    | sed -E 's/^(allow|deny)=//; s/:[0-9]+$//' | sort -u \
+    | grep -v -E '^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|example\.com|localhost)$')
+unknown=$(printf '%s\n' "$asked" | while read -r name; do
+    printf '%s\n' "$expected" | grep -qx "$name" || printf '%s\n' "$name"; done)
+if [ -n "$asked" ] && [ -z "$unknown" ]; then
+    ok "every name the checks ask for is a service of the platform ($(printf '%s\n' "$asked" | wc -l | tr -d ' ') names)"
+else
+    fail "these names in tests/skeleton/compose.yaml are no service of the platform:"
+    printf '%s\n' "$unknown" | sed 's/^/        /'
+fi
 
 # All check containers start side by side and end on their own.
 if ! $CHECKS up --build >/dev/null 2>&1; then

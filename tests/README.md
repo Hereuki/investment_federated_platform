@@ -50,9 +50,9 @@ with the number of failed checks and exit code 1. It takes about two minutes*.
 
 | Part | What it shows |
 |---|---|
-| 1 all healthy | every service is running and healthy, every job ended with code 0, no container was restarted or stopped for lack of memory (`docs/contracts/topology.md`, section 5.5) |
+| 1 all healthy | every container of the default start exists, every service is running and healthy, every job ended with code 0, no container was restarted or stopped for lack of memory (`docs/contracts/topology.md`, section 5.5) |
 | 2 ports | only `127.0.0.1:8080`, `8081`, `8082`, `8090` and `8091` are published |
-| 3 barriers by name | from inside 12 containers: allowed pairs connect, forbidden pairs do not |
+| 3 barriers by name | from inside 12 containers: allowed pairs connect, forbidden pairs do not. Every name asked for must be a service of the platform, so a misspelt name fails |
 | 4 barriers by IP address | forbidden pairs do not connect by address either |
 | 5 front door | placeholder pages on 8080 and 8081, sign-in pages of realm `ifp` on 8082, a demo user of each cell signs in, a wrong password is refused, `/admin/` and the master realm are 404 |
 | 6 no administrator | the realm `master` of Keycloak has no user |
@@ -65,6 +65,15 @@ All healthy. Every line must read `running healthy 0` or `exited  0`:
 
 ```
 docker compose ps -a --format "{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}"
+```
+
+All there. The first command lists the services of the start, the second the containers.
+Leave out the `image-` lines of the first list (they only build an image). Then both lists
+must hold the same names:
+
+```
+docker compose config --services
+docker compose ps -a --format "{{.Service}}"
 ```
 
 Published ports. A published port is written with an arrow, for example
@@ -99,7 +108,9 @@ sees the names and the routes that container sees, no more and no fewer. Then
 `netprobe.py` tries to open connections:
 
 - `allow=<host>:<port>` must connect;
-- `deny=<host>:<port>` must not: no name, no route, refused or no answer.
+- `deny=<host>:<port>` must not: no name, no route, refused or no answer. The line printed
+  says which. A misspelt name would also give "no name", so `check.sh` first checks that
+  every name in `compose.yaml` is a service of the platform.
 
 The pairs checked are taken from the network tables of `docs/contracts/topology.md`,
 section 3. Among the forbidden ones:

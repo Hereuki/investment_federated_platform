@@ -376,7 +376,7 @@ searched by cosine distance on the query API's own connection as the build's rea
 |---|---|
 | `statement` | the chunk's `text` (composed by the builder from the projection spec, never by a model) |
 | `subject` | `class` = the chunk's `subject_class`, `id` = `subject_id`, `label` = `subject_id` |
-| `values` | `chunk_id`, `profile`, `similarity` (string, 0 to 1, three decimals: 1 minus the cosine distance), `refs` (string: the chunk's referenced entities, each as `<class in snake_case>/<id>`, sorted, separated by one space; for example `"holding/HLD-PRT-EU-M001-INS-GL-0042 instrument/INS-GL-0042 issuer/ISS-GL-0042 portfolio/PRT-EU-M001"`) |
+| `values` | `chunk_id`, `profile`, `similarity` (string, 0 to 1, three decimals: 1 minus the cosine distance), `refs` (string: the chunk's referenced entities, each as `<class in snake_case>/<id>`, sorted, separated by one space; for example, from a Risk build, `"holding/HLD-PRT-EU-M001-INS-GL-0042 instrument/INS-GL-0042 issuer/ISS-GL-0042 mandate/MND-EU-001 portfolio/PRT-EU-M001"`: the mandate is there because its name stands in the text of the chunk) |
 | `provenance` | `data_product` = the chunk's `source`; `valid_from`, `known_at` from the chunk; `valid_to` null; the rest from `source_stamp` |
 
 ```json

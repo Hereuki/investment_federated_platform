@@ -6,12 +6,13 @@ did not fit each other. This file records every open point with its decision. Th
 written into the contracts; this file says where, and which folders must follow.
 
 The decisions were reviewed twice. Section 9 lists what the second review found and what was
-done with each finding. Section 10 says where every reported open point went.
+done with each finding. Section 10 says where every reported open point went. When the three
+folders had followed, the whole branch was reviewed once more: section 11.
 
 How to read it:
 
 - **Id**: `S-<nn>`. Other files refer to these ids. Ids from `S-72` on came with the second
-  review.
+  review; `S-91` came with the review of the finished branch.
 - **Source**: the list the point came from (`ontology`, `data products`, `agents`: the reports
   of the three branches and their README files), the direction of the lead (`D-1` to `D-13`)
   and the second review (`review`).
@@ -71,7 +72,8 @@ keep version `1.0.0`.
 | S-16 | D-5; agents; review | `terms.properties` limits both: what a template may read and what a build copies. A build table has only the listed property columns. The layout says how the compiler applies the first limit | layout 4.2, 4.3; data-model 3.3; api/projection-builder step 1 | C08, B16 |
 | S-17 | D-6; agents | A total names no entity and no record. `holding_totals` returns one fact per weight band with `weight_band`, `holding_count`, `group_size`. The subject has only a label (`Weight band large`); class and id are null; no column is an entity; there is no `provenance_of`. In the fact's provenance `data_product`, `owner`, `valid_from`, `valid_to`, `known_at` and `quality_score` are null; `freshness_ok` and `synthetic` describe the whole build. The same shape in an ordinary session and across cells. Template in layout 4.4 | layout 4.4; tokens 4.4; api/query-api 9; api/web (Evidence tabs); demo 8 | AG, CHK, C08, Q18, other: web app |
 | S-77 | review | A total carries no free text. Every column of a total is `integer`, `decimal`, `boolean` or `enum`, and an `enum` column states `values`, the closed list of its group labels. No `entity`, `string`, `date` or `dateTime` column. The `SELECT` returns exactly the variables of the columns. `label` names `enum` columns only, `statement` names columns only. The query API checks every row again at run time: an enum value outside `values`, or an address, ends the request with 500 `internal_error`; the home side refuses a remote envelope that breaks the rule (502 `xregion_remote_invalid`). In the demo: `{ name: weight_band, var: weight_band, type: enum, values: [large, other] }` | layout 4.4, 8 (`aggregate_rule`); api/query-api 9, 9.1, test row 39; test plan xregion-broker | AG, CHK, C08, Q18 |
-| S-78 | review | No walled or resident value in a text the platform shows or sends: `instructions.md`, `agent.yaml`, the `summary` and `description` of a template, the description of a parameter, the text of a question. The compiler cannot know which values are walled; the semantics checker tests the rule for the planted values (code `planted_value`) and the barrier tests search every prompt for the markers | layout 4.6 | AG (already so), CHK (already so) |
+| S-78 | review | No walled or resident value in a text the platform shows or sends: `instructions.md`, `agent.yaml`, the `summary` and `description` of a template, the description of a parameter, the text of a question. The compiler cannot know which values are walled; the semantics checker tests the rule for the planted values (code `planted_value`) and the barrier tests search every prompt for the markers | layout 4.6 | AG, CHK (both: see S-91) |
+| S-91 | review of the branch | The text and the parameters of a question name a walled or resident record by its id, never by one of its values. `ops-q2` and `ops-q4-regional` named a regional fund by its name ("the Atlas Europe Equity Fund"); the routing form holds the entries of both cells and is in images of both cells, so the name of an EU fund was in the US images and the reverse. Now the text is "fund FND-<R>-0001". The name of a global record (an issuer, a global fund) may stand in a text. The checker searches the routing form of every entry (id, text, scopes, cells, time, use, operation, parameters) for the planted values, and the names of the six regional funds are among them; the expected values are not searched | layout 4.5, 4.6; demo 8 | AG, CHK |
 | S-18 | D-1, D-6; ontology | The example of `api/xregion-broker.md` used an invented operation, `ifp:Sector` and a fact with an entity. It now shows `holding_totals` with the shape of S-17 | api/xregion-broker | - |
 
 ### 1.4 Ontology rules
@@ -766,6 +768,16 @@ Folder `agents/`, and the agent part of the checker. The steps have the ids `C-1
     dates) and no longer the old ones.
   - Run: `docker build -f tests/semantics/Dockerfile --target test .`.
 - **C-17.** `systems/`: no change. `tests/semantics/test_systems_files.py` stays.
+- **C-18.** Ops, `questions.yaml` (S-91): the texts of `ops-q2` and `ops-q4-regional` name
+  the regional fund by its id: "Which regulation governs fund FND-{CELL}-0001?" and "What is
+  the registration number of fund FND-{CELL}-0001?". Parameters and expected values stay.
+- **C-19.** Client, `projection.yaml`: `restriction_text` gets `refs:
+  [["ifp:excludesSector"]]`. The wording of a restriction names the sector node it excludes
+  without a placeholder (S-15).
+- **C-20.** Checker (S-91): `agentlib.routing_form` and `routing_form_findings`; the names of
+  the regional funds in `planted.names`; the group `routing` in `bad_cases.yaml`; the path of
+  a `MandateRestriction` chunk in `chunk_refs`; the files of a system are searched for planted
+  values; the second half of DPR-17 is a check and no longer a skip.
 
 What stays as it is, in all three lists:
 
@@ -784,7 +796,7 @@ What stays as it is, in all three lists:
 | ingest | api/ingest A7 (load order with both ends), A9 (check kind `scale`: fewer decimals accepted, more rejected; either end resolved; null end; `not_future`), layout 3.6, 7.6, 7.7 |
 | projection builder (16) | api/projection-builder section 2 (its image holds the test forms only), steps 1 to 4 (property columns, weights, chain depth, chunk text, `chunk_id`, `refs` with path steps and the name net) and section 7 (question tests from `generated/questions/<agent>.tests.json`, `cells`, comparison, provenance columns; expected values never logged), test rows 33 to 40; data-model 3.3 |
 | query API (18) | api/query-api 4.2 (chunk rule), 6.1 (`values.refs`), 6.2 (decimal form with `fixed`, `dateTime` with `Z`), 9 and 9.1 (totals: shape, no free text, the run-time check, the check of a remote envelope), test rows 19, 36 to 40; tokens 4.4; layout 7.10 (quality exemption of a total) |
-| ask service (21), agent runtime | api/ask-service 5.2 and routing; api/agent-runtime, guided mode: they hold the routing form `generated/questions/<agent>.json` only, with no expected value; entries of the other cell or scope are skipped (`holds_here`); entries with the same question text are one match |
+| ask service (21), agent runtime | api/ask-service 5.2 and routing; api/agent-runtime, guided mode: they hold the routing form `generated/questions/<agent>.json` only, with no expected value; entries of the other cell or scope are skipped (`holds_here`); entries with the same question text are one match. The routing form holds no value of a walled or resident record (S-91); `ops-q2` and `ops-q4-regional` now have one text for both cells, with `{CELL}` |
 | catalog API | api/catalog-api 5.1, 5.9: `other_names`, kind `attribute`; data-model `cat.glossary_term` |
 | oversight service | api/oversight-service: the list of Risk operations holds `factor_exposure_changes` |
 | web app | api/web, Evidence tabs: a fact of a total has no class, no id and no record provenance; it is exempt from the quality mark (S-89) |
@@ -804,6 +816,7 @@ These files are edited by another branch. The change is small in each case.
 | `docs/contracts/api/embedding.md`, the example request (the line with "quantity 12500") | the text is a chunk about a fund holding; its quantity is the one of `demo-world.md`, 7.2: "... weight 4.5 percent, quantity 104000." |
 | `docs/design/design.md` (the row "Entity-resolution tooling") and `docs/design/left-out.md` (the same row) | "the dated ISIN / LEI / FIGI crosswalk" becomes "matching on platform ids; a dated identifier crosswalk is left out of this build" (S-64) |
 | `docs/contracts/README.md` | name this file in the list of contract files |
+| `docs/contracts/CHANGES-AFTER-REVIEW.md`, the row "Example and caps of `policy/data.json`" | "the caps are eight numbers" was true when it was written. Either leave the record as it is, or add "(nine since `chain_depth_cap`, S-27)" |
 
 Looked at and found to need no change: `docs/contracts/api/ontop-supervisor.md` (its admission
 checks do not look at prefix lines, S-24); the design documents on "the same structure" (S-73
@@ -839,6 +852,21 @@ These can be turned back without touching the rest.
 - **Research build bound 6,000 rows (S-55).** A bound from the row counts of section 6 of the
   demo world; no build has been run against it.
 - **`cross_product` and `link_untied` stay checker rules (S-81).**
+- **A regional fund is named by its id in a question text (S-91).** The other way: keep the
+  names and write an exemption into `generated-layout.md`, 4.5 and 4.6 ("the name of a
+  resident entity behind no wall may stand in a question text; a marker or a walled value may
+  not"). The id was chosen because it needs no exemption from the rule that resident data
+  stays in its cell. Turning it back touches `agents/ops/questions.yaml`, `demo-world.md`
+  section 8, the two layout paragraphs and `planted.names` of the checker.
+- **`research-q4` keeps the name of the target issuer in its text.** The issuer is a global
+  record and the text is a question, not a statement. But the entry of each cell asks about
+  the issuer its cell's deal targets, and the entries of both cells are in the routing form.
+  With real data such a question could not be shipped as a suggestion; the demo keeps it,
+  because the barrier test asks the same question behind no wall and expects no fact.
+- **What "used by a guarantee" means in DPR-17.** At least one agent contract reads the
+  product, every contract that reads it states both guarantees, and its `min_quality_score`
+  is not above the product's `quality_target`. The freshness target is not compared with
+  `max_build_age_hours`.
 
 ---
 
@@ -1001,3 +1029,25 @@ ontology writer, "ontology F" the one of its fixer, and so on.
 | agents F | 18 US restriction texts | S-59 |
 | agents F | 19 research build size | S-55 |
 | agents F | new checker codes `column_type`, `subject_class`, `planted_value`, `publish_test_empty`, `chunk_names_restrictable` | S-80, S-78, S-81, S-15 |
+
+---
+
+## 11. The review of the finished branch
+
+When the ontology, the data products, the agents and the checker had followed sections 3 to 5,
+one reviewer read the whole branch. No blocker. Each finding and what was done:
+
+| Finding | Grade | Done | Where |
+|---|---|---|---|
+| M1: four question texts of the Ops agent hold the name of a regional fund; the contracts disagree (layout 4.5 against demo 8) and the checker does not see it | major | applied: the texts name the fund by its id; the rule is written out in layout 4.5 and 4.6 and demo 8; the checker searches the routing form of every question and knows the six fund names. A fund name added to `instructions.md` now fails the build | S-91, C-18, C-20 |
+| M1, softer case: `research-q4` names the target issuer of a walled deal | judgement | not applied: the issuer is a global record. Stated as a limit of the demo | section 8 |
+| m1: the second half of DPR-17 was skipped with a reason that was no longer true | minor | applied: the check is written | C-20; `data-products/TESTPLAN.md` |
+| m2: DPR-12 says "no shared resident row"; the ESG topic rows are the same in both cells | minor | applied: the plan names the exception | test plan data-products |
+| m3: the `values.refs` example of a holding chunk lacks the mandate that the name net adds in a Risk build | minor | applied | api/query-api 6.1; api/projection-builder, test row 36 |
+| m4: the chunk `restriction_text` names a sector node without a placeholder and without `refs` | minor | applied | C-19, C-20 |
+| m4, related: in a Trading build a `portfolio_summary` chunk of a fund portfolio names the fund and references only the portfolio | minor | not applied: the fund is no node of a Trading build, so no `refs` path can reach it. This is the stated limit of the name net (S-79). Closing it means adding `ifp:Fund` and `ifp:hasPortfolio` to the Trading contract, which is the team's choice | S-79 |
+| m5: the pages of each agent folder do not name the checker run or the slice | minor | applied | `agents/<agent>/README.md`, `TESTPLAN.md` |
+| m6: counts of an earlier run in two test plans | minor | applied | `ontology/TESTPLAN.md`, `data-products/TESTPLAN.md` |
+| m7: two sensitivities of the sample world are not in the scale form | minor | applied | `tests/semantics/fixtures/agents/sample_world.yaml` |
+| m8: two raw landing files have more lines than `row_budget` | note | nothing to do: the extra lines are the planted rows to reject, which demo 6 does not count | - |
+| "eight numbers" in `CHANGES-AFTER-REVIEW.md` | - | listed | section 7 |

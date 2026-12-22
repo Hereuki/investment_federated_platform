@@ -992,7 +992,10 @@ them.
 **Expected values are test data and stay with the builder.** `expect.facts`, `fact_count` and
 `must_not_contain` are in no other image. They are never stored in a database, never embedded,
 never written to a log or an audit payload and never sent to a model. A question text and its
-parameters hold identifiers, never a value of a walled or resident record (4.6).
+parameters hold identifiers, never a value of a walled or resident record (4.6). So a mandate,
+a portfolio and a regional fund are named by their ids ("fund FND-{CELL}-0001"), never by
+their names; the name of a global record (an issuer, a global fund) may stand in a text. The
+rule covers every key of the routing form, because that form is in images of both cells.
 
 One source file holds the entries of both cells, and the images are the same in both cells. So
 the builder's image holds the expected values of both cells, as the image of the generators
@@ -1025,8 +1028,10 @@ Rules:
   the description of a parameter and the text of a question hold no value of a walled or
   resident record. The compiler cannot know which values are walled. The semantics checker
   tests the rule for the planted values of `demo-world.md` (the text and number markers, the
-  planted client and contact names, the planted exposures and mandate holdings; code
-  `planted_value`), and the barrier tests search every prompt for the markers.
+  planted client and contact names, the names of the regional funds, the planted exposures
+  and mandate holdings; code `planted_value`), and the barrier tests search every prompt for
+  the markers. In `questions.yaml` it tests the keys of the routing form (4.5); the expected
+  values are test data and may hold these values.
 
 ---
 

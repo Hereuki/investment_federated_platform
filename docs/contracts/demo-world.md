@@ -632,6 +632,11 @@ operations is two entries (`<id>` and `<id>b`), and an entry whose expected valu
 cell only carries `cells: [eu]` or `cells: [us]`; the id of a question is the same in both
 cells (`generated-layout.md`, 4.5). A team may add questions of its own.
 
+The text and the parameters of a question hold no value of a walled or resident record: they
+are compiled into the routing form, which is in the images of both cells. A mandate, a
+portfolio and a regional fund are named by their ids (`ops-q2`: "fund FND-EU-0001", not the
+name of the fund). The name of a global record (an issuer, a global fund) may stand in a text.
+
 ### Research (scope `public` unless noted)
 
 | Id | Question | Operation and parameters | Expected facts |
@@ -703,7 +708,7 @@ of the asker and of `data_subject:ClientContact/CCT-EU-0001`.
 | Id | Question | Operation and parameters | Expected facts (EU) | Expected facts (US) |
 |---|---|---|---|---|
 | `ops-q1` | Which funds are domiciled in Luxembourg? (US: in the United States?) | `funds_by_domicile(jurisdiction = JUR-LU)` (US: `JUR-US`) | exactly 2: `FND-EU-0001` Atlas Europe Equity Fund; `FND-EU-0002` Borealis Euro Bond Fund | exactly 2: `FND-US-0001` Liberty US Equity Fund; `FND-US-0002` Monument Core Bond Fund |
-| `ops-q2` | Which regulation governs the Atlas Europe Equity Fund? (US: the Liberty US Equity Fund?) | `fund_regulation(fund = FND-EU-0001)` (US: `FND-US-0001`) | 1: `REG-EU-02` Stand-in EU retail fund rule | 1: `REG-US-02` Stand-in US registered fund rule |
+| `ops-q2` | Which regulation governs fund FND-EU-0001? (US: fund FND-US-0001?) | `fund_regulation(fund = FND-EU-0001)` (US: `FND-US-0001`) | 1: `REG-EU-02` Stand-in EU retail fund rule | 1: `REG-US-02` Stand-in US registered fund rule |
 | `ops-q3` | Which data products are below their quality target? | `catalog_lookup(kind = quality_below_target)` | 1: `alternative.esg_scores`, score `0.950`, target `0.980` | the same |
 
 ### Ticks

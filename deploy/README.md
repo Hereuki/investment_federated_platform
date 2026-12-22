@@ -239,7 +239,6 @@ the entry, render again.
 | Restart policy of third-party services | `unless-stopped`, as for in-house services | a database should come back after a crash too |
 | Health check `opa` | the query is written as two steps: `r := http.send(...); r.status_code == 200` | `opa eval --fail` exits 1 only when the query has no result. The one-comparison query of the contract has the result `false` when OPA is down, so it exits 0 and can never fail (measured: exit 0 with nothing listening; the two-step form exits 1) |
 | `attach: false` on `opa-<cell>` | a plain `docker compose up` does not show OPA's log lines; `docker compose logs opa-<cell>` does | OPA writes two lines for every request, also for its own health check: 24 lines a minute, which would push the welcome text off the screen. Its command line is fixed by the contract |
-| Health check timing | every check gets `start_interval: 2s` besides the timing of `topology.md`, section 5.5 | a container is seen healthy within about 2 seconds of being ready, not at the next 10 second tick |
 | `EDGE_WEB_DEV` on `edge` | set to `${IFP_WEB_DEV:-}` although `topology.yaml` does not list it | `docs/contracts/api/edge.md`, sections 3 and 10, need it for profile `dev`; empty in the default start |
 | Commands | written as a list of words | no second round of shell splitting |
 | Labels | `ifp.kind` (`service`, `job`, `image`), `ifp.zone`, `ifp.cell` on every service | lets you filter, for example `docker ps --filter label=ifp.kind=job` |

@@ -7,7 +7,9 @@
 #
 # The platform does not have to run, and nothing of the platform is touched: the script
 # builds its own images and makes its own volume and network. Every name it makes starts
-# with PREFIX (default "mfcheck-"). At the end it removes what it made.
+# with PREFIX (default "mfcheck-"). At the end it removes what it made in this run. The volume
+# <PREFIX>models is made by part 3 only: a run without part 3 uses the one an earlier run
+# kept, and never removes it.
 #
 #   1  no internet     an empty volume and no network: exit code 1 and the plain message
 #   2  wrong checksum  a copy of the pins with one changed SHA-256: exit code 2, the file is
@@ -23,9 +25,12 @@
 # Settings (environment variables):
 #   PREFIX        start of every name this script makes. Default: mfcheck-
 #   PARTS         which parts to run. Default: "1 2 3 4 5". Parts 4 and 5 need the volume
-#                 that part 3 fills. "1 2" needs no large download.
-#   KEEP_VOLUME   1 keeps the volume <PREFIX>models at the end (tests/embedding/check.sh can
-#                 use it). Default: 0
+#                 that part 3 fills: run them with part 3, or after a run with part 3 and
+#                 KEEP_VOLUME=1. "1 2" needs no large download.
+#   KEEP_VOLUME   1 keeps the volume <PREFIX>models that part 3 of this run made
+#                 (tests/embedding/check.sh can use it). Default: 0. A volume this run did
+#                 not make is kept whatever this says; part 5 changes its content and puts
+#                 it right again.
 #   KEEP_IMAGES   1 keeps the two images this script builds. Default: 0
 #   CUT_MB        part 5: how much of the large file is fetched again. Default: 600
 #
@@ -56,6 +61,7 @@ LLM=llm/Qwen3-4B-Q4_K_M.gguf
 STATE_SCRIPT=services/model-fetch/checks/volume_state.py
 
 failed=0
+made_volume=0 # 1 once part 3 of this run has made $VOLUME; only then is it ours to remove
 ok() { printf 'ok    %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; failed=$((failed + 1)); }
 note() { printf '      %s\n' "$1"; }
@@ -67,7 +73,7 @@ cleanup() {
     docker volume rm "$FAIL_VOLUME" >/dev/null 2>&1
     docker network rm "$NETWORK" >/dev/null 2>&1
     docker image rm "$BAD_IMAGE" >/dev/null 2>&1
-    [ "$KEEP_VOLUME" = "1" ] || docker volume rm "$VOLUME" >/dev/null 2>&1
+    [ "$KEEP_VOLUME" = "1" ] || [ "$made_volume" != "1" ] || docker volume rm "$VOLUME" >/dev/null 2>&1
     [ "$KEEP_IMAGES" = "1" ] || docker image rm "$IMAGE" "$BASE_IMAGE" >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -141,7 +147,12 @@ note "the pins name $pinned_bytes bytes in all; the large file has $llm_bytes by
 
 if wants 3 && docker volume inspect "$VOLUME" >/dev/null 2>&1; then
     fail "the volume $VOLUME exists already, so part 3 would not be a first run. Remove it: docker volume rm $VOLUME"
-    KEEP_VOLUME=1 # it is not ours to remove
+    exit 1
+fi
+# Docker makes a volume that is named in --mount and does not exist. Parts 4 and 5 must not
+# make an empty one that way.
+if ! wants 3 && { wants 4 || wants 5; } && ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then
+    fail "parts 4 and 5 need the volume $VOLUME that part 3 fills. Run part 3 too, or run part 3 first with KEEP_VOLUME=1."
     exit 1
 fi
 docker network create "$NETWORK" >/dev/null 2>&1 || true
@@ -206,6 +217,7 @@ fi
 # ---------------------------------------------------------------------------------------
 if wants 3; then
     title "3 first run: the real download"
+    made_volume=1 # it did not exist before (checked above)
     prepare_volume "$VOLUME"
     started=$(date +%s)
     job "$VOLUME" "$IMAGE" "--network $NETWORK" show
@@ -358,7 +370,9 @@ print(keep)")
 fi
 
 printf '\n'
-[ "$KEEP_VOLUME" = "1" ] && printf 'the volume %s is kept. Remove it with: docker volume rm %s\n' "$VOLUME" "$VOLUME"
+if { [ "$KEEP_VOLUME" = "1" ] || [ "$made_volume" != "1" ]; } && docker volume inspect "$VOLUME" >/dev/null 2>&1; then
+    printf 'the volume %s is kept. Remove it with: docker volume rm %s\n' "$VOLUME" "$VOLUME"
+fi
 if [ "$failed" -eq 0 ]; then
     printf 'model-fetch checks: all hold\n'
     exit 0

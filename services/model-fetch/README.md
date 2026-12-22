@@ -180,8 +180,8 @@ sh services/model-fetch/checks/real.sh
 Needs Docker, a POSIX shell (Linux, macOS, Git Bash, WSL), the internet and about 3 GB of
 disk for Docker. The platform does not have to run and is not touched: the script builds its
 own images and uses its own volume and network, all named `mfcheck-...` (`PREFIX` changes
-that), and removes them at the end. It runs the job as the Compose files run it (user 10001,
-read-only root, no capabilities, 256 MiB).
+that), and removes at the end what it made in this run. It runs the job as the Compose files
+run it (user 10001, read-only root, no capabilities, 256 MiB).
 
 | Part | What it shows |
 |---|---|
@@ -192,8 +192,10 @@ read-only root, no capabilities, 256 MiB).
 | 5 interrupted | the large file is cut back to a `.part` file; the job is started, killed in the middle and started again: it continues the file with a `Range` request and the checksum is right |
 
 `PARTS="1 2"` runs only the first two parts (no large download). `KEEP_VOLUME=1` keeps the
-volume `mfcheck-models`, for `tests/embedding/check.sh`. Part 5 downloads `CUT_MB` (600) MB
-a second time. The header of the script lists every setting.
+volume `mfcheck-models`, for `tests/embedding/check.sh`. Only part 3 makes that volume, and
+only a run that made it removes it: a later run of other parts (`PARTS="4 5"`) uses the kept
+volume and leaves it there; remove it with `docker volume rm mfcheck-models`. Part 5
+downloads `CUT_MB` (600) MB a second time. The header of the script lists every setting.
 
 Without a POSIX shell, parts 3 and 4 are what the platform itself does: start it twice and
 read `docker compose logs model-fetch` (`TESTPLAN.md`, cases 40 and 41).

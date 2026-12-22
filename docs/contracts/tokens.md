@@ -507,6 +507,13 @@ Three rules every reader of an envelope follows:
 | `provenance` | object | `data_product`, `owner`, `valid_from`, `valid_to` (null = still valid), `known_at`, `quality_score` (string, 0-1, or null when the data product has no quality score yet), `freshness_ok` (boolean), `synthetic` (boolean) |
 | `live` | boolean | true only for a latest tick value |
 
+Two kinds of fact leave parts of this empty. A fact of an aggregate operation (a total,
+`generated-layout.md`, 4.4) names no entity and no record: `subject.class` and `subject.id` are
+null, `subject.label` names the group, and in `provenance` the fields `data_product`, `owner`,
+`valid_from`, `valid_to`, `known_at` and `quality_score` are null, while `freshness_ok` and
+`synthetic` describe the whole build. A row of a steward query has a subject of three nulls
+(`api/query-api.md`, section 8).
+
 ### 4.5 Complete example
 
 ```json
@@ -1018,6 +1025,8 @@ its own request.
 
 ### 8.11 `ifp_common.logging`, `ifp_common.migrate`, `ifp_common.health`, `ifp_common.release`, `ifp_common.templates`
 
+(The decimal form and the comparison of expected facts are in 8.12.)
+
 ```python
 def setup_logging() -> None
 def log_event(event: str, level: str = "info", *, ids: dict | None = None, **detail) -> None
@@ -1045,6 +1054,35 @@ def fill(template: dict, parameters: dict, platform_values: dict) -> str
     # platform sets (time pair, limit). Values are written as typed literals, never pasted as
     # text. The projection builder's build test and the query API both use this one routine,
     # so a test question and a served question build the same query.
+```
+
+### 8.12 `ifp_common.decimals` and `ifp_common.questions`
+
+```python
+# ifp_common.decimals
+def fixed(value: "str | int | decimal.Decimal", scale: int) -> str
+    # The written form of a decimal (generated-layout.md, 2.4): exactly `scale` decimals,
+    # rounded half up, away from zero (0.125 -> "0.13", -0.125 -> "-0.13"); no exponent, no "+", no thousands
+    # separator; a zero is written without a minus sign ("0.00", never "-0.00"). Accepts what a
+    # slot returns ("4.50", "37.40000000000000000000", "5"). A float is refused (TypeError):
+    # a value must never pass through binary floating point. Used by the query API for every
+    # decimal of a graph template and by the builder for decimals in chunk texts.
+
+# ifp_common.questions
+def holds_here(entry: dict, cell: str, scope_slug: str) -> bool
+    # True when the cell is in the entry's `cells` and the slug is in its `scopes`.
+    # Used by ask-service, the agent runtime and the builder to skip the other entries.
+
+def matches(entry: dict, rows: list[dict], template: dict) -> list[str]
+    # Compares the result of one question test with what the entry expects
+    # (generated-layout.md, 4.5). `entry` is one entry of the test form, with {cell} and {CELL}
+    # filled. `rows` are the bindings of the SPARQL JSON result, one dict per row, variable
+    # name -> { "type", "value" }. `template` is the compiled template; it gives the column
+    # names, their variables and types. Returns the failures as short codes without any value
+    # ("fact 2: no row", "fact_count", "must_not_contain 1"); an empty list means "pass".
+    # Rules: an `entity` column by the id at the end of the address; a `decimal` as a number;
+    # `integer` and `boolean` by value; a `dateTime` as a moment; every other column as exact
+    # text; `contains` as a substring; `provenance` against the ?_prov_ variables.
 ```
 
 ---

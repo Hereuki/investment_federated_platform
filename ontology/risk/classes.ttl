@@ -63,7 +63,25 @@ ifp:toFactor a owl:ObjectProperty ;
 ifp:exposureValue a owl:DatatypeProperty ;
     rdfs:label "exposure value" ;
     skos:altLabel "exposure size" ;
-    skos:definition "The size of a factor exposure. A positive number means the portfolio moves with the factor, a negative number against it. Zero means no exposure." ;
+    skos:definition "The size of a factor exposure, a unit-free number of the stand-in factor model. A positive number means the portfolio moves with the factor, a negative number against it. Zero means no exposure." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 2 ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" .
+
+ifp:previousExposureValue a owl:DatatypeProperty ;
+    rdfs:label "previous exposure value" ;
+    skos:definition "The size of the same factor exposure one week earlier. Empty when no earlier value exists." ;
+    rdfs:range xsd:decimal ;
+    ifp:scale 2 ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" .
+
+ifp:weeklyChange a owl:DatatypeProperty ;
+    rdfs:label "weekly change" ;
+    skos:altLabel "change over the week" ;
+    skos:definition "The exposure value minus the exposure value one week earlier. Empty when no earlier value exists." ;
+    rdfs:range xsd:decimal ;
+    ifp:scale 2 ;
     ifp:domain "risk" ;
     ifp:coreGraph "risk_factor_exposure" .

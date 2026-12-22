@@ -55,6 +55,10 @@ ifp:datatype a owl:AnnotationProperty ;
     rdfs:label "attribute type" ;
     skos:definition "The type of a relation attribute, one of the six types the platform supports." .
 
+ifp:scale a owl:AnnotationProperty ;
+    rdfs:label "scale" ;
+    skos:definition "The fixed number of decimals of a decimal property or attribute." .
+
 ifp:standInFor a owl:AnnotationProperty ;
     rdfs:label "stands in for" ;
     skos:definition "Names the kind of licensed scheme an invented taxonomy takes the place of. No content of that scheme is held." .
@@ -66,6 +70,10 @@ ifp:synthetic a owl:AnnotationProperty ;
 ifp:conceptClass a owl:AnnotationProperty ;
     rdfs:label "concept class" ;
     skos:definition "The class whose entities the concepts of a taxonomy become." .
+
+ifp:idPrefix a owl:AnnotationProperty ;
+    rdfs:label "id prefix" ;
+    skos:definition "The text put before a concept's notation to make the id of its entity." .
 
 ifp:levels a owl:AnnotationProperty ;
     rdfs:label "number of levels" ;

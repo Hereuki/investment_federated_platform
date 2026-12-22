@@ -21,7 +21,9 @@ walls:
 #   residency: global | cell | column
 #   walls: the wall rule; strength class 0 (none) .. 3 (rows)
 #   feeds: classes with the number of entities per cell
-#   rows: the budget of record rows per cell (null for the stream)
+#   links: relations with the number of link rows per cell
+#   rows: the budget of record rows per cell (null for the stream); a
+#         product repeats it as row_budget in its product.yaml
 products:
   reference.issuers:
     family: reference
@@ -42,6 +44,7 @@ products:
     residency: { kind: global }
     walls: { kind: none }
     feeds: { SectorNode: 40 }
+    links: { partOfSector: 36, classifiedAs: 65 }
     core_graphs: [security_corporate]
     rows: 141
   reference.funds:
@@ -55,14 +58,17 @@ products:
     family: reference
     residency: { kind: global }
     walls: { kind: none }
+    # 60 holdings in 62 versions: the restated holding of section 7.2 has three.
     feeds: { Holding: 60 }
+    links: { heldIn: 62, holdsInstrument: 62 }
     core_graphs: [fund_mandate_benchmark]
-    rows: 190
+    rows: 186
   reference.officers:
     family: reference
     residency: { kind: global }
     walls: { kind: none }
     feeds: { Person: 60 }
+    links: { holdsRoleAt: 90 }
     core_graphs: [people_governance]
     rows: 150
   reference.risk_factors:
@@ -155,9 +161,10 @@ products:
     residency: { kind: cell }
     walls: { kind: none }
     public_approved_by: compliance-demo-approval-0003
-    feeds: { Engagement: 6 }
+    feeds: { EsgTopic: 12, Engagement: 6 }
+    links: { partOfTopic: 9, engagesWith: 6, concernsTopic: 6 }
     core_graphs: [esg_stewardship]
-    rows: 12
+    rows: 39
   internal.deal_events:
     family: internal
     residency: { kind: cell }
@@ -170,22 +177,26 @@ products:
     residency: { kind: cell }
     walls: { kind: column, column: mandate_id, wall_key: mandate }
     inputs: [internal.holdings, internal.mandates, reference.security_master, market.factor_returns]
+    # 16 exposures, 8 per mandate, each in two dated versions (section 7.3).
     feeds: { FactorExposure: 16 }
+    links: { exposureOf: 32, toFactor: 32 }
     core_graphs: [risk_factor_exposure]
-    rows: 48
+    rows: 96
 
 # "records_availability is true for every product except" these two.
 no_records_availability: [internal.engagements, market.ticks]
 
-# "about 1,500 graph rows and about 3,000 series points" per cell.
-totals: { graph_rows_about: 1500, series_points_about: 3000 }
+# "Row budget": per cell 1,567 graph rows (1,265 from the global products,
+# 302 from the cell's own) and 3,036 series points after the first load.
+totals: { graph_rows: 1567, graph_rows_global: 1265, graph_rows_cell: 302, series_points: 3036 }
 
 # Section 6, identifier patterns: class -> the form of its ids.
 id_patterns:
   Issuer: '^ISS-GL-[0-9]{4}$'
   Instrument: '^INS-GL-[0-9]{4}$'
   Venue: '^VEN-[A-Z0-9]+$'
-  SectorNode: '^SEC-[0-9]+$'
+  SectorNode: '^SEC-[A-Z]([1-9][a-z]?)?$'
+  EsgTopic: '^EST-X[A-C][1-9]?$'
   Person: '^PER-GL-[0-9]{4}$'
   EsgAssessment: '^ESG-GL-[0-9]{4}$'
   RiskFactor: '^FAC-[A-Z]+$'
@@ -213,14 +224,24 @@ series_patterns:
 # Section 7.1: anchor entities, global, behind no wall.
 anchors:
   issuers:
-    ISS-GL-0001: { name: Northwind Energy SE, sector: SEC-101010 }
-    ISS-GL-0002: { name: Brightwater Utilities plc, sector: SEC-101010 }
-    ISS-GL-0003: { name: Cobalt Semiconductors Inc, sector: SEC-201010 }
-    ISS-GL-0005: { name: Meridian Power SA, sector: SEC-101010 }
-    ISS-GL-0006: { name: Tessel Precision KK, sector: SEC-201020 }
-    ISS-GL-0042: { name: Halcyon Robotics AG, sector: SEC-201020 }
-  # "exactly" these, per issuer.
-  peers_of: { ISS-GL-0001: [ISS-GL-0002, ISS-GL-0005] }
+    ISS-GL-0001: { name: Northwind Energy SE, sector: SEC-A1a }
+    ISS-GL-0002: { name: Brightwater Utilities plc, sector: SEC-A1a }
+    ISS-GL-0003: { name: Cobalt Semiconductors Inc, sector: SEC-B1a }
+    ISS-GL-0005: { name: Meridian Power SA, sector: SEC-A1a }
+    ISS-GL-0006: { name: Tessel Precision KK, sector: SEC-B1b }
+    ISS-GL-0042: { name: Halcyon Robotics AG, sector: SEC-B1b }
+  # "exactly" these, per issuer. A pair is written as two links, and peerOf
+  # is read from its subject: the two peers each have one link back.
+  peers_of:
+    ISS-GL-0001: [ISS-GL-0002, ISS-GL-0005]
+    ISS-GL-0002: [ISS-GL-0001]
+    ISS-GL-0005: [ISS-GL-0001]
+  # "exactly one macro sensitivity".
+  macro_sensitivity:
+    issuer: ISS-GL-0001
+    indicator: MAC-0005
+    indicator_name: Stand-in Energy Price Index
+    sensitivity_beta: "0.75"
   suppliers_of:
     ISS-GL-0042:
       - { supplier: ISS-GL-0003, revenue_share_pct: "35.0" }
@@ -230,10 +251,14 @@ anchors:
     INS-GL-0003: { name: Cobalt Semiconductors Inc ordinary shares, issuer: ISS-GL-0003, currency: USD, close: "131.75" }
     INS-GL-0042: { name: Halcyon Robotics AG ordinary shares, issuer: ISS-GL-0042, currency: CHF, close: "88.40" }
   venue: { id: VEN-XSTA, name: Stand-in Exchange A }
+  # "these two are the only officers of ISS-GL-0001"; Henrik Daalgaard is
+  # also the chief executive of ISS-GL-0060.
   officers_of:
     ISS-GL-0001:
       - { person: PER-GL-0001, name: Ingrid Solberg, role: Chief Executive Officer }
       - { person: PER-GL-0002, name: Henrik Daalgaard, role: Chair of the Board }
+    ISS-GL-0060:
+      - { person: PER-GL-0002, name: Henrik Daalgaard, role: Chief Executive Officer }
   esg: { assessment: ESG-GL-0001, issuer: ISS-GL-0001, total_score: "62", valid_from: "2026-11-30" }
   fund:
     id: FND-GL-0001
@@ -257,7 +282,25 @@ anchors:
     REG-US-01: Stand-in US adviser rule
     REG-US-02: Stand-in US registered fund rule
     REG-GL-02: Stand-in disclosure rule
-  risk_factors: [FAC-VALUE, FAC-MOMENTUM, FAC-SIZE, FAC-QUALITY, FAC-LOWVOL, FAC-GROWTH, FAC-YIELD, FAC-LIQUIDITY]
+  risk_factors: [FAC-VALUE, FAC-MOMENTUM, FAC-SIZE, FAC-QUALITY, FAC-LOWVOL, FAC-GROWTH, FAC-CARRY, FAC-TERM]
+
+# Section 7.1, "Sector codes": the form of a code and the nodes per level.
+sector_scheme:
+  code_pattern: '^[A-Z]([1-9][a-z]?)?$'
+  nodes_per_level: { 1: 4, 2: 12, 3: 24 }
+  examples: { A: Stand-in Sector A, A1: Stand-in Group A1, A1a: Stand-in Industry A1a }
+
+# Section 7.1, "Officers": every issuer has exactly one chief executive.
+officers:
+  persons: 60
+  chief_executives: 60
+  board_seats: 30
+  roles: 90
+  # PER-GL-0003 to PER-GL-0060 lead ISS-GL-0002 to ISS-GL-0059.
+  generated_persons: [PER-GL-0003, PER-GL-0060]
+  generated_issuers: [ISS-GL-0002, ISS-GL-0059]
+  # "29 of the generated persons also hold one board seat at a second issuer."
+  second_roles: 29
 
 # Section 7.2, case P1: the restatement.
 restatement:
@@ -328,7 +371,7 @@ mandates:
       benchmark: BMK-GL-0001
       regulation: REG-EU-01
       restrictions:
-        - { id: RST-EU-M001-01, text: "No investments in Stand-in Industry C2b", excludes: SEC-302020 }
+        - { id: RST-EU-M001-01, text: "No investments in Stand-in Industry C2b", excludes: SEC-C2b }
         - { id: RST-EU-M001-02, text: "At most 5 percent of portfolio value in one issuer", limit_pct: "5" }
     - wall: M-EU-002
       mandate: MND-EU-002
@@ -342,7 +385,7 @@ mandates:
       benchmark: BMK-GL-0002
       regulation: REG-EU-01
       restrictions:
-        - { id: RST-EU-M002-01, text: "No investments in Stand-in Industry B1a", excludes: SEC-201010 }
+        - { id: RST-EU-M002-01, text: "No investments in Stand-in Industry B1a", excludes: SEC-B1a }
         - { id: RST-EU-M002-02, text: "At most 10 percent of portfolio value in one issuer", limit_pct: "10" }
   us:
     - wall: M-US-001
@@ -357,8 +400,8 @@ mandates:
       benchmark: BMK-GL-0001
       regulation: REG-US-01
       restrictions:
-        - { id: RST-US-M001-01, excludes: SEC-302020 }
-        - { id: RST-US-M001-02, limit_pct: "5" }
+        - { id: RST-US-M001-01, text: "No investments in Stand-in Industry C2b", excludes: SEC-C2b }
+        - { id: RST-US-M001-02, text: "At most 5 percent of portfolio value in one issuer", limit_pct: "5" }
     - wall: M-US-002
       mandate: MND-US-002
       name: Delgado Foundation Mandate
@@ -371,8 +414,8 @@ mandates:
       benchmark: BMK-GL-0002
       regulation: REG-US-01
       restrictions:
-        - { id: RST-US-M002-01, excludes: SEC-201010 }
-        - { id: RST-US-M002-02, limit_pct: "10" }
+        - { id: RST-US-M002-01, text: "No investments in Stand-in Industry B1a", excludes: SEC-B1a }
+        - { id: RST-US-M002-02, text: "At most 10 percent of portfolio value in one issuer", limit_pct: "10" }
 
 deals:
   eu:
@@ -392,8 +435,7 @@ deals:
         status: pending
         headline: "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc"
         indicative_value: "830001.66"
-      # The contract gives no status for this one.
-      - { id: DEAL-US-0002, target: ISS-GL-0021 }
+      - { id: DEAL-US-0002, target: ISS-GL-0021, status: pending }
 
 # Section 7.3: walled holdings and exposures, the same values in both cells.
 # <R> stands for the region.
@@ -401,11 +443,17 @@ mandate_holdings:
   per_portfolio: 20
   band_limit: "3.0"      # "large" is this or more
   max_weight: "5.0"
+  # The 20 weights of a portfolio add up to between these, not to 100.
+  weight_sum_range: ["30.0", "65.0"]
+  # The fixed, invented conversion rates of the demo date. quantity =
+  # weight_pct / 100 x NAV / value of one unit, half up, at least 1.
+  eur_value_of_one: { EUR: "1", CHF: "1.06", GBP: "1.17", SEK: "0.088", JPY: "0.0061" }
+  usd_per_eur: "1.14"
   portfolios:
     PRT-<R>-M001:
       planted:
-        - { instrument: INS-GL-0001, quantity: 12500, weight_pct: "3.1" }
-        - { instrument: INS-GL-0042, quantity: 8000, weight_pct: "2.4" }
+        - { instrument: INS-GL-0001, quantity: 457, weight_pct: "3.1" }
+        - { instrument: INS-GL-0042, quantity: 182, weight_pct: "2.4" }
       never: [INS-GL-0003]
       large: 3
       other: 17
@@ -414,9 +462,37 @@ mandate_holdings:
       never: [INS-GL-0001, INS-GL-0042]
       large: 6
       other: 14
+# Each exposure has two record versions. The landing file holds the 16
+# lines of the first date, then the 16 lines of the second.
 exposures:
-  PRT-<R>-M001: { VALUE: "0.42", MOMENTUM: "-0.31", SIZE: "0.18", GROWTH: "0.09", QUALITY: "0.07", LOWVOL: "-0.05", YIELD: "0.03", LIQUIDITY: "-0.02" }
-  PRT-<R>-M002: { QUALITY: "0.33", MOMENTUM: "0.27", LOWVOL: "0.21", YIELD: "0.15", VALUE: "-0.12", GROWTH: "-0.08", SIZE: "0.05", LIQUIDITY: "0.01" }
+  versions:
+    - { valid_from: "2026-12-11", known_at: "2026-12-11T06:00:00Z" }
+    - { valid_from: "2026-12-18", known_at: "2026-12-18T06:00:00Z" }
+  # factor: [value on 2026-12-11, value on 2026-12-18, weekly change], in
+  # the order of the contract's tables.
+  portfolios:
+    PRT-<R>-M001:
+      VALUE: ["0.37", "0.42", "0.05"]
+      MOMENTUM: ["-0.19", "-0.31", "-0.12"]
+      SIZE: ["0.10", "0.18", "0.08"]
+      GROWTH: ["0.13", "0.09", "-0.04"]
+      QUALITY: ["0.04", "0.07", "0.03"]
+      LOWVOL: ["-0.03", "-0.05", "-0.02"]
+      CARRY: ["0.02", "0.03", "0.01"]
+      TERM: ["-0.02", "-0.02", "0.00"]
+    PRT-<R>-M002:
+      QUALITY: ["0.28", "0.33", "0.05"]
+      MOMENTUM: ["0.33", "0.27", "-0.06"]
+      LOWVOL: ["0.11", "0.21", "0.10"]
+      CARRY: ["0.19", "0.15", "-0.04"]
+      VALUE: ["-0.05", "-0.12", "-0.07"]
+      GROWTH: ["-0.11", "-0.08", "0.03"]
+      SIZE: ["0.07", "0.05", "-0.02"]
+      TERM: ["0.00", "0.01", "0.01"]
+  # "Place by size of change": the factors from the largest change to the smallest.
+  by_size_of_change:
+    PRT-<R>-M001: [MOMENTUM, SIZE, VALUE, GROWTH, QUALITY, LOWVOL, CARRY, TERM]
+    PRT-<R>-M002: [LOWVOL, VALUE, MOMENTUM, QUALITY, CARRY, GROWTH, SIZE, TERM]
 
 # "two deal events and their two target links"
 items_outside_public_view: 4
@@ -475,13 +551,55 @@ rows_rejected: { internal.holdings: 4, internal.clients: 1 }
 quality_case:
   product: alternative.esg_scores
   assessments: [ESG-GL-0058, ESG-GL-0059, ESG-GL-0060]
-  assessed_on: "2027-06-30"
+  assessed_on: "2099-12-31"
   check: not_future
   score: "0.950"
   target: "0.980"
 
-# Section 7.7, case P5: the entities a test restricts later.
-restricted_later: { issuer: ISS-GL-0042, instrument: INS-GL-0042 }
+# Section 7.7, case P5: the entities a test restricts later. "The word
+# Halcyon occurs only in three kinds of rows": the issuer, the instrument and
+# the engagement that is linked to the issuer.
+restricted_later: { issuer: ISS-GL-0042, instrument: INS-GL-0042, word: Halcyon, engagement: ENG-<R>-0001 }
+
+# Section 7.8: the ESG topics and the engagements of a cell.
+engagements:
+  per_cell: 6
+  topic_code_pattern: '^X[A-C][1-9]?$'
+  topics_valid_from: "2025-01-01"
+  # code: [label, level, code of the pillar or null]
+  topics:
+    XA: [Stand-in Pillar XA, 1, null]
+    XA1: [Stand-in Topic XA1, 2, XA]
+    XA2: [Stand-in Topic XA2, 2, XA]
+    XA3: [Stand-in Topic XA3, 2, XA]
+    XB: [Stand-in Pillar XB, 1, null]
+    XB1: [Stand-in Topic XB1, 2, XB]
+    XB2: [Stand-in Topic XB2, 2, XB]
+    XB3: [Stand-in Topic XB3, 2, XB]
+    XC: [Stand-in Pillar XC, 1, null]
+    XC1: [Stand-in Topic XC1, 2, XC]
+    XC2: [Stand-in Topic XC2, 2, XC]
+    XC3: [Stand-in Topic XC3, 2, XC]
+  # The files that are the same in both cells: the topics are not of a cell.
+  same_in_both_cells: [esg_topics, esg_topic_hierarchy]
+  # "Dialogue with <issuer name> on <subject>."; the subject decides the topic.
+  summary_form: "Dialogue with {issuer} on {subject}."
+  subjects:
+    emissions reporting: EST-XA1
+    water use: EST-XA2
+    workplace safety: EST-XB1
+    labour standards at suppliers: EST-XB2
+    data privacy: EST-XB3
+    board independence: EST-XC1
+    executive pay: EST-XC2
+    lobbying disclosure: EST-XC3
+  planted:
+    id: ENG-<R>-0001
+    issuer: ISS-GL-0042
+    status: open
+    date: "2026-03-30"
+    summary: "Dialogue with Halcyon Robotics AG on executive pay."
+    topic: EST-XC2
 
 # Section 8, "Ticks", and the tick case of section 7.5.
 ticks:

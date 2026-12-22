@@ -207,6 +207,32 @@ def test_olg06_every_class_and_relation_is_in_a_core_graph():
     assert not problems, "\n".join(problems)
 
 
+def test_olg06_there_is_no_reference_only_mark():
+    """Every class and relation is in a core graph; no mark lets one stay out.
+
+    The marks of ifp.ttl are the fifteen of generated-layout.md, 2.2, and no
+    other. The platform terms of ifp.ttl are no classes of a domain and need
+    no core graph (test_olg05_platform_terms_carry_no_domain).
+    """
+    header = semlib.header_graph()
+    marks = {semlib.local(m) for m in semlib.subjects_of_type(header, OWL.AnnotationProperty)}
+    assert marks == set(semlib.PLATFORM_MARKS), sorted(marks ^ set(semlib.PLATFORM_MARKS))
+    words = " ".join(
+        " ".join(semlib.strings(header, IFP[m], RDFS.label) + semlib.strings(header, IFP[m], SKOS.definition))
+        for m in marks
+    ).lower()
+    assert "reference only" not in words and "reference-only" not in words
+    used = {
+        semlib.local(p)
+        for graph in (semlib.terms_graph(), semlib.all_taxonomies_graph())
+        for p in set(graph.predicates())
+        if str(p).startswith(str(IFP)) and p not in semlib.all_relations() and p not in semlib.all_properties()
+    }
+    stray = used - marks - set(semlib.PLATFORM_PROPERTIES)
+    assert not stray, f"marks that ifp.ttl does not declare: {sorted(stray)}"
+    assert marks <= used, f"marks declared and never used: {sorted(marks - used)}"
+
+
 def test_olg06_all_eight_core_graphs_have_members():
     graph = semlib.terms_graph()
     members = {name: [] for name in CORE_GRAPHS}
@@ -303,11 +329,21 @@ def test_demo_world_classes_exist_in_their_domain():
 
 
 def test_the_ontology_stays_lean():
-    """Nothing more than the demo world needs, plus the two classes with a written reason.
+    """Nothing more than the demo world needs, plus the one class with a written reason.
 
-    EsgTopic: the stand-in ESG framework needs a class its concepts become.
     Employee: test case OLG-10 asks for a class that describes an employee.
+    It is marked as describing a person and is not loaded in the demo
+    (demo-world.md, section 6).
     """
     demo = {name for names in DEMO["classes"].values() for name in names}
     extra = {semlib.local(c) for c in semlib.all_classes()} - demo
-    assert extra == {"EsgTopic", "Employee"}, sorted(extra)
+    assert extra == set(DEMO["not_loaded"]) == {"Employee"}, sorted(extra)
+
+
+def test_olg10_a_class_that_is_not_loaded_is_used_by_no_projection():
+    """Employee stays in the ontology; no projection of the demo world names it."""
+    used = {name for names in DEMO["projections"].values() for name in names}
+    assert not used & set(DEMO["not_loaded"])
+    graph = semlib.terms_graph()
+    for name in DEMO["not_loaded"]:
+        assert (IFP[name], IFP.describesPerson, TRUE) in graph, f"ifp:{name} describes a person and is marked"

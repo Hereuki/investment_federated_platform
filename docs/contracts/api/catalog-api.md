@@ -97,14 +97,17 @@ dropped: 409 `owner_in_use`.
 {
   "terms": [
     { "term": "ifp:Issuer", "kind": "class", "label": "Issuer",
+      "other_names": ["company", "issuing company"],
       "definition": "A legal entity that issues securities.", "domain": "instruments",
-      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/FinancialServicesEntities/Issuer",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer",
       "describes_person": false }
   ]
 }
 ```
 
-`kind`: `class`, `relation`, `property` or `concept`. `fibo_iri` null means "no equivalent".
+`kind`: `class`, `relation`, `property`, `attribute` (a value carried by a relation, for example
+`ifp:revenueSharePct`) or `concept`. `other_names` is an array of strings and may be empty.
+`fibo_iri` null means "no equivalent"; it is always null for a term that is not a class.
 Response `200` for both: `{ "count": 412 }`.
 
 ### 5.2 `PUT /v1/products/{product_id}` - register a data product
@@ -313,7 +316,8 @@ a build is listed only if the event passes the wall filter.
 
 ### 5.9 `GET /v1/glossary` and `GET /v1/glossary/{term}`
 
-Query: `domain`, `kind`, `q` (case-insensitive match in `term`, `label` or `definition`),
+Query: `domain`, `kind`, `q` (case-insensitive match in `term`, `label`, `other_names` or
+`definition`),
 `limit`, `cursor`. Items as in 5.1. The term in the path is written with its prefix, percent-
 encoded if needed (`/v1/glossary/ifp:Issuer`). No wall filter.
 

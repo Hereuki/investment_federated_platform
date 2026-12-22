@@ -174,6 +174,7 @@ ifp:navAmount a owl:DatatypeProperty ;
     skos:altLabel "NAV", "portfolio value", "value of the portfolio" ;
     skos:definition "The total value of a portfolio, in the portfolio's currency." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 2 ;
     ifp:domain "clients" ;
     ifp:coreGraph "fund_mandate_benchmark" .
 
@@ -182,6 +183,7 @@ ifp:quantity a owl:DatatypeProperty ;
     skos:altLabel "number of units" ;
     skos:definition "How many units of the instrument a holding has: shares, or the face amount of a bond." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 0 ;
     ifp:domain "clients" ;
     ifp:coreGraph "fund_mandate_benchmark" .
 
@@ -190,6 +192,7 @@ ifp:weightPct a owl:DatatypeProperty ;
     skos:altLabel "weight", "position weight", "holding weight" ;
     skos:definition "The share of the portfolio's value that a holding makes up, in percent." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 1 ;
     ifp:domain "clients" ;
     ifp:coreGraph "fund_mandate_benchmark" .
 
@@ -212,5 +215,6 @@ ifp:limitPct a owl:DatatypeProperty ;
     skos:altLabel "issuer limit" ;
     skos:definition "The highest share of the portfolio's value a restriction allows, in percent." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 0 ;
     ifp:domain "clients" ;
     ifp:coreGraph "fund_mandate_benchmark", "client" .

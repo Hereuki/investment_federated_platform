@@ -8,6 +8,9 @@
 #   set      new values in the YAML file; a key with dots is a path, a number
 #            is a place in a list
 #   drop     keys taken out of the YAML file (paths as in "set")
+#   good     true: the changed file is still a good one; the checks must find
+#            nothing ("expect" is empty). Such a case stands beside a bad one,
+#            to show where the line is drawn.
 
 templates:
   base: { agent: risk, operation: fund_holding_weight }
@@ -88,14 +91,67 @@ templates:
       replace: ["ifp:weightPct", "other:weightPct"]
       expect: [sparql_syntax]
     - case: a LIMIT written by the team
-      replace: ["BIND (?_p_instrument AS ?instrument)\n}", "BIND (?_p_instrument AS ?instrument)\n}\nLIMIT 5"]
-      expect: [house_rule]
+      replace: ["ORDER BY ?holding", "ORDER BY ?holding\nLIMIT 5"]
+      expect: [forbidden_sparql]
     - case: SELECT with a star
       replace: ["SELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct", "SELECT *"]
-      expect: [house_rule]
+      expect: [forbidden_sparql]
     - case: a named graph
       replace: ["BIND (?_p_fund AS ?fund)", "BIND (?_p_fund AS ?fund) GRAPH ?graph { ?holding ifp:quantity ?quantity }"]
-      expect: [house_rule]
+      expect: [forbidden_sparql]
+    - case: a template without an ORDER BY
+      replace: ["ORDER BY ?holding\n", ""]
+      expect: [forbidden_sparql]
+    - case: a sub-query inside a sub-query
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct
+        WHERE {
+          ?_p_fund a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .
+          {
+            SELECT ?holding ?portfolio ?weight_pct
+            WHERE {
+              ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+              { SELECT ?holding WHERE { ?holding ifp:quantity ?quantity } }
+            }
+          }
+          ?holding ifp:holdsInstrument ?_p_instrument .
+          ?_p_instrument ifp:name ?instrument_name .
+          BIND (?_p_fund AS ?fund)
+          BIND (?_p_instrument AS ?instrument)
+        }
+        ORDER BY ?holding
+      expect: [forbidden_sparql]
+    - case: a GROUP BY in a template that is not a total
+      replace: ["ORDER BY ?holding", "GROUP BY ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct\nORDER BY ?holding"]
+      expect: [forbidden_sparql]
+    - case: an entity parameter that does not come back in the rows
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?holding ?fund ?fund_name ?instrument_name ?weight_pct
+        WHERE {
+          ?_p_fund       a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .
+          ?holding       a ifp:Holding ; ifp:heldIn ?portfolio ;
+                         ifp:holdsInstrument ?_p_instrument ; ifp:weightPct ?weight_pct .
+          ?_p_instrument ifp:name ?instrument_name .
+          BIND (?_p_fund AS ?fund)
+        }
+        ORDER BY ?holding
+      drop: [result.columns.1]
+      expect: [parameter_mismatch]
+    - case: a decimal column bound to two properties of different scale
+      replace: ["ifp:weightPct ?weight_pct", "ifp:weightPct ?weight_pct ; ifp:quantity ?weight_pct"]
+      expect: [missing_scale]
+    - case: the same column with its scale stated
+      good: true
+      replace: ["ifp:weightPct ?weight_pct", "ifp:weightPct ?weight_pct ; ifp:quantity ?weight_pct"]
+      set:
+        result.columns.2.scale: 1
+      expect: []
+    - case: values on a column that is not an enum
+      set:
+        result.columns.2.values: ["4.5"]
+      expect: [result_mismatch]
     - case: a blank where no value can stand
       replace: ["SELECT ?holding", "SELECT ?_p_fund ?holding"]
       expect: [blank_misplaced, result_mismatch]
@@ -129,10 +185,11 @@ templates:
       set:
         result.columns.2.type: integer
       expect: [column_type]
+    # The column is also the one that returns the parameter "instrument".
     - case: an entity column declared as a text
       set:
         result.columns.1.type: string
-      expect: [column_type]
+      expect: [column_type, parameter_mismatch]
     - case: a text put into a number column
       set:
         result.columns.2.var: fund_name
@@ -174,26 +231,104 @@ aggregates:
       set:
         result.columns.1.type: decimal
       expect: [column_type]
-    - case: a total whose subject class the query does not state
-      replace: ["      ?portfolio a ifp:Portfolio .\n", ""]
-      expect: [subject_class]
-    - case: an aggregate that returns a record
-      set:
-        result.columns.0: { name: portfolio, var: portfolio, type: entity }
-      expect: [aggregate_rule]
-    - case: an aggregate that does not group
+    - case: a total that names an entity as its subject
       rq: |
         PREFIX ifp: <https://ifp.example/ontology#>
-        SELECT ?portfolio ?weight_band ?holding_count ?group_size
+        SELECT ?portfolio ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
         WHERE {
           ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
           ?portfolio a ifp:Portfolio .
           ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
-          BIND ("all" AS ?weight_band)
+          BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+        }
+        GROUP BY ?portfolio ?weight_band
+        ORDER BY ?portfolio ?weight_band
+      set:
+        result.subject: { var: portfolio, class: "ifp:Portfolio", label: "Weight band {weight_band}" }
+      expect: [aggregate_rule]
+    - case: a total with a provenance_of
+      set:
+        result.provenance_of: weight_band
+      expect: [aggregate_rule]
+    - case: a total that returns a record
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?portfolio ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
+        WHERE {
+          ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+          ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+          BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+        }
+        GROUP BY ?portfolio ?weight_band
+        ORDER BY ?portfolio ?weight_band
+      set:
+        result.columns.1: { name: portfolio, var: portfolio, type: entity }
+      expect: [aggregate_rule]
+    - case: a total that selects a variable beside its columns
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?portfolio ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
+        WHERE {
+          ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+          ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+          BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+        }
+        GROUP BY ?portfolio ?weight_band
+        ORDER BY ?portfolio ?weight_band
+      expect: [aggregate_rule, result_mismatch]
+    - case: a total with a text column
+      set:
+        result.columns.0: { name: weight_band, var: weight_band, type: string }
+      expect: [aggregate_rule]
+    - case: an enum column of a total without its values
+      drop: [result.columns.0.values]
+      expect: [aggregate_rule]
+    - case: a statement of a total that names the mandate
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?mandate_name ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
+        WHERE {
+          ?mandate a ifp:Mandate ; ifp:name ?mandate_name ; ifp:hasMandatePortfolio ?portfolio .
+          ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+          BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+        }
+        GROUP BY ?mandate_name ?weight_band
+        ORDER BY ?weight_band
+      set:
+        result.statement: "{mandate_name} has {holding_count} holdings in the weight band {weight_band}."
+      expect: [aggregate_rule]
+    - case: an aggregate that does not group
+      rq: |
+        PREFIX ifp: <https://ifp.example/ontology#>
+        SELECT ?weight_band ?holding_count ?group_size
+        WHERE {
+          ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+          ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+          BIND ("large" AS ?weight_band)
           BIND (1 AS ?holding_count)
           BIND (1 AS ?group_size)
         }
+        ORDER BY ?weight_band
       expect: [aggregate_rule]
+
+# terms.properties narrows a class (generated-layout.md, 4.2). The Risk
+# contract has only the name of a mandate.
+narrowed:
+  base: { agent: risk, operation: holding_totals }
+  cases:
+    - case: a property the contract leaves out for a class
+      replace: ["?mandate a ifp:Mandate ;", "?mandate a ifp:Mandate ; ifp:currency ?currency ;"]
+      expect: [term_outside_contract]
+    - case: the one property the contract has for that class
+      good: true
+      replace: ["?mandate a ifp:Mandate ;", "?mandate a ifp:Mandate ; ifp:name ?mandate_name ;"]
+      expect: []
+    - case: a property that only the narrowed class has
+      replace: ["?mandate a ifp:Mandate ;", "?mandate a ifp:Mandate ; ifp:objective ?objective ;"]
+      expect: [term_outside_contract]
+    - case: the same property read on a subject without a type
+      replace: ["?mandate a ifp:Mandate ;", "?mandate ifp:objective ?objective ;"]
+      expect: [term_outside_contract]
 
 links:
   base: { agent: research, operation: issuer_suppliers }
@@ -214,6 +349,10 @@ links:
       set:
         result.columns.3.type: string
       expect: [column_type]
+    - case: a text column declared as an enum
+      set:
+        result.columns.2: { name: supplier_name, var: supplier_name, type: enum, values: [a, b] }
+      expect: [column_type]
 
 projections:
   base: { agent: risk }
@@ -232,13 +371,24 @@ projections:
       expect: [edge_end_missing, not_a_node]
     - case: a chain whose steps do not connect
       set: { chains.2.path: ["ifp:hasMandatePortfolio", "ifp:issuedBy"] }
-      expect: [chain_broken]
+      expect: [chain_rule]
     - case: a chain deeper than its path
       set: { chains.0.depth: 4 }
-      expect: [chain_depth]
+      expect: [chain_rule]
+    - case: a chain deeper than the platform allows
+      set:
+        chains.1.path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy", "ifp:sensitiveTo", "^ifp:sensitiveTo"]
+        chains.1.depth: 5
+      expect: [chain_rule]
+    - case: the same chain within the cap
+      good: true
+      set:
+        chains.1.path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy", "ifp:sensitiveTo", "^ifp:sensitiveTo"]
+        chains.1.depth: 4
+      expect: []
     - case: a chain over a relation that is not an edge
       set: { chains.2.path: ["ifp:hasMandatePortfolio", "^ifp:exposureOf", "ifp:toFactor", "^ifp:toFactor", "ifp:exposureOf", "^ifp:restricts"] }
-      expect: [chain_broken, not_an_edge]
+      expect: [chain_rule, not_an_edge]
     - case: a derived edge over a chain that does not exist
       set: { derived_edges.0.via: portfolio_sector }
       expect: [derived_edge_mismatch]
@@ -252,28 +402,70 @@ projections:
       set: { scores.0.edges: ["ifp:listedOn"] }
       expect: [not_an_edge]
     - case: a chunk text with a property the class does not have
-      set: { chunks.1.text: "{name} is a portfolio listed on {mic}." }
-      expect: [chunk_placeholder]
+      set: { chunks.2.text: "{name} is a portfolio listed on {mic}." }
+      expect: [chunk_rule]
     - case: a chunk text that follows an edge the wrong way
-      set: { chunks.1.text: "{name} belongs to {hasPortfolio.name}." }
-      expect: [chunk_placeholder]
+      set: { chunks.2.text: "{name} belongs to {hasPortfolio.name}." }
+      expect: [chunk_rule]
+    - case: the same edge read against its direction
+      good: true
+      set: { chunks.2.text: "{name} belongs to {^hasPortfolio.name}." }
+      expect: []
     - case: a chunk text with an expression in it
-      set: { chunks.1.text: "{name} is worth {navAmount * 2}." }
-      expect: [chunk_placeholder]
-    - case: a chunk text that names the instrument of a holding
+      set: { chunks.2.text: "{name} is worth {navAmount * 2}." }
+      expect: [chunk_rule]
+    - case: a chunk text that reads an entity two relations away
+      set: { chunks.0.text: "{heldIn.name} holds a share of {holdsInstrument.issuedBy.name}." }
+      expect: [chunk_rule]
+    - case: a chunk text without a placeholder
+      set: { chunks.2.text: "A portfolio." }
+      expect: [chunk_rule]
+    # A chunk about a holding: its id holds the id of the instrument, and the
+    # instrument stands for its issuer. Allowed with the path to both in
+    # "refs", refused without it.
+    - case: a holding chunk that names the instrument, with the path to it and its issuer
+      good: true
+      set:
+        chunks.0: { profile: holding_summary, subject: "ifp:Holding",
+                    text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}.",
+                    refs: [["ifp:holdsInstrument", "ifp:issuedBy"]] }
+      expect: []
+    - case: a holding chunk that names the instrument, without refs
       set:
         chunks.0: { profile: holding_summary, subject: "ifp:Holding",
                     text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}." }
-      expect: [chunk_names_restrictable]
-    - case: a chunk about a holding whose id names the instrument
+      expect: [chunk_rule]
+    - case: a holding chunk whose id alone names the instrument, with refs
+      good: true
+      set:
+        chunks.0: { profile: holding_summary, subject: "ifp:Holding",
+                    text: "{heldIn.name} holds a position of weight {weightPct} percent.",
+                    refs: [["ifp:holdsInstrument", "ifp:issuedBy"]] }
+      expect: []
+    - case: a holding chunk whose id alone names the instrument, without refs
       set:
         chunks.0: { profile: holding_summary, subject: "ifp:Holding",
                     text: "{heldIn.name} holds a position of weight {weightPct} percent." }
-      expect: [chunk_names_restrictable]
-    - case: a chunk text that names the issuer of an instrument
-      set:
-        chunks.0.text: "{name} is an instrument issued by {issuedBy.name}."
-      expect: [chunk_names_restrictable]
+      expect: [chunk_rule]
+    - case: a holding chunk with the path to the instrument but not on to the issuer
+      set: { chunks.0.refs: [["ifp:holdsInstrument"]] }
+      expect: [chunk_rule]
+    - case: an instrument chunk that names its issuer, with the path to it
+      good: true
+      set: { chunks.1.text: "{name} is an instrument issued by {issuedBy.name}." }
+      expect: []
+    - case: an instrument chunk without the path to its issuer
+      drop: [chunks.1.refs]
+      expect: [chunk_rule]
+    - case: a refs path over a relation that is not an edge of the projection
+      set: { chunks.1.refs: [["ifp:issuedBy"], ["ifp:listedOn"]] }
+      expect: [chunk_rule]
+    - case: a refs path that does not start at the subject
+      set: { chunks.1.refs: [["ifp:issuedBy"], ["ifp:heldIn"]] }
+      expect: [chunk_rule]
+    - case: a refs path whose steps do not connect
+      set: { chunks.0.refs: [["ifp:holdsInstrument", "ifp:issuedBy"], ["ifp:heldIn", "ifp:toFactor"]] }
+      expect: [chunk_rule]
     - case: a weight read from a text property
       set: { edges.1.weight: { kind: attribute, source: "Instrument.name", scale: "1.0" } }
       expect: [weight_source]
@@ -285,7 +477,25 @@ projections:
       expect: [not_a_node]
     - case: a node listed twice
       set: { nodes.1.class: "ifp:Portfolio" }
-      expect: [duplicate, edge_end_missing]
+      expect: [duplicate, edge_end_missing, not_a_node]
+
+# A projection stays inside its own contract (check_projection_serves): its
+# terms, and for a narrowed class the properties a build copies.
+serves:
+  base: { agent: risk }
+  cases:
+    - case: a chunk text with a property the contract does not have for the class
+      set:
+        chunks.3: { profile: mandate_note, subject: "ifp:Mandate", text: "{name}: {objective}" }
+      expect: [term_outside_contract]
+    - case: a chunk text with the one property the contract has for the class
+      good: true
+      set:
+        chunks.3: { profile: mandate_note, subject: "ifp:Mandate", text: "{name} is a mandate." }
+      expect: []
+    - case: a node that is not a class of the contract
+      set: { nodes.10: { class: "ifp:Venue" } }
+      expect: [term_outside_contract]
 
 contracts:
   base: { agent: risk }
@@ -335,7 +545,28 @@ questions:
       expect: [parameter_mismatch]
     - case: a value for a column that the operation does not have
       set: { expect.facts: [ { values: { weight: "4.5" } } ] }
-      expect: [unknown_column]
+      expect: [question_rule]
+    - case: a text looked for in a column that is not a text
+      set: { expect.facts: [ { contains: { weight_pct: "4" } } ] }
+      expect: [question_rule]
+    - case: a text looked for in a column that the operation does not have
+      set: { expect.facts: [ { contains: { fund_name: "Aurora" } } ] }
+      expect: [question_rule]
+    - case: a cell that does not exist
+      set: { cells: [apac] }
+      expect: [question_rule]
+    - case: an expected decimal with more decimals than its scale
+      set: { expect.facts.0.values.weight_pct: "4.50" }
+      expect: [value_form]
+    - case: an expected decimal with fewer decimals than its scale
+      set: { expect.facts.0.values.weight_pct: "4" }
+      expect: [value_form]
+    - case: an expected entity written as an address
+      set: { expect.facts.0.values.fund: "https://ifp.example/id/fund/FND-GL-0001" }
+      expect: [value_form]
+    - case: an expected decimal written as a whole number
+      set: { expect.facts.0.values.weight_pct: 4 }
+      expect: [value_form]
     - case: fewer facts counted than listed
       set: { expect.fact_count: 0 }
       expect: [fact_count]
@@ -344,7 +575,7 @@ questions:
       expect: [fact_count]
     - case: a publish test on a platform operation
       set: { expect.operation: series_at, expect.parameters: { series: EOD-INS-GL-0003 } }
-      expect: [publish_test_not_template]
+      expect: [question_rule]
     - case: an id of another agent
       set: { id: client-q2 }
       expect: [wrong_name]
@@ -357,7 +588,31 @@ questions:
     - case: a publish test that expects nothing
       set: { expect.facts: [] }
       drop: [expect.fact_count]
-      expect: [publish_test_empty]
+      expect: [question_rule]
+
+# An entry whose operation is a total: it has no provenance to expect.
+total_questions:
+  base: { agent: risk, id: risk-x1 }
+  cases:
+    - case: a provenance expected of a total
+      set: { expect.facts.0.provenance: { data_product: internal.holdings } }
+      expect: [question_rule]
+
+# The ids of one questions.yaml (check_question_ids). An entry without
+# "cells" holds in both cells.
+question_ids:
+  - case: one id for the two cells, one entry each
+    entries: [ { id: risk-q3, cells: [eu] }, { id: risk-q3, cells: [us] } ]
+    expect: []
+  - case: one id twice in both cells
+    entries: [ { id: risk-q3 }, { id: risk-q3 } ]
+    expect: [question_rule]
+  - case: one id twice in one cell
+    entries: [ { id: risk-q3 }, { id: risk-q3, cells: [us] } ]
+    expect: [question_rule]
+  - case: an id with a cell suffix
+    entries: [ { id: risk-q3, cells: [eu] }, { id: risk-q3-us, cells: [us] } ]
+    expect: [question_rule]
 
 # A question of demo-world.md, section 8, that says less than the demo world.
 # check_binding compares the entry with fixtures/agents/demo_world.yaml.
@@ -396,6 +651,36 @@ binding:
       set: { cells: [eu] }
       expect: [demo_world]
 
+# A question whose routing form holds a planted value (routing_form_findings).
+# The routing form is the text, the parameters and the other keys that leave
+# the builder (generated-layout.md, 4.5); it is in the images of both cells.
+routing:
+  base: { agent: ops, id: ops-q2, cells: [eu] }
+  cases:
+    - case: the name of a regional fund in the question text
+      set: { question: "Which regulation governs the Atlas Europe Equity Fund?" }
+      expect: [planted_value]
+    - case: the name of a regional fund of the other cell in the question text
+      set: { question: "Which regulation governs the Liberty US Equity Fund?" }
+      expect: [planted_value]
+    - case: a residency marker as a parameter value
+      set: { expect.parameters: { fund: RESMARK-EU-R6L3 } }
+      expect: [planted_value]
+    - case: a planted client name in the question text
+      set: { question: "Which regulation governs the funds of Lindqvist Pension?" }
+      expect: [planted_value]
+    - case: a walled number in the question text
+      set: { question: "Which fund has a value of 710001.11?" }
+      expect: [planted_value]
+    - case: the name of a regional fund among the expected values only
+      good: true
+      set: { expect.facts.0.values.fund_name: "Atlas Europe Equity Fund" }
+      expect: []
+    - case: the name of a global fund in the question text
+      good: true
+      set: { question: "Which regulation governs the Aurora Global Equity Fund?" }
+      expect: []
+
 # Texts with and without a value planted behind a wall (planted_findings).
 # "page" is true for a text of README.md or TESTPLAN.md, which may name the
 # form of a text marker.
@@ -405,7 +690,13 @@ planted:
   - { text: "The contact is Maja Lindqvist.", found: true }
   - { text: "Objective: WALLMARK-MEU001-K7Q2", found: true }
   - { text: "A registration number such as RESMARK-EU-R6L3.", found: true }
-  - { text: "It holds 8000 shares, a weight of 2.4 percent.", found: true }
+  - { text: "Ask about the Atlas Europe Equity Fund.", found: true }
+  - { text: "The Pioneer Cayman Growth Fund is a fund of the US cell.", found: true }
+  - { text: "Ask about fund FND-EU-0001 or the Aurora Global Equity Fund.", found: false }
+  - { text: "It holds 182 shares, a weight of 2.4 percent.", found: true }
+  - { text: "The position is 457 shares.", found: true }
+  - { text: "A week earlier the exposure was 0.37.", found: true }
+  - { text: "The fund holds 104000 shares in 1820 lots.", found: false }
   - { text: "A marker has the form WALLMARK-<wall>-<4 characters>.", found: false, page: true }
   - { text: "In a source file the start WALLMARK- alone is refused.", found: true }
   - { text: "Objective: WALLMARK-MEU001-K7Q2", found: true, page: true }
@@ -428,6 +719,13 @@ schemas:
   - { case: a live tick series in a build, schema: projection, file: risk/projection.yaml, set: { series.0.kind: trade_price } }
   - { case: a projection with a query in it, schema: projection, file: risk/projection.yaml, set: { nodes.0.where: "weight > 1" } }
   - { case: a chain step that is not a relation, schema: projection, file: risk/projection.yaml, set: { chains.0.path: ["ifp:heldIn*"] } }
+  - { case: a refs entry that is not a path, schema: projection, file: risk/projection.yaml, set: { chunks.0.refs: ["ifp:holdsInstrument"] } }
+  - { case: a refs step that is not a relation, schema: projection, file: risk/projection.yaml, set: { chunks.0.refs: [["issuer"]] } }
+  - { case: a subject with a variable and no class, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [result.subject.class] }
+  - { case: a column type that does not exist, schema: template, file: risk/templates/fund_holding_weight.yaml, set: { result.columns.0.type: iri } }
+  - { case: a provenance key that does not exist, schema: questions, file: risk/questions.yaml, set: { questions.5.expect.facts.0.provenance: { owner: risk-team } } }
+  - { case: a fact that expects nothing, schema: questions, file: risk/questions.yaml, set: { questions.5.expect.facts.0: { provenance: { valid_from: "2026-09-30" } } } }
+  - { case: a text to look for that is not a text, schema: questions, file: risk/questions.yaml, set: { questions.5.expect.facts.0.contains: { fund: 4 } } }
   - { case: an entity parameter without a class, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [parameters.0.class] }
   - { case: a parameter type that does not exist, schema: template, file: risk/templates/fund_holding_weight.yaml, set: { parameters.0.type: iri } }
   - { case: a template without a limit, schema: template, file: risk/templates/fund_holding_weight.yaml, drop: [result.limit] }

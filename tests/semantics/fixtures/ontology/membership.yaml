@@ -13,14 +13,14 @@ relation: classifiedAs
 
 good:
   # Never moved: one open row.
-  - { member: ISS-GL-0001, concept: "101010", valid_from: "2026-01-01", valid_to: null }
-  - { member: ISS-GL-0003, concept: "201010", valid_from: "2026-01-01", valid_to: null }
+  - { member: ISS-GL-0001, concept: A1a, valid_from: "2026-01-01", valid_to: null }
+  - { member: ISS-GL-0003, concept: B1a, valid_from: "2026-01-01", valid_to: null }
   # Moved on 1 July 2026: the old row is closed on the day the new one starts.
-  - { member: ISS-GL-0007, concept: "201010", valid_from: "2026-01-01", valid_to: "2026-07-01" }
-  - { member: ISS-GL-0007, concept: "201020", valid_from: "2026-07-01", valid_to: null }
+  - { member: ISS-GL-0007, concept: B1a, valid_from: "2026-01-01", valid_to: "2026-07-01" }
+  - { member: ISS-GL-0007, concept: B1b, valid_from: "2026-07-01", valid_to: null }
   # Left the scheme, came back later to another node: a gap is allowed.
-  - { member: ISS-GL-0011, concept: "302020", valid_from: "2026-01-01", valid_to: "2026-03-01" }
-  - { member: ISS-GL-0011, concept: "302010", valid_from: "2026-09-01", valid_to: null }
+  - { member: ISS-GL-0011, concept: C2b, valid_from: "2026-01-01", valid_to: "2026-03-01" }
+  - { member: ISS-GL-0011, concept: C2a, valid_from: "2026-09-01", valid_to: null }
 
 # The members above that moved: each must have at least two rows.
 moved: [ISS-GL-0007, ISS-GL-0011]
@@ -29,26 +29,26 @@ bad:
   - case: a row without a from-date
     expect: missing_from_date
     rows:
-      - { member: ISS-GL-0020, concept: "101010", valid_from: null, valid_to: null }
+      - { member: ISS-GL-0020, concept: A1a, valid_from: null, valid_to: null }
   - case: a date that is not a date
     expect: bad_date
     rows:
-      - { member: ISS-GL-0021, concept: "101010", valid_from: "2026-13-01", valid_to: null }
+      - { member: ISS-GL-0021, concept: A1a, valid_from: "2026-13-01", valid_to: null }
   - case: a concept that is not in the scheme
     expect: unknown_concept
     rows:
-      - { member: ISS-GL-0022, concept: "999999", valid_from: "2026-01-01", valid_to: null }
+      - { member: ISS-GL-0022, concept: Z9z, valid_from: "2026-01-01", valid_to: null }
   - case: an end date that is not later than the start date
     expect: end_not_after_start
     rows:
-      - { member: ISS-GL-0023, concept: "101010", valid_from: "2026-05-01", valid_to: "2026-05-01" }
+      - { member: ISS-GL-0023, concept: A1a, valid_from: "2026-05-01", valid_to: "2026-05-01" }
   - case: a member that moved but whose old row is still open
     expect: overlap
     rows:
-      - { member: ISS-GL-0024, concept: "201010", valid_from: "2026-01-01", valid_to: null }
-      - { member: ISS-GL-0024, concept: "201020", valid_from: "2026-07-01", valid_to: null }
+      - { member: ISS-GL-0024, concept: B1a, valid_from: "2026-01-01", valid_to: null }
+      - { member: ISS-GL-0024, concept: B1b, valid_from: "2026-07-01", valid_to: null }
   - case: two rows that hold on the same days
     expect: overlap
     rows:
-      - { member: ISS-GL-0025, concept: "201010", valid_from: "2026-01-01", valid_to: "2026-08-01" }
-      - { member: ISS-GL-0025, concept: "201020", valid_from: "2026-07-01", valid_to: null }
+      - { member: ISS-GL-0025, concept: B1a, valid_from: "2026-01-01", valid_to: "2026-08-01" }
+      - { member: ISS-GL-0025, concept: B1b, valid_from: "2026-07-01", valid_to: null }

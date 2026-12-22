@@ -67,7 +67,7 @@ Files the image holds, copied at build time to fixed places:
 | `/app/generated/mcp/<agent>.tools.json` | `generated/mcp/` |
 | `/app/generated/openapi/<agent>.openapi.json` | `generated/openapi/` |
 | `/app/generated/instructions/<agent>.md` | `generated/instructions/` (for the team's reference; the gateway uses its own registered copy) |
-| `/app/generated/questions/<agent>.json` | `generated/questions/` |
+| `/app/generated/questions/<agent>.json` | `generated/questions/<agent>.json`, the routing form: question, operation and parameters, no expected values (`generated-layout.md`, 4.5). The test form `<agent>.tests.json` is never copied into an agent image |
 
 ## 4. Credentials and what is checked in them
 
@@ -200,9 +200,13 @@ only, and exits at `done`; two runs never share memory.
 1. Choose operations without a model: compare the question with the agent's compiled test
    questions (`questions/<agent>.json`, entries with `use: routing`) and with the names and
    descriptions of the contract's tools, by shared words; take the best matches, at most
-   `AGENT_GUIDED_MAX_OPERATIONS`. Parameters come from the matched test question when the
-   question is the same, otherwise from identifiers written in the question; a name is turned
-   into an identifier with `semantic_search` when the contract lists it.
+   `AGENT_GUIDED_MAX_OPERATIONS`. Only entries that hold here are used: the cell is in the
+   entry's `cells`, and `<cell>-<slug>` for one of its `scopes` is the token's wall scope.
+   Entries with the same question text are one match: the operations of all of them are taken
+   (a question with two operations is two entries, `generated-layout.md`, 4.5). Parameters come
+   from the matched test question when the question is the same, otherwise from identifiers
+   written in the question; a name is turned into an identifier with `semantic_search` when
+   the contract lists it.
 2. Call the chosen operations; hand all envelopes back in one `tool-results` call with
    `request_id = null`. If the gateway answers 413 `transcript_too_large` (the local model
    cannot read that much), hand the envelopes back again one per call, in the order the

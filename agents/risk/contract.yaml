@@ -13,10 +13,13 @@ terms:
   relations: [ifp:heldIn, ifp:holdsInstrument, ifp:issuedBy, ifp:hasPortfolio,
               ifp:hasMandatePortfolio, ifp:exposureOf, ifp:toFactor, ifp:benchmarkedAgainst,
               ifp:sensitiveTo]
-  # No template of this agent reads more of a mandate than its name.
+  # No template of this agent reads more of a mandate than its name, so a
+  # build of this agent holds no other property of a mandate (its objective
+  # stays out). A class that is not listed here keeps all its properties.
   properties:
     ifp:Mandate: [ifp:name]
-operations: [fund_holding_weight, holding_totals, portfolio_factor_exposures, portfolio_overview]
+operations: [factor_exposure_changes, fund_holding_weight, holding_totals,
+             portfolio_factor_exposures, portfolio_overview]
 platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
 guarantees:
   max_build_age_hours: 168

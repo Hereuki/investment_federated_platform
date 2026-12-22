@@ -92,5 +92,6 @@ ifp:indicativeValue a owl:DatatypeProperty ;
     skos:altLabel "deal value" ;
     skos:definition "The rough size of a deal, in thousands of the deal's currency." ;
     rdfs:range xsd:decimal ;
+    ifp:scale 2 ;
     ifp:domain "governance" ;
     ifp:coreGraph "security_corporate" .

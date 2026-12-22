@@ -12,10 +12,14 @@ ifp:RiskFactorShape a sh:NodeShape ;
 
 ifp:FactorExposureShape a sh:NodeShape ;
     sh:targetClass ifp:FactorExposure ;
-    sh:property [ sh:path ifp:exposureValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:property [ sh:path ifp:exposureValue ;         sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ;
                   sh:minInclusive -10 ; sh:maxInclusive 10 ] ;
-    sh:property [ sh:path ifp:exposureOf ;    sh:class ifp:Portfolio ] ;
-    sh:property [ sh:path ifp:toFactor ;      sh:class ifp:RiskFactor ] .
+    sh:property [ sh:path ifp:previousExposureValue ; sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive -10 ; sh:maxInclusive 10 ] ;
+    sh:property [ sh:path ifp:weeklyChange ;          sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive -20 ; sh:maxInclusive 20 ] ;
+    sh:property [ sh:path ifp:exposureOf ;            sh:class ifp:Portfolio ] ;
+    sh:property [ sh:path ifp:toFactor ;              sh:class ifp:RiskFactor ] .
 
 ifp:BenchmarkShape a sh:NodeShape ;
     sh:targetClass ifp:Benchmark ;

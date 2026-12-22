@@ -44,7 +44,7 @@ def test_contract_guarantees_are_those_of_the_first_build(agent):
 
 
 def test_risk_contract_has_exactly_the_operations_other_contracts_show():
-    """generated-layout.md 4.2, 7.8 and 7.10 print the Risk contract with these four."""
+    """generated-layout.md 4.2, 7.8 and 7.10 print the Risk contract with these five."""
     assert agentlib.contract("risk")["operations"] == agentlib.demo_world()["risk_operations_exactly"]
 
 

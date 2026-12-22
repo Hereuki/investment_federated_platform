@@ -9,6 +9,7 @@ python -m seedlib, in a process of its own.
 import decimal
 import hashlib
 import json
+import re
 import shutil
 
 import pytest
@@ -40,6 +41,31 @@ NEEDS_JOBS = (
 )
 NEEDS_STACK = "expected to fail until branch 37: needs the whole stack after a clean start"
 
+SCALES = semlib.scales(semlib.terms_graph())
+
+
+def good_rows(scope, ident, name):
+    """The lines of one landing file without the planted rows that ingestion must reject."""
+    bad = [
+        (case["key"], dplib.region_text(case["id"], scope))
+        for case in WORLD["rejects"]
+        if (case["product"], case["object"]) == (ident, name) and scope in CELLS
+    ]
+    return [row for row in dplib.rows(scope, ident, name) if not any(row[key] == value for key, value in bad)]
+
+
+def record_rows(scope, ident, series=None):
+    """The record rows a product writes in one scope: line by line, what each line writes.
+
+    `series` True counts series points only, False graph rows only.
+    """
+    total = 0
+    for name in dplib.objects(ident):
+        if series is not None and bool(PRODUCTS[ident]["mapping"]["objects"][name]["series"]) != series:
+            continue
+        total += sum(dplib.rows_written(ident, name, row) for row in good_rows(scope, ident, name))
+    return total
+
 
 # --- DPR-06: the same seed gives the same bytes ------------------------------------------
 
@@ -70,11 +96,17 @@ def test_dpr06_another_seed_gives_other_data_and_the_same_planted_values():
 
 
 def test_dpr06_the_two_cells_differ():
-    """The same generator with another cell gives other bytes: the cell is part of the input."""
+    """The same generator with another cell gives other bytes: the cell is part of the input.
+
+    The two files of the stand-in ESG topics are the one exception: the
+    topics are a taxonomy, "the same in both cells"
+    (docs/contracts/demo-world.md, 7.8). Their manifest names the cell.
+    """
     eu = dplib.pack_files(dplib.pack("eu"))
     us = dplib.pack_files(dplib.pack("us"))
     assert sorted(eu) == sorted(us)
-    assert all(eu[name] != us[name] for name in eu), [name for name in eu if eu[name] == us[name]]
+    same = sorted(name for name in eu if eu[name] == us[name])
+    assert same == sorted(f"internal.engagements/{name}.jsonl" for name in WORLD["engagements"]["same_in_both_cells"])
 
 
 # --- Which products a scope writes (ingest.md, case 29) ---------------------------------
@@ -160,48 +192,120 @@ def test_landing_file_has_the_contract_format(scope, ident, name):
                 assert isinstance(value, str), (number, prop["name"])
 
 
+def decimal_columns():
+    """Every source column that carries a decimal of the ontology: (product, object, column, scale)."""
+    found = []
+    for ident in BATCH:
+        for name, item in PRODUCTS[ident]["mapping"]["objects"].items():
+            for entity in item["entities"]:
+                for prop, source in entity["properties"].items():
+                    if prop in SCALES["properties"]:
+                        found.append((ident, name, source, SCALES["properties"][prop]))
+            for relation in item["relations"]:
+                for attribute, source in (relation.get("attributes") or {}).items():
+                    if attribute in SCALES["attributes"]:
+                        found.append((ident, name, source, SCALES["attributes"][attribute]))
+    return sorted(found)
+
+
+DECIMAL_COLUMNS = decimal_columns()
+
+
+def test_the_decimal_columns_are_the_ones_the_contract_lists():
+    """docs/contracts/generated-layout.md, 2.4: the table of scales. Each one is written by a product."""
+    by_scale = {}
+    for _, _, source, scale in DECIMAL_COLUMNS:
+        by_scale.setdefault(scale, set()).add(source)
+    assert by_scale == {
+        0: {"quantity", "total_score", "environment_score", "social_score", "governance_score", "limit_pct"},
+        1: {"weight_pct", "revenue_share_pct"},
+        2: {
+            "nav_amount",
+            "indicative_value",
+            "exposure_value",
+            "previous_exposure_value",
+            "weekly_change",
+            "sensitivity_beta",
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("ident", "name", "source", "scale"),
+    DECIMAL_COLUMNS,
+    ids=[f"{ident}/{name}/{source}" for ident, name, source, _ in DECIMAL_COLUMNS],
+)
+def test_a_decimal_is_written_with_exactly_its_scale(ident, name, source, scale):
+    """Text with exactly ifp:scale decimals; a whole JSON number only where the scale is 0; no minus on a zero.
+
+    The planted bad rows are read too: their decimals have the right form
+    (the negative weight is wrong in value, not in form).
+    """
+    form = re.compile(r"-?[0-9]+" if scale == 0 else rf"-?[0-9]+\.[0-9]{{{scale}}}")
+    assert dplib.column(ident, name, source)["logicalType"] == "number"
+    seen = 0
+    for scope in dplib.scopes_of(ident):
+        for number, row in enumerate(dplib.rows(scope, ident, name), start=1):
+            value = row[source]
+            if value is None:
+                continue
+            seen += 1
+            if isinstance(value, int) and not isinstance(value, bool):
+                assert scale == 0, f"{scope}, line {number}: {source} = {value} is a JSON number; its scale is {scale}"
+                continue
+            assert isinstance(value, str) and form.fullmatch(value), f"{scope}, line {number}: {source} = {value!r}"
+            assert not (value.startswith("-") and decimal.Decimal(value) == 0), f"{scope}, line {number}: {value!r}"
+    assert seen > 0
+
+
 # --- DPR-07: row budgets ---------------------------------------------------------------------
 
 
 def test_dpr07_the_budgets_of_the_generators_are_the_budgets_of_the_contract():
+    """Three places hold the row budget: the contract's table, product.yaml (row_budget) and seedlib.budget."""
     budget = dplib.seedlib().budget
     expected = {ident: item["rows"] for ident, item in WORLD["products"].items() if item["rows"] is not None}
     assert budget.RECORD_ROWS == expected
+    for ident, item in PRODUCTS.items():
+        assert "row_budget" in item["product"], ident
+        assert item["product"]["row_budget"] == WORLD["products"][ident]["rows"], ident
+    assert [ident for ident, item in PRODUCTS.items() if item["product"]["row_budget"] is None] == ["market.ticks"], (
+        "null for the stream and for nothing else"
+    )
     assert sorted(budget.LINES) == BATCH
     for ident in BATCH:
         assert sorted(budget.LINES[ident]) == sorted(dplib.file_name(ident, name) for name in dplib.objects(ident))
 
 
 @pytest.mark.parametrize(("scope", "ident"), PACKED, ids=PACKED_IDS)
-def test_dpr07_row_counts_are_within_the_budget(scope, ident):
-    """Lines within the line budget; the record rows they become within the budget of the demo world."""
+def test_dpr07_row_counts_are_the_budget(scope, ident):
+    """Every file has the lines of its line budget; the record rows the good lines become are the row budget, exactly."""
     budget = dplib.seedlib().budget
-    record_rows = 0
     for name in dplib.objects(ident):
         lines = len(dplib.rows(scope, ident, name))
-        assert 0 < lines <= budget.LINES[ident][dplib.file_name(ident, name)]
-        # The planted rows that ingestion must reject never become record rows.
-        planted_bad = len([case for case in WORLD["rejects"] if (case["product"], case["object"]) == (ident, name)])
-        record_rows += dplib.record_rows(ident, name, lines - planted_bad)
-    assert record_rows <= WORLD["products"][ident]["rows"], f"{record_rows} record rows"
-    # No product is far below its budget either: the demo needs the data.
-    assert record_rows >= WORLD["products"][ident]["rows"] * 0.95, f"{record_rows} record rows"
+        assert lines == budget.LINES[ident][dplib.file_name(ident, name)], f"{name}: {lines} lines"
+        for row in good_rows(scope, ident, name):
+            # Every link column is filled, so a line writes each of its links.
+            assert dplib.rows_written(ident, name, row) == dplib.record_rows(ident, name, 1), f"{name}: {row}"
+    assert record_rows(scope, ident) == PRODUCTS[ident]["product"]["row_budget"], f"{record_rows(scope, ident)} record rows"
+    assert record_rows(scope, ident) == WORLD["products"][ident]["rows"] == budget.RECORD_ROWS[ident]
 
 
 @pytest.mark.parametrize("cell", sorted(CELLS))
-def test_dpr07_a_cell_holds_about_1500_graph_rows_and_3000_series_points(cell):
-    graph_rows = series_points = 0
-    for ident in BATCH:
-        scope = "global" if dplib.scopes_of(ident) == ("global",) else cell
-        for name in dplib.objects(ident):
-            planted_bad = len([case for case in WORLD["rejects"] if (case["product"], case["object"]) == (ident, name)])
-            count = dplib.record_rows(ident, name, len(dplib.rows(scope, ident, name)) - planted_bad)
-            if PRODUCTS[ident]["mapping"]["objects"][name]["series"]:
-                series_points += count
-            else:
-                graph_rows += count
-    assert abs(graph_rows - WORLD["totals"]["graph_rows_about"]) <= 75, graph_rows
-    assert abs(series_points - WORLD["totals"]["series_points_about"]) <= 150, series_points
+def test_dpr07_a_cell_holds_1567_graph_rows_and_3036_series_points(cell):
+    """demo-world.md, section 6, "Row budget": 1,265 graph rows of the global products and 302 of the cell's own."""
+    totals = WORLD["totals"]
+    global_products = [ident for ident in BATCH if dplib.scopes_of(ident) == ("global",)]
+    cell_products = [ident for ident in BATCH if ident not in global_products]
+    from_global = sum(record_rows("global", ident, series=False) for ident in global_products)
+    from_cell = sum(record_rows(cell, ident, series=False) for ident in cell_products)
+    points = sum(record_rows("global", ident, series=True) for ident in global_products)
+    points += sum(record_rows(cell, ident, series=True) for ident in cell_products)
+    assert (from_global, from_cell) == (totals["graph_rows_global"], totals["graph_rows_cell"])
+    assert from_global + from_cell == totals["graph_rows"]
+    assert points == totals["series_points"]
+    budgets = {ident: item["rows"] for ident, item in WORLD["products"].items() if item["rows"] is not None}
+    assert sum(budgets.values()) == totals["graph_rows"] + totals["series_points"], "the table adds up to the totals"
 
 
 def test_dpr07_a_generator_that_exceeds_its_budget_is_stopped():
@@ -427,10 +531,74 @@ def test_the_taxonomy_lists_of_the_generators_are_the_schemes_of_the_ontology():
             )
         return out
 
-    assert {node["code"]: (node["name"], node["level"], node["parent"]) for node in standin.SECTOR_NODES} == scheme("sector-standin")
-    assert {code: (name, 1, None) for code, name in standin.RISK_FACTORS} == scheme("riskfactor-standin")
-    assert {code: (name, 1, None) for code, name in standin.REGULATIONS} == scheme("regulation-standin")
-    assert {code: (name, 1, None) for code, name, _ in standin.MACRO_INDICATORS} == scheme("macro-standin")
+    lists = {
+        "sector-standin": {node["code"]: (node["name"], node["level"], node["parent"]) for node in standin.SECTOR_NODES},
+        "esg-standin": {node["code"]: (node["name"], node["level"], node["parent"]) for node in standin.ESG_TOPICS},
+        "riskfactor-standin": {code: (name, 1, None) for code, name in standin.RISK_FACTORS},
+        "regulation-standin": {code: (name, 1, None) for code, name in standin.REGULATIONS},
+        "macro-standin": {code: (name, 1, None) for code, name, _ in standin.MACRO_INDICATORS},
+    }
+    assert sorted(lists) == sorted(semlib.SCHEMES), "all five schemes, the ESG scheme included"
+    for name, expected in lists.items():
+        assert expected == scheme(name), name
+    # The ids: the id prefix of the scheme and the code.
+    make_id = {
+        "sector-standin": standin.sector_id,
+        "esg-standin": standin.topic_id,
+        "riskfactor-standin": standin.factor_id,
+        "regulation-standin": standin.regulation_id,
+        "macro-standin": standin.indicator_id,
+    }
+    for name, codes in lists.items():
+        assert {code: make_id[name](code) for code in codes} == semlib.concept_ids(name), name
+    # The order of the eight factors is fixed (docs/contracts/CHANGES-AFTER-SEMANTICS.md, 2.8).
+    assert [code for code, _ in standin.RISK_FACTORS] == [factor[4:] for factor in WORLD["anchors"]["risk_factors"]]
+    assert {
+        node["code"]: [node["name"], node["level"], node["parent"]] for node in standin.ESG_TOPICS
+    } == WORLD["engagements"]["topics"]
+
+
+# Scheme -> the schema object that loads its concepts.
+SCHEME_OBJECTS = {
+    "sector-standin": ("global", "reference.sector_classification", "sector_nodes"),
+    "esg-standin": ("eu", "internal.engagements", "esg_topics"),
+    "riskfactor-standin": ("global", "reference.risk_factors", "risk_factors"),
+    "regulation-standin": ("global", "reference.funds", "regulations"),
+    "macro-standin": ("global", "alternative.macro_linkages", "indicators"),
+}
+
+
+@pytest.mark.parametrize("scheme", semlib.SCHEMES)
+def test_a_row_that_loads_a_scheme_carries_a_code_the_deny_list_allows(scheme, denylist):
+    """Every concept of the scheme is loaded once, with its code, its id and its label; no code has a refused form."""
+    semlib.require_folder("ontology")
+    assert sorted(SCHEME_OBJECTS) == sorted(semlib.SCHEMES)
+    scope, ident, name = SCHEME_OBJECTS[scheme]
+    entities = PRODUCTS[ident]["mapping"]["objects"][name]["entities"]
+    assert [dplib.term(entity["class"]) for entity in entities] == [semlib.concept_class(scheme)]
+    entity = entities[0]
+    assert entity["properties"]["code"] == "code", "the code of a concept is loaded from the column code"
+    graph = semlib.taxonomy_graph(scheme)
+    labels = {str(graph.value(concept, SKOS.notation)): str(graph.value(concept, SKOS.prefLabel)) for concept in semlib.concepts(scheme)}
+    ids = semlib.concept_ids(scheme)
+    scopes = dplib.scopes_of(ident)
+    assert scope in scopes
+    for where in scopes:
+        rows = dplib.rows(where, ident, name)
+        assert sorted(row["code"] for row in rows) == sorted(ids), f"{where}: the rows are the concepts of {scheme}"
+        for row in rows:
+            assert semlib.refused_code(scheme, row["code"], denylist) == [], row["code"]
+            assert dplib.fill(entity["id"], row) == ids[row["code"]]
+            assert row[entity["properties"]["name"]] == labels[row["code"]]
+
+
+def test_the_code_check_finds_a_code_of_a_refused_form(denylist):
+    """The check is not empty: the old sector codes and the two old factor codes are refused."""
+    assert semlib.refused_code("sector-standin", "101010", denylist)
+    assert semlib.refused_code("riskfactor-standin", "YIELD", denylist)
+    assert semlib.refused_code("riskfactor-standin", "LIQUIDITY", denylist)
+    assert semlib.refused_code("esg-standin", "E1", denylist)
+    assert semlib.refused_code("sector-standin", "A1a", denylist) == []
 
 
 def test_the_planted_values_of_the_generators_carry_the_contract_seed():

@@ -9,7 +9,7 @@ import re
 import pytest
 from pyshacl import validate
 from rdflib import Graph, Literal
-from rdflib.namespace import RDF, RDFS, SKOS, XSD
+from rdflib.namespace import RDF, RDFS, SH, SKOS, XSD
 
 import semlib
 from semlib import FIXTURES, ID, IFP, ONTOLOGY, SCHEMES, TAX
@@ -31,8 +31,13 @@ STAND_IN_FOR = {
     "macro-standin": "a licensed macro indicator taxonomy",
 }
 
+# The id of a concept's entity is this prefix plus its notation
+# (generated-layout.md, 2.5).
+ID_PREFIX = DEMO["id_prefixes"]
+
 # The labels of the schemes with levels are letters and numbers only, so no
-# real category name can sit in them. One form per level.
+# real category name can sit in them. One form per level. The key at the end
+# of a label is the code of the node.
 LABEL_FORMS = {
     "sector-standin": {
         1: r"Stand-in Sector [A-Z]",
@@ -40,9 +45,18 @@ LABEL_FORMS = {
         3: r"Stand-in Industry [A-Z][1-9][a-z]",
     },
     "esg-standin": {
-        1: r"Stand-in Pillar [ESG]",
-        2: r"Stand-in Topic [ESG][1-9]",
+        1: r"Stand-in Pillar X[A-C]",
+        2: r"Stand-in Topic X[A-C][1-9]",
     },
+}
+
+# The code form per level (generated-layout.md, 2.5; demo-world.md, 7.1 and 7.8).
+CODE_FORMS = {
+    "sector-standin": {1: r"[A-Z]", 2: r"[A-Z][1-9]", 3: r"[A-Z][1-9][a-z]"},
+    "esg-standin": {1: r"X[A-C]", 2: r"X[A-C][1-9]"},
+    "riskfactor-standin": {1: r"[A-Z]{2,12}"},
+    "regulation-standin": {1: r"(GL|EU|US)-[0-9]{2}"},
+    "macro-standin": {1: r"[0-9]{4}"},
 }
 
 
@@ -64,7 +78,7 @@ def test_the_schemes_of_the_first_build_exist():
 
 @pytest.mark.parametrize("scheme", SCHEMES)
 def test_a_scheme_is_marked_as_an_invented_stand_in(scheme):
-    """Every scheme has ifp:standInFor, ifp:synthetic true and ifp:conceptClass."""
+    """Every scheme has ifp:standInFor, ifp:synthetic true, ifp:conceptClass, ifp:idPrefix and ifp:levels."""
     graph = semlib.taxonomy_graph(scheme)
     schemes = list(graph.subjects(RDF.type, SKOS.ConceptScheme))
     assert schemes == [semlib.scheme_iri(scheme)], "one scheme per file, named after the file"
@@ -77,6 +91,8 @@ def test_a_scheme_is_marked_as_an_invented_stand_in(scheme):
     assert list(graph.objects(node, IFP.synthetic)) == [TRUE], "ifp:synthetic true is missing"
     classes = list(graph.objects(node, IFP.conceptClass))
     assert len(classes) == 1 and classes[0] in semlib.all_classes(), "ifp:conceptClass must be a class of the ontology"
+    prefixes = list(graph.objects(node, IFP.idPrefix))
+    assert len(prefixes) == 1 and prefixes[0].datatype in (None, XSD.string), "exactly one ifp:idPrefix, a text"
     levels = list(graph.objects(node, IFP.levels))
     assert len(levels) == 1 and levels[0].datatype == XSD.integer and int(levels[0]) >= 1
     assert len(semlib.strings(graph, node, SKOS.prefLabel)) == 1
@@ -86,6 +102,47 @@ def test_a_scheme_is_marked_as_an_invented_stand_in(scheme):
 def test_each_scheme_has_a_class_of_its_own():
     classes = [semlib.concept_class(scheme) for scheme in SCHEMES]
     assert len(set(classes)) == len(classes), "two schemes share a concept class"
+
+
+def test_every_scheme_has_its_id_prefix():
+    """SEC-, EST-, FAC-, REG-, MAC-: three capital letters and a dash, one per scheme."""
+    assert set(ID_PREFIX) == set(SCHEMES)
+    found = {scheme: semlib.id_prefix(scheme) for scheme in SCHEMES}
+    assert found == ID_PREFIX
+    assert found == {
+        "sector-standin": "SEC-",
+        "esg-standin": "EST-",
+        "riskfactor-standin": "FAC-",
+        "regulation-standin": "REG-",
+        "macro-standin": "MAC-",
+    }
+    assert len(set(found.values())) == len(found), "two schemes share an id prefix"
+    for scheme in SCHEMES:
+        assert re.fullmatch(r"[A-Z]{3}-", found[scheme]), found[scheme]
+        # Only the scheme itself carries the mark.
+        graph = semlib.taxonomy_graph(scheme)
+        assert set(graph.subjects(IFP.idPrefix, None)) == {semlib.scheme_iri(scheme)}
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_the_id_of_a_concept_is_the_prefix_and_its_code(scheme):
+    """<idPrefix><notation> is a valid entity id, and no two concepts of the ontology share one."""
+    ids = semlib.concept_ids(scheme)
+    assert len(ids) == len(semlib.concepts(scheme))
+    for code, entity_id in ids.items():
+        assert entity_id == ID_PREFIX[scheme] + code
+        assert semlib.ENTITY_ID_RE.fullmatch(entity_id), entity_id
+    assert len({entity_id.lower() for entity_id in ids.values()}) == len(ids), "two ids differ only by case"
+
+
+def test_planted_concept_ids_exist():
+    """The ids the planted cases name (demo-world.md, 7.1, 7.3 and 7.8)."""
+    every = {entity_id for scheme in SCHEMES for entity_id in semlib.concept_ids(scheme).values()}
+    planted = {
+        "SEC-A1a", "SEC-B1a", "SEC-B1b", "SEC-C2b", "EST-XA", "EST-XA1", "EST-XC2", "FAC-VALUE", "FAC-MOMENTUM",
+        "FAC-CARRY", "FAC-TERM", "REG-GL-01", "REG-EU-02", "MAC-0005",
+    }
+    assert planted <= every, sorted(planted - every)
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -108,8 +165,8 @@ def test_concepts_are_well_formed(scheme):
         notation = values[0]
         if str(concept) != f"{TAX}{scheme}/{notation}":
             problems.append(f"{where}: the address must be tax:{scheme}/{notation}")
-        if not re.fullmatch(r"[A-Z0-9-]{1,16}", notation):
-            problems.append(f"{where}: a notation is 1-16 characters of A-Z 0-9 -")
+        if not re.fullmatch(r"[A-Za-z0-9-]{1,16}", notation):
+            problems.append(f"{where}: a notation is 1-16 characters of A-Z a-z 0-9 -")
         notations.setdefault(notation, []).append(where)
         label = semlib.strings(graph, concept, SKOS.prefLabel)
         if len(label) != 1:
@@ -136,20 +193,90 @@ def test_concepts_are_well_formed(scheme):
     if used_levels != set(range(1, levels + 1)):
         problems.append(f"ifp:levels says {levels}, the concepts use levels {sorted(used_levels)}")
     allowed = {RDF.type, SKOS.inScheme, SKOS.notation, SKOS.prefLabel, SKOS.altLabel, SKOS.definition, SKOS.broader,
-               IFP.level, IFP.standInFor, IFP.synthetic, IFP.conceptClass, IFP.levels}
+               IFP.level, IFP.standInFor, IFP.synthetic, IFP.conceptClass, IFP.idPrefix, IFP.levels}
     extra = set(graph.predicates()) - allowed
     if extra:
         problems.append(f"statements the contract does not know: {sorted(semlib.curie(p) for p in extra)}")
     assert not problems, "\n".join(problems)
 
 
-def test_a_sector_code_starts_with_the_code_of_its_parent():
-    graph = semlib.taxonomy_graph("sector-standin")
-    for concept in semlib.concepts("sector-standin"):
-        notation = _notation("sector-standin", concept)
-        assert len(notation) == 2 * _level("sector-standin", concept), notation
+@pytest.mark.parametrize("scheme", sorted(LABEL_FORMS))
+def test_a_code_starts_with_the_code_of_its_parent(scheme):
+    """A, A1, A1a and XA, XA1: one more character per level, after the code of the node above."""
+    graph = semlib.taxonomy_graph(scheme)
+    for concept in semlib.concepts(scheme):
+        notation = _notation(scheme, concept)
         for parent in graph.objects(concept, SKOS.broader):
-            assert notation.startswith(_notation("sector-standin", parent)), notation
+            parent_code = _notation(scheme, parent)
+            assert notation.startswith(parent_code) and len(notation) == len(parent_code) + 1, notation
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_codes_have_the_form_of_the_contract(scheme):
+    """One code form per level (generated-layout.md, 2.5, "Schemes of the first build")."""
+    assert set(CODE_FORMS) == set(SCHEMES)
+    graph = semlib.taxonomy_graph(scheme)
+    assert int(graph.value(semlib.scheme_iri(scheme), IFP.levels)) == len(CODE_FORMS[scheme])
+    wrong = [
+        _notation(scheme, c)
+        for c in semlib.concepts(scheme)
+        if not re.fullmatch(CODE_FORMS[scheme][_level(scheme, c)], _notation(scheme, c))
+    ]
+    assert not wrong, f"codes of {scheme} that do not have the form of their level: {sorted(wrong)}"
+
+
+def test_sector_codes_are_letters_in_three_levels():
+    """A, A1, A1a: 4 sectors, three groups in each, two industries in each group (demo-world.md, 7.1)."""
+    codes = {_notation("sector-standin", c) for c in semlib.concepts("sector-standin")}
+    expected = set()
+    for letter in "ABCD":
+        expected.add(letter)
+        for digit in "123":
+            expected.add(letter + digit)
+            expected |= {letter + digit + small for small in "ab"}
+    assert codes == expected and len(codes) == 40
+    pattern = re.compile(DEMO["code_patterns"]["SectorNode"])
+    assert all(pattern.fullmatch(code) for code in codes)
+
+
+def test_esg_codes_are_xa_xb_xc_with_one_digit():
+    """XA, XB, XC and XA1 ... XC3; every code matches ^X[A-C][1-9]?$ (demo-world.md, 7.8)."""
+    codes = {_notation("esg-standin", c) for c in semlib.concepts("esg-standin")}
+    expected = {"X" + letter + digit for letter in "ABC" for digit in ("", "1", "2", "3")}
+    assert codes == expected and len(codes) == 12
+    assert DEMO["code_patterns"]["EsgTopic"] == "^X[A-C][1-9]?$"
+    pattern = re.compile(DEMO["code_patterns"]["EsgTopic"])
+    assert all(pattern.fullmatch(code) for code in codes)
+    for old in ("E", "S", "G", "E1", "S2", "G3", "X", "XD", "XA0", "XA12", "xa1"):
+        assert not pattern.fullmatch(old), old
+
+
+def test_the_shape_patterns_hold_the_code_forms():
+    """The pattern of ifp:code in the shapes of SectorNode and EsgTopic is the one of the contract."""
+    shapes = semlib.all_shapes_graph()
+    for cls, expected in DEMO["code_patterns"].items():
+        found = [
+            str(shapes.value(prop["node"], SH.pattern))
+            for prop in semlib.property_shapes(semlib.node_shape_of(IFP[cls]))
+            if prop["path"] == IFP.code
+        ]
+        assert found == [expected], f"ifp:{cls}Shape: the pattern of ifp:code is {found}, the contract says {expected}"
+
+
+def test_the_risk_factor_codes_are_exactly_the_eight_of_the_contract():
+    """VALUE, MOMENTUM, SIZE, QUALITY, LOWVOL, GROWTH, CARRY, TERM, written in this order."""
+    expected = ["VALUE", "MOMENTUM", "SIZE", "QUALITY", "LOWVOL", "GROWTH", "CARRY", "TERM"]
+    assert DEMO["factor_codes"] == expected
+    codes = {_notation("riskfactor-standin", c) for c in semlib.concepts("riskfactor-standin")}
+    assert codes == set(expected) and len(codes) == 8
+    text = (ONTOLOGY / "taxonomies" / "riskfactor-standin.ttl").read_text(encoding="utf-8")
+    assert re.findall(r'skos:notation "([^"]+)"', text) == expected, "the order of the eight stays"
+    graph = semlib.taxonomy_graph("riskfactor-standin")
+    labels = {
+        _notation("riskfactor-standin", c): str(graph.value(c, SKOS.prefLabel))
+        for c in semlib.concepts("riskfactor-standin")
+    }
+    assert labels["CARRY"] == "Stand-in Carry Factor" and labels["TERM"] == "Stand-in Term Factor"
 
 
 @pytest.mark.parametrize("scheme", SCHEMES)
@@ -176,8 +303,7 @@ def test_concepts_fit_the_shape_of_their_class(scheme):
     table = semlib.snake(semlib.local(cls))
     for concept in semlib.concepts(scheme):
         notation = _notation(scheme, concept)
-        entity = ID[f"{table}/TEST-{notation}"]
-        assert semlib.ENTITY_ID_RE.fullmatch(f"TEST-{notation}")
+        entity = ID[f"{table}/{ID_PREFIX[scheme]}{notation}"]
         data.add((entity, RDF.type, cls))
         data.add((entity, IFP.name, Literal(str(graph.value(concept, SKOS.prefLabel)))))
         data.add((entity, IFP.code, Literal(notation)))
@@ -242,10 +368,15 @@ def test_olg11_labels_of_a_scheme_with_levels_are_letters_and_numbers(scheme):
             problems.append(f"{semlib.curie(concept)}: the label {label!r} must have the form {form}")
         if semlib.strings(graph, concept, SKOS.altLabel):
             problems.append(f"{semlib.curie(concept)}: a concept of this scheme has no other name")
+        if label.split()[-1] != _notation(scheme, concept):
+            problems.append(f"{semlib.curie(concept)}: the key at the end of the label {label!r} must be the code")
         for parent in graph.objects(concept, SKOS.broader):
             parent_key = str(graph.value(parent, SKOS.prefLabel)).split()[-1]
             if not label.split()[-1].startswith(parent_key):
                 problems.append(f"{semlib.curie(concept)}: the label {label!r} must start with the key of its parent, {parent_key}")
+            parent_label = str(graph.value(parent, SKOS.prefLabel))
+            if f"inside {parent_label}" not in str(graph.value(concept, SKOS.definition)):
+                problems.append(f"{semlib.curie(concept)}: the definition must say 'inside {parent_label}'")
     assert not problems, "\n".join(problems)
 
 
@@ -267,6 +398,64 @@ def test_olg11_the_structure_of_a_licensed_scheme_is_not_copied(denylist):
         )
 
 
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_olg11_no_code_has_the_form_of_a_real_scheme(scheme, denylist):
+    """The refused code forms, one list per scheme, applied to every skos:notation.
+
+    generated-layout.md, 2.5, "Code forms a stand-in may not use".
+    """
+    refused = {
+        code: rules
+        for code in semlib.concept_ids(scheme)
+        if (rules := semlib.refused_code(scheme, code, denylist))
+    }
+    assert not refused, f"codes of {scheme} in the form of a real scheme: {refused}"
+
+
+def test_olg11_the_code_rules_are_the_ones_of_the_contract(denylist):
+    """Three schemes have a list; every rule is anchored at the start and compiles."""
+    rules = denylist["scheme_code_rules"]
+    assert set(rules) == {"sector-standin", "esg-standin", "riskfactor-standin"}
+    assert set(rules) <= set(SCHEMES)
+    assert {scheme: [rule["regex"] for rule in rules[scheme]] for scheme in rules} == {
+        "sector-standin": ["^[0-9]+$"],
+        "esg-standin": ["^[ESG][0-9]*$", "^(EC|EN|LA|HR|SO|PR)[0-9]+$", "^[A-Z]{2}-[A-Z]{2}"],
+        "riskfactor-standin": ["^(YIELD|LIQUIDITY)$"],
+    }
+    for scheme in rules:
+        for rule in rules[scheme]:
+            assert re.compile(rule["regex"]).pattern.startswith("^")
+    assert semlib.refused_code("macro-standin", "0001", denylist) == [], "a scheme without a list refuses nothing"
+
+
+def test_olg11_the_code_rules_find_what_they_must(denylist):
+    """The search itself works: the codes the stand-ins had before, and made-up codes in each refused form.
+
+    No sample is a code of a real scheme: the numbers are out of the range
+    such schemes use, and XX-YY names nothing.
+    """
+    refused = {
+        "sector-standin": ["7", "99", "9999", "101010", "999999"],
+        "esg-standin": ["E", "S", "G", "E9", "S9", "G9", "E12", "EC99", "EN99", "LA99", "HR99", "SO99", "PR99",
+                        "XX-YY", "XX-YY-999"],
+        "riskfactor-standin": ["YIELD", "LIQUIDITY"],
+    }
+    for scheme, codes in refused.items():
+        for code in codes:
+            assert semlib.refused_code(scheme, code, denylist), f"{scheme}: the code {code} must be refused"
+    allowed = {
+        "sector-standin": ["A", "A1", "A1a", "D3b", "1a"],
+        "esg-standin": ["XA", "XA1", "XC3", "EX1", "X1"],
+        "riskfactor-standin": ["CARRY", "TERM", "VALUE", "YIELDS"],
+    }
+    for scheme, codes in allowed.items():
+        for code in codes:
+            assert semlib.refused_code(scheme, code, denylist) == [], f"{scheme}: the code {code} is no refused form"
+    # A rule belongs to its scheme: the digits of a macro code are no sector code.
+    assert semlib.refused_code("sector-standin", "0005", denylist)
+    assert not semlib.refused_code("macro-standin", "0005", denylist)
+
+
 def test_olg11_the_deny_list_finds_what_it_must(denylist):
     """The search itself works: a text with scheme names, a category name and code forms is caught.
 
@@ -286,8 +475,12 @@ def test_olg11_the_deny_list_finds_what_it_must(denylist):
     assert not semlib.scan_denylist(quiet, denylist, codes=True), "the value of ifp:standInFor is the one allowed place"
     assert semlib.scan_denylist('skos:prefLabel "the GICS scheme"', denylist), "the name is caught elsewhere"
     assert semlib.scan_denylist("the sasb way", denylist), "a scheme name in small letters is caught"
-    clean = "Stand-in Sector A, code 101010, rule EU-01, Stand-in Value Factor"
+    clean = "Stand-in Sector A, code A1a, topic XA1, rule EU-01, Stand-in Value Factor, Stand-in Carry Factor"
     assert not semlib.scan_denylist(clean, denylist, codes=True)
+    # Six digits are not a form the text search looks for. As the code of a
+    # sector node they are refused by the rule of the scheme.
+    assert not semlib.scan_denylist("code 101010", denylist, codes=True)
+    assert semlib.refused_code("sector-standin", "101010", denylist)
 
 
 def test_olg11_a_real_category_word_inside_a_label_is_caught(denylist):
@@ -306,7 +499,7 @@ def test_olg11_category_names_are_held_as_hashes_only(denylist):
     """The deny list names schemes and owners in plain text, and category names only as hashes."""
     assert set(denylist) == {
         "acronyms", "names", "category_name_hashes", "label_word_hashes", "allowed_labels", "code_patterns",
-        "forbidden_structures",
+        "scheme_code_rules", "forbidden_structures",
     }
     assert semlib.name_hash("Canary  category-NAME") == semlib.name_hash("canary category name")
     assert semlib.name_hash("Canary Category Name") in denylist["category_name_hashes"]

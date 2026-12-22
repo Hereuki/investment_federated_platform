@@ -79,6 +79,23 @@ ANALYTICAL_GRAPHS = CORE_GRAPHS[4:]
 # Section 2.4: the six types.
 DATATYPES = (XSD.string, XSD.integer, XSD.decimal, XSD.boolean, XSD.date, XSD.dateTime)
 
+# Section 2.2: a decimal property or attribute carries ifp:scale, a whole
+# number from 0 to this.
+MAX_SCALE = 8
+
+# Section 2.2: what the declaration of a relation attribute may hold.
+ATTRIBUTE_STATEMENTS = (
+    IFP.name,
+    IFP.datatype,
+    IFP.scale,
+    RDFS.label,
+    SKOS.altLabel,
+    SKOS.definition,
+    SH.minInclusive,
+    SH.maxInclusive,
+    SH["in"],
+)
+
 # Section 2.5: the schemes of the first build.
 SCHEMES = (
     "sector-standin",
@@ -88,11 +105,12 @@ SCHEMES = (
     "macro-standin",
 )
 
-# Section 2.2: platform terms that must be defined in ifp.ttl.
+# Section 2.2: platform terms that must be defined in ifp.ttl. Build and Link
+# are the two classes the compiler maps.
 PLATFORM_CLASSES = ("Build", "Link")
-# Classes of ifp.ttl that section 2.2 does not list. OntologyDomain and
-# CoreGraph name the eight domains and the eight core graphs. DataProduct is
-# the subject class of a catalog fact (docs/contracts/api/query-api.md, 6.5).
+# The other platform classes of section 2.2. OntologyDomain and CoreGraph
+# name the eight domains and the eight core graphs. DataProduct is the
+# subject class of a catalog fact (docs/contracts/api/query-api.md, 6.5).
 # None of them becomes a table.
 EXTRA_PLATFORM_CLASSES = ("OntologyDomain", "CoreGraph", "DataProduct")
 PLATFORM_PROPERTIES = (
@@ -108,6 +126,26 @@ PLATFORM_PROPERTIES = (
     "linkFrom",
     "linkTo",
     "weight",
+)
+
+# Section 2.2: the marks (annotation properties) of ifp.ttl. There is no other
+# mark, and so no "reference only" mark.
+PLATFORM_MARKS = (
+    "domain",
+    "coreGraph",
+    "fiboEquivalent",
+    "noFiboEquivalent",
+    "describesPerson",
+    "attribute",
+    "datatype",
+    "scale",
+    "standInFor",
+    "synthetic",
+    "conceptClass",
+    "idPrefix",
+    "levels",
+    "level",
+    "graphKind",
 )
 
 # docs/contracts/data-model.md, 2.3 and 3.3: columns every record or build
@@ -296,6 +334,69 @@ def attributes(relation: URIRef) -> list[dict]:
     return sorted(out, key=lambda a: a["names"])
 
 
+def scale_problems(graph: Graph) -> list[str]:
+    """What is wrong with ifp:scale in a graph of terms (section 2.2, code missing_scale).
+
+    Every property and every relation attribute of type xsd:decimal carries
+    exactly one ifp:scale, a whole number from 0 to MAX_SCALE. Nothing else
+    carries one.
+    """
+    problems = []
+    for subject in sorted(set(graph.subjects(RDFS.range, XSD.decimal)) | set(graph.subjects(IFP.datatype, XSD.decimal)),
+                          key=str):
+        where = _term_name(graph, subject)
+        values = list(graph.objects(subject, IFP.scale))
+        if len(values) != 1:
+            problems.append(f"{where}: a decimal needs exactly one ifp:scale (has {len(values)})")
+        elif values[0].datatype != XSD.integer or not 0 <= int(values[0]) <= MAX_SCALE:
+            problems.append(f"{where}: ifp:scale must be a whole number from 0 to {MAX_SCALE} (is {values[0].n3()})")
+    for subject in sorted(set(graph.subjects(IFP.scale, None)), key=str):
+        if XSD.decimal not in set(graph.objects(subject, RDFS.range)) | set(graph.objects(subject, IFP.datatype)):
+            problems.append(f"{_term_name(graph, subject)}: only a decimal carries ifp:scale")
+    return problems
+
+
+def scales(graph: Graph) -> dict[str, dict[str, int]]:
+    """The scale of every decimal property and attribute: {"properties": {...}, "attributes": {...}}."""
+    out: dict[str, dict[str, int]] = {"properties": {}, "attributes": {}}
+    for subject, value in graph.subject_objects(IFP.scale):
+        if isinstance(subject, URIRef):
+            out["properties"][local(subject)] = int(value)
+        else:
+            for name in graph.objects(subject, IFP.name):
+                out["attributes"][str(name)] = int(value)
+    return out
+
+
+def attribute_name_problems(graph: Graph) -> list[str]:
+    """Attribute names that are not unique (section 2.2, code attribute_name_clash).
+
+    An attribute name is unique among the attributes of all relations and
+    differs from the name of every value property, the platform's too.
+    """
+    properties = {local(p) for p in graph.subjects(RDF.type, OWL.DatatypeProperty)}
+    seen: dict[str, list[str]] = {}
+    for relation, node in sorted(graph.subject_objects(IFP.attribute), key=str):
+        for name in graph.objects(node, IFP.name):
+            seen.setdefault(str(name), []).append(curie(relation))
+    problems = []
+    for name, relations in sorted(seen.items()):
+        if len(relations) > 1:
+            problems.append(f"attribute name {name} is declared {len(relations)} times: {sorted(relations)}")
+        if name in properties:
+            problems.append(f"attribute name {name} of {relations[0]} is also the name of the property ifp:{name}")
+    return problems
+
+
+def _term_name(graph: Graph, subject) -> str:
+    """A term as it is written in messages; an attribute by its relation and name."""
+    if isinstance(subject, URIRef):
+        return curie(subject)
+    relation = graph.value(None, IFP.attribute, subject)
+    names = " ".join(strings(graph, subject, IFP.name))
+    return f"{curie(relation) if relation is not None else '?'} attribute {names}"
+
+
 def core_graph_classes(name: str) -> dict[str, set[URIRef]]:
     """The classes of one core graph.
 
@@ -357,6 +458,19 @@ def concepts(scheme: str) -> list[URIRef]:
 
 def concept_class(scheme: str) -> URIRef | None:
     return taxonomy_graph(scheme).value(scheme_iri(scheme), IFP.conceptClass)
+
+
+def id_prefix(scheme: str) -> str | None:
+    """The text put before a notation to make the entity id (section 2.5)."""
+    value = taxonomy_graph(scheme).value(scheme_iri(scheme), IFP.idPrefix)
+    return None if value is None else str(value)
+
+
+def concept_ids(scheme: str) -> dict[str, str]:
+    """Every concept of a scheme: its code (skos:notation) -> the id of its entity."""
+    graph = taxonomy_graph(scheme)
+    prefix = id_prefix(scheme) or ""
+    return {str(graph.value(c, SKOS.notation)): prefix + str(graph.value(c, SKOS.notation)) for c in concepts(scheme)}
 
 
 # --- Glossary ---------------------------------------------------------------
@@ -554,6 +668,22 @@ def scan_denylist(text: str, denylist: dict, codes: bool = False) -> list[str]:
             if match:
                 found.append(f"code {match.group(0)!r} ({pattern['name']})")
     return found
+
+
+def refused_code(scheme: str, code: str, denylist: dict) -> list[str]:
+    """The rules of scheme_code_rules that a code of a stand-in scheme breaks.
+
+    A stand-in may not use the code form of a real scheme
+    (generated-layout.md, 2.5). The deny list holds the refused forms, one
+    list per scheme. Give the code without the id prefix: "A1a", not
+    "SEC-A1a". Later branches call this on the code of every row that loads
+    a scheme. An empty list means the code may be used.
+    """
+    return [
+        rule["name"]
+        for rule in denylist["scheme_code_rules"].get(scheme, [])
+        if re.search(rule["regex"], code)
+    ]
 
 
 def denied_label(label: str, denylist: dict) -> bool:

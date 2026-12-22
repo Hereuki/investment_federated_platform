@@ -1,15 +1,15 @@
 # Stand-in sector hierarchy.
 #
 # Invented. It takes the place of a licensed sector scheme, for which no
-# licence is held. It has three levels: 4 sectors,
-# 12 groups and 24 industries (40 nodes). Names are letters. The code form
-# (two digits per level, in steps of ten) is fixed by
-# docs/contracts/demo-world.md. It has the same form as the codes of a
-# licensed scheme, and many of these numbers exist there with another
-# meaning. No name or text of a licensed scheme appears here.
+# licence is held. It has three levels: 4 sectors, 12 groups and 24
+# industries (40 nodes). The codes are letters of our own: a sector is a
+# capital letter (A), a group adds a digit (A1), an industry adds a small
+# letter (A1a). Taken together over the three levels, they have the form of
+# no real scheme. No name, code or text of a licensed scheme appears here.
 #
-# A code is the code of the node above it plus two digits: sector 20,
-# group 2010, industry 201020. The entity of a node is id:sector_node/SEC-<code>.
+# The code of a node is the key at the end of its label, and it starts with
+# the code of the node above it: sector B, group B1, industry B1b. The entity
+# of a node is id:sector_node/SEC-<code>.
 # Which issuer belongs to which node is not written here: it is the dated
 # relation ifp:classifiedAs, loaded by a reference data product.
 
@@ -23,248 +23,249 @@ tax:sector-standin a skos:ConceptScheme ;
     ifp:standInFor "GICS / ICB" ;
     ifp:synthetic true ;
     ifp:conceptClass ifp:SectorNode ;
+    ifp:idPrefix "SEC-" ;
     ifp:levels 3 .
 
 # --- Sector A ---
 
-tax:sector-standin\/10 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "10" ; ifp:level 1 ;
+tax:sector-standin\/A a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A" ; ifp:level 1 ;
     skos:prefLabel "Stand-in Sector A" ;
     skos:definition "An invented sector of the stand-in sector hierarchy. It stands for no real sector." .
 
-tax:sector-standin\/1010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "1010" ; ifp:level 2 ;
+tax:sector-standin\/A1 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A1" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group A1" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/10 .
+    skos:broader tax:sector-standin\/A .
 
-tax:sector-standin\/101010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "101010" ; ifp:level 3 ;
+tax:sector-standin\/A1a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A1a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A1a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1010 .
+    skos:broader tax:sector-standin\/A1 .
 
-tax:sector-standin\/101020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "101020" ; ifp:level 3 ;
+tax:sector-standin\/A1b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A1b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A1b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1010 .
+    skos:broader tax:sector-standin\/A1 .
 
-tax:sector-standin\/1020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "1020" ; ifp:level 2 ;
+tax:sector-standin\/A2 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A2" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group A2" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/10 .
+    skos:broader tax:sector-standin\/A .
 
-tax:sector-standin\/102010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "102010" ; ifp:level 3 ;
+tax:sector-standin\/A2a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A2a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A2a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1020 .
+    skos:broader tax:sector-standin\/A2 .
 
-tax:sector-standin\/102020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "102020" ; ifp:level 3 ;
+tax:sector-standin\/A2b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A2b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A2b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1020 .
+    skos:broader tax:sector-standin\/A2 .
 
-tax:sector-standin\/1030 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "1030" ; ifp:level 2 ;
+tax:sector-standin\/A3 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A3" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group A3" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/10 .
+    skos:broader tax:sector-standin\/A .
 
-tax:sector-standin\/103010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "103010" ; ifp:level 3 ;
+tax:sector-standin\/A3a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A3a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A3a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1030 .
+    skos:broader tax:sector-standin\/A3 .
 
-tax:sector-standin\/103020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "103020" ; ifp:level 3 ;
+tax:sector-standin\/A3b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A3b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry A3b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/1030 .
+    skos:broader tax:sector-standin\/A3 .
 
 # --- Sector B ---
 
-tax:sector-standin\/20 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "20" ; ifp:level 1 ;
+tax:sector-standin\/B a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B" ; ifp:level 1 ;
     skos:prefLabel "Stand-in Sector B" ;
     skos:definition "An invented sector of the stand-in sector hierarchy. It stands for no real sector." .
 
-tax:sector-standin\/2010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "2010" ; ifp:level 2 ;
+tax:sector-standin\/B1 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B1" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group B1" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/20 .
+    skos:broader tax:sector-standin\/B .
 
-tax:sector-standin\/201010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "201010" ; ifp:level 3 ;
+tax:sector-standin\/B1a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B1a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B1a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2010 .
+    skos:broader tax:sector-standin\/B1 .
 
-tax:sector-standin\/201020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "201020" ; ifp:level 3 ;
+tax:sector-standin\/B1b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B1b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B1b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2010 .
+    skos:broader tax:sector-standin\/B1 .
 
-tax:sector-standin\/2020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "2020" ; ifp:level 2 ;
+tax:sector-standin\/B2 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B2" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group B2" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/20 .
+    skos:broader tax:sector-standin\/B .
 
-tax:sector-standin\/202010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "202010" ; ifp:level 3 ;
+tax:sector-standin\/B2a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B2a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B2a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2020 .
+    skos:broader tax:sector-standin\/B2 .
 
-tax:sector-standin\/202020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "202020" ; ifp:level 3 ;
+tax:sector-standin\/B2b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B2b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B2b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2020 .
+    skos:broader tax:sector-standin\/B2 .
 
-tax:sector-standin\/2030 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "2030" ; ifp:level 2 ;
+tax:sector-standin\/B3 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B3" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group B3" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/20 .
+    skos:broader tax:sector-standin\/B .
 
-tax:sector-standin\/203010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "203010" ; ifp:level 3 ;
+tax:sector-standin\/B3a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B3a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B3a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2030 .
+    skos:broader tax:sector-standin\/B3 .
 
-tax:sector-standin\/203020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "203020" ; ifp:level 3 ;
+tax:sector-standin\/B3b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "B3b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry B3b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/2030 .
+    skos:broader tax:sector-standin\/B3 .
 
 # --- Sector C ---
 
-tax:sector-standin\/30 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "30" ; ifp:level 1 ;
+tax:sector-standin\/C a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C" ; ifp:level 1 ;
     skos:prefLabel "Stand-in Sector C" ;
     skos:definition "An invented sector of the stand-in sector hierarchy. It stands for no real sector." .
 
-tax:sector-standin\/3010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "3010" ; ifp:level 2 ;
+tax:sector-standin\/C1 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C1" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group C1" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/30 .
+    skos:broader tax:sector-standin\/C .
 
-tax:sector-standin\/301010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "301010" ; ifp:level 3 ;
+tax:sector-standin\/C1a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C1a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C1a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3010 .
+    skos:broader tax:sector-standin\/C1 .
 
-tax:sector-standin\/301020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "301020" ; ifp:level 3 ;
+tax:sector-standin\/C1b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C1b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C1b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3010 .
+    skos:broader tax:sector-standin\/C1 .
 
-tax:sector-standin\/3020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "3020" ; ifp:level 2 ;
+tax:sector-standin\/C2 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C2" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group C2" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/30 .
+    skos:broader tax:sector-standin\/C .
 
-tax:sector-standin\/302010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "302010" ; ifp:level 3 ;
+tax:sector-standin\/C2a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C2a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C2a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3020 .
+    skos:broader tax:sector-standin\/C2 .
 
-tax:sector-standin\/302020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "302020" ; ifp:level 3 ;
+tax:sector-standin\/C2b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C2b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C2b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3020 .
+    skos:broader tax:sector-standin\/C2 .
 
-tax:sector-standin\/3030 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "3030" ; ifp:level 2 ;
+tax:sector-standin\/C3 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C3" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group C3" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/30 .
+    skos:broader tax:sector-standin\/C .
 
-tax:sector-standin\/303010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "303010" ; ifp:level 3 ;
+tax:sector-standin\/C3a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C3a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C3a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3030 .
+    skos:broader tax:sector-standin\/C3 .
 
-tax:sector-standin\/303020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "303020" ; ifp:level 3 ;
+tax:sector-standin\/C3b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "C3b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry C3b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/3030 .
+    skos:broader tax:sector-standin\/C3 .
 
 # --- Sector D ---
 
-tax:sector-standin\/40 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "40" ; ifp:level 1 ;
+tax:sector-standin\/D a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D" ; ifp:level 1 ;
     skos:prefLabel "Stand-in Sector D" ;
     skos:definition "An invented sector of the stand-in sector hierarchy. It stands for no real sector." .
 
-tax:sector-standin\/4010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "4010" ; ifp:level 2 ;
+tax:sector-standin\/D1 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D1" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group D1" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/40 .
+    skos:broader tax:sector-standin\/D .
 
-tax:sector-standin\/401010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "401010" ; ifp:level 3 ;
+tax:sector-standin\/D1a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D1a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D1a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4010 .
+    skos:broader tax:sector-standin\/D1 .
 
-tax:sector-standin\/401020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "401020" ; ifp:level 3 ;
+tax:sector-standin\/D1b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D1b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D1b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D1. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4010 .
+    skos:broader tax:sector-standin\/D1 .
 
-tax:sector-standin\/4020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "4020" ; ifp:level 2 ;
+tax:sector-standin\/D2 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D2" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group D2" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/40 .
+    skos:broader tax:sector-standin\/D .
 
-tax:sector-standin\/402010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "402010" ; ifp:level 3 ;
+tax:sector-standin\/D2a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D2a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D2a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4020 .
+    skos:broader tax:sector-standin\/D2 .
 
-tax:sector-standin\/402020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "402020" ; ifp:level 3 ;
+tax:sector-standin\/D2b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D2b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D2b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D2. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4020 .
+    skos:broader tax:sector-standin\/D2 .
 
-tax:sector-standin\/4030 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "4030" ; ifp:level 2 ;
+tax:sector-standin\/D3 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D3" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group D3" ;
     skos:definition "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group." ;
-    skos:broader tax:sector-standin\/40 .
+    skos:broader tax:sector-standin\/D .
 
-tax:sector-standin\/403010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "403010" ; ifp:level 3 ;
+tax:sector-standin\/D3a a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D3a" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D3a" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4030 .
+    skos:broader tax:sector-standin\/D3 .
 
-tax:sector-standin\/403020 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "403020" ; ifp:level 3 ;
+tax:sector-standin\/D3b a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "D3b" ; ifp:level 3 ;
     skos:prefLabel "Stand-in Industry D3b" ;
     skos:definition "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D3. It stands for no real industry." ;
-    skos:broader tax:sector-standin\/4030 .
+    skos:broader tax:sector-standin\/D3 .

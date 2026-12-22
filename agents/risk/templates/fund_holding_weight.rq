@@ -9,3 +9,4 @@ WHERE {
   BIND (?_p_fund AS ?fund)
   BIND (?_p_instrument AS ?instrument)
 }
+ORDER BY ?holding

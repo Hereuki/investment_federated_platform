@@ -25,7 +25,7 @@ objects:
     entities: []
     relations:
       - relation: ifp:partOfSector
-        from: { class: ifp:SectorNode, id: "{sector_id}" }
+        from: { class: ifp:SectorNode, id: "{sector_id}", resolve: must_exist }
         to:   { class: ifp:SectorNode, id: "{parent_sector_id}", resolve: must_exist }
     series: []
   issuer_sectors:
@@ -36,6 +36,6 @@ objects:
     entities: []
     relations:
       - relation: ifp:classifiedAs
-        from: { class: ifp:Issuer, id: "{issuer_id}" }
+        from: { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
         to:   { class: ifp:SectorNode, id: "{sector_id}", resolve: must_exist }
     series: []

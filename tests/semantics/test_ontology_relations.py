@@ -6,8 +6,8 @@ docs/contracts/generated-layout.md, sections 2.2 and 2.4.
 
 import re
 
-from rdflib import URIRef
-from rdflib.namespace import OWL, RDF, RDFS, SKOS, XSD
+from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.namespace import OWL, RDF, RDFS, SH, SKOS, XSD
 
 import semlib
 from semlib import DATATYPES, FIXTURES, IFP
@@ -135,11 +135,19 @@ def test_olg13_owl_is_used_only_for_the_class_hierarchy():
         IFP.attribute,
         IFP.name,
         IFP.datatype,
+        IFP.scale,
         IFP.graphKind,
     }
     graph = semlib.terms_graph()
-    used = set(graph.predicates())
+    # Rules on a relation attribute are written inside its declaration, and nowhere else.
+    attribute_nodes = set(graph.objects(None, IFP.attribute))
+    used = {p for s, p, _o in graph if s not in attribute_nodes}
     assert used <= allowed, f"statements the contract does not know: {sorted(semlib.curie(p) for p in used - allowed)}"
+    inside = {p for s, p, _o in graph if s in attribute_nodes}
+    assert inside <= set(semlib.ATTRIBUTE_STATEMENTS), (
+        f"not allowed inside an attribute declaration: {sorted(semlib.curie(p) for p in inside - set(semlib.ATTRIBUTE_STATEMENTS))}"
+    )
+    assert all(isinstance(node, BNode) for node in attribute_nodes), "an attribute is declared in place, as a blank node"
     allowed_types = {
         OWL.Ontology,
         OWL.Class,
@@ -189,6 +197,44 @@ def test_relation_attributes_are_declared_in_full():
         assert set(names) <= declared, f"ifp:{relation} must carry {names}"
 
 
+def test_attribute_names_are_unique_and_differ_from_every_property_name():
+    """generated-layout.md, 2.2: the compiler refuses a clash (attribute_name_clash).
+
+    An attribute becomes a column of its relation's table and is read as
+    ifp:<name> on the link node, so its name must lead to one thing only.
+    """
+    graph = semlib.terms_graph()
+    assert semlib.attribute_name_problems(graph) == []
+    declared = [str(name) for node in graph.objects(None, IFP.attribute) for name in graph.objects(node, IFP.name)]
+    assert len(declared) == len(set(declared)) and declared, declared
+    properties = {semlib.local(p) for p in semlib.subjects_of_type(graph, OWL.DatatypeProperty)}
+    assert not set(declared) & properties
+    assert set(semlib.PLATFORM_PROPERTIES) & properties, "the platform's properties are compared too"
+
+
+def _with_attribute(relation: str, name: str) -> Graph:
+    """A copy of the terms with one more attribute on a relation."""
+    graph = semlib.merge([semlib.terms_graph()])
+    node = BNode()
+    graph.add((IFP[relation], IFP.attribute, node))
+    graph.add((node, IFP.name, Literal(name)))
+    graph.add((node, IFP.datatype, XSD.string))
+    return graph
+
+
+def test_a_clash_of_attribute_names_is_caught():
+    """The check itself works: each kind of clash is reported, a new name is not."""
+    again = semlib.attribute_name_problems(_with_attribute("peerOf", "revenueSharePct"))
+    assert len(again) == 1 and "revenueSharePct is declared 2 times" in again[0], again
+    twice = semlib.attribute_name_problems(_with_attribute("suppliesTo", "revenueSharePct"))
+    assert len(twice) == 1 and "declared 2 times" in twice[0], twice
+    as_property = semlib.attribute_name_problems(_with_attribute("peerOf", "weightPct"))
+    assert len(as_property) == 1 and "ifp:weightPct" in as_property[0], as_property
+    as_platform_property = semlib.attribute_name_problems(_with_attribute("peerOf", "weight"))
+    assert len(as_platform_property) == 1 and "ifp:weight" in as_platform_property[0], as_platform_property
+    assert semlib.attribute_name_problems(_with_attribute("peerOf", "peerRank")) == []
+
+
 def test_only_relations_carry_attributes():
     graph = semlib.terms_graph()
     relations = set(semlib.all_relations())
@@ -209,6 +255,81 @@ def test_every_property_has_one_of_the_six_types():
         if list(graph.objects(prop, RDFS.domain)):
             problems.append(f"{semlib.curie(prop)}: a data property has no rdfs:domain; its shapes say who uses it")
     assert not problems, "\n".join(problems)
+
+
+# --- The scale of a decimal (generated-layout.md, 2.2 and 2.4) --------------
+
+
+def test_every_decimal_property_and_attribute_has_a_scale():
+    """ifp:scale, a whole number from 0 to 8, on every xsd:decimal; on nothing else (missing_scale)."""
+    problems = semlib.scale_problems(semlib.terms_graph())
+    assert not problems, "\n".join(problems)
+
+
+def test_the_scales_are_the_ones_of_the_contract():
+    """Scale 0, 1 or 2 per property and attribute, as the table of generated-layout.md, 2.4, lists them.
+
+    The lists of the fixture are complete: a new decimal must be added there
+    with its scale, on purpose.
+    """
+    graph = semlib.terms_graph()
+    assert semlib.scales(graph) == DEMO["scales"]
+    decimal_properties = {semlib.local(p) for p in semlib.all_properties() if graph.value(p, RDFS.range) == XSD.decimal}
+    assert decimal_properties == set(DEMO["scales"]["properties"])
+    decimal_attributes = {
+        attribute["names"][0]
+        for relation in semlib.all_relations()
+        for attribute in semlib.attributes(relation)
+        if attribute["datatypes"] == [XSD.decimal]
+    }
+    assert decimal_attributes == set(DEMO["scales"]["attributes"])
+    assert not list(semlib.header_graph().subjects(RDFS.range, XSD.decimal)), "no platform term is a decimal"
+
+
+def test_a_missing_or_wrong_scale_is_caught():
+    """The check itself works, on changed copies of the terms."""
+
+    def changed(change) -> list:
+        graph = semlib.merge([semlib.terms_graph()])
+        change(graph)
+        return semlib.scale_problems(graph)
+
+    attribute = next(
+        node for node in semlib.terms_graph().objects(IFP.sensitiveTo, IFP.attribute)
+    )
+    missing = changed(lambda g: g.remove((IFP.weeklyChange, IFP.scale, None)))
+    assert missing == ["ifp:weeklyChange: a decimal needs exactly one ifp:scale (has 0)"], missing
+    missing = changed(lambda g: g.remove((attribute, IFP.scale, None)))
+    assert missing == ["ifp:sensitiveTo attribute sensitivityBeta: a decimal needs exactly one ifp:scale (has 0)"], missing
+    twice = changed(lambda g: g.add((IFP.weightPct, IFP.scale, Literal(2))))
+    assert len(twice) == 1 and "has 2" in twice[0], twice
+    for bad in (Literal(9), Literal(-1), Literal("2"), Literal(1.5)):
+        def swap(g, bad=bad):
+            g.remove((IFP.navAmount, IFP.scale, None))
+            g.add((IFP.navAmount, IFP.scale, bad))
+        wrong = changed(swap)
+        assert len(wrong) == 1 and "whole number from 0 to 8" in wrong[0], (bad, wrong)
+    stray = changed(lambda g: g.add((IFP.headline, IFP.scale, Literal(0))))
+    assert stray == ["ifp:headline: only a decimal carries ifp:scale"], stray
+    new = changed(lambda g: (g.add((IFP.newValue, RDF.type, OWL.DatatypeProperty)), g.add((IFP.newValue, RDFS.range, XSD.decimal))))
+    assert new == ["ifp:newValue: a decimal needs exactly one ifp:scale (has 0)"], new
+
+
+def test_a_rule_on_an_attribute_is_written_inside_its_declaration():
+    """generated-layout.md, 2.2: sh:minInclusive, sh:maxInclusive and sh:in may stand there.
+
+    None is used today. A bound must be a number on a number, and it stands
+    on an attribute only, never on a term of its own.
+    """
+    graph = semlib.terms_graph()
+    rules = (SH.minInclusive, SH.maxInclusive, SH["in"])
+    attribute_nodes = set(graph.objects(None, IFP.attribute))
+    for rule in rules:
+        for subject, value in graph.subject_objects(rule):
+            assert subject in attribute_nodes, f"{semlib.curie(rule)} outside an attribute declaration"
+            if rule != SH["in"]:
+                assert graph.value(subject, IFP.datatype) in (XSD.integer, XSD.decimal, XSD.date, XSD.dateTime)
+                assert isinstance(value, Literal)
 
 
 def test_platform_terms_of_the_contract_exist():
@@ -236,6 +357,13 @@ def test_platform_terms_of_the_contract_exist():
     }
     for name, expected in expected_ranges.items():
         assert header.value(IFP[name], RDFS.range) == expected, name
+    marks = {semlib.local(m) for m in semlib.subjects_of_type(header, OWL.AnnotationProperty)}
+    assert marks == set(semlib.PLATFORM_MARKS), sorted(marks ^ set(semlib.PLATFORM_MARKS))
+    assert len(semlib.PLATFORM_MARKS) == 15
+    for domain in semlib.DOMAINS:
+        assert not semlib.subjects_of_type(semlib.classes_graph(domain), OWL.AnnotationProperty), (
+            f"{domain}/classes.ttl declares a mark; marks belong in ifp.ttl"
+        )
     for term in list(semlib.all_classes()) + list(semlib.all_relations()) + list(semlib.all_properties()):
         assert isinstance(term, URIRef)
         assert semlib.local(term) not in classes | properties, f"{semlib.curie(term)} repeats a platform term"

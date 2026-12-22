@@ -1,0 +1,13 @@
+# The slice template. Factor exposures of one portfolio with their change
+# over the last week, largest change first.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?exposure ?portfolio ?portfolio_name ?factor ?factor_name ?exposure_value ?previous_value ?weekly_change
+WHERE {
+  ?_p_portfolio a ifp:Portfolio ; ifp:name ?portfolio_name .
+  ?exposure     a ifp:FactorExposure ; ifp:exposureOf ?_p_portfolio ;
+                ifp:toFactor ?factor ; ifp:exposureValue ?exposure_value ;
+                ifp:previousExposureValue ?previous_value ; ifp:weeklyChange ?weekly_change .
+  ?factor       a ifp:RiskFactor ; ifp:name ?factor_name .
+  BIND (?_p_portfolio AS ?portfolio)
+}
+ORDER BY DESC(ABS(?weekly_change)) ?factor

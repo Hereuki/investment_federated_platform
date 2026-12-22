@@ -10,8 +10,12 @@ each holding. For the Aurora fund that is the planted 4.5 percent; with the
 two earlier planted figures (4.0 and 4.2) its sum is 99.5 and 99.7.
 
 A bond fund holds bonds in its own currency only. A quantity is drawn on its
-own: it does not follow from the weight (the funds have no stated value, and
-the demo world has no currency rates).
+own: a fund states no value in the demo, so its quantities and weights are
+not tied to each other (docs/contracts/demo-world.md, 7.2). The quantities of
+the mandate holdings are: see internal.holdings.
+
+Sixty holdings and the two extra versions of the restated one are 62 lines.
+A line is a holding and its two links, so the product has 186 record rows.
 """
 
 from __future__ import annotations

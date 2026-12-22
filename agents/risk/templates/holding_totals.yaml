@@ -9,12 +9,11 @@ description: >-
   size never leaves its cell.
 parameters: []
 result:
-  subject: { var: portfolio, class: ifp:Portfolio, label: "Mandate portfolio / {weight_band}" }
+  subject: { label: "Weight band {weight_band}" }
   columns:
-    - { name: weight_band,   var: weight_band,   type: string }
+    - { name: weight_band,   var: weight_band,   type: enum, values: [large, other] }
     - { name: holding_count, var: holding_count, type: integer }
     - { name: group_size,    var: group_size,    type: integer }
   statement: "The mandate portfolio has {holding_count} holdings in the weight band {weight_band}."
-  provenance_of: portfolio
   limit: 10
 aggregate: true

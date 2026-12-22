@@ -23,6 +23,10 @@ terms:
   # risk
   - { words: factor exposures, term: "ifp:FactorExposure" }
   - { words: risk factor, term: "ifp:RiskFactor" }
+  - { words: exposure value, term: "ifp:exposureValue" }
+  - { words: previous exposure value, term: "ifp:previousExposureValue" }
+  - { words: weekly change, term: "ifp:weeklyChange" }
+  - { words: change over the week, term: "ifp:weeklyChange" }
   - { words: weight, term: "ifp:weightPct" }
   - { words: fund, term: "ifp:Fund" }
   - { words: portfolio, term: "ifp:Portfolio" }
@@ -40,6 +44,8 @@ terms:
   - { words: regulation, term: "ifp:Regulation" }
   - { words: objective, term: "ifp:objective" }
   - { words: engagement, term: "ifp:Engagement" }
+  - { words: ESG topic, term: "ifp:EsgTopic" }
+  - { words: sensitivity, term: "ifp:sensitiveTo / sensitivityBeta" }
   # trading
   - { words: position, term: "ifp:Holding" }
   - { words: quantity, term: "ifp:quantity" }
@@ -62,7 +68,11 @@ terms:
   - { words: known at, term: "ifp:recKnownAt" }
   - { words: build, term: "ifp:Build" }
   # taxonomy concepts
-  - { words: Stand-in Industry C2b, term: "tax:sector-standin/302020" }
-  - { words: Stand-in Industry B1a, term: "tax:sector-standin/201010" }
+  - { words: Stand-in Industry C2b, term: "tax:sector-standin/C2b" }
+  - { words: Stand-in Industry B1a, term: "tax:sector-standin/B1a" }
   - { words: Stand-in EU suitability rule, term: "tax:regulation-standin/EU-01" }
   - { words: Stand-in Value Factor, term: "tax:riskfactor-standin/VALUE" }
+  - { words: Stand-in Carry Factor, term: "tax:riskfactor-standin/CARRY" }
+  - { words: Stand-in Term Factor, term: "tax:riskfactor-standin/TERM" }
+  - { words: Stand-in Topic XC2, term: "tax:esg-standin/XC2" }
+  - { words: Stand-in Energy Price Index, term: "tax:macro-standin/0005" }

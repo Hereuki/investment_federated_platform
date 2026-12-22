@@ -1,9 +1,10 @@
 """Data products: the generated data is plainly invented.
 
-Test cases DPR-11 and DPR-18 of docs/test-plans/data-products.md. No licence
-for a commercial taxonomy is held and no real issuer, person or client may
-appear. The lists of what to look for are kept in this folder:
-denylist.yaml (licensed schemes) and fixtures/data-products/real_patterns.yaml.
+Test cases DPR-11 and DPR-18 of docs/test-plans/data-products.md, and the
+free-text rule of "What it must refuse". No licence for a commercial taxonomy
+is held and no real issuer, person or client may appear. The lists of what to
+look for are kept in this folder: denylist.yaml (licensed schemes) and
+fixtures/data-products/real_patterns.yaml.
 """
 
 import re
@@ -19,10 +20,7 @@ semlib.require_folder("data-products")
 WORLD = dplib.world()
 REAL = semlib.load_yaml(FIXTURES / "real_patterns.yaml")
 
-NO_CROSSWALK = (
-    "expected to fail until a contract change: docs/contracts/demo-world.md plants no dated identifier crosswalk, "
-    "and the row budget of reference.security_master (274) is used up by 90 instruments, their 180 links and 4 venues"
-)
+PRODUCTS = dplib.products()
 
 
 def texts(scope):
@@ -73,12 +71,27 @@ def test_dpr11_no_real_company_name_in_generated_data(scope):
     assert not found, found
 
 
-def test_dpr11_sector_codes_have_no_licensed_form(denylist):
-    """Stand-in codes have 2, 4 or 6 digits. No code has the 8 or 10 digits of a licensed scheme."""
+def test_dpr11_sector_codes_have_the_form_of_the_stand_in_scheme(denylist):
+    """A letter, then a digit, then a small letter: A, A1, A1a. No code is made of digits, as licensed schemes are."""
+    scheme = WORLD["sector_scheme"]
     digits = [pattern for pattern in denylist["code_patterns"] if "digit code" in pattern["name"]]
     assert len(digits) == 2
     rows = dplib.rows("global", "reference.sector_classification", "sector_nodes")
-    assert sorted({len(row["code"]) for row in rows}) == [2, 4, 6]
+    per_level = {}
+    for row in rows:
+        assert re.fullmatch(scheme["code_pattern"], row["code"]), row["code"]
+        assert semlib.refused_code("sector-standin", row["code"], denylist) == [], row["code"]
+        assert len(row["code"]) == row["hierarchy_level"], "one more character per level"
+        assert row["name"].endswith(" " + row["code"]), "the code of a node is the key in its label"
+        per_level[row["hierarchy_level"]] = per_level.get(row["hierarchy_level"], 0) + 1
+    assert per_level == scheme["nodes_per_level"]
+    names = {row["code"]: row["name"] for row in rows}
+    assert {code: names[code] for code in scheme["examples"]} == scheme["examples"]
+    for name in ("sector_hierarchy", "issuer_sectors"):
+        for row in dplib.rows("global", "reference.sector_classification", name):
+            for column in ("sector_id", "parent_sector_id"):
+                if column in row:
+                    assert re.fullmatch(WORLD["id_patterns"]["SectorNode"], row[column]), row[column]
     for scope in SCOPES:
         text = dplib.all_text(scope)
         for pattern in digits:
@@ -97,9 +110,11 @@ def test_dpr11_stand_in_lists_say_that_they_are_stand_ins():
         ("reference.funds", "regulations"),
         ("reference.funds", "benchmarks"),
         ("reference.security_master", "venues"),
+        ("internal.engagements", "esg_topics"),
     ):
-        for row in dplib.rows("global", ident, name):
-            assert row["name"].startswith("Stand-in "), f"{ident}/{name}: {row['name']}"
+        for scope in dplib.scopes_of(ident):
+            for row in dplib.rows(scope, ident, name):
+                assert row["name"].startswith("Stand-in "), f"{ident}/{name}: {row['name']}"
 
 
 def test_dpr11_public_identifiers_are_plainly_invented():
@@ -190,23 +205,164 @@ def test_dpr11_every_text_is_plain_ascii():
             assert value.isascii() and value == value.strip(), f"{ident}/{name}/{column}: {value!r}"
 
 
+# --- A generated text names only what its row is linked to ---------------------------------------------
+
+
+def unlinked_names(lines, issuers: dict, instruments: dict) -> list[tuple]:
+    """Texts that name an issuer or an instrument their row has no link to.
+
+    `lines` yields (product, object, line number, row); `issuers` maps an
+    issuer id to its name; `instruments` maps an instrument id to (name,
+    issuer id). A text names an issuer when it holds the issuer's full name or
+    the coined first word of that name as a whole word. That is allowed when
+    the row is that issuer or has its id in a column, or when the text is the
+    name of an instrument of that issuer and the row is, or points at, that
+    instrument. Returns (product, object, line, column, issuer).
+    """
+    words = {issuer: re.compile(rf"(?<![A-Za-z0-9]){re.escape(name.split()[0])}(?![A-Za-z0-9])") for issuer, name in issuers.items()}
+    found = []
+    for ident, name, number, row in lines:
+        ids = {value for value in row.values() if isinstance(value, str)}
+        for column, value in row.items():
+            if not isinstance(value, str) or value in issuers or value in instruments:
+                continue
+            for issuer, word in words.items():
+                if not word.search(value):
+                    continue
+                linked = issuer in ids or any(
+                    instrument in ids and owner == issuer and label in value
+                    for instrument, (label, owner) in instruments.items()
+                )
+                if not linked:
+                    found.append((ident, name, number, column, issuer))
+    return found
+
+
+def names_of_the_world():
+    issuers = {row["issuer_id"]: row["name"] for row in dplib.rows("global", "reference.issuers", "issuers")}
+    instruments = {
+        row["instrument_id"]: (row["name"], row["issuer_id"])
+        for row in dplib.rows("global", "reference.security_master", "instruments")
+    }
+    return issuers, instruments
+
+
+@pytest.mark.parametrize("scope", SCOPES)
+def test_a_generated_text_names_an_issuer_only_in_a_row_linked_to_it(scope):
+    """docs/contracts/demo-world.md, 7.7: a name, headline, summary, objective or restriction text.
+
+    Every text column of every landing line is read, the planted bad rows too.
+    """
+    issuers, instruments = names_of_the_world()
+    assert unlinked_names(dplib.all_rows(scope), issuers, instruments) == []
+
+
+def test_the_search_for_unlinked_names_finds_planted_ones():
+    """The search is not empty: a summary or a headline that names another issuer is found."""
+    issuers, instruments = names_of_the_world()
+    row = dict(dplib.rows("eu", "internal.engagements", "engagements")[1])
+    assert row["issuer_id"] != "ISS-GL-0042" and "Halcyon" not in row["summary"]
+    assert unlinked_names([("internal.engagements", "engagements", 2, row)], issuers, instruments) == []
+    for text, issuer in (
+        ("Dialogue with Halcyon Robotics AG on water use.", "ISS-GL-0042"),
+        ("Asked how the Halcyon case affects suppliers.", "ISS-GL-0042"),
+        ("Compared with Northwind Energy SE ordinary shares.", "ISS-GL-0001"),
+    ):
+        bad = {**row, "summary": text}
+        assert unlinked_names([("internal.engagements", "engagements", 2, bad)], issuers, instruments) == [
+            ("internal.engagements", "engagements", 2, "summary", issuer)
+        ]
+    # A holding of an instrument may carry that instrument's name, and no other.
+    holding = dict(dplib.rows("eu", "internal.holdings", "holdings")[0])
+    assert holding["instrument_id"] == "INS-GL-0001"
+    named = {**holding, "note": "Northwind Energy SE ordinary shares"}
+    assert unlinked_names([("internal.holdings", "holdings", 1, named)], issuers, instruments) == []
+    other = {**holding, "note": "Halcyon Robotics AG ordinary shares"}
+    assert unlinked_names([("internal.holdings", "holdings", 1, other)], issuers, instruments) == [
+        ("internal.holdings", "holdings", 1, "note", "ISS-GL-0042")
+    ]
+
+
 # --- DPR-18 ----------------------------------------------------------------------------------------
 
 
-def test_dpr18_identifiers_of_the_security_master_are_dated():
-    """The half of DPR-18 that exists: each identifier sits on a dated row of its instrument or issuer."""
+def test_dpr18_every_instrument_and_issuer_has_one_platform_id():
+    """INS-GL-<nnnn> and ISS-GL-<nnnn>: one row, one id, used once."""
+    for ident, name, column, cls in (
+        ("reference.security_master", "instruments", "instrument_id", "Instrument"),
+        ("reference.issuers", "issuers", "issuer_id", "Issuer"),
+    ):
+        rows = dplib.rows("global", ident, name)
+        ids = [row[column] for row in rows]
+        assert len(set(ids)) == len(ids), f"{ident}: an id is used twice"
+        assert all(re.fullmatch(WORLD["id_patterns"][cls], value) for value in ids)
+        assert dplib.primary_key(ident, name) == [column]
+        entity = PRODUCTS[ident]["mapping"]["objects"][name]["entities"][0]
+        assert (entity["class"], entity["id"]) == (f"ifp:{cls}", "{" + column + "}"), "the platform id is the entity id"
+
+
+def test_dpr18_the_invented_isin_and_lei_are_properties_each_used_once():
+    """The public identifiers are values of the entity, not its key; each value names one entity."""
+    for ident, name, column, prop in (
+        ("reference.security_master", "instruments", "isin", "isin"),
+        ("reference.issuers", "issuers", "lei", "lei"),
+    ):
+        item = PRODUCTS[ident]["mapping"]["objects"][name]
+        assert item["entities"][0]["properties"][prop] == column
+        assert column not in dplib.primary_key(ident, name)
+        assert dplib.column(ident, name, column)["required"] is False
+        for end in [relation[side] for relation in item["relations"] for side in ("from", "to")] + [item["entities"][0]]:
+            assert column not in dplib.placeholders(end["id"]), "no id is built from the public identifier"
+        values = [row[column] for row in dplib.rows("global", ident, name)]
+        assert all(values) and len(set(values)) == len(values), f"{column}: a value is missing or used twice"
+        time = item["time"]
+        for row in dplib.rows("global", ident, name):
+            assert row[time["valid_from"]] and row[time["known_at"]], "the identifier sits on a dated row"
+
+
+def test_dpr18_every_reference_between_products_uses_the_platform_id():
+    """Every link to an instrument or an issuer, and every series subject, names it by its platform id.
+
+    No landing line outside the two reference products holds an ISIN or an LEI.
+    """
+    form = {"ifp:Instrument": WORLD["id_patterns"]["Instrument"], "ifp:Issuer": WORLD["id_patterns"]["Issuer"]}
+    checked = 0
+    for scope in SCOPES:
+        for ident, name, number, row in dplib.all_rows(scope):
+            item = PRODUCTS[ident]["mapping"]["objects"][name]
+            ends = [relation[side] for relation in item["relations"] for side in ("from", "to")]
+            ends += [series["subject"] for series in item["series"]]
+            for end in ends:
+                if end["class"] in form:
+                    # The planted row with the unknown instrument has the form too: INS-GL-9999.
+                    assert re.fullmatch(form[end["class"]], dplib.fill(end["id"], row)), f"{ident}/{name}, line {number}"
+                    checked += 1
+    assert checked > 3000
+    isins = {row["isin"] for row in dplib.rows("global", "reference.security_master", "instruments")}
+    leis = {row["lei"] for row in dplib.rows("global", "reference.issuers", "issuers")}
+    homes = {"isin": ("reference.security_master", "instruments"), "lei": ("reference.issuers", "issuers")}
+    for scope in SCOPES:
+        for ident, name, number, row in dplib.all_rows(scope):
+            for column, value in row.items():
+                if isinstance(value, str) and (value in isins or value in leis):
+                    kind = "isin" if value in isins else "lei"
+                    assert (ident, name, column) == (*homes[kind], kind), f"{ident}/{name}, line {number}: {column}"
+    text = "".join(dplib.all_text(scope) for scope in SCOPES)
+    assert text.count(REAL["identifier_prefixes"]["lei"]) == len(leis), "an LEI stands in one place only"
+
+
+def test_dpr18_this_build_has_no_dated_crosswalk_and_no_reused_identifier():
+    """No schema object maps an identifier to an entity over time, and no identifier names two entities."""
+    names = [name for ident in PRODUCTS for name in dplib.objects(ident)]
+    assert not [name for name in names if "crosswalk" in name or "identifier" in name]
     for ident, name, column in (
         ("reference.security_master", "instruments", "isin"),
         ("reference.issuers", "issuers", "lei"),
-        ("reference.security_master", "venues", "mic"),
     ):
-        time = dplib.products()[ident]["mapping"]["objects"][name]["time"]
-        assert time["valid_from"] and time["known_at"]
-        assert dplib.column(ident, name, column)["required"] is False
-        for row in dplib.rows("global", ident, name):
-            assert row[time["valid_from"]] and row[time["known_at"]]
-
-
-@pytest.mark.skip(reason=NO_CROSSWALK)
-def test_dpr18_an_identifier_is_reused_by_another_instrument_at_a_later_date():
-    """DPR-18, second half: at least one identifier is reused by a different instrument later."""
+        rows = dplib.rows("global", ident, name)
+        key = dplib.primary_key(ident, name)[0]
+        owners = {}
+        for row in rows:
+            owners.setdefault(row[column], set()).add(row[key])
+        assert all(len(entities) == 1 for entities in owners.values()), f"{column}: an identifier is reused"
+        assert len(rows) == len({row[key] for row in rows}), "one row per entity: no later version re-assigns an identifier"

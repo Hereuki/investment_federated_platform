@@ -261,6 +261,26 @@ def test_olg08_good_records_use_every_class_relation_and_property():
         )
 
 
+def test_olg08_decimals_of_the_good_records_fit_their_scale():
+    """A good record writes no more decimals than the ifp:scale of the property.
+
+    A shape cannot say this. Ingestion checks it at the border (check kind
+    scale, generated-layout.md, 7.7): fewer decimals are accepted, more are
+    rejected. Every decimal property is shown at least once.
+    """
+    scales = semlib.scales(semlib.terms_graph())["properties"]
+    problems, shown = [], set()
+    for subject, predicate, value in _good_graph():
+        if isinstance(value, Literal) and value.datatype == XSD.decimal:
+            name = semlib.local(predicate)
+            shown.add(name)
+            decimals = len(str(value).partition(".")[2])
+            if decimals > scales[name]:
+                problems.append(f"{subject}: ifp:{name} {value} has {decimals} decimals, the scale is {scales[name]}")
+    assert not problems, "\n".join(sorted(problems))
+    assert shown == set(scales), f"decimal properties not shown in the good fixtures: {sorted(set(scales) - shown)}"
+
+
 def _fixture_domain(subject: URIRef) -> str:
     for domain in DOMAINS:
         if (subject, RDF.type, None) in semlib.parse_file(GOOD / f"{domain}.ttl"):

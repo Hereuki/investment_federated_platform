@@ -23,7 +23,7 @@ Terms used here:
 | Item | Value (from `topology.yaml`) |
 |---|---|
 | Container | `ask-service-<cell>` |
-| Image | `ifp/ask-service` (`services/ask-service/`); holds the generated contracts with their OpenAPI documents, `questions/`, `policy/data.json`, `release.json` |
+| Image | `ifp/ask-service` (`services/ask-service/`); holds the generated contracts with their OpenAPI documents, the routing forms `questions/<agent>.json` (they hold no expected values; `generated-layout.md`, 4.5), `policy/data.json`, `release.json` |
 | Networks | `<cell>-front`, `<cell>-control`, `<cell>-platform-db`, `<cell>-embed`, `<cell>-xr`, the eight agent networks |
 | Keys | own private folder (`assertion.key`, `question-hash.key`) and the public folder |
 | Memory limit | 256 MiB |
@@ -158,7 +158,12 @@ gateway cannot be reached, the list is still returned, with `view.state = "missi
 ### 5.2 `GET /v1/contexts/{context_id}/suggestions`
 
 The suggested questions of the agents the person may use in that context: the entries of
-`questions/<agent>.json` with use `suggestion` that hold for this scope.
+`questions/<agent>.json` with use `suggestion` that hold for this scope and this cell: the
+scope's slug is in the entry's `scopes` and the cell is in its `cells`
+(`generated-layout.md`, 4.5). An entry of the other cell is skipped. `{cell}` and `{CELL}` in
+the question are filled. The `id` is the entry's id, the same in both cells. The file is the
+routing form: it holds the question, the operation and the parameters, and no expected value,
+so this service cannot store, log or send one.
 
 ```json
 { "items": [ { "id": "risk-q1", "agent": "risk",
@@ -216,7 +221,8 @@ Checked before the call returns, in this order:
 (`routed = "chosen"`). `automatic`: the candidates are the context's agents whose view is `live`
 (for a fixed time pair: all of the context's agents). No candidate: `no_agent_for_context`. One
 candidate: that one (`reason_code = "rule"`). Several: the question is embedded
-(`embedding-<cell>`) and compared with each candidate's test questions marked `routing`; the
+(`embedding-<cell>`) and compared with each candidate's test questions marked `routing` (only
+the entries of this scope and this cell, as in 5.2); the
 best agent wins if its similarity is at least `ROUTING_MIN_SIMILARITY` (`similarity`); otherwise,
 or when `embedding` cannot be reached, the first candidate (`role_default`). No language model is
 called.

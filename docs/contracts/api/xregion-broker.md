@@ -262,11 +262,11 @@ Request:
 | `parameters` | object | yes | the operation's parameters, passed to the remote cell unchanged |
 
 ```json
-{ "contract": "risk", "operation": "sector_exposure_totals", "parameters": { "measure": "market_value" } }
+{ "contract": "risk", "operation": "holding_totals", "parameters": {} }
 ```
 
-(`sector_exposure_totals` is an example name; the aggregate operations are defined in the
-agents' contracts.)
+(`holding_totals` is the aggregate operation of the demo, `demo-world.md`, section 3; it takes no
+parameter. The aggregate operations are defined in the agents' contracts.)
 
 What happens: (1) checks of 5.1 and 5.3; (2) `contract` equals the token's `contract`, else 404
 `not_found`; (3) the leg has used fewer than `XR_MAX_QUERIES_PER_LEG` totals, else 429
@@ -291,7 +291,7 @@ Response 200:
       "session_id": "ses_9f8e7d6c5b4a39281706f5e4d3c2b1a0",
       "run_id": null,
       "audit_ref": "evt_3c4d5e6f708192a3b4c5d6e7f8091021",
-      "operation": { "contract": "risk", "name": "sector_exposure_totals", "template_version": "1.0.0", "surface": "rest" },
+      "operation": { "contract": "risk", "name": "holding_totals", "template_version": "1.0.0", "surface": "rest" },
       "build": {
         "build_id": "b_8e9f0a1b2c3d4e5f60718293a4b5c6d7",
         "manifest_ref": "sha256:2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819",
@@ -308,13 +308,13 @@ Response 200:
       "facts": [
         {
           "fact_id": "env_7b8c9d0e1f2a4b3c5d6e7f8091a2b3c4:1",
-          "statement": "The M-US-001 portfolio holds 12 positions in Stand-in Sector A with a total market value of 4150000.00 USD.",
-          "subject": { "class": "ifp:Sector", "id": "SEC-A", "label": "Stand-in Sector A" },
-          "values": { "sector": "SEC-A", "total_market_value": "4150000.00", "currency": "USD", "group_size": 12 },
+          "statement": "The mandate portfolio has 17 holdings in the weight band other.",
+          "subject": { "class": null, "id": null, "label": "Weight band other" },
+          "values": { "weight_band": "other", "holding_count": 17, "group_size": 17 },
           "provenance": {
-            "data_product": "reference.fund_holdings", "owner": "reference-data",
-            "valid_from": "2026-12-18", "valid_to": null, "known_at": "2026-12-18T18:00:00Z",
-            "quality_score": "1.000", "freshness_ok": true, "synthetic": true
+            "data_product": null, "owner": null,
+            "valid_from": null, "valid_to": null, "known_at": null,
+            "quality_score": null, "freshness_ok": true, "synthetic": true
           },
           "live": false
         }

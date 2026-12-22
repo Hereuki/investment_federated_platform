@@ -117,7 +117,7 @@ Example: `GET /v1/steward/glossary?q=issuer&limit=5` answers
 ```json
 { "items": [ { "term": "ifp:Issuer", "kind": "class", "label": "Issuer",
                "definition": "A legal entity that issues securities.", "domain": "instruments",
-               "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/FinancialServicesEntities/Issuer",
+               "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer",
                "describes_person": false } ],
   "next_cursor": null }
 ```
@@ -143,7 +143,7 @@ opened. Contracts are not behind a wall.
 { "items": [ { "contract": "risk", "version": "1.0.0", "caller": "agent", "agent": "risk",
                "display_name": "Risk agent", "projection": "risk",
                "purpose": "risk_oversight", "surface": "rest",
-               "operations": ["fund_holding_weight", "holding_totals", "portfolio_factor_exposures", "portfolio_overview"],
+               "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals", "portfolio_factor_exposures", "portfolio_overview"],
                "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
                "max_build_age_hours": 168 } ],
   "next_cursor": null }

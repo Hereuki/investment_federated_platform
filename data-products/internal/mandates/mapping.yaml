@@ -60,6 +60,6 @@ objects:
     entities: []
     relations:
       - relation: ifp:excludesSector
-        from: { class: ifp:MandateRestriction, id: "{restriction_id}" }
+        from: { class: ifp:MandateRestriction, id: "{restriction_id}", resolve: must_exist }
         to:   { class: ifp:SectorNode, id: "{sector_id}", resolve: must_exist }
     series: []

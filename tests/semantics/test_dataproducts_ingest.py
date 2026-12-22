@@ -144,7 +144,7 @@ def test_p4_the_row_with_the_unknown_wall_fails_at_the_wall_stage():
 
 @pytest.mark.parametrize("cell", sorted(CELLS))
 def test_a_load_order_exists(cell):
-    """Every product can be loaded after the products whose entities it points to."""
+    """Every product can be loaded after the products it needs: both ends of its links, and its lineage inputs."""
     order = dplib.load_order(cell)
     assert sorted(order) == dplib.batch_ids()
     for later, earlier in (
@@ -155,6 +155,16 @@ def test_a_load_order_exists(cell):
         ("derived.factor_exposures", "internal.mandates"),
         ("derived.factor_exposures", "reference.risk_factors"),
         ("market.eod_prices", "reference.security_master"),
+        # The from end of a link counts as well.
+        ("alternative.macro_linkages", "reference.issuers"),
+        ("alternative.supply_chain", "reference.issuers"),
+        ("reference.officers", "reference.issuers"),
+        ("reference.sector_classification", "reference.issuers"),
+        ("internal.mandates", "reference.sector_classification"),
+        ("internal.engagements", "reference.issuers"),
+        # A lineage input that no link points at.
+        ("derived.factor_exposures", "internal.holdings"),
+        ("derived.factor_exposures", "market.factor_returns"),
     ):
         assert order.index(earlier) < order.index(later), f"{later} must come after {earlier}"
 
@@ -169,7 +179,8 @@ def test_no_global_product_points_at_an_entity_of_a_cell():
             continue
         item = PRODUCTS[ident]["mapping"]["objects"][name]
         for relation in item["relations"]:
-            assert (relation["to"]["class"][4:], dplib.fill(relation["to"]["id"], row)) not in made_by_cell
+            for end in ("from", "to"):
+                assert (relation[end]["class"][4:], dplib.fill(relation[end]["id"], row)) not in made_by_cell
 
 
 # --- Wall and residency tags on every row -------------------------------------------------------------
@@ -194,8 +205,9 @@ def test_every_accepted_row_carries_the_tags_its_rule_gives(cell):
             assert behind[0] == row[product["walls"]["column"]]
             behind_wall[behind[0]] += 1
     assert all(count > 0 for count in behind_wall.values()), behind_wall
-    # 20 holdings, 8 exposures, 1 client, 1 contact, 1 mandate, 2 restrictions and 1 excluded sector per mandate.
-    assert behind_wall == {f"M-{region}-001": 34, f"M-{region}-002": 34, f"RL-{region}-01": 2}
+    # 20 holdings, 16 exposure lines (8 exposures in two versions), 1 client, 1 contact, 1 mandate,
+    # 2 restrictions and 1 excluded sector per mandate.
+    assert behind_wall == {f"M-{region}-001": 42, f"M-{region}-002": 42, f"RL-{region}-01": 2}
 
 
 @pytest.mark.parametrize("cell", sorted(CELLS))
@@ -243,6 +255,8 @@ def test_dpr07_entity_counts_are_the_counts_of_the_demo_world(cell):
     assert links[("reference.officers", "holdsRoleAt")] == 90
     assert links[("reference.sector_classification", "classifiedAs")] == 65
     assert links[("reference.sector_classification", "partOfSector")] == 36
+    assert links[("internal.engagements", "partOfTopic")] == 9
+    assert links[("derived.factor_exposures", "exposureOf")] == 32
 
 
 @pytest.mark.parametrize("cell", sorted(CELLS))
@@ -371,34 +385,37 @@ LINK_ONLY = sorted(
 def test_both_ends_of_every_link_are_entities_of_the_packs(cell):
     """A link row names two entities. Both must be written by some product of the global pack or of this cell's pack.
 
-    The mapping format marks only the far end of a link with resolve:
-    must_exist (generated-layout.md, 3.3), so ingestion looks up that end
-    alone. A link that starts at an entity nobody writes would be loaded and
-    would hang in the air. This check looks at both ends. The five planted
-    bad rows are not among the accepted rows.
+    The mapping marks every end the row does not write itself with resolve:
+    must_exist (generated-layout.md, 3.3), so ingestion looks up both ends.
+    This check looks at the accepted rows a second time, without the mapping's
+    marks: no link hangs in the air. The five planted bad rows are not among
+    the accepted rows.
     """
     ends, hanging = link_ends(cell)
     assert hanging == []
     assert len(ends) > 1000
-    assert {
-        ("alternative.macro_linkages", "sensitivities"),
-        ("alternative.supply_chain", "supplier_links"),
-        ("alternative.supply_chain", "peer_links"),
-        ("reference.officers", "roles"),
-        ("reference.sector_classification", "issuer_sectors"),
-        ("reference.sector_classification", "sector_hierarchy"),
-        ("internal.mandates", "restriction_sectors"),
-    } <= set(LINK_ONLY)
+    assert sorted(LINK_ONLY) == sorted(
+        [
+            ("alternative.macro_linkages", "sensitivities"),
+            ("alternative.supply_chain", "supplier_links"),
+            ("alternative.supply_chain", "peer_links"),
+            ("reference.officers", "roles"),
+            ("reference.sector_classification", "issuer_sectors"),
+            ("reference.sector_classification", "sector_hierarchy"),
+            ("internal.mandates", "restriction_sectors"),
+            ("internal.engagements", "esg_topic_hierarchy"),
+        ]
+    )
     for ident, name in LINK_ONLY:
         assert {end for found, obj, end in ends if (found, obj) == (ident, name)} == {"from", "to"}
 
 
 @pytest.mark.parametrize(("ident", "name"), LINK_ONLY, ids=[f"{ident}/{name}" for ident, name in LINK_ONLY])
-def test_a_link_from_an_entity_nobody_writes_is_found(ident, name):
-    """The row pipeline accepts such a row (only the far end is looked up); the check of both ends reports it."""
+def test_a_link_from_an_entity_nobody_writes_is_rejected(ident, name):
+    """resolve: must_exist stands on the from end too: the row pipeline rejects such a row as unresolved_entity."""
     relation = PRODUCTS[ident]["mapping"]["objects"][name]["relations"][0]
     columns = dplib.placeholders(relation["from"]["id"])
-    assert len(columns) == 1 and relation["from"].get("resolve") is None, "the format has no resolve on the near end"
+    assert len(columns) == 1 and relation["from"]["resolve"] == "must_exist"
     cell = "eu"
     row = dplib.rows("global" if dplib.scopes_of(ident) == ("global",) else cell, ident, name)[0]
     # The same kind of id with a number no entity has.
@@ -406,13 +423,60 @@ def test_a_link_from_an_entity_nobody_writes_is_found(ident, name):
     assert nowhere != row[columns[0]]
     repair = (ident, name, 1, ((columns[0], nowhere),))
     result = dplib.simulate_ingest(cell, repair=repair)
-    assert (ident, name, 1) in [(found, obj, number) for found, obj, number, _, _, _ in result["accepted"]], (
-        "the row pipeline of the contract lets the row through"
-    )
-    _, hanging = link_ends(cell, repair=repair)
-    assert [(found, obj, number, end, ident_) for found, obj, number, end, _, ident_ in hanging] == [
-        (ident, name, 1, "from", nowhere)
+    found = [
+        (reason, detail) for product, obj, number, _, reason, detail in result["rejected"] if (product, obj, number) == (ident, name, 1)
     ]
+    assert found == [("unresolved_entity", f"{relation['from']['class']} {nowhere}")]
+    assert len(result["rejected"]) == 6, "the five planted rows and this one"
+    assert (ident, name, 1) not in [(product, obj, number) for product, obj, number, _, _, _ in result["accepted"]]
+    _, hanging = link_ends(cell, repair=repair)
+    assert hanging == [], "nothing that was accepted hangs in the air"
+
+
+@pytest.mark.parametrize(("ident", "name"), LINK_ONLY, ids=[f"{ident}/{name}" for ident, name in LINK_ONLY])
+def test_a_link_to_an_entity_nobody_writes_is_rejected(ident, name):
+    """The far end, as before: must_exist on the to end."""
+    relation = PRODUCTS[ident]["mapping"]["objects"][name]["relations"][0]
+    columns = dplib.placeholders(relation["to"]["id"])
+    assert len(columns) == 1 and relation["to"]["resolve"] == "must_exist"
+    cell = "eu"
+    row = dplib.rows("global" if dplib.scopes_of(ident) == ("global",) else cell, ident, name)[0]
+    nowhere = re.sub(r"[0-9]+$", "", row[columns[0]]) + "999999"
+    assert nowhere != row[columns[0]]
+    result = dplib.simulate_ingest(cell, repair=(ident, name, 1, ((columns[0], nowhere),)))
+    found = [
+        (reason, detail) for product, obj, number, _, reason, detail in result["rejected"] if (product, obj, number) == (ident, name, 1)
+    ]
+    assert found == [("unresolved_entity", f"{relation['to']['class']} {nowhere}")]
+
+
+def test_an_end_that_must_exist_is_met_by_an_entity_of_an_earlier_file_of_the_same_product():
+    """The topic hierarchy points at topics on both ends; the topics are the file written just before it."""
+    result = dplib.simulate_ingest("eu")
+    accepted = [(ident, name) for ident, name, _, _, _, _ in result["accepted"] if ident == "internal.engagements"]
+    assert accepted == [("internal.engagements", "esg_topics")] * 12 + [("internal.engagements", "esg_topic_hierarchy")] * 9 + [
+        ("internal.engagements", "engagements")
+    ] * 6
+    item = PRODUCTS["internal.engagements"]["mapping"]["objects"]["esg_topic_hierarchy"]
+    assert [relation[end]["resolve"] for relation in item["relations"] for end in ("from", "to")] == ["must_exist"] * 2
+
+
+def test_a_link_with_an_empty_end_is_not_written_and_is_no_error():
+    """generated-layout.md, 3.3: a relation whose from or to id is built from a null or empty column writes no link."""
+    ident, name = "internal.engagements", "engagements"
+    item = PRODUCTS[ident]["mapping"]["objects"][name]
+    row = dict(dplib.rows("eu", ident, name)[0])
+    assert [relation["relation"] for relation in dplib.links(item, row)] == ["ifp:engagesWith", "ifp:concernsTopic"]
+    assert dplib.rows_written(ident, name, row) == 3
+    for empty in (None, ""):
+        without = {**row, "topic_id": empty}
+        assert [relation["relation"] for relation in dplib.links(item, without)] == ["ifp:engagesWith"]
+        assert dplib.rows_written(ident, name, without) == 2
+        assert dplib._targets(item, without) == [("ifp:Issuer", row["issuer_id"])], "an end that is not there is not looked up"
+    # The contract makes every link column required, so such a row is stopped before: at the shape stage.
+    result = dplib.simulate_ingest("eu", repair=(ident, name, 1, (("topic_id", None),)))
+    found = [(reason, detail) for product, obj, number, _, reason, detail in result["rejected"] if (product, obj, number) == (ident, name, 1)]
+    assert found == [("shape_violation", "required:topic_id")]
 
 
 def test_sector_membership_is_dated_and_never_overlaps():
@@ -454,7 +518,8 @@ def test_the_sector_nodes_are_the_nodes_of_the_stand_in_scheme():
         if row["hierarchy_level"] == 1:
             assert row["sector_id"] not in parents
         else:
-            assert parents[row["sector_id"]] == row["sector_id"][:-2]
+            # A1 is part of A, A1a is part of A1: the parent's code is the code without its last character.
+            assert parents[row["sector_id"]] == row["sector_id"][:-1]
 
 
 def test_price_series_are_thirty_trading_days_ending_on_the_demo_date():

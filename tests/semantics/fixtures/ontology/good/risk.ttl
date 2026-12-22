@@ -12,16 +12,31 @@ id:risk_factor\/FAC-MOMENTUM a ifp:RiskFactor ;
     ifp:name "Stand-in Momentum Factor" ;
     ifp:code "MOMENTUM" .
 
+# An exposure with its value one week earlier and the change between the two.
 id:factor_exposure\/FEX-PRT-EU-M901-FAC-VALUE a ifp:FactorExposure ;
     ifp:exposureValue 0.42 ;
+    ifp:previousExposureValue 0.37 ;
+    ifp:weeklyChange 0.05 ;
     ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
     ifp:toFactor id:risk_factor\/FAC-VALUE .
 
-# A negative exposure is allowed.
+# A negative exposure is allowed. So is an exposure without an earlier value.
 id:factor_exposure\/FEX-PRT-EU-M901-FAC-MOMENTUM a ifp:FactorExposure ;
     ifp:exposureValue -0.31 ;
     ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
     ifp:toFactor id:risk_factor\/FAC-MOMENTUM .
+
+# The largest change the shape allows: from the lowest value to the highest.
+id:factor_exposure\/FEX-PRT-EU-M901-FAC-CARRY a ifp:FactorExposure ;
+    ifp:exposureValue 10.00 ;
+    ifp:previousExposureValue -10.00 ;
+    ifp:weeklyChange 20.00 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-CARRY .
+
+id:risk_factor\/FAC-CARRY a ifp:RiskFactor ;
+    ifp:name "Stand-in Carry Factor" ;
+    ifp:code "CARRY" .
 
 id:benchmark\/BMK-GL-0001 a ifp:Benchmark ;
     ifp:name "Stand-in World Index" ;

@@ -47,12 +47,13 @@ Each of the eight domain folders has exactly two files:
 | Core graphs | 8 |
 | Business classes | 23 |
 | Relations | 28 |
-| Value properties | 32 |
-| Relation attributes | 4 |
-| Class shapes | 23 (61 value rules, 28 relation rules) |
+| Value properties | 34 (12 of them decimals) |
+| Relation attributes | 4 (2 of them decimals) |
+| Class shapes | 23 (63 value rules, 28 relation rules) |
 | Platform classes in `ifp.ttl` | 5 |
+| Marks in `ifp.ttl` | 15 |
 | Taxonomy concepts | 74 in 5 schemes |
-| Glossary entries | 212 (see section 4) |
+| Names the checker follows | 216, of which 163 are glossary entries (see section 4) |
 
 ### Classes per domain
 
@@ -100,6 +101,30 @@ of the terms a data product loads are the core graphs that
 The checker can list the members of a core graph, of both kinds
 (`core_graph_classes` in `tests/semantics/semlib.py`).
 
+### The marks
+
+A mark is an annotation property. `ifp.ttl` declares fifteen of them, the
+ones of `generated-layout.md`, 2.2. There is no other mark, and no "reference
+only" mark: every class and relation is in a core graph.
+
+| Mark | Stands on | Says |
+|---|---|---|
+| `ifp:domain` | class, relation, property | the domain folder of the term |
+| `ifp:coreGraph` | class, relation, property | a core graph of the term |
+| `ifp:fiboEquivalent` | class | the FIBO class that means the same |
+| `ifp:noFiboEquivalent` | class | FIBO has no such class |
+| `ifp:describesPerson` | class | its entities describe a natural person |
+| `ifp:attribute` | relation | declares a value carried by the link |
+| `ifp:datatype` | attribute | the type of the attribute |
+| `ifp:scale` | decimal property, decimal attribute | the fixed number of decimals |
+| `ifp:standInFor` | scheme | the kind of licensed scheme it replaces |
+| `ifp:synthetic` | scheme | the scheme is invented |
+| `ifp:conceptClass` | scheme | the class its concepts become |
+| `ifp:idPrefix` | scheme | the text before a code that makes the entity id |
+| `ifp:levels` | scheme | how many levels the scheme has |
+| `ifp:level` | concept | the level of the concept |
+| `ifp:graphKind` | core graph | entity graph or analytical graph |
+
 ## 2. The names
 
 | Prefix | Address | Used for |
@@ -109,7 +134,7 @@ The checker can list the members of a core graph, of both kinds
 | `tax:` | `https://ifp.example/taxonomy/` | one concept: `tax:<scheme>/<code>` |
 
 A slash is not allowed inside a short Turtle name. Write it with a backslash:
-`tax:sector-standin\/101010`. The address is the same.
+`tax:sector-standin\/A1a`. The address is the same.
 
 Classes are written `UpperCamelCase`. Relations and properties are written
 `lowerCamelCase`. Shapes are named `ifp:<Class>Shape`.
@@ -144,12 +169,26 @@ Classes are written `UpperCamelCase`. Relations and properties are written
     all labels are plain ASCII.
 12. **Every statement is about a term that says what it is.** A subject
     without `rdf:type` is refused.
+13. **A decimal says how many decimals it has.** Every property and every
+    relation attribute of type `xsd:decimal` carries `ifp:scale`, a whole
+    number from 0 to 8. Nothing else carries it. The scale is the one written
+    form of the value everywhere (`generated-layout.md`, 2.4).
+
+    | Scale | Written | Properties and attributes |
+    |---|---|---|
+    | 0 | `62`, `457` | `quantity`, `totalScore`, `environmentScore`, `socialScore`, `governanceScore`, `limitPct` |
+    | 1 | `4.5`, `35.0` | `weightPct`; attribute `revenueSharePct` |
+    | 2 | `0.42`, `-0.12` | `navAmount`, `indicativeValue`, `exposureValue`, `previousExposureValue`, `weeklyChange`; attribute `sensitivityBeta` |
+14. **An attribute name is used once.** It is unique among the attributes of
+    all relations and differs from the name of every value property. It
+    becomes a column of the relation's table and is read as `ifp:<name>` on
+    the link node.
 
 ### How many links a thing has
 
 A shape can say which class a link must point to. It cannot say how many
-links there must be: the contract has no check for that. This table says what
-is meant. No check enforces it.*
+links there must be: the contract has no check kind for "at least one link"
+(`generated-layout.md`, 7.7). This table says what is meant.
 
 | How many | Relations |
 |---|---|
@@ -157,16 +196,19 @@ is meant. No check enforces it.*
 | At most one at a time | `classifiedAs`, `benchmarkedAgainst`, `excludesSector`, `ledBy`; `partOfSector` and `partOfTopic` (exactly one below level 1, none at level 1) |
 | Any number | `listedOn`, `governedBy`, `subjectTo`, `suppliesTo`, `peerOf`, `sensitiveTo`, `holdsRoleAt`, `concernsTopic` |
 
-A data-product mapping should use `resolve: must_exist` for the links in the
-first row. A row whose other end is missing is then rejected.*
+A link that must exist is enforced in the data product: `required: true` on
+the column that holds the id of the other end, and `resolve: must_exist` in
+the mapping. A row whose other end is missing is then rejected.*
 
 Two more limits of a link:
 
 - A link is known by its two ends. Two things have at most one link of one
   relation at a time. So a person has one role link per issuer; two roles at
   one issuer are written in the one role title.
-- A value on a link (a relation attribute) has a name and a type, and no
-  other rule. A revenue share of 350 percent would pass.*
+- A value on a link (a relation attribute) has a name, a type and, when it
+  is a decimal, a scale. Its declaration may also hold `sh:minInclusive`,
+  `sh:maxInclusive` and `sh:in` (`generated-layout.md`, 2.2). No attribute
+  holds such a rule today, so a revenue share of 350 percent would pass.
 
 ## 4. The glossary
 
@@ -182,62 +224,83 @@ and it must say more than the label does. Do not add another name that is
 also a plain word for a different term (for example "rule" for a regulation,
 when a mandate restriction is a rule too).
 
-The 212 entries, by kind:
+The checker follows 216 names, by kind:
 
-| Kind | Count | In the catalog list? |
+| Kind | Count | A glossary entry of the catalog? |
 |---|---|---|
-| class | 28 (23 business, 5 platform) | yes |
-| relation | 31 (28 business, 3 platform) | yes |
-| property | 41 (32 business, 9 platform) | yes |
+| class | 28 (23 business, 5 platform) | the 23 business classes |
+| relation | 31 (28 business, 3 platform) | the 28 business relations |
+| property | 43 (34 business, 9 platform) | the 34 business properties |
+| relation attribute | 4 | yes, kind `attribute` |
 | concept | 74 | yes |
-| relation attribute | 4 | no kind for it in the contract |
-| mark (annotation property) | 13 | no |
+| mark (annotation property) | 15 | no |
 | domain | 8 | no |
 | core graph | 8 | no |
 | scheme | 5 | no |
 
-The catalog list of the contract (`generated-layout.md`, 7.11) knows the
-first four kinds and has no field for other names. So 174 entries can reach
-the catalog today; the 4 relation attributes ("revenue share", "role") and
-all other names cannot. This is an open point for the compiler branch.
+The glossary list of the contract (`generated-layout.md`, 7.11) has one entry
+per class, relation, value property, relation attribute and concept: 163
+entries. Each entry carries its other names (`other_names`). A concept takes
+the domain of the class its scheme names. The platform terms of `ifp.ttl`,
+the marks, the domains, the core graphs and the schemes themselves are not
+glossary entries. The compiler writes the list; it is not written yet.*
 
 ## 5. The stand-in taxonomies
 
 The platform has no licence for any commercial taxonomy. Every scheme here is
-invented. Its names are made up for this platform. The sector code form is
-fixed by the demo-world contract and has the form of a licensed scheme's
-codes; this is an open point for the owner (section 10).
+invented. Its names and its codes are made up for this platform. A stand-in
+has the same kind of structure as the scheme it replaces (a tree with levels,
+or a flat list). Its numbers of levels and nodes are its own.
 
-| File | Scheme | Class of its concepts | Levels | Concepts | Entity id of a concept |
-|---|---|---|---|---|---|
-| `sector-standin.ttl` | sector | SectorNode | 3 (4 + 12 + 24) | 40 | `SEC-<code>` |
-| `esg-standin.ttl` | ESG topic | EsgTopic | 2 (3 + 9) | 12 | `<code>` |
-| `riskfactor-standin.ttl` | risk factor | RiskFactor | 1 | 8 | `FAC-<code>` |
-| `regulation-standin.ttl` | regulation | Regulation | 1 | 6 | `REG-<code>` |
-| `macro-standin.ttl` | macro indicator | MacroIndicator | 1 | 8 | `MAC-<code>` |
+| File | Scheme | Class of its concepts | Levels | Concepts | Code form | Entity id of a concept | Loaded by |
+|---|---|---|---|---|---|---|---|
+| `sector-standin.ttl` | sector | SectorNode | 3 (4 + 12 + 24) | 40 | `A`, `A1`, `A1a` | `SEC-<code>` | `reference.sector_classification` |
+| `esg-standin.ttl` | ESG topic | EsgTopic | 2 (3 + 9) | 12 | `XA`, `XA1` | `EST-<code>` | `internal.engagements` |
+| `riskfactor-standin.ttl` | risk factor | RiskFactor | 1 | 8 | one word in capitals | `FAC-<code>` | `reference.risk_factors` |
+| `regulation-standin.ttl` | regulation | Regulation | 1 | 6 | `GL-01`, `EU-02` | `REG-<code>` | `reference.funds` |
+| `macro-standin.ttl` | macro indicator | MacroIndicator | 1 | 8 | `0001` | `MAC-<code>` | `alternative.macro_linkages` |
 
-A concept becomes one entity of its class: the label becomes `ifp:name`, the
-code becomes `ifp:code`, the level becomes `ifp:hierarchyLevel` (schemes with
-levels only), and the parent becomes `ifp:partOfSector` or `ifp:partOfTopic`.
-The domain of a concept is the domain of its class.*
+A concept becomes one entity of its class. Its id is the `ifp:idPrefix` of
+the scheme plus the code (`SEC-A1a`, `EST-XC2`). The label becomes
+`ifp:name`, the code becomes `ifp:code`, the level becomes
+`ifp:hierarchyLevel` (schemes with levels only), and the parent becomes
+`ifp:partOfSector` or `ifp:partOfTopic`. The domain of a concept is the
+domain of its class. A data product loads the concepts like any other row;
+the last column names it.*
 
 Rules for these files:
 
 - Every label starts with `Stand-in `.
 - In a scheme with levels, a label is a letter-and-number key and nothing
   else: `Stand-in Sector A`, `Stand-in Group A1`, `Stand-in Industry A1a`,
-  `Stand-in Pillar E`, `Stand-in Topic E1`. The check holds one form per
-  level.
-- Never copy a name, a code or the layout of a licensed scheme. The one place
-  where a licensed scheme may be named is the value of `ifp:standInFor` on the
-  scheme itself, and the check allows only the five values in use. A check
-  searches every ontology file for scheme names and for category names.
+  `Stand-in Pillar XA`, `Stand-in Topic XA1`. The check holds one form per
+  level. The key at the end of the label is the code of the node.
+- Never copy a name, a code, the form of a code or the layout of a real
+  scheme, licensed or public. The one place where a licensed scheme may be
+  named is the value of `ifp:standInFor` on the scheme itself, and the check
+  allows only the five values in use. A check searches every ontology file
+  for scheme names and for category names.
 - Every scheme carries `ifp:synthetic true`, `ifp:standInFor`,
-  `ifp:conceptClass` and `ifp:levels`.
+  `ifp:conceptClass`, `ifp:idPrefix` and `ifp:levels`.
 - Every concept carries a code (`skos:notation`), a label, a definition, its
   level, and its parent when it is below level 1.
-- A sector code is two, four or six digits. A child code starts with the code
-  of its parent.
+- A sector code is a letter, then a digit, then a small letter: `A`, `A1`,
+  `A1a`. A child code starts with the code of its parent.
+- An ESG code is `XA`, `XB` or `XC`, alone for a pillar or with one digit for
+  a topic: `XA`, `XA1`. The letters are not the initials of what a pillar is
+  about, on purpose: codes made of such initials and a number are the codes
+  of public sustainability reporting standards.
+- The eight risk factor codes are `VALUE`, `MOMENTUM`, `SIZE`, `QUALITY`,
+  `LOWVOL`, `GROWTH`, `CARRY` and `TERM`. A label may use an ordinary word of
+  finance. The labels of a scheme, taken together, may not be the list of a
+  real scheme; that is why two factors are `CARRY` and `TERM`.
+- The codes of a scheme, taken together, may not have the form of the codes
+  of a real scheme. The checker holds the refused forms, one list per scheme
+  (`scheme_code_rules` in `tests/semantics/denylist.yaml`): a sector code of
+  digits only; an ESG code made of `E`, `S` or `G` and digits, and two more
+  forms of public standards; the factor codes `YIELD` and `LIQUIDITY`.
+- The shapes hold the code forms too: `SectorNode.code` matches
+  `^[A-Z]([1-9][a-z]?)?$`, `EsgTopic.code` matches `^X[A-C][1-9]?$`.
 - A scheme with more than one level needs a relation from its concept class
   to itself, to hold the parent.
 
@@ -276,11 +339,15 @@ another has two rows: the old one is closed on the day the new one starts.*
 4. **Write its relations.** Each one is an `owl:ObjectProperty` with a label,
    a definition, `ifp:domain`, `ifp:coreGraph`, one `rdfs:domain` and one
    `rdfs:range`. A value on the link itself is declared with `ifp:attribute`
-   (a name, a type, a label and a definition).
+   (a name, a type, a label and a definition, and `ifp:scale` when the type
+   is `xsd:decimal`). The name must be new: no other attribute and no
+   property has it.
 5. **Write or reuse its value properties.** Each one is an
    `owl:DatatypeProperty` with a label, a definition, `ifp:domain`,
-   `ifp:coreGraph` and `rdfs:range` (one of the six types). Do not use a name
-   that the build keeps for itself, such as `id`, `walls`, `source`,
+   `ifp:coreGraph` and `rdfs:range` (one of the six types). A decimal also
+   carries `ifp:scale`; add it with its scale to the list `scales` in
+   `tests/semantics/fixtures/ontology/demo_world_terms.yaml`. Do not use a
+   name that the build keeps for itself, such as `id`, `walls`, `source`,
    `valid_from` or `weight`.
 6. **Write the shape** in `<domain>/shapes.ttl`: one `sh:NodeShape` named
    `ifp:<Class>Shape` with `sh:targetClass`.
@@ -381,12 +448,12 @@ these values, also where `demo-world.md` does not name them.
 | Instrument | name, instrumentType | currency, isin |
 | Venue | name | countryCode, mic |
 | Fund | name | registrationNumber, currency |
-| SectorNode | name, code, hierarchyLevel | - |
+| SectorNode | name, code (`A`, `A1`, `A1a`), hierarchyLevel | - |
 | EsgAssessment | totalScore, assessmentDate | environmentScore, socialScore, governanceScore |
-| EsgTopic | name, code, hierarchyLevel | - |
+| EsgTopic | name, code (`XA`, `XA1`), hierarchyLevel | - |
 | Engagement | summary, engagementStatus | engagementDate |
 | RiskFactor | name, code | - |
-| FactorExposure | exposureValue | - |
+| FactorExposure | exposureValue | previousExposureValue, weeklyChange |
 | Benchmark | name | currency |
 | Client | name | clientType |
 | ClientContact | name | jobTitle |
@@ -417,62 +484,96 @@ Notes:
   check digits. There is no term for identifiers that need a licence.
 - **Dates of an identifier.** An identifier that changes is a new version of
   the row, with its own from-date. Nothing more is needed.*
+- **Decimals.** A decimal is written with the scale of its property (rule 13
+  of section 3). At the border a value with fewer decimals is accepted and a
+  value with more is rejected.*
+- **FactorExposure.** An exposure value is a unit-free number of the stand-in
+  factor model. The value one week earlier and the weekly change are
+  optional: the first version of an exposure has neither. The weekly change
+  is the value minus the value one week earlier. The shape checks each of
+  the three numbers on its own, not that they fit each other.
+- **Concepts.** The id of a concept's entity is the id prefix of its scheme
+  plus the code. The code must have the form of the scheme and must not be a
+  refused form (section 5).
 
 ## 10. Open points
 
-For the owner:
+Decisions are recorded in `docs/contracts/CHANGES-AFTER-SEMANTICS.md`. The
+ids `S-nn` below are the ids of that file.
 
-- **Sector codes.** The stand-in sector codes are two digits per level in
-  steps of ten (10, 1010, 101010), because `demo-world.md` plants ids such as
-  `SEC-101010`. That is the code form of a licensed scheme, and many of these
-  numbers are live codes there with another meaning.* The names are invented.
-  A way out is a contract change: letter codes that follow the labels (A, A1,
-  A1a, so `SEC-C2b` in place of `SEC-302020`).
-- **The deny list.** The check for licensed content needs a list of what to
-  look for. Scheme and owner names are held in plain text. Category names are
-  held as hashes only (`tests/semantics/denylist.yaml`). A hash of a
-  well-known name can be guessed. Whether such a list may be kept is the
-  owner's call.
-- **Five close FIBO matches** (section 8).*
-- **The unit of a factor exposure.** No contract says what the number of
-  `exposureValue` is. The closest reading is standard deviations of the
-  factor.* The definition says nothing about the unit until this is
-  confirmed.
+For the owner, still open:
+
+- **Five close FIBO matches** (section 8): EsgAssessment, Benchmark,
+  SectorNode, ClientContact, Venue. They stay as they are until the owner of
+  the ontology confirms them. No contract depends on the answer (S-86).*
+
+Closed:
+
+- **Sector codes.** Closed by S-01. The codes are letters in three levels
+  (`A`, `A1`, `A1a`), the ids are `SEC-<code>`. The digit codes had the form
+  of a licensed scheme and are gone.
+- **The codes of the other schemes.** Closed by S-02, S-03 and S-72. ESG
+  codes are `XA`, `XB`, `XC` with a digit, the ids are `EST-<code>`. Two risk
+  factors are `CARRY` and `TERM`. Every scheme states its id prefix.
+- **The deny list.** Closed by S-06. The list is kept: it is a guard, not a
+  copy of a scheme. Scheme and owner names are held in plain text, category
+  names as hashes only (`tests/semantics/denylist.yaml`).
+- **The unit of a factor exposure.** Closed by S-08. An exposure is a
+  unit-free number of the stand-in factor model, written with two decimals.
+  The definition of `exposureValue` says so.
+- **The written form of a decimal.** Closed by S-13: a fixed scale per
+  property and attribute (`ifp:scale`).
+- **The change of an exposure over a week.** Closed by S-07: the data product
+  supplies it as two values of the exposure, `previousExposureValue` and
+  `weeklyChange`.
 
 Stated limits of this version:
 
 - **One role per person and issuer.** The role is a plain link with a title,
   and a link is known by its two ends. A person who is both chair and chief
-  executive of one issuer has one link; both roles go into the one title.
+  executive of one issuer has one link; both roles go into the one title
+  (S-85).
 - **A regulation is a name and a code.** The area a rule applies in is only
   the start of its code (GL, EU, US). Nothing says what the rule obliges.
-  The demo questions need only the name.
+  The demo questions need only the name (S-88).
 - **An amount without a currency** can still pass for a deal event. Its value
-  and its currency are both optional.
-- **No data product feeds `Employee` or `EsgTopic`** yet. So the relations
-  `concernsTopic`, `ledBy` and `partOfTopic` have no rows. `Employee` exists
-  because the test plan asks for a person class for employees. `EsgTopic`
-  exists because the ESG stand-in scheme needs a class for its concepts.
+  and its currency are both optional (S-88).
+- **No data product feeds `Employee`; `ledBy` has no rows.** They are not
+  loaded in the demo. `Employee` exists because the test plan asks for a
+  person class for employees. The ESG topics are loaded: the product
+  `internal.engagements` writes the 12 nodes, their 9 hierarchy links and
+  one topic link per engagement (S-49).
 - **The three scores of an ESG assessment** (environment, social, governance)
-  are fixed property names. They repeat the three pillars of the scheme.
+  are fixed property names. They repeat the three pillars of the scheme
+  (S-88).
+- **The three numbers of an exposure are not checked against each other.**
+  A shape cannot say that the weekly change is the difference of the two
+  values. The data-product checks compare them.*
+- **Series values have no term here.** The kinds of time series (for example
+  a closing price) are a platform list, described in the data model contract
+  and in `generated-layout.md`, 3.3, not in the ontology (S-84).
 
 For later branches:
 
 - The compiler is not written yet. The two checks that need it are skipped
-  until branch 08 (see `TESTPLAN.md`).*
-- `ifp.ttl` holds more than the platform terms that `generated-layout.md`,
-  2.2, lists: the classes `OntologyDomain`, `CoreGraph` and `DataProduct`,
-  the sixteen named domains and core graphs, and the mark `ifp:graphKind`.
-  The compiler must not make a table for any class of `ifp.ttl`, and must
-  not ask it for a domain or a core graph.*
-- The glossary list of the contract has no kind for a relation attribute and
-  no field for other names (section 4).
+  until branch 08 (see `TESTPLAN.md`). The checker stays an independent check
+  of the source files; the compiler's test target does not call it (S-83).*
+- `ifp.ttl` holds the classes `OntologyDomain`, `CoreGraph` and
+  `DataProduct`, the sixteen named domains and core graphs, and the mark
+  `ifp:graphKind`. Closed by S-36: they are platform terms of the contract
+  now (`generated-layout.md`, 2.2). The compiler makes no table, no glossary
+  entry and no domain for a term of `ifp.ttl`.*
+- The glossary list of the contract had no kind for a relation attribute and
+  no field for other names. Closed by S-39: it has the kind `attribute` and
+  the field `other_names` (section 4).
 - The risk agent's contract needs `ifp:Mandate` and
   `ifp:hasMandatePortfolio` to reach "the mandate's portfolio". A fund and a
-  mandate have a relation each to their portfolio.
-- The kinds of time series (for example a closing price) have no term here.
-  The series tables are described in the data model contract, not in the
-  ontology.*
-- Membership rows of real generators do not exist yet. The check for dated
-  membership runs on sample rows; the data-products branch must run it on
-  the rows its generator writes (`check_membership` in `semlib.py`).*
+  mandate have a relation each to their portfolio. The example of the
+  contract follows that now (S-42).
+- The compiler must refuse a decimal without a scale (`missing_scale`) and an
+  attribute name that is used twice or is the name of a property
+  (`attribute_name_clash`). The checker holds both rules already
+  (`scale_problems` and `attribute_name_problems` in `semlib.py`).*
+- Membership rows of real generators are checked now: the data-product
+  checks run `check_membership` of `semlib.py` on the rows the generator
+  writes (`test_sector_membership_is_dated_and_never_overlaps`).

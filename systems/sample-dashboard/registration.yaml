@@ -1,0 +1,12 @@
+# The registration of the sample system: who it is and what it may read.
+# Format: docs/contracts/generated-layout.md, section 6. Facts:
+# docs/contracts/demo-world.md, section 5.
+system: sample-dashboard
+display_name: Sample dashboard
+owner: platform
+cells: [eu, us]
+keycloak_client: sys-sample-dashboard
+identity: sys-sample-dashboard
+wall_scope: public
+purpose: system_integration
+approved_by: { platform: demo-approval-0001, compliance: demo-approval-0002 }

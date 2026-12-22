@@ -1,0 +1,13 @@
+# The contract of the sample system. It reuses the projection of the Ops agent
+# and may call only operations of the Ops agent's own contract.
+# Format: docs/contracts/generated-layout.md, section 6.
+contract: sys-sample-dashboard
+version: 1.0.0
+owner: platform
+caller: { kind: system, system: sample-dashboard }
+projection: ops
+surface: rest
+purpose: system_integration
+operations: [funds_by_domicile, fund_regulation]
+platform_operations: []
+guarantees: { max_build_age_hours: 168, min_quality_score: "0.900" }

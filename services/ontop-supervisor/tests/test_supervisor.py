@@ -554,6 +554,22 @@ class StewardHealth(unittest.TestCase):
         self.assertEqual((status["mode"], status["state"], status["generation"], status["build_id"]),
                          ("steward", "ready", None, None))
 
+    def test_no_java_is_started_while_the_record_database_is_not_ready(self):
+        sup = Supervisor(mode_env=support.STEWARD_ENV, precheck=lambda: False)
+        self.addCleanup(sup.close)
+        sup.manager.step()
+        self.assertEqual((sup.manager.state, sup.manager.reason, sup.child.starts), ("failed", "probe_failed", 0))
+        self.assertEqual(sup.client.get("/readyz").status_code, 503)
+
+    def test_the_record_database_check_fails_softly_without_a_database(self):
+        from supervisor.manager import record_views_ready
+
+        with support.environment(dict(support.STEWARD_ENV, RECORD_DB_HOST="localhost", RECORD_DB_PORT="1")):
+            from ifp_common.settings import load
+            from supervisor.settings import Settings
+
+            self.assertFalse(record_views_ready(load(Settings)))
+
     def test_a_steward_child_that_cannot_reach_its_database_is_failed(self):
         env = dict(support.STEWARD_ENV, IFP_PW_STEWARD_RO="fake-probeerror-0000000000")
         sup = Supervisor(mode_env=env)

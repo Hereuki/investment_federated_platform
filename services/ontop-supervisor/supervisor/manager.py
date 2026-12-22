@@ -27,12 +27,34 @@ PROBE_TIMEOUT_SECONDS = 10.0
 PROBE_ERRORS_TO_FAIL = 3
 
 
+def record_views_ready(settings: Settings) -> bool:
+    """Steward modes, before Java is started: can the role sign in to the record database, and
+    does schema stw hold its views? A Java start costs seconds of processor time; while the
+    record database is down or not migrated yet (ingest-batch applies the migrations), the
+    endpoint stays "failed" without starting Java at every back-off step."""
+    import psycopg
+
+    try:
+        with psycopg.connect(host=settings.record_db_host, port=settings.record_db_port,
+                             dbname=settings.record_db_name, user=settings.record_db_user,
+                             password=settings.record_password(), connect_timeout=5,
+                             application_name=settings.ifp_service) as db:
+            row = db.execute("SELECT count(*) FROM information_schema.views WHERE table_schema = 'stw'").fetchone()
+        return bool(row and row[0] > 0)
+    except Exception as exc:
+        log_event("record_database_not_ready", "warning", exception=type(exc).__name__)
+        return False
+
+
 class Manager:
     def __init__(self, settings: Settings, *, child: child_module.Child | None = None,
-                 generated_dir: str = assignment_module.GENERATED_DIR):
+                 generated_dir: str = assignment_module.GENERATED_DIR, precheck=None):
         self.settings = settings
         self.mode = settings.ontop_mode
         self.generated_dir = generated_dir
+        # Steward modes only: a cheap check before each Java start (record_views_ready).
+        self.precheck = precheck if precheck is not None else (
+            (lambda: record_views_ready(settings)) if self.mode != "slot" else (lambda: True))
         self.child = child or child_module.Child(
             heap_mb=settings.java_heap_mb, pool_max=settings.ontop_pool_max,
             query_timeout=settings.ontop_query_timeout_seconds,
@@ -192,6 +214,9 @@ class Manager:
 
     def _start_child(self, target: child_module.Target) -> None:
         self._set(STARTING)
+        if not self.precheck():
+            self._fail("probe_failed")
+            return
         try:
             self.child.start(target)
         except Exception as exc:  # any failure to start ends in "failed", never in "starting"

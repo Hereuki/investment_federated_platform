@@ -84,6 +84,9 @@ COPY generated/policy/data.json /app/generated/policy/data.json
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HOME=/tmp
+# The base image's own health check (a script of the Ontop image, every 5 s) is dropped: the
+# probe is the contract's bash one-liner on /readyz, set by the Compose files (topology.yaml).
+HEALTHCHECK NONE
 WORKDIR /opt/ifp
 USER 10001:10001
 EXPOSE 8000

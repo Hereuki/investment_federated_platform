@@ -210,7 +210,7 @@ class Supervisor:
     test is deterministic.
     """
 
-    def __init__(self, env: dict | None = None, *, mode_env: dict = SLOT_ENV):
+    def __init__(self, env: dict | None = None, *, mode_env: dict = SLOT_ENV, precheck=lambda: True):
         from supervisor import child as child_module
         from supervisor.app import build_app
         from supervisor.manager import Manager
@@ -236,7 +236,7 @@ class Supervisor:
         self.child = child_module.Child(heap_mb=self.settings.java_heap_mb, pool_max=self.settings.ontop_pool_max,
                                         query_timeout=self.settings.ontop_query_timeout_seconds, ontop_bin=wrapper,
                                         work_dir=os.path.join(self.tmp, "work"), port=free_port())
-        self.manager = Manager(self.settings, child=self.child, generated_dir=self.generated)
+        self.manager = Manager(self.settings, child=self.child, generated_dir=self.generated, precheck=precheck)
         self.app = build_app(self.settings, self.manager)
         self.app.state.keyset = self.keys.keyset()
         from fastapi.testclient import TestClient

@@ -566,21 +566,121 @@ def test_contract_22_rollback_makes_the_previous_build_live_again():
     assert reg.sql("SELECT count(*) AS n FROM reg.build WHERE status = 'live'")[0]["n"] == 1
 
 
-def test_a_slot_reserved_for_a_rollback_that_is_given_up_stays_taken():
-    """A gap of the contract, shown as it is: 5.12 allows `fail` for a build that is being
-    built or tested only, and 5.13 releases a draining slot only. A previous build that got a
-    slot for a rollback can leave it only by going live."""
+def test_a_rollback_while_the_old_slot_still_drains_is_refused_and_nothing_changes():
+    """Right after a switch the previous build still names its old slot, which drains. That is
+    not "a reserved slot" (5.11): a rollback onto it would make the build live on a slot the
+    builder is about to release. The publish is refused, nothing is changed, and the release
+    that follows leaves the live build on its own slot."""
+    first = reg.make_live("risk", "eu-m001")
+    second = reg.make_live("risk", "eu-m001", reason="age")
+    old, new = first["build"]["build_id"], second["build"]["build_id"]
+    assert (build_of(old)["status"], build_of(old)["slot_no"], slots()[1]["state"]) == ("previous", 1, "draining")
+    before, events = reg.dump(), reg.audit_events()
+    taken = reg.reserve(old)
+    assert (taken.status_code, reg.code(taken)) == (409, "build_state_conflict")  # it has a slot still
+    for base in (reg.REGISTRY, reg.TWIN):
+        back = reg.publish(old, first["manifest"], rollback=True, base=base)
+        assert (back.status_code, reg.code(back)) == (409, "build_state_conflict")
+    assert reg.dump() == before and reg.audit_events() == events
+    assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
+    resolved = reg.resolve("risk", "eu-m001").json()["build"]
+    assert (resolved["build_id"], resolved["status"], resolved["slot_no"], resolved["slot_identity"]) == \
+        (new, "live", 2, "ontop-slot-02")
+    assert reg.problems() == []
+    # the way a rollback goes: the old slot is released first, then a slot is reserved anew
+    assert reg.reserve(old).status_code == 200
+    back = reg.publish(old, first["manifest"], rollback=True)
+    assert back.status_code == 200, back.text
+    live = reg.resolve("risk", "eu-m001").json()["build"]
+    assert (live["build_id"], live["slot_no"]) == (old, 1) and slots()[1]["state"] == "assigned"
+
+
+def test_the_slot_of_a_build_that_answers_questions_is_never_released():
+    """5.13 releases a draining slot. Whatever state a slot is in, it is not released while
+    its build is the live one. The draining state is written here as the owner role: no route
+    leaves a live standing build on a draining slot."""
+    standing = reg.make_live("risk", "eu-m001")["build"]
+    requested = reg.make_live("risk", "eu-m001", kind="requested")["build"]
+    pair = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+    for build in (standing, requested):
+        assigned = reg.builder("POST", f"/v1/slots/{build['slot_no']}/release", json={})
+        assert (assigned.status_code, reg.code(assigned)) == (409, "slot_state_conflict")
+    reg.sql("UPDATE reg.slot SET state = 'draining' WHERE slot_no = ANY(%s)",
+            ([standing["slot_no"], requested["slot_no"]],))
+    before = reg.dump()
+    for build in (standing, requested):
+        for base in (reg.REGISTRY, reg.TWIN):
+            refused = reg.builder("POST", f"/v1/slots/{build['slot_no']}/release", json={}, base=base)
+            assert (refused.status_code, reg.code(refused)) == (409, "slot_state_conflict"), build["kind"]
+    assert reg.dump() == before
+    assert reg.resolve("risk", "eu-m001").json()["build"]["slot_no"] == standing["slot_no"]
+    assert reg.resolve("risk", "eu-m001", pair).json()["build"]["slot_no"] == requested["slot_no"]
+    # a requested build that has expired answers no question any more: its slot is released
+    assert reg.builder("POST", f"/v1/builds/{requested['build_id']}/expire", json={}).status_code == 200
+    assert reg.builder("POST", f"/v1/slots/{requested['slot_no']}/release", json={}).status_code == 200
+    assert build_of(requested["build_id"])["slot_no"] is None
+    assert reg.builder("POST", f"/v1/builds/{requested['build_id']}/retire", json={}).status_code == 200
+    # the tables hold the rule too: a live standing build without a slot cannot be written
+    with pytest.raises(Exception) as refused_by:
+        reg.sql("UPDATE reg.build SET slot_no = NULL WHERE build_id = %s", (standing["build_id"],))
+    assert getattr(refused_by.value, "sqlstate", None) == "23514"
+    assert reg.sql("SELECT slot_no FROM reg.build WHERE build_id = %s",
+                   (standing["build_id"],))[0]["slot_no"] == standing["slot_no"]
+    # put the slot of the standing build back as the routes leave it (the end-of-test check)
+    reg.sql("ALTER TABLE reg.slot DISABLE TRIGGER slot_guard")
+    reg.sql("UPDATE reg.slot SET state = 'assigned' WHERE slot_no = %s", (standing["slot_no"],))
+    reg.sql("ALTER TABLE reg.slot ENABLE TRIGGER slot_guard")
+
+
+def test_a_slot_reserved_for_a_rollback_that_is_given_up_is_released_again():
+    """The builder reserved a slot for a rollback and does not carry it out. 5.12 allows `fail`
+    for a build that is being built or tested only, so the way back is the release of the
+    slot: an assigned slot whose build is `previous` becomes idle, its generation grows by
+    one, and the build holds no slot. Nothing else is touched."""
+    first = reg.make_live("risk", "eu-m001")
+    second = reg.make_live("risk", "eu-m001", reason="age")
+    old, new = first["build"]["build_id"], second["build"]["build_id"]
+    assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
+    reserved = reg.reserve(old)
+    assert reserved.status_code == 200 and reserved.json()["slot_no"] == 1
+    generation = reserved.json()["generation"]
+    given_up = reg.builder("POST", f"/v1/builds/{old}/fail", json={"failure_code": "rollback_given_up",
+                                                                     "step": "publish"})
+    assert (given_up.status_code, reg.code(given_up)) == (409, "build_state_conflict")
+    assert slots()[1]["state"] == "assigned" and slots()[1]["build_id"] == old
+    events = reg.audit_events()
+
+    released = reg.builder("POST", "/v1/slots/1/release", json={})
+    assert released.status_code == 200 and released.json() == {"slot_no": 1, "generation": generation + 1}
+    assert (slots()[1]["state"], slots()[1]["build_id"], slots()[1]["generation"]) == ("idle", None, generation + 1)
+    assert (build_of(old)["status"], build_of(old)["slot_no"]) == ("previous", None)
+    assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == new and reg.audit_events() == events
+    again = reg.builder("POST", "/v1/slots/1/release", json={})
+    assert (again.status_code, reg.code(again)) == (409, "slot_state_conflict")
+    # the previous build can still be rolled back to later
+    assert reg.reserve(old).status_code == 200
+    assert reg.publish(old, first["manifest"], rollback=True).status_code == 200
+
+
+def test_a_build_with_a_rollback_slot_that_became_due_for_retire_is_released_and_retired():
+    """A slot is reserved for a rollback; then, instead, a third build goes live. The build
+    with the reserved slot is now the older `previous` one: due for retire, and holding a
+    slot. The builder releases the slot and retires the build; no slot is lost."""
     first = reg.make_live("risk", "eu-m001")
     reg.make_live("risk", "eu-m001", reason="age")
     old = first["build"]["build_id"]
     assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
-    assert reg.reserve(old).status_code == 200
-    given_up = reg.builder("POST", f"/v1/builds/{old}/fail", json={"failure_code": "rollback_given_up",
-                                                                     "step": "publish"})
-    assert (given_up.status_code, reg.code(given_up)) == (409, "build_state_conflict")
-    released = reg.builder("POST", "/v1/slots/1/release", json={})
-    assert (released.status_code, reg.code(released)) == (409, "slot_state_conflict")
-    assert slots()[1]["state"] == "assigned" and slots()[1]["build_id"] == old
+    assert reg.reserve(old).json()["slot_no"] == 1
+    third = reg.make_live("risk", "eu-m001", reason="repair")   # takes slot 3; slot 2 drains
+    assert due() == [old]
+    refused = reg.builder("POST", f"/v1/builds/{old}/retire", json={})
+    assert (refused.status_code, reg.code(refused)) == (409, "slot_state_conflict")
+    reg.release_and_retire(old, 1)
+    assert build_of(old)["status"] == "retired" and due() == []
+    assert reg.builder("POST", "/v1/slots/2/release", json={}).status_code == 200
+    states = {number: slot["state"] for number, slot in slots().items()}
+    assert states == {**{number: "idle" for number in range(1, 11)}, 3: "assigned"}
+    assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == third["build"]["build_id"]
 
 
 # ------------------------------------------------------------------ reading

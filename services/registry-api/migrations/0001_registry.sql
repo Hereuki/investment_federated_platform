@@ -9,6 +9,7 @@
 --   one request is claimed at a time                                (index build_request_one_claimed)
 --   one open request per projection, scope, kind and time pair      (index build_request_one_open)
 --   a build goes live only from testing or previous, with a manifest (trigger build_guard, check build_live_has_manifest)
+--   a live standing build holds a slot                              (check build_live_standing_has_slot)
 --   a restriction has two different people and is removed once      (checks, trigger restriction_guard)
 -- registry_app gets no DELETE: no row of this database is ever deleted by the service.
 
@@ -86,6 +87,10 @@ CREATE TABLE reg.build (
             AND synthetic IS NOT NULL AND resident IS NOT NULL AND items_outside_view IS NOT NULL)
     ),
     CONSTRAINT build_testing_has_slot CHECK (status <> 'testing' OR slot_no IS NOT NULL),
+    -- The build that answers the questions of a projection and scope is always served by a slot.
+    -- (A requested build keeps the status live after its expiry, until it is retired; its slot
+    -- is released in between.)
+    CONSTRAINT build_live_standing_has_slot CHECK (status <> 'live' OR kind <> 'standing' OR slot_no IS NOT NULL),
     CONSTRAINT build_requested_expires CHECK (status <> 'live' OR kind = 'standing' OR expires_at IS NOT NULL),
     CONSTRAINT build_standing_never_expires CHECK (kind = 'requested' OR expires_at IS NULL),
     CONSTRAINT build_failed_has_code CHECK (status <> 'failed' OR failure_code IS NOT NULL),

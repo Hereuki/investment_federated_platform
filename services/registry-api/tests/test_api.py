@@ -38,6 +38,7 @@ def build_row(**changes) -> dict:
         "items_outside_view": 117, "sources_left_out": [], "request_id": REQUEST, "created_at": T0,
         "published_at": T0, "live_at": T0, "retired_at": None, "expires_at": None, "failure_code": None,
         "manifest": {"build_id": BUILD},
+        "slot_generation": 17,  # only on the row repo.lock_build_for_publish returns
     }
     row.update(changes)
     return row

@@ -14,7 +14,12 @@ How concurrent changes are kept apart (isolation READ COMMITTED):
 - the unique indexes of the migration hold whatever this code does: one live standing build
   per projection and scope, one build per slot, one claimed request, one open request per key.
 
-Lock order: advisory lock, then build row(s), then request row, then slot row.
+Lock order: advisory lock, then the row of the build the change is about, then its request
+row, then its slot row. Only a switch takes a second build: after its own build and slot it
+locks the live build it replaces, and then that build's slot. No two changes can wait for each
+other in a circle: every change locks a build row before that build's slot row, and the build
+a switch locks second is live, so it is never the own build of another switch (a build is
+switched from `testing` or `previous`).
 """
 
 from __future__ import annotations
@@ -428,14 +433,33 @@ async def reserve_slot(conn, build_id: str, now: datetime.datetime) -> dict:
 
 
 async def release_slot(conn, slot_no: int, now: datetime.datetime) -> dict:
-    """A drained slot becomes idle (5.13)."""
-    slot = await _one(conn, "SELECT slot_no, state, build_id FROM reg.slot WHERE slot_no = %s FOR UPDATE", (slot_no,))
-    if slot is None:
+    """A slot becomes idle (5.13): a drained slot, or a slot that was reserved for a rollback
+    that is not carried out (state `assigned`, its build `previous`).
+
+    The slot of a build that answers questions is never released: a live standing build, or a
+    live requested build that has not expired, keeps its slot whatever the slot's state is.
+    The build row is locked before the slot row, like everywhere else.
+    """
+    seen = await _one(conn, "SELECT state, build_id FROM reg.slot WHERE slot_no = %s", (slot_no,))
+    if seen is None:
         raise not_found()
-    if slot["state"] != "draining":
+    if seen["build_id"] is None:
+        raise conflict("slot_state_conflict", SLOT_STATE_MESSAGE)  # idle already
+    build = await _lock_build(conn, seen["build_id"])
+    slot = await _one(conn, "SELECT slot_no, state, build_id FROM reg.slot WHERE slot_no = %s FOR UPDATE", (slot_no,))
+    if slot["build_id"] != build["build_id"]:
+        # Released (and maybe taken by another build) while this call waited for the build row.
         raise conflict("slot_state_conflict", SLOT_STATE_MESSAGE)
+    answers_questions = build["status"] == "live" and (build["kind"] == "standing" or build["expires_at"] > now)
+    rollback_given_up = slot["state"] == "assigned" and build["status"] == "previous"
+    if answers_questions or not (slot["state"] == "draining" or rollback_given_up):
+        raise conflict("slot_state_conflict", SLOT_STATE_MESSAGE)
+    if rollback_given_up:
+        # The tables know one way to idle: through draining. No question was ever sent to this
+        # slot for this build (the build was not live), so there is nothing to wait for.
+        await conn.execute("UPDATE reg.slot SET state = 'draining', updated_at = %s WHERE slot_no = %s", (now, slot_no))
     await conn.execute(
-        "UPDATE reg.build SET slot_no = NULL WHERE build_id = %s AND slot_no = %s", (slot["build_id"], slot_no)
+        "UPDATE reg.build SET slot_no = NULL WHERE build_id = %s AND slot_no = %s", (build["build_id"], slot_no)
     )
     return await _one(
         conn,
@@ -459,15 +483,23 @@ async def _drain_slot_of(conn, build: dict, now: datetime.datetime) -> None:
 
 async def lock_build_for_publish(conn, build_id: str, *, rollback: bool) -> dict:
     """The build row, locked, if it may be published now: testing, or - for a rollback - a
-    previous build that has a reserved slot. A build that never reached its tests is refused."""
+    previous build that has a reserved slot. A build that never reached its tests is refused.
+
+    "A reserved slot" is a slot in state `assigned` that names this build. The slot a previous
+    build still holds while it drains is not one: the builder is about to release it, and a
+    build made live on it would lose its slot. The row returned carries "slot_generation".
+    """
     build = await _lock_build(conn, build_id)
-    if rollback:
-        allowed = build["status"] == "previous" and build["slot_no"] is not None
-    else:
-        allowed = build["status"] == "testing"
-    if not allowed:
+    slot = None
+    if build["status"] == ("previous" if rollback else "testing") and build["slot_no"] is not None:
+        slot = await _one(
+            conn,
+            "SELECT state, generation FROM reg.slot WHERE slot_no = %s AND build_id = %s FOR UPDATE",
+            (build["slot_no"], build_id),
+        )
+    if slot is None or slot["state"] != "assigned":
         raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
-    return build
+    return {**build, "slot_generation": slot["generation"]}
 
 
 async def switch(conn, build: dict, manifest: dict, sha256: str, facts: ManifestFacts, *, ttl_hours: int,

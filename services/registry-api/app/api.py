@@ -594,7 +594,8 @@ async def retire(build_id: str, request: Request, body: Empty | None = None,
 @v1.post("/slots/{slot_no}/release")
 async def release_slot(slot_no: str, request: Request, body: Empty | None = None,
                        caller: Caller = Depends(require_caller(*CALLERS["builder"]))) -> dict:
-    """5.13: a drained slot becomes idle."""
+    """5.13: a drained slot becomes idle. So does a slot that was reserved for a rollback that
+    is not carried out. The slot of a build that answers questions is never released."""
     rt = runtime_of(request)
     if not re.fullmatch(r"[1-9][0-9]?", slot_no):
         raise repo.not_found()

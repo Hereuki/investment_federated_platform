@@ -190,6 +190,67 @@ def test_a_rollback_and_a_new_build_at_once_leave_exactly_one_live(racers):
         assert reg.problems() == []
 
 
+def test_a_rollback_onto_a_draining_slot_and_the_release_of_that_slot_at_once_keep_the_live_build_on_a_slot(racers):
+    """Right after a switch: the previous build still names its old slot, which drains. At the
+    same moment the builder asks for a rollback to it and releases that slot, on two
+    instances; 40 rounds. The rollback is refused every time (a draining slot is not a
+    reserved one), the release goes through, and the live build keeps its own slot - never a
+    live build without a slot."""
+    for number in range(40):
+        reg.reset_state()
+        first = reg.make_live("risk", "eu-m001")
+        second = reg.make_live("risk", "eu-m001", reason="age")
+        old, new = first["build"]["build_id"], second["build"]["build_id"]
+        answers = racers.race([
+            publish_job(old, first["manifest"], BASES[number % 2], rollback=True),
+            J("projection-builder", "POST", "/v1/slots/1/release", base=BASES[(number + 1) % 2], json={}),
+        ])
+        assert answers[0][0] == 409 and answers[0][1]["error"]["code"] == "build_state_conflict", (number, answers)
+        assert answers[1][0] == 200, (number, answers)
+        resolved = reg.resolve("risk", "eu-m001")
+        assert resolved.status_code == 200
+        build = resolved.json()["build"]
+        assert (build["build_id"], build["status"], build["slot_no"], build["slot_identity"]) == \
+            (new, "live", 2, "ontop-slot-02"), number
+        rows = {row["build_id"]: row for row in reg.sql("SELECT build_id, status, slot_no FROM reg.build")}
+        assert (rows[old]["status"], rows[old]["slot_no"]) == ("previous", None)
+        assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'live' AND slot_no IS NULL") == 0
+        assert reg.problems() == []
+
+
+def test_a_rollback_and_the_release_of_its_reserved_slot_at_once_give_one_or_the_other(racers):
+    """A slot is reserved for a rollback. At the same moment the rollback is published and the
+    reserved slot is released (the rollback is given up), on two instances; 40 rounds. Either
+    the build is live on its slot and the release was refused, or the slot is idle and the
+    publish was refused - never a live build without a slot, never a lost slot."""
+    outcomes = collections.Counter()
+    for number in range(40):
+        reg.reset_state()
+        first = reg.make_live("risk", "eu-m001")
+        second = reg.make_live("risk", "eu-m001", reason="age")
+        old, new = first["build"]["build_id"], second["build"]["build_id"]
+        assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
+        assert reg.reserve(old).json()["slot_no"] == 1
+        published, released = racers.race([
+            publish_job(old, first["manifest"], BASES[number % 2], rollback=True),
+            J("projection-builder", "POST", "/v1/slots/1/release", base=BASES[(number + 1) % 2], json={}),
+        ])
+        assert sorted((published[0], released[0])) == [200, 409], (number, published, released)
+        slot = reg.sql("SELECT state, build_id FROM reg.slot WHERE slot_no = 1")[0]
+        live = reg.resolve("risk", "eu-m001").json()["build"]
+        if published[0] == 200:
+            assert released[1]["error"]["code"] == "slot_state_conflict"
+            assert (live["build_id"], live["slot_no"]) == (old, 1) and slot == {"state": "assigned", "build_id": old}
+            outcomes["rolled back"] += 1
+        else:
+            assert published[1]["error"]["code"] == "build_state_conflict"
+            assert (live["build_id"], live["slot_no"]) == (new, 2) and slot == {"state": "idle", "build_id": None}
+            assert reg.sql("SELECT slot_no FROM reg.build WHERE build_id = %s", (old,)) == [{"slot_no": None}]
+            outcomes["given up"] += 1
+        assert reg.problems() == []
+    print(f"rollback against the release of its reserved slot, 40 rounds: {dict(outcomes)}")
+
+
 def test_reg_02_a_reader_during_switches_always_gets_the_old_or_the_new_build_never_none():
     """REG-02. Four readers (two per instance) resolve and list the live build as fast as they
     can while the same projection and scope is switched 60 times. Thousands of reads: every

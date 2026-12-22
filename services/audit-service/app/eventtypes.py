@@ -67,6 +67,17 @@ OPENED_OF = {
 OPENED_TYPES = tuple(OPENED_OF.values())
 CLOSED_OF = {opened: closed for closed, opened in OPENED_OF.items()}
 
+# The service actors another service may name, where the contracts say the actor of the event
+# is the service that asked (without a session token a service otherwise names only itself):
+# registry-api writes build.requested for the requesting service (api/registry-api.md 5.6, 6);
+# session-service writes the session events of a build-test session with actor
+# service:projection-builder (api/session-service.md, section 7).
+SERVICE_ACTORS = {
+    ("registry-api", "build.requested"): ("service:first-builds", "service:projection-builder"),
+    ("session-service", "session.opened"): ("service:projection-builder",),
+    ("session-service", "session.refused"): ("service:projection-builder",),
+}
+
 # Ids a closed event may add when its opened event had none (4.4).
 MAY_BE_ADDED_ON_CLOSE = ("build_id", "operation", "decision_id")
 

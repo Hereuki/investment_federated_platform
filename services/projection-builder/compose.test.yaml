@@ -1,0 +1,618 @@
+# The database and stack tests of projection-builder (levels L2 and L3): BLD, DBS and JFB cases of
+# docs/test-plans/projection-builder.md, db-serving.md and job-first-builds.md, and the slice check
+# of branch 16. Run it with
+#
+#     services/projection-builder/checks/l2.sh
+#
+# which builds, starts, runs every step and removes everything again (README, "Build and test").
+#
+# A throw-away Compose project: its own name, an internal network, no published port, named volumes
+# only, no bind mount, no Docker socket. The service names are those of the platform's cell "eu",
+# and every container is configured as deploy/compose/cell-eu.yaml configures it.
+#
+#   volumes-init, volumes-init-eu, keys-init-eu   the platform's jobs: real volumes, real keys
+#   ref-publish, seed-data-eu, ingest-batch-eu    the platform's generators and EP1: real record data
+#   record-db-eu, serving-db-eu, platform-db-eu   the platform's database image, first start with deploy/db/
+#   catalog-api-eu, registry-api-eu,              the real services of branches 11, 13, 17 and 07
+#     session-service-eu, opa-eu
+#   ontop-slot-01-eu .. ontop-slot-10-eu          the real ifp/ontop image (branch 14), ten slots
+#   audit-service-eu                              a stand-in that can be told to refuse one caller
+#   embedding-eu                                  a stand-in of the embedding server: 384 numbers per
+#                                                 text, can be told to answer another length or 422
+#   projection-builder-eu                         the image under test (profile builder)
+#   projection-builder-wrongtest-eu               the same image with one wrong expected value (BLD-16)
+#   first-builds-eu                               the job, as the platform starts it (profile first)
+#   test                                          pytest (profile test; started with "run")
+#
+# The passwords below are for this throw-away project only. No port is published and
+# "down --volumes" deletes the databases.
+
+name: ${L2_PROJECT:-ifp-t16}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-record-passwords: &record-passwords
+  POSTGRES_PASSWORD: throw-away-pg-record
+  IFP_PW_RECORD_OWNER: throw-away-record-owner
+  IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+  IFP_PW_TICK_WRITER: throw-away-tick-writer
+  IFP_PW_BUILDER_READER: throw-away-builder-reader
+  IFP_PW_STEWARD_RO: throw-away-steward-ro
+  IFP_PW_STEWARD_ALLWALLS: throw-away-steward-allwalls
+
+x-platform-passwords: &platform-passwords
+  POSTGRES_PASSWORD: throw-away-pg-platform
+  IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+  IFP_PW_REGISTRY_APP: throw-away-registry-app
+  IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+  IFP_PW_CATALOG_APP: throw-away-catalog-app
+  IFP_PW_SESSION_OWNER: throw-away-session-owner
+  IFP_PW_SESSION_APP: throw-away-session-app
+  IFP_PW_ASK_OWNER: throw-away-ask-owner
+  IFP_PW_ASK_APP: throw-away-ask-app
+
+x-serving-passwords: &serving-passwords
+  POSTGRES_PASSWORD: throw-away-pg-serving
+  IFP_PW_BUILDER: throw-away-builder
+  IFP_PW_BUILD_VERIFIER: throw-away-build-verifier
+
+x-db: &db
+  image: ${L2_PROJECT:-ifp-t16}/postgres
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp, /var/run/postgresql]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  mem_limit: 768m
+  shm_size: 256m
+  networks: [test]
+  healthcheck:
+    test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 120s
+    start_interval: 2s
+  depends_on:
+    image-postgres: {condition: service_started}
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+x-image: &image
+  pull_policy: build
+  scale: 0
+  network_mode: none
+
+x-job: &job
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  network_mode: none
+
+x-builder-env: &builder-env
+  IFP_CELL: eu
+  IFP_REGION: EU
+  IFP_SERVICE: projection-builder
+  IFP_KEYS_DIR: /run/ifp/keys
+  IFP_LOG_LEVEL: info
+  RECORD_DB_HOST: record-db-eu
+  RECORD_DB_NAME: record
+  IFP_PW_BUILDER_READER: throw-away-builder-reader
+  SERVING_DB_HOST: serving-db-eu
+  SERVING_DB_NAME: serving
+  IFP_PW_BUILDER: throw-away-builder
+  IFP_PW_BUILD_VERIFIER: throw-away-build-verifier
+  REGISTRY_URL: "http://registry-api-eu:8000"
+  SESSION_URL: "http://session-service-eu:8000"
+  OPA_URL: "http://opa-eu:8181"
+  CATALOG_URL: "http://catalog-api-eu:8000"
+  AUDIT_URL: "http://audit-service-eu:8000"
+  EMBEDDING_URL: "http://embedding-eu:8000"
+  SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+  SLOTS_DIR: /run/ifp/slots
+  BUILD_CREDS_DIR: /run/ifp/build-creds
+  BUILD_ROW_CAP: "50000"
+  IFP_DEMO_DATE: "2026-12-18"
+  STANDING_REBUILD_AFTER_HOURS: "84"
+  BUILDER_POLL_SECONDS: "1"
+  SLOT_DRAIN_SECONDS: "5"
+  BUILDER_SLOT_READY_TIMEOUT_SECONDS: "120"
+  BUILDER_REFRESH_SECONDS: "100000"
+
+x-builder-volumes: &builder-volumes
+  - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/projection-builder}}
+  - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+  - {type: volume, source: slots, target: /run/ifp/slots, read_only: false}
+  - {type: volume, source: build-creds, target: /run/ifp/build-creds, read_only: false}
+
+x-slot: &slot
+  <<: *service
+  image: ${L2_PROJECT:-ifp-t16}/ontop
+  mem_limit: 1024m
+  healthcheck:
+    test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 300s
+    start_interval: 2s
+  depends_on:
+    image-ontop: {condition: service_started}
+    keys-init-eu: {condition: service_completed_successfully}
+
+x-slot-env: &slot-env
+  IFP_CELL: eu
+  IFP_REGION: EU
+  IFP_KEYS_DIR: /run/ifp/keys
+  IFP_LOG_LEVEL: info
+  ONTOP_MODE: slot
+  SLOT_DIR: /run/ifp/slot
+  SERVING_DB_HOST: serving-db-eu
+  SERVING_DB_NAME: serving
+  JAVA_HEAP_MB: "384"
+  ONTOP_POOL_MAX: "4"
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L2_PROJECT:-ifp-t16}/python-base
+    pull_policy: build
+    build: {context: ../.., dockerfile: deploy/images/python-base/Dockerfile}
+    scale: 0
+    network_mode: none
+  image-postgres:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/postgres
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+  image-opa:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/opa
+    build: {context: ../.., dockerfile: deploy/images/opa/Dockerfile}
+  image-ontop:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/ontop
+    build: {context: ../.., dockerfile: deploy/images/ontop/Dockerfile}
+  image-keys-init:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/keys-init
+    build: {<<: *base-context, dockerfile: services/keys-init/Dockerfile}
+  image-volumes-init:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/volumes-init
+    build: {<<: *base-context, dockerfile: services/volumes-init/Dockerfile}
+  image-seed-data:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/seed-data
+    build: {<<: *base-context, dockerfile: services/seed-data/Dockerfile}
+  image-ingest:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/ingest
+    build: {<<: *base-context, dockerfile: services/ingest/Dockerfile}
+  image-catalog-api:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/catalog-api
+    build: {<<: *base-context, dockerfile: services/catalog-api/Dockerfile}
+  image-registry-api:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/registry-api
+    build: {<<: *base-context, dockerfile: services/registry-api/Dockerfile}
+  image-session-service:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/session-service
+    build: {<<: *base-context, dockerfile: services/session-service/Dockerfile}
+  image-projection-builder:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/projection-builder
+    build: {<<: *base-context, dockerfile: services/projection-builder/Dockerfile}
+  image-first-builds:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/first-builds
+    build: {<<: *base-context, dockerfile: services/first-builds/Dockerfile}
+  image-fakes:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/fakes
+    build: {<<: *base-context, dockerfile: services/projection-builder/l2/Dockerfile, target: fakes}
+  image-builder-wrongtest:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t16}/builder-wrongtest
+    build: {<<: *base-context, dockerfile: services/projection-builder/l2/Dockerfile, target: builder-wrongtest}
+
+  # ---- the platform's jobs: volumes, keys, landing files, EP1
+  volumes-init:
+    <<: *job
+    image: ${L2_PROJECT:-ifp-t16}/volumes-init
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    mem_limit: 64m
+    environment: {IFP_CELL: global, IFP_REGION: GLOBAL, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: global}
+    volumes:
+      - {type: volume, source: models, target: /vol/models}
+      - {type: volume, source: global-ref, target: /vol/global-ref}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+  volumes-init-eu:
+    <<: *job
+    image: ${L2_PROJECT:-ifp-t16}/volumes-init
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    mem_limit: 64m
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+  keys-init-eu:
+    <<: *job
+    image: ${L2_PROJECT:-ifp-t16}/keys-init
+    mem_limit: 64m
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init}
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+  ref-publish:
+    <<: *job
+    image: ${L2_PROJECT:-ifp-t16}/seed-data
+    mem_limit: 512m
+    environment: {IFP_CELL: global, IFP_REGION: GLOBAL, IFP_SERVICE: ref-publish, SEED_SCOPE: global,
+                  SEED_OUT_DIR: /landing, SEED_VALUE: "20261221"}
+    volumes:
+      - {type: volume, source: global-ref, target: /landing}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init: {condition: service_completed_successfully}
+  seed-data-eu:
+    <<: *job
+    image: ${L2_PROJECT:-ifp-t16}/seed-data
+    mem_limit: 512m
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: seed-data, SEED_SCOPE: cell, SEED_OUT_DIR: /landing,
+                  SEED_VALUE: "20261221"}
+    volumes:
+      - {type: volume, source: landing, target: /landing}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+  ingest-batch-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/ingest
+    mem_limit: 768m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ingest-batch
+      IFP_KEYS_DIR: /run/ifp/keys
+      RECORD_DB_HOST: record-db-eu
+      RECORD_DB_NAME: record
+      IFP_PW_RECORD_OWNER: throw-away-record-owner
+      IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      LANDING_DIRS: "/landing/global:/landing/cell"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: landing, target: /landing/cell, read_only: true}
+      - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+    depends_on:
+      image-ingest: {condition: service_started}
+      record-db-eu: {condition: service_healthy}
+      seed-data-eu: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      catalog-api-eu: {condition: service_healthy}
+
+  # ---- the databases
+  record-db-eu:
+    <<: *db
+    environment: {<<: *record-passwords, IFP_DB_ROLE: record, IFP_REGION: EU}
+    volumes:
+      - {type: volume, source: record-data, target: /var/lib/postgresql}
+  serving-db-eu:
+    <<: *db
+    command: [postgres, "-c", "max_connections=200"]
+    environment: {<<: *serving-passwords, IFP_DB_ROLE: serving}
+    volumes:
+      - {type: volume, source: serving-data, target: /var/lib/postgresql}
+  platform-db-eu:
+    <<: *db
+    environment: {<<: *platform-passwords, IFP_DB_ROLE: platform}
+    volumes:
+      - {type: volume, source: platform-data, target: /var/lib/postgresql}
+
+  # ---- stand-ins
+  audit-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/fakes
+    mem_limit: 160m
+    command: ["python", "-m", "ifp_common.serve", "fake_audit:app"]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: audit-service, IFP_KEYS_DIR: /run/ifp/keys, IFP_LOG_LEVEL: warning}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fakes: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+  embedding-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/fakes
+    mem_limit: 128m
+    command: ["python", "-m", "ifp_common.serve", "fake_embedding:app"]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: embedding, IFP_LOG_LEVEL: warning}
+    healthcheck: *http-health
+    depends_on:
+      image-fakes: {condition: service_started}
+
+  # ---- the real services the builder calls
+  catalog-api-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/catalog-api
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: catalog-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: catalog
+      IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+      IFP_PW_CATALOG_APP: throw-away-catalog-app
+      AUDIT_URL: "http://audit-service-eu:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/catalog-api}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-catalog-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+  registry-api-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/registry-api
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: registry-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: registry
+      IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+      IFP_PW_REGISTRY_APP: throw-away-registry-app
+      AUDIT_URL: "http://audit-service-eu:8000"
+      REGISTRY_SLOT_COUNT: "10"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-registry-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+  session-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/session-service
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: throw-away-session-owner
+      IFP_PW_SESSION_APP: throw-away-session-app
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-session-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+  opa-eu:
+    image: ${L2_PROJECT:-ifp-t16}/opa
+    pull_policy: never
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 96m
+    networks: [test]
+    healthcheck:
+      test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-opa: {condition: service_started}
+
+  # ---- ten Ontop slots, as the cell has them
+  ontop-slot-01-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-01, SLOT_NO: "01"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
+  ontop-slot-02-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-02, SLOT_NO: "02"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
+  ontop-slot-03-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-03, SLOT_NO: "03"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
+  ontop-slot-04-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-04, SLOT_NO: "04"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
+  ontop-slot-05-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-05, SLOT_NO: "05"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-05}}
+  ontop-slot-06-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-06, SLOT_NO: "06"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-06}}
+  ontop-slot-07-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-07, SLOT_NO: "07"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-07}}
+  ontop-slot-08-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-08, SLOT_NO: "08"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-08}}
+  ontop-slot-09-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-09, SLOT_NO: "09"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-09}}
+  ontop-slot-10-eu:
+    <<: *slot
+    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-10, SLOT_NO: "10"}
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-10}}
+
+  # ---- the image under test, as deploy/compose/cell-eu.yaml runs it
+  projection-builder-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/projection-builder
+    profiles: [builder]
+    mem_limit: 768m
+    environment: *builder-env
+    volumes: *builder-volumes
+    healthcheck: *http-health
+    depends_on:
+      image-projection-builder: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      serving-db-eu: {condition: service_healthy}
+  # BLD-16: the same image with one wrong expected value in the Risk test form.
+  projection-builder-wrongtest-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/builder-wrongtest
+    profiles: [wrongtest]
+    mem_limit: 768m
+    environment: *builder-env
+    volumes: *builder-volumes
+    healthcheck: *http-health
+    depends_on:
+      image-builder-wrongtest: {condition: service_started}
+      record-db-eu: {condition: service_healthy}
+      serving-db-eu: {condition: service_healthy}
+  first-builds-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/first-builds
+    profiles: [first]
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: first-builds
+      IFP_KEYS_DIR: /run/ifp/keys
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+      FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/first-builds}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: status, target: /status, read_only: false}
+    depends_on:
+      image-first-builds: {condition: service_started}
+
+  # ---- the tests
+  test:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t16}/test
+    pull_policy: build
+    build: {<<: *base-context, dockerfile: services/projection-builder/l2/Dockerfile, target: runner}
+    profiles: [test]
+    mem_limit: 1g
+    environment:
+      <<: [*builder-env, *record-passwords]
+      IFP_LOG_LEVEL: warning
+      SERVING_PG_PASSWORD: throw-away-pg-serving
+      TEST_KEYS_DIR: /keys
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/projection-builder}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slots, read_only: true}
+      - {type: volume, source: build-creds, target: /run/ifp/build-creds, read_only: true}
+      - {type: volume, source: status, target: /status, read_only: true}
+
+networks:
+  test:
+    internal: true
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  models: {}
+  global-ref: {}
+  record-data: {}
+  serving-data: {}
+  platform-data: {}

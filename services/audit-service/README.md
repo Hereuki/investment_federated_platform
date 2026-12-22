@@ -285,6 +285,12 @@ Events:
 - **`ids.actor` of an event without a session token** is taken from `ids`, but a service can
   only name itself: `service:<other service>` is 422 `ids_conflict`. A person or a system as
   actor is accepted as before (the contract: "taken from ids").
+  Three exceptions, because the contracts name the asking service as the actor (table
+  `SERVICE_ACTORS` in `app/eventtypes.py`): `registry-api` writing `build.requested` for
+  `service:first-builds` or `service:projection-builder`, and `session-service` writing
+  `session.opened` / `session.refused` of a build-test session for `service:projection-builder`.
+  Found by the full-stack start of branch 16: without them no standing build could be queued
+  and no build-test session opened.
 - **`ids.wall_scope` of an event without a session token** must be a wall scope the policy
   data registers for this cell; any other is 422 `validation_failed`. With the placeholder
   policy data of today no such event can name a wall scope.

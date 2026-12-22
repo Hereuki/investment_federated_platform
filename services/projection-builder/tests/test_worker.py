@@ -13,7 +13,7 @@ import stat
 import pytest
 
 from app import files
-from app.clients import Refused
+from app.clients import Refused, Unavailable
 from app.worker import BuildFailed, extract
 from conftest import run
 from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeOpa, FakeRegistry, FakeSessions,
@@ -445,3 +445,50 @@ def test_case_40_logs_hold_no_expected_value(settings, gen, capsys):
     assert "publish_test_failed" in out
     for value in ("0.42", "FAC-VALUE", "710001.11", "WALLMARK", "Stand-in World Index", w.db.password):
         assert value not in out
+
+
+# ------------------------------------------------------------------ the loop survives a defect
+
+
+def test_a_defect_in_one_request_does_not_end_the_loop(settings, gen, capsys):
+    j = Journal()
+    reg = FakeRegistry(j, claims=[claim()])
+    w = worker(settings, gen, j, registry=reg)
+
+    async def broken(*args, **kw):
+        raise TypeError("a defect")
+
+    w.catalog.lineage = broken
+    sleeps = []
+
+    async def counting_sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) > 3:
+            w.stopping = True
+
+    w.sleep = counting_sleep
+    run(w.run())
+    assert j.names().count("registry.claim") >= 2       # it claimed again after the defect
+    assert '"event": "worker_defect"' in capsys.readouterr().out
+
+
+def test_registry_away_is_waited_for_with_back_off(settings, gen):
+    j = Journal()
+    reg = FakeRegistry(j)
+
+    async def away():
+        raise Unavailable("registry-api")
+
+    reg.claim = away
+    reg.due_for_retire = away
+    w = worker(settings, gen, j, registry=reg)
+    sleeps = []
+
+    async def counting_sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) >= 6:
+            w.stopping = True
+
+    w.sleep = counting_sleep
+    run(w.run())
+    assert sleeps[:6] == [1.0, 2.0, 4.0, 8.0, 10.0, 10.0]

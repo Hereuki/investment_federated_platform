@@ -35,38 +35,17 @@ from ifp_common.logging import log_event
 from ifp_common.questions import fill_cell, holds_here, matches
 from ifp_common.templates import fill
 
-from app import analysis, files, manifest as manifest_module, store
+from app import files, manifest as manifest_module, pipeline, store
 from app.clients import (Catalog, Embedding, EmbeddingCallerError, Opa, Refused, Registry, Sessions, Slots,
                          Unavailable)
+from app.failures import FAIL_STEPS, BuildFailed, Retry  # noqa: F401 (re-exported for the tests)
 
-FAIL_STEPS = ("policy", "select", "weight", "augment", "embed", "publish", "test")
+WAIT_START, WAIT_MAX = 1.0, 10.0
 
 
 def status_path() -> pathlib.Path:
     """Where the worker writes what it is doing, for the command `status`."""
     return pathlib.Path(os.environ.get("BUILDER_STATUS_FILE", "/tmp/projection-builder.status.json"))
-
-WAIT_START, WAIT_MAX = 1.0, 10.0
-
-
-class BuildFailed(Exception):
-    """The build fails with a registry failure code (api/projection-builder.md, 8)."""
-
-    def __init__(self, code: str, step: str, *, tests_failed: int = 0, failed_tests: list | None = None):
-        super().__init__(code)
-        self.code = code
-        self.step = step if step in FAIL_STEPS else "publish"
-        self.tests_failed = tests_failed
-        self.failed_tests = failed_tests or []
-
-
-class Retry(Exception):
-    """A dependency went away after the schema existed: drop it and build the request again."""
-
-    def __init__(self, dependency: str, step: str):
-        super().__init__(dependency)
-        self.dependency = dependency
-        self.step = step
 
 
 class Stopping(Exception):
@@ -165,33 +144,45 @@ class Worker:
                 if isinstance(exc, Refused):
                     break
                 await self.sleep(WAIT_START * (attempt + 1))
-        log_event("lineage_not_recorded", "error", ids={"build_id": ctx.build_id}, event=event_type)
+        log_event("lineage_not_recorded", "error", ids={"build_id": ctx.build_id}, lineage_event=event_type)
 
     # ------------------------------------------------------------------ the loop
 
-    async def start(self) -> None:
-        """release.loaded before the first claim, then the reconciliation."""
+    async def start(self) -> bool:
+        """release.loaded before the first claim, then the reconciliation. False: the
+        reconciliation could not run yet (it is tried again when the queue is empty)."""
         await self.wait_for("audit", lambda: self.audit.release_loaded(self.gen.release))
         self.release_recorded = True
         try:
             await self.reconcile()
+            return True
         except (Unavailable, Refused, store.DatabaseDown) as exc:
             log_event("reconcile_postponed", "warning", reason=type(exc).__name__)
+            return False
 
     async def run(self) -> None:
         try:
-            await self.start()
+            reconciled = await self.start()
             next_refresh = time.monotonic()
-            next_reconcile = time.monotonic() + 3600
+            next_reconcile = time.monotonic() + (3600 if reconciled else 0)
+            delay = WAIT_START
             while not self.stopping:
                 try:
                     await self.housekeeping()
                     self._status("claiming")
                     claim = await self.registry.claim()
+                    delay = WAIT_START
                 except (Unavailable, Refused, store.DatabaseDown) as exc:
                     log_event("registry_waiting", "warning", reason=type(exc).__name__,
                               callee=getattr(exc, "callee", None))
-                    await self.sleep(self.settings.builder_poll_seconds or 1)
+                    await self.sleep(delay)
+                    delay = min(delay * 2, WAIT_MAX)
+                    continue
+                except Stopping:
+                    raise
+                except Exception as exc:  # a defect of housekeeping must not end the loop either
+                    log_event("worker_defect", "error", exception=type(exc).__name__, step="housekeeping")
+                    await self.sleep(WAIT_MAX)
                     continue
                 if claim is None:
                     self._status("idle")
@@ -205,9 +196,20 @@ class Worker:
                             await self.reconcile()
                     except (Unavailable, Refused, store.DatabaseDown) as exc:
                         log_event("refresh_postponed", "warning", reason=type(exc).__name__)
+                    except Stopping:
+                        raise
+                    except Exception as exc:
+                        log_event("worker_defect", "error", exception=type(exc).__name__, step="refresh")
                     await self.sleep(self.settings.builder_poll_seconds)
                     continue
-                await self.handle(claim)
+                try:
+                    await self.handle(claim)
+                except Stopping:
+                    raise
+                except Exception as exc:  # a defect must not end the loop: the claim is resumed next round
+                    log_event("worker_defect", "error", exception=type(exc).__name__,
+                              build_id=claim.get("build_id"))
+                    await self.sleep(WAIT_MAX)
         except Stopping:
             return
 
@@ -323,14 +325,7 @@ class Worker:
             if refused.code == "source_not_registered" or refused.status == 422:
                 raise BuildFailed("source_not_registered", "select") from None
             raise BuildFailed("internal_error", "select") from None
-        by_product = {item["data_product"]: item for item in items}
-        if set(plan["sources"]) - set(by_product):
-            raise BuildFailed("source_not_registered", "select")
-        if ctx.time_mode == "fixed":
-            used = [p for p in plan["sources"] if by_product[p].get("records_availability") is True]
-        else:
-            used = list(plan["sources"])
-        left_out = sorted(set(plan["sources"]) - set(used))
+        by_product, used, left_out = pipeline.sources(plan, items, ctx.time_mode)
         ctx.sources = used
         # Step 1.3: the schema (from here on a dependency that fails drops it).
         await self.wait_for("serving_db", lambda: self._in_thread(self.db.drop, settings, ctx.build_id), ids=ids)
@@ -340,52 +335,24 @@ class Worker:
             selection = await self._in_thread(self.db.select, settings, plan, ctx)
         except store.DatabaseDown as down:
             raise Retry(down.database, "select") from None
-        data = selection.data
-        left = analysis.drop_loose_edges(plan, data)
-        log_event("selected", ids=ids, nodes=sum(len(v) for v in data.nodes.values()),
-                  edges=sum(len(v) for v in data.edges.values()), edges_left_out=left, series=len(data.series))
-        # Step 2 and 3.
-        self._status("weight", ctx)
-        analysis.weigh(plan, data)
         self._status("augment", ctx)
-        reached = analysis.reach(plan, data, ctx.region)
-        derived = analysis.derived_edges(plan, data, reached, ctx.region)
-        scored = analysis.scores(plan, data, ctx.region)
-        if extract(plan, data, self.gateway):
+        analysed = pipeline.analyse(plan, selection, ctx.region, ids)
+        if extract(plan, analysed.data, self.gateway):
             log_event("extraction_ran", ids=ids)
-        # Step 4.
+        # Step 4: vectors.
         self._status("embed", ctx)
-        chunks = analysis.chunks(plan, data, ctx.region)
-        await self.embed(chunks, ids)
+        await self.embed(analysed.chunks, ids)
         # Step 5.
         self._status("publish", ctx)
-        stamps = manifest_module.stamp_rows([by_product[p] for p in used])
-        counts = store.row_counts(plan, data, reached, derived, scored, chunks, stamps)
-        cap = min(int(plan["row_cap"]), int(settings.build_row_cap))
-        if store.capped(counts) > cap:
-            log_event("row_cap_exceeded", "error", ids=ids, rows=store.capped(counts), cap=cap)
-            raise BuildFailed("row_cap_exceeded", "publish")
-        synthetic = manifest_module.synthetic_stamp(stamps)
-        business = [row for table in data.nodes.values() for row in table.values()]
-        business += [row for table in data.edges.values() for row in table.values()]
-        business += data.series + chunks + [r for rows in derived.values() for r in rows]
-        resident = manifest_module.resident_stamp(business)
         tests = self.question_tests(ctx)
         tests_mode = "full" if ctx.kind == "standing" else "structural"
         planned = len(manifest_module.STRUCTURAL_TESTS) + (len(tests) if tests_mode == "full" else 0)
         contract = self.gen.contract_of(ctx.projection)
-        document = manifest_module.manifest(
-            ctx=ctx, plan=plan, contract_version=self.gen.contracts.get(contract, {}).get("version", "1.0.0"),
-            release=self.gen.release, stamps=stamps, used=used, left_out=left_out, items=items, counts=counts,
-            synthetic=synthetic, resident=resident, outside=selection.items_outside_view, tests_mode=tests_mode,
-            tests_planned=planned, built_at=clock.now())
-        sha = manifest_module.sha256_of(document)
-        identity = {"build_id": ctx.build_id, "projection": ctx.projection, "wall_scope": ctx.wall_scope,
-                    "region": ctx.region, "as_of": ctx.as_of, "known_at": ctx.known_at, "cutoff": ctx.cutoff,
-                    "synthetic": synthetic, "resident": resident, "manifest_sha256": sha}
-        contents = store.Contents(data=data, reach=reached, derived=derived, scores=scored, chunks=chunks,
-                                  stamps=stamps, identity=identity, manifest=document, manifest_sha256=sha,
-                                  items_outside_view=selection.items_outside_view)
+        contents = pipeline.compose(ctx=ctx, plan=plan, gen=self.gen, row_cap=settings.build_row_cap,
+                                    selection=selection, analysed=analysed, by_product=by_product, used=used,
+                                    left_out=left_out, items=items, tests_mode=tests_mode, tests_planned=planned,
+                                    ids=ids)
+        document, sha, counts = contents.manifest, contents.manifest_sha256, contents.manifest["row_counts"]
         try:
             await self._in_thread(self.db.write, settings, plan, ctx, contents)
             password = new_password()
@@ -393,7 +360,7 @@ class Worker:
         except store.DatabaseDown as down:
             raise Retry(down.database, "publish") from None
         log_event("build_locked", ids=ids, rows=store.capped(counts), items_outside_view=selection.items_outside_view,
-                  synthetic=synthetic)
+                  synthetic=document["synthetic"])
         # Section 6: slot.
         slot_no, generation = await self.reserve(ctx)
         try:
@@ -417,12 +384,7 @@ class Worker:
                 raise BuildFailed("dependency_unavailable", "embed") from None
             except Unavailable:
                 raise Retry("embedding", "embed") from None
-            for chunk, vector in zip(part, vectors):
-                if not isinstance(vector, list) or len(vector) != manifest_module.EMBEDDING_DIMENSIONS:
-                    log_event("embedding_dimension_mismatch", "error", ids=ids,
-                              got=len(vector) if isinstance(vector, list) else None)
-                    raise BuildFailed("embedding_dimension_mismatch", "embed")
-                chunk["embedding"] = vector
+            pipeline.check_vectors(part, vectors, ids)
 
     async def reserve(self, ctx: store.Ctx) -> tuple[int, int]:
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}

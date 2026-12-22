@@ -79,6 +79,12 @@ _base_lifespan = app.router.lifespan_context
 async def _lifespan(application):
     async with _base_lifespan(application):
         task = asyncio.create_task(worker.run(), name="projection-builder-worker")
+
+        def _ended(done: asyncio.Task) -> None:
+            if not done.cancelled() and done.exception() is not None:
+                log_event("worker_ended", "error", exception=type(done.exception()).__name__)
+
+        task.add_done_callback(_ended)
         application.state.worker_task = task
         try:
             yield

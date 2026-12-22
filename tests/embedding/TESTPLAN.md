@@ -64,8 +64,8 @@ answered on 2026-12-22.
 |---|---|
 | 0 | the volume exists and holds `.complete` and the 8 files of the embedding model |
 | 1 | two servers get healthy by the health check command of the platform |
-| 2 | no line of the server log names a download; the log says `Ready`; from inside the server no connection opens to `1.1.1.1:443` or `example.com:443`; a server with `--network none` gets healthy |
-| 3 | the only mount is the volume at `/models`, read-only; writing a new file and changing `config.json` fail inside the server |
+| 2 | no line of the server log names a download; the log says `Ready`; from inside the server the connection test opens a connection to `127.0.0.1:8000` (it works) and none to `1.1.1.1:443` or `example.com:443`; a server with `--network none` gets healthy |
+| 3 | the only mount is the volume at `/models`, read-only; writing a new file and changing `config.json` fail inside the server, both with `Read-only file system` |
 | 4 | `run_checks.py` ends with code 0 |
 | 5 | both servers run, restart count 0, not stopped for lack of memory; names, sizes and times of last change of all files of the volume are as before |
 

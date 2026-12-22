@@ -69,8 +69,8 @@ failed lines and exit code 1. It took 35 seconds here.
 | Part of `check.sh` | What it shows |
 |---|---|
 | 1 start | two servers, started as the platform starts `embedding-<cell>`, on a network with no route out; the health check of the platform passes in both |
-| 2 no download | the log of the server names no download; from inside the server no connection opens to the internet; a third server with `--network none` gets healthy too |
-| 3 read-only | the only mount is the volume, read-only; writing a file and changing `config.json` fail inside the server |
+| 2 no download | the log of the server names no download; from inside the server no connection opens to the internet, while the same command does open one to the server itself; a third server with `--network none` gets healthy too |
+| 3 read-only | the only mount is the volume, read-only; writing a file and changing `config.json` fail inside the server with `Read-only file system` |
 | 4 checks | `run_checks.py` against both servers |
 | 5 after | both servers still run, were not restarted, were not stopped for lack of memory; no file of the volume changed |
 
@@ -155,8 +155,9 @@ batches of 32 long texts. It was not stopped for lack of memory. Without a limit
 
 ## Not tested here
 
-- EMB-06 to EMB-14 of the full plan. They need the builder, the query API, the ask service
-  or the Compose files of the platform.
+- EMB-06 to EMB-08 and EMB-10 to EMB-13 of the full plan. They need the builder, the query
+  API, the ask service or the running platform. EMB-09 and EMB-14 are checked only in this
+  throw-away set-up (`check.sh`), not on the networks of the platform.
 - The answers 429 (overloaded), 500 and 503 of the contract. They were not provoked*.
 - The same vectors on another machine or another processor type*.
 - These checks inside the running platform: there the embedding network has only the three

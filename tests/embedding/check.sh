@@ -18,10 +18,12 @@
 #                   768 MiB), on a network with no route out; the health check of the
 #                   platform passes in both (EMB-01, EMB-14)
 #   2  no download  the log of the server names no download; from inside the server no
-#                   connection opens to the internet (EMB-09); a third server with no
-#                   network at all gets healthy too
-#   3  read-only    the volume is mounted read-only; writing and deleting fail inside the
-#                   server; no file of the volume changed
+#                   connection opens to the internet (EMB-09), while the same command does
+#                   open one to the server itself; a third server with no network at all
+#                   gets healthy too
+#   3  read-only    the volume is mounted read-only; writing a file and changing one fail
+#                   inside the server with "Read-only file system"; no file of the volume
+#                   changed
 #   4  checks       run_checks.py: 384 numbers, length 1, the same text gives the same
 #                   vector (two calls, alone and in a batch, two servers), near and far
 #                   sentences, a long text, the batch limits (EMB-02 to EMB-05)
@@ -158,11 +160,22 @@ else
     ok "the log of $SERVER_1 names no download ($(printf '%s\n' "$logs" | wc -l | tr -d ' ') lines)"
 fi
 if printf '%s\n' "$logs" | grep -q 'Ready'; then ok "the log of $SERVER_1 says Ready"; else fail "the log of $SERVER_1 does not say Ready"; fi
+# The command of the next check must work at all: here it has to open a connection. Without
+# this, a missing tool in a later image would look like "no connection opens".
+if docker exec "$SERVER_1" timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/8000" >/dev/null 2>&1; then
+    can_connect=1
+    ok "from inside $SERVER_1 the connection test opens a connection to the server itself (127.0.0.1/8000)"
+else
+    can_connect=0
+    fail "from inside $SERVER_1 the connection test cannot open a connection to 127.0.0.1/8000: the test does not work in this image, so the next two lines show nothing"
+fi
 for target in 1.1.1.1/443 example.com/443; do
     if docker exec "$SERVER_1" timeout 5 bash -c "exec 3<>/dev/tcp/$target" >/dev/null 2>&1; then
         fail "from inside $SERVER_1 a connection opens to $target"
-    else
+    elif [ "$can_connect" = "1" ]; then
         ok "from inside $SERVER_1 no connection opens to $target"
+    else
+        fail "from inside $SERVER_1: not known whether a connection opens to $target"
     fi
 done
 start_server "$SERVER_3" none
@@ -183,16 +196,20 @@ if [ "$mounts" = "volume $MODELS_VOLUME /models rw=false;" ]; then
 else
     fail "the mounts of $SERVER_1: $mounts (expected: volume $MODELS_VOLUME /models rw=false;)"
 fi
-if docker exec "$SERVER_1" bash -c "echo x > $MODEL_FOLDER/written-by-the-server" >/dev/null 2>&1; then
-    fail "the server could write a file into the model folder"
-else
-    ok "writing a file into the model folder fails inside the server"
-fi
-if docker exec "$SERVER_1" bash -c "echo x >> $MODEL_FOLDER/config.json" >/dev/null 2>&1; then
-    fail "the server could change config.json"
-else
-    ok "changing config.json fails inside the server"
-fi
+# refused_write <what> <shell command> : the command must fail inside the server, and for
+# this reason: "Read-only file system". Any other failure (no bash, no such container) says
+# nothing about the volume and fails the line.
+refused_write() {
+    if answer=$(docker exec "$SERVER_1" bash -c "$2" 2>&1); then
+        fail "the server could do it: $1"
+    elif printf '%s\n' "$answer" | grep -q 'Read-only file system'; then
+        ok "$1 fails inside the server: Read-only file system"
+    else
+        fail "$1: the test itself failed, not the write: $answer"
+    fi
+}
+refused_write "writing a file into the model folder" "echo x > $MODEL_FOLDER/written-by-the-server"
+refused_write "changing config.json" "echo x >> $MODEL_FOLDER/config.json"
 
 # ---------------------------------------------------------------------------------------
 title "4 the checks of run_checks.py"

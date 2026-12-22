@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # CELL_SYNTHETIC_DEMO: true if this cell uses the synthetic-demo allowance for model
     # routing.
     cell_synthetic_demo: bool
+    # Optional limits of api/llm-gateway.md, section 3 (not set by the topology).
+    max_steps_per_run: int = 8
+    max_envelopes_per_run: int = 16
+    local_facts_per_envelope: int = 12
+    run_keep_seconds: int = 900
 
     @field_validator("ifp_service")
     @classmethod

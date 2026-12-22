@@ -1,7 +1,6 @@
 # llm-gateway
 
-**Skeleton: stub.** This folder holds the image `ifp/llm-gateway`. Today it only starts and reports
-healthy. A later branch builds the real thing in this same folder.
+**Demo branch: built to the depth of the slice.** This folder holds the image `ifp/llm-gateway`.
 
 ## What it will do
 
@@ -13,11 +12,27 @@ Part of the default start. Source of these lines: `docs/contracts/topology.yaml`
 
 Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
 
-Key files: own (assertion.key, question-hash.key) and public. The stub does not read them yet.
+Key files: own (assertion.key, question-hash.key) and public.
 
 ## API
 
-Not built yet: every path but the two health paths answers 501. The contract is `docs/contracts/api/llm-gateway.md`.
+Contract: `docs/contracts/api/llm-gateway.md`. Built:
+
+| Path | Callers (assertion `iss`) | Also required |
+|---|---|---|
+| `POST /v1/route-preview` | `ask-service` | - |
+| `POST /v1/runs` | `ask-service` | session token (kind `agent`, `run` and `qh` set; open at session-service) |
+| `POST /v1/runs/{run_id}/tool-results` | `agent-*`, the token's `holder` | session token; `guided` mode: `request_id` null, before the first step |
+| `POST /v1/runs/{run_id}/steps` | `agent-*`, the token's `holder` | session token; body `{}` |
+| `GET /v1/runs/{run_id}/answer`, `POST /v1/runs/{run_id}/close` | `ask-service` | session token |
+
+Routing asks `opa` (`POST /v1/data/ifp/model`, result `routes`). The `stub` backend writes the
+statements of the facts in the transcript, each with `[F<n>]`, renumbered `[1]`, `[2]` in the
+answer of record (`app/stub.py`). Audit: `run.opened` and `model.call.opened` with the session
+token, `model.call.closed` and `run.closed` with the assertion only, `call.refused` for refusals.
+Envelopes are checked with `ifp_common.envelope.verify_envelope` (signer `query-api`, session,
+run) and the wall scope of their build. The image holds `generated/policy/data.json` and, until
+the compiler writes them, each agent's `instructions.md` as `generated/instructions/<agent>.md`.
 
 ## Settings
 
@@ -43,14 +58,12 @@ Environment variables only, read through `ifp_common.settings` in `app/config.py
 | `HOSTED_PROXY_URL` | text | Address of llm-egress, the only way towards the internet. | `http://llm-egress-<cell>:8000` |
 | `CELL_SYNTHETIC_DEMO` | true or false | true if this cell uses the synthetic-demo allowance for model routing. | `false` in eu, `true` in us |
 
-## What the stub does now
+## Extra settings
 
-- It reads its settings. A missing or wrong setting stops the start with a plain message.
-- `GET /healthz` answers 200 `{"status": "ok", "service": ..., "cell": ...}`.
-- `GET /readyz` answers 200 `{"status": "ready", "checks": {}}`.
-- Every other path answers 501 with the standard error body, code `not_implemented`.
-- It returns the header `X-IFP-Request-Id` and writes JSON log lines.
-- It needs no network and no key file to become healthy.
+Optional, with the contract's defaults: `MAX_STEPS_PER_RUN` (8), `MAX_ENVELOPES_PER_RUN` (16),
+`LOCAL_FACTS_PER_ENVELOPE` (12), `RUN_KEEP_SECONDS` (900). The demo answers only with
+`LOCAL_ROUTE=stub` (Compose: `IFP_LOCAL_ROUTE=stub`; the topology's default is `llama`).
+
 
 ## Build and test
 
@@ -65,6 +78,15 @@ docker build -f services/llm-gateway/Dockerfile --target test .
 The second command runs the unit tests of `tests/` while it builds. The test cases are listed
 in `TESTPLAN.md`.
 
-## Not yet
+## Not built in the demo branch
 
-The run protocol, the model routing rule, the local, hosted and stub routes, audit of every call.
+- The `llama` backend: with `LOCAL_ROUTE=llama` a step fails with 503 `local_llm_unavailable`
+  and `/readyz` shows `local_route` false.
+- The hosted route (`anthropic`, the fake hosted server): it is never stated as available to
+  `opa`; `hosted_configured` is always false.
+- Plan mode `model` (tool requests, repair attempt) and history turns: 501 `not_implemented`.
+- The local prompt budget (`transcript_too_large`), `release.loaded`, the instructions hash
+  check against `release.json`, the close of runs whose session ended, the readiness checks
+  `session_service`, `policy`, `audit`.
+- Not tested: LLM test plan cases beyond the slice check (services/ask-service/compose.test.yaml)
+  and the unit tests of `app/stub.py`.

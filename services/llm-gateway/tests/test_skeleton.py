@@ -18,10 +18,9 @@ def test_healthz_answers_200(client):
     assert response.json() == {"status": "ok", "service": "llm-gateway", "cell": "eu"}
 
 
-def test_readyz_answers_200(client):
+def test_readyz_names_its_checks(client):
     response = client.get("/readyz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ready", "checks": {}}
+    assert set(response.json()["checks"]) == {"keys", "generated", "local_route"}
 
 
 @pytest.mark.parametrize("method,path", [("GET", "/"), ("GET", "/v1/anything"), ("POST", "/v1/anything")])

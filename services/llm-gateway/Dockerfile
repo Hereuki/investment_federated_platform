@@ -13,6 +13,14 @@ USER root
 COPY services/llm-gateway/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/llm-gateway/app /app/app
+COPY generated/policy/data.json /app/generated/policy/data.json
+# The registered instructions. Until the compiler writes generated/instructions/, the image
+# takes each agent's instructions.md as it is (demo branch).
+COPY agents/research/instructions.md /app/generated/instructions/research.md
+COPY agents/risk/instructions.md /app/generated/instructions/risk.md
+COPY agents/client/instructions.md /app/generated/instructions/client.md
+COPY agents/trading/instructions.md /app/generated/instructions/trading.md
+COPY agents/ops/instructions.md /app/generated/instructions/ops.md
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000

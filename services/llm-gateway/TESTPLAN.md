@@ -10,7 +10,7 @@ Unit tests in `tests/test_skeleton.py`. They run with
 | # | Case | Test |
 |---|---|---|
 | 1 | `GET /healthz` answers 200 with exactly `status`, `service`, `cell` | `test_healthz_answers_200` |
-| 2 | `GET /readyz` answers 200 with `status: ready` and no checks | `test_readyz_answers_200` |
+| 2 | `GET /readyz` names the checks `keys`, `generated`, `local_route` | `test_readyz_names_its_checks` |
 | 3 | every other path answers 501 with the standard error body, code `not_implemented` | `test_every_other_path_answers_501_with_the_standard_error_body` |
 | 4 | the header `X-IFP-Request-Id` is made when absent and returned unchanged when given | `test_the_request_id_is_returned` |
 | 5 | each required setting, when missing, is named in the message | `test_a_missing_setting_is_named` |
@@ -22,3 +22,8 @@ Unit tests in `tests/test_skeleton.py`. They run with
 
 The cases of the real service come with the branch that builds it. They are listed in the
 full plan.
+
+## Demo branch
+
+The stub backend: `tests/test_stub.py`. The run protocol end to end: the slice check in
+`services/ask-service/compose.test.yaml`.

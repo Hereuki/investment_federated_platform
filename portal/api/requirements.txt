@@ -1,0 +1,15 @@
+# Extra packages of the portal image, each pinned to an exact version (name==version).
+# The shared packages (httpx, psycopg, pydantic, PyJWT, cryptography, Uvicorn) come from the
+# base image: libs/ifp_common/requirements.txt.
+# The image is built with "pip install --no-deps" and "pip check": list every package a new
+# line pulls in, each with its exact version.
+
+# --- named by the contracts (docs/contracts/README.md, section 3)
+Django==6.1.4
+django-ninja==1.8.0
+
+# --- pulled in by the packages above
+asgiref==3.14.0
+sqlparse==0.6.1
+
+# Not yet: Authlib (sign-in with Keycloak) comes with the portal branch.

@@ -1,0 +1,216 @@
+# Skeleton checks. NOT part of the platform: "docker compose up" in the repository root
+# never reads this file. Start the platform first, wait for the welcome text, then run:
+#
+#   docker compose -f tests/skeleton/compose.yaml up --build
+#
+# Every container here joins the network view of ONE running platform container
+# (network_mode "container:..."). It sees the names and the routes that container sees, no
+# more and no fewer. So "can the agent open a connection to the database?" is asked from the
+# agent's own place. Nothing here mounts the Docker socket or any folder.
+#
+# Each container prints one line per expectation and exits 0 when all of them hold:
+#   allow=<host>:<port>   the name resolves and the port accepts a connection
+#   deny=<host>:<port>    no connection opens (no name, no route, refused or no answer)
+# The rules checked are the network tables of docs/contracts/topology.md, section 3.
+#
+# 1.1.1.1:443 and example.com:443 stand for "the internet". A deny line for them holds also
+# on a machine that has no internet at all.
+#
+# After the run, remove the stopped check containers:
+#   docker compose -f tests/skeleton/compose.yaml down
+
+name: ifp-skeleton-checks
+
+x-check: &check
+  image: ifp/skeleton-checks
+  build:
+    context: .
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  restart: "no"
+
+services:
+  # An agent reaches its three callees and nothing else: no database, no other agent, no
+  # policy engine, no model server, not the other cell, not the internet.
+  from-agent-eu:
+    <<: *check
+    network_mode: "container:ifp-agent-research-public-eu-1"
+    command:
+      - allow=ask-service-eu:8000
+      - allow=query-api-eu:8000
+      - allow=llm-gateway-eu:8000
+      - deny=serving-db-eu:5432
+      - deny=record-db-eu:5432
+      - deny=platform-db-eu:5432
+      - deny=audit-db-eu:5432
+      - deny=ontop-slot-01-eu:8000
+      - deny=opa-eu:8181
+      - deny=session-service-eu:8000
+      - deny=local-llm-eu:8000
+      - deny=llm-egress-eu:8000
+      - deny=agent-risk-m001-eu:8000
+      - deny=keycloak:8080
+      - deny=query-api-us:8000
+      - deny=serving-db-us:5432
+      - deny=1.1.1.1:443
+      - deny=example.com:443
+
+  from-agent-us:
+    <<: *check
+    network_mode: "container:ifp-agent-client-m001-us-1"
+    command:
+      - allow=ask-service-us:8000
+      - allow=query-api-us:8000
+      - allow=llm-gateway-us:8000
+      - deny=serving-db-us:5432
+      - deny=record-db-us:5432
+      - deny=agent-client-m002-us:8000
+      - deny=ask-service-eu:8000
+      - deny=1.1.1.1:443
+      - deny=example.com:443
+
+  # The portal reaches the ask service, Keycloak and its own database, and nothing behind them.
+  from-portal-eu:
+    <<: *check
+    network_mode: "container:ifp-portal-eu-1"
+    command:
+      - allow=ask-service-eu:8000
+      - allow=keycloak:8080
+      - allow=portal-db-eu:5432
+      - deny=query-api-eu:8000
+      - deny=session-service-eu:8000
+      - deny=serving-db-eu:5432
+      - deny=record-db-eu:5432
+      - deny=identity-db:5432
+      - deny=portal-db-us:5432
+      - deny=ask-service-us:8000
+      - deny=1.1.1.1:443
+
+  # The query API reads build tables and latest values, never the record tables or the audit
+  # store, and never the other cell's services.
+  from-query-api-eu:
+    <<: *check
+    network_mode: "container:ifp-query-api-eu-1"
+    command:
+      - allow=serving-db-eu:5432
+      - allow=live-db-eu:5432
+      - allow=ontop-slot-01-eu:8000
+      - allow=embedding-eu:8000
+      - allow=opa-eu:8181
+      - allow=xregion-broker:8000
+      - deny=record-db-eu:5432
+      - deny=audit-db-eu:5432
+      - deny=platform-db-eu:5432
+      - deny=kafka-eu:9092
+      - deny=query-api-us:8000
+      - deny=serving-db-us:5432
+      - deny=1.1.1.1:443
+
+  # An Ontop slot reads the build tables only.
+  from-slot-us:
+    <<: *check
+    network_mode: "container:ifp-ontop-slot-01-us-1"
+    command:
+      - allow=serving-db-us:5432
+      - deny=record-db-us:5432
+      - deny=live-db-us:5432
+      - deny=serving-db-eu:5432
+      - deny=1.1.1.1:443
+
+  # The tick path writes the record and the latest values; it is not on the serving networks.
+  from-tick-ingest-eu:
+    <<: *check
+    network_mode: "container:ifp-tick-ingest-eu-1"
+    command:
+      - allow=kafka-eu:9092
+      - allow=live-db-eu:5432
+      - allow=record-db-eu:5432
+      - deny=serving-db-eu:5432
+      - deny=ontop-slot-01-eu:8000
+      - deny=kafka-us:9092
+      - deny=1.1.1.1:443
+
+  # The model gateway has no route out of its own; only llm-egress has one.
+  from-llm-gateway-us:
+    <<: *check
+    network_mode: "container:ifp-llm-gateway-us-1"
+    command:
+      - allow=local-llm-us:8000
+      - allow=llm-egress-us:8000
+      - deny=serving-db-us:5432
+      - deny=llm-egress-eu:8000
+      - deny=1.1.1.1:443
+      - deny=example.com:443
+
+  # The local model answers the gateway of its cell and reaches nothing else.
+  from-local-llm-eu:
+    <<: *check
+    network_mode: "container:ifp-local-llm-eu-1"
+    command:
+      - allow=llm-gateway-eu:8000
+      - deny=llm-gateway-us:8000
+      - deny=query-api-eu:8000
+      - deny=1.1.1.1:443
+
+  # Another internal system reaches the systems door and nothing behind it.
+  from-sample-system-us:
+    <<: *check
+    network_mode: "container:ifp-sample-system-us-1"
+    command:
+      - allow=api-door-us:8091
+      - deny=systems-query-us:8000
+      - deny=session-service-us:8000
+      - deny=keycloak:8080
+      - deny=api-door-eu:8090
+      - deny=1.1.1.1:443
+
+  # The one path between the cells: the broker reaches the two aggregate-only query
+  # instances, and no database of either cell.
+  from-xregion-broker:
+    <<: *check
+    network_mode: "container:ifp-xregion-broker-1"
+    command:
+      - allow=xregion-query-eu:8000
+      - allow=xregion-query-us:8000
+      - deny=serving-db-eu:5432
+      - deny=record-db-us:5432
+      - deny=systems-query-eu:8000
+      - deny=1.1.1.1:443
+
+  # The front door reaches the two portals and Keycloak, and nothing behind them.
+  from-edge:
+    <<: *check
+    network_mode: "container:ifp-edge-1"
+    command:
+      - allow=portal-eu:8000
+      - allow=portal-us:8000
+      - allow=keycloak:8080
+      - deny=ask-service-eu:8000
+      - deny=portal-db-eu:5432
+      - deny=identity-db:5432
+      - deny=query-api-us:8000
+
+  # The front door as a person uses it. Inside the network view of edge the addresses are
+  # the same as at the keyboard: http://localhost:8080, :8081 and :8082. Both portals serve
+  # the placeholder page; the sign-in door serves realm "ifp" only; a demo user of each cell
+  # signs in on the real sign-in page; a wrong password is refused.
+  front-door:
+    <<: *check
+    network_mode: "container:ifp-edge-1"
+    entrypoint: ["python", "/checks/front_door.py"]
+    environment:
+      IFP_KC_SECRET_PORTAL_EU: "${IFP_KC_SECRET_PORTAL_EU:-}"
+      IFP_KC_SECRET_PORTAL_US: "${IFP_KC_SECRET_PORTAL_US:-}"
+
+  # The systems doors as another system uses them: http://localhost:8090 and :8091.
+  systems-door-eu:
+    <<: *check
+    network_mode: "container:ifp-api-door-eu-1"
+    command: ["allow=localhost:8090", "deny=query-api-eu:8000", "deny=serving-db-eu:5432", "deny=api-door-us:8091"]
+
+  systems-door-us:
+    <<: *check
+    network_mode: "container:ifp-api-door-us-1"
+    command: ["allow=localhost:8091", "allow=keycloak:8080", "allow=systems-query-us:8000", "deny=record-db-us:5432", "deny=api-door-eu:8090"]

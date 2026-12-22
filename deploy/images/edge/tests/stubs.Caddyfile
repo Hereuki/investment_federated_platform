@@ -1,0 +1,33 @@
+# Stand-ins for the services behind the front door, used by the tests only.
+# Each answers with its own name and with what it received: method, path, host, cookies and
+# the headers the door must remove or write.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy-stubs
+}
+
+(echo) {
+	respond "stub={args[0]} method={method} uri={uri} host=[{hostport}] cookie=[{header.Cookie}] authorization=[{header.Authorization}] assertion=[{header.X-IFP-Assertion}] approval=[{header.X-IFP-Approval}] request-id=[{header.X-IFP-Request-Id}] remote=[{header.X-IFP-Remote-Authorization}] xff=[{header.X-Forwarded-For}] xfproto=[{header.X-Forwarded-Proto}] xfhost=[{header.X-Forwarded-Host}] xfport=[{header.X-Forwarded-Port}] length=[{header.Content-Length}]" 200
+}
+
+:18001 {
+	import echo portal-eu
+}
+
+:18002 {
+	# One path is an event stream made by tests/run-tests.sh on port 18004.
+	handle /api/v1/stream {
+		reverse_proxy 127.0.0.1:18004 {
+			flush_interval -1
+		}
+	}
+	handle {
+		import echo portal-us
+	}
+}
+
+:18003 {
+	import echo keycloak
+}

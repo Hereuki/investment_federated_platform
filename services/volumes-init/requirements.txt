@@ -1,0 +1,5 @@
+# Extra packages of this image, each pinned to an exact version (name==version).
+# The shared packages come from the base image: libs/ifp_common/requirements.txt.
+# The image is built with "pip install --no-deps" and "pip check": list every package a new
+# line pulls in, each with its exact version.
+# None: this job uses the standard library and ifp_common only.

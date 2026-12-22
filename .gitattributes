@@ -1,0 +1,50 @@
+# Text files are stored and checked out with LF line endings on every machine.
+# Images are built from these files on Windows too, and a shell script or a
+# Compose file with CRLF endings breaks inside a Linux container.
+* text=auto eol=lf
+
+# Always text, always LF, whatever Git guesses.
+*.sh        text eol=lf
+*.py        text eol=lf
+*.sql       text eol=lf
+*.yaml      text eol=lf
+*.yml       text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.toml      text eol=lf
+*.txt       text eol=lf
+*.rego      text eol=lf
+*.ttl       text eol=lf
+*.rq        text eol=lf
+*.obda      text eol=lf
+*.properties text eol=lf
+*.ts        text eol=lf
+*.tsx       text eol=lf
+*.js        text eol=lf
+*.css       text eol=lf
+*.html      text eol=lf
+*.excalidraw text eol=lf
+Dockerfile  text eol=lf
+*.Dockerfile text eol=lf
+Caddyfile   text eol=lf
+
+# Binary: never converted, never diffed as text.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.webp      binary
+*.pdf       binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.zip       binary
+*.gz        binary
+*.tgz       binary
+*.jar       binary
+*.parquet   binary
+*.gguf      binary
+*.safetensors binary
+*.onnx      binary
+*.bin       binary

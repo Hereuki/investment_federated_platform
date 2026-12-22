@@ -1,0 +1,230 @@
+# The demo people of the platform - the one source file.
+#
+# Two things are made from this file:
+#   - deploy/keycloak/realm-ifp.json (the Keycloak realm), by tools/render_realm.py, which
+#     adds the users below to the hand-written realm-ifp.template.json
+#   - the table of logins the "welcome" job prints at the end of a start
+#
+# Everything here is invented. These are DEMO logins for synthetic data only.
+# The contracts behind this file: docs/contracts/api/keycloak-realm.md, section 8, and
+# docs/contracts/demo-world.md, sections 2 and 4.
+#
+# Rules (checked by the tests):
+#   - no password is written here: it is always "demo-" + username
+#   - everything a person may do is group membership:
+#       /roles/<role>   /regions/<REGION>   /mandates/<id>   /restricted-lists/<id>
+#   - working_contexts lists wall scope ids, in the order they are shown. It must be what
+#     the rule of demo-world.md, section 4 gives; the renderer checks that. Keycloak does
+#     not know about working contexts: the banner shows them, the realm file does not.
+
+version: 1
+realm: ifp
+
+job_roles:
+  - research-analyst
+  - risk-analyst
+  - client-manager
+  - trader
+  - ops-analyst
+  - data-steward
+  - compliance-officer
+
+regions: [EU, US]
+
+# A wall is an information barrier around one mandate or one restricted list.
+walls:
+  - { id: M-EU-001, kind: mandate, cell: eu }
+  - { id: M-EU-002, kind: mandate, cell: eu }
+  - { id: RL-EU-01, kind: restricted_list, cell: eu }
+  - { id: M-US-001, kind: mandate, cell: us }
+  - { id: M-US-002, kind: mandate, cell: us }
+  - { id: RL-US-01, kind: restricted_list, cell: us }
+
+# Named wall scopes. A working context is one wall scope; its id is the scope id.
+wall_scopes:
+  - { id: eu-public, cell: eu, slug: public, walls: [], label: "Public (EU)" }
+  - { id: eu-m001, cell: eu, slug: m001, walls: [M-EU-001], label: "Mandate M-EU-001 (EU)" }
+  - { id: eu-m002, cell: eu, slug: m002, walls: [M-EU-002], label: "Mandate M-EU-002 (EU)" }
+  - { id: eu-rl01, cell: eu, slug: rl01, walls: [RL-EU-01], label: "Restricted list RL-EU-01 (EU)" }
+  - { id: eu-all, cell: eu, slug: all, walls: [M-EU-001, M-EU-002, RL-EU-01], label: "All walls (EU)", steward_only: true }
+  - { id: us-public, cell: us, slug: public, walls: [], label: "Public (US)" }
+  - { id: us-m001, cell: us, slug: m001, walls: [M-US-001], label: "Mandate M-US-001 (US)" }
+  - { id: us-m002, cell: us, slug: m002, walls: [M-US-002], label: "Mandate M-US-002 (US)" }
+  - { id: us-rl01, cell: us, slug: rl01, walls: [RL-US-01], label: "Restricted list RL-US-01 (US)" }
+  - { id: us-all, cell: us, slug: all, walls: [M-US-001, M-US-002, RL-US-01], label: "All walls (US)", steward_only: true }
+
+# Which agents a job role may use (the first is the default).
+role_agents:
+  research-analyst: [research]
+  risk-analyst: [risk, research]
+  client-manager: [client]
+  trader: [trading, research]
+  ops-analyst: [ops]
+  data-steward: [ops]
+  compliance-officer: [ops]
+
+# The eight standing builds of each cell: agent and scope slug.
+standing_builds:
+  - { agent: research, scope: public }
+  - { agent: research, scope: rl01 }
+  - { agent: risk, scope: m001 }
+  - { agent: risk, scope: m002 }
+  - { agent: client, scope: m001 }
+  - { agent: client, scope: m002 }
+  - { agent: trading, scope: m001 }
+  - { agent: ops, scope: public }
+
+# The people, in the order the welcome banner prints them.
+users:
+  - username: rita.research
+    first_name: Rita
+    last_name: Research
+    role: research-analyst
+    regions: [EU]
+    mandates: []
+    restricted_lists: [RL-EU-01]
+    working_contexts: [eu-public, eu-rl01]
+
+  - username: ravi.research
+    first_name: Ravi
+    last_name: Research
+    role: research-analyst
+    regions: [EU]
+    mandates: []
+    restricted_lists: []
+    working_contexts: [eu-public]
+
+  - username: rob.risk
+    first_name: Rob
+    last_name: Risk
+    role: risk-analyst
+    regions: [EU]
+    mandates: [M-EU-001, M-EU-002]
+    restricted_lists: []
+    working_contexts: [eu-m001, eu-m002, eu-public]
+    note: "eu-public with the Research agent only"
+
+  - username: clara.client
+    first_name: Clara
+    last_name: Client
+    role: client-manager
+    regions: [EU]
+    mandates: [M-EU-001]
+    restricted_lists: []
+    working_contexts: [eu-m001]
+
+  - username: chen.client
+    first_name: Chen
+    last_name: Client
+    role: client-manager
+    regions: [EU]
+    mandates: [M-EU-002]
+    restricted_lists: []
+    working_contexts: [eu-m002]
+
+  - username: tom.trader
+    first_name: Tom
+    last_name: Trader
+    role: trader
+    regions: [EU]
+    mandates: [M-EU-001]
+    restricted_lists: []
+    working_contexts: [eu-m001, eu-public]
+    note: "eu-public with the Research agent only"
+
+  - username: olga.ops
+    first_name: Olga
+    last_name: Ops
+    role: ops-analyst
+    regions: [EU, US]
+    mandates: []
+    restricted_lists: []
+    working_contexts: [eu-public, us-public]
+
+  - username: stella.steward
+    first_name: Stella
+    last_name: Steward
+    role: data-steward
+    regions: [EU, US]
+    mandates: []
+    restricted_lists: []
+    working_contexts: [eu-public, us-public]
+    note: "steward area in both cells"
+
+  - username: carl.compliance
+    first_name: Carl
+    last_name: Compliance
+    role: compliance-officer
+    regions: [EU, US]
+    mandates: []
+    restricted_lists: []
+    working_contexts: [eu-public, us-public]
+    note: "steward and oversight areas in both cells"
+
+  - username: cora.compliance
+    first_name: Cora
+    last_name: Compliance
+    role: compliance-officer
+    regions: [EU, US]
+    mandates: []
+    restricted_lists: []
+    working_contexts: [eu-public, us-public]
+    note: "steward and oversight areas in both cells"
+
+  - username: nina.none
+    first_name: Nina
+    last_name: None
+    role: null
+    regions: []
+    mandates: []
+    restricted_lists: []
+    working_contexts: []
+    note: "can sign in; has no working context"
+
+  - username: uma.research
+    first_name: Uma
+    last_name: Research
+    role: research-analyst
+    regions: [US]
+    mandates: []
+    restricted_lists: [RL-US-01]
+    working_contexts: [us-public, us-rl01]
+
+  - username: ulf.risk
+    first_name: Ulf
+    last_name: Risk
+    role: risk-analyst
+    regions: [US]
+    mandates: [M-US-001, M-US-002]
+    restricted_lists: []
+    working_contexts: [us-m001, us-m002, us-public]
+    note: "us-public with the Research agent only"
+
+  - username: una.client
+    first_name: Una
+    last_name: Client
+    role: client-manager
+    regions: [US]
+    mandates: [M-US-001]
+    restricted_lists: []
+    working_contexts: [us-m001]
+
+  - username: tess.trader
+    first_name: Tess
+    last_name: Trader
+    role: trader
+    regions: [US]
+    mandates: [M-US-001]
+    restricted_lists: []
+    working_contexts: [us-m001, us-public]
+    note: "us-public with the Research agent only"
+
+  - username: gina.global
+    first_name: Gina
+    last_name: Global
+    role: risk-analyst
+    regions: [EU, US]
+    mandates: [M-EU-001, M-US-001]
+    restricted_lists: []
+    working_contexts: [eu-m001, eu-public, us-m001, us-public]
+    note: "the user for cross-region questions"

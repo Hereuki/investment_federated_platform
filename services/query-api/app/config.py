@@ -1,0 +1,129 @@
+"""Settings of query-api: environment variables only.
+
+One image, four instances. QUERY_API_MODE says which instance a container is. Each mode has
+its own identity (IFP_SERVICE) and its own list of settings:
+
+    QUERY_API_MODE   IFP_SERVICE      container
+    agents           query-api        query-api-<cell>       EP3, agents only
+    steward          steward-query    steward-query-<cell>   free-form read-only SPARQL for stewards
+    systems          systems-query    systems-query-<cell>   the door for other internal systems
+    xregion          xregion-query    xregion-query-<cell>   aggregate-only answers
+
+Names and values: docs/contracts/topology.yaml, the four services above.
+A missing or wrong variable stops the start with a plain message.
+"""
+
+import os
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+
+from ifp_common import settings as ifp_settings
+from ifp_common.settings import BaseSettings
+
+IDENTITY_OF_MODE = {
+    "agents": "query-api",
+    "steward": "steward-query",
+    "systems": "systems-query",
+    "xregion": "xregion-query",
+}
+
+
+class QuerySettings(BaseSettings):
+    """What all four modes share."""
+
+    # QUERY_API_MODE: Which of the four instances this container is.
+    query_api_mode: Literal["agents", "steward", "systems", "xregion"]
+    # SESSION_URL: Address of this cell's session-service.
+    session_url: str
+    # OPA_URL: Address of this cell's policy engine (opa).
+    opa_url: str
+    # REGISTRY_URL: Address of this cell's registry-api.
+    registry_url: str
+    # AUDIT_URL: Address of this cell's audit-service.
+    audit_url: str
+
+    @model_validator(mode="after")
+    def _identity_matches_mode(self) -> "QuerySettings":
+        expected = IDENTITY_OF_MODE[self.query_api_mode]
+        if self.ifp_service != expected:
+            raise ValueError(f"IFP_SERVICE must be {expected} when QUERY_API_MODE is {self.query_api_mode}")
+        return self
+
+
+class AgentsSettings(QuerySettings):
+    """query-api-<cell>: the instance the agents call."""
+
+    # CATALOG_URL: Address of this cell's catalog-api.
+    catalog_url: str
+    # EMBEDDING_URL: Address of this cell's embedding model server.
+    embedding_url: str
+    # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
+    slot_url_template: str
+    # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
+    serving_db_host: str
+    # SERVING_DB_NAME: Name of the serving database.
+    serving_db_name: str
+    # LIVE_DB_HOST: Host name of this cell's live database server (latest tick values).
+    live_db_host: str
+    # LIVE_DB_NAME: Name of the live database.
+    live_db_name: str
+    # IFP_PW_LIVE_READER: Password of the database role live_reader (reads the latest values).
+    ifp_pw_live_reader: SecretStr
+    # BUILD_CREDS_DIR: Folder with one credential file per live build (tokens.md, section 6).
+    build_creds_dir: str
+    # XREGION_URL: Address of the cross-region broker .
+    xregion_url: str
+
+
+class StewardSettings(QuerySettings):
+    """steward-query-<cell>: the steward route."""
+
+    # STEWARD_ONTOP_URL: Address of the steward Ontop endpoint (rows behind no wall).
+    steward_ontop_url: str
+    # STEWARD_ALLWALLS_ONTOP_URL: Address of the all-walls steward Ontop endpoint.
+    steward_allwalls_ontop_url: str
+
+
+class SystemsSettings(QuerySettings):
+    """systems-query-<cell>: the door for other registered internal systems."""
+
+    # CATALOG_URL: Address of this cell's catalog-api.
+    catalog_url: str
+    # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
+    slot_url_template: str
+    # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
+    serving_db_host: str
+    # SERVING_DB_NAME: Name of the serving database.
+    serving_db_name: str
+    # BUILD_CREDS_DIR: Folder with one credential file per live build (tokens.md, section 6).
+    build_creds_dir: str
+
+
+class XregionSettings(QuerySettings):
+    """xregion-query-<cell>: aggregate-only answers for the cross-region broker."""
+
+    # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
+    slot_url_template: str
+    # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
+    serving_db_host: str
+    # SERVING_DB_NAME: Name of the serving database.
+    serving_db_name: str
+    # BUILD_CREDS_DIR: Folder with one credential file per live build (tokens.md, section 6).
+    build_creds_dir: str
+
+
+SETTINGS_OF_MODE: dict[str, type[QuerySettings]] = {
+    "agents": AgentsSettings,
+    "steward": StewardSettings,
+    "systems": SystemsSettings,
+    "xregion": XregionSettings,
+}
+
+
+def load_settings() -> QuerySettings:
+    """Load the settings of the mode named by QUERY_API_MODE."""
+    mode = os.environ.get("QUERY_API_MODE", "").strip()
+    # A missing or unknown mode is reported by load() through the shared model.
+    model = SETTINGS_OF_MODE.get(mode, QuerySettings)
+    return ifp_settings.load(model)

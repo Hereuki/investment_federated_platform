@@ -1,0 +1,216 @@
+# edge - the front door (docs/contracts/api/edge.md; topology.yaml, service "edge").
+#
+#   :8080  EU portal    /healthz;  /api/* -> portal-eu, unchanged;  the web pages
+#   :8081  US portal    /healthz;  /api/* -> portal-us, unchanged;  the web pages
+#   :8082  sign-in      /healthz;  /realms/ifp/* and /resources/* -> Keycloak;  the rest 404
+#
+# Every site matches any host name: routing is by port and path only.
+# Plain HTTP on purpose (a demo on 127.0.0.1). The services behind the door are
+# looked up at request time, so the door starts before them and answers 502
+# until they are up.
+#
+# Settings (environment): EDGE_PORTAL_EU, EDGE_PORTAL_US, EDGE_KEYCLOAK, EDGE_WEB_DEV.
+
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy
+	log {
+		output stdout
+		format json
+	}
+}
+
+# The access log: one JSON object per line on stdout. It holds time, port (in the host),
+# method, path, status, duration and size. It holds no query string (the sign-in callback
+# carries a one-time code), no header (so no Cookie, Set-Cookie or Authorization) and no body.
+(access_log) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp `\?.*$` ""
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
+# GET /healthz, answered by the door itself on every port.
+(healthz) {
+	@healthz {
+		method GET HEAD
+		path /healthz
+	}
+	handle @healthz {
+		log_skip
+		header Content-Type application/json
+		respond `{"status":"ok","service":"edge","cell":"global"}` 200
+	}
+}
+
+# The errors the door answers itself, in the platform's error shape.
+# Argument: the code and message for "the service behind this port cannot be reached".
+(own_errors) {
+	handle_errors {
+		header Content-Type application/json
+		header Cache-Control no-store
+		@not_found expression `{err.status_code} == 404`
+		handle @not_found {
+			respond `{"error":{"code":"not_found","message":"There is nothing at this address.","audit_ref":null}}` 404
+		}
+		@not_get expression `{err.status_code} == 405`
+		handle @not_get {
+			header Allow "GET, HEAD"
+			respond `{"error":{"code":"method_not_allowed","message":"This address accepts GET only.","audit_ref":null}}` 405
+		}
+		@too_large expression `{err.status_code} == 413`
+		handle @too_large {
+			respond `{"error":{"code":"payload_too_large","message":"The request is too large.","audit_ref":null}}` 413
+		}
+		@down expression `{err.status_code} in [502, 503, 504]`
+		handle @down {
+			respond `{"error":{"code":"{args[0]}","message":"{args[1]} is starting or cannot be reached. Try again in a moment.","audit_ref":null}}` 502
+		}
+		handle {
+			respond `{"error":{"code":"internal_error","message":"An internal error occurred.","audit_ref":null}}` {err.status_code}
+		}
+	}
+}
+
+# One portal port. Arguments: the portal's address; the cookie prefix of the OTHER cell.
+(portal_port) {
+	import access_log
+	import healthz
+
+	# The portal's API. Path, query, method and body go on unchanged. No compression and
+	# no buffering, so an event stream is passed on line by line.
+	handle /api/* {
+		route {
+			request_body {
+				max_size 1MiB
+			}
+			# Platform credentials are never taken from a browser.
+			request_header -Authorization
+			request_header -X-IFP-Assertion
+			request_header -X-IFP-Approval
+			request_header -X-IFP-Request-Id
+			request_header -X-IFP-Remote-Authorization
+			# What the browser says about a proxy is dropped; the door writes its own below.
+			request_header -X-Forwarded-*
+			# A browser sends a localhost cookie to every port of localhost. A portal must
+			# not see the other cell's cookies.
+			request_header Cookie `(^|;\s*){args[1]}[^;]*` ""
+			request_header Cookie `^;\s*` ""
+			@no_cookie_left header_regexp Cookie `^\s*$`
+			request_header @no_cookie_left -Cookie
+			reverse_proxy {args[0]} {
+				flush_interval -1
+				transport http {
+					dial_timeout 10s
+				}
+			}
+		}
+	}
+
+	# Everything else is a page: GET and HEAD only.
+	handle {
+		@not_get not method GET HEAD
+		handle @not_get {
+			error 405
+		}
+
+		# Profile "dev" only: pages come from the React development server.
+		@web_dev expression `"{$EDGE_WEB_DEV}" != ""`
+		handle @web_dev {
+			reverse_proxy {$EDGE_WEB_DEV:web-dev:5173}
+		}
+
+		# The built web pages.
+		handle {
+			root * /srv/web
+			encode zstd gzip
+			header {
+				Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+				X-Content-Type-Options nosniff
+				X-Frame-Options DENY
+				Referrer-Policy same-origin
+				defer
+			}
+			# A file under /assets/ has its content in its name: cache it for good.
+			# A missing one is a 404, never the page.
+			handle /assets/* {
+				header {
+					Cache-Control "public, max-age=31536000, immutable"
+					defer
+				}
+				file_server
+			}
+			# Any other path: the file if there is one, otherwise the page (the React
+			# router then shows the screen).
+			handle {
+				header {
+					Cache-Control no-cache
+					defer
+				}
+				try_files {path} /index.html
+				file_server
+			}
+		}
+	}
+
+	import own_errors portal_unavailable "The portal"
+}
+
+:8080 {
+	import portal_port {$EDGE_PORTAL_EU:portal-eu:8000} ifp_us_
+}
+
+:8081 {
+	import portal_port {$EDGE_PORTAL_US:portal-us:8000} ifp_eu_
+}
+
+# Keycloak, with every portal cookie removed first. Everything else goes on unchanged.
+(to_keycloak) {
+	route {
+		request_header Cookie `(^|;\s*)ifp_[^;]*` ""
+		request_header Cookie `^;\s*` ""
+		@no_cookie_left header_regexp Cookie `^\s*$`
+		request_header @no_cookie_left -Cookie
+		reverse_proxy {$EDGE_KEYCLOAK:keycloak:8080} {
+			transport http {
+				dial_timeout 10s
+			}
+		}
+	}
+}
+
+# Sign-in. Only the realm's own paths and its page resources reach Keycloak. The
+# administration console (/admin), the master realm, /metrics, /health and the welcome
+# page are not reachable from here.
+:8082 {
+	import access_log
+	import healthz
+
+	handle /realms/ifp/* {
+		import to_keycloak
+	}
+
+	@resources {
+		method GET HEAD
+		path /resources/*
+	}
+	handle @resources {
+		import to_keycloak
+	}
+
+	handle {
+		error 404
+	}
+
+	import own_errors identity_unavailable "Sign-in"
+}

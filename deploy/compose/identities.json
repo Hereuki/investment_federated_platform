@@ -1,0 +1,31 @@
+{
+  "identities": [
+    "agent-client-m001",
+    "agent-client-m002",
+    "agent-ops-public",
+    "agent-research-public",
+    "agent-research-rl01",
+    "agent-risk-m001",
+    "agent-risk-m002",
+    "agent-trading-m001",
+    "ask-service",
+    "audit-service",
+    "catalog-api",
+    "first-builds",
+    "ingest-batch",
+    "llm-gateway",
+    "oversight-service",
+    "portal",
+    "projection-builder",
+    "query-api",
+    "registry-api",
+    "session-service",
+    "steward-query",
+    "sys-sample-dashboard",
+    "systems-query",
+    "tick-ingest",
+    "wall-tests",
+    "xregion-broker",
+    "xregion-query"
+  ]
+}

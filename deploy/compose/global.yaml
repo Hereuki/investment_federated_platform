@@ -1,0 +1,997 @@
+# Generated, do not edit. Written by tools/render_compose.py from
+# docs/contracts/topology.yaml. Change topology.yaml, then render again
+# (deploy/README.md says how). A test fails if this file is stale.
+#
+# The global part: what exists once, and one build-only service per image
+# (image-<name>, scale 0: it builds the image and never runs). The two base
+# images are built by the jobs python-base and agent-runtime.
+#
+# Lines marked DEMO hold demo secrets with built-in defaults. They protect
+# synthetic data only. Set the variable in the environment to override one.
+
+services:
+  # Builds ifp/preflight (starts from ifp/python-base). Never runs.
+  image-preflight:
+    image: ifp/preflight
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/preflight/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/volumes-init (starts from ifp/python-base). Never runs.
+  image-volumes-init:
+    image: ifp/volumes-init
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/volumes-init/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/model-fetch (starts from ifp/python-base). Never runs.
+  image-model-fetch:
+    image: ifp/model-fetch
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/model-fetch/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/seed-data (starts from ifp/python-base). Never runs.
+  image-seed-data:
+    image: ifp/seed-data
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/seed-data/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/postgres (starts from pgvector/pgvector:1.0.0-pg18). Never runs.
+  image-postgres:
+    image: ifp/postgres
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/keycloak (starts from quay.io/keycloak/keycloak:26.8.4). Never runs.
+  image-keycloak:
+    image: ifp/keycloak
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/keycloak/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/edge (starts from caddy:2.11 (web build stage: node:26-alpine)). Never runs.
+  image-edge:
+    image: ifp/edge
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/edge/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/welcome (starts from ifp/python-base). Never runs.
+  image-welcome:
+    image: ifp/welcome
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/welcome/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/xregion-broker (starts from ifp/python-base). Never runs.
+  image-xregion-broker:
+    image: ifp/xregion-broker
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/xregion-broker/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/web-dev (starts from node:26-alpine). Never runs.
+  image-web-dev:
+    image: ifp/web-dev
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: portal/web/Dockerfile
+    scale: 0
+    network_mode: none
+    profiles: [dev]
+    labels: {ifp.kind: image}
+
+  # Builds ifp/e2e (starts from ifp/python-base). Never runs.
+  image-e2e:
+    image: ifp/e2e
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: tests/e2e/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    profiles: [test]
+    labels: {ifp.kind: image}
+
+  # Builds ifp/keys-init (starts from ifp/python-base). Never runs.
+  image-keys-init:
+    image: ifp/keys-init
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/keys-init/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/portal (starts from ifp/python-base). Never runs.
+  image-portal:
+    image: ifp/portal
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: portal/api/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/opa (starts from openpolicyagent/opa:1.23.3). Never runs.
+  image-opa:
+    image: ifp/opa
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/opa/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/session-service (starts from ifp/python-base). Never runs.
+  image-session-service:
+    image: ifp/session-service
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/session-service/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/registry-api (starts from ifp/python-base). Never runs.
+  image-registry-api:
+    image: ifp/registry-api
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/registry-api/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/catalog-api (starts from ifp/python-base). Never runs.
+  image-catalog-api:
+    image: ifp/catalog-api
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/catalog-api/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/ask-service (starts from ifp/python-base). Never runs.
+  image-ask-service:
+    image: ifp/ask-service
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/ask-service/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/query-api (starts from ifp/python-base). Never runs.
+  image-query-api:
+    image: ifp/query-api
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/query-api/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/llm-gateway (starts from ifp/python-base). Never runs.
+  image-llm-gateway:
+    image: ifp/llm-gateway
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/llm-gateway/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/llm-egress (starts from ifp/python-base). Never runs.
+  image-llm-egress:
+    image: ifp/llm-egress
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/llm-egress/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-research (starts from ifp/agent-runtime). Never runs.
+  image-agent-research:
+    image: ifp/agent-research
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/research/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-risk (starts from ifp/agent-runtime). Never runs.
+  image-agent-risk:
+    image: ifp/agent-risk
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/risk/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-client (starts from ifp/agent-runtime). Never runs.
+  image-agent-client:
+    image: ifp/agent-client
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/client/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-trading (starts from ifp/agent-runtime). Never runs.
+  image-agent-trading:
+    image: ifp/agent-trading
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/trading/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-ops (starts from ifp/agent-runtime). Never runs.
+  image-agent-ops:
+    image: ifp/agent-ops
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/ops/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/ontop (starts from ontop/ontop:5.5.0). Never runs.
+  image-ontop:
+    image: ifp/ontop
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/ontop/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/projection-builder (starts from ifp/python-base). Never runs.
+  image-projection-builder:
+    image: ifp/projection-builder
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/projection-builder/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/first-builds (starts from ifp/python-base). Never runs.
+  image-first-builds:
+    image: ifp/first-builds
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/first-builds/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/ingest (starts from ifp/python-base). Never runs.
+  image-ingest:
+    image: ifp/ingest
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/ingest/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/tick-replay (starts from ifp/python-base). Never runs.
+  image-tick-replay:
+    image: ifp/tick-replay
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/tick-replay/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/tick-ingest (starts from ifp/python-base). Never runs.
+  image-tick-ingest:
+    image: ifp/tick-ingest
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/tick-ingest/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/oversight-service (starts from ifp/python-base). Never runs.
+  image-oversight-service:
+    image: ifp/oversight-service
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/oversight-service/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/api-door (starts from caddy:2.11). Never runs.
+  image-api-door:
+    image: ifp/api-door
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/api-door/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/sample-system (starts from ifp/python-base). Never runs.
+  image-sample-system:
+    image: ifp/sample-system
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/sample-system/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/audit-anchor (starts from ifp/python-base). Never runs.
+  image-audit-anchor:
+    image: ifp/audit-anchor
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/audit-anchor/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/audit-service (starts from ifp/python-base). Never runs.
+  image-audit-service:
+    image: ifp/audit-service
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: services/audit-service/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
+  # Builds ifp/fake-anthropic (starts from ifp/python-base). Never runs.
+  image-fake-anthropic:
+    image: ifp/fake-anthropic
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: tests/fake-anthropic/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    profiles: [test]
+    labels: {ifp.kind: image}
+
+  # Builds ifp/agent-hostile (starts from ifp/agent-runtime). Never runs.
+  image-agent-hostile:
+    image: ifp/agent-hostile
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: tests/hostile-agent/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
+    scale: 0
+    network_mode: none
+    profiles: [test]
+    labels: {ifp.kind: image}
+
+  # Builds ifp/wall-tests (starts from ifp/python-base). Never runs.
+  image-wall-tests:
+    image: ifp/wall-tests
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: tests/wall/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    profiles: [test]
+    labels: {ifp.kind: image}
+
+  # Builds ifp/contract-tests (starts from ifp/python-base). Never runs.
+  image-contract-tests:
+    image: ifp/contract-tests
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: tests/contract/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+    profiles: [test]
+    labels: {ifp.kind: image}
+
+  # [bootstrap] job. Reads the memory and disk Docker really has; prints a plain warning below 32 GB
+  # memory or 30 GB free disk. Always exits 0.
+  preflight:
+    image: ifp/preflight
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: preflight
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PREFLIGHT_MIN_MEMORY_GB: "32"
+      PREFLIGHT_MIN_DISK_GB: "30"
+    network_mode: none
+    depends_on:
+      image-preflight: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [bootstrap] job. Exists so that Compose builds the base image of every in-house service before
+  # the images that start FROM it (images.build_bases). Its container runs `true` and exits 0.
+  python-base:
+    image: ifp/python-base
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/python-base/Dockerfile
+    command: ["true"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "16m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: python-base
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [bootstrap] job. Exists so that Compose builds the agent runtime image before the five agent
+  # images that start FROM it. Its container runs `true` and exits 0.
+  agent-runtime:
+    image: ifp/agent-runtime
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: agents/_runtime/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    command: ["true"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "16m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: agent-runtime
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [bootstrap] job. Creates the folder layout of the global shared volumes and gives them to
+  # uid/gid 10001.
+  volumes-init:
+    image: ifp/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: global
+    network_mode: none
+    volumes:
+      - {type: volume, source: models, target: /vol/models, read_only: false}
+      - {type: volume, source: global-ref, target: /vol/global-ref, read_only: false}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [bootstrap] job. Downloads the language model file and the embedding model once, checks the
+  # pinned checksums, writes /models/.complete. Skips what is already there.
+  model-fetch:
+    image: ifp/model-fetch
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: model-fetch
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      MODEL_LLM_REPO: Qwen/Qwen3-4B-GGUF
+      MODEL_LLM_FILE: Qwen3-4B-Q4_K_M.gguf
+      MODEL_LLM_TARGET: /models/llm/Qwen3-4B-Q4_K_M.gguf
+      MODEL_EMBED_REPO: BAAI/bge-small-en-v1.5
+      MODEL_EMBED_TARGET: /models/embedding/bge-small-en-v1.5
+      MODEL_FETCH_BASE_URL: "https://huggingface.co"
+    networks: [fetch-egress]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: false}
+    depends_on:
+      image-model-fetch: {condition: service_started}
+      volumes-init: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [bootstrap] job. Generates the synthetic GLOBAL data products (fixed seed) into the global-ref
+  # volume. Skips if already complete.
+  ref-publish:
+    image: ifp/seed-data
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "512m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: ref-publish
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SEED_SCOPE: global
+      SEED_OUT_DIR: /landing
+      SEED_VALUE: "20261221"
+    network_mode: none
+    volumes:
+      - {type: volume, source: global-ref, target: /landing, read_only: false}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [identity] service. Keycloak's database.
+  identity-db:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_DB_ROLE: identity
+      POSTGRES_PASSWORD: "${IFP_PW_PG_IDENTITY:-demo-pg-identity}"  # DEMO
+      IFP_PW_KEYCLOAK: "${IFP_PW_KEYCLOAK:-demo-keycloak}"  # DEMO
+    networks: [id-db]
+    volumes:
+      - {type: volume, source: identity-db-data, target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: identity, ifp.cell: global}
+
+  # [identity] service. Signs people in; holds demo users, job roles and entitlements; signs in
+  # registered systems. Realm ifp is imported at first start.
+  keycloak:
+    image: ifp/keycloak
+    pull_policy: never
+    command: [start, "--import-realm"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: "${IFP_PW_KEYCLOAK:-demo-keycloak}"  # DEMO
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      IFP_KC_SECRET_PORTAL_EU: "${IFP_KC_SECRET_PORTAL_EU:-demo-portal-eu-secret}"  # DEMO
+      IFP_KC_SECRET_PORTAL_US: "${IFP_KC_SECRET_PORTAL_US:-demo-portal-us-secret}"  # DEMO
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD:-demo-sample-dashboard-secret}"  # DEMO
+    networks: [id-db, id-front, eu-id-portal, eu-id-session, eu-id-systems, us-id-portal, us-id-session, us-id-systems]
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-keycloak: {condition: service_started}
+      identity-db: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: identity, ifp.cell: global}
+
+  # [edge] service. The front door. Port 8080 = EU portal, 8081 = US portal, 8082 = sign-in. Serves
+  # the built React files, passes /api/ to that cell's portal and only the realm's sign-in paths to
+  # Keycloak.
+  edge:
+    image: ifp/edge
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      EDGE_PORTAL_EU: "portal-eu:8000"
+      EDGE_PORTAL_US: "portal-us:8000"
+      EDGE_KEYCLOAK: "keycloak:8080"
+      EDGE_WEB_DEV: "${IFP_WEB_DEV:-}"
+    networks: [public, id-front, eu-edge, us-edge, edge-dev, welcome]
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8082:8082"
+    healthcheck:
+      test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-edge: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: edge, ifp.cell: global}
+
+  # [bootstrap] job. Last job. Polls the doors until ready (at most 20 minutes), then prints the
+  # three addresses, every demo login, the build status of each cell and which model routes are
+  # live.
+  welcome:
+    image: ifp/welcome
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: welcome
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      WELCOME_PROBE_EU: "http://edge:8080/api/readyz"
+      WELCOME_PROBE_US: "http://edge:8081/api/readyz"
+      WELCOME_PROBE_SIGNIN: "http://edge:8082/realms/ifp/.well-known/openid-configuration"
+      WELCOME_TIMEOUT_SECONDS: "1200"
+      WELCOME_HOSTED_ROUTE: "${ANTHROPIC_API_KEY:+on}"
+    networks: [welcome]
+    volumes:
+      - {type: volume, source: eu-status, target: /status/eu, read_only: true}
+      - {type: volume, source: us-status, target: /status/us, read_only: true}
+    depends_on:
+      image-welcome: {condition: service_started}
+      preflight: {condition: service_completed_successfully}
+      volumes-init: {condition: service_completed_successfully}
+      model-fetch: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      edge: {condition: service_healthy}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+      seed-data-eu: {condition: service_completed_successfully}
+      ingest-batch-eu: {condition: service_completed_successfully}
+      portal-migrate-eu: {condition: service_completed_successfully}
+      first-builds-eu: {condition: service_completed_successfully}
+      api-door-eu: {condition: service_healthy}
+      volumes-init-us: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+      seed-data-us: {condition: service_completed_successfully}
+      ingest-batch-us: {condition: service_completed_successfully}
+      portal-migrate-us: {condition: service_completed_successfully}
+      first-builds-us: {condition: service_completed_successfully}
+      api-door-us: {condition: service_healthy}
+      xregion-broker: {condition: service_healthy}
+      xregion-query-eu: {condition: service_healthy}
+      xregion-query-us: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
+
+  # [xregion] service. The only component with a path to both cells. Relays aggregate-only requests
+  # for cross-region questions. Holds nothing on disk.
+  xregion-broker:
+    image: ifp/xregion-broker
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: xregion-broker
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      XR_SESSION_URL_EU: "http://session-service-eu:8000"
+      XR_SESSION_URL_US: "http://session-service-us:8000"
+      XR_QUERY_URL_EU: "http://xregion-query-eu:8000"
+      XR_QUERY_URL_US: "http://xregion-query-us:8000"
+    networks: [eu-xr, us-xr]
+    volumes:
+      - {type: volume, source: eu-keys, target: /run/ifp/keys/eu/own, read_only: true, volume: {subpath: private/xregion-broker}}
+      - {type: volume, source: eu-keys, target: /run/ifp/keys/eu/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: us-keys, target: /run/ifp/keys/us/own, read_only: true, volume: {subpath: private/xregion-broker}}
+      - {type: volume, source: us-keys, target: /run/ifp/keys/us/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-xregion-broker: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: xregion, ifp.cell: global}
+
+  # [dev] service, profile dev. React development server with live reload (developers only).
+  web-dev:
+    image: ifp/web-dev
+    pull_policy: never
+    profiles: [dev]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    networks: [edge-dev]
+    depends_on:
+      image-web-dev: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: dev, ifp.cell: global}
+
+  # [test] job, profile test. Browser tests through the real front door. Shares the network
+  # namespace of edge, so it uses the same addresses as a person: http://localhost:8080, :8081,
+  # :8082.
+  e2e:
+    image: ifp/e2e
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "2048m"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: e2e
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: "service:edge"
+    depends_on:
+      image-e2e: {condition: service_started}
+      edge: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: test, ifp.cell: global}
+
+networks:
+  # Lets edge publish its three host ports on 127.0.0.1. Nothing else joins it.
+  public:
+    internal: false
+    ipam: {config: [{subnet: "10.77.1.0/24"}]}
+
+  # Sign-in pages from the front door to Keycloak.
+  id-front:
+    internal: true
+    ipam: {config: [{subnet: "10.77.2.0/24"}]}
+
+  # Only Keycloak reaches its database.
+  id-db:
+    internal: true
+    ipam: {config: [{subnet: "10.77.3.0/24"}]}
+
+  # Development pages (profile dev).
+  edge-dev:
+    internal: true
+    ipam: {config: [{subnet: "10.77.4.0/24"}]}
+
+  # The model download. No standing container is a member.
+  fetch-egress:
+    internal: false
+    ipam: {config: [{subnet: "10.77.5.0/24"}]}
+
+  # Lets the welcome job poll the doors through edge.
+  welcome:
+    internal: true
+    ipam: {config: [{subnet: "10.77.6.0/24"}]}
+
+volumes:
+  # Writer: identity-db. Holds: Keycloak's database files
+  identity-db-data: {}
+
+  # Writer: model-fetch. Holds: llm/Qwen3-4B-Q4_K_M.gguf, embedding/bge-small-en-v1.5/,
+  # checksums.json, .complete
+  models: {}
+
+  # Writer: ref-publish. Holds: the synthetic GLOBAL data products as landing files
+  global-ref: {}

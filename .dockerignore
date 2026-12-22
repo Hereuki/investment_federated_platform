@@ -1,0 +1,40 @@
+# Every image is built with the repository root as its build context.
+# This file keeps that context small and keeps secrets out of it.
+#
+# Do NOT list docs here: tools/render.Dockerfile reads
+# docs/contracts/topology.yaml and docs/contracts/tokens.md.
+
+# Version control, assistant and editor files
+.git
+.claude
+CLAUDE.md
+CLAUDE.local.md
+.idea
+.vscode
+
+# Drawings: not needed by any image
+architecture
+
+# Secrets and local settings
+.env
+.env.*
+deploy/secrets
+
+# Caches and local build output
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+**/venv
+portal/web/dist
+portal/web/.vite
+**/*.log
+
+# Model files are downloaded by model-fetch at first start, never built in
+**/*.gguf
+**/*.safetensors
+**/*.onnx

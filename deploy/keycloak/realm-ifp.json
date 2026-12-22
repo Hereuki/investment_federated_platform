@@ -1,0 +1,897 @@
+{
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanLogin": 1800,
+  "accessCodeLifespanUserAction": 300,
+  "accessTokenLifespan": 300,
+  "adminEventsEnabled": true,
+  "bruteForceProtected": false,
+  "clientScopes": [
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "false"
+      },
+      "description": "The claims every token carries: sub and auth_time.",
+      "name": "basic",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "auth_time",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "jsonType.label": "long",
+            "user.session.note": "AUTH_TIME"
+          },
+          "consentRequired": false,
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Display only: preferred_username and name.",
+      "name": "profile",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "preferred_username",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "jsonType.label": "String",
+            "user.attribute": "username",
+            "userinfo.token.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.claim": "true",
+            "userinfo.token.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "The person's group paths in one claim, ifp_groups: job role, regions, walls.",
+      "name": "ifp-entitlements",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "ifp_groups",
+            "full.path": "true",
+            "id.token.claim": "false",
+            "introspection.claim": "true",
+            "userinfo.token.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "ifp-groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Adds the audience ifp-platform-eu. Asked for only in the token exchange.",
+      "name": "ifp-aud-platform-eu",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-eu",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "display.on.consent.screen": "false",
+        "include.in.token.scope": "true"
+      },
+      "description": "Adds the audience ifp-platform-us. Asked for only in the token exchange.",
+      "name": "ifp-aud-platform-us",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-us",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/",
+        "standard.token.exchange.enabled": "true"
+      },
+      "baseUrl": "http://localhost:8080/",
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "ifp-portal-eu",
+      "consentRequired": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "ifp-entitlements"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Portal (EU cell)",
+      "optionalClientScopes": [
+        "ifp-aud-platform-eu",
+        "ifp-aud-platform-us"
+      ],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-portal-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-self",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [
+        "http://localhost:8080/api/v1/auth/callback"
+      ],
+      "rootUrl": "http://localhost:8080/",
+      "secret": "${IFP_KC_SECRET_PORTAL_EU}",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "webOrigins": []
+    },
+    {
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8081/",
+        "standard.token.exchange.enabled": "true"
+      },
+      "baseUrl": "http://localhost:8081/",
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "ifp-portal-us",
+      "consentRequired": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "ifp-entitlements"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Portal (US cell)",
+      "optionalClientScopes": [
+        "ifp-aud-platform-us",
+        "ifp-aud-platform-eu"
+      ],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-portal-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-self",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [
+        "http://localhost:8081/api/v1/auth/callback"
+      ],
+      "rootUrl": "http://localhost:8081/",
+      "secret": "${IFP_KC_SECRET_PORTAL_US}",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": true,
+      "clientId": "ifp-platform-eu",
+      "defaultClientScopes": [],
+      "description": "No sign-in flow. Exists only as the audience of tokens meant for this cell's platform.",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Platform audience (EU cell)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": true,
+      "clientId": "ifp-platform-us",
+      "defaultClientScopes": [],
+      "description": "No sign-in flow. Exists only as the audience of tokens meant for this cell's platform.",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Platform audience (US cell)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "clientId": "sys-sample-dashboard",
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Registered system: sample dashboard",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-eu",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-eu",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.client.audience": "ifp-platform-us",
+            "introspection.claim": "true"
+          },
+          "consentRequired": false,
+          "name": "aud-platform-us",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "true",
+            "claim.name": "ifp_system",
+            "claim.value": "sample-dashboard",
+            "id.token.claim": "false",
+            "introspection.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "ifp-system",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": false,
+      "redirectUris": [],
+      "secret": "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "account",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Account (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "account-console",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Account console (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "admin-cli",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Administration command line (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    },
+    {
+      "bearerOnly": false,
+      "clientId": "security-admin-console",
+      "defaultClientScopes": [],
+      "description": "Built-in client of Keycloak, switched off: nobody edits a profile and no administrator exists.",
+      "directAccessGrantsEnabled": false,
+      "enabled": false,
+      "fullScopeAllowed": false,
+      "implicitFlowEnabled": false,
+      "name": "Administration console (off)",
+      "optionalClientScopes": [],
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "redirectUris": [],
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "webOrigins": []
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"displayName\":\"User name\",\"name\":\"username\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]},\"validations\":{\"length\":{\"max\":255,\"min\":3}}},{\"displayName\":\"First name\",\"name\":\"firstName\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]}},{\"displayName\":\"Last name\",\"name\":\"lastName\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]}},{\"displayName\":\"E-mail\",\"name\":\"email\",\"permissions\":{\"edit\":[\"admin\"],\"view\":[\"admin\",\"user\"]},\"validations\":{\"email\":{}}}]}"
+          ]
+        },
+        "providerId": "declarative-user-profile",
+        "subComponents": {}
+      }
+    ]
+  },
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "defaultSignatureAlgorithm": "RS256",
+  "displayName": "Investment federated platform (DEMO)",
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "enabled": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "groups": [
+    {
+      "name": "roles",
+      "path": "/roles",
+      "subGroups": [
+        {
+          "name": "research-analyst",
+          "path": "/roles/research-analyst"
+        },
+        {
+          "name": "risk-analyst",
+          "path": "/roles/risk-analyst"
+        },
+        {
+          "name": "client-manager",
+          "path": "/roles/client-manager"
+        },
+        {
+          "name": "trader",
+          "path": "/roles/trader"
+        },
+        {
+          "name": "ops-analyst",
+          "path": "/roles/ops-analyst"
+        },
+        {
+          "name": "data-steward",
+          "path": "/roles/data-steward"
+        },
+        {
+          "name": "compliance-officer",
+          "path": "/roles/compliance-officer"
+        }
+      ]
+    },
+    {
+      "name": "regions",
+      "path": "/regions",
+      "subGroups": [
+        {
+          "name": "EU",
+          "path": "/regions/EU"
+        },
+        {
+          "name": "US",
+          "path": "/regions/US"
+        }
+      ]
+    },
+    {
+      "name": "mandates",
+      "path": "/mandates",
+      "subGroups": [
+        {
+          "name": "M-EU-001",
+          "path": "/mandates/M-EU-001"
+        },
+        {
+          "name": "M-EU-002",
+          "path": "/mandates/M-EU-002"
+        },
+        {
+          "name": "M-US-001",
+          "path": "/mandates/M-US-001"
+        },
+        {
+          "name": "M-US-002",
+          "path": "/mandates/M-US-002"
+        }
+      ]
+    },
+    {
+      "name": "restricted-lists",
+      "path": "/restricted-lists",
+      "subGroups": [
+        {
+          "name": "RL-EU-01",
+          "path": "/restricted-lists/RL-EU-01"
+        },
+        {
+          "name": "RL-US-01",
+          "path": "/restricted-lists/RL-US-01"
+        }
+      ]
+    }
+  ],
+  "loginWithEmailAllowed": false,
+  "realm": "ifp",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "rememberMe": false,
+  "requiredActions": [
+    {
+      "alias": "VERIFY_PROFILE",
+      "config": {},
+      "defaultAction": false,
+      "enabled": false,
+      "name": "Verify Profile",
+      "priority": 90,
+      "providerId": "VERIFY_PROFILE"
+    }
+  ],
+  "resetPasswordAllowed": false,
+  "revokeRefreshToken": false,
+  "sslRequired": "none",
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "users": [
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-rita.research"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Rita",
+      "groups": [
+        "/roles/research-analyst",
+        "/regions/EU",
+        "/restricted-lists/RL-EU-01"
+      ],
+      "id": "30678f92-3ca4-5d81-8754-3fe88b2f2851",
+      "lastName": "Research",
+      "requiredActions": [],
+      "username": "rita.research"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-ravi.research"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Ravi",
+      "groups": [
+        "/roles/research-analyst",
+        "/regions/EU"
+      ],
+      "id": "66ff557f-16ee-51a0-81b9-73b47eaeb27e",
+      "lastName": "Research",
+      "requiredActions": [],
+      "username": "ravi.research"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-rob.risk"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Rob",
+      "groups": [
+        "/roles/risk-analyst",
+        "/regions/EU",
+        "/mandates/M-EU-001",
+        "/mandates/M-EU-002"
+      ],
+      "id": "2c4234c3-91ed-58be-a6d1-27a7b7335bfb",
+      "lastName": "Risk",
+      "requiredActions": [],
+      "username": "rob.risk"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-clara.client"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Clara",
+      "groups": [
+        "/roles/client-manager",
+        "/regions/EU",
+        "/mandates/M-EU-001"
+      ],
+      "id": "16bd2fd1-b591-5e8b-b2a5-347e6585ac92",
+      "lastName": "Client",
+      "requiredActions": [],
+      "username": "clara.client"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-chen.client"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Chen",
+      "groups": [
+        "/roles/client-manager",
+        "/regions/EU",
+        "/mandates/M-EU-002"
+      ],
+      "id": "05bbc8b1-8c39-5783-9d69-7bc358b15154",
+      "lastName": "Client",
+      "requiredActions": [],
+      "username": "chen.client"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-tom.trader"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Tom",
+      "groups": [
+        "/roles/trader",
+        "/regions/EU",
+        "/mandates/M-EU-001"
+      ],
+      "id": "38593f6f-1201-5e66-a662-3ba73bf9e50d",
+      "lastName": "Trader",
+      "requiredActions": [],
+      "username": "tom.trader"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-olga.ops"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Olga",
+      "groups": [
+        "/roles/ops-analyst",
+        "/regions/EU",
+        "/regions/US"
+      ],
+      "id": "41f0b05f-05a6-5865-9329-52c83cf6f303",
+      "lastName": "Ops",
+      "requiredActions": [],
+      "username": "olga.ops"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-stella.steward"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Stella",
+      "groups": [
+        "/roles/data-steward",
+        "/regions/EU",
+        "/regions/US"
+      ],
+      "id": "51ee1674-cb04-5eca-8873-f4d1e4672b76",
+      "lastName": "Steward",
+      "requiredActions": [],
+      "username": "stella.steward"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-carl.compliance"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Carl",
+      "groups": [
+        "/roles/compliance-officer",
+        "/regions/EU",
+        "/regions/US"
+      ],
+      "id": "c555e0e3-5d8e-510f-8a50-b371edc8c2f1",
+      "lastName": "Compliance",
+      "requiredActions": [],
+      "username": "carl.compliance"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-cora.compliance"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Cora",
+      "groups": [
+        "/roles/compliance-officer",
+        "/regions/EU",
+        "/regions/US"
+      ],
+      "id": "19b390e2-c5b5-59d6-ab5f-5102ad64e65c",
+      "lastName": "Compliance",
+      "requiredActions": [],
+      "username": "cora.compliance"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-nina.none"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Nina",
+      "groups": [],
+      "id": "9800dda1-d345-5124-9e5b-b22c8a3ad2ab",
+      "lastName": "None",
+      "requiredActions": [],
+      "username": "nina.none"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-uma.research"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Uma",
+      "groups": [
+        "/roles/research-analyst",
+        "/regions/US",
+        "/restricted-lists/RL-US-01"
+      ],
+      "id": "55bbc024-d6b7-5690-8142-77327228fd77",
+      "lastName": "Research",
+      "requiredActions": [],
+      "username": "uma.research"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-ulf.risk"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Ulf",
+      "groups": [
+        "/roles/risk-analyst",
+        "/regions/US",
+        "/mandates/M-US-001",
+        "/mandates/M-US-002"
+      ],
+      "id": "e2797dc0-2419-5cc2-a410-c8865d0ae965",
+      "lastName": "Risk",
+      "requiredActions": [],
+      "username": "ulf.risk"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-una.client"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Una",
+      "groups": [
+        "/roles/client-manager",
+        "/regions/US",
+        "/mandates/M-US-001"
+      ],
+      "id": "9a1b9be5-cd14-57d1-93df-c7516988fb93",
+      "lastName": "Client",
+      "requiredActions": [],
+      "username": "una.client"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-tess.trader"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Tess",
+      "groups": [
+        "/roles/trader",
+        "/regions/US",
+        "/mandates/M-US-001"
+      ],
+      "id": "2fbf6bb2-1ca6-56f9-85db-4d06f3d2c09a",
+      "lastName": "Trader",
+      "requiredActions": [],
+      "username": "tess.trader"
+    },
+    {
+      "credentials": [
+        {
+          "temporary": false,
+          "type": "password",
+          "value": "demo-gina.global"
+        }
+      ],
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Gina",
+      "groups": [
+        "/roles/risk-analyst",
+        "/regions/EU",
+        "/regions/US",
+        "/mandates/M-EU-001",
+        "/mandates/M-US-001"
+      ],
+      "id": "ee1ec66c-2fae-56db-bccf-5c08e741bbce",
+      "lastName": "Global",
+      "requiredActions": [],
+      "username": "gina.global"
+    }
+  ],
+  "verifyEmail": false
+}

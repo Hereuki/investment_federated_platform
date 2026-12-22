@@ -1,0 +1,2573 @@
+# Generated, do not edit. Written by tools/render_compose.py from
+# docs/contracts/topology.yaml. Change topology.yaml, then render again
+# (deploy/README.md says how). A test fails if this file is stale.
+#
+# One cell, with placeholders. Not a Compose file to run: the renderer fills
+# in <cell>, <CELL>, <region>, <subnet_prefix>, <portal_port>, <systems_port>, <synthetic_cell>
+# and writes one file per cell next to this one.
+#
+# Lines marked DEMO hold demo secrets with built-in defaults. They protect
+# synthetic data only. Set the variable in the environment to override one.
+
+services:
+  # [bootstrap] job. Creates the folder layout of this cell's shared volumes (including
+  # keys/private/<identity>, keys/public and slots/slot-<nn>) and gives them to uid/gid 10001.
+  volumes-init-<cell>:
+    image: ifp/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /vol/keys, read_only: false}
+      - {type: volume, source: "<cell>-slots", target: /vol/slots, read_only: false}
+      - {type: volume, source: "<cell>-build-creds", target: /vol/build-creds, read_only: false}
+      - {type: volume, source: "<cell>-landing", target: /vol/landing, read_only: false}
+      - {type: volume, source: "<cell>-audit-anchor", target: /vol/audit-anchor, read_only: false}
+      - {type: volume, source: "<cell>-status", target: /vol/status, read_only: false}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: "<cell>"}
+
+  # [bootstrap] job. Generates this cell's key pairs and symmetric keys into the keys volume.
+  # Creates only what is missing; never replaces a key.
+  keys-init-<cell>:
+    image: ifp/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /keys, read_only: false}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: "<cell>"}
+
+  # [portal] service. The portal's own database.
+  portal-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "192m"
+    environment:
+      IFP_DB_ROLE: portal
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_PORTAL:-demo-<cell>-pg-portal}"  # DEMO
+      IFP_PW_PORTAL_OWNER: "${IFP_<CELL>_PW_PORTAL_OWNER:-demo-<cell>-portal-owner}"  # DEMO
+      IFP_PW_PORTAL_APP: "${IFP_<CELL>_PW_PORTAL_APP:-demo-<cell>-portal-app}"  # DEMO
+    networks: ["<cell>-portal-db"]
+    volumes:
+      - {type: volume, source: "<cell>-portal-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: portal, ifp.cell: "<cell>"}
+
+  # [portal] job. Creates or upgrades the portal tables (Django migrate).
+  portal-migrate-<cell>:
+    image: ifp/portal
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: portal-migrate
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PORTAL_DB_HOST: "portal-db-<cell>"
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_owner
+      IFP_PW_PORTAL_OWNER: "${IFP_<CELL>_PW_PORTAL_OWNER:-demo-<cell>-portal-owner}"  # DEMO
+    networks: ["<cell>-portal-db"]
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: portal, ifp.cell: "<cell>"}
+
+  # [portal] service. The web application's back end: sign-in, cookie session, the API React calls,
+  # conversation index, feedback; relays the event stream. Holds no session token and no route to
+  # data.
+  portal-<cell>:
+    image: ifp/portal
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "320m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: portal
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PORTAL_PUBLIC_URL: "http://localhost:<portal_port>"
+      PORTAL_DB_HOST: "portal-db-<cell>"
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_app
+      IFP_PW_PORTAL_APP: "${IFP_<CELL>_PW_PORTAL_APP:-demo-<cell>-portal-app}"  # DEMO
+      ASK_URL: "http://ask-service-<cell>:8000"
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      OIDC_CLIENT_ID: "ifp-portal-<cell>"
+      OIDC_CLIENT_SECRET: "${IFP_KC_SECRET_PORTAL_<CELL>:-demo-portal-<cell>-secret}"  # DEMO
+      PLATFORM_AUDIENCE: "ifp-platform-<cell>"
+      SESSION_COOKIE_NAME: "ifp_<cell>_session"
+      CSRF_COOKIE_NAME: "ifp_<cell>_csrf"
+      COOKIE_SECURE: "false"
+    networks: ["<cell>-edge", "<cell>-id-portal", "<cell>-portal-db", "<cell>-front"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-<cell>: {condition: service_healthy}
+      portal-migrate-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: portal, ifp.cell: "<cell>"}
+
+  # [access] service. Database server for the access zone's bookkeeping: databases registry,
+  # catalog, session, ask.
+  platform-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_DB_ROLE: platform
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_PLATFORM:-demo-<cell>-pg-platform}"  # DEMO
+      IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER:-demo-<cell>-registry-owner}"  # DEMO
+      IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP:-demo-<cell>-registry-app}"  # DEMO
+      IFP_PW_CATALOG_OWNER: "${IFP_<CELL>_PW_CATALOG_OWNER:-demo-<cell>-catalog-owner}"  # DEMO
+      IFP_PW_CATALOG_APP: "${IFP_<CELL>_PW_CATALOG_APP:-demo-<cell>-catalog-app}"  # DEMO
+      IFP_PW_SESSION_OWNER: "${IFP_<CELL>_PW_SESSION_OWNER:-demo-<cell>-session-owner}"  # DEMO
+      IFP_PW_SESSION_APP: "${IFP_<CELL>_PW_SESSION_APP:-demo-<cell>-session-app}"  # DEMO
+      IFP_PW_ASK_OWNER: "${IFP_<CELL>_PW_ASK_OWNER:-demo-<cell>-ask-owner}"  # DEMO
+      IFP_PW_ASK_APP: "${IFP_<CELL>_PW_ASK_APP:-demo-<cell>-ask-app}"  # DEMO
+    networks: ["<cell>-platform-db"]
+    volumes:
+      - {type: volume, source: "<cell>-platform-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. Answers 'may this caller do this?' from the baked-in policy bundle. Read-only:
+  # the bundle cannot be changed at run time. No answer means refusal.
+  opa-<cell>:
+    image: ifp/opa
+    pull_policy: never
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    restart: unless-stopped
+    mem_limit: "96m"
+    networks: ["<cell>-control"]
+    healthcheck:
+      test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-opa: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. Checks Keycloak tokens, reads entitlements from them, issues the session token
+  # bound to ONE wall scope, keeps approvals and the list of closed sessions.
+  session-service-<cell>:
+    image: ifp/session-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-<cell>"
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: "${IFP_<CELL>_PW_SESSION_OWNER:-demo-<cell>-session-owner}"  # DEMO
+      IFP_PW_SESSION_APP: "${IFP_<CELL>_PW_SESSION_APP:-demo-<cell>-session-app}"  # DEMO
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: "ifp-platform-<cell>"
+      OPA_URL: "http://opa-<cell>:8181"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+    networks: ["<cell>-control", "<cell>-id-session", "<cell>-platform-db", "<cell>-systems", "<cell>-xr"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-session-service: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      platform-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. Dynamic state only: builds, slots and what is live; the build-request queue;
+  # query-time restrictions (the deny list).
+  registry-api-<cell>:
+    image: ifp/registry-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: registry-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-<cell>"
+      DB_NAME: registry
+      IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER:-demo-<cell>-registry-owner}"  # DEMO
+      IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP:-demo-<cell>-registry-app}"  # DEMO
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      REGISTRY_SLOT_COUNT: "10"
+    networks: ["<cell>-control", "<cell>-platform-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-registry-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      platform-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. The thin catalog: data-product contracts, lineage events, quality scores,
+  # freshness, glossary, owners. Entries carry walls and are filtered by the caller's wall scope.
+  catalog-api-<cell>:
+    image: ifp/catalog-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: catalog-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-<cell>"
+      DB_NAME: catalog
+      IFP_PW_CATALOG_OWNER: "${IFP_<CELL>_PW_CATALOG_OWNER:-demo-<cell>-catalog-owner}"  # DEMO
+      IFP_PW_CATALOG_APP: "${IFP_<CELL>_PW_CATALOG_APP:-demo-<cell>-catalog-app}"  # DEMO
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+    networks: ["<cell>-control", "<cell>-platform-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/catalog-api}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-catalog-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      platform-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. People's way in. Lists working contexts, proposes the agent, obtains the
+  # session, opens the run at the gateway, starts and watches the agent, checks envelope signatures,
+  # files the answer, closes the session, reopens stored answers. Passes steward and oversight
+  # requests on to oversight-service.
+  ask-service-<cell>:
+    image: ifp/ask-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-<cell>"
+      DB_NAME: ask
+      IFP_PW_ASK_OWNER: "${IFP_<CELL>_PW_ASK_OWNER:-demo-<cell>-ask-owner}"  # DEMO
+      IFP_PW_ASK_APP: "${IFP_<CELL>_PW_ASK_APP:-demo-<cell>-ask-app}"  # DEMO
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      PLATFORM_AUDIENCE: "ifp-platform-<cell>"
+      SESSION_URL: "http://session-service-<cell>:8000"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      OVERSIGHT_URL: "http://oversight-service-<cell>:8000"
+      EMBEDDING_URL: "http://embedding-<cell>:8000"
+      AGENT_URL_TEMPLATE: "http://agent-{agent}-{scope}-<cell>:8000"
+      XREGION_URL: "http://xregion-broker:8000"
+    networks: ["<cell>-front", "<cell>-control", "<cell>-platform-db", "<cell>-embed", "<cell>-xr", "<cell>-agent-research-public", "<cell>-agent-research-rl01", "<cell>-agent-risk-m001", "<cell>-agent-risk-m002", "<cell>-agent-client-m001", "<cell>-agent-client-m002", "<cell>-agent-trading-m001", "<cell>-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-ask-service: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      platform-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. EP3, agents only. One OpenAPI operation and one identical MCP tool per
+  # approved template; checks token, session state and policy, picks the build, probes build
+  # identity, fills the template, applies restrictions, signs the envelope, writes the audit
+  # records.
+  query-api-<cell>:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: query-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: agents
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      EMBEDDING_URL: "http://embedding-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      LIVE_DB_HOST: "live-db-<cell>"
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER:-demo-<cell>-live-reader}"  # DEMO
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+      XREGION_URL: "http://xregion-broker:8000"
+    networks: ["<cell>-control", "<cell>-serving", "<cell>-serving-db", "<cell>-embed", "<cell>-live-db", "<cell>-xr", "<cell>-agent-research-public", "<cell>-agent-research-rl01", "<cell>-agent-risk-m001", "<cell>-agent-risk-m002", "<cell>-agent-client-m001", "<cell>-agent-client-m002", "<cell>-agent-trading-m001", "<cell>-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/query-api}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. EP4, the only way to a language model. Owns the run transcript; accepts only
+  # the registered instructions, the recorded question, platform-built history and signed envelopes
+  # of this session; applies the model routing rule; audits every call. Has a built-in stub model.
+  llm-gateway-<cell>:
+    image: ifp/llm-gateway
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: llm-gateway
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"
+      LOCAL_LLM_URL: "http://local-llm-<cell>:8000"
+      LOCAL_PLAN_MODE: guided
+      HOSTED_PLAN_MODE: model
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      HOSTED_BASE_URL: "${IFP_HOSTED_BASE_URL:-https://api.anthropic.com}"
+      HOSTED_MODEL: "${IFP_HOSTED_MODEL:-claude-opus-5-5}"
+      HOSTED_PROXY_URL: "http://llm-egress-<cell>:8000"
+      CELL_SYNTHETIC_DEMO: "<synthetic_cell>"
+    networks: ["<cell>-control", "<cell>-llm-local", "<cell>-llm-out", "<cell>-agent-research-public", "<cell>-agent-research-rl01", "<cell>-agent-risk-m001", "<cell>-agent-risk-m002", "<cell>-agent-client-m001", "<cell>-agent-client-m002", "<cell>-agent-trading-m001", "<cell>-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/llm-gateway}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-llm-gateway: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. The gateway's only way towards the internet: a forward proxy that allows one
+  # host and port and refuses everything else.
+  llm-egress-<cell>:
+    image: ifp/llm-egress
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: llm-egress
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      EGRESS_ALLOW: "${IFP_EGRESS_ALLOW:-api.anthropic.com:443}"
+    networks: ["<cell>-llm-out", "<cell>-egress"]
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-llm-egress: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [access] service. The local open-source language model (Qwen3-4B, CPU). Answers only the
+  # gateway.
+  # Image pinned by digest. Tag "server" was sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
+  # on 2026-12-22.
+  local-llm-<cell>:
+    image: "ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"
+    command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning-budget", "0"]
+    restart: unless-stopped
+    mem_limit: "3584m"
+    networks: ["<cell>-llm-local"]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, curl, "-fsS", "http://127.0.0.1:8000/health"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      model-fetch: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-research-public-<cell>:
+    image: ifp/agent-research
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-research-public
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: research
+      AGENT_WALL_SCOPE: "<cell>-public"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-research-public"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-public}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-research: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-research-rl01-<cell>:
+    image: ifp/agent-research
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-research-rl01
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: research
+      AGENT_WALL_SCOPE: "<cell>-rl01"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-research-rl01"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-rl01}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-research: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-risk-m001-<cell>:
+    image: ifp/agent-risk
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-risk-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: risk
+      AGENT_WALL_SCOPE: "<cell>-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-risk-m001"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-risk: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-risk-m002-<cell>:
+    image: ifp/agent-risk
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-risk-m002
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: risk
+      AGENT_WALL_SCOPE: "<cell>-m002"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-risk-m002"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m002}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-risk: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-client-m001-<cell>:
+    image: ifp/agent-client
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-client-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "<cell>-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-client-m001"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-client: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-client-m002-<cell>:
+    image: ifp/agent-client
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-client-m002
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "<cell>-m002"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-client-m002"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m002}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-client: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-trading-m001-<cell>:
+    image: ifp/agent-trading
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-trading-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: trading
+      AGENT_WALL_SCOPE: "<cell>-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-trading-m001"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-trading-m001}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-trading: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-ops-public-<cell>:
+    image: ifp/agent-ops
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-ops-public
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: ops
+      AGENT_WALL_SCOPE: "<cell>-public"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks: ["<cell>-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-ops-public}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-ops: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "<cell>"}
+
+  # [serving] service. Holds the build tables agents read and their vectors: one schema and one
+  # reader role per build.
+  serving-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    command: [postgres, "-c", "max_connections=200"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    shm_size: "256m"
+    environment:
+      IFP_DB_ROLE: serving
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_SERVING:-demo-<cell>-pg-serving}"  # DEMO
+      IFP_PW_BUILDER: "${IFP_<CELL>_PW_BUILDER:-demo-<cell>-builder}"  # DEMO
+      IFP_PW_BUILD_VERIFIER: "${IFP_<CELL>_PW_BUILD_VERIFIER:-demo-<cell>-build-verifier}"  # DEMO
+    networks: ["<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-serving-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-01-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-01
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "01"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-02-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-02
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "02"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-03-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-03
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "03"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-04-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-04
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "04"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-05-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-05
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "05"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-05}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-06-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-06
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "06"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-06}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-07-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-07
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "07"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-07}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-08-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-08
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "08"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-08}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-09-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-09
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "09"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-09}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-10-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-slot-10
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "10"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-10}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. Turns text into 384-number vectors with one shared model (bge-small-en-v1.5),
+  # so build and search always match.
+  embedding-<cell>:
+    image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+    command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    environment:
+      HF_HUB_OFFLINE: "1"
+    networks: ["<cell>-embed"]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      model-fetch: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. EP2. Takes build requests from the registry queue one at a time: select (wall
+  # scope and region first), weight, analyse, embed, publish to a free slot, test, switch.
+  projection-builder-<cell>:
+    image: ifp/projection-builder
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: projection-builder
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      RECORD_DB_HOST: "record-db-<cell>"
+      RECORD_DB_NAME: record
+      IFP_PW_BUILDER_READER: "${IFP_<CELL>_PW_BUILDER_READER:-demo-<cell>-builder-reader}"  # DEMO
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      IFP_PW_BUILDER: "${IFP_<CELL>_PW_BUILDER:-demo-<cell>-builder}"  # DEMO
+      IFP_PW_BUILD_VERIFIER: "${IFP_<CELL>_PW_BUILD_VERIFIER:-demo-<cell>-build-verifier}"  # DEMO
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      EMBEDDING_URL: "http://embedding-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SLOTS_DIR: /run/ifp/slots
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+      BUILD_ROW_CAP: "50000"
+      IFP_DEMO_DATE: "${IFP_DEMO_DATE:-2026-12-18}"
+      STANDING_REBUILD_AFTER_HOURS: "84"
+    networks: ["<cell>-record", "<cell>-serving-db", "<cell>-serving", "<cell>-embed", "<cell>-control"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/projection-builder}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slots, read_only: false}
+      - {type: volume, source: "<cell>-build-creds", target: /run/ifp/build-creds, read_only: false}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-projection-builder: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      record-db-<cell>: {condition: service_healthy}
+      serving-db-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] job. Queues the eight standing demo builds through the real builder and waits until
+  # each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always
+  # exits 0.
+  first-builds-<cell>:
+    image: ifp/first-builds
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: first-builds
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+      FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
+    networks: ["<cell>-control"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/first-builds}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-status", target: /status, read_only: false}
+    depends_on:
+      image-first-builds: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      ingest-batch-<cell>: {condition: service_completed_successfully}
+      registry-api-<cell>: {condition: service_healthy}
+      projection-builder-<cell>: {condition: service_healthy}
+      embedding-<cell>: {condition: service_healthy}
+      opa-<cell>: {condition: service_healthy}
+      catalog-api-<cell>: {condition: service_healthy}
+      audit-service-<cell>: {condition: service_healthy}
+      session-service-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [record] service. The system of record: append-only bitemporal node and edge tables, series and
+  # tick history, the quarantine.
+  record-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "512m"
+    shm_size: "256m"
+    environment:
+      IFP_DB_ROLE: record
+      IFP_REGION: "<CELL>"
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_RECORD:-demo-<cell>-pg-record}"  # DEMO
+      IFP_PW_RECORD_OWNER: "${IFP_<CELL>_PW_RECORD_OWNER:-demo-<cell>-record-owner}"  # DEMO
+      IFP_PW_INGEST_WRITER: "${IFP_<CELL>_PW_INGEST_WRITER:-demo-<cell>-ingest-writer}"  # DEMO
+      IFP_PW_TICK_WRITER: "${IFP_<CELL>_PW_TICK_WRITER:-demo-<cell>-tick-writer}"  # DEMO
+      IFP_PW_BUILDER_READER: "${IFP_<CELL>_PW_BUILDER_READER:-demo-<cell>-builder-reader}"  # DEMO
+      IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO:-demo-<cell>-steward-ro}"  # DEMO
+      IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS:-demo-<cell>-steward-allwalls}"  # DEMO
+    networks: ["<cell>-record", "<cell>-record-steward"]
+    volumes:
+      - {type: volume, source: "<cell>-record-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: record, ifp.cell: "<cell>"}
+
+  # [record] job. Generates this cell's synthetic regional data products (fixed seed) into the
+  # landing volume. Skips if already complete.
+  seed-data-<cell>:
+    image: ifp/seed-data
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "512m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: seed-data
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SEED_SCOPE: cell
+      SEED_OUT_DIR: /landing
+      SEED_VALUE: "20261221"
+    network_mode: none
+    volumes:
+      - {type: volume, source: "<cell>-landing", target: /landing, read_only: false}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: record, ifp.cell: "<cell>"}
+
+  # [record] job. EP1. Applies the generated record-table migrations, registers the data products in
+  # the catalog, then maps, validates, resolves and appends tagged rows. Rejects go to the
+  # quarantine. Safe to run again.
+  ingest-batch-<cell>:
+    image: ifp/ingest
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "768m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ingest-batch
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      RECORD_DB_HOST: "record-db-<cell>"
+      RECORD_DB_NAME: record
+      IFP_PW_RECORD_OWNER: "${IFP_<CELL>_PW_RECORD_OWNER:-demo-<cell>-record-owner}"  # DEMO
+      IFP_PW_INGEST_WRITER: "${IFP_<CELL>_PW_INGEST_WRITER:-demo-<cell>-ingest-writer}"  # DEMO
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      LANDING_DIRS: "/landing/global:/landing/cell"
+    networks: ["<cell>-record", "<cell>-control"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-landing", target: /landing/cell, read_only: true}
+      - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+    depends_on:
+      image-ingest: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      record-db-<cell>: {condition: service_healthy}
+      seed-data-<cell>: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      catalog-api-<cell>: {condition: service_healthy}
+      audit-service-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: record, ifp.cell: "<cell>"}
+
+  # [stream] service. One message broker for the tick replay (single node). Topic
+  # ifp.<cell>.ticks.v1.
+  kafka-<cell>:
+    image: "apache/kafka:4.4.0"
+    restart: unless-stopped
+    mem_limit: "512m"
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-<cell>:9092"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-<cell>:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "24"
+    networks: ["<cell>-stream"]
+    volumes:
+      - {type: volume, source: "<cell>-kafka-data", target: /var/lib/kafka/data, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]
+      interval: "10s"
+      timeout: "15s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "<cell>"}
+
+  # [stream] service. Publishes synthetic ticks in event-time order at a chosen speed.
+  tick-replay-<cell>:
+    image: ifp/tick-replay
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: tick-replay
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
+      TICK_TOPIC: "ifp.<cell>.ticks.v1"
+      TICK_RATE_PER_SECOND: "5"
+      SEED_VALUE: "20261221"
+    networks: ["<cell>-stream"]
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-tick-replay: {condition: service_started}
+      kafka-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "<cell>"}
+
+  # [stream] service. Latest tick values only, in a small database of its own, under row-level
+  # security.
+  live-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_DB_ROLE: live
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_LIVE:-demo-<cell>-pg-live}"  # DEMO
+      IFP_PW_LIVE_OWNER: "${IFP_<CELL>_PW_LIVE_OWNER:-demo-<cell>-live-owner}"  # DEMO
+      IFP_PW_LIVE_WRITER: "${IFP_<CELL>_PW_LIVE_WRITER:-demo-<cell>-live-writer}"  # DEMO
+      IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER:-demo-<cell>-live-reader}"  # DEMO
+    networks: ["<cell>-live-db"]
+    volumes:
+      - {type: volume, source: "<cell>-live-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "<cell>"}
+
+  # [stream] service. EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time),
+  # appends to tick history and updates the latest-value table; one audit event per window.
+  tick-ingest-<cell>:
+    image: ifp/tick-ingest
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: tick-ingest
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
+      TICK_TOPIC: "ifp.<cell>.ticks.v1"
+      TICK_GROUP_ID: "tick-ingest-<cell>"
+      RECORD_DB_HOST: "record-db-<cell>"
+      RECORD_DB_NAME: record
+      IFP_PW_TICK_WRITER: "${IFP_<CELL>_PW_TICK_WRITER:-demo-<cell>-tick-writer}"  # DEMO
+      LIVE_DB_HOST: "live-db-<cell>"
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_OWNER: "${IFP_<CELL>_PW_LIVE_OWNER:-demo-<cell>-live-owner}"  # DEMO
+      IFP_PW_LIVE_WRITER: "${IFP_<CELL>_PW_LIVE_WRITER:-demo-<cell>-live-writer}"  # DEMO
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+    networks: ["<cell>-stream", "<cell>-record", "<cell>-live-db", "<cell>-control"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/tick-ingest}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-tick-ingest: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      kafka-<cell>: {condition: service_healthy}
+      record-db-<cell>: {condition: service_healthy}
+      live-db-<cell>: {condition: service_healthy}
+      ingest-batch-<cell>: {condition: service_completed_successfully}
+      audit-service-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "<cell>"}
+
+  # [steward] service. The query API image in steward mode: free-form read-only SPARQL for stewards
+  # and compliance. The only caller of the steward Ontop endpoints; not on any agent network.
+  steward-query-<cell>:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: steward-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: steward
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      STEWARD_ONTOP_URL: "http://ontop-steward-<cell>:8000"
+      STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-<cell>:8000"
+    networks: ["<cell>-control", "<cell>-steward"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/steward-query}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
+
+  # [steward] service. Ontop over views of the record tables, signed in as steward_ro: sees only
+  # rows behind no wall.
+  ontop-steward-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-steward
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: steward
+      RECORD_DB_HOST: "record-db-<cell>"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_ro
+      IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO:-demo-<cell>-steward-ro}"  # DEMO
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-steward", "<cell>-record-steward"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      record-db-<cell>: {condition: service_healthy}
+      ingest-batch-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
+
+  # [steward] service. Ontop over views of the record tables, signed in as steward_allwalls: sees
+  # every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls
+  # claim.
+  ontop-steward-allwalls-<cell>:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: ontop-steward-allwalls
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: steward-allwalls
+      RECORD_DB_HOST: "record-db-<cell>"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_allwalls
+      IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS:-demo-<cell>-steward-allwalls}"  # DEMO
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["<cell>-steward", "<cell>-record-steward"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      record-db-<cell>: {condition: service_healthy}
+      ingest-batch-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
+
+  # [steward] service. Steward and oversight actions: two-person approvals, all-walls steward
+  # sessions, adding or removing a restriction, steward console queries, audit reference look-up,
+  # erasure requests. Keeps no data of its own.
+  oversight-service-<cell>:
+    image: ifp/oversight-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: oversight-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      PLATFORM_AUDIENCE: "ifp-platform-<cell>"
+      SESSION_URL: "http://session-service-<cell>:8000"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      STEWARD_QUERY_URL: "http://steward-query-<cell>:8000"
+    networks: ["<cell>-control"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-oversight-service: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
+
+  # [systems] service. The query API image in systems mode: the door for other registered internal
+  # systems. Serves only the 'no wall' scope.
+  systems-query-<cell>:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: systems-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: systems
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      CATALOG_URL: "http://catalog-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+    networks: ["<cell>-control", "<cell>-systems", "<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "<cell>"}
+
+  # [systems] service. The separate door for other internal systems, on 127.0.0.1. Forwards three
+  # path groups and nothing else.
+  api-door-<cell>:
+    image: ifp/api-door
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      DOOR_PORT: "<systems_port>"
+      DOOR_KEYCLOAK: "keycloak:8080"
+      DOOR_SESSION: "session-service-<cell>:8000"
+      DOOR_QUERY: "systems-query-<cell>:8000"
+    networks: ["<cell>-systems-door", "<cell>-systems", "<cell>-systems-client", "<cell>-id-systems"]
+    ports:
+      - "127.0.0.1:<systems_port>:<systems_port>"
+    healthcheck:
+      test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:<systems_port>/healthz"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-api-door: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "<cell>"}
+
+  # [systems] service. A tiny registered system (sample-dashboard). Every 60 seconds it signs in
+  # with its client credentials, obtains a system session and calls its two operations through the
+  # door.
+  sample-system-<cell>:
+    image: ifp/sample-system
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: sys-sample-dashboard
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      DOOR_URL: "http://api-door-<cell>:<systems_port>"
+      SYSTEM_CLIENT_ID: sys-sample-dashboard
+      SYSTEM_CLIENT_SECRET: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD:-demo-sample-dashboard-secret}"  # DEMO
+      SAMPLE_INTERVAL_SECONDS: "60"
+    networks: ["<cell>-systems-client"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-sample-system: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      api-door-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "<cell>"}
+
+  # [audit] service. The audit trail: hash-chained events, encrypted payloads, per-person keys.
+  audit-db-<cell>:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "192m"
+    environment:
+      IFP_DB_ROLE: audit
+      POSTGRES_PASSWORD: "${IFP_<CELL>_PW_PG_AUDIT:-demo-<cell>-pg-audit}"  # DEMO
+      IFP_PW_AUDIT_OWNER: "${IFP_<CELL>_PW_AUDIT_OWNER:-demo-<cell>-audit-owner}"  # DEMO
+      IFP_PW_AUDIT_WRITER: "${IFP_<CELL>_PW_AUDIT_WRITER:-demo-<cell>-audit-writer}"  # DEMO
+    networks: ["<cell>-audit"]
+    volumes:
+      - {type: volume, source: "<cell>-audit-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "<cell>"}
+
+  # [audit] service. Keeps the latest chain hashes outside the audit service's reach: accepts one
+  # anchor line at a time from audit-service and appends it to its own volume. Never rewrites.
+  audit-anchor-<cell>:
+    image: ifp/audit-anchor
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "32m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: audit-anchor
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ANCHOR_FILE: /anchor/anchor.log
+    networks: ["<cell>-anchor"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-audit-anchor", target: /anchor, read_only: false}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-audit-anchor: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "<cell>"}
+
+  # [audit] service. The single writer of the audit trail: chains events by keyed hash, stores
+  # prompts and answers encrypted per person, hands each anchor to audit-anchor, serves receipts and
+  # (to their owner) stored answers.
+  audit-service-<cell>:
+    image: ifp/audit-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AUDIT_DB_HOST: "audit-db-<cell>"
+      AUDIT_DB_NAME: audit
+      IFP_PW_AUDIT_OWNER: "${IFP_<CELL>_PW_AUDIT_OWNER:-demo-<cell>-audit-owner}"  # DEMO
+      IFP_PW_AUDIT_WRITER: "${IFP_<CELL>_PW_AUDIT_WRITER:-demo-<cell>-audit-writer}"  # DEMO
+      ANCHOR_URL: "http://audit-anchor-<cell>:8000"
+      AUDIT_ANCHOR_EVERY_EVENTS: "100"
+      AUDIT_ANCHOR_EVERY_SECONDS: "60"
+    networks: ["<cell>-control", "<cell>-audit", "<cell>-anchor"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/audit-service}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-audit-service: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      audit-db-<cell>: {condition: service_healthy}
+      audit-anchor-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "<cell>"}
+
+  # [xregion] service. The query API image in xregion mode: answers the cross-region broker with
+  # aggregate-only envelopes (totals over groups of a minimum size).
+  xregion-query-<cell>:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: xregion-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: xregion
+      SESSION_URL: "http://session-service-<cell>:8000"
+      OPA_URL: "http://opa-<cell>:8181"
+      REGISTRY_URL: "http://registry-api-<cell>:8000"
+      AUDIT_URL: "http://audit-service-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SERVING_DB_HOST: "serving-db-<cell>"
+      SERVING_DB_NAME: serving
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+    networks: ["<cell>-xr", "<cell>-control", "<cell>-serving", "<cell>-serving-db"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/xregion-query}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: xregion, ifp.cell: "<cell>"}
+
+  # [test] service, profile test. Stands in for the hosted model API so the real hosted code path is
+  # tested without a key. Reachable as host name fake-anthropic on this cell's egress network.
+  fake-anthropic-<cell>:
+    image: ifp/fake-anthropic
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "96m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: fake-anthropic
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks:
+      <cell>-egress: {aliases: [fake-anthropic]}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-fake-anthropic: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: test, ifp.cell: "<cell>"}
+
+  # [test] service, profile test. A deliberately hostile agent image. It takes the place of agent-
+  # client-m001-<cell> (stop that one first), holds that agent's key, and tries to carry facts
+  # between sessions, send free text to the model and reach forbidden addresses.
+  agent-hostile-<cell>:
+    image: ifp/agent-hostile
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: agent-client-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "<cell>-m001"
+      QUERY_URL: "http://query-api-<cell>:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-<cell>:8000"
+    networks:
+      <cell>-agent-client-m001: {aliases: ["agent-client-m001-<cell>"]}
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-hostile: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: test, ifp.cell: "<cell>"}
+
+  # [test] job, profile test. Barrier tests. Acts as an unregistered caller (identity wall-tests,
+  # which no service accepts) on the control and front networks and expects a refusal on every
+  # forbidden path.
+  wall-tests-<cell>:
+    image: ifp/wall-tests
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: wall-tests
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks: ["<cell>-control", "<cell>-front"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/wall-tests}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-wall-tests: {condition: service_started}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: test, ifp.cell: "<cell>"}
+
+  # [test] job, profile test. Generated requests against the systems door's OpenAPI documents.
+  # Shares the network namespace of api-door-<cell>, so it uses http://localhost:<systems_port> like
+  # an outside system.
+  contract-tests-<cell>:
+    image: ifp/contract-tests
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "512m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: sys-sample-dashboard
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: "service:api-door-<cell>"
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-contract-tests: {condition: service_started}
+      api-door-<cell>: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: test, ifp.cell: "<cell>"}
+
+networks:
+  # The browser side reaches the portal and nothing else.
+  <cell>-edge:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.1.0/24"}]}
+
+  # The portal's token traffic with Keycloak.
+  <cell>-id-portal:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.2.0/24"}]}
+
+  # The session service fetches Keycloak's public keys. The portal is not a member.
+  <cell>-id-session:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.3.0/24"}]}
+
+  # Registered systems get their Keycloak token through the systems door.
+  <cell>-id-systems:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.4.0/24"}]}
+
+  # The portal's own data.
+  <cell>-portal-db:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.5.0/24"}]}
+
+  # The only platform address the portal can reach.
+  <cell>-front:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.6.0/24"}]}
+
+  # Platform services talking to each other. Agents and the portal are not members. Who may call
+  # whom on it is fixed by allowed_calls and enforced by each callee.
+  <cell>-control:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.7.0/24"}]}
+
+  # Bookkeeping data; each service reaches only its own database.
+  <cell>-platform-db:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.8.0/24"}]}
+
+  # The shared embedding model.
+  <cell>-embed:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.9.0/24"}]}
+
+  # SPARQL to the slots. Each slot's supervisor still checks the caller and the session.
+  <cell>-serving:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.10.0/24"}]}
+
+  # Build tables.
+  <cell>-serving-db:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.11.0/24"}]}
+
+  # The record tables. The query API instances and the slots are not members.
+  <cell>-record:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.12.0/24"}]}
+
+  # The steward Ontop endpoints read the record tables in place.
+  <cell>-record-steward:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.13.0/24"}]}
+
+  # The steward route. steward-query is the only caller.
+  <cell>-steward:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.14.0/24"}]}
+
+  # Only the single writer touches audit storage.
+  <cell>-audit:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.15.0/24"}]}
+
+  # Anchor lines from the audit service to the anchor keeper.
+  <cell>-anchor:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.16.0/24"}]}
+
+  # The tick path.
+  <cell>-stream:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.17.0/24"}]}
+
+  # Latest tick values. tick-ingest is not on the serving networks.
+  <cell>-live-db:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.18.0/24"}]}
+
+  # The local model answers only the gateway.
+  <cell>-llm-local:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.19.0/24"}]}
+
+  # The gateway's only way towards the internet.
+  <cell>-llm-out:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.20.0/24"}]}
+
+  # The one route out of the cell, behind the allow-list of llm-egress.
+  <cell>-egress:
+    internal: false
+    ipam: {config: [{subnet: "<subnet_prefix>.21.0/24"}]}
+
+  # What the systems door may reach inside the cell.
+  <cell>-systems:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.22.0/24"}]}
+
+  # The sample system reaches the door and nothing else.
+  <cell>-systems-client:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.23.0/24"}]}
+
+  # Lets the systems door publish its host port on 127.0.0.1.
+  <cell>-systems-door:
+    internal: false
+    ipam: {config: [{subnet: "<subnet_prefix>.24.0/24"}]}
+
+  # The one path between cells, aggregate-only.
+  <cell>-xr:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.25.0/24"}]}
+
+  # One untrusted agent container and the three services it talks to.
+  <cell>-agent-research-public:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.31.0/24"}]}
+
+  # As above.
+  <cell>-agent-research-rl01:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.32.0/24"}]}
+
+  # As above.
+  <cell>-agent-risk-m001:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.33.0/24"}]}
+
+  # As above.
+  <cell>-agent-risk-m002:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.34.0/24"}]}
+
+  # As above. agent-hostile joins only in profile test.
+  <cell>-agent-client-m001:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.35.0/24"}]}
+
+  # As above.
+  <cell>-agent-client-m002:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.36.0/24"}]}
+
+  # As above.
+  <cell>-agent-trading-m001:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.37.0/24"}]}
+
+  # As above.
+  <cell>-agent-ops-public:
+    internal: true
+    ipam: {config: [{subnet: "<subnet_prefix>.38.0/24"}]}
+
+volumes:
+  # Writer: portal-db-<cell>. Holds: portal database files
+  <cell>-portal-db-data: {}
+
+  # Writer: platform-db-<cell>. Holds: registry, catalog, session, ask databases
+  <cell>-platform-db-data: {}
+
+  # Writer: serving-db-<cell>. Holds: build schemas and vectors
+  <cell>-serving-db-data: {}
+
+  # Writer: record-db-<cell>. Holds: record tables, series and tick history, quarantine
+  <cell>-record-db-data: {}
+
+  # Writer: live-db-<cell>. Holds: latest tick values
+  <cell>-live-db-data: {}
+
+  # Writer: audit-db-<cell>. Holds: the audit trail
+  <cell>-audit-db-data: {}
+
+  # Writer: kafka-<cell>. Holds: the tick topic log
+  <cell>-kafka-data: {}
+
+  # Writer: keys-init-<cell>. Holds: private/<identity>/ and public/ (layout in tokens.md, section
+  # 1.4)
+  <cell>-keys: {}
+
+  # Writer: projection-builder-<cell>. Holds: slot-<nn>/assignment.json (tokens.md, section 6)
+  <cell>-slots: {}
+
+  # Writer: projection-builder-<cell>. Holds: <build_id>.json per live build (tokens.md, section 6)
+  <cell>-build-creds: {}
+
+  # Writer: seed-data-<cell>. Holds: this cell's synthetic regional data products as landing files
+  <cell>-landing: {}
+
+  # Writer: audit-anchor-<cell>. Holds: anchor.log, one line per anchored chain hash
+  <cell>-audit-anchor: {}
+
+  # Writer: first-builds-<cell>. Holds: first-builds.json: agent, scope, state per standing build;
+  # no business content
+  <cell>-status: {}

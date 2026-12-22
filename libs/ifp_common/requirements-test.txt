@@ -1,0 +1,9 @@
+# Test-only packages. Installed in the "test" stage of every in-house image, never in the
+# run-time stage. The base image keeps a copy at /opt/ifp/requirements-test.txt.
+pytest==9.2.0
+
+# --- pulled in by pytest
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0

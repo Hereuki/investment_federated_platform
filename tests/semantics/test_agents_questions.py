@@ -8,6 +8,7 @@ docs/contracts/demo-world.md, section 8.
 import pytest
 
 import agentlib
+import sampleworld
 import semlib
 from agentlib import AGENTS
 
@@ -41,19 +42,19 @@ def test_question_ids_are_unique(agent):
 
 @pytest.mark.parametrize(("agent", "question"), _entries(), ids=lambda value: value["id"] if isinstance(value, dict) else value)
 def test_question_names_what_exists(agent, question):
-    """Operation, wall scopes, parameters and columns exist; the counts fit."""
+    """Operation, wall scopes, parameters and columns exist; the counts fit; a publish test expects something."""
     findings = agentlib.check_question(agent, question, agentlib.contract(agent), _specs(agent))
     assert not findings, f"agents/{agent}/questions.yaml:\n{agentlib.report(findings)}"
 
 
 @pytest.mark.parametrize("name", sorted(WORLD["questions"]))
 def test_question_of_the_demo_world_is_there(name):
-    """Every question of demo-world.md, section 8, with its operation and parameters."""
+    """Every question of demo-world.md, section 8: operation, parameters, scopes, cells and expected facts."""
     expected = WORLD["questions"][name]
     found = [q for q in agentlib.questions(expected["agent"])["questions"] if q["id"] == name]
     assert found, f"agents/{expected['agent']}/questions.yaml lacks {name}"
-    assert found[0]["expect"]["operation"] == expected["operation"]
-    assert found[0]["expect"]["parameters"] == expected["parameters"]
+    findings = agentlib.check_binding(name, expected, found[0], agentlib.contract(expected["agent"]))
+    assert not findings, f"agents/{expected['agent']}/questions.yaml:\n{agentlib.report(findings)}"
 
 
 def test_the_slice_question_is_there():
@@ -68,6 +69,19 @@ def test_the_slice_question_is_there():
     assert {"publish_test", "routing"} <= set(question["use"])
     assert question["scopes"] == ["m001"]
     assert question["expect"]["fact_count"] == len(question["expect"]["facts"]) == 8
+    findings = agentlib.check_binding(fact["id"], fact, question, agentlib.contract(fact["agent"]))
+    assert not findings, agentlib.report(findings)
+
+
+# Templates without a publish test, with the reason. A publish test needs a
+# planted value to expect; one that expects nothing passes on any build. Each
+# of these is run on sample rows instead (fixtures/agents/sample_world.yaml,
+# "probes") and has a routing example. Take a line out when the demo world
+# plants a value for it.
+NO_PUBLISH_TEST = {
+    "research/issuer_macro_sensitivities": "the demo world plants no sensitivity of an issuer",
+    "client/stewardship_engagements": "the demo world fixes the status of no engagement",
+}
 
 
 @pytest.mark.parametrize("agent", AGENTS)
@@ -78,8 +92,29 @@ def test_every_template_has_a_publish_test(agent):
         for question in agentlib.questions(agent)["questions"]
         if "publish_test" in question["use"]
     }
-    missing = set(agentlib.contract(agent)["operations"]) - tested
+    excused = {name.split("/")[1] for name in NO_PUBLISH_TEST if name.split("/")[0] == agent}
+    missing = set(agentlib.contract(agent)["operations"]) - tested - excused
     assert not missing, f"agents/{agent}/questions.yaml: no publish test runs {sorted(missing)}"
+    assert not excused & tested, f"{sorted(excused & tested)} has a publish test now: take it out of NO_PUBLISH_TEST"
+
+
+@pytest.mark.parametrize("name", sorted(NO_PUBLISH_TEST))
+def test_template_without_a_publish_test_is_checked_another_way(name):
+    """It exists, it has a routing example, and a probe runs it on sample rows."""
+    agent, operation = name.split("/")
+    assert operation in agentlib.contract(agent)["operations"], f"{name} is not a template"
+    routed = [
+        question["id"]
+        for question in agentlib.questions(agent)["questions"]
+        if question["expect"]["operation"] == operation and "routing" in question["use"]
+    ]
+    assert routed, f"{name}: no routing example"
+    probes = [
+        probe
+        for probe in sampleworld.world()["probes"]
+        if (probe["agent"], probe["operation"]) == (agent, operation) and probe["row_count"] > 0
+    ]
+    assert probes, f"{name}: no probe returns a row on the sample world"
 
 
 @pytest.mark.parametrize("agent", AGENTS)

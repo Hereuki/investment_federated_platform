@@ -29,7 +29,7 @@ The checks are in `tests/semantics/`, in the modules `test_agents_*.py` and
 | The five agent folders exist. Each has exactly the five files and a `templates/` folder with a `.rq` and a `.yaml` file per operation. | layout 4.1 |
 | Every file is ASCII, has LF line ends, one final newline, no tab, no trailing space. | layout 1 |
 | No file holds a machine path, an e-mail address or the name of a licensed scheme. | owner decisions |
-| A marker planted behind a wall appears in `questions.yaml` only. | demo world 7.3, 7.4 |
+| A value planted behind a wall or in one cell appears in `questions.yaml` only: the text markers, the planted family names, and the walled numbers (number markers, factor exposures, mandate holdings). A number is looked for as a whole. In `projection.yaml` the numbers are looked for in the chunk texts. Code `planted_value`. | demo world 7.3, 7.4 |
 | Every YAML file validates against a JSON Schema (`schemas/agents.yaml`). | layout 4.2 to 4.6 |
 | `agent.yaml`: at most 8 steps, citations required, language `en`. | agent runtime |
 | `instructions.md` is short (at most 2500 characters*), names only operations of the contract, and names every template. | layout 4.6 |
@@ -55,6 +55,7 @@ The checks are in `tests/semantics/`, in the modules `test_agents_*.py` and
 | A similar-item edge names a chain that starts at its class. | `derived_edge_mismatch` |
 | Scores, chunks and series name nodes and edges of the projection. | `not_a_node`, `not_an_edge` |
 | A chunk text names only properties that exist: `{property}` or `{relation.property}`. | `chunk_placeholder` |
+| No chunk text follows a relation to an issuer or an instrument, and no chunk has a holding as its subject. The platform removes a chunk of a restricted entity by its subject only. | `chunk_names_restrictable` |
 | A weight is read from a number on the relation or on one of its ends. | `weight_source` |
 | The projection holds every class and relation of the contract, and the classes and series of the demo world. | `term_outside_projection`, `demo_world` |
 | No SQL, no program code. Extraction by a model is off. | `sql_in_spec`, `code_in_spec` |
@@ -73,6 +74,8 @@ The checks are in `tests/semantics/`, in the modules `test_agents_*.py` and
 | A link node names its relation and both ends, and the query holds that relation between the same two ends. | `link_untied` |
 | The blanks `?_p_<name>` and the declared parameters are the same set. | `parameter_mismatch` |
 | Subject, provenance variable, columns and the names in the statement are selected by the query and not bound inside `OPTIONAL` only. | `result_mismatch` |
+| A column has the type of what its variable holds: the type of the property or relation attribute in the ontology, `entity` for an entity, the type of the parameter for a blank, `integer` for a count. | `column_type` |
+| The query says that the subject is of the declared class: `?subject a <class>`, or the subject is an entity parameter of that class. | `subject_class` |
 | A total over groups has a `group_size` integer column, only `enum` or `boolean` parameters, a `GROUP BY` and no entity column. No name ends in `__other_region`. | `aggregate_rule` |
 | With a sample value in every blank the query still parses, has no blank left and runs on an empty graph. | `blank_misplaced` |
 | Every template has an `ORDER BY`. | - |
@@ -90,8 +93,9 @@ The checks are in `tests/semantics/`, in the modules `test_agents_*.py` and
 | Each expected value names a column of the operation. | `unknown_column` |
 | The counts fit: not below the facts listed, not above the limit. | `fact_count` |
 | A publish test runs a template, not a platform operation. | `publish_test_not_template` |
-| Every question of the demo world is there with its operation and parameters. The slice question is there word for word. | demo world 8 |
-| Every template has a publish test. Every standing view has one in each cell. | - |
+| A publish test expects something: at least one fact or a `fact_count`. | `publish_test_empty` |
+| Every question of the demo world is there with its operation, parameters, wall scope, cells, expected values and count. The entry may say more; it must not say less. The slice question is there word for word, with its eight values. | `demo_world` |
+| Every template has a publish test, except two that the demo world plants no value for. Those have a routing example and a run on sample rows. Every standing view has a publish test in each cell. | - |
 
 ### Expected answers (`test_agents_answers.py`)
 
@@ -108,6 +112,8 @@ and its rows are compared with the expected facts, as text, by column name.
 | `holding_totals` counts 3 and 17 holdings for mandate 1, and 6 and 14 for mandate 2. It leaves the public fund out and names no record. |
 | Every template returns a row at least once. Two templates have no planted case; they are run on sample rows. |
 | No sample view holds a marker of another wall or of the other cell. |
+| The restricted issuer of the demo world (case P5): the chunks of every sample view are made from the chunk texts. After the chunks of the issuer and of its share are taken out, no chunk names them, in its text or in its id. |
+| The same for facts: every publish test and every sample run is made, the facts the restriction rule removes are taken out, and no other fact names the issuer or its share. |
 
 ### The sample system (`test_systems_files.py`)
 
@@ -125,6 +131,17 @@ and its rows are compared with the expected facts, as text, by column name.
 one mistake each: a forbidden query, a term outside the contract, a broken
 chain, a wrong question, a file of the wrong form. Each must be refused with
 the right code and no other. A check that lets one through fails the build.
+
+Among them are the mistakes an independent review got past the first set of
+checks: a column with the wrong type, a subject with the wrong class, a
+question of the demo world with its expected facts taken out, a planted
+number in a text, a chunk text that names the instrument of a holding, and a
+publish test that expects nothing.
+
+`fixtures/agents/demo_world.yaml` repeats what the contracts fix, because the
+test image holds no `docs/` folder. It now also holds the expected values of
+every question of the demo world, the planted values, and the restricted
+entities of case P5. When a contract changes, change that file with it.
 
 The fixture files have schemas of their own (`schemas/agents_fixtures.yaml`).
 
@@ -146,9 +163,29 @@ branch covers the part of them that needs source files only.
 ## What is not verified
 
 - *No template has run through Ontop or against a real build. rdflib is used
-  as the SPARQL engine. Ontop supports less of SPARQL than rdflib. The
-  sub-query with `GROUP BY` in `holding_totals` and `ABS` in `ORDER BY` are
-  the two places to try first.
+  as the SPARQL engine. Ontop supports less of SPARQL than rdflib. No template
+  uses `SERVICE`, a property path, `VALUES`, `MINUS`, `EXISTS`, or a text or
+  date function. The places to try first on a real slot:
+  1. `holding_totals`: a sub-query with `GROUP BY` on a variable made by
+     `BIND (IF ...)`, two counts, and an outer `SELECT` where the compiler
+     adds the identity check and the provenance pattern.
+  2. `ORDER BY DESC(ABS(...))` in `portfolio_factor_exposures` and
+     `issuer_macro_sensitivities`.
+  3. `ORDER BY` on an entity address, in most templates.
+  4. The link-node pattern (`?link a ifp:Link ; ifp:linkRelation ...`) in six
+     templates. It needs the provenance terms and the attribute terms on link
+     nodes.
+  5. `OPTIONAL` on a subject that is a filled blank (`issuer_profile`,
+     `instrument_listing`, `fund_profile`).
+- *The type check of a column reads the patterns of the query. It does not
+  see a column that only an expression fills (`weight_band` of
+  `holding_totals`).
+- *The chunk rule covers what a chunk text takes from a relation, and the id
+  of a holding. A text of the subject itself can still name an issuer (a deal
+  headline, an engagement summary, the name of a bond). `README.md`, open
+  point 2, says what would close that.
+- *The check on the restricted issuer runs on the sample world, with the rule
+  of the query API written again in `sampleworld.py`. It is not the query API.
 - *The sample world is written by hand from the demo world. It is not the
   output of the data generators.
 - *The limit of 2500 characters for instructions is a choice of this branch.

@@ -10,7 +10,9 @@ of the contract also has (section 8) carry the same name here:
     row_cap_too_high, unknown_operation, unknown_scope, aggregate_rule
 
 The other codes are rules of this checker. Every one is listed in
-agents/TESTPLAN.md.
+agents/TESTPLAN.md. Four of them close holes an independent review found:
+
+    chunk_names_restrictable, column_type, subject_class, publish_test_empty
 
 Nothing here writes a file or talks to a network.
 """
@@ -25,7 +27,7 @@ from typing import NamedTuple
 import jsonschema
 import yaml
 from pyparsing import ParseResults
-from rdflib import URIRef, Variable
+from rdflib import Literal, URIRef, Variable
 from rdflib.namespace import RDF, RDFS, XSD
 from rdflib.plugins.sparql.algebra import translateQuery
 from rdflib.plugins.sparql.parser import parseQuery, parseUpdate
@@ -110,6 +112,10 @@ def demo_world() -> dict:
 AGENTS = tuple(demo_world()["agents"])
 PLATFORM_OPERATIONS = tuple(demo_world()["platform_operations"])
 CELLS = tuple(demo_world()["cells"])
+# Classes whose entities the demo restricts (demo-world.md, 7.7), and classes
+# whose id holds the id of such an entity (demo-world.md, section 6).
+RESTRICTABLE = frozenset(demo_world()["restrictable"]["classes"])
+RESTRICTABLE_IN_ID = frozenset(demo_world()["restrictable"]["named_in_the_id_of"])
 
 
 @functools.lru_cache(maxsize=None)
@@ -208,6 +214,15 @@ COMPILER_TERMS = frozenset(
     }
 )
 NUMBER_TYPES = frozenset({XSD.decimal, XSD.integer})
+# The type of a result column (section 4.4) for each type of the ontology.
+COLUMN_TYPE = {
+    XSD.string: "string",
+    XSD.integer: "integer",
+    XSD.decimal: "decimal",
+    XSD.boolean: "boolean",
+    XSD.date: "date",
+    XSD.dateTime: "dateTime",
+}
 
 
 def term(text: str) -> URIRef | None:
@@ -255,6 +270,19 @@ def relation_attributes(relation: URIRef) -> dict:
         for attribute in semlib.attributes(relation)
         if attribute["names"] and attribute["datatypes"]
     }
+
+
+@functools.lru_cache(maxsize=None)
+def value_types() -> dict:
+    """A value property or a relation attribute (as a term) -> the column types it can give."""
+    out = {}
+    for cls in classes():
+        for path, datatype in class_properties(cls).items():
+            out.setdefault(path, set()).add(COLUMN_TYPE.get(datatype))
+    for relation in relations():
+        for name, datatype in relation_attributes(relation).items():
+            out.setdefault(IFP[name], set()).add(COLUMN_TYPE.get(datatype))
+    return {address: frozenset(kinds - {None}) for address, kinds in out.items()}
 
 
 @functools.lru_cache(maxsize=None)
@@ -522,6 +550,14 @@ def check_projection(spec: dict, row_cap: int) -> list[Finding]:
         if subject not in node_set:
             out.append(Finding("not_a_node", f"chunks: {profile}: {chunk['subject']} is not a node"))
             continue
+        if semlib.local(subject) in RESTRICTABLE_IN_ID:
+            out.append(
+                Finding(
+                    "chunk_names_restrictable",
+                    f"chunks: {profile}: a chunk about a {semlib.local(subject)} names an entity that can be "
+                    f"restricted (its id holds that id), and the restriction rule sees the subject only",
+                )
+            )
         placeholders = PLACEHOLDER_RE.findall(chunk["text"])
         if not placeholders:
             out.append(Finding("chunk_placeholder", f"chunks: {profile}: the text names no property"))
@@ -540,6 +576,14 @@ def check_projection(spec: dict, row_cap: int) -> list[Finding]:
                 out.append(Finding("chunk_placeholder", f"chunks: {profile}: {first} is not an edge that starts at {chunk['subject']}"))
             elif IFP[second] not in class_properties(relation_ends(relation)[1]):
                 out.append(Finding("chunk_placeholder", f"chunks: {profile}: the class at the end of {first} has no property {second}"))
+            elif semlib.local(relation_ends(relation)[1]) in RESTRICTABLE:
+                out.append(
+                    Finding(
+                        "chunk_names_restrictable",
+                        f"chunks: {profile}: {{{placeholder}}} names a {semlib.local(relation_ends(relation)[1])} that is "
+                        f"not the subject; the restriction rule removes a chunk by its subject only",
+                    )
+                )
         if "{" in PLACEHOLDER_RE.sub("", chunk["text"]) or "}" in PLACEHOLDER_RE.sub("", chunk["text"]):
             out.append(Finding("chunk_placeholder", f"chunks: {profile}: a brace is not closed"))
 
@@ -667,6 +711,9 @@ class Query(NamedTuple):
     variable_predicates: tuple
     parts: tuple  # groups of variables that no pattern ties together
     link_problems: tuple  # link nodes that are not read together with their relation
+    triples: tuple  # every triple pattern, sub-queries included
+    binds: tuple  # (variable, what it is bound to): BIND and (expression AS ?variable)
+    counts: frozenset  # the variables that hold the result of a COUNT
 
 
 def parse(text: str) -> tuple[Query | None, list[Finding]]:
@@ -728,6 +775,8 @@ def parse(text: str) -> tuple[Query | None, list[Finding]]:
     variable_predicates = []
     groups = _Groups()
     triples = []
+    binds = []
+    counts = set()
     if not unknown_prefixes:
         try:
             algebra = translateQuery(parseQuery(text)).algebra
@@ -745,9 +794,12 @@ def parse(text: str) -> tuple[Query | None, list[Finding]]:
                         groups.tie(_variables_in(triple))
                         triples.append(tuple(triple))
                 elif node.name == "Extend":
+                    binds.append((str(_item(node, "var")), _item(node, "expr")))
                     if _variables_in(_item(node, "expr")):  # a BIND of a fixed value ties nothing
                         groups.tie(_variables_in([_item(node, "var"), _item(node, "expr")]))
                 elif node.name.startswith("Aggregate_"):
+                    if node.name == "Aggregate_Count":
+                        counts.add(str(_item(node, "res")))
                     groups.tie(_variables_in([_item(node, "vars"), _item(node, "res")]))
                 elif node.name == "Filter":
                     groups.tie(_variables_in(_item(node, "expr")))
@@ -767,6 +819,9 @@ def parse(text: str) -> tuple[Query | None, list[Finding]]:
             variable_predicates=tuple(variable_predicates),
             parts=groups.parts(),
             link_problems=tuple(_link_problems(triples)),
+            triples=tuple(triples),
+            binds=tuple(binds),
+            counts=frozenset(counts),
         ),
         findings,
     )
@@ -818,6 +873,58 @@ def check_query_terms(query: Query, words: Vocabulary) -> list[Finding]:
         else:
             out.append(Finding("term_outside_contract", f"{semlib.curie(address)} is not a term of the contract"))
     return out
+
+
+def variable_types(query: Query, spec: dict) -> dict[str, set]:
+    """For each variable: the column types its place in the query gives it.
+
+    "entity" for the subject of a pattern and for the end of a relation or of
+    a link node; the type of the ontology for the value of a property or of a
+    relation attribute; the type of the parameter for a blank; "integer" for
+    a COUNT. A BIND of one variable passes its types on. A variable that only
+    an expression fills is left out: its type cannot be read off the query.
+    """
+    out: dict[str, set] = {}
+
+    def add(name, kinds):
+        before = len(out.setdefault(name, set()))
+        out[name] |= set(kinds)
+        return len(out[name]) != before
+
+    for parameter in spec["parameters"]:
+        add(f"_p_{parameter['name']}", {"string" if parameter["type"] == "enum" else parameter["type"]})
+    for subject, predicate, value in query.triples:
+        if isinstance(subject, Variable):
+            add(str(subject), {"entity"})
+        if not isinstance(value, Variable):
+            continue
+        if predicate in relations() or predicate in (IFP.linkFrom, IFP.linkTo):
+            add(str(value), {"entity"})
+        elif predicate in value_types():
+            add(str(value), value_types()[predicate])
+    for name in query.counts:
+        add(name, {"integer"})
+    changed = True
+    while changed:
+        changed = False
+        for name, source in query.binds:
+            if isinstance(source, Variable) and str(source) in out:
+                changed = add(name, out[str(source)]) or changed
+            elif isinstance(source, Literal) and source.datatype in COLUMN_TYPE:
+                changed = add(name, {COLUMN_TYPE[source.datatype]}) or changed
+            elif isinstance(source, Literal) and source.datatype is None and source.language is None:
+                changed = add(name, {"string"}) or changed
+    return out
+
+
+def subject_classes(query: Query, spec: dict, name: str) -> set:
+    """The classes the query gives a variable: "?x a <class>", or the BIND of an entity blank."""
+    found = {value for subject, predicate, value in query.triples if predicate == RDF.type and subject == Variable(name)}
+    blanks = {f"_p_{p['name']}": term(p["class"]) for p in spec["parameters"] if p["type"] == "entity"}
+    for variable, source in query.binds:
+        if variable == name and isinstance(source, Variable) and str(source) in blanks:
+            found.add(blanks[str(source)])
+    return found
 
 
 # --- Filling the blanks ----------------------------------------------------------------
@@ -981,6 +1088,33 @@ def check_template(operation: str, text: str, spec: dict, contract_document: dic
         columns_used |= set(PLACEHOLDER_RE.findall(result["statement"])) | set(PLACEHOLDER_RE.findall(result["subject"]["label"]))
         for name in sorted(selected - columns_used):
             out.append(Finding("result_mismatch", f"?{name} is selected, but no column, label or statement uses it"))
+
+        # The next two rules read the patterns of the query. A query that could
+        # not be read (reported above) has none.
+        if not findings:
+            # A column has the type of the property, attribute or entity its variable holds.
+            types = variable_types(query, spec)
+            for column in result["columns"]:
+                found = types.get(column["var"])
+                if found and column["type"] not in found:
+                    out.append(
+                        Finding(
+                            "column_type",
+                            f"column {column['name']}: declared {column['type']}, but ?{column['var']} holds {' or '.join(sorted(found))}",
+                        )
+                    )
+
+            # The query itself says that the subject is of the declared class. The
+            # restriction rule and the per-person keys take the class from the fact.
+            subject = result["subject"]
+            if subject["var"] in selected and term(subject["class"]) not in subject_classes(query, spec, subject["var"]):
+                out.append(
+                    Finding(
+                        "subject_class",
+                        f"result.subject: the query does not say that ?{subject['var']} is a {subject['class']} "
+                        f"(write ?{subject['var']} a {subject['class']}, or bind an entity parameter of that class)",
+                    )
+                )
     names = [column["name"] for column in result["columns"]]
     if len(set(names)) != len(names):
         out.append(Finding("result_mismatch", "two columns have the same name"))
@@ -1091,6 +1225,84 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
                 out.append(Finding("unknown_column", f"{name}: {operation} has no column {column}"))
     if count is not None and count > spec["result"]["limit"]:
         out.append(Finding("fact_count", f"{name}: fact_count {count} is above the limit {spec['result']['limit']} of {operation}"))
+    if "publish_test" in question["use"] and not expect["facts"] and count is None:
+        out.append(
+            Finding("publish_test_empty", f"{name}: a publish test states facts or a fact_count; this one passes whatever the build holds")
+        )
+    return out
+
+
+def check_binding(name: str, binding: dict, question: dict, contract_document: dict) -> list[Finding]:
+    """One question of demo-world.md, section 8, against the entry of questions.yaml.
+
+    binding: the entry of fixtures/agents/demo_world.yaml: operation,
+    parameters, wall scopes, cells, the facts every answer must contain and,
+    where the contract fixes it, their number. The entry may say more (more
+    columns, more scopes); it must not say less.
+    """
+    out = []
+    expect = question["expect"]
+
+    def wrong(message):
+        out.append(Finding("demo_world", f"{name}: {message}"))
+
+    if expect["operation"] != binding["operation"]:
+        wrong(f"the operation is {expect['operation']}, the demo world says {binding['operation']}")
+    for scope in binding["scopes"]:
+        if scope not in question["scopes"]:
+            wrong(f"the demo world asks it in scope {scope}")
+    cells = list(binding.get("cells") or CELLS)
+    if question_cells(question) != cells:
+        wrong(f"it holds for the cells {question_cells(question)}, the demo world says {cells}")
+    if binding["operation"] in contract_document["operations"] and "publish_test" not in question["use"]:
+        wrong("a question of the demo world on a template is a publish test")
+    if "fact_count" in binding and expect.get("fact_count") != binding["fact_count"]:
+        wrong(f"fact_count is {expect.get('fact_count')}, the demo world says {binding['fact_count']}")
+    for cell in cells:
+        if for_cell(expect["parameters"], cell) != for_cell(binding["parameters"], cell):
+            wrong(f"the parameters are {expect['parameters']}, the demo world says {binding['parameters']}")
+            break
+        listed = [fact["values"] for fact in for_cell(expect["facts"], cell)]
+        missing = [
+            wanted
+            for wanted in for_cell(binding["facts"], cell)
+            if not any(all(str(values.get(key)) == str(value) for key, value in wanted.items()) for values in listed)
+        ]
+        if missing:
+            wrong(f"no expected fact holds {missing[0]} (cell {cell})")
+            break
+    return out
+
+
+# --- Planted values ---------------------------------------------------------------------------------
+
+
+def _number_re(number: str) -> re.Pattern:
+    """The number as a whole: not as a part of a longer one."""
+    return re.compile(r"(?<![0-9.])" + re.escape(number) + r"(?!\.?[0-9])")
+
+
+def planted_findings(text: str, whole_markers_only: bool = False, numbers: bool = True) -> list[Finding]:
+    """Values planted behind a wall or in one cell (demo-world.md, 7.3 and 7.4).
+
+    whole_markers_only: a page may name the form of a text marker
+    ("WALLMARK-<wall>-<4 characters>"), never a whole one.
+    numbers: also look for the walled numbers. Switched off where numbers
+    of the file's own would be taken for them.
+    """
+    out = []
+    planted = demo_world()["planted"]
+    for marker in planted["markers"]:
+        pattern = re.escape(marker) + (r"[A-Z0-9]+-[A-Z0-9]{4}" if whole_markers_only else "")
+        if re.search(pattern, text):
+            out.append(Finding("planted_value", f"the planted text {marker}..."))
+    for name in planted["names"]:
+        if name in text:
+            out.append(Finding("planted_value", f"the planted name {name}"))
+    if numbers:
+        for number in planted["numbers"]:
+            if _number_re(number).search(text):
+                out.append(Finding("planted_value", f"the planted number {number}"))
     return out
 
 

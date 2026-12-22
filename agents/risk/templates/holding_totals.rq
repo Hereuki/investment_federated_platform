@@ -7,8 +7,9 @@ WHERE {
     SELECT ?portfolio ?weight_band
            (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
     WHERE {
-      ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
-      ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+      ?mandate   a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+      ?portfolio a ifp:Portfolio .
+      ?holding   a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
       BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
     }
     GROUP BY ?portfolio ?weight_band

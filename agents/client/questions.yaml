@@ -244,12 +244,14 @@ questions:
   # --- Stewardship engagements (behind no wall) --------------------------------
   # Rule for the answer: one fact per engagement whose status is open, in the
   # order of the engagement ids. The demo world plants six engagements per
-  # cell and fixes no status, so no value and no count is fixed here.
+  # cell and fixes no status, so no value and no count can be fixed. A publish
+  # test that expects nothing proves nothing, so this is a routing example and
+  # a suggestion only. The template is run on sample rows by the checks.
   - id: client-q5
     question: "Which stewardship engagements with issuers are open?"
     scopes: [m001, m002]
     time: latest
-    use: [publish_test, routing, suggestion]
+    use: [routing, suggestion]
     expect:
       operation: stewardship_engagements
       parameters: { status: open }

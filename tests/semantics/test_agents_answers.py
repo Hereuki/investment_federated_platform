@@ -137,6 +137,60 @@ def test_holding_totals_leaves_the_public_fund_out():
         assert sum(int(row["values"]["holding_count"]) for row in result["rows"]) == 20
 
 
+CASE = agentlib.demo_world()["restrictable"]["case"]
+
+
+def _names_the_restricted(text) -> bool:
+    return CASE["name"] in str(text) or any(entity["id"] in str(text) for entity in CASE["entities"])
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_no_chunk_names_a_restricted_entity_that_is_not_its_subject(agent):
+    """Case P5 of the demo world: after the restriction no chunk about the issuer or its share is left.
+
+    The query API removes a chunk only when its subject is restricted
+    (api/query-api.md, 4.2). So a chunk about another subject must not name
+    the restricted issuer or instrument, in its text or in its id.
+    """
+    removed = 0
+    for scope in agentlib.demo_world()["per_agent"][agent]["scopes"]:
+        for cell in CELLS:
+            for chunk in sampleworld.chunks(agent, cell, scope):
+                assert "{" not in chunk["text"], chunk
+                if sampleworld.restricted_chunk(chunk, CASE["entities"]):
+                    removed += 1
+                    continue
+                assert not _names_the_restricted(chunk["text"]) and not _names_the_restricted(chunk["subject_id"]), (
+                    f"{agent} {cell}-{scope}: this chunk stays after the restriction: {chunk}"
+                )
+    holds_them = {"Issuer", "Instrument"} & {
+        semlib.local(agentlib.term(chunk["subject"])) for chunk in agentlib.projection(agent)["chunks"]
+    }
+    assert bool(removed) == bool(holds_them), "the check must see the chunks of the restricted entities themselves"
+
+
+def test_no_fact_names_a_restricted_entity_after_the_restriction():
+    """Case P5 for facts: what the restriction rule leaves does not name the issuer or its share.
+
+    Every publish test and every probe is run on the sample world. The facts
+    the rule removes are taken out; the others are searched.
+    """
+    runs = [(p.values[0], p.values[1]["expect"], p.values[2], p.values[3]) for p in _runs()]
+    runs += [(p.values[0]["agent"], p.values[0], p.values[1], p.values[0]["scope"]) for p in _probes()]
+    removed = 0
+    for agent, call, cell, scope in runs:
+        call = agentlib.for_cell(call, cell)
+        for row in sampleworld.run(agent, call["operation"], cell, scope, call["parameters"])["rows"]:
+            if sampleworld.restricted_row(agent, call["operation"], row, CASE["entities"]):
+                removed += 1
+                continue
+            texts = [*row["values"].values(), row["statement"], row["label"], row["subject"]]
+            assert not any(_names_the_restricted(text) for text in texts), (
+                f"{agent}/{call['operation']} {cell}-{scope}: this fact stays after the restriction: {row}"
+            )
+    assert removed, "no run returns a fact about the restricted entities; the check proves nothing"
+
+
 @pytest.mark.parametrize("agent", AGENTS)
 def test_a_build_holds_no_marker_of_another_wall(agent):
     """The sample builds follow the wall rule: nothing of another wall or cell is in a view."""

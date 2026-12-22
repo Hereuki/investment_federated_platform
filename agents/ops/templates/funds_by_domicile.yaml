@@ -6,7 +6,7 @@ description: >-
   time pair.
 parameters:
   - { name: jurisdiction, type: entity, class: ifp:Jurisdiction, required: true,
-      description: "Jurisdiction id, for example JUR-LU" }
+      description: "Jurisdiction id, for example JUR-IE" }
 result:
   subject: { var: fund, class: ifp:Fund, label: "{fund_name}" }
   columns:

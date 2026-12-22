@@ -170,12 +170,14 @@ questions:
       must_not_contain: ["WALLMARK-"]
 
   # Rule for the answer: one fact per macro link of ISS-GL-0001, strongest
-  # first. No sensitivity is planted, so no value and no count is fixed here.
+  # first. The demo world plants no sensitivity, so no value and no count can
+  # be fixed. A publish test that expects nothing proves nothing, so this is
+  # a routing example only. The template is run on sample rows by the checks.
   - id: research-q7
     question: "Which macro indicators does Northwind Energy SE move with?"
     scopes: [public, rl01]
     time: latest
-    use: [publish_test, routing]
+    use: [routing]
     expect:
       operation: issuer_macro_sensitivities
       parameters: { issuer: ISS-GL-0001 }

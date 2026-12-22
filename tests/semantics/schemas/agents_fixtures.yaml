@@ -7,7 +7,7 @@
   type: object
   additionalProperties: false
   required: [agents, platform_operations, build_row_cap, cells, wall_scopes, max_steps_per_run,
-             per_agent, risk_operations_exactly, questions, slice, system, markers]
+             per_agent, risk_operations_exactly, questions, slice, system, planted, restrictable]
   properties:
     agents: { type: array, minItems: 5, maxItems: 5, uniqueItems: true, items: { type: string } }
     platform_operations: { type: array, minItems: 5, maxItems: 5, uniqueItems: true, items: { type: string } }
@@ -45,21 +45,28 @@
       additionalProperties:
         type: object
         additionalProperties: false
-        required: [agent, operation, parameters]
+        required: [agent, operation, parameters, scopes, facts]
         properties:
-          agent: { type: string }
+          agent: { enum: [research, risk, client, trading, ops] }
           operation: { type: string }
           parameters: { type: object }
+          scopes: { $ref: "#/$defs/scopes" }
+          cells: { $ref: "#/$defs/cells" }
+          facts: { $ref: "#/$defs/facts" }
+          fact_count: { type: integer, minimum: 0 }
     slice:
       type: object
       additionalProperties: false
-      required: [agent, id, question, operation, parameters]
+      required: [agent, id, question, operation, parameters, scopes, facts, fact_count]
       properties:
         agent: { const: risk }
         id: { type: string }
         question: { type: string }
         operation: { type: string }
         parameters: { type: object }
+        scopes: { $ref: "#/$defs/scopes" }
+        facts: { $ref: "#/$defs/facts" }
+        fact_count: { const: 8 }
     system:
       type: object
       additionalProperties: false
@@ -68,7 +75,41 @@
         folder: { type: string }
         registration: { type: object, minProperties: 9, maxProperties: 9 }
         contract: { type: object, minProperties: 10, maxProperties: 10 }
-    markers: { type: array, minItems: 2, items: { type: string } }
+    planted:
+      type: object
+      additionalProperties: false
+      required: [markers, names, numbers]
+      properties:
+        markers: { type: array, minItems: 2, uniqueItems: true, items: { type: string, minLength: 4 } }
+        names: { type: array, minItems: 4, uniqueItems: true, items: { type: string, minLength: 4 } }
+        numbers:
+          type: array
+          minItems: 6
+          uniqueItems: true
+          items: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?$" }
+    restrictable:
+      type: object
+      additionalProperties: false
+      required: [classes, named_in_the_id_of, case]
+      properties:
+        classes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z][A-Za-z]+$" } }
+        named_in_the_id_of: { type: array, uniqueItems: true, items: { type: string, pattern: "^[A-Z][A-Za-z]+$" } }
+        case:
+          type: object
+          additionalProperties: false
+          required: [entities, name]
+          properties:
+            entities:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                additionalProperties: false
+                required: [class, id]
+                properties:
+                  class: { type: string, pattern: "^[A-Z][A-Za-z]+$" }
+                  id: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+            name: { type: string, minLength: 4 }
   $defs:
     cell:
       type: object
@@ -76,6 +117,15 @@
       required: [CELL]
       properties:
         CELL: { enum: [EU, US] }
+    scopes: { type: array, minItems: 1, uniqueItems: true, items: { enum: [public, m001, m002, rl01] } }
+    cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
+    facts:
+      type: array
+      items:
+        type: object
+        minProperties: 1
+        propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
+        additionalProperties: { type: [string, integer] }
 
 "fixtures/agents/sample_world.yaml":
   type: object
@@ -241,9 +291,22 @@
 "fixtures/agents/bad_cases.yaml":
   type: object
   additionalProperties: false
-  required: [templates, aggregates, links, projections, contracts, questions, schemas, texts, systems]
+  required: [templates, aggregates, links, projections, contracts, questions, binding, planted, schemas,
+             texts, systems]
   properties:
     templates: { $ref: "#/$defs/group" }
+    binding: { $ref: "#/$defs/group" }
+    planted:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [text, found]
+        properties:
+          text: { type: string }
+          found: { type: boolean }
+          page: { type: boolean }
     links: { $ref: "#/$defs/group" }
     aggregates: { $ref: "#/$defs/group" }
     projections: { $ref: "#/$defs/group" }
@@ -310,7 +373,8 @@
                operation_not_listed, edge_end_missing, weight_source, chain_broken, chain_depth,
                not_a_node, not_an_edge, derived_edge_mismatch, chunk_placeholder,
                term_outside_projection, unknown_column, fact_count, publish_test_not_template,
-               placeholder, unknown_projection, cross_product, link_untied]
+               placeholder, unknown_projection, cross_product, link_untied,
+               chunk_names_restrictable, column_type, subject_class, publish_test_empty]
     group:
       type: object
       additionalProperties: false

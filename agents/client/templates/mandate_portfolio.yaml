@@ -7,7 +7,7 @@ description: >-
   a stated value or without a benchmark gives no fact.
 parameters:
   - { name: mandate, type: entity, class: ifp:Mandate, required: true,
-      description: "Mandate id, for example MND-EU-001" }
+      description: "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001" }
 result:
   subject: { var: portfolio, class: ifp:Portfolio, label: "{portfolio_name}" }
   columns:

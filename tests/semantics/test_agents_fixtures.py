@@ -151,6 +151,33 @@ def test_bad_question_is_refused(case):
     assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
 
 
+@pytest.mark.parametrize("case", _params("binding"))
+def test_question_that_says_less_than_the_demo_world_is_refused(case):
+    """The expected facts of demo-world.md, section 8, cannot be taken out of a questions.yaml."""
+    base = CASES["binding"]["base"]
+    agent, name = base["agent"], base["id"]
+    binding = agentlib.demo_world()["questions"][name]
+    good = next(q for q in agentlib.questions(agent)["questions"] if q["id"] == name)
+    assert not agentlib.check_binding(name, binding, good, agentlib.contract(agent))
+    question = agentlib.patched(good, case.get("set"), case.get("drop"))
+    findings = agentlib.check_binding(name, binding, question, agentlib.contract(agent))
+    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
+
+
+def test_every_question_of_the_demo_world_states_what_it_expects():
+    """The fixture itself: each binding question names facts or a count."""
+    for name, binding in agentlib.demo_world()["questions"].items():
+        assert binding["facts"] or "fact_count" in binding, f"demo_world.yaml: {name} expects nothing"
+
+
+@pytest.mark.parametrize("case", [pytest.param(c, id=c["text"][:40].replace(" ", "_")) for c in CASES["planted"]])
+def test_planted_value_in_a_text_is_found(case):
+    """Walled markers, names and numbers are found; a number inside a longer one is not."""
+    findings = agentlib.planted_findings(case["text"], whole_markers_only=case.get("page", False))
+    assert bool(findings) == case["found"], agentlib.report(findings) or "nothing found"
+    assert agentlib.codes(findings) <= {"planted_value"}
+
+
 # --- The form of a file -------------------------------------------------------------------
 
 

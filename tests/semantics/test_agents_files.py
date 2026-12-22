@@ -78,15 +78,27 @@ def test_file_names_no_machine_and_no_licensed_scheme(path, denylist):
 
 
 @pytest.mark.parametrize("path", [p for p in ALL_FILES if p.name != "questions.yaml"], ids=semlib.rel)
-def test_walled_markers_stand_only_in_the_test_questions(path):
-    """A text planted behind a wall or in one cell must not leak into a file every build ships."""
+def test_planted_values_stand_only_in_the_test_questions(path):
+    """A value planted behind a wall or in one cell must not leak into a file every build ships.
+
+    The text markers, the planted names and the walled numbers (the number
+    markers, the factor exposures, the mandate holdings) of the demo world.
+    The instructions and the descriptions reach every session of an agent,
+    whatever its wall and its cell.
+    """
     text = path.read_text(encoding="utf-8")
-    for marker in agentlib.demo_world()["markers"]:
-        if path.name in ("README.md", "TESTPLAN.md"):
-            # The pages may name the form of a marker, not a whole one.
-            assert not re.search(re.escape(marker) + r"[A-Z0-9]+-[A-Z0-9]{4}", text), f"{semlib.rel(path)} holds a planted marker"
-        else:
-            assert marker not in text, f"{semlib.rel(path)} holds the planted text {marker}"
+    if path.name in ("README.md", "TESTPLAN.md"):
+        # The pages may name the form of a text marker, not a whole one.
+        findings = agentlib.planted_findings(text, whole_markers_only=True)
+    elif path.name == "projection.yaml":
+        # Weights and scales are numbers of the file's own ("0.01"). The
+        # numbers are looked for in the chunk texts, the part a session reads.
+        findings = agentlib.planted_findings(text, numbers=False)
+        for chunk in agentlib.load(path)["chunks"]:
+            findings += agentlib.planted_findings(chunk["text"])
+    else:
+        findings = agentlib.planted_findings(text)
+    assert not findings, f"{semlib.rel(path)} holds:\n{agentlib.report(findings)}"
 
 
 def _documents():

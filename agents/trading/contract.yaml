@@ -11,7 +11,9 @@ terms:
   classes: [ifp:Instrument, ifp:Issuer, ifp:Venue, ifp:Portfolio, ifp:Holding, ifp:Mandate]
   relations: [ifp:issuedBy, ifp:listedOn, ifp:heldIn, ifp:holdsInstrument,
               ifp:hasMandatePortfolio]
-  properties: {}
+  # No template of this agent reads more of a mandate than its name.
+  properties:
+    ifp:Mandate: [ifp:name]
 operations: [instrument_issuer, instrument_listing, portfolio_position, portfolio_positions]
 platform_operations: [semantic_search, series_at, latest_value, request_build]
 guarantees:

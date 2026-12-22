@@ -43,18 +43,20 @@ derived_edges:
 scores:
   - { metric: pagerank, nodes: [ifp:Issuer], edges: [ifp:suppliesTo, ifp:peerOf] }
 chunks:
+  # A chunk text names its subject and nothing that can be restricted. The
+  # restriction rule removes a chunk by its subject only, so a text that names
+  # another issuer or instrument would stay when that one is restricted.
+  # There is no chunk for an ESG assessment: without the name of the issuer
+  # the text finds nothing. The scores are read with issuer_esg.
   - profile: issuer_profile
     subject: ifp:Issuer
     text: "{name} is an issuer. Its sector node is {classifiedAs.name}."
   - profile: instrument_profile
     subject: ifp:Instrument
-    text: "{name} is an instrument of type {instrumentType}, issued by {issuedBy.name}."
-  - profile: esg_note
-    subject: ifp:EsgAssessment
-    text: "{assesses.name} has a total ESG score of {totalScore}, assessed on {assessmentDate}."
+    text: "{name} is an instrument of type {instrumentType}."
   - profile: deal_note
     subject: ifp:DealEvent
-    text: "{headline} Status: {dealStatus}. Target: {targets.name}."
+    text: "{headline} Status: {dealStatus}."
 series:
   - { kind: eod_close, subjects: ifp:Instrument, window_days: 30 }
 extraction:

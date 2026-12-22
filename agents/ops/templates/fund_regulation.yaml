@@ -6,7 +6,7 @@ description: >-
   Regulations are invented stand-ins.
 parameters:
   - { name: fund, type: entity, class: ifp:Fund, required: true,
-      description: "Fund id, for example FND-EU-0001" }
+      description: "Fund id, for example FND-GL-0001" }
 result:
   subject: { var: fund, class: ifp:Fund, label: "{fund_name}" }
   columns:

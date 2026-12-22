@@ -13,7 +13,9 @@ What a build holds is decided here the way the builder decides it:
   2. of those, the classes and relations of the agent's projection spec.
 
 This is not the builder and not the query API. It leaves out the time pair,
-the build-identity check, the provenance pattern and the restriction rule.
+the build-identity check and the provenance pattern. The restriction rule of
+the query API (api/query-api.md, 4.2) is mimicked by restricted_row and
+restricted_chunk, so that a check can ask what is left after a restriction.
 """
 
 from __future__ import annotations
@@ -230,6 +232,58 @@ def run(agent: str, operation: str, cell: str, scope: str, parameters: dict) -> 
         )
     limit = spec["result"]["limit"]
     return {"rows": rows[:limit], "truncated": len(rows) > limit}
+
+
+def chunks(agent: str, cell: str, scope: str) -> list[dict]:
+    """The text chunks of one sample build, the way step 4 of the builder makes them.
+
+    One chunk per subject row of each chunk profile: the text pattern filled
+    from the subject and from the entities its relations lead to. A value the
+    sample world does not hold is left empty. Each chunk has "profile",
+    "subject_class", "subject_id" and "text".
+    """
+    graph = build_graph(agent, cell, scope)
+    out = []
+    for chunk in agentlib.projection(agent)["chunks"]:
+        cls = agentlib.term(chunk["subject"])
+        for subject in sorted(graph.subjects(RDF.type, cls)):
+
+            def value(match, subject=subject):
+                first, _, second = match.group(1).partition(".")
+                node = subject if not second else graph.value(subject, IFP[first])
+                found = None if node is None else graph.value(node, IFP[second or first])
+                return "" if found is None else str(found)
+
+            out.append(
+                {
+                    "profile": chunk["profile"],
+                    "subject_class": semlib.local(cls),
+                    "subject_id": as_text(subject),
+                    "text": agentlib.PLACEHOLDER_RE.sub(value, chunk["text"]),
+                }
+            )
+    return out
+
+
+def restricted_chunk(chunk: dict, entities: list[dict]) -> bool:
+    """The rule of the query API for a chunk: removed when its subject is restricted."""
+    return {"class": chunk["subject_class"], "id": chunk["subject_id"]} in entities
+
+
+def restricted_row(agent: str, operation: str, row: dict, entities: list[dict]) -> bool:
+    """The rule of the query API for a fact.
+
+    Removed when its subject (class and id), or the id in a column of type
+    entity, is a restricted entity.
+    """
+    spec = agentlib.template_spec(agent, operation)
+    ids = {entity["id"] for entity in entities}
+    subject = {"class": semlib.local(agentlib.term(spec["result"]["subject"]["class"])), "id": row["subject"]}
+    if subject in entities:
+        return True
+    return any(
+        column["type"] == "entity" and row["values"].get(column["name"]) in ids for column in spec["result"]["columns"]
+    )
 
 
 def matches(expected: dict, row: dict) -> bool:

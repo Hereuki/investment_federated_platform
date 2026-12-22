@@ -7,7 +7,7 @@ description: >-
   the excluded node of the stand-in sector hierarchy when it has one.
 parameters:
   - { name: mandate, type: entity, class: ifp:Mandate, required: true,
-      description: "Mandate id, for example MND-EU-001" }
+      description: "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001" }
 result:
   subject: { var: restriction, class: ifp:MandateRestriction, label: "Restriction of {mandate_name}" }
   columns:

@@ -50,9 +50,15 @@ derived_edges:
 scores:
   - { metric: pagerank, nodes: [ifp:Issuer], edges: [ifp:issuedBy, ifp:holdsInstrument] }
 chunks:
-  - profile: holding_summary
-    subject: ifp:Holding
-    text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}."
+  # A chunk text names its subject and nothing that can be restricted. The
+  # restriction rule removes a chunk by its subject only, so a text that names
+  # another issuer or instrument would stay when that one is restricted.
+  # There is no chunk for a holding: its text and its id name the instrument
+  # held. Positions are read with the templates, which return the instrument
+  # as a column the restriction rule can see.
+  - profile: instrument_profile
+    subject: ifp:Instrument
+    text: "{name} is an instrument of type {instrumentType}."
   - profile: portfolio_summary
     subject: ifp:Portfolio
     text: "{name} is a portfolio valued in {currency}."

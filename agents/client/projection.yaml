@@ -42,6 +42,9 @@ derived_edges: []
 scores:
   - { metric: degree, nodes: [ifp:Issuer], edges: [ifp:engagesWith] }
 chunks:
+  # A chunk text names its subject and nothing that can be restricted. The
+  # restriction rule removes a chunk by its subject only, so a text that names
+  # another issuer or instrument would stay when that one is restricted.
   - profile: mandate_summary
     subject: ifp:Mandate
     text: "{name} is a mandate given by {givenBy.name}. Objective: {objective}"
@@ -50,7 +53,7 @@ chunks:
     text: "Restriction of {restricts.name}: {restrictionText}"
   - profile: engagement_note
     subject: ifp:Engagement
-    text: "Engagement with {engagesWith.name}, status {engagementStatus}: {summary}"
+    text: "Stewardship engagement, status {engagementStatus}: {summary}"
 series: []
 extraction:
   enabled: false

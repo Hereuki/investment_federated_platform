@@ -4,6 +4,7 @@
     {
       "repo": "Qwen/Qwen3-4B-GGUF",
       "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+      "licence": "Apache-2.0",
       "files": [
         {
           "path": "Qwen3-4B-Q4_K_M.gguf",
@@ -15,6 +16,7 @@
     {
       "repo": "BAAI/bge-small-en-v1.5",
       "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "licence": "MIT",
       "files": [
         {
           "path": "config.json",

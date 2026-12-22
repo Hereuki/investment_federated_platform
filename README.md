@@ -136,6 +136,8 @@ Everything runs in containers. Commands run in the folder of this file.
 | Checks of the running skeleton: all healthy, open ports, barriers between networks, front door, a demo sign-in | `sh tests/skeleton/check.sh` (or the plain docker commands in `tests/README.md`) |
 | Compose files against the topology and the hand-over rules | `docker build -f tools/render.Dockerfile --target test .` |
 | Unit tests of one image | `docker build -f <folder>/Dockerfile --target test .` |
+| The real embedding server on the fetched model files | `sh tests/embedding/check.sh` (or the Compose command in `tests/README.md`) |
+| The model download against the real model site, alone (downloads 2.6 GB again) | `sh services/model-fetch/checks/real.sh` |
 | Sign-in against a real Keycloak behind the real front door, alone | see `deploy/images/keycloak/README.md` |
 
 `tests/README.md` says more. Each folder with a Dockerfile has a `README.md` and a
@@ -172,3 +174,6 @@ Everything runs in containers. Commands run in the folder of this file.
 ## Licence
 
 MIT. See `LICENSE`.
+
+The two models that the first start downloads are not part of this repository and have their
+own licences (Apache-2.0 and MIT). See `THIRD-PARTY-MODELS.md`.

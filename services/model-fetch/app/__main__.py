@@ -3,6 +3,7 @@
 Contract: docs/contracts/api/jobs.md, section 4.
 
 Order of work:
+  0. One log line per pinned model: repository, revision (commit), licence, size.
   1. /models/.complete is there and names the SHA-256 of this image's pins.json: nothing to
      do, no network use.
   2. Otherwise .complete is removed first. Then every file is checked (size and SHA-256) and
@@ -34,7 +35,7 @@ from ifp_common.settings import BaseSettings
 from pydantic import Field, field_validator
 
 from app import fetch
-from app.pins import PinsError, Wanted, load_pins, pins_sha256, wanted_files
+from app.pins import Pinned, PinsError, Wanted, load_pins, pins_sha256, wanted_files
 
 IFP_SERVICE = "model-fetch"
 MODELS_DIR = "/models"  # where Compose mounts the volume "models" for this job
@@ -93,7 +94,8 @@ class Settings(BaseSettings):
 
 
 def _write_json(path: str, data: dict) -> None:
-    """Temporary name in the same folder, then rename: a reader never sees half a file."""
+    """Temporary name in the same folder, written to the disk, then rename: a reader never
+    sees half a file. The rename is written to the disk too."""
     temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(data, handle, indent=2)
@@ -102,6 +104,7 @@ def _write_json(path: str, data: dict) -> None:
         os.fsync(handle.fileno())
     os.chmod(temporary, fetch.FILE_MODE)
     os.replace(temporary, path)
+    fetch._sync(os.path.dirname(path))
 
 
 def _already_complete(models_dir: str, pins_digest: str) -> bool:
@@ -144,6 +147,19 @@ def _check_volume(models_dir: str, wanted: list[Wanted], free_bytes: Callable[[s
         )
 
 
+def _log_pinned_models(lock: dict[str, list[Pinned]]) -> None:
+    """Say what this image may download: every model with its source revision and licence."""
+    for repo, files in lock.items():
+        log_event(
+            "model_pinned",
+            repo=repo,
+            revision=files[0].revision,
+            licence=files[0].licence,
+            files=len(files),
+            megabytes=sum(pinned.size for pinned in files) // 1_000_000,
+        )
+
+
 def run(
     settings: Settings,
     models_dir: str = MODELS_DIR,
@@ -154,12 +170,14 @@ def run(
 ) -> int:
     try:
         pins_digest = pins_sha256(pins_file)
+        lock = load_pins(pins_file)
+        _log_pinned_models(lock)
         if _already_complete(models_dir, pins_digest):
             log_event("already_complete")
             return 0
 
         wanted = wanted_files(
-            load_pins(pins_file),
+            lock,
             models_dir,
             settings.model_llm_repo,
             settings.model_llm_file,
@@ -186,8 +204,16 @@ def run(
                         percent=int(done * 100 / item.pinned.size) if item.pinned.size else 100,
                     )
 
+            def continued(have: int, item: Wanted = item) -> None:
+                log_event(
+                    "download_continued",
+                    file=item.pinned.name,
+                    percent=int(have * 100 / item.pinned.size) if item.pinned.size else 100,
+                )
+
             options = {
                 "progress": progress,
+                "continued": continued,
                 "retries": settings.model_fetch_retries,
                 "timeout": settings.model_fetch_timeout_seconds,
             }

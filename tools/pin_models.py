@@ -8,6 +8,11 @@ For every repository in the pins file it reads the current commit id from the do
 then the size and the SHA-256 of every listed file at that commit, and writes the file again
 with the same repositories and the same file lists (docs/contracts/api/jobs.md, section 4).
 
+The licence of a model is written by a person, not by this tool: "licence" in the pins file,
+after reading the model page (THIRD-PARTY-MODELS.md says how). The tool keeps it, reads the
+licence the download host states for the repository at the commit, and stops when the two
+differ: a licence that changed needs a person to look.
+
 With nothing on the host but Docker (the file is printed, so no folder is mounted):
 
     docker compose -f tools/compose.tools.yaml build pin-models
@@ -40,6 +45,7 @@ TIMEOUT_SECONDS = 60
 CHUNK = 1024 * 1024
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_LICENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$")
 
 
 class PinError(Exception):
@@ -69,6 +75,31 @@ def current_revision(base_url: str, repo: str) -> str:
     if not isinstance(revision, str) or not _REVISION.match(revision):
         raise PinError(f"{repo}: the download host did not name a commit id.")
     return revision
+
+
+def stated_licence(base_url: str, repo: str, revision: str) -> str | None:
+    """The licence the download host states for the repository at this commit (the header
+    block of its model card), or None if it states none."""
+    info = _json(f"{base_url}/api/models/{urllib.parse.quote(repo)}/revision/{revision}")
+    card = info.get("cardData") if isinstance(info, dict) else None
+    licence = card.get("license") if isinstance(card, dict) else None
+    return licence if isinstance(licence, str) and licence else None
+
+
+def checked_licence(base_url: str, repo: str, revision: str, written: object) -> str:
+    """The licence written in the pins file, if the download host states the same one."""
+    stated = stated_licence(base_url, repo, revision)
+    if not isinstance(written, str) or not _LICENCE.match(written):
+        raise PinError(
+            f"{repo}: the pins file names no licence. The download host states: {stated or 'none'}. Read "
+            'the model page, then write "licence" for this model into the pins file and run again.'
+        )
+    if stated is None or stated.lower() != written.lower():
+        raise PinError(
+            f"{repo}: the pins file says licence {written}, the download host states {stated or 'none'} "
+            f"at {revision}. Read the model page and correct the pins file and THIRD-PARTY-MODELS.md."
+        )
+    return written
 
 
 def listed_files(base_url: str, repo: str, revision: str) -> dict[str, dict]:
@@ -102,7 +133,8 @@ def pin(pins: dict, base_url: str, keep_revisions: bool) -> dict:
     for model in pins["models"]:
         repo = model["repo"]
         revision = model["revision"] if keep_revisions else current_revision(base_url, repo)
-        print(f"{repo} at {revision}", file=sys.stderr)
+        licence = checked_licence(base_url, repo, revision, model.get("licence"))
+        print(f"{repo} at {revision}, licence {licence}", file=sys.stderr)
         listing = listed_files(base_url, repo, revision)
         files = []
         for wanted in model["files"]:
@@ -112,7 +144,7 @@ def pin(pins: dict, base_url: str, keep_revisions: bool) -> dict:
             size, sha256 = size_and_sha256(base_url, repo, revision, path, listing[path])
             print(f"  {path}: {size} bytes", file=sys.stderr)
             files.append({"path": path, "bytes": size, "sha256": sha256})
-        models.append({"repo": repo, "revision": revision, "files": files})
+        models.append({"repo": repo, "revision": revision, "licence": licence, "files": files})
     return {"pins_version": 1, "models": models}
 
 

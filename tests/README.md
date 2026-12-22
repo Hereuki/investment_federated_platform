@@ -11,6 +11,8 @@ Python, Node or any other tool on the host.
 | Unit tests of the shared package | `libs/ifp_common/tests` | `docker build -f deploy/images/python-base/Dockerfile --target test .` |
 | Checks of the Compose files against the topology | `tests/compose` | `docker build -f tools/render.Dockerfile --target test .` |
 | Checks of the running skeleton | `tests/skeleton` | section "Skeleton checks" below |
+| Checks of the real embedding server | `tests/embedding` | section "Embedding checks" below |
+| `model-fetch` against the real model site | `services/model-fetch/checks` | `sh services/model-fetch/checks/real.sh` (`services/model-fetch/README.md`) |
 | Tests of the whole running platform | the five image folders below | Containers of the Compose profile `test` |
 
 Every command runs from the repository root. A failed test fails the build.
@@ -26,6 +28,7 @@ Then add `--build-context ifp/python-base=docker-image://ifp/python-base` to the
 |---|---|---|---|
 | `compose/` | none | none | Compares the Compose files with `docs/contracts/topology.yaml` and the hand-over rules. |
 | `skeleton/` | `ifp/skeleton-checks` | its own Compose file, not part of the platform | Checks the running skeleton: barriers between the networks, the front door, a demo sign-in. |
+| `embedding/` | `ifp/embedding-checks` | its own Compose file, not part of the platform | Checks the real embedding server on the fetched model files: 384 numbers, the same text gives the same vector, limits, no network, read-only volume. |
 | `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` | Will stand in for the hosted model API, so the hosted route is tested without a key. |
 | `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` | Will be an agent that breaks the rules on purpose. It takes the place of `agent-client-m001-<cell>`. |
 | `wall/` | `ifp/wall-tests` | `wall-tests-<cell>` | Will hold the barrier tests: an unregistered caller tries every forbidden path and expects a refusal. |
@@ -149,6 +152,30 @@ docker compose -f tests/skeleton/compose.yaml run --rm from-agent-eu deny=record
 - A barrier is checked from 12 places, not from all 102 services. `tests/compose` checks
   the network list of every service against the topology.
 - The pages are fetched by a small HTTP client, not by a browser*.
+
+## Embedding checks
+
+They start the real embedding server twice, on the model files that `model-fetch` put into
+the volume `ifp_models`, on a network with no route out, and ask it questions. The platform
+must have been started once (for the volume); it does not have to run. Nothing of the
+platform is changed.
+
+Any shell:
+
+```
+docker compose -f tests/embedding/compose.yaml up --build --abort-on-container-exit --exit-code-from checks
+docker compose -f tests/embedding/compose.yaml down
+```
+
+With a POSIX shell, and with more checks (no download, no write to the volume, a start with
+no network at all):
+
+```
+sh tests/embedding/check.sh
+```
+
+Every line must start with `ok`. `tests/embedding/README.md` says what the lines mean and
+what the server really answers.
 
 ## Skeleton state of the test profile
 

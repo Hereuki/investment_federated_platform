@@ -1,4 +1,6 @@
 """Cases of model-fetch. The numbers in the test names are the case numbers of TESTPLAN.md.
+TESTPLAN.md also says which of them cover the cases JMF-01 to JMF-07 of
+docs/test-plans/job-model-fetch.md.
 
 Every download in these tests goes to the small server of conftest.py on 127.0.0.1.
 """
@@ -6,6 +8,7 @@ Every download in these tests goes to the small server of conftest.py on 127.0.0
 import hashlib
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -32,6 +35,11 @@ CONTRACT_ENV = {
 LLM_DATA = FILES[(LLM_REPO, REVISION_LLM, LLM_FILE)]
 LLM_PATH = f"/{LLM_REPO}/resolve/{REVISION_LLM}/{LLM_FILE}"
 NO_SLEEP = {"sleep": lambda seconds: None}
+NOTICE_FILE = "/app/THIRD-PARTY-MODELS.md"  # copied into the test stage by the Dockerfile
+
+
+def log_lines(text):
+    return [json.loads(line) for line in text.splitlines() if line.startswith("{")]
 
 
 def settings(site, models, **changes):
@@ -105,6 +113,16 @@ def test_01_the_pins_file_of_the_image_pins_the_two_models_of_the_contract():
         "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/"
         "bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"
     )
+    # Every entry: repository name, file name, size, checksum and licence (JMF-07).
+    for item in wanted:
+        entry = item.pinned
+        assert entry.repo and entry.name and len(entry.revision) == 40 and len(entry.sha256) == 64
+        assert isinstance(entry.size, int) and entry.size > 0
+    assert {item.pinned.repo: item.pinned.licence for item in wanted} == {
+        "Qwen/Qwen3-4B-GGUF": "Apache-2.0",
+        "BAAI/bge-small-en-v1.5": "MIT",
+    }
+    assert set(pinned) == {"Qwen/Qwen3-4B-GGUF", "BAAI/bge-small-en-v1.5"}  # nothing else is pinned
 
 
 def test_02_a_first_run_downloads_every_file_to_its_place(site, models, lock_file):
@@ -273,6 +291,65 @@ def test_16_requests_carry_the_user_agent_and_no_token_or_cookie(site, models, l
         assert "Authorization" not in headers and "Cookie" not in headers
 
 
+def test_17_every_run_logs_each_pinned_model_with_revision_and_licence(site, models, lock_file, capsys):
+    expected = {
+        LLM_REPO: {"repo": LLM_REPO, "revision": REVISION_LLM, "licence": "Apache-2.0", "files": 1, "megabytes": 3},
+        EMBED_REPO: {"repo": EMBED_REPO, "revision": REVISION_EMBED, "licence": "MIT", "files": 4, "megabytes": 1},
+    }
+    for last_event in ("download_done", "already_complete"):  # a first run, then a run with nothing to do
+        assert go(site, models, lock_file) == 0
+        lines = log_lines(capsys.readouterr().out)
+        named = {line["detail"]["repo"]: line["detail"] for line in lines if line["event"] == "model_pinned"}
+        assert named == expected
+        assert lines[-1]["event"] == last_event
+        assert [line["event"] for line in lines[:2]] == ["model_pinned", "model_pinned"]  # said first
+
+
+def test_18_the_notice_file_lists_every_pinned_model_with_licence_revision_and_size():
+    """THIRD-PARTY-MODELS.md (repository root) must say what pins.json pins."""
+    with open(PINS_FILE, encoding="utf-8") as handle:
+        models_json = json.load(handle)["models"]
+    with open(NOTICE_FILE, encoding="utf-8") as handle:
+        notice = handle.read()
+    rows = [line for line in notice.splitlines() if line.startswith("|")]
+    for model in models_json:
+        mine = [row for row in rows if f"`{model['repo']}`" in row]
+        assert len(mine) == 1, f"{model['repo']}: expected one table row in THIRD-PARTY-MODELS.md"
+        cells = [cell.strip() for cell in mine[0].strip("|").split("|")]
+        total = sum(entry["bytes"] for entry in model["files"])
+        assert f"`{model['revision']}`" in cells, model["repo"]
+        assert model["licence"] in cells, model["repo"]
+        assert str(len(model["files"])) in cells, model["repo"]
+        assert f"{total:,}".replace(",", " ") in cells, model["repo"]
+    model_rows = [row for row in rows if re.match(r"^\|\s*`[^`/ ]+/[^`/ ]+`\s*\|", row)]
+    assert len(model_rows) == len(models_json)  # no row for a model that is not pinned
+
+
+def test_19_a_run_that_failed_half_way_is_finished_by_the_next_run(site, models, lock_file, capsys):
+    """JMF-03: the connection drops, the job ends; the job is run again."""
+    target = os.path.join(models, "llm", LLM_FILE)
+    site.rules[LLM_FILE] = {"drop_after": 1_500_000, "times": 1, "then": {"status": 503}}
+    assert go(site, models, lock_file, model_fetch_retries=2) == EXIT_NOT_DOWNLOADED
+    assert "could not download tiny.gguf" in capsys.readouterr().err
+    assert not os.path.exists(target)  # nothing under the final name
+    assert not os.path.exists(os.path.join(models, ".complete"))
+    with open(target + ".part", "rb") as handle:
+        kept = handle.read()
+    assert 0 < len(kept) < len(LLM_DATA) and LLM_DATA.startswith(kept)  # what arrived is kept
+
+    site.rules.clear()
+    site.requests.clear()
+    assert go(site, models, lock_file) == 0
+    assert site.requests == [(LLM_PATH, f"bytes={len(kept)}-")]  # only the rest, of only this file
+    with open(target, "rb") as handle:
+        assert handle.read() == LLM_DATA
+    assert tree(models) == EXPECTED_TREE
+    continued = [line for line in log_lines(capsys.readouterr().out) if line["event"] == "download_continued"]
+    assert [line["detail"] for line in continued] == [
+        {"file": LLM_FILE, "percent": len(kept) * 100 // len(LLM_DATA)}
+    ]
+
+
 # ---- what it must refuse
 
 def test_20_a_wrong_checksum_is_refused_and_nothing_is_put_in_place(site, models, lock_file, capsys):
@@ -380,9 +457,17 @@ def test_27_a_target_that_climbs_out_of_the_models_folder_is_refused(site, model
         ([{"repo": "A/b", "revision": "<40 hex>", "files": [{"path": "x", "bytes": 1, "sha256": "0" * 64}]}], "full commit id"),
         ([{"repo": "A/b", "revision": "c" * 40, "files": []}], "lists no file"),
         ([{"repo": "http://evil/a", "revision": "c" * 40, "files": [{"path": "x", "bytes": 1, "sha256": "0" * 64}]}], "repository name"),
+        ([{"repo": "A/b", "revision": "c" * 40, "licence": None, "files": [{"path": "x", "bytes": 1, "sha256": "0" * 64}]}], "needs licence"),
+        ([{"repo": "A/b", "revision": "c" * 40, "licence": "", "files": [{"path": "x", "bytes": 1, "sha256": "0" * 64}]}], "needs licence"),
+        ([{"repo": "A/b", "revision": "c" * 40, "licence": "<licence>", "files": [{"path": "x", "bytes": 1, "sha256": "0" * 64}]}], "needs licence"),
     ],
 )
 def test_28_a_pins_file_that_does_not_pin_properly_is_refused(tmp_path, models_json, word):
+    for model in models_json:
+        if "licence" not in model:
+            model["licence"] = "MIT"  # every case but the licence cases has one
+        elif model["licence"] is None:
+            del model["licence"]
     path = tmp_path / "bad.pins.json"
     path.write_text(json.dumps({"pins_version": 1, "models": models_json}), encoding="utf-8")
     with pytest.raises(pins.PinsError, match=word):
@@ -463,3 +548,141 @@ def test_34_every_setting_but_the_three_common_ones_has_the_default_of_the_contr
     for key, value in CONTRACT_ENV.items():
         assert getattr(made, key.lower()) == value
     assert made.model_fetch_retries == 5 and made.model_fetch_timeout_seconds == 60
+
+
+def test_36_a_redirect_to_a_host_that_is_not_listed_is_refused_before_any_connection(
+    site, models, lock_file, capsys
+):
+    """JMF-06. The fake site answers the large file with a redirect to another host name
+    ("localhost" is another name than 127.0.0.1, the host of MODEL_FETCH_BASE_URL)."""
+    site.rules[LLM_FILE] = {"redirect": True, "to_host": "localhost"}
+    assert go(site, models, lock_file) == EXIT_NOT_DOWNLOADED
+    captured = capsys.readouterr()
+    assert captured.err == (
+        "model-fetch: could not download tiny.gguf: 127.0.0.1 sent the request on to localhost, which is "
+        "not on the list of download hosts. It was not followed and nothing was asked of that host.\n"
+    )
+    assert not any(path.startswith("/cdn") for path, _ in site.requests)  # no request went there
+    assert sum(1 for path, _ in site.requests if path == LLM_PATH) == 1  # and it is not tried again
+    assert not os.path.exists(os.path.join(models, "llm", LLM_FILE))
+    assert not os.path.exists(os.path.join(models, "llm", LLM_FILE + ".part"))
+    assert not os.path.exists(os.path.join(models, ".complete"))
+    failed = [line for line in log_lines(captured.out) if line["event"] == "download_failed"]
+    assert failed[0]["detail"] == {"exit_code": 1, "reason": "redirect to a host that is not listed"}
+
+
+def test_37_a_redirect_to_a_listed_host_is_followed(site, models, lock_file, monkeypatch):
+    """The other half of JMF-06: the address list is changed, and the same redirect is followed."""
+    monkeypatch.setattr(fetch, "DOWNLOAD_HOSTS", ("localhost",))
+    site.rules[LLM_FILE] = {"redirect": True, "to_host": "localhost"}
+    assert go(site, models, lock_file) == 0
+    assert ("/cdn" + LLM_PATH, None) in site.requests
+    with open(os.path.join(models, "llm", LLM_FILE), "rb") as handle:
+        assert handle.read() == LLM_DATA
+
+
+@pytest.mark.parametrize(
+    "host, listed",
+    [
+        ("huggingface.co", True),  # the host of MODEL_FETCH_BASE_URL itself
+        ("HuggingFace.co", True),
+        ("us.aws.cdn.hf.co", True),  # where the model site sent the large files on 2026-12-22
+        ("cdn-lfs.huggingface.co", True),
+        ("hf.co", False),  # only names that end with ".hf.co" are listed, and the base host
+        ("example.com", False),
+        ("evilhf.co", False),
+        ("hf.co.example.com", False),
+        ("huggingface.co.example.com", False),
+        ("127.0.0.1", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_38_the_list_of_download_hosts(host, listed):
+    assert fetch.DOWNLOAD_HOSTS == (".huggingface.co", ".hf.co")
+    assert fetch.host_is_listed(host, "huggingface.co") is listed
+
+
+@pytest.mark.parametrize(
+    "new_url, word",
+    [
+        ("http://us.aws.cdn.hf.co/file", "does not use https"),  # a listed host, but no https
+        ("ftp://huggingface.co/file", "does not use https"),
+        ("https://example.com/file", "not on the list of download hosts"),
+        ("https://user@example.com:443/file", "not on the list of download hosts"),
+    ],
+)
+def test_39_a_redirect_away_from_https_or_from_the_list_is_refused(new_url, word):
+    with pytest.raises(fetch.HostRefused, match=word):
+        fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", new_url, "file")
+    fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", "https://us.aws.cdn.hf.co/x?y=1", "file")
+    fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", "https://huggingface.co/api/other", "file")
+
+
+def test_45_a_server_that_ignores_range_and_cuts_every_answer_ends_the_job_after_a_few_tries(
+    site, models, lock_file, capsys
+):
+    """Every answer starts the file again and breaks at the same place: bytes arrive, but the
+    file never gets longer. That is no progress, so the tries are counted and waited for."""
+    site.rules[LLM_FILE] = {"ignore_range": True, "drop_after": 1_000_000}
+    waits = []
+    code = run(settings(site, models, model_fetch_retries=3), models, lock_file, sleep=waits.append)
+    assert code == EXIT_NOT_DOWNLOADED
+    assert "could not download tiny.gguf" in capsys.readouterr().err
+    asked = sum(1 for path, _ in site.requests if path == LLM_PATH)
+    assert asked == 1 + 3  # the first answer was progress; MODEL_FETCH_RETRIES more were not
+    assert waits == [1, 2]  # it waits between the tries, longer each time
+    assert os.path.getsize(os.path.join(models, "llm", LLM_FILE + ".part")) == 1_000_000  # what arrived is kept
+    assert not os.path.exists(os.path.join(models, "llm", LLM_FILE))
+    assert not os.path.exists(os.path.join(models, ".complete"))
+
+
+def test_46_a_line_that_breaks_again_and_again_still_finishes_while_the_file_grows(site, models, lock_file):
+    """More broken answers than MODEL_FETCH_RETRIES, but each one makes the file longer."""
+    site.rules[LLM_FILE] = {"drop_after": 500_000}
+    waits = []
+    code = run(settings(site, models, model_fetch_retries=2), models, lock_file, sleep=waits.append)
+    assert code == 0
+    ranges = [header for path, header in site.requests if path == LLM_PATH]
+    assert len(ranges) > 2 + 1 and ranges[0] is None
+    starts = [int(header[len("bytes="):-1]) for header in ranges[1:]]
+    assert starts == sorted(set(starts))  # every request continues further on
+    assert waits == []  # a try that made the file longer is not waited for
+    with open(os.path.join(models, "llm", LLM_FILE), "rb") as handle:
+        assert handle.read() == LLM_DATA
+
+
+def test_47_a_file_is_written_to_the_disk_before_it_gets_its_final_name(site, models, lock_file, monkeypatch):
+    """The order for every downloaded file: its bytes to the disk, the rename, the folder to
+    the disk. `.complete` gets its name after all of them."""
+    steps = []
+    real_sync, real_replace = fetch._sync, os.replace
+
+    def sync(path):
+        steps.append(("sync", path))
+        real_sync(path)
+
+    def replace(source, target):
+        steps.append(("replace", source, target))
+        real_replace(source, target)
+
+    monkeypatch.setattr(fetch, "_sync", sync)
+    monkeypatch.setattr(os, "replace", replace)
+    assert go(site, models, lock_file) == 0
+    for relative in EXPECTED_TREE:
+        if "/" not in relative:
+            continue  # checksums.json and .complete
+        target = os.path.join(models, relative)
+        renamed = steps.index(("replace", target + ".part", target))
+        assert steps[renamed - 1] == ("sync", target + ".part"), relative
+        assert steps[renamed + 1] == ("sync", os.path.dirname(target)), relative
+    marker = os.path.join(models, ".complete")
+    assert steps[-2:] == [("replace", marker + ".tmp", marker), ("sync", models)]
+
+    synced = []
+    real_fsync = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (synced.append(os.fstat(fd).st_ino), real_fsync(fd)))
+    monkeypatch.setattr(fetch, "_sync", real_sync)
+    for path in (os.path.join(models, "llm", LLM_FILE), os.path.join(models, "llm")):
+        fetch._sync(path)  # a file and a folder
+    assert synced == [os.stat(os.path.join(models, "llm", LLM_FILE)).st_ino, os.stat(os.path.join(models, "llm")).st_ino]

@@ -9,7 +9,7 @@ body {
 }
 
 .page {
-  max-width: 40rem;
+  max-width: 60rem;
   margin: 4rem auto;
   padding: 0 1.5rem;
 }
@@ -33,3 +33,22 @@ h1 {
 .cell {
   font-size: 1.15rem;
 }
+
+.frame { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+.demo { font-size: 0.85rem; opacity: 0.8; }
+.person { margin-left: auto; }
+.ask { display: grid; gap: 0.75rem; }
+.ask textarea { font: inherit; padding: 0.5rem; }
+.route { margin: 0; font-size: 0.9rem; }
+.button, button { display: inline-block; padding: 0.4rem 1rem; border: 1px solid currentColor; border-radius: 0.3rem; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.refusal { padding: 0.5rem 0.75rem; border-left: 4px solid #c0392b; }
+.progress { font-style: italic; }
+.chip { font-size: 0.9rem; }
+.notice.synthetic, .banner.warn { padding: 0.4rem 0.75rem; border-left: 4px solid #d68910; }
+.banner.ok { padding: 0.4rem 0.75rem; border-left: 4px solid #1e8449; }
+.question { font-weight: 600; }
+.facts { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.facts th, .facts td { border-bottom: 1px solid rgba(127, 127, 127, 0.4); padding: 0.3rem; text-align: left; vertical-align: top; }
+.receipt { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; font-size: 0.9rem; }
+.receipt dt { font-weight: 600; }
+.ref { font-family: ui-monospace, monospace; }

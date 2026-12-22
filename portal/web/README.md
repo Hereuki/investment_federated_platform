@@ -3,22 +3,40 @@
 React 19, Vite 8, TypeScript. Every package is pinned to an exact version in `package.json`
 and `package-lock.json`.
 
-**Skeleton:** one placeholder page. It names the cell (EU or US) and says that the stack is a
-skeleton: you cannot sign in or ask a question yet. The real pages come with the portal
-branch.
+**Demo branch:** the pages of the one end-to-end demonstration. `/signin` (cell badge, the
+sign-in button, the sign-in error sentences) and one Ask screen: pick the working context and
+the agent, see where the question would go (the model route, "stub model" when the engine is
+the stub), type the question, watch the progress lines, read the answer with its facts table,
+the "Synthetic data" notice, the evidence banner and the receipt (audit reference, agent, model
+route, operations, build time). The frame shows the cell, "Demonstration: all data is
+synthetic", the person and "Sign out".
+
+Calls: `GET /api/v1/me`, `GET /api/v1/contexts`, `POST /api/v1/turns`, the event stream
+(`src/api/turnStream.ts`, `EventSource`), `GET /api/v1/turns/{id}` when the stream ended
+without text or receipt, `POST /api/v1/auth/logout`. Changing requests carry the CSRF header
+named by `/me`.
+
+## Not built in the demo branch
+
+History, Library, Help, conversations and follow-ups, the context picker page, suggested
+questions, the time chip, cross-region totals, cancel and "change agent", feedback, pins, the
+Graph, Time and Withheld tabs, the steward and oversight areas, the router library, TanStack
+Query, and the client generated from the OpenAPI document (`src/api/client.ts` is written by
+hand). Unit tests cover the stream reader and the answer view only (16 cases with the cell
+and sign-in screen tests); WEB-07 to WEB-10 (browser) are not run.
 
 ## How the page knows its cell
 
-There is no API to ask yet. The page reads the port of its own address: 8080 is the EU
-portal, 8081 is the US portal. On any other port it does not guess; it says that the address
-is not one of the two portal addresses. (`src/cell.ts`)
+The port of its own address: 8080 is the EU portal, 8081 is the US portal (`src/cell.ts`).
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `index.html`, `src/main.tsx` | The entry of the page. |
-| `src/App.tsx`, `src/styles.css` | The placeholder page. |
+| `src/App.tsx`, `src/styles.css` | The sign-in and Ask screens. |
+| `src/Answer.tsx` | The answer: text, facts table, receipt. |
+| `src/api/client.ts`, `src/api/turnStream.ts` | Calls to the portal; the event-stream reader. |
 | `src/cell.ts` | Port to cell. |
 | `src/*.test.ts`, `src/*.test.tsx` | Unit tests (`vitest`). |
 | `package.json`, `package-lock.json`, `.npmrc` | The pinned packages. |
@@ -57,7 +75,7 @@ It writes `portal/web/package-lock.json`. Then run the test command above.
 
 ## Measured
 
-- Type check passes. 6 unit tests pass. The built script file is about 220 kB.
+- Type check passes. 16 unit tests pass.
 - The development server image was started once: it served the page on port 5173 as user
   `node` and used about 180 MiB.
 - The stage `lock` made the same `package-lock.json` as the committed one.

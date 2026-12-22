@@ -5,121 +5,112 @@ package ifp.query
 # Asked by every query API instance (query-api, steward-query, systems-query, xregion-query)
 # once per request, after the build is found and before any data is read.
 #
-# allow is true only when deny is empty. deny is a set of reason codes for the audit trail.
-# Reads input and data.ifp only.
+# The package document holds exactly two rules, allow and deny; everything else is a function
+# of the input, so that it never shows in the answer. deny is a set of reason codes for the
+# audit trail. Reads input and data.ifp only.
 
 default allow := false
 
-allow if count(deny) == 0
+allow if {
+	input_valid(input)
+	count(deny) == 0
+}
 
 # ---------------------------------------------------------------- the shape of the input
 
-top_keys := {"cell", "region", "instance", "caller", "session", "request", "build"}
+deny contains "input_invalid" if not input_valid(input)
 
-session_keys := {
-	"sid", "kind", "sub_type", "roles", "agent", "projection", "contract", "holder",
-	"wall_scope", "walls", "all_walls", "region", "purpose", "tp", "flags",
-}
+# A request without any input. (A function called with an undefined argument is undefined,
+# and so is its negation: the line above does not fire then.)
+deny contains "input_invalid" if not input
 
-request_keys := {"contract", "operation", "kind", "surface", "all_walls"}
-
-build_keys := {"build_id", "projection", "wall_scope", "region", "status", "time_mode", "as_of", "known_at"}
-
-request_kinds := {"template", "platform", "aggregate", "other_region", "steward_sparql", "restriction_list", "restriction_check"}
-
-region_of_cell := {"eu": "EU", "us": "US"}
-
-deny contains "input_invalid" if not input_valid
-
-input_valid if {
-	is_object(input)
-	object_with_keys(input, top_keys)
-	object_with_keys(input.session, session_keys)
-	object_with_keys(input.request, request_keys)
-	region_of_cell[input.cell] == input.region
-	is_string(input.instance)
-	is_string(input.caller)
-	is_string(input.session.kind)
-	is_array(input.session.walls)
-	every w in input.session.walls {
+input_valid(inp) if {
+	keys_are(inp, {"cell", "region", "instance", "caller", "session", "request", "build"})
+	keys_are(inp.session, {
+		"sid", "kind", "sub_type", "roles", "agent", "projection", "contract", "holder",
+		"wall_scope", "walls", "all_walls", "region", "purpose", "tp", "flags",
+	})
+	keys_are(inp.request, {"contract", "operation", "kind", "surface", "all_walls"})
+	{"eu": "EU", "us": "US"}[inp.cell] == inp.region
+	is_string(inp.instance)
+	is_string(inp.caller)
+	is_string(inp.session.kind)
+	is_array(inp.session.walls)
+	every w in inp.session.walls {
 		is_string(w)
 	}
-	is_boolean(input.session.all_walls)
-	is_object(input.session.tp)
-	is_object(input.session.flags)
-	is_string(input.request.contract)
-	is_string(input.request.operation)
-	input.request.kind in request_kinds
-	input.request.surface in {"rest", "mcp"}
-	is_boolean(input.request.all_walls)
-	build_valid
+	is_boolean(inp.session.all_walls)
+	is_object(inp.session.tp)
+	is_object(inp.session.flags)
+	is_string(inp.request.contract)
+	is_string(inp.request.operation)
+	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_sparql", "restriction_list", "restriction_check"}
+	inp.request.surface in {"rest", "mcp"}
+	is_boolean(inp.request.all_walls)
+	build_valid(inp.build)
 }
 
-build_valid if is_null(input.build)
+build_valid(b) if is_null(b)
 
-build_valid if object_with_keys(input.build, build_keys)
+build_valid(b) if keys_are(b, {"build_id", "projection", "wall_scope", "region", "status", "time_mode", "as_of", "known_at"})
 
-object_with_keys(obj, keys) if {
+keys_are(obj, keys) if {
 	is_object(obj)
 	{k | some k, _ in obj} == keys
 }
 
-# ---------------------------------------------------------------- facts used below
+# ---------------------------------------------------------------- facts, as functions of the input
 
-session := object.get(input, "session", {})
-
-req := object.get(input, "request", {})
-
-flags := object.get(session, "flags", {})
-
-tp := object.get(session, "tp", {})
-
-kind_of_instance := {
+kind_of_instance(instance) := {
 	"query-api": "agent",
 	"steward-query": "steward",
 	"systems-query": "system",
 	"xregion-query": "xregion",
-}
-
-steward_mode if input.instance == "steward-query"
-
-scope := data.ifp.wall_scopes[session.wall_scope]
-
-contract := data.ifp.contracts[session.contract]
-
-# ---------------------------------------------------------------- instance and session kind
-
-deny contains "instance_kind_mismatch" if not kind_of_instance[input.instance] == session.kind
+}[instance]
 
 # Which request kinds an instance serves. steward-query and xregion-query are held to their
 # kinds by the checks steward_session_required and aggregate_only below.
-kinds_of_instance := {
+kinds_of_instance(instance) := {
 	"query-api": {"template", "platform", "other_region", "restriction_check"},
 	"systems-query": {"template", "platform"},
+}[instance]
+
+steward_mode(inp) if inp.instance == "steward-query"
+
+scope(inp) := data.ifp.wall_scopes[inp.session.wall_scope]
+
+contract(inp) := data.ifp.contracts[inp.session.contract]
+
+# ---------------------------------------------------------------- instance and session kind
+
+deny contains "instance_kind_mismatch" if not instance_fits_kind(input)
+
+# (A function call inside a negated comparison is evaluated outside the negation, so the
+# comparison is wrapped in a function of its own.)
+instance_fits_kind(inp) if kind_of_instance(inp.instance) == inp.session.kind
+
+deny contains "instance_kind_mismatch" if {
+	kinds := kinds_of_instance(input.instance)
+	not input.request.kind in kinds
 }
 
 deny contains "instance_kind_mismatch" if {
-	kinds_of_instance[input.instance]
-	not req.kind in kinds_of_instance[input.instance]
+	input.request.kind == "restriction_check"
+	not restriction_check_caller(input)
+}
+
+restriction_check_caller(inp) if {
+	inp.instance == "query-api"
+	inp.caller == "ask-service"
 }
 
 deny contains "instance_kind_mismatch" if {
-	req.kind == "restriction_check"
-	not restriction_check_caller
-}
-
-restriction_check_caller if {
-	input.instance == "query-api"
-	input.caller == "ask-service"
-}
-
-deny contains "instance_kind_mismatch" if {
-	req.kind == "other_region"
+	input.request.kind == "other_region"
 	input.instance != "query-api"
 }
 
 deny contains "instance_kind_mismatch" if {
-	req.kind == "restriction_list"
+	input.request.kind == "restriction_list"
 	input.instance != "steward-query"
 }
 
@@ -127,26 +118,26 @@ deny contains "instance_kind_mismatch" if {
 
 deny contains "caller_not_holder" if {
 	input.instance in {"query-api", "systems-query"}
-	not caller_is_holder
-	not ask_service_exception
+	not caller_is_holder(input)
+	not ask_service_exception(input)
 }
 
-caller_is_holder if {
-	is_string(session.holder)
-	input.caller == session.holder
+caller_is_holder(inp) if {
+	is_string(inp.session.holder)
+	inp.caller == inp.session.holder
 }
 
-ask_service_exception if {
-	input.instance == "query-api"
-	input.caller == "ask-service"
-	req.operation == "request_build"
-	req.kind == "platform"
+ask_service_exception(inp) if {
+	inp.instance == "query-api"
+	inp.caller == "ask-service"
+	inp.request.operation == "request_build"
+	inp.request.kind == "platform"
 }
 
-ask_service_exception if {
-	input.instance == "query-api"
-	input.caller == "ask-service"
-	req.kind == "restriction_check"
+ask_service_exception(inp) if {
+	inp.instance == "query-api"
+	inp.caller == "ask-service"
+	inp.request.kind == "restriction_check"
 }
 
 deny contains "caller_not_holder" if {
@@ -161,169 +152,167 @@ deny contains "caller_not_holder" if {
 
 # ---------------------------------------------------------------- the session's scope
 
-deny contains "scope_mismatch" if not scope_holds
+deny contains "scope_mismatch" if not scope_holds(input)
 
-scope_holds if {
-	session.region == input.region
-	scope.cell == input.cell
-	scope.region == input.region
-	session_walls_hold
+scope_holds(inp) if {
+	s := scope(inp)
+	inp.session.region == inp.region
+	s.cell == inp.cell
+	s.region == inp.region
+	session_walls_hold(inp, s)
 }
 
 # An ordinary scope: the token's walls are exactly the scope's walls.
-session_walls_hold if {
-	scope.all_walls == false
-	session.all_walls == false
-	{w | some w in session.walls} == {w | some w in scope.walls}
+session_walls_hold(inp, s) if {
+	s.all_walls == false
+	inp.session.all_walls == false
+	{w | some w in inp.session.walls} == {w | some w in s.walls}
 }
 
 # The all-walls scope: walls [] and all_walls true (tokens.md, 3.2, rule 5), steward only.
-session_walls_hold if {
-	scope.all_walls == true
-	session.all_walls == true
-	session.kind == "steward"
-	session.walls == []
+session_walls_hold(inp, s) if {
+	s.all_walls == true
+	inp.session.all_walls == true
+	inp.session.kind == "steward"
+	inp.session.walls == []
 }
 
 # ---------------------------------------------------------------- contract and operation
 
 deny contains "contract_mismatch" if {
-	not steward_mode
-	not contract_holds
+	not steward_mode(input)
+	not contract_holds(input)
 }
 
-contract_holds if {
-	req.contract == session.contract
-	contract.projection == session.projection
-	purpose_holds
+contract_holds(inp) if {
+	c := contract(inp)
+	inp.request.contract == inp.session.contract
+	c.projection == inp.session.projection
+	purpose_holds(inp, c)
 }
 
 # The session's purpose is the contract's. A cross-region session carries the purpose of its
 # kind (api/session-service.md, 5.7), not the contract's.
-purpose_holds if {
-	session.kind != "xregion"
-	contract.purpose == session.purpose
+purpose_holds(inp, c) if {
+	inp.session.kind != "xregion"
+	c.purpose == inp.session.purpose
 }
 
-purpose_holds if {
-	session.kind == "xregion"
-	data.ifp.purposes[session.purpose].session_kind == "xregion"
-}
-
-deny contains "operation_not_in_contract" if {
-	not steward_mode
-	not operation_holds
+purpose_holds(inp, _) if {
+	inp.session.kind == "xregion"
+	data.ifp.purposes[inp.session.purpose].session_kind == "xregion"
 }
 
 deny contains "operation_not_in_contract" if {
-	steward_mode
-	req.kind == "restriction_list"
-	req.operation != "restriction_list"
+	not steward_mode(input)
+	not operation_holds(input)
 }
 
-operation_holds if {
-	req.kind in {"template", "aggregate", "other_region"}
-	req.operation in contract.operations
+deny contains "operation_not_in_contract" if {
+	steward_mode(input)
+	input.request.kind == "restriction_list"
+	input.request.operation != "restriction_list"
 }
 
-operation_holds if {
-	req.kind == "platform"
-	req.operation in contract.platform_operations
+operation_holds(inp) if {
+	inp.request.kind in {"template", "aggregate", "other_region"}
+	inp.request.operation in contract(inp).operations
 }
 
-operation_holds if {
-	req.kind in {"restriction_check", "restriction_list"}
-	req.operation == req.kind
+operation_holds(inp) if {
+	inp.request.kind == "platform"
+	inp.request.operation in contract(inp).platform_operations
+}
+
+operation_holds(inp) if {
+	inp.request.kind in {"restriction_check", "restriction_list"}
+	inp.request.operation == inp.request.kind
 }
 
 # ---------------------------------------------------------------- the build
 
-build_reading_operations := {"semantic_search", "series_at", "latest_value"}
+build_needed(inp) if inp.request.kind in {"template", "aggregate"}
 
-build_needed if req.kind in {"template", "aggregate"}
-
-build_needed if {
-	req.kind == "platform"
-	req.operation in build_reading_operations
+build_needed(inp) if {
+	inp.request.kind == "platform"
+	inp.request.operation in {"semantic_search", "series_at", "latest_value"}
 }
 
 deny contains "build_required" if {
-	build_needed
+	build_needed(input)
 	not is_object(input.build)
 }
 
 deny contains "build_required" if {
-	req.kind == "other_region"
+	input.request.kind == "other_region"
 	not is_null(input.build)
 }
 
 deny contains "build_mismatch" if {
 	is_object(input.build)
-	not build_holds
+	not build_holds(input)
 }
 
-build_holds if {
-	input.build.projection == session.projection
-	input.build.wall_scope == session.wall_scope
-	input.build.region == session.region
-	input.build.status == "live"
-	input.build.time_mode == tp.mode
-	build_time_pair_holds
+build_holds(inp) if {
+	inp.build.projection == inp.session.projection
+	inp.build.wall_scope == inp.session.wall_scope
+	inp.build.region == inp.session.region
+	inp.build.status == "live"
+	inp.build.time_mode == inp.session.tp.mode
+	build_time_pair_holds(inp)
 }
 
-build_time_pair_holds if tp.mode == "latest"
+build_time_pair_holds(inp) if inp.session.tp.mode == "latest"
 
-build_time_pair_holds if {
-	tp.mode == "fixed"
-	input.build.as_of == tp.as_of
-	input.build.known_at == tp.known_at
+build_time_pair_holds(inp) if {
+	inp.session.tp.mode == "fixed"
+	inp.build.as_of == inp.session.tp.as_of
+	inp.build.known_at == inp.session.tp.known_at
 }
 
 deny contains "live_needs_latest" if {
-	req.operation == "latest_value"
-	not tp.mode == "latest"
+	input.request.operation == "latest_value"
+	not input.session.tp.mode == "latest"
 }
 
 # ---------------------------------------------------------------- instance-specific rules
 
 deny contains "aggregate_only" if {
 	input.instance == "xregion-query"
-	not aggregate_request
+	not aggregate_request(input)
 }
 
-aggregate_request if {
-	flags.aggregate_only == true
-	req.kind == "aggregate"
+aggregate_request(inp) if {
+	inp.session.flags.aggregate_only == true
+	inp.request.kind == "aggregate"
 }
 
 deny contains "steward_session_required" if {
-	steward_mode
-	session.kind == "steward"
-	not steward_request
+	steward_mode(input)
+	input.session.kind == "steward"
+	not steward_request(input)
 }
 
-steward_request if {
-	flags.steward == true
-	req.kind in {"steward_sparql", "restriction_list"}
+steward_request(inp) if {
+	inp.session.flags.steward == true
+	inp.request.kind in {"steward_sparql", "restriction_list"}
 }
 
 # The all-walls endpoint: only steward-query, only for an approved all-walls session.
 deny contains "all_walls_not_approved" if {
-	req.all_walls != false
-	not all_walls_request_holds
+	input.request.all_walls != false
+	not all_walls_request_holds(input)
 }
 
-all_walls_request_holds if {
-	req.all_walls == true
-	steward_mode
-	session.all_walls == true
-	flags.all_walls_basis in {"approval", "compliance_role"}
+all_walls_request_holds(inp) if {
+	inp.request.all_walls == true
+	steward_mode(inp)
+	inp.session.all_walls == true
+	inp.session.flags.all_walls_basis in {"approval", "compliance_role"}
 }
 
 # The restriction list names restricted entities: the compliance function only.
 deny contains "oversight_session_required" if {
-	req.kind == "restriction_list"
-	not oversight_session
+	input.request.kind == "restriction_list"
+	not input.session.flags.oversight == true
 }
-
-oversight_session if flags.oversight == true

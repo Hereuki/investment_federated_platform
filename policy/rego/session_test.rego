@@ -33,7 +33,7 @@ denied_including(inp, code) if {
 
 patch(inp, path, value) := json.patch(inp, [{"op": "replace", "path": path, "value": value}])
 
-within(inp) if data.ifp.session.scope_within_entitlements with input as inp
+within(inp) if data.ifp.session.scope_within_entitlements(inp)
 
 # ---------------------------------------------------------------- POL-02 default deny
 
@@ -45,6 +45,7 @@ test_pol02_empty_input_denied if {
 
 test_pol02_no_input_denied if {
 	not data.ifp.session.allow
+	data.ifp.session.deny == {"input_invalid"}
 }
 
 test_pol02_allow_is_false_not_undefined if {

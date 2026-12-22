@@ -6,132 +6,108 @@ package ifp.model
 # call. Applies data.ifp.model_routing: the first rule whose "when" holds decides which routes
 # are permitted; "prefer" picks among the permitted routes that are available.
 #
-# Fail closed: a fact the input does not state plainly is read in the stricter way. A session
-# is walled unless it says walls [] and all_walls false for a scope that has no wall; data is
-# resident unless it says resident false; data is synthetic, and the cell a synthetic demo,
-# only when the input says true. Whether a session is walled is derived here, never taken
-# from the input. Reads input and data.ifp only.
+# The package document holds exactly one rule, routes; everything else is a function of the
+# input. Fail closed: a fact the input does not state plainly is read in the stricter way. A
+# session is walled unless it says walls [] and all_walls false for a registered scope of this
+# cell that has no wall; data is resident unless it says resident false; data is synthetic,
+# and the cell a synthetic demo, only when the input says true. Whether a session is walled is
+# derived here, never taken from the input. Reads input and data.ifp only.
 
-routing := data.ifp.model_routing
+# Without any input at all: nothing is permitted.
+default routes := {
+	"rule": null,
+	"permitted": [],
+	"chosen": null,
+	"facts": {"session_walled": true, "data_resident": true, "data_synthetic": false, "cell_synthetic_demo": false},
+	"refusal": "no_model_permitted",
+}
 
-session := object.get(input, "session", {})
-
-stamp := object.get(input, "data", {})
-
-available := object.get(input, "available", {})
+routes := {
+	"rule": rule_id(input),
+	"permitted": permitted(input),
+	"chosen": chosen(input),
+	"facts": facts(input),
+	"refusal": refusal(input),
+}
 
 # ---------------------------------------------------------------- the four facts
 
-default session_walled := true
-
-session_walled := false if {
-	session.walls == []
-	session.all_walls == false
-	scope := data.ifp.wall_scopes[session.wall_scope]
-	scope.walls == []
-	scope.all_walls == false
-	scope.cell == input.cell
+facts(inp) := {
+	"session_walled": session_walled(inp),
+	"data_resident": data_resident(inp),
+	"data_synthetic": data_synthetic(inp),
+	"cell_synthetic_demo": cell_synthetic_demo(inp),
 }
 
-default data_resident := true
+session_walled(inp) := false if {
+	inp.session.walls == []
+	inp.session.all_walls == false
+	s := data.ifp.wall_scopes[inp.session.wall_scope]
+	s.walls == []
+	s.all_walls == false
+	s.cell == inp.cell
+} else := true
 
-data_resident := false if stamp.resident == false
+data_resident(inp) := false if inp.data.resident == false else := true
 
-default data_synthetic := false
+data_synthetic(inp) := true if inp.data.synthetic == true else := false
 
-data_synthetic := true if stamp.synthetic == true
-
-default cell_synthetic_demo := false
-
-cell_synthetic_demo := true if input.cell_synthetic_demo == true
-
-facts := {
-	"session_walled": session_walled,
-	"data_resident": data_resident,
-	"data_synthetic": data_synthetic,
-	"cell_synthetic_demo": cell_synthetic_demo,
-}
+cell_synthetic_demo(inp) := true if inp.cell_synthetic_demo == true else := false
 
 # ---------------------------------------------------------------- the rules of the table
 
-# Index of every rule whose "when" holds.
-matching contains i if {
-	some i, rule in routing.rules
-	when_holds(rule.when)
+when_holds(when, f) if {
+	any_of_holds(when, f)
+	all_of_holds(when, f)
+	not_all_holds(when, f)
 }
 
-when_holds(when) if {
-	any_of_holds(when)
-	all_of_holds(when)
-	not_all_holds(when)
-}
+any_of_holds(when, _) if not "any_of" in object.keys(when)
 
-any_of_holds(when) if not "any_of" in object.keys(when)
-
-any_of_holds(when) if {
+any_of_holds(when, f) if {
 	some fact in when.any_of
-	facts[fact] == true
+	f[fact] == true
 }
 
-all_of_holds(when) if not "all_of" in object.keys(when)
+all_of_holds(when, _) if not "all_of" in object.keys(when)
 
-all_of_holds(when) if {
+all_of_holds(when, f) if {
 	"all_of" in object.keys(when)
 	every fact in when.all_of {
-		facts[fact] == true
+		f[fact] == true
 	}
 }
 
-not_all_holds(when) if not "not_all" in object.keys(when)
+not_all_holds(when, _) if not "not_all" in object.keys(when)
 
-not_all_holds(when) if {
+not_all_holds(when, f) if {
 	some fact in when.not_all
-	facts[fact] != true
+	f[fact] != true
 }
 
 # The asking service and cell must be as the contract says; otherwise no rule applies.
-request_holds if {
-	input.caller == "llm-gateway"
-	{"eu": "EU", "us": "US"}[input.cell] == input.region
+request_holds(inp) if {
+	inp.caller == "llm-gateway"
+	{"eu": "EU", "us": "US"}[inp.cell] == inp.region
 }
 
-first_rule := routing.rules[min(matching)] if {
-	request_holds
+first_rule(inp) := data.ifp.model_routing.rules[min(matching)] if {
+	request_holds(inp)
+	f := facts(inp)
+	matching := {i | some i, rule in data.ifp.model_routing.rules; when_holds(rule.when, f)}
 	count(matching) > 0
 }
 
-default rule_id := null
+rule_id(inp) := id if id := first_rule(inp).id else := null
 
-rule_id := first_rule.id
+permitted(inp) := permit if permit := first_rule(inp).permit else := []
 
-default permitted := []
+chosen(inp) := route if {
+	allowed := permitted(inp)
+	routes_in_order := [r | some r in data.ifp.model_routing.prefer; r in allowed; inp.available[r] == true]
+	route := routes_in_order[0]
+} else := null
 
-permitted := first_rule.permit
-
-route_available(route) if available[route] == true
-
-chosen_routes := [route |
-	some route in routing.prefer
-	route in permitted
-	route_available(route)
-]
-
-default chosen := null
-
-chosen := chosen_routes[0]
-
-# The reason a caller gives when nothing may be used: routing.on_none is "refuse", which the
-# gateway answers with 403 no_model_permitted (POL-14).
-default refusal := null
-
-refusal := "no_model_permitted" if is_null(chosen)
-
-# ---------------------------------------------------------------- the decision
-
-routes := {
-	"rule": rule_id,
-	"permitted": permitted,
-	"chosen": chosen,
-	"facts": facts,
-	"refusal": refusal,
-}
+# The reason a caller gives when nothing may be used: model_routing.on_none is "refuse", which
+# the gateway answers with 403 no_model_permitted (POL-14).
+refusal(inp) := "no_model_permitted" if is_null(chosen(inp)) else := null

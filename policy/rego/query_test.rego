@@ -41,6 +41,7 @@ test_c13_12_empty_input_denied if {
 
 test_no_input_denied if {
 	not data.ifp.query.allow
+	data.ifp.query.deny == {"input_invalid"}
 }
 
 test_unknown_field_denied if {

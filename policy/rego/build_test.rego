@@ -43,6 +43,7 @@ test_c13_12_empty_input_denied if {
 
 test_no_input_denied if {
 	not data.ifp.build.allow
+	data.ifp.build.deny == {"input_invalid"}
 }
 
 test_unknown_field_denied if {

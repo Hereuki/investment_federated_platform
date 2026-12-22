@@ -106,7 +106,6 @@ per cell, and the cells differ only by the policy data and the `cells` of the te
 | What | Why | Until |
 |---|---|---|
 | `--translate` (`translated_sql` in compiled templates, 7.5) | needs Ontop in development mode in this image | branch 14 (Ontop image); the query API's equivalence test in branch 18 needs `risk/fund_holding_weight` |
-| CMP-16 (a mapping loaded in Ontop) | needs the Ontop image and supervisor | branch 14 |
 | CMP-17 (steward lenses in Ontop) | needs `ontop-steward` | branch 31 |
 
 These cases are written in `tests/test_l2.py` and `tests/test_release.py` and marked "expected to
@@ -125,7 +124,8 @@ name, no published port, removed after the run).
 | CMP-10, CMP-11, CMP-22 | `tests/test_surfaces.py` |
 | CMP-12, CMP-14, CMP-15 | `tests/test_records.py` |
 | CMP-13 | `l2/tests/test_record_db.py` (pointer in `tests/test_l2.py`) |
-| CMP-16, CMP-17 | `tests/test_l2.py`, expected to fail until branches 14 and 31 |
+| CMP-16 | `deploy/images/ontop/l2/tests/test_cmp16.py`, the L2 project of the Ontop image (pointer in `tests/test_l2.py`) |
+| CMP-17 | `tests/test_l2.py`, expected to fail until branch 31 |
 | CMP-18 | `tests/test_checks.py` (the compiled checks and pySHACL agree on a fixture row set) |
 | OLG-15 and the other generated files | `tests/test_outputs.py` |
 

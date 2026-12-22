@@ -1,65 +1,83 @@
 # Test plan: ifp/ontop
 
-The tests are in `services/ontop-supervisor/tests/test_supervisor.py` (standard library
-`unittest`; the image has no pytest). They run inside the image while the stage `test` is
-built:
+Where each case of `docs/test-plans/ontop-supervisor.md` (ONT-*) and of the contract
+(`docs/contracts/api/ontop-supervisor.md`, section 9, "c1" to "c28") is tested. A test's name
+starts with the cases it proves (`test_ont06_c11_...`).
+
+## How to run
+
+From the repository root; only Docker is needed.
 
 ```
-docker build -f deploy/images/ontop/Dockerfile --target test .
+docker build -f deploy/images/ontop/Dockerfile --target test .     L1
+sh deploy/images/ontop/l2/run.sh                                   L2 (or: powershell -File deploy/images/ontop/l2/run.ps1)
 ```
 
-The number of a case is the number in its test name (`test_10_...`). The case text is the
-test name in plain words.
+- **L1**: `services/ontop-supervisor/tests/test_supervisor.py`, standard library `unittest`, run
+  inside the image while the stage `test` is built. The Java child is replaced by
+  `tests/fake_ontop.py`, which answers on a loopback port as Ontop would.
+- **L2**: `deploy/images/ontop/l2/tests/` (pytest) in the throw-away Compose project
+  `deploy/images/ontop/compose.test.yaml` (project `ifp-t14`): real Ontop 5.5.0 in slot and
+  steward containers hardened as in the cell, the real `ifp/postgres` serving and record
+  databases with their first-start scripts, the real `volumes-init` and `keys-init`, the
+  fixture loader `l2/tests/fixture.py`, and Ontop in development mode for the fall-back
+  (`ontop-dev-eu`, never in the cell). `run.sh` also reads the slot's cgroup memory peak (ONT-17)
+  and removes the project with its volumes. No port is published; the network is internal.
 
-| # | Case |
-|---|---|
-| 01 | Healthz answers 200 with exactly three fields. |
-| 02 | An empty slot is ready. |
-| 02b | A slot with a broken assignment file is not ready. |
-| 02c | The skeleton cannot serve an assigned build. |
-| 03 | Healthy in steward modes too, with no check claimed. |
-| 04 | Health check script passes and fails. |
-| 05 | Request id is echoed or made. |
-| 10 | A query on an empty slot is 503 slot idle. |
-| 10b | A query on a steward endpoint is 503 slot not ready. |
-| 10c | Every other path is 501 not implemented. |
-| 11 | A query body is never echoed or logged. |
-| 12 | A large body still gets the refusal. |
-| 13 | Head has no body. |
-| 14 | An unknown method is 405. |
-| 15 | Garbage instead of http is 400 with the standard body. |
-| 16 | No java process is started. |
-| 20 | No file means idle. |
-| 21 | An idle file means idle. |
-| 22 | An assignment is recognised and its password is not returned. |
-| 23 | Broken files are invalid never an error. |
-| 24 | Steward modes have no slot folder. |
-| 30 | Slot settings. |
-| 30b | The slot folder has the default of the contract. |
-| 31 | Steward settings need no slot. |
-| 32 | Refuses missing or wrong settings. |
-| 33 | Start with a wrong setting exits 64 and says why. |
-| 40 | The process starts serves and stops on sigterm. |
-| 50 | The postgresql driver is where ontop looks. |
-| 51 | Ontop itself still runs as this user. |
-| 52 | Runs as user 10001. |
-| 53 | The generated folder is baked in. |
-| 54 | Python is the pinned one. |
+The fixture (test plan, "Test data"): build A (Risk, `eu-m001`, four factor exposures, a fund
+with two holdings, 200 padding holdings), build B (Risk, `eu-m002`, other rows and a marker), one
+build per other contract (CMP-16), each made as the builder makes it (`builder` creates the
+schema from `generated/builder/<projection>.plan.json`, `ctl.lock_build` hands it over and makes
+the reader); the generated record migrations and three record rows (no wall, behind a wall, one
+in the quarantine). Keys come from `keys-init`; tokens are signed in the test with the key files
+of `query-api`, `projection-builder`, `steward-query` and `session-service`.
 
-## Checked by hand (a running container)
+## The cases
 
-In the full start all 20 slots and the 4 steward endpoints are healthy
-(`docker compose ps`). Cases 60 and 61 were run by hand with an earlier build of the
-supervisor*.
-
-| # | Case | How |
+| Case | Level | Test |
 |---|---|---|
-| 60 | A slot container with read-only root, `/tmp` tmpfs, no capabilities, and its slot folder mounted read-only from a sub-path of a volume becomes healthy with the contract's health check. | `docker run -d --read-only --tmpfs /tmp --cap-drop ALL -e IFP_SERVICE=ontop-slot-03 -e IFP_CELL=eu -e ONTOP_MODE=slot -e SLOT_NO=03 -e SLOT_DIR=/run/ifp/slot --mount type=volume,src=<volume>,dst=/run/ifp/slot,volume-subpath=slot-03,readonly --health-cmd "python /opt/ifp/supervisor/healthcheck.py" ifp/ontop` |
-| 61 | In that container `POST /v1/sparql` gives 503 `slot_idle`, the only process is the supervisor, and `docker stop` ends it within a second with exit code 0. | `docker exec`, `docker top`, `docker stop` |
+| ONT-01 | L1 | `test_ont01_a_matching_call_is_forwarded_and_the_answer_returned_unchanged`, `test_ont01_every_allowed_caller_of_a_slot_is_admitted` |
+| ONT-02 | L1 | `test_ont02_c07_another_wall_scope_another_agent_another_region_are_refused`, `test_ont02_a_slot_assigned_to_another_region_never_serves` |
+| ONT-03 | L1 | `test_ont03_c04_c05_assertion_refusals` (none, empty, expired, replayed, wrong audience, other cell, wrong path; callers not on the list: an agent, `ask-service`, `steward-query`, `tick-ingest`, another slot) |
+| ONT-04 | L1 | `test_ont04_c06_session_refusals` |
+| ONT-05 | L1 | `test_ont05_c23_all_walls_needs_an_approved_claim_still_in_force`; L2 `test_c22_c23_steward_endpoints_refuse_what_they_must` |
+| ONT-06 | L1 | `test_ont06_c11_a_renamed_file_stops_and_starts_the_child_once` |
+| ONT-07 | L1 | `test_ont07_c14_a_half_written_temporary_file_is_ignored` |
+| ONT-08 | L1 | `test_ont08_c01_no_assignment_means_idle_and_no_java`; L2 `test_c12_an_idle_generation_stops_java_and_the_connections`. In the stack: checked at merge time (all 10 slots per cell idle, no Java) |
+| ONT-09 | L1 | `test_ont09_c18_a_child_that_dies_is_reported_and_started_again`, `test_ont09_repeated_failure_stays_unhealthy_with_a_reason_and_backs_off` |
+| ONT-10 | L2 | `test_ont10_the_slice_template_returns_the_sql_computed_rows` (the slice check) |
+| ONT-11 | L2 | `test_ont11_the_sql_runs_as_the_builds_reader` (every connection of the slot in `pg_stat_activity`, by its application name, is the build's reader), `test_ont11_the_reader_is_read_only_and_cannot_change_its_build` |
+| ONT-12 | L2 | `test_ont12_the_reader_of_build_a_cannot_read_build_b`, `test_ont12_a_slot_on_build_a_returns_no_row_of_build_b_even_when_its_mapping_names_b` |
+| ONT-13 | L2 | `test_ont13_c11_repointing_from_a_to_b_serves_b_and_closes_the_earlier_connections` |
+| ONT-14 | L1, L2 | L1 `test_c20_updates_and_construct_never_reach_ontop`, `test_ontop_paths_and_unknown_paths_are_not_served`; L2 `test_ont14_updates_and_development_endpoints_are_refused` |
+| ONT-15 | L2 | `test_ont15_the_sql_of_a_template_gives_the_same_rows_when_run_directly` (development mode, as the compiler's `--translate` would use it; contract 10.2) |
+| ONT-16 | L2 | `test_ont16_more_than_4_parallel_queries_queue_and_the_database_sees_at_most_4` |
+| ONT-17 | L2 | `test_ont17_fifty_queries_in_a_row_keep_the_slot_serving`, then `run.sh` reads `memory.peak` of the slot's cgroup and its OOM flag |
+| ONT-18 | L2 | `test_ont18_c25_ontop_steward_sees_only_rows_behind_no_wall` |
+| ONT-19 to ONT-23 | L4 | not here: the cell's networks (branch of the L4 suites). L2 checks part of ONT-19: `test_c19_ontops_own_port_is_closed_from_outside` |
+| ONT-24 | L1 | `test_ont24_the_base_image_is_referenced_by_fingerprint`, `test_ont24_the_accepted_alerts_are_listed` |
+| ONT-25 | L2 | `test_ont25_quotes_and_braces_stay_a_literal_and_the_query_keeps_its_shape` |
+| CMP-16 | L2 | `l2/tests/test_cmp16.py`: every contract's generated mapping (research, risk, client, trading, ops, sys-sample-dashboard) loads and answers all its graph templates |
 
-## Not tested
+Contract cases (section 9) not named above: c02 `test_c02_a_valid_assignment_starts_the_child_with_the_substituted_mapping`
+(also: files mode 0600, heap and loopback, no development mode, the pool settings); c08
+`test_c08_a_steward_session_on_a_slot_is_refused`; c09 `test_c09_...`; c10 `test_c10_...`; c11 body
+shape `test_c11_body_shape_and_sizes`; c12 `test_c12_...` (L1 and L2); c13 `test_c13_...`; c15
+`test_c15_...`; c16 L1 and L2 `test_c16_...`; c17 `test_c17_...`; c20 `test_c20_...`; c21
+`test_c21_...`; c22 L1 and L2; c24 L2 `test_c24_...`; c26 `test_c26_wrong_settings_are_refused`;
+c27 `test_c27_...`; c28 `test_c28_logs_hold_no_query_text_no_password_no_token`. Also: a result
+above the limit (413), a child that never listens (`start_timeout`), the probe repeated while
+ready, a removed file, the record-database check before a steward Java start, exit code 64 for a
+wrong setting, the wait for `keys.json` and exit code 0 on SIGTERM, the image (driver, user,
+baked files, pinned Python, no health check script).
 
-- Starting Ontop on a real mapping and database: that is not built yet.
+## Not tested here
+
+- ONT-19 to ONT-23 (L4, the cell's networks and the default start).
+- The US cell: the same image and code; its own keys and assignments were not run.
 - The arm64 image*.
+- Case 24 in full: the generated steward mapping has no term for the quarantine, so
+  `stw.rejected_record` is read in SQL as the two roles (allowed for `steward_allwalls`, refused
+  for `steward_ro`), not through Ontop.
 
-\* Not repeated with this build.
+\* Not run.

@@ -15,7 +15,7 @@ the build, so they run on every change.
 1. Start everything with one command, `docker compose up --build`, from the repository root: one project
    named `ifp`, with no other tool on the host, no file to create, no `.env` file and no profile to name.
 2. Declare every container up front: per cell 10 Ontop slots and the 2 steward Ontop endpoints (12 containers
-   from the Ontop image), 8 agent containers and the three query API instances. Nothing mounts the Docker control socket.
+   from the Ontop image), 8 agent containers and the four query API instances. Nothing mounts the Docker control socket.
 3. Render the two cell files from one template; every cell service carries the cell suffix, every cell network
    and volume the cell prefix. The rendered files are committed and current.
 4. Publish only five host ports, all on `127.0.0.1`: 8080, 8081, 8082 (`edge`), 8090, 8091 (`api-door`).
@@ -27,7 +27,8 @@ the build, so they run on every change.
    `welcome` waits for the first builds.
 8. Keep data in named volumes; never mount a folder of the host in the default path.
 9. Give demo secrets built-in defaults marked DEMO; pass `ANTHROPIC_API_KEY` to the two gateways only.
-10. Keep optional things behind profiles: `test`, `dev`, `jobs`, and `xregion` until its branch is merged.
+10. Keep optional things behind profiles: `test` and `dev`. Cross-region totals are part of the default start;
+    later loads run with `docker compose run --rm <job>`.
 
 ## What it must refuse
 
@@ -46,23 +47,23 @@ the build, so they run on every change.
 | CPS-01 | L1 | `docker compose config` on the root file, in a clean checkout with an empty environment | Valid; project name `ifp`; no warning about an unset variable | shape 1, 4 |
 | CPS-02 | L1 | Render the cell files in a container and compare with the committed ones | Identical | shape 2 |
 | CPS-03 | L1 | From the resolved configuration: list every name | No duplicates; every cell service ends in `-eu` or `-us`; every cell network and volume starts with `eu-` or `us-` | shape 2 |
-| CPS-04 | L1 | Count per cell: Ontop slots, steward Ontop endpoints, agent containers, query API instances, database servers | 10; 2 (so 12 containers from the Ontop image); 8; 3; 6 | shape 7, fix A1, C4, C3 |
+| CPS-04 | L1 | Count per cell: Ontop slots, steward Ontop endpoints, agent containers, query API instances, database servers | 10; 2 (so 12 containers from the Ontop image); 8; 4 (`query-api`, `steward-query`, `systems-query`, `xregion-query`); 6 | shape 7, fix A1, C4, C3 |
 | CPS-05 | L1 | List published ports | Exactly 8080, 8081, 8082, 8090, 8091, each on `127.0.0.1` | shape 3 |
-| CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile | None | owner's rule, conventions |
-| CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, the two `systems-public` networks and `egress`; every network has an explicit range; ranges do not overlap | design 7.2 |
-| CPS-08 | L1 | Compare each service's networks with the network table of design 7.2 (kept as a data file beside the test) | Equal for every service | design 7.2 |
-| CPS-09 | L1 | Derive "who shares a network with whom" and compare with the call matrix of design 14 (the same data file) | Every allowed call has a shared network; every pair listed as blocked has none | design 14 |
+| CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile; for every image that declares volume paths itself (`declared_volumes` in `docs/contracts/topology.yaml`), look at the mounts of each service that runs it | None; every declared path is covered by a named volume or a memory file system, so no volume without a name is made (on the running stack: the skeleton check "all healthy") | owner's rule, conventions |
+| CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, `fetch-egress`, and per cell `<cell>-systems-door` and `<cell>-egress`; every network has an explicit range; ranges do not overlap | design 7.2 |
+| CPS-08 | L1 | Compare each service's networks with the network table of `docs/contracts/topology.yaml` (the data file the test reads; design 7.2 follows it) | Equal for every service | design 7.2 |
+| CPS-09 | L1 | Derive "who shares a network with whom" and compare with the call matrix of the contract (the same data file; design 14 follows it) | Every allowed call has a shared network; every pair listed as blocked has none | design 14 |
 | CPS-10 | L1 | Each agent container's network | Exactly four members: the agent container, `ask-service`, `query-api`, `llm-gateway`; no two agent containers share a network | fix A1 |
 | CPS-11 | L1 | Members of the record, audit, steward, live and identity networks | As in design 7.2: no `query-api` or slot on record; only `audit-service` and `audit-db` on audit; `steward-query` but not `query-api` on steward; no `tick-ingest` on serving networks; portal and session service on different identity networks | fix C3, C4, C5 |
 | CPS-12 | L1 | Networks, volumes and keys used by both cells | Only the listed shared ones | decision Q2 |
-| CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to at most about 48 GB (the sum is printed) | fix H5 |
+| CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to exactly 49,152 MiB (48 GiB), the figure of `memory_budget` in `docs/contracts/topology.yaml` (the sum is printed) | fix H5 |
 | CPS-14 | L1 | Every standing service has a health check of the kind listed for its image | Yes | fix H3 |
 | CPS-15 | L1 | The dependency graph | No cycle; every service that mounts a shared volume depends on `volumes-init`; only `welcome` depends on `first-builds`; every one-shot job has a dependant | fix H2, H4 |
 | CPS-16 | L1 | Services that would start with `docker compose up portal-eu ask-service-eu` | A short list - not the whole cell, no builder, no first builds | fix H2 |
-| CPS-17 | L1 | In-house services | Run as user 10001 with a read-only file system; agents also drop all extra rights | design 5.4 |
+| CPS-17 | L1 | In-house services | Run as user 10001 with a read-only file system, all extra rights dropped and no new privileges; every other container carries the hardening its image entry in `docs/contracts/topology.yaml` names | design 5.4 |
 | CPS-18 | L1 | Search the repository for `.env` files and for secrets outside the marked DEMO defaults | None | owner's rule |
 | CPS-19 | L1 | Which services receive `ANTHROPIC_API_KEY` | The two gateways only; default empty | shape 5 |
-| CPS-20 | L1 | Profiles | The default start has no profile; `test`, `dev`, `jobs` (and `xregion` until merged) hold only what design 7.1 lists | shape 6 |
+| CPS-20 | L1 | Profiles | The default start has no profile; there are exactly two profiles, `test` and `dev`, and they hold only what design 7.1 lists | shape 6 |
 | CPS-21 | L1 | Image references | Third-party images are pinned to the checked tags (the llama.cpp server by fingerprint); in-house images are built from the repository | conventions |
 | CPS-22 | L1 | Line endings of the Compose files and scripts | LF | conventions |
 | CPS-23 | L4 | `docker compose up --build -d` on a machine with only Docker; then `docker compose wait welcome` | Exit code 0; the logins are printed | owner's hand-over rule |
@@ -76,16 +77,18 @@ the build, so they run on every change.
 
 ## Test data
 
-- One data file beside the test holding the network table and the call matrix of the design, so that the
-  page, the test and the Compose files cannot drift apart silently.
+- One data file, `docs/contracts/topology.yaml`, holding the services, the network table and the call
+  matrix, so that the contract, the test and the Compose files cannot drift apart silently. The renderer
+  holds no table of its own (a test checks this).
 
 ## How to run
 
 ```
 docker compose config --quiet
-docker compose --profile test run --rm compose-checks
+docker build -f tools/render.Dockerfile --target test .
 ```
 
-`compose-checks`* is a small runner that reads the resolved configuration (produced inside a container that
-has the repository copied in at build time) and runs CPS-01 to CPS-22. CPS-23 to CPS-30 run in `wall-tests`
+The `test` stage of `tools/render.Dockerfile` renders the Compose files inside the container (the repository
+is copied in at build time), compares them with the committed ones and runs the tests of `tests/compose/`
+(CPS-01 to CPS-22). CPS-23 to CPS-30 run in `wall-tests`
 and in the final clean-state run.

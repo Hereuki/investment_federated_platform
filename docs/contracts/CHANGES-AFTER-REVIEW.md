@@ -10,6 +10,9 @@ written down on purpose instead of being hidden.
 Result: 46 of 46 findings were applied. None was rejected. Where a finding offered two ways out,
 the choice is named in the row. Section 3 lists what is still open for the builders.
 
+Section 4, "After the skeleton", was added later: what the first build of the whole stack
+showed, and what was decided for each gap it found.
+
 ## 1. Findings
 
 ### 1.1 Reviewer "fit" (files that disagreed)
@@ -99,11 +102,246 @@ Open items:
 
 | Item | Why it is open |
 |---|---|
-| Health checks written with `bash` built-ins (Keycloak, embedding container) | they depend on `bash` being in the pinned images; confirm at the first build. The skeleton test catches a failure |
+| Health checks written with `bash` built-ins (Keycloak, embedding container) | they depend on `bash` being in the pinned images; confirm at the first build. The skeleton test catches a failure. *Closed by the skeleton: both images have `bash`, and since section 4 every HTTP probe but three is written this way* |
 | `additional_contexts` with `service:` and `start_interval` | need Docker Compose 2.22 or newer and Docker Engine 25 or newer. `preflight` runs inside the stack and cannot check the Compose version |
 | The temporary Keycloak administrator (`bootstrap-admin`) | the command's flags must be confirmed on the pinned Keycloak version. Test K15 is an operator check, not an automatic test |
-| Memory plan | the limits add up to exactly the ceiling of 48 GiB (49152 MiB). There is no headroom; a new container needs a limit taken from another |
+| Memory plan | the limits add up to exactly the ceiling of 48 GiB (49152 MiB). There is no headroom; a new container needs a limit taken from another. *Still so after section 4; measured use is in `topology.md`, section 7* |
 | Accepted alerts of the query translator's image | the table lists what is known; findings of an image scanner must be added when the image is first scanned. None was invented |
 | Fall-back "translate at build time" | reserved, not built: the compiled SQL is committed for one operation (`risk/fund_holding_weight`) so that the equivalence test exists |
 | Model pins (`pins.json`) | must hold real revision, size and hash values before the first start; `tools/pin_models.py` writes them |
 | Stated limits | the live store and the "what may be sent to a model" check have one barrier each; the other cell's envelope key is trusted at first use; one requested build is live at a time per cell |
+
+## 4. After the skeleton
+
+The walking skeleton (branch 01) was built against these contracts, put together, reviewed and
+fixed. Three reports named where the contracts were silent, wrong, or not followed: the
+integrator's 43 gaps, the reviewer's findings (M1 to M3, m1 to m11, and ten differences between
+the built parts and the `api/` contracts), and the fixer's seven gaps and open points. Every one
+is in the tables below, with one of three decisions:
+
+- **(a)** the contract takes over what the skeleton does. "Where" names the contract file.
+- **(b)** the contract stays; the skeleton changes later. "To do in branch NN" says what.
+- **(c)** nothing to do, and why.
+
+Section 4.1 holds the points that needed a decision and a measurement. Every figure there was
+measured on one machine (Windows 11, Docker Desktop, 12 processors, 62.7 GB for Docker, swap
+on, Engine 29.10.2, Compose v5.8.1) on the idle skeleton: 102 standing containers, every
+in-house service a stub. A figure marked "estimate" was not measured.
+
+### 4.1 Settled with measurements
+
+**Health check load.** The contract had a Python one-liner as the probe of every in-house
+container and an interval of 10 seconds.
+
+| | Before | After |
+|---|---|---|
+| Probe of an in-house container | `python -c "import urllib.request ..."` | `bash` built-ins: open the port, send `GET /healthz`, read the status line |
+| Probe of an Ontop container | `python /opt/ifp/supervisor/healthcheck.py` | the same bash probe against `/readyz` |
+| Probe of Kafka | `kafka-broker-api-versions.sh` (starts a Java program) | bash: one ApiVersions request of the Kafka protocol |
+| Interval after the start phase | 10 s | 30 s |
+| Start phase | every 2 s inside 30 s (300 s for five slow starters) | every 2 s inside 120 s (300 s for the same five) |
+| Unhealthy after | 12 failures (2 minutes) | 4 failures (2 minutes) |
+| Processor time of one probe, with its `docker exec` | Python 0.76 s; Ontop script 0.77 s; Kafka tool 7.3 s measured with the container's own checks running, about 4.6 s net (estimate) | bash 0.12 s (in-house), 0.21 s (Ontop); `docker exec true` alone: 0.11 s |
+| Idle load, sum of `docker stats` CPU over the 102 containers, samples 20 s apart | 597, 563, 1047, 511, 913, 812, 158 % (7 samples, mean 657 %: 6.6 of 12 processors) | 56, 88, 141, 110, 80, 42, 49 %; 22, 31, 51, 49, 58, 124, 31 %; after a second start 72, 56, 58 % (17 samples, mean 66 %: two thirds of one processor) |
+| Idle memory, sum over the 102 containers | 9.2 to 9.4 GiB | 9.1 to 9.2 GiB |
+| `kafka-<cell>` memory peak of 512 MiB | 512 (its limit; 6 MiB in swap) | 340 and 346 |
+
+The "before" samples were taken with nothing else running on the machine; during the "after"
+samples other work used between one and twelve processors, so the "after" figures are not
+flattered. The probes were measured while the stack was up, so each figure includes some
+waiting for a busy machine; their ratio is what matters. How Docker times its checks was
+measured too and is written in `topology.md`, section 5.5. No image changed: `bash` is already
+in every image that needs it.
+
+**Start time.** `docker compose up --build -d` on kept volumes and images took 163 s before
+the change (nothing else running on the machine). After it: 301 s for the first start, which
+also made every container anew from the changed files while other work used several
+processors, and 184 s for the next one, with other work using about one processor. The check
+still runs every 2 seconds while a container starts, so the change gives no reason for a
+slower start; a comparison under equal conditions was not made.
+
+**Memory.** `audit-anchor-<cell>` 32 -> 64 MiB; `identity-db` 256 -> 192 MiB; the total stays
+49,152 MiB.
+
+| Tried with `--memory X --memory-swap X` (no swap), a probe every 2 s and 8 `docker exec` at once | 32 MiB | 40 MiB | 48 MiB | 64 MiB |
+|---|---|---|---|---|
+| `audit-anchor` (plain-socket stub), Python probe | killed | killed | ok, peak 43 | ok, peak 43 |
+| `audit-anchor`, bash probe | ok, peak 24 | - | ok, peak 24 | ok, peak 24 |
+| a FastAPI stub (`llm-egress`), Python probe | - | - | killed | ok, peak 60 |
+| a FastAPI stub, bash probe | - | - | ok, peak 41 | ok, peak 42 |
+
+With the bash probe 32 MiB would hold for today's stub, but the real `audit-anchor` is an
+in-house service like the others and a FastAPI process needs about 42 MiB, so 64 it is.
+`identity-db` peaked at 45 MiB of 192 after the sign-in checks (Keycloak's 17 users). The
+other 64 MiB containers (`llm-egress`, `sample-system`, `tick-replay`) peak at about 40 MiB as
+stubs; that leaves about 20 MiB, which one `docker exec python` inside the container would use
+up. On the full stack after the change: no container was restarted or killed for lack of
+memory, and `audit-anchor` peaked at 21 MiB.
+
+**Hardening.** `topology.yaml` now states the hardening of every image (`hardening` on the
+image entries; the in-house defaults for in-house images), and the renderer reads it there.
+Each line was tried in throw-away containers with new volumes (first and second start) and then
+on the whole stack: all 102 containers healthy, none restarted, `docker inspect` shows what the
+contract says.
+
+| Image | Result |
+|---|---|
+| `ifp/postgres` (13 containers) | read-only root, `/tmp` and `/var/run/postgresql` in memory, no new privileges, all capabilities dropped but five: CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID. With none: the first start fails (cannot change the owner of the data folder). Without DAC_OVERRIDE: the first start works and the second fails |
+| `ifp/keycloak` | read-only root, no capability, no new privileges. Needs a second memory file system at `/opt/keycloak/data/transaction-logs` (owner uid 1000): without it Keycloak starts but logs three warnings `ARJUNA048006` and takes twice as long. With it: no such warning, realm `ifp` with 17 users, `master` with none |
+| `ifp/opa` | read-only root, no memory file system, no capability, no new privileges |
+| `ghcr.io/ggml-org/llama.cpp` | uid 10001 instead of the image's root, read-only root, `/tmp` in memory, no capability, no new privileges; a chat request was answered |
+| `ghcr.io/huggingface/text-embeddings-inference` | the same; embeddings were returned |
+| `apache/kafka` | no capability, no new privileges. **Not** read-only: at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own logs into `/opt/kafka/logs`. With both folders on memory file systems it starts, but the logs would then grow inside the 512 MiB limit. Left writable; stated in `topology.md`, 5.6. Two memory file systems were added later for the volume paths the image declares (4.6) |
+| `ifp/edge`, `ifp/api-door` | as the skeleton had them (read-only, `/tmp`, no capability, no new privileges); now fields of the contract |
+| `ifp/web-dev` (profile `dev`) | not hardened and not tried |
+
+**Stop.** `docker compose stop` on the whole stack:
+
+| | Before | After |
+|---|---|---|
+| Time | 43 s | 46 s |
+| Exit code 0 | 65 | 67 |
+| Exit code 143 | 53: the 51 in-house containers that run Uvicorn, 2 Kafka | 54: the same, and Keycloak |
+| Exit code 137 (killed) | 3: Keycloak and the two local models, which needed more than Compose's 10 seconds when 102 containers stop at once | 0 |
+
+Decisions: every container gets 30 seconds (`conventions.stop`, rendered as
+`stop_grace_period`). The contract wants **exit code 0** from an in-house service
+(`README.md`, section 3, "Stop"). The 143 of the in-house containers has one cause, measured in
+a container of `ifp/python-base`: Uvicorn 0.58.0, started from its command line, finishes a
+clean shutdown and then raises SIGTERM again on purpose. The same application started by a
+small launcher that sets its own SIGTERM handler (`sys.exit(0)`) before `uvicorn.run(...)`
+exits with 0 after the same clean shutdown. The fix belongs to `libs/ifp_common` and is a to-do
+(4.5, branch 03). Kafka's and Keycloak's 143 is the normal answer of a Java program to SIGTERM
+and is accepted.
+
+**Embedding status codes.** Measured on the running image (1.10.1): 33 inputs give 422
+`Validation`, an empty input gives 400 `Empty`, a malformed request 422 or 400 with a
+plain-text body. The contract said 413. `api/embedding.md` now holds the measured codes and one
+rule: every 4xx except 429 is a caller error and is never retried.
+
+### 4.2 The integrator's gaps
+
+| # | Gap | Decision | What and where |
+|---|---|---|---|
+| 1 | The OPA health probe could not fail | (a) | the two-step query is the contract's probe: `topology.yaml` `healthchecks.opa`; `api/opa-policy.md` 2. The renderer's replacement table is gone |
+| 2 | `audit-anchor` at 32 MiB is killed without swap | (a), changed | 64 MiB, paid for by `identity-db` 192 (4.1) |
+| 3 | OPA's log lines push the welcome text away | (a) | `attach: false` is a field of `opa-<cell>` in `topology.yaml`; `api/opa-policy.md` 2 |
+| 4 | `EDGE_WEB_DEV` missing in the env of `edge` | (a) | `topology.yaml`, `edge`; `api/edge.md` 3 |
+| 5 | One build-only service per image (`image-<name>`, scale 0) | (a) | `topology.yaml` `conventions.image_builders`; `topology.md` 1 |
+| 6 | Health check timing and probe | (a), changed | 4.1 |
+| 7 | GB = 2^30: a Docker set to "32 GB" gets the warning | (c) | the rule stays; `api/jobs.md` 1 now says that this happens and is accepted |
+| 8 | The example banner row was longer than the 100 characters the same text allows | (a) | the example is what `welcome` prints (two spaces between columns, contexts continued under the last column); the rule for long lines is written: `api/jobs.md` 6, `demo-world.md` 9 |
+| 9 | `welcome` exits 1 for a wrong setting | (a) | `api/jobs.md` 6 |
+| 10 | The pin tool cannot rewrite a file without a bind mount | (a) | it prints the new file to stdout: `api/jobs.md` 4 |
+| 11 | `model-fetch`: what counts as a try | (a) | table of tries: `api/jobs.md` 4 |
+| 12 | The `first-builds` stub does not call the registry | (b) | to do in branch 16. The skeleton's behaviour is noted in `api/jobs.md` 5 |
+| 13 | `generated/policy/data.json` is a placeholder | (b) | to do in branch 07. Until then `welcome` and the stub read `deploy/keycloak/demo-users.yaml` |
+| 14 | `demo-users.yaml` holds more keys than the contract listed | (a) | the keys are listed: `api/keycloak-realm.md` 8.1 |
+| 15 | The realm's `requiredActions` list holds only `VERIFY_PROFILE` | (a) | one sentence in `api/keycloak-realm.md` (realm settings). Sign-in of the demo users works (skeleton check) |
+| 16 | The door's start script requires all four `DOOR_*`; other methods on route 7 answer 405 | (a) | `api/api-door.md` 3, 4, tests D9 and D9a |
+| 17 | `edge`: no code for an error no row names | (a) | `internal_error`: `api/edge.md` 5.4 |
+| 18 | `sample-system`: `/readyz` has no `last_round` | (b) | to do in branch 33 |
+| 19 | `llm-egress`: unknown paths answer 501, not 404 | (b) | to do in branch 29 |
+| 20 | Ontop supervisor: steward modes ready without a Java child | (b) | to do in branch 14. The skeleton's behaviour is noted in `api/ontop-supervisor.md` 7 |
+| 21 | `pin: digest` without a digest | (a) | `digest` and `digest_resolved` are fields of the image entry in `topology.yaml`; the renderer's table is gone |
+| 22 | `ifp/ontop` gets the in-house defaults; test images count as in-house | (a) | `in_house_defaults: true` on `ifp/ontop`; the test images have entries with `from: ifp/python-base` |
+| 23 | `volumes-init` runs as root, stated only in a comment | (a) | `hardening: {user: "0:0", cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]}` on the image entry |
+| 24 | Image folders stood in comments after `build:` | (a) | every image has an entry under `images.built` (exact name, or one of two rules); the comments are gone and a test refuses a new one |
+| 25 | Restart policy of other images not stated | (a) | `conventions.restart`: `unless-stopped`, jobs `no`, for every container |
+| 26 | `networks: []` | (a) | the header of `topology.yaml`: no network at all |
+| 27 | `contract-tests-<cell>` did not wait for `keys-init` | (a) | edge added: `topology.yaml`, `topology.md` 5.2 |
+| 28 | Demo secret defaults not in `topology.yaml` | (a) | `conventions.demo_secret_defaults` (rule and table); a test compares it with `tokens.md` 7 |
+| 29 | `port`, `routes`, `notes`; the labels | (a) | the header of `topology.yaml` (for the reader only); `conventions.labels` |
+| 30 | The fixed subnets must be free in Docker | (c) | a stated limit: `topology.md`, "Choices made here" |
+| 31 | `ifp/postgres`: starts as root, a guard in front of `pg_isready`, exit codes 64, 65, 66 | (a) | `data-model.md` 1; the capabilities in `topology.yaml` and `topology.md` 5.6 |
+| 32 | The distance operator needs its schema for a reader role | (a) | `data-model.md` 3 |
+| 33 | Landing roots: `/landing/global` and `/landing/cell` against `SEED_OUT_DIR=/landing` | (a) | no conflict: the first two are the reader's mount points. Written out, with the writer's marker `_seed.json`: `generated-layout.md` 3.6 |
+| 34 | The door images hold a copy of the Caddy binary without its file capability | (a) | `api/edge.md` 2 ("Rights") |
+| 35 | `ifp/ontop` brings its own Python and runs as uid 10001 | (c) | already covered: `api/ontop-supervisor.md` 2 asks for "Python 3 with `ifp_common`" and uid 10001; the image's README says which build of Python |
+| 36 | The web placeholder derives the cell from the port | (c) | a placeholder; branch 23 builds the web application |
+| 37 | The local model still begins answers with thinking-style prose | (b) | to do in branch 28. Seen again in this work: with `--reasoning-budget 0` a chat answer began "Okay, the user said". `README.md` section 3 says "thinking switched off"; the flag alone does not do it |
+| 38 | Dockerfile shape | (a) | `README.md` 3, row "Dockerfile" |
+| 39 | `portal-migrate` has no command; it grants `portal_app` its rights | (a) | `api/portal.md` 2 and 10 |
+| 40 | The hostile agent starts from `ifp/python-base`; `e2e` is a placeholder | (a) for now | both have entries under `images.built` with what is built today. To do in branch 20 (hostile agent on the agent runtime) and branch 36 (`e2e` on its browser image): change `from` in the entry |
+| 41 | Agent images carry `AGENT_IMAGE` | (a) | `api/agent-runtime.md`, settings |
+| 42 | Settings rules of the shared library | (a) | `README.md` 3 ("Settings") and 4.2 (a malformed request id is replaced) |
+| 43 | `python:3.13-slim` by tag, not by digest | (c) | accepted and stated: `README.md` 3 ("Images"). A digest only where the tag has no version |
+
+### 4.3 The reviewer's findings
+
+| # | Finding | Decision | What and where |
+|---|---|---|---|
+| M1 | The doors were not hardened | (a) | fixed in the skeleton; now fields of the contract (4.1) |
+| M2 | Steward endpoints claimed `endpoint: true` without Ontop | (b) | the skeleton now answers `"checks": {}`; to do in branch 14 |
+| M3 | Idle load from the health check | (a), changed | 4.1 |
+| m1 | `keys-init` wrote files before refusing a volume | (c) | fixed in the skeleton; the contract already said "nothing written" |
+| m2 | The `seed-data` marker ignored the list of products | (a) | fixed in the skeleton; the marker is in `generated-layout.md` 3.6 |
+| m3, m4 | Weak points of the skeleton checks | (c) | fixed in the skeleton; tests, not contract |
+| m5 | Ontop supervisor answered 503 to everything | (b) | the skeleton now answers 501 where nothing is built; to do in branch 14 |
+| m6 | `HEAD /healthz` answered 501 | (a) | both health paths answer `HEAD` like `GET`: `README.md` 4.3 |
+| m7 | `model-fetch`: an error of the volume gave a traceback | (a) | fixed in the skeleton; `api/jobs.md` 4 says exit code 3 |
+| m8 | Database passwords on a command line at first start | (a) | fixed in the skeleton; `data-model.md` 1 says they are read from the environment |
+| m9 | Third-party containers not hardened | (a) | 4.1 |
+| m10 | Builders named a base image they do not use | (a) | fixed in the skeleton; `topology.md` 1 |
+| m11 | README figures | (c) | measured again in this work and written into the README |
+| D1 | `edge.md`: read-only root not done | (a) | = M1 |
+| D2 | OPA probe | (a) | = gap 1 |
+| D3 | Embedding status codes | (a) | `api/embedding.md` 4.1 and test cases 4, 4a, 4b |
+| D4 | Ontop supervisor paths | (b) | = M2, m5 |
+| D5 | `llm-egress`, `sample-system` are generic stubs | (b) | = gaps 18, 19 |
+| D6 | `keys-init` "nothing written" | (c) | = m1 |
+| D7 | `first-builds` writes eight failed builds | (b) | = gap 12 |
+| D8 | `contract-tests` and `keys-init` | (a) | = gap 27 |
+| D9 | `attach: false`, `EDGE_WEB_DEV` | (a) | = gaps 3, 4 |
+| D10 | Doors and realm: no difference found | (c) | |
+
+### 4.4 The fixer's gaps and open points
+
+| # | Gap | Decision | What and where |
+|---|---|---|---|
+| F1 | No field to harden the doors; `api-door.md` silent on the file system | (a) | `hardening` on the image entries; `api/api-door.md` 2 |
+| F2 | No field for the doors' memory file system | (a) | `hardening.tmpfs` |
+| F3 | Health interval and probe | (a), changed | 4.1 |
+| F4 | Ontop supervisor: three skeleton answers | (b) | to do in branch 14 |
+| F5 | The health paths answer `HEAD` | (a) | `README.md` 4.3 |
+| F6 | Third-party hardening | (a) | 4.1 |
+| F7 | OPA probe, embedding codes, `contract-tests`, `attach`, `EDGE_WEB_DEV` | (a) | as above |
+| open | 54 containers end with code 143 | (b) | the contract wants 0; to do in branch 03 (4.5) |
+| open | Not run: a start with an empty build cache, profiles `test` and `dev`, a real browser, other machines | (c) | not a contract matter; still not run. Branch 37 owns the clean run |
+| open | "error" lines in the `edge` log | (c) | access-log lines for the stubs' 501 |
+| open | `/data` and `/config` of the Caddy base image remain as unused folders | (c) | harmless: the root is read-only and Caddy uses `/tmp/caddy` |
+| open | The measured figures of the `README.md` were left as they were | (c) | = m11 |
+
+### 4.5 To do, by branch
+
+| Branch | To do |
+|---|---|
+| 03 `feat/common-tokens-and-envelopes` (follow-up) | **Exit code 0 on SIGTERM.** Uvicorn puts back the signal handlers it found and sends itself the signal again after its clean shutdown; with Python's default handler that ends the process as "killed by SIGTERM" (143). Add a launcher to `libs/ifp_common`, for example `ifp_common/serve.py`, run as `python -m ifp_common.serve app.main:app`. It sets its own handler first, `signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))`, and then calls `uvicorn.run("<application>", host="0.0.0.0", port=8000, access_log=False, server_header=False)`. The second delivery of the signal then lands in that handler and the process ends with code 0. Measured with exactly these two lines in a container of `ifp/python-base` under an init process (Uvicorn 0.58.0): `docker stop` returns after about 1.6 s, exit code 0, and the application's shutdown code ran; the same application started as `uvicorn app:app` ends with 143. Then change the `CMD` of every Dockerfile that starts `uvicorn` (the services, the agent runtime, the test stubs); the portal's `python -m portal` calls the same function instead of replacing itself by `uvicorn`. Add a test to the shared library: start, SIGTERM, exit code 0, shutdown code ran. Afterwards `docker compose stop` should show 143 only for Kafka and Keycloak |
+| 03 (follow-up) | Keep `bash` in `ifp/python-base` (the health probe needs it); add an image test that `bash -c 'exec 3<>/dev/tcp/127.0.0.1/1'` fails cleanly, so a base image without `/dev/tcp` is noticed at build time |
+| 07 `feat/policy-opa-bundle` | Write the real `generated/policy/data.json`; add a test that its wall scopes, role agents and standing builds equal those of `deploy/keycloak/demo-users.yaml`; switch `welcome` to the policy data |
+| 10 `feat/record-audit-service` | `services/audit-anchor/`: the README, the comments in `app/main.py`, `app/config.py` and the Dockerfile, and the docstring of one test still say that the limit is 32 MiB and that the health check starts a second Python every ten seconds. The limit is 64 MiB and the probe is bash (4.1). Correct the texts; decide with the measured figures whether the real service can use the common stub and settings helper |
+| 14 `feat/serving-ontop-supervisor` | Build sections 6.1 to 6.3 of `api/ontop-supervisor.md` as written (assertion first; `GET /v1/status`; the two checks of `/readyz` in every mode). Remove the health check script: the file `services/ontop-supervisor/supervisor/healthcheck.py` (in the image `/opt/ifp/supervisor/healthcheck.py`), the two test cases that run it in `services/ontop-supervisor/tests/test_supervisor.py`, and its mention in `deploy/images/ontop/README.md` and `TESTPLAN.md` (case 60). The health check is the contract's bash probe. Exit code 0 on SIGTERM after stopping the Java child |
+| 15 `feat/serving-embedding-and-model-fetch` | Callers of the embedding server follow the status rule of `api/embedding.md` 4.1 (stub cases 4b); test cases 4 and 4a against the real server |
+| 16 `feat/serving-projection-builder` | Build the real `first-builds` (registry calls, states from the registry) |
+| 20 `feat/agents-runtime` | The hostile agent image starts from `ifp/agent-runtime`: change `from` in its entry under `images.built` and render again |
+| 28 `feat/access-local-model` | Make the local model answer without thinking-style prose, and say in `README.md` 3 how (the flag `--reasoning-budget 0` alone does not do it); measure the model server's memory under load (2,340 of 3,584 MiB idle) |
+| 29 `feat/access-hosted-route-and-fake` | `llm-egress`: 404 `not_found` for unknown own paths, `CONNECT`, the rest of `api/llm-egress.md`; check its memory against the 64 MiB limit (the stub peaks at 38) |
+| 33 `feat/systems-door` | `sample-system`: `/readyz` with `last_round`, `GET /v1/status` |
+| 36 `feat/proof-browser-tests` | `e2e`: change `from` in its entry under `images.built` to the browser image and state its hardening if it cannot take the in-house defaults |
+| 37 `feat/proof-clean-run-and-runbook` | A first start with new volumes on the hardened Compose files (in this work the databases, Kafka and Keycloak were tried with new volumes in throw-away containers, the whole stack on kept volumes); a start on a host without swap; the profiles `test` and `dev` |
+| any branch that adds a standing container | The memory limits add up to exactly 49,152 MiB. Measured headroom is in `topology.md`, section 7 |
+| any branch that adds or changes an image | Look up the volume paths the image declares (`docker image inspect <image> --format '{{json .Config.Volumes}}'`), write them as `declared_volumes` in its entry in `topology.yaml`, and cover each (`topology.md`, 5.6) |
+
+The delivery plan points here: item 6 of its standard gate.
+
+### 4.6 Found by the review of these corrections
+
+The corrections above were reviewed in their turn. What that review found in the contracts:
+
+| Finding | Decision | What and where |
+|---|---|---|
+| "Named volumes only" did not hold for Kafka: `apache/kafka:4.4.0` declares three volume paths and only one had a named volume, so every start left four volumes without a name behind | (a), changed | the image entry lists what the image declares (`declared_volumes`) and covers the two unused paths with memory file systems: `topology.yaml`, `topology.md` 5.6. The renderer stops when a declared path is not covered; a Compose test and the skeleton check "all healthy" look for it. Tried in a throw-away container with the rendered settings, no capability, 512 MiB and no swap: first and second start healthy, a topic created, no volume without a name |
+| The embedding rule "a caller error is never retried" against the builder's "tried again, three times" | (a) | a caller error fails the build at once, with the same code `dependency_unavailable`: `api/embedding.md` 5 and case 4b; `api/projection-builder.md` 4, 13 and case 19a |
+| Naming rules stood only in the renderer (the form of the database password variables, `global` and `GLOBAL` for the global part, the path of `identities.json`) | (a) | fields: `conventions.demo_secret_defaults.rule` (name and default), `conventions.global_scope`, `conventions.compose_files.identities`. The header of `topology.yaml` names the rules the renderer applies |
+| Design, plan, test plans and traceability still named the removed `admin` container and the old health checks | (c) | corrected there; no contract changed. The old design said that every action of the `admin` tool is audited; the command lines of `api/audit-service.md` 8 and `api/registry-api.md` 8 only read, and write no audit event. Open: whether `verify` should write one |
+| One figure stated three ways (the cost of Kafka's own tool as a probe), one peak stated as 44 and as 45 MiB | (c) | one wording everywhere: 7.3 s measured with the container's own checks running, about 4.6 s net (estimate); 45 MiB |

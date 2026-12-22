@@ -495,8 +495,9 @@ Printed once by `welcome` when the doors answer. Plain text, at most 100 charact
 
  Views built:   EU 8 of 8 live    US 8 of 8 live
 
- USER              PASSWORD               ROLE                 CELLS    WORKING CONTEXTS
- rita.research     demo-rita.research     research-analyst     EU       Public (EU); Restricted list RL-EU-01 (EU)
+ USER             PASSWORD              ROLE                CELLS   WORKING CONTEXTS
+ rita.research    demo-rita.research    research-analyst    EU      Public (EU);
+                                                                    Restricted list RL-EU-01 (EU)
  ...one line per user of section 4, in that order...
 
  Passwords are fixed demo values. Do not put real data into this system.

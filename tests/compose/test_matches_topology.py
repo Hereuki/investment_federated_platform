@@ -6,25 +6,13 @@ import json
 import re
 import shlex
 
-from conftest import BUILDER_PREFIX, TOKENS
+from conftest import BUILDER_PREFIX, HARDENING_KEYS, RENDERER, TOKENS
 
 CONDITIONS = {
     "started": "service_started",
     "healthy": "service_healthy",
     "completed": "service_completed_successfully",
 }
-IN_HOUSE_ALSO = {"ifp/ontop"}          # deploy/README.md, "Choices"
-# The two doors: read-only root, /tmp in memory, no capability, no new privileges
-# (api/edge.md, section 2; deploy/README.md, "Choices").
-HARDENED_ALSO = {"ifp/edge", "ifp/api-door"}
-# The probe of the contract cannot fail (deploy/README.md, "Choices"): last word replaced.
-QUERY_REPLACED = {
-    "opa": 'r := http.send({"method":"GET","url":"http://127.0.0.1:8181/health","raise_error":false});'
-           " r.status_code == 200",
-}
-# A setting a service contract names and topology.yaml does not list (deploy/README.md,
-# "Choices"; api/edge.md, sections 3 and 10).
-EXTRA_ENV = {"edge": {"EDGE_WEB_DEV": "${IFP_WEB_DEV:-}"}}
 SECRET = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 
 
@@ -43,9 +31,31 @@ def builder_of(expected, image: str) -> str:
 
 
 def in_house(expected, entry) -> bool:
-    image = entry.get("build")
-    return bool(image) and (image == "ifp/python-base" or expected.from_python_base(image)
-                            or image in IN_HOUSE_ALSO)
+    return expected.in_house(entry.get("build"))
+
+
+def test_the_renderer_holds_no_table_of_its_own(expected):
+    """Every value comes from topology.yaml: the renderer names no image, no digest, no demo
+    secret, no capability, no variable of a service and no health probe."""
+    source = RENDERER.read_text(encoding="utf-8")
+    assert not re.search(r"sha256:[0-9a-f]{8}", source)
+    assert not re.search(r"ifp/[a-z]", source), "an image name"
+    for word in ("demo-", "CHOWN", "SETUID", "EDGE_WEB_DEV", "/dev/tcp", "http.send", "unless-stopped",
+                 "ghcr.io", "apache/", '"image-"', "10001", "runs as root", "GLOBAL", "_PW_",
+                 "IFP_CELL", "IFP_REGION", '"ifp/"', "/etc/kafka"):
+        assert word not in source, word
+    code = source.split('"""', 2)[2]            # without the text at the top of the file
+    assert "deploy/compose" not in re.sub(r'""".*?"""', "", code, flags=re.S), (
+        "the paths of the files written are conventions.compose_files")
+    assert expected.conv["global_scope"] == {"cell": "global", "region": "GLOBAL"}
+    assert expected.conv["common_env"]["IFP_CELL"] == "<cell>"
+    assert expected.conv["common_env"]["IFP_REGION"] == "<CELL>"
+    assert expected.conv["common_env"]["IFP_SERVICE"] == "<service>"
+    assert BUILDER_PREFIX == "image-"
+    assert expected.conv["in_house_base"] == "ifp/python-base"
+    assert expected.conv["labels"] == {"kind": "ifp.kind", "zone": "ifp.zone", "cell": "ifp.cell"}
+    assert not re.search(r"^\s*build:\s*\S+[ \t]+#", expected.text, re.M), (
+        "no value hides in a comment after build:")
 
 
 # -- services ------------------------------------------------------------------------------
@@ -84,8 +94,13 @@ def test_image_of_every_service(expected, rendered):
         else:
             assert entry["image"] in named, name
             if entry["image"] in pinned:
-                assert re.fullmatch(re.escape(entry["image"]) + r"@sha256:[0-9a-f]{64}", service["image"]), name
+                (image,) = [e for e in expected.topo["images"]["third_party"] if e["name"] == entry["image"]]
+                assert re.fullmatch(r"sha256:[0-9a-f]{64}", image["digest"]), entry["image"]
+                assert re.fullmatch(r"20\d\d-\d\d-\d\d", str(image["digest_resolved"])), entry["image"]
+                assert service["image"] == f"{entry['image']}@{image['digest']}", name
             else:
+                assert not re.search(r":(latest|server|main|master|stable)$", entry["image"]), (
+                    f"{entry['image']}: a tag that moves needs pin: digest")
                 assert service["image"] == entry["image"], name
             assert "pull_policy" not in service, name
 
@@ -149,6 +164,10 @@ def test_dockerfile_folders_named_in_the_contract(expected):
     assert expected.dockerfile("ifp/e2e") == "tests/e2e/Dockerfile"
     assert expected.dockerfile("ifp/agent-hostile") == "tests/hostile-agent/Dockerfile"
     assert expected.dockerfile("ifp/wall-tests") == "tests/wall/Dockerfile"
+    assert expected.dockerfile("ifp/contract-tests") == "tests/contract/Dockerfile"
+    assert expected.dockerfile("ifp/fake-anthropic") == "tests/fake-anthropic/Dockerfile"
+    assert expected.dockerfile("ifp/volumes-init") == "services/volumes-init/Dockerfile"
+    assert expected.dockerfile("ifp/seed-data") == "services/seed-data/Dockerfile"
 
 
 def test_profiles(expected, rendered):
@@ -172,51 +191,91 @@ def test_memory_limit_and_shm_size(expected, rendered):
 
 
 def test_restart_policy(expected, rendered):
+    policy = expected.conv["restart"]
+    assert policy == {"service": "unless-stopped", "job": "no"}
     for name, entry in expected.services.items():
-        want = "no" if entry["kind"] == "job" else expected.conv["in_house_defaults"]["restart"]
-        assert rendered.services[name]["restart"] == want, name
+        assert rendered.services[name]["restart"] == policy[entry["kind"]], name
+
+
+def test_every_container_gets_the_time_to_stop_by_itself(expected, rendered):
+    stop = expected.conv["stop"]
+    assert stop == {"grace_period": "30s", "clean_exit_code": 0}
+    for name, service in rendered.services.items():
+        assert service["stop_grace_period"] == stop["grace_period"], name
+        assert "stop_signal" not in service, f"{name}: SIGTERM, the default"
+
+
+def test_hardening_of_every_container_is_what_the_contract_says(expected, rendered):
+    for name, entry in expected.services.items():
+        service = rendered.services[name]
+        want = expected.hardening(entry)
+        have = {key: service[key] for key in HARDENING_KEYS.values() if key in service}
+        assert have == want, name
 
 
 def test_in_house_defaults(expected, rendered):
     defaults = expected.conv["in_house_defaults"]
-    notes = expected.build_notes()
+    assert set(defaults) == {"user", "read_only_root", "tmpfs", "init", "cap_drop", "security_opt"}
     for name, entry in expected.services.items():
-        service = rendered.services[name]
-        if entry.get("build") in HARDENED_ALSO:
-            assert service["read_only"] is True, name
-            assert service["tmpfs"] == defaults["tmpfs"], name
-            assert service["cap_drop"] == ["ALL"], name
-            assert service["security_opt"] == defaults["security_opt"], name
-            for key in ("user", "init", "cap_add"):
-                assert key not in service, f"{name}: {key} is not set for a door"
-            continue
         if not in_house(expected, entry):
-            for key in ("user", "read_only", "tmpfs", "init", "cap_drop", "cap_add", "security_opt"):
-                assert key not in service, f"{name}: {key} is only for in-house images"
+            assert "init" not in rendered.services[name], f"{name}: only in-house images get an init process"
             continue
-        root = "runs as root" in notes.get(entry["build"], "")
-        assert service["user"] == ("0:0" if root else defaults["user"]), name
+        service = rendered.services[name]
+        root = service["user"] == "0:0"
+        assert root or service["user"] == defaults["user"] == "10001:10001", name
         assert service["read_only"] is True, name
-        assert service["tmpfs"] == defaults["tmpfs"], name
+        assert service["tmpfs"] == defaults["tmpfs"] == ["/tmp"], name
         assert service["init"] is True, name
         assert service["cap_drop"] == ["ALL"], name
-        assert service["security_opt"] == defaults["security_opt"], name
+        assert service["security_opt"] == ["no-new-privileges:true"], name
         if root:
             assert service["cap_add"] == ["CHOWN", "DAC_OVERRIDE", "FOWNER"], name
         else:
             assert "cap_add" not in service, name
     roots = {n for n, s in rendered.services.items() if s.get("user") == "0:0"}
     assert roots == {"volumes-init", *(f"volumes-init-{c}" for c in expected.cells)}
-    doors = {n for n, e in expected.services.items() if e.get("build") in HARDENED_ALSO}
-    assert doors == {"edge", *(f"api-door-{c}" for c in expected.cells)}
+    also = {e["name"] for e in expected.topo["images"]["built"] if e.get("in_house_defaults")}
+    assert also == {"ifp/ontop"}, "the one image that is in-house without the in-house base"
+
+
+def test_no_container_is_left_without_hardening(expected, rendered):
+    """Every container of the default start and of profile test drops every capability and
+    cannot gain privileges; all but Kafka have a read-only root. What an image could not
+    take is written next to it (hardening_note)."""
+    writable = set()
+    for name, service in rendered.services.items():
+        entry = expected.services[name]
+        if entry.get("profile") == "dev":
+            assert expected.hardening(entry) == {}, name
+            continue
+        assert service["cap_drop"] == ["ALL"], name
+        assert service["security_opt"] == ["no-new-privileges:true"], name
+        if service.get("read_only") is not True:
+            writable.add(entry.get("build") or entry["image"])
+        if "user" not in service:
+            image = entry.get("build") or entry["image"]
+            assert image in {"ifp/postgres", "ifp/keycloak", "ifp/opa", "ifp/edge", "ifp/api-door",
+                             "apache/kafka:4.4.0"}, f"{name}: the user must be set here or in the image"
+    assert writable == {"apache/kafka:4.4.0"}
     with_ports = {n for n, s in rendered.services.items() if s.get("ports")}
-    assert with_ports == doors, "every container with a host port is hardened"
+    assert with_ports == {"edge", *(f"api-door-{c}" for c in expected.cells)}
+    for name in with_ports:
+        assert rendered.services[name]["read_only"] is True and "cap_add" not in rendered.services[name], name
+    adders = {expected.services[n].get("build") for n, s in rendered.services.items() if s.get("cap_add")}
+    assert adders == {"ifp/volumes-init", "ifp/postgres"}
+    images = [*expected.topo["images"]["third_party"],
+              *(e for e in expected.topo["images"]["built"] if "hardening" in e)]
+    for image in images:
+        assert set(image["hardening"]) <= set(HARDENING_KEYS), image["name"]
+        if not (image["name"].startswith("ifp/") and expected.in_house(image["name"])):
+            assert image.get("hardening_note"), f"{image['name']}: say what was left out and why"
 
 
-def test_only_opa_is_kept_out_of_the_foreground_output(rendered):
+def test_only_opa_is_kept_out_of_the_foreground_output(expected, rendered):
     """OPA logs every request, also its own health check. Its lines would push the welcome
     text off the screen of a plain "docker compose up". Every other service is shown."""
     quiet = {name for name, service in rendered.services.items() if service.get("attach") is False}
+    assert quiet == {name for name, entry in expected.services.items() if entry.get("attach") is False}
     assert quiet == {"opa-eu", "opa-us"}
     assert all(service.get("attach", True) in (True, False) for service in rendered.services.values())
 
@@ -261,7 +320,7 @@ def test_environment(expected, rendered):
             want["IFP_SERVICE"] = expected.identity(name)
             want["IFP_KEYS_DIR"] = common["IFP_KEYS_DIR"]
             want["IFP_LOG_LEVEL"] = common["IFP_LOG_LEVEL"]
-        for key, value in {**(entry.get("env") or {}), **EXTRA_ENV.get(name, {})}.items():
+        for key, value in (entry.get("env") or {}).items():
             def with_default(match):
                 variable = match.group(1)
                 default = _demo_default(variable) or table[variable]
@@ -287,6 +346,22 @@ def test_defaults_written_in_topology_agree_with_tokens_table(expected, rendered
     assert {"IFP_KC_SECRET_PORTAL_EU", "IFP_KC_SECRET_PORTAL_US",
             "IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD", "IFP_LOCAL_ROUTE", "IFP_EGRESS_ALLOW",
             "IFP_HOSTED_BASE_URL", "IFP_HOSTED_MODEL", "ANTHROPIC_API_KEY", "IFP_DEMO_DATE"} <= seen
+
+
+def test_demo_secret_defaults_of_the_contract_are_those_of_the_token_contract(expected):
+    """conventions.demo_secret_defaults repeats tokens.md, section 7 (7.1 the rule, 7.2 the table)."""
+    table = _tokens_table_defaults()
+    defaults = expected.conv["demo_secret_defaults"]
+    assert defaults["rule"] == {
+        "cell": {"name": "IFP_<CELL>_PW_<ROLE>", "default": "demo-<cell>-<role>"},
+        "global": {"name": "IFP_PW_<ROLE>", "default": "demo-<role>"},
+    }
+    assert _demo_default("IFP_EU_PW_PG_RECORD") == "demo-eu-pg-record"
+    assert _demo_default("IFP_PW_PG_IDENTITY") == "demo-pg-identity"
+    for variable, default in defaults["other"].items():
+        for cell in expected.cells:
+            assert table[variable.replace("<CELL>", cell.upper())] == default.replace("<cell>", cell)
+    assert expected.services["edge"]["env"]["EDGE_WEB_DEV"] == "${IFP_WEB_DEV:-}"
 
 
 def test_no_keycloak_administrator(rendered):
@@ -399,6 +474,34 @@ def test_mounts_of_every_service(expected, rendered):
         assert _rendered_mounts(rendered.services[name]) == _expected_mounts(expected, name), name
 
 
+def test_no_container_gets_a_volume_without_a_name(expected, rendered):
+    """An image can declare volume paths itself. Docker makes a volume without a name for
+    every such path that a container does not cover, at every start, and "docker compose
+    down" leaves it behind. The contract lists the paths (declared_volumes); every service
+    that runs the image covers each with a named volume or a memory file system."""
+    entries = [*expected.topo["images"]["third_party"], *expected.topo["images"]["built"]]
+    declared = {e["name"]: e["declared_volumes"] for e in entries if "declared_volumes" in e}
+    assert declared == {
+        "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
+        "ifp/postgres": ["/var/lib/postgresql"],
+        "ifp/ontop": ["/tmp"],
+    }, "what docker image inspect shows for the images of this file (Config.Volumes)"
+    seen = set()
+    for name, entry in expected.services.items():
+        if entry.get("build"):
+            image = expected.image_entry(entry["build"])[0]
+        else:
+            (image,) = [e for e in expected.topo["images"]["third_party"] if e["name"] == entry["image"]]
+        service = rendered.services[name]
+        covered = {mount["target"] for mount in service.get("volumes") or []}
+        covered |= {mount.split(":", 1)[0] for mount in service.get("tmpfs") or []}
+        for path in image.get("declared_volumes") or []:
+            assert path in covered, f"{name}: {path} would get a volume without a name"
+            seen.add(image["name"])
+    assert seen == set(declared), "every image that declares a volume is used"
+    assert rendered.services["kafka-eu"]["tmpfs"] == ["/etc/kafka/secrets", "/mnt/shared/config"]
+
+
 def test_volume_definitions(expected, rendered):
     assert set(rendered.volumes) == set(expected.volumes)
     for name, value in rendered.volumes.items():
@@ -470,9 +573,6 @@ def test_health_checks(expected, rendered):
             text = text.replace("<systems_port>", str(expected.cells[cell]["systems_port"]))
         test = json.loads(text)
         timing = {**base_timing, **overrides.get(entry["healthcheck"], {})}
-        if entry["healthcheck"] in QUERY_REPLACED:
-            assert test[:3] == ["CMD", "/opa", "eval"] and "--fail" in test
-            test = test[:-1] + [QUERY_REPLACED[entry["healthcheck"]]]
         # In a Compose file a literal $ is written $$ (Compose would read $line as a variable).
         assert [part.replace("$$", "$") for part in have["test"]] == test, name
         assert not any(re.search(r"(?<!\$)\$(?!\$)", part) for part in have["test"]), name
@@ -483,18 +583,55 @@ def test_health_checks(expected, rendered):
         assert have["start_interval"] == timing["start_interval"] == "2s", name
         assert set(have) == {"test", "interval", "timeout", "retries", "start_period",
                              "start_interval"}, name
+    assert base_timing == {"interval": "30s", "timeout": "5s", "retries": 4, "start_period": "120s",
+                           "start_interval": "2s"}
     slow = {n: s["healthcheck"]["start_period"] for n, s in rendered.services.items()
-            if s.get("healthcheck") and s["healthcheck"]["start_period"] != "30s"}
+            if s.get("healthcheck") and s["healthcheck"]["start_period"] != base_timing["start_period"]}
     assert slow and set(slow.values()) == {"300s"}
-    assert rendered.services["kafka-eu"]["healthcheck"]["timeout"] == "15s"
+    assert all(set(value) == {"start_period"} for value in overrides.values()), (
+        "no probe needs a longer time limit than the others")
+
+
+def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
+    """A probe runs in every container for as long as the stack runs: with 102 containers the
+    cost of the probe decides the idle load. bash built-ins, or one small program."""
+    checks = expected.conv["healthchecks"]
+    assert set(checks) == {"in_house", "ontop", "postgres", "keycloak", "opa", "caddy_edge",
+                           "caddy_door", "llama", "tei", "kafka"}
+    for name, text in checks.items():
+        test = json.loads(text)
+        assert test[0] in ("CMD", "CMD-SHELL"), name
+        assert "python" not in text and "java" not in text and ".sh" not in text, name
+        if "/dev/tcp/" in text:
+            assert test[:3] == ["CMD", "bash", "-c"], f"{name}: bash by name, never /bin/sh"
+    used = {e["healthcheck"] for e in expected.services.values() if e.get("healthcheck")}
+    assert used == set(checks), "no probe that nobody uses"
+    in_house_checks = {e["healthcheck"] for e in expected.services.values()
+                       if e.get("healthcheck") and e.get("build") and expected.from_python_base(e["build"])}
+    assert in_house_checks == {"in_house"}
+    assert "GET /healthz " in checks["in_house"] and "/dev/tcp/127.0.0.1/8000" in checks["in_house"]
+    assert "GET /readyz " in checks["ontop"]
+
+
+def test_the_opa_probe_can_fail(expected):
+    """One comparison has the result "false" when OPA is down, and "opa eval --fail" exits 0.
+    In two steps a failed comparison leaves the query without a result: exit 1."""
+    test = json.loads(expected.conv["healthchecks"]["opa"])
+    assert test[:4] == ["CMD", "/opa", "eval", "--fail"]
+    assert re.fullmatch(r"r := http\.send\(\{.*\}\); r\.status_code == 200", test[4])
 
 
 def test_bash_health_checks_keep_their_dollar_signs(rendered):
-    """In a Compose file every $ of the keycloak and tei checks is written $$."""
+    """In a Compose file every $ of a bash check is written $$."""
+    seen = 0
     for path in rendered.paths:
         for line in rendered.texts[path].splitlines():
             if "/dev/tcp/" in line:
-                assert '\\"$$line\\"' in line and "bash" in line, line.strip()[:80]
+                seen += 1
+                assert "bash" in line, line.strip()[:80]
+                assert '\\"$$line\\"' in line or '\\"$$(head' in line, line.strip()[:80]
+                assert not re.search(r"(?<!\$)\$(?!\$)", line), line.strip()[:80]
+    assert seen >= 82, "53 in-house, 24 Ontop, 2 Kafka, 2 embedding, 1 Keycloak in the default start"
 
 
 def test_depends_on(expected, rendered):
@@ -557,10 +694,10 @@ def test_memory_budget(expected, rendered):
 
 # -- identities ------------------------------------------------------------------------------------
 
-def test_identities_file_lists_who_has_a_signing_key():
+def test_identities_file_lists_who_has_a_signing_key(expected):
     """api/jobs.md, section 2: deploy/compose/identities.json, used by volumes-init and keys-init."""
     from conftest import ROOT
-    document = json.loads((ROOT / "deploy" / "compose" / "identities.json").read_text(encoding="utf-8"))
+    document = json.loads((ROOT / expected.conv["compose_files"]["identities"]).read_text(encoding="utf-8"))
     assert set(document) == {"identities"}
     have = document["identities"]
     assert have == sorted(set(have)), "sorted, no name twice"

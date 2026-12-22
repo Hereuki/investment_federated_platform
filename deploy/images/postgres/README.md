@@ -70,8 +70,13 @@ before its role exists.
 ## How to run it
 
 Mount one named volume at `/var/lib/postgresql`. Run the image as it is (it starts as root
-and drops to user `postgres`, like the base image). Do not drop all capabilities unless you
-also run it as user `postgres`. Extra server options go in the command, for example
+and drops to user `postgres`, like the base image). The Compose files drop all capabilities
+and give five back: CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID. That is what the start as
+root needs to hand the data folder to `postgres` and to change user; with none the first
+start fails, without DAC_OVERRIDE the second (`docs/contracts/topology.md`, section 5.6).
+The root file system is read-only, with `/tmp` and `/var/run/postgresql` in memory. The base
+image declares `/var/lib/postgresql` as a volume: without a named volume there, Docker makes
+one without a name at every start. Extra server options go in the command, for example
 `postgres -c max_connections=200`.
 
 ## Build and test

@@ -498,7 +498,7 @@ services:
     profiles: [test]
     labels: {ifp.kind: image}
 
-  # Builds ifp/agent-hostile (starts from ifp/agent-runtime). Never runs.
+  # Builds ifp/agent-hostile (starts from ifp/python-base). Never runs.
   image-agent-hostile:
     image: ifp/agent-hostile
     pull_policy: build
@@ -507,7 +507,6 @@ services:
       dockerfile: tests/hostile-agent/Dockerfile
       additional_contexts:
         "ifp/python-base": "service:python-base"
-        "ifp/agent-runtime": "service:agent-runtime"
     scale: 0
     network_mode: none
     profiles: [test]
@@ -553,6 +552,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: global
@@ -584,6 +584,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "16m"
     environment:
       IFP_CELL: global
@@ -613,6 +614,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "16m"
     environment:
       IFP_CELL: global
@@ -637,6 +639,7 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: global
@@ -666,6 +669,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: global
@@ -700,6 +704,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "512m"
     environment:
       IFP_CELL: global
@@ -723,8 +728,14 @@ services:
   identity-db:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
-    mem_limit: "256m"
+    stop_grace_period: "30s"
+    mem_limit: "192m"
     environment:
       IFP_DB_ROLE: identity
       POSTGRES_PASSWORD: "${IFP_PW_PG_IDENTITY:-demo-pg-identity}"  # DEMO
@@ -734,10 +745,10 @@ services:
       - {type: volume, source: identity-db-data, target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -750,7 +761,12 @@ services:
     image: ifp/keycloak
     pull_policy: never
     command: [start, "--import-realm"]
+    read_only: true
+    tmpfs: [/tmp, "/opt/keycloak/data/transaction-logs:uid=1000,gid=0"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       KC_DB: postgres
@@ -769,9 +785,9 @@ services:
     networks: [id-db, id-front, eu-id-portal, eu-id-session, eu-id-systems, us-id-portal, us-id-session, us-id-systems]
     healthcheck:
       test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -791,6 +807,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       EDGE_PORTAL_EU: "portal-eu:8000"
@@ -804,10 +821,10 @@ services:
       - "127.0.0.1:8082:8082"
     healthcheck:
       test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:8080/healthz"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-edge: {condition: service_started}
@@ -827,6 +844,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: global
@@ -882,6 +900,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: global
@@ -900,11 +919,11 @@ services:
       - {type: volume, source: us-keys, target: /run/ifp/keys/us/own, read_only: true, volume: {subpath: private/xregion-broker}}
       - {type: volume, source: us-keys, target: /run/ifp/keys/us/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-xregion-broker: {condition: service_started}
@@ -919,6 +938,7 @@ services:
     pull_policy: never
     profiles: [dev]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     networks: [edge-dev]
     depends_on:
@@ -940,6 +960,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "2048m"
     environment:
       IFP_CELL: global

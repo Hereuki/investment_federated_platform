@@ -23,8 +23,10 @@ the call exactly as if it had come from inside.
 | Host port | `127.0.0.1:8090` (EU), `127.0.0.1:8091` (US), plain HTTP. Inside Docker: `http://api-door-<cell>:<the same port>` |
 | Networks | `<cell>-systems-door` (lets it publish the port), `<cell>-systems` (to `session-service` and `systems-query`), `<cell>-systems-client` (from `sample-system`), `<cell>-id-systems` (to Keycloak) |
 | Waits for | nothing; a forwarded service that is not up yet gives 502 |
-| Memory limit | 64 MiB |
+| Memory limit | 64 MiB (measured: 12 MiB idle, peak 20) |
 | Health check | `wget -q --spider http://127.0.0.1:<port>/healthz` (`topology.yaml`, `healthchecks.caddy_door`) |
+| User, file system, rights | as `edge` (`api/edge.md`, section 2): uid 10001 set in the image; read-only root; `/tmp` a memory file system that holds Caddy's data and config folders; all capabilities dropped; `no-new-privileges`. Fields of the image's entry in `topology.yaml` (`hardening`) |
+| Stop | exits with code 0 on SIGTERM (measured) |
 
 ## 3. Settings
 
@@ -34,6 +36,12 @@ the call exactly as if it had come from inside.
 | `DOOR_KEYCLOAK` | `keycloak:8080` | where the token path goes |
 | `DOOR_SESSION` | `session-service-<cell>:8000` | where `/session/*` goes |
 | `DOOR_QUERY` | `systems-query-<cell>:8000` | where the query paths go |
+
+"Default" here means the value `topology.yaml` gives. The image itself has **no** default: its
+start script refuses to start (exit code other than 0, one plain line on stderr) unless all four
+variables are set, and unless `DOOR_PORT` is a number from 1024 to 65535. A default inside the
+image would name one cell's services, and a door started without its settings would then
+forward into the wrong cell.
 
 ## 4. Routes
 
@@ -47,7 +55,7 @@ Matched in this order. `<contract>` is a system contract, for example `sys-sampl
 | 4 | `POST /v1/<contract>/<operation>`, `GET /v1/keys/envelope` | `systems-query-<cell>:8000`, path unchanged | the system's operations on the REST surface, and the public key that verifies their envelopes (`api/query-api.md`, 5.6) |
 | 5 | `POST /mcp/<contract>`, `GET /mcp/<contract>` | `systems-query-<cell>:8000` | the same operations, MCP surface |
 | 6 | `GET /.well-known/oauth-protected-resource/mcp/<contract>` | `systems-query-<cell>:8000` | the metadata document an MCP client asks for first (`api/query-api.md`, 5.4). Other methods: 405 |
-| 7 | `GET /openapi/<contract>.json` | `systems-query-<cell>:8000` | the contract's OpenAPI document |
+| 7 | `GET /openapi/<contract>.json` | `systems-query-<cell>:8000` | the contract's OpenAPI document. Other methods: 405 |
 | 8 | everything else, including `/readyz`, `/admin`, `/realms/master/*` and every path not listed above | - | 404, empty body |
 
 Under route 4 the door forwards any path that starts with `/v1/`; which of them exist for a
@@ -105,7 +113,8 @@ namespace and so calls `http://localhost:<port>` like an outside system.
 | D6 | **barrier**: `POST /v1/steward/sparql`, `POST /v1/risk/fund_holding_weight` with the sample system's session | 404 `not_found` or 403 from `systems-query`; no fact |
 | D7 | **barrier**: a call with a valid token but no assertion, and one with an assertion signed by another key | 401 from the forwarded service |
 | D8 | a body of 2 MiB | 413 |
-| D9 | `GET` on route 2, `POST` on route 6 | 405 |
+| D9 | `GET` on route 2, `POST` on route 6, `POST` on route 7 | 405 |
+| D9a | the image started without one of the four `DOOR_*` variables, or with `DOOR_PORT=80` | the container exits with a code other than 0 and one plain line; it does not listen |
 | D10 | the door's port from another machine | not reachable: bound to `127.0.0.1` |
 
 ## Choices made here

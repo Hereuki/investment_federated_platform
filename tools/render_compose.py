@@ -37,82 +37,12 @@ from pathlib import Path
 import yaml
 
 # --------------------------------------------------------------------------------------
-# Choices the contracts leave to this renderer. Each one is explained in deploy/README.md.
+# This renderer holds no table of its own. Every value comes from topology.yaml: the images
+# and their digests, the hardening of each image, the health probes and their timing, the
+# restart and stop rules, the demo secret defaults and the form of their names, the labels,
+# the name of the image builders, the words of the global part, the paths of the files
+# written. What is below is only how topology.yaml words map to Compose words.
 # --------------------------------------------------------------------------------------
-
-# Images pinned by digest (topology.yaml says "pin: digest" but holds no digest).
-# Each entry: image and tag -> (digest, the day it was resolved). The digest of
-# ghcr.io/ggml-org/llama.cpp:server names the multi-platform index (linux/amd64,
-# linux/arm64, linux/s390x). To move to a newer build: resolve the tag again with
-# "docker buildx imagetools inspect <image>:<tag>", change the entry, render again.
-IMAGE_DIGESTS = {
-    "ghcr.io/ggml-org/llama.cpp:server": (
-        "sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10",
-        "2026-12-22",
-    ),
-}
-
-# Demo secrets that do not follow the database naming rule (tokens.md, section 7.2).
-# Database passwords follow the rule of section 7.1 and need no entry here.
-DEMO_SECRET_DEFAULTS = {
-    "IFP_KC_SECRET_PORTAL_EU": "demo-portal-eu-secret",
-    "IFP_KC_SECRET_PORTAL_US": "demo-portal-us-secret",
-    "IFP_KC_SECRET_PORTAL_<CELL>": "demo-portal-<cell>-secret",
-    "IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD": "demo-sample-dashboard-secret",
-}
-
-# Images that get the in-house defaults (user, read-only root, common variables) although
-# they are not built FROM ifp/python-base. ifp/ontop runs the in-house Python supervisor and
-# must read files owned by uid 10001 (tokens.md, section 6).
-IN_HOUSE_ALSO = {"ifp/ontop"}
-
-# Images that get the hardening of the in-house defaults (read-only root, /tmp in memory,
-# no capability, no new privileges) and nothing else of them: the two doors. They are the
-# only containers with a host port. api/edge.md, section 2: "read-only root; Caddy's data and
-# config folders on a memory file system". The user stays the one the image sets (10001), and
-# they get no common variables and no init process: topology.yaml gives those to images built
-# FROM ifp/python-base only.
-HARDENED_ALSO = {"ifp/edge", "ifp/api-door"}
-
-# Health checks whose probe text is replaced, because the text in topology.yaml cannot fail.
-# "opa eval --fail" exits 1 only when the query has NO result. A query that is one comparison
-# has a result when the comparison is false (the value false), so the probe of the contract
-# exits 0 with nothing listening (measured). Written as two steps, a failed comparison leaves
-# the query without a result: exit 1 when OPA is down, exit 0 when it answers 200 (measured).
-# Each entry: check name -> (the query the contract has, the query used instead).
-HEALTHCHECK_QUERY_REPLACED = {
-    "opa": (
-        'http.send({"method":"GET","url":"http://127.0.0.1:8181/health","raise_error":false})'
-        ".status_code == 200",
-        'r := http.send({"method":"GET","url":"http://127.0.0.1:8181/health","raise_error":false});'
-        " r.status_code == 200",
-    ),
-}
-
-# Settings a service contract names but topology.yaml does not list. Each entry: service ->
-# {variable: value}. api/edge.md, sections 3 and 10: the development switch is the Compose
-# variable IFP_WEB_DEV, passed to edge as EDGE_WEB_DEV; empty (the default) = built files.
-EXTRA_ENV = {
-    "edge": {"EDGE_WEB_DEV": "${IFP_WEB_DEV:-}"},
-}
-
-# Images whose containers are not shown by a plain "docker compose up" (Compose key
-# "attach: false"). OPA writes two log lines for every request, also for its own health
-# check: 24 lines a minute for the two cells, for ever. In the foreground they push the
-# welcome text off the screen. Its command line is fixed by the contract
-# (api/opa-policy.md, section 2), so the lines cannot be switched off there.
-# "docker compose logs opa-<cell>" still shows them.
-NOT_ATTACHED_IMAGES = {"ifp/opa"}
-
-# What a root job needs to create folders in a volume and hand them to uid 10001.
-ROOT_JOB_CAP_ADD = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
-
-# Name of the Compose service that builds image "ifp/<x>". The two base images are built by
-# the jobs topology.yaml names (images.build_bases: python-base, agent-runtime). Every other
-# image has one build-only service "image-<x>", so that an image used by many containers is
-# built once.
-BUILDER_PREFIX = "image-"
-PYTHON_BASE = "ifp/python-base"
 
 CONDITIONS = {
     "started": "service_started",
@@ -123,11 +53,15 @@ CONDITIONS = {
 SERVICE_KEYS = {
     "name", "for_each", "kind", "build", "image", "does", "zone", "networks", "network_mode",
     "network_aliases", "depends_on", "healthcheck", "mem_mb", "shm_size", "command", "keys",
-    "volumes", "ports", "port", "profile", "env", "routes", "notes",
+    "volumes", "ports", "port", "profile", "env", "routes", "notes", "attach",
 }
 
-OUTPUT_DIR = "deploy/compose"
-IDENTITIES_FILE = "deploy/compose/identities.json"
+# conventions.in_house_defaults and the "hardening" of an image entry: key -> Compose key,
+# in the order they are written.
+HARDENING_KEYS = {
+    "user": "user", "read_only_root": "read_only", "tmpfs": "tmpfs", "init": "init",
+    "cap_drop": "cap_drop", "cap_add": "cap_add", "security_opt": "security_opt",
+}
 
 
 class RenderError(Exception):
@@ -226,18 +160,9 @@ def _emit(mapping: dict, indent: int = 0) -> list[str]:
 # Reading topology.yaml
 # --------------------------------------------------------------------------------------
 
-def load_topology(path: Path) -> tuple[dict, dict[str, str]]:
-    """Return the parsed file and the comment written after each "build:" line.
-
-    The comment names the folder of the image ("# services/preflight") and may say
-    "runs as root". YAML parsers drop comments, so they are read from the text.
-    """
-    text = path.read_text(encoding="utf-8")
-    topo = yaml.safe_load(text)
-    notes: dict[str, str] = {}
-    for match in re.finditer(r"^\s*build:\s*(\S+)[ \t]+#[ \t]*(.+?)\s*$", text, re.M):
-        notes.setdefault(match.group(1), match.group(2))
-    return topo, notes
+def load_topology(path: Path) -> dict:
+    """Return the parsed file. Nothing is read from its comments."""
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def _replace(node, mapping: dict[str, str]):
@@ -274,10 +199,13 @@ def expand(services: list[dict]) -> list[dict]:
 # --------------------------------------------------------------------------------------
 
 class Images:
-    """Where each built image comes from: its Dockerfile and the image it starts from."""
+    """What topology.yaml says about each image: where a built image comes from (its
+    Dockerfile, the image it starts from), the digest of a third-party image, and how the
+    containers of an image are hardened."""
 
-    def __init__(self, topo: dict, notes: dict[str, str]):
-        self.notes = notes
+    def __init__(self, topo: dict):
+        self.python_base = topo["conventions"]["in_house_base"]
+        self.defaults = topo["conventions"]["in_house_defaults"]
         self.exact = {}
         self.patterns = []
         for entry in topo["images"]["built"]:
@@ -289,6 +217,12 @@ class Images:
             else:
                 self.exact[name] = entry
         self.third_party = {e["name"]: e for e in topo["images"]["third_party"]}
+        for name, entry in {**self.exact, **self.third_party}.items():
+            unknown = set(entry.get("hardening") or {}) - set(HARDENING_KEYS)
+            if unknown:
+                raise RenderError(f"image {name}: unknown hardening keys {sorted(unknown)}")
+        if self.python_base not in self.exact:
+            raise RenderError(f"conventions.in_house_base {self.python_base} is not under images.built")
 
     def _pattern(self, name: str):
         for regex, entry in self.patterns:
@@ -297,62 +231,101 @@ class Images:
                 return entry, {f"<{k}>": v for k, v in match.groupdict().items()}
         raise RenderError(f"image {name} is not covered by images.built")
 
+    def entry(self, name: str) -> dict:
+        """The entry of a built image: by its exact name first, then by the patterns."""
+        if name in self.exact:
+            return self.exact[name]
+        return self._pattern(name)[0]
+
     def dockerfile(self, name: str) -> str:
         if name in self.exact:
             return self.exact[name]["dockerfile"]
-        folder = re.match(r"[A-Za-z0-9_./-]+", self.notes.get(name, ""))
-        if folder and "/" in folder.group(0):
-            return folder.group(0).rstrip("/") + "/Dockerfile"
         entry, values = self._pattern(name)
         return _replace(entry["dockerfile"], values)
 
     def base(self, name: str) -> str:
-        if name in self.exact:
-            return self.exact[name]["from"]
-        return self._pattern(name)[0]["from"]
+        return self.entry(name)["from"]
+
+    def is_built(self, name: str) -> bool:
+        """True when images.built covers the name, exactly or by one of its patterns."""
+        return name in self.exact or any(regex.match(name) for regex, _ in self.patterns)
 
     def ancestors(self, name: str) -> list[str]:
         """Built images this image starts from, nearest first."""
         out = []
         base = self.base(name)
-        while base.startswith("ifp/"):
+        while self.is_built(base):
             out.append(base)
             base = self.base(base)
         return out
 
-    def in_house(self, name: str) -> bool:
-        return name == PYTHON_BASE or PYTHON_BASE in self.ancestors(name) or name in IN_HOUSE_ALSO
+    def declared_volumes(self, name: str, built: bool) -> list[str]:
+        """The paths the image declares as volumes itself (declared_volumes of its entry)."""
+        if built:
+            entry = self.entry(name)
+        elif name in self.third_party:
+            entry = self.third_party[name]
+        else:
+            raise RenderError(f"image {name} is not listed under images.third_party")
+        return [str(path) for path in entry.get("declared_volumes") or []]
 
-    def runs_as_root(self, name: str) -> bool:
-        return "runs as root" in self.notes.get(name, "")
+    def in_house(self, name: str) -> bool:
+        """Built FROM the in-house base image, or said to be in-house by its entry."""
+        return (name == self.python_base or self.python_base in self.ancestors(name)
+                or self.entry(name).get("in_house_defaults") is True)
+
+    def hardening(self, name: str, built: bool) -> dict:
+        """What the containers of an image get, as {topology key: value}, in the order of
+        HARDENING_KEYS. An in-house image gets conventions.in_house_defaults, with single
+        values replaced by the "hardening" of its entry. Any other image gets exactly the
+        "hardening" of its entry, and must have one (empty = none, with a note why)."""
+        if built:
+            entry = self.entry(name)
+            own = entry.get("hardening")
+            if self.in_house(name):
+                merged = {**{k: v for k, v in self.defaults.items() if k in HARDENING_KEYS}, **(own or {})}
+                return {k: merged[k] for k in HARDENING_KEYS if k in merged}
+        else:
+            if name not in self.third_party:
+                raise RenderError(f"image {name} is not listed under images.third_party")
+            own = self.third_party[name].get("hardening")
+        if own is None:
+            raise RenderError(f"image {name}: its entry under images must say its hardening "
+                              "(hardening: {} = none, with a hardening_note)")
+        return {k: own[k] for k in HARDENING_KEYS if k in own}
 
     def third_party_ref(self, name: str) -> str:
         if name not in self.third_party:
             raise RenderError(f"image {name} is not listed under images.third_party")
-        if self.third_party[name].get("pin") == "digest":
-            if name not in IMAGE_DIGESTS:
-                raise RenderError(f"image {name} must be pinned by digest; add it to IMAGE_DIGESTS")
-            return f"{name}@{IMAGE_DIGESTS[name][0]}"
+        entry = self.third_party[name]
+        if entry.get("pin") == "digest":
+            digest = str(entry.get("digest") or "")
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or not entry.get("digest_resolved"):
+                raise RenderError(f"image {name} is pinned by digest: its entry needs digest "
+                                  "(sha256:...) and digest_resolved (the day)")
+            return f"{name}@{digest}"
         return name
 
     def pin_note(self, name: str) -> list[str]:
         """Comment lines that state tag and digest of an image pinned by digest."""
-        if self.third_party.get(name, {}).get("pin") != "digest":
+        entry = self.third_party.get(name, {})
+        if entry.get("pin") != "digest":
             return []
-        digest, day = IMAGE_DIGESTS[name]
         tag = name.rsplit(":", 1)[1]
-        return [f'Image pinned by digest. Tag "{tag}" was {digest}', f"on {day}."]
+        return [f'Image pinned by digest. Tag "{tag}" was {entry["digest"]}',
+                f"on {entry['digest_resolved']}."]
 
 
-def builder_name(image: str, bases: dict[str, str] | None = None) -> str:
-    """The Compose service that builds an image. bases: image -> job that builds it."""
-    if bases and image in bases:
+def builder_name(image: str, bases: dict[str, str], conv: dict) -> str:
+    """The Compose service that builds an image. bases: image -> job that builds it
+    (images.build_bases). Every other image: conventions.image_builders.prefix + its name."""
+    if image in bases:
         return bases[image]
-    return BUILDER_PREFIX + image.split("/", 1)[1]
+    return conv["image_builders"]["prefix"] + image.split("/", 1)[1]
 
 
 def base_builders(topo: dict) -> dict[str, str]:
-    """images.build_bases as {image: the job that builds it}, e.g. ifp/python-base -> python-base."""
+    """images.build_bases as {image: the job that builds it}."""
     out: dict[str, str] = {}
     for job, entry in (topo["images"].get("build_bases") or {}).items():
         contexts = entry["additional_contexts"]
@@ -365,15 +338,15 @@ def base_builders(topo: dict) -> dict[str, str]:
     return out
 
 
-def build_section(image: str, images: "Images", bases: dict[str, str]) -> dict:
+def build_section(image: str, images: "Images", bases: dict[str, str], conv: dict) -> dict:
     """The Compose build section of an image: the root as context, its Dockerfile, and the
     base images it starts from as named contexts (so that Compose builds those first).
-    An image that starts from no built image (ifp/postgres, ifp/edge, ...) names none."""
+    An image that starts from no built image names none."""
     build = {"context": "../..", "dockerfile": images.dockerfile(image)}
     ancestors = images.ancestors(image)
-    contexts = list(dict.fromkeys(b for b in [PYTHON_BASE, *ancestors] if b in ancestors))
+    contexts = list(dict.fromkeys(b for b in [images.python_base, *ancestors] if b in ancestors))
     if contexts:
-        build["additional_contexts"] = {c: f"service:{builder_name(c, bases)}" for c in contexts}
+        build["additional_contexts"] = {c: f"service:{builder_name(c, bases, conv)}" for c in contexts}
     return build
 
 
@@ -384,27 +357,45 @@ def build_section(image: str, images: "Images", bases: dict[str, str]) -> dict:
 _SECRET = re.compile(r"\$\{([A-Za-z0-9_<>]+)\}")
 
 
-def demo_default(name: str) -> str:
-    """The built-in default of a demo secret (tokens.md, section 7)."""
-    if name in DEMO_SECRET_DEFAULTS:
-        return DEMO_SECRET_DEFAULTS[name]
-    match = re.match(r"^IFP_(?:(<CELL>|[A-Z]{2})_)?PW_([A-Z0-9_]+)$", name)
-    if not match:
-        raise RenderError(f"no demo default known for ${{{name}}}; see tokens.md, section 7")
-    cell, role = match.groups()
-    role = role.lower().replace("_", "-")
-    if cell is None:
-        return f"demo-{role}"
-    return f"demo-{'<cell>' if cell == '<CELL>' else cell.lower()}-{role}"
+class DemoSecrets:
+    """conventions.demo_secret_defaults: the Compose default of every "${NAME}"."""
 
+    def __init__(self, conv: dict):
+        table = conv["demo_secret_defaults"]
+        cells = "|".join(["<CELL>", *(re.escape(cell.upper()) for cell in conv["cells"])])
+        # rule: the form of a name ("name", with <CELL> and <ROLE>) and its default. The
+        # cell form is tried first.
+        self.rules = []
+        for scope in ("cell", "global"):
+            form = re.escape(table["rule"][scope]["name"]).replace(r"\<", "<").replace(r"\>", ">")
+            form = form.replace("<CELL>", f"(?P<cell>{cells})").replace("<ROLE>", "(?P<role>[A-Z0-9_]+)")
+            self.rules.append((re.compile(f"^{form}$"), table["rule"][scope]["default"]))
+        self.other: dict[str, str] = {}
+        for name, value in table["other"].items():
+            self.other[name] = value            # a cell entry keeps its placeholders
+            for cell in conv["cells"]:
+                self.other[name.replace("<CELL>", cell.upper())] = value.replace("<cell>", cell)
 
-def env_value(value):
-    """Give every "${NAME}" its demo default. Returns the value and whether it is a demo secret."""
-    text = str(value)
-    names = _SECRET.findall(text)
-    if not names:
-        return text, False
-    return _SECRET.sub(lambda m: "${%s:-%s}" % (m.group(1), demo_default(m.group(1))), text), True
+    def default(self, name: str) -> str:
+        if name in self.other:
+            return self.other[name]
+        for form, default in self.rules:
+            match = form.match(name)
+            if match:
+                found = match.groupdict()
+                text = default.replace("<role>", found["role"].lower().replace("_", "-"))
+                cell = found.get("cell")
+                return text if cell in (None, "<CELL>") else text.replace("<cell>", cell.lower())
+        raise RenderError(f"no demo default known for ${{{name}}}; "
+                          "see conventions.demo_secret_defaults")
+
+    def fill(self, value):
+        """Give every "${NAME}" its demo default. Returns the value and whether it is a demo
+        secret. "${NAME:-x}" and "${NAME:+x}" are left as they stand."""
+        text = str(value)
+        if not _SECRET.search(text):
+            return text, False
+        return _SECRET.sub(lambda m: "${%s:-%s}" % (m.group(1), self.default(m.group(1))), text), True
 
 
 def _no_interpolation(text: str) -> str:
@@ -419,7 +410,7 @@ def _volume(volume: str, target: str, read_only: bool, subpath: str | None = Non
 
 
 def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
-                   bases: dict[str, str]) -> dict:
+                   bases: dict[str, str], secrets: DemoSecrets) -> dict:
     """scope is "global" or "cell". A cell entry keeps its placeholders (<cell>, <CELL>, ...)."""
     name = entry["name"]
     kind = entry["kind"]
@@ -429,8 +420,6 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     if bool(built) == bool(entry.get("image")):
         raise RenderError(f"{name}: needs exactly one of build and image")
     in_house = bool(built) and images.in_house(built)
-    root = bool(built) and images.runs_as_root(built)
-    defaults = conv["in_house_defaults"]
     env_in = entry.get("env") or {}
     plain = name[: -len("-<cell>")] if name.endswith("-<cell>") else name
     identity = env_in.get("IFP_SERVICE", plain)
@@ -441,7 +430,7 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
         # One of the two jobs that exist to build a base image first (images.build_bases).
         out["image"] = built
         out["pull_policy"] = "build"
-        out["build"] = build_section(built, images, bases)
+        out["build"] = build_section(built, images, bases, conv)
     elif built:
         out["image"] = built
         out["pull_policy"] = "never"
@@ -452,38 +441,31 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     if entry.get("command"):
         out["command"] = Flow([_no_interpolation(part) for part in shlex.split(entry["command"])])
 
-    if in_house:
-        out["user"] = "0:0" if root else defaults["user"]
-        out["read_only"] = bool(defaults["read_only_root"])
-        out["tmpfs"] = Flow(list(defaults["tmpfs"]))
-        out["init"] = bool(defaults["init"])
-        out["cap_drop"] = Flow(list(defaults["cap_drop"]))
-        if root:
-            out["cap_add"] = Flow(list(ROOT_JOB_CAP_ADD))
-        out["security_opt"] = Flow(list(defaults["security_opt"]))
-    elif built in HARDENED_ALSO:
-        out["read_only"] = bool(defaults["read_only_root"])
-        out["tmpfs"] = Flow(list(defaults["tmpfs"]))
-        out["cap_drop"] = Flow(list(defaults["cap_drop"]))
-        out["security_opt"] = Flow(list(defaults["security_opt"]))
-    out["restart"] = "no" if kind == "job" else defaults["restart"]
+    hardening = images.hardening(built or entry["image"], bool(built))
+    for key, value in hardening.items():
+        if isinstance(value, list):
+            if value:
+                out[HARDENING_KEYS[key]] = Flow([str(item) for item in value])
+        elif isinstance(value, bool):
+            out[HARDENING_KEYS[key]] = value
+        else:
+            out[HARDENING_KEYS[key]] = str(value)
+    out["restart"] = str(conv["restart"]["job" if kind == "job" else "service"])
+    out["stop_grace_period"] = str(conv["stop"]["grace_period"])
     out["mem_limit"] = f"{int(entry['mem_mb'])}m"
     if entry.get("shm_size"):
         out["shm_size"] = str(entry["shm_size"])
 
+    # A cell entry keeps <cell> and <CELL>; a global one gets the words of global_scope.
+    words = {"<service>": identity}
+    if scope != "cell":
+        words.update({"<cell>": conv["global_scope"]["cell"], "<CELL>": conv["global_scope"]["region"]})
     env: dict = {}
     if in_house:
         for key, value in conv["common_env"].items():
-            if key == "IFP_CELL":
-                env[key] = "<cell>" if scope == "cell" else "global"
-            elif key == "IFP_REGION":
-                env[key] = "<CELL>" if scope == "cell" else "GLOBAL"
-            elif key == "IFP_SERVICE":
-                env[key] = identity
-            else:
-                env[key] = str(value)
-    for key, value in {**env_in, **EXTRA_ENV.get(name, {})}.items():
-        text, demo = env_value(value)
+            env[key] = _replace(str(value), words)
+    for key, value in env_in.items():
+        text, demo = secrets.fill(value)
         env[key] = Note(text, "DEMO") if demo else text
     if env:
         out["environment"] = env
@@ -521,17 +503,21 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
         mounts.append(_volume(vol["volume"], vol["mount"], vol["ro"], vol.get("subpath")))
     if mounts:
         out["volumes"] = mounts
+    # A path the image declares as a volume and no mount covers would get a volume without a
+    # name at every start (images, declared_volumes).
+    covered = {mount.value["target"] for mount in mounts}
+    covered |= {str(item).split(":", 1)[0] for item in hardening.get("tmpfs") or []}
+    bare = [path for path in images.declared_volumes(built or entry["image"], bool(built))
+            if path not in covered]
+    if bare:
+        raise RenderError(f"{name}: its image declares the volume paths {bare}; cover each with "
+                          "a named volume or a memory file system (hardening.tmpfs)")
 
     check = entry.get("healthcheck")
     if check:
         if check not in conv["healthchecks"]:
             raise RenderError(f"{name}: unknown health check {check}")
         test = json.loads(conv["healthchecks"][check])
-        if check in HEALTHCHECK_QUERY_REPLACED:
-            contract_query, used_query = HEALTHCHECK_QUERY_REPLACED[check]
-            if test[-1] != contract_query:
-                raise RenderError(f"health check {check}: the contract changed; look at it again")
-            test = test[:-1] + [used_query]
         timing = {**conv["healthcheck_timing"],
                   **(conv.get("healthcheck_timing_overrides") or {}).get(check, {})}
         out["healthcheck"] = {
@@ -547,7 +533,7 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     if built and not builds_own_image:
         # A builder at scale 0 has no container: "started" holds at once. A base job has one,
         # and it has run by the time anything that waits for it starts.
-        depends[builder_name(built, bases)] = Flow({"condition": "service_started"})
+        depends[builder_name(built, bases, conv)] = Flow({"condition": "service_started"})
     for other, condition in (entry.get("depends_on") or {}).items():
         if condition not in CONDITIONS:
             raise RenderError(f"{name}: unknown depends_on condition {condition}")
@@ -560,12 +546,16 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
         "driver": log["driver"],
         "options": {"max-size": str(log["max_size"]), "max-file": str(log["max_file"])},
     })
-    if built in NOT_ATTACHED_IMAGES:
-        out["attach"] = False
+    if "attach" in entry:
+        if not isinstance(entry["attach"], bool):
+            raise RenderError(f"{name}: attach must be true or false")
+        if entry["attach"] is False:
+            out["attach"] = False
+    labels = conv["labels"]
     out["labels"] = Flow({
-        "ifp.kind": kind,
-        "ifp.zone": entry["zone"],
-        "ifp.cell": "<cell>" if scope == "cell" else "global",
+        labels["kind"]: kind,
+        labels["zone"]: entry["zone"],
+        labels["cell"]: words.get("<cell>", "<cell>"),
     })
 
     profile = f", profile {entry['profile']}" if entry.get("profile") else ""
@@ -579,7 +569,8 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
 # Image builders, networks, volumes
 # --------------------------------------------------------------------------------------
 
-def image_builders(all_services: list[dict], images: Images, bases: dict[str, str]) -> dict:
+def image_builders(all_services: list[dict], images: Images, bases: dict[str, str],
+                   conv: dict) -> dict:
     """One build-only service per built image, except the base images, which the jobs of
     images.build_bases build. A build-only service has no container (scale 0)."""
     profiles: dict[str, set] = {}
@@ -594,10 +585,10 @@ def image_builders(all_services: list[dict], images: Images, bases: dict[str, st
             profiles.setdefault(base, set()).add("")
         if image not in order:
             order.append(image)
-    if PYTHON_BASE in order:
-        order.remove(PYTHON_BASE)
-        order.insert(0, PYTHON_BASE)
-        profiles[PYTHON_BASE].add("")
+    if images.python_base in order:
+        order.remove(images.python_base)
+        order.insert(0, images.python_base)
+        profiles[images.python_base].add("")
 
     out = {}
     for image in order:
@@ -606,15 +597,15 @@ def image_builders(all_services: list[dict], images: Images, bases: dict[str, st
         service = {
             "image": image,
             "pull_policy": "build",
-            "build": build_section(image, images, bases),
-            "scale": 0,
+            "build": build_section(image, images, bases, conv),
+            "scale": int(conv["image_builders"]["scale"]),
             "network_mode": "none",
         }
         if "" not in profiles[image]:
             service["profiles"] = Flow(sorted(profiles[image]))
-        service["labels"] = Flow({"ifp.kind": "image"})
+        service["labels"] = Flow({conv["labels"]["kind"]: "image"})
         lead = [f"Builds {image} (starts from {images.base(image)}). Never runs."]
-        out[builder_name(image, bases)] = Lead(lead, service)
+        out[builder_name(image, bases, conv)] = Lead(lead, service)
     return out
 
 
@@ -766,9 +757,12 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
 
     root is the repository root (for the folder systems/); None = no systems folder.
     """
-    topo, notes = load_topology(topology_path)
+    topo = load_topology(topology_path)
     conv = topo["conventions"]
-    images = Images(topo, notes)
+    images = Images(topo)
+    secrets = DemoSecrets(conv)
+    if int(conv["image_builders"]["scale"]) != 0:
+        raise RenderError("conventions.image_builders.scale must be 0: a builder never runs")
     files = conv["compose_files"]
     cells = conv["cells"]
 
@@ -790,8 +784,9 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
 
     global_doc = {
         "services": {
-            **image_builders(global_services + cell_services, images, bases),
-            **{e["name"]: render_service(e, scope="global", conv=conv, images=images, bases=bases)
+            **image_builders(global_services + cell_services, images, bases, conv),
+            **{e["name"]: render_service(e, scope="global", conv=conv, images=images, bases=bases,
+                                         secrets=secrets)
                for e in global_services},
         },
         "networks": render_networks(topo["global"]["networks"], conv["global_subnet_prefix"]),
@@ -799,7 +794,7 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
     }
     cell_doc = {
         "services": {e["name"]: render_service(e, scope="cell", conv=conv, images=images,
-                                               bases=bases)
+                                               bases=bases, secrets=secrets)
                      for e in cell_services},
         "networks": render_networks(topo["cell"]["networks"], "<subnet_prefix>"),
         "volumes": render_volumes(topo["cell"]["volumes"]),
@@ -809,7 +804,7 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
     out[files["global"]] = _header(
         _GENERATED
         + ["The global part: what exists once, and one build-only service per image",
-           "(image-<name>, scale 0: it builds the image and never runs). The two base",
+           f"({conv['image_builders']['prefix']}<name>, scale 0: it builds the image and never runs). The two base",
            "images are built by the jobs python-base and agent-runtime."]
         + _DEMO_NOTE
     ) + _document(global_doc)
@@ -839,10 +834,10 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
             + _DEMO_NOTE
         ) + body
 
-    out[IDENTITIES_FILE] = identities_document(global_services, cell_services, root)
+    out[files["identities"]] = identities_document(global_services, cell_services, root)
 
     for path, text in out.items():
-        if path == files["cell_template"] or path == IDENTITIES_FILE:
+        if path == files["cell_template"] or path == files["identities"]:
             continue
         for number, line in enumerate(text.splitlines(), 1):
             code = line.split("  # ")[0] if not line.lstrip().startswith("#") else ""

@@ -24,7 +24,7 @@
 - Keeping a file whose checksum does not match: it is deleted and the job fails with a plain message.
 - Downloading from any host not on its short list.
 - Leaving a half-downloaded file under the final name.
-- Running with more access than it needs: it is on the `egress` network only while it runs, and mounts only
+- Running with more access than it needs: it is on the `fetch-egress` network only while it runs, and mounts only
   the `models` volume.
 
 ## Test cases
@@ -42,8 +42,8 @@
 | JMF-09 | L4 | A second start with the network cable out (Docker network disconnected in the test) | The stack starts: nothing needs the internet once the files are there | owner's hand-over rule |
 | JMF-10 | L4 | A first start with no internet | The job fails with a plain message saying which file is missing and that the internet is needed once; `welcome` reports it | hand-over |
 | JMF-11 | L4 | The volume as seen by `local-llm-eu`, `local-llm-us`, `embedding-eu`, `embedding-us` | The same files, mounted read-only; stored once | fix H6 |
-| JMF-12 | L4 | In the Compose files: the job | Only `egress` and the `models` volume; no Docker socket; log rotation | owner's hand-over rule |
-| JMF-13 | L4 | After the job ended: containers on the `egress` network | Only the two `llm-egress` proxies | design 7.2 |
+| JMF-12 | L4 | In the Compose files: the job | Only `fetch-egress` and the `models` volume; no Docker socket; log rotation | owner's hand-over rule |
+| JMF-13 | L4 | After the job ended: containers on the `fetch-egress` network | None (no standing container is a member; the `llm-egress` proxies are on `<cell>-egress`) | design 7.2 |
 
 ## Test data
 

@@ -28,7 +28,7 @@ decided by the gateway (EP4, `api/llm-gateway.md`).
 | Waits for | nothing |
 | Memory limit | 64 MiB |
 | Volumes, host ports, keys | none |
-| Health check | `GET /healthz` (`topology.yaml`, `healthchecks.python`) |
+| Health check | `GET /healthz` (`topology.yaml`, `healthchecks.in_house`) |
 
 The program is a small `asyncio` server, not a FastAPI application: a web framework cannot
 answer `CONNECT`. It still follows the conventions that apply to it (port 8000, `/healthz`,

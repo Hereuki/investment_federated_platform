@@ -109,14 +109,18 @@ line of the brief, the row says so.
 | Topic | Convention |
 |---|---|
 | Languages | In-house services: Python 3.13 (`python:3.13-slim`), FastAPI + Uvicorn, `httpx`, `psycopg` 3, `pydantic` 2, `PyJWT` + `cryptography`. Portal: Django + django-ninja + Authlib. Web: React + Vite + TypeScript, built in a Node container. Every dependency is pinned to an exact version in a lock or requirements file |
-| Base image | One shared base image `ifp/python-base` (built from `deploy/images/python-base/`), holding `libs/ifp_common` installed as a package. Every in-house service image is `FROM ifp/python-base` |
+| Base image | One shared base image `ifp/python-base` (built from `deploy/images/python-base/`), holding `libs/ifp_common` installed as a package, and `bash` (the health probe needs it; it comes with `python:3.13-slim`). Every in-house service image is `FROM ifp/python-base` |
 | Service folder | `services/<name>/` with `Dockerfile`, `requirements.txt`, `app/` (package `app`, entry `app.main:app`), `tests/` (pytest), `TESTPLAN.md`, `README.md` (what it does, its API, its settings). A service that owns tables also has `migrations/` |
+| Dockerfile | The build context is always the repository root. Line 1 is `FROM ifp/python-base` alone (agent images: `FROM ifp/agent-runtime`), so that Compose can hand the base image built in the same run to the build under that name. Then named stages: the service stage (`FROM ifp/python-base AS service`), a stage `test` that runs the unit tests while it is built and is built only with `--target test`, and the run-time image as the last stage. The `CMD` must make the process exit with code 0 on SIGTERM (row "Stop"). Until the launcher of branch 03 exists, the images start `uvicorn` from its command line and exit with 143 |
 | Port | Every in-house HTTP service listens on 8000 inside its container |
 | Health | `GET /healthz` (process up) and `GET /readyz` (dependencies reachable) |
+| Health check | Docker asks every standing container whether it is healthy. The probe of an in-house service is `bash` with built-ins only: it opens `127.0.0.1:8000`, sends `GET /healthz` and wants ` 200 ` in the first line. No probe starts a Python or a Java program: a probe runs in every container for as long as the stack runs, and with 102 containers its cost decides how busy an idle machine is (measured: section "Choices made here"). Timing for all: every 2 seconds while a container starts (`start_interval`, inside a `start_period` of 120 seconds, 300 for the slow starters), then every 30 seconds (`interval`), time limit 5 seconds, unhealthy after 4 failures in a row. Probes and timing are in `topology.yaml`, `conventions.healthchecks` and `conventions.healthcheck_timing`; an image does not carry its own `HEALTHCHECK` |
+| Stop | On SIGTERM a service stops taking new requests, finishes those in flight, and its process **exits with code 0**, within 30 seconds (`topology.yaml`, `conventions.stop`; rendered as `stop_grace_period: 30s`). A container that is still there after 30 seconds is killed (exit code 137), which counts as a defect. Third-party programs exit as they do: the Java programs (Kafka, Keycloak) with 143, which is their normal answer to SIGTERM |
+| Hardening | Every in-house container: uid 10001, read-only root file system, `/tmp` on a memory file system, an init process, no capability, no new privileges (`topology.yaml`, `conventions.in_house_defaults`). Every other image: what its entry under `images` in `topology.yaml` says (`hardening`), with a note of what could not be done and why. Details: `topology.md`, section 5.6 |
 | First database connection | Every service and job that uses a database retries its first connection (and its migrations) for at least 60 seconds, once a second, before it gives up with a non-zero exit code. A database container can be marked healthy a moment before it accepts every role's sign-in |
-| Base images first | `ifp/python-base` and `ifp/agent-runtime` are built by two one-shot Compose services (`python-base`, `agent-runtime`; command `true`). Every image that starts `FROM` one of them names it in its build section: `additional_contexts: {"ifp/python-base": "service:python-base"}` (agent images: `{"ifp/agent-runtime": "service:agent-runtime"}`). Compose then builds the base first. This needs Docker Compose 2.22 or newer (and Docker Engine 25 or newer for the health-check timing). An older Compose stops at build time with its own error; `preflight` runs inside a container and cannot check it. Details: `topology.md`, section 2 |
+| Base images first | `ifp/python-base` and `ifp/agent-runtime` are built by two one-shot Compose services (`python-base`, `agent-runtime`; command `true`). Every image that starts `FROM` one of them names it in its build section: `additional_contexts: {"ifp/python-base": "service:python-base"}` (agent images: `{"ifp/agent-runtime": "service:agent-runtime"}`). Compose then builds the base first. This needs Docker Compose 2.22 or newer (and Docker Engine 25 or newer for the health-check timing). An older Compose stops at build time with its own error; `preflight` runs inside a container and cannot check it. Details: `topology.md`, section 1 |
 | Host ports | No in-house service publishes a host port. Only the doors do: `edge` (8080 EU portal, 8081 US portal, 8082 sign-in) and `api-door-<cell>` (8090 EU, 8091 US), all on `127.0.0.1`, plain HTTP |
-| Settings | Environment variables only, read through `ifp_common.settings`. Names in UPPER_SNAKE. Every service gets `IFP_CELL` (`eu` or `us`), `IFP_REGION` (`EU` or `US`), `IFP_SERVICE` (its own name without the cell suffix) |
+| Settings | Environment variables only, read through `ifp_common.settings`. Names in UPPER_SNAKE. Every service gets `IFP_CELL` (`eu` or `us`; `global` in the global part), `IFP_REGION` (`EU` or `US`; `GLOBAL`), `IFP_SERVICE` (its own name without the cell suffix). An empty value counts as not set. `IFP_REGION` must be the region of `IFP_CELL`. An image accepts only the `IFP_SERVICE` values it was built for (one name, or the few names of an image that runs as several containers, such as `portal` and `portal-migrate`). A missing or wrong setting stops the process with exit code 1 and one plain line that names the variable and never shows a value |
 | Calls between services | Header `X-IFP-Assertion: <60-second signed service assertion>`. Calls made for a person or a system also carry `Authorization: Bearer <session token>` (or, before a session exists, the Keycloak token). Formats and helpers: `libs/ifp_common`, specified in `tokens.md` |
 | Errors | JSON `{ "error": { "code": "<snake_case>", "message": "<plain sentence>", "audit_ref": "<id or null>" } }` with the right HTTP status. A refusal is never an empty success |
 | Logs | One JSON object per line on stdout: time, service, cell, level, event, ids. NEVER business content (no question text, no facts, no prompts) |
@@ -124,7 +128,7 @@ line of the brief, the row says so.
 | Generated files | *Review fix:* contracts, templates, instructions, mappings and policy are committed generated files, copied into images at build time. Nothing is compiled at start, and no folder is shared for it |
 | Tests | Each service has unit tests that run with `docker build --target test` (or `docker compose -f services/<name>/compose.test.yaml -p <unique> run --rm test`), needing nothing on the host but Docker. Cross-service tests live in `tests/` and run against the running stack under profile `test` |
 | No host tools | Nothing in the default path may need Python, Node, Java or make on the host. Helper scripts in `tools/` are conveniences for developers and each has a container equivalent |
-| Line endings | `.gitattributes` forces LF for everything except binary files. Shell scripts are `sh`, not bash-only |
+| Line endings | `.gitattributes` forces LF for everything except binary files. Shell scripts are `sh`, not bash-only. The one exception is the health probe, which calls `bash` by name inside a container whose image has it |
 | Windows | Never bind-mount source or data folders in the default path; build files into images, keep data in named volumes |
 | Naming of cell things | A service carries the cell as a suffix (`query-api-eu`); a network or volume carries it as a prefix (`eu-control`, `eu-record-db-data`) |
 | Cookies | Names carry the cell (`ifp_eu_session`, `ifp_us_session`), because browsers share cookies across the ports of one host. HttpOnly, SameSite=Lax; `Secure` is a setting, off in this demo |
@@ -132,7 +136,7 @@ line of the brief, the row says so.
 | Models | Local language model `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf`, served by `ghcr.io/ggml-org/llama.cpp:server` (pinned by digest) with tool calling (`--jinja`), thinking switched off. Embedding model `BAAI/bge-small-en-v1.5` (384 dimensions), served by `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. Both are fetched once by `model-fetch` into the volume `models`, with pinned checksums |
 | Plan modes | The agent runtime has two. `model`: the model chooses tools (hosted model). `guided`: the runtime picks the best-matching approved templates and asks the model only to write the answer from the signed envelopes (local model). Both produce the same events, envelopes and audit records |
 | Model routes | `LOCAL_ROUTE=llama` by default, `LOCAL_ROUTE=stub` for tests and weak machines. The hosted route is on only when `ANTHROPIC_API_KEY` is set |
-| Images | `pgvector/pgvector:1.0.0-pg18`, `ontop/ontop:5.5.0`, `quay.io/keycloak/keycloak:26.8.4`, `openpolicyagent/opa:1.23.3`, `caddy:2.11`, `node:26-alpine`, `python:3.13-slim`, `apache/kafka:4.4.0`, `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10` |
+| Images | `pgvector/pgvector:1.0.0-pg18`, `ontop/ontop:5.5.0`, `quay.io/keycloak/keycloak:26.8.4`, `openpolicyagent/opa:1.23.3`, `caddy:2.11`, `node:26-alpine`, `python:3.13-slim`, `apache/kafka:4.4.0`, `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. An image is named by a version tag, in `topology.yaml` and in every `FROM` line. Only an image whose single tag moves is named by digest: `ghcr.io/ggml-org/llama.cpp:server`, whose digest and the day it was resolved are fields of its entry in `topology.yaml`. A version tag can be pushed again by its publisher; this demo accepts that (a stated limit), and what is installed on top of an image is pinned exactly |
 | One command | `docker compose up --build` in the repository root starts everything, cross-region totals included. There is no second command. One Compose project, `ifp` |
 
 ## 4. What every in-house HTTP API shares
@@ -161,14 +165,17 @@ line of the brief, the row says so.
 | `Authorization: Bearer <token>` | request | exactly one of: a session token, or a Keycloak token. The allowed-calls list says which |
 | `X-IFP-Approval` | request | an approval token, on the few calls that execute a two-person action (`tokens.md`, section 5) |
 | `X-IFP-Remote-Authorization: Bearer <token>` | request | only on a cross-region question, and only from `portal` to `ask-service`: the person's Keycloak token for the other cell. `ask-service` hands it once to `xregion-broker` as that call's `Authorization` and drops it. `edge` and `api-door` remove it from every request that comes from outside (`api/xregion-broker.md`) |
-| `X-IFP-Request-Id` | request and response | 32 lower-case hex characters. The first service to receive a request without one makes it. Every onward call carries it unchanged, every response returns it, every log line has it as `ids.request_id`. It identifies; it authorises nothing |
+| `X-IFP-Request-Id` | request and response | 32 lower-case hex characters. The first service to receive a request without one makes it; a value that is not 32 lower-case hex characters counts as none and is replaced. Every onward call carries it unchanged, every response returns it, every log line has it as `ids.request_id`. It identifies; it authorises nothing |
 
 ### 4.3 Health
 
 | Path | Answer |
 |---|---|
-| `GET /healthz` | 200 `{"status": "ok", "service": "<IFP_SERVICE>", "cell": "<IFP_CELL>"}` once the service's own start-up work is done. No credential. This is Docker's health check |
+| `GET /healthz` | 200 `{"status": "ok", "service": "<IFP_SERVICE>", "cell": "<IFP_CELL>"}` once the service's own start-up work is done. No credential. This is what Docker's health check asks (section 3, "Health check") |
 | `GET /readyz` | 200 `{"status": "ready", "checks": {"<name>": true}}`, or 503 `{"status": "not_ready", "checks": {"<name>": false}}`. No credential. Check names are listed in each service contract |
+
+Both paths answer `HEAD` like `GET`, with the same status code and no body. A process must
+answer `/healthz` within the health check's time limit (5 seconds) also while it is busy.
 
 A contract may mark a check as **informational**: it is reported in `checks` like the others
 but never changes `status` or the status code (example: `local_model` in `api/ask-service.md`
@@ -360,3 +367,15 @@ Words are used with exactly these meanings in every contract.
 - A called service that cannot be reached gives 503 `<callee>_unavailable`, with four fixed short
   names (`policy`, `audit`, `session_state`, `identity`).
 - Errors of a called service are passed on unchanged unless a contract says otherwise.
+- Health check (after the skeleton). Measured on the running skeleton, 102 idle containers on
+  a machine with 12 processors: with a Python one-liner every 10 seconds, between 1.6 and 10.5
+  processors were busy (seven samples of `docker stats` 20 seconds apart, mean 6.6). One
+  `docker exec` alone costs about 0.11 processor-seconds; the Python one-liner made it 0.76,
+  Kafka's command-line tool 7.3 measured with the container's own checks running, about 4.6
+  net (estimate). So both were changed: the probe (bash built-ins) and the
+  interval (30 seconds after the start phase). The figures after the change are in
+  `CHANGES-AFTER-REVIEW.md`, "After the skeleton".
+- A service exits with code 0 on SIGTERM. Uvicorn 0.58 started from its command line ends a
+  clean shutdown by raising the signal again (exit code 143), so the shared library starts it
+  (`CHANGES-AFTER-REVIEW.md`, "After the skeleton", to do for branch 03).
+- Image tags: version tags are accepted; a digest only where the tag has no version.

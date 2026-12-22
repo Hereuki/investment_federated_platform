@@ -22,6 +22,7 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -56,6 +57,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -76,7 +78,13 @@ services:
   portal-db-eu:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "192m"
     environment:
       IFP_DB_ROLE: portal
@@ -88,10 +96,10 @@ services:
       - {type: volume, source: "eu-portal-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -109,6 +117,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: "eu"
@@ -140,6 +149,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "320m"
     environment:
       IFP_CELL: "eu"
@@ -165,11 +175,11 @@ services:
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-portal: {condition: service_started}
@@ -184,7 +194,13 @@ services:
   platform-db-eu:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_DB_ROLE: platform
@@ -202,10 +218,10 @@ services:
       - {type: volume, source: "eu-platform-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -218,15 +234,19 @@ services:
     image: ifp/opa
     pull_policy: never
     command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "96m"
     networks: ["eu-control"]
     healthcheck:
       test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-opa: {condition: service_started}
@@ -246,6 +266,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -267,11 +288,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-session-service: {condition: service_started}
@@ -292,6 +313,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -310,11 +332,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-registry-api: {condition: service_started}
@@ -335,6 +357,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -352,11 +375,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/catalog-api}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-catalog-api: {condition: service_started}
@@ -379,6 +402,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: "eu"
@@ -406,11 +430,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-ask-service: {condition: service_started}
@@ -433,6 +457,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: "eu"
@@ -461,11 +486,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-query-api: {condition: service_started}
@@ -487,6 +512,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: "eu"
@@ -511,11 +537,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/llm-gateway}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-llm-gateway: {condition: service_started}
@@ -535,6 +561,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -545,11 +572,11 @@ services:
       EGRESS_ALLOW: "${IFP_EGRESS_ALLOW:-api.anthropic.com:443}"
     networks: ["eu-llm-out", "eu-egress"]
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-llm-egress: {condition: service_started}
@@ -563,16 +590,22 @@ services:
   local-llm-eu:
     image: "ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"
     command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning-budget", "0"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "3584m"
     networks: ["eu-llm-local"]
     volumes:
       - {type: volume, source: models, target: /models, read_only: true}
     healthcheck:
       test: [CMD, curl, "-fsS", "http://127.0.0.1:8000/health"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -592,6 +625,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -609,11 +643,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-public}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-research: {condition: service_started}
@@ -633,6 +667,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -650,11 +685,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-rl01}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-research: {condition: service_started}
@@ -674,6 +709,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -691,11 +727,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-risk: {condition: service_started}
@@ -715,6 +751,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -732,11 +769,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m002}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-risk: {condition: service_started}
@@ -756,6 +793,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -773,11 +811,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-client: {condition: service_started}
@@ -797,6 +835,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -814,11 +853,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m002}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-client: {condition: service_started}
@@ -838,6 +877,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -855,11 +895,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-trading-m001}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-trading: {condition: service_started}
@@ -879,6 +919,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -896,11 +937,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-ops-public}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-ops: {condition: service_started}
@@ -914,7 +955,13 @@ services:
     image: ifp/postgres
     pull_policy: never
     command: [postgres, "-c", "max_connections=200"]
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "768m"
     shm_size: "256m"
     environment:
@@ -927,10 +974,10 @@ services:
       - {type: volume, source: "eu-serving-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -950,6 +997,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -969,10 +1017,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -995,6 +1043,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1014,10 +1063,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1040,6 +1089,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1059,10 +1109,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1085,6 +1135,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1104,10 +1155,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1130,6 +1181,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1149,10 +1201,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-05}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1175,6 +1227,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1194,10 +1247,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-06}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1220,6 +1273,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1239,10 +1293,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-07}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1265,6 +1319,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1284,10 +1339,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-08}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1310,6 +1365,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1329,10 +1385,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-09}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1355,6 +1411,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1374,10 +1431,10 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-10}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1392,7 +1449,13 @@ services:
   embedding-eu:
     image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
     command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "768m"
     environment:
       HF_HUB_OFFLINE: "1"
@@ -1401,9 +1464,9 @@ services:
       - {type: volume, source: models, target: /models, read_only: true}
     healthcheck:
       test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1423,6 +1486,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "768m"
     environment:
       IFP_CELL: "eu"
@@ -1456,11 +1520,11 @@ services:
       - {type: volume, source: "eu-slots", target: /run/ifp/slots, read_only: false}
       - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: false}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-projection-builder: {condition: service_started}
@@ -1484,6 +1548,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -1519,7 +1584,13 @@ services:
   record-db-eu:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "512m"
     shm_size: "256m"
     environment:
@@ -1537,10 +1608,10 @@ services:
       - {type: volume, source: "eu-record-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -1559,6 +1630,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "512m"
     environment:
       IFP_CELL: "eu"
@@ -1591,6 +1663,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "768m"
     environment:
       IFP_CELL: "eu"
@@ -1626,7 +1699,11 @@ services:
   # ifp.eu.ticks.v1.
   kafka-eu:
     image: "apache/kafka:4.4.0"
+    tmpfs: [/etc/kafka/secrets, /mnt/shared/config]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "512m"
     environment:
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
@@ -1643,10 +1720,10 @@ services:
     volumes:
       - {type: volume, source: "eu-kafka-data", target: /var/lib/kafka/data, read_only: false}
     healthcheck:
-      test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]
-      interval: "10s"
-      timeout: "15s"
-      retries: 12
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/9092 && printf '\\0\\0\\0\\012\\0\\022\\0\\0\\0\\0\\0\\001\\377\\377' >&3 && [ \"$$(head -c 8 <&3 | tail -c 4 | od -An -tx1 | tr -d ' \\n')\" = 00000001 ]"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
@@ -1663,6 +1740,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -1676,11 +1754,11 @@ services:
       SEED_VALUE: "20261221"
     networks: ["eu-stream"]
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-tick-replay: {condition: service_started}
@@ -1693,7 +1771,13 @@ services:
   live-db-eu:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_DB_ROLE: live
@@ -1706,10 +1790,10 @@ services:
       - {type: volume, source: "eu-live-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -1728,6 +1812,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -1752,11 +1837,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/tick-ingest}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-tick-ingest: {condition: service_started}
@@ -1781,6 +1866,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -1800,11 +1886,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/steward-query}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-query-api: {condition: service_started}
@@ -1824,6 +1910,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1842,10 +1929,10 @@ services:
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1869,6 +1956,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "1024m"
     environment:
       IFP_CELL: "eu"
@@ -1887,10 +1975,10 @@ services:
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
+      retries: 4
       start_period: "300s"
       start_interval: "2s"
     depends_on:
@@ -1914,6 +2002,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -1933,11 +2022,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-oversight-service: {condition: service_started}
@@ -1957,6 +2046,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -1980,11 +2070,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-query-api: {condition: service_started}
@@ -2003,6 +2093,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       DOOR_PORT: "8090"
@@ -2014,10 +2105,10 @@ services:
       - "127.0.0.1:8090:8090"
     healthcheck:
       test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:8090/healthz"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-api-door: {condition: service_started}
@@ -2037,6 +2128,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
@@ -2053,11 +2145,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-sample-system: {condition: service_started}
@@ -2070,7 +2162,13 @@ services:
   audit-db-eu:
     image: ifp/postgres
     pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "192m"
     environment:
       IFP_DB_ROLE: audit
@@ -2082,10 +2180,10 @@ services:
       - {type: volume, source: "eu-audit-db-data", target: /var/lib/postgresql, read_only: false}
     healthcheck:
       test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
-      interval: "10s"
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-postgres: {condition: service_started}
@@ -2104,7 +2202,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
-    mem_limit: "32m"
+    stop_grace_period: "30s"
+    mem_limit: "64m"
     environment:
       IFP_CELL: "eu"
       IFP_REGION: "EU"
@@ -2117,11 +2216,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-audit-anchor", target: /anchor, read_only: false}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-audit-anchor: {condition: service_started}
@@ -2143,6 +2242,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -2162,11 +2262,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/audit-service}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-audit-service: {condition: service_started}
@@ -2188,6 +2288,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "160m"
     environment:
       IFP_CELL: "eu"
@@ -2210,11 +2311,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-query-api: {condition: service_started}
@@ -2236,6 +2337,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "96m"
     environment:
       IFP_CELL: "eu"
@@ -2246,11 +2348,11 @@ services:
     networks:
       eu-egress: {aliases: [fake-anthropic]}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-fake-anthropic: {condition: service_started}
@@ -2271,6 +2373,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+    stop_grace_period: "30s"
     mem_limit: "128m"
     environment:
       IFP_CELL: "eu"
@@ -2288,11 +2391,11 @@ services:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
     healthcheck:
-      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
-      interval: "10s"
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
       timeout: "5s"
-      retries: 12
-      start_period: "30s"
+      retries: 4
+      start_period: "120s"
       start_interval: "2s"
     depends_on:
       image-agent-hostile: {condition: service_started}
@@ -2314,6 +2417,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "256m"
     environment:
       IFP_CELL: "eu"
@@ -2345,6 +2449,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: "no"
+    stop_grace_period: "30s"
     mem_limit: "512m"
     environment:
       IFP_CELL: "eu"
@@ -2359,6 +2464,7 @@ services:
     depends_on:
       image-contract-tests: {condition: service_started}
       api-door-eu: {condition: service_healthy}
+      keys-init-eu: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: job, ifp.zone: test, ifp.cell: "eu"}
 

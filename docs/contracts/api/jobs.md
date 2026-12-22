@@ -78,7 +78,9 @@ WARNING: Docker has only 12.3 GB of free disk. At least 30 GB are needed for ima
 preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway.
 ```
 
-GB means 2^30 bytes, one decimal.
+GB means 2^30 bytes, one decimal. Docker reports a little less memory than its own setting
+says (the Linux kernel keeps some for itself), so a Docker set to exactly "32 GB" gets the
+memory warning. That is accepted: the warning is a line of text and nothing stops.
 
 ### Exit codes
 
@@ -292,8 +294,11 @@ extra step: a `pins.json` that still holds an angle bracket makes the image buil
 `test` build target checks the shape). The developer tool `tools/pin_models.py` writes them: it
 reads the repository's current commit id and each file's size and SHA-256 from the download host
 and rewrites `pins.json`; a person reviews and commits the result. Container equivalent:
-`docker compose -f tools/compose.tools.yaml run --rm pin-models`. It is run when a model is
-first pinned and when a pin is changed on purpose, never at start. The file list of the embedding model is
+`docker compose -f tools/compose.tools.yaml run --rm -T pin-models > pins.new.json` (build the
+tool first with `... build pin-models`). The container prints the new file to stdout and
+writes nothing else there, because no folder of the repository may be mounted; the person
+reviews `pins.new.json` and moves it over `services/model-fetch/pins.json`. It is run when a
+model is first pinned and when a pin is changed on purpose, never at start. The file list of the embedding model is
 what the CPU image of the embedding server loads (tokenizer, pooling settings, the ONNX model).
 
 ### What a run does
@@ -311,6 +316,24 @@ what the CPU image of the embedding server loads (tokenizer, pooling settings, t
    file and count a failed try.
 5. When every file is in place, write `/models/checksums.json` (what was verified), then
    `/models/.complete`, each by temporary name and rename, in this order.
+
+Tries. `MODEL_FETCH_RETRIES` is the number of failed tries **in a row** after which a file is
+given up; a try that brought new bytes sets the count back to zero, so a large file over a poor
+line can go on.
+
+| What happened in a try | Counts as a failed try | Then |
+|---|---|---|
+| the connection broke or timed out, or the host answered with an error, and the `.part` file did not grow | yes | wait 1 second, doubling up to 30, and try again |
+| the connection broke after the `.part` file grew | no | try again, continuing with `Range` |
+| the host answered 400, 401, 403, 404 or 410 (the file or the revision does not exist, or access is refused) | - | give up on this file at once: exit code 1. Trying again cannot help |
+| the host answered 416 (it does not accept the partial file) | yes | the `.part` file is deleted; the next try starts from the first byte |
+| size or SHA-256 of the finished file does not match | yes | the `.part` file is deleted; the next try starts from the first byte. After `MODEL_FETCH_RETRIES` such tries: exit code 2 |
+
+No file gets more than 200 requests in all, however much each one brought.
+
+Before the first download: a `pins.json` that cannot be read, or a model named by the settings
+that has no pin, ends the run with exit code 1 and a plain line that names it. Any other error
+of the volume (no space left, a folder that cannot be made) ends with exit code 3.
 
 `/models/checksums.json`:
 
@@ -441,6 +464,13 @@ that finishes later is live all the same, it is only missing from the banner.
 builds may take longer; they then show as `still building` and go live later without any action.
 No request is cancelled when the limit passes.
 
+**State of the skeleton** (until branch 16 builds the real job). The job does not call the
+registry. It writes the status file in the layout above with all eight builds as `failed`,
+`failure_code` `not_implemented`, and `timed_out` false, so that nothing is reported as live:
+the banner reads `0 of 8 live (failed: ...)`. It takes the eight builds from
+`deploy/keycloak/demo-users.yaml` (`standing_builds`), because `generated/policy/data.json` is
+still a placeholder (`{"ifp": {}}`) until branch 07 writes it.
+
 ---
 
 ## 6. `welcome`
@@ -495,8 +525,9 @@ no colour codes:
 
  Views built:   EU 8 of 8 live    US 8 of 8 live
 
- USER              PASSWORD               ROLE                 CELLS    WORKING CONTEXTS
- rita.research     demo-rita.research     research-analyst     EU       Public (EU); Restricted list RL-EU-01 (EU)
+ USER             PASSWORD              ROLE                CELLS   WORKING CONTEXTS
+ rita.research    demo-rita.research    research-analyst    EU      Public (EU);
+                                                                    Restricted list RL-EU-01 (EU)
  ...one line per demo user, in the order of the source file...
 
  Passwords are fixed demo values. Do not put real data into this system.
@@ -512,7 +543,8 @@ How each variable part is made:
 | `local model:` | from the check `local_model` in the body of each portal probe's last answer (`/api/readyz` answers `{"status": ..., "checks": {...}}` with status 200 or 503; `api/portal.md`, 7.1). `ready` if the check is true in both cells; `not ready (<CELL>)` naming each cell where it is false or where the probe gave no answer. The check tells whether the gateway's local route can answer (`api/ask-service.md`, 5.8); it does not make the portal itself not ready |
 | `hosted model:` | `configured` if `WELCOME_HOSTED_ROUTE` is `on`; otherwise `not configured (set ANTHROPIC_API_KEY)` |
 | `Views built:` per cell | from the status file: `<CELL> <live> of <total> live`. With failed builds: ` (failed: <agent> <scope>, ...)`, for example `EU 7 of 8 live (failed: risk m002)`. With pending builds: ` (still building: <agent> <scope>, ...)`. Status file missing or not valid JSON: `<CELL> unknown` |
-| User table | one line per user of `deploy/keycloak/demo-users.yaml`: user name; password `demo-<user name>`; job role (`none` if the user has none); cells (`EU`, `US`, `EU, US` or `-`); the labels of the user's working contexts separated by `; ` (`-` if none). Columns are padded with spaces; a line longer than 100 characters is continued on the next line under the last column |
+| User table | one line per user of `deploy/keycloak/demo-users.yaml`: user name; password `demo-<user name>`; job role (`none` if the user has none); cells (`EU`, `US`, `EU, US` or `-`); the labels of the user's working contexts separated by `; ` (`-` if none). Each column is as wide as its longest value plus two spaces. Working contexts that do not fit in 100 characters are continued on the next line under the last column, broken after a `;`; a label is never cut |
+| Long lines | `Model routes:` and `Views built:` stand on one line when that fits in 100 characters. Otherwise each text (each route, each cell) gets its own line under the label's column, and a text that is still too long is continued at a comma, three characters further in. Nothing is cut and nothing is left out |
 | Timeout | if a probe did not pass in time, the banner is still printed, with a first line before the top rule: `WARNING: not ready after 20 minutes: <door>, <door>` where `<door>` is `EU portal`, `US portal` or `Sign-in`. The number of minutes is `WELCOME_TIMEOUT_SECONDS / 60` |
 
 It prints nothing else to stdout: no log lines before or after the banner (its JSON log lines
@@ -520,7 +552,11 @@ go to stderr), so the banner stays readable at the end of `docker compose up`.
 
 ### Exit codes
 
-Always 0, also after a timeout. Nothing waits for `welcome`.
+0 whenever the banner was printed, also after a timeout. Nothing waits for `welcome`.
+
+The one other code is 1, for a setting that cannot be read (for example
+`WELCOME_TIMEOUT_SECONDS=soon`): one plain line on stderr, no banner. The Compose files never
+cause this; it tells a developer who starts the image by hand what is wrong.
 
 ---
 

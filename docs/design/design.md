@@ -106,8 +106,8 @@ This is the design of the first build of the investment federated platform, **as
    container only ever serves one wall scope and sits on its own network, so it has nothing from another wall
    to leak.
 8. The default start is the owner's whole first build: both cells, five agents, the local model, the tick
-   stream, the steward route and the door for other systems. Target: at most about 48 GB of memory limits in
-   total and a stated minimum of 32 GB of memory and 30 GB of disk for Docker* (measured in the last branch).
+   stream, the steward route, the door for other systems and cross-region totals. The memory limits add up to
+   exactly 48 GiB (49,152 MiB; `docs/contracts/topology.yaml`), with a stated minimum of 32 GB of memory and 30 GB of disk for Docker* (measured in the last branch).
 9. Growth to the fuller "Option B" of drawing 05 is one adapter at a time behind named interfaces (section 9);
    what this build proves and does not prove is stated there.
 
@@ -117,7 +117,9 @@ This is the design of the first build of the investment federated platform, **as
 
 Owners: **platform** = the platform team; **portal team** = the part of the platform team that owns the web
 application; agent containers belong to the named agent team; data-domain teams and compliance own content
-(files), not containers. Memory is the limit to set, not measured use*. Networks are defined in section 7.2.
+(files), not containers. Memory is the limit of `docs/contracts/topology.yaml` in MiB, not measured use; the
+limits of everything that keeps running add up to exactly 49,152 MiB (48 GiB). Networks are defined in
+section 7.2. Where this page and the contracts differ, the contracts are right.
 
 **Names.** In the Compose files every cell service carries the cell suffix (`query-api-eu`, `query-api-us`);
 every cell network and volume carries the cell prefix (`eu-control`, `eu-record-db-data`). In the tables below
@@ -127,42 +129,43 @@ every cell network and volume carries the cell prefix (`eu-control`, `eu-record-
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* | Profile |
 |---|---|---|---|---|---|---|---|---|
-| `preflight` (job) | First job. Reads the memory and disk Docker really has; prints a plain warning below the stated minimum (32 GB memory, 30 GB disk) | Python | platform | none | Nothing | - | small | default |
-| `volumes-init` (job) | First job. Creates every shared volume and hands it to user and group id 10001, which every in-house image runs as | shell | platform | none | The shared volumes | - | small | default |
-| `python-base` (build only) | The one shared base image `ifp/python-base`: Python 3.13 with the shared library installed. Every in-house image starts from it | `python:3.13-slim` | platform | none | - | - | - | default |
-| `edge` | The front door for people. Plain HTTP on `127.0.0.1`: port 8080 serves the EU web application and passes `/api/` to the EU portal; 8081 does the same for the US; 8082 forwards **only the realm's sign-in paths** to Keycloak | Caddy 2.11 with the React build copied in | platform | `public`, `edge-eu`, `edge-us`, `id-front` | Nothing | - | 0.1 GB | default |
-| `keycloak` | Signs people in; holds users, job roles and entitlements (mandates, restricted lists, regions); signs in registered internal systems. Its admin console is not reachable from the host | Keycloak 26.8.4, realm imported at start | platform (identity) | `id-front`, `id-db`, `eu-id-portal`, `eu-id-session`, `us-id-portal`, `us-id-session` | Nothing itself | - | 1.5 GB | default |
-| `identity-db` | Keycloak's database | `ifp/postgres` (PostgreSQL 18) | platform (identity) | `id-db` | Users, groups, clients; volume | - | 0.5 GB | default |
-| `model-fetch` (job) | Downloads the language-model file and the embedding-model files once, checks each against a pinned checksum | Python | platform | `egress` while it runs | Volume `models` (shared, read-only for readers) | - | small | default |
-| `ref-publish` (job) | Generates the synthetic global reference data products (instruments, issuers, stand-in taxonomies) that each cell then ingests through its own EP1 | Python | platform; content by the reference-data domain team | none | Volume `global-ref` | - | 1 GB | default |
-| `welcome` (job) | Last job. Waits for every door to be healthy and for the first builds to finish or report, then prints the addresses, every demo login (username, password, role, cell, working contexts), which model routes are live, and a warning that these are demo logins | Python | platform | none (it waits through Compose health conditions) | Nothing | - | small | default |
-| `xregion-broker` | The only component with a path to both cells; relays aggregate-only requests for cross-region questions (decision Q4) | In-house, FastAPI | platform | `xr-eu`, `xr-us` | Nothing (links held in memory) | relays to each cell's EP3 | 0.25 GB | `xregion` until its branch is merged, then default |
-| `web-dev` | React development server with live reload | Node.js 26 + Vite, in a container | portal team | `edge-dev` | Nothing | - | 1 GB | `dev` |
-| `fake-anthropic` | Stands in for the hosted model API so that the real hosted code path is tested without a key (fix F4) | In-house, FastAPI | platform | each cell's `llm-out` | Records the requests it receives, in memory | - | 0.2 GB | `test` |
-| `e2e`, `contract-tests`, `wall-tests`, `hostile-agent` | Browser tests through the real front door; generated requests against every OpenAPI document; tests that try each forbidden path and expect a refusal; a deliberately hostile agent image (fix A6) | Playwright, Schemathesis, pytest | platform | per target | Nothing | - | 2.5 GB | `test` |
+| `preflight` (job) | First job. Reads the memory and disk Docker really has; prints a plain warning below the stated minimum (32 GB memory, 30 GB disk) | Python | platform | none | Nothing | - | 64 MiB | default |
+| `volumes-init`, and per cell `volumes-init-<cell>` (jobs) | First job. Creates every shared volume and hands it to user and group id 10001, which every in-house image runs as | shell | platform | none | The shared volumes | - | 64 MiB each | default |
+| `python-base`, `agent-runtime` (jobs without work) | The one shared base image `ifp/python-base`: Python 3.13 with the shared library installed. Every in-house image starts from it. `agent-runtime` is the same for the agent runtime image `ifp/agent-runtime`. Each is a Compose job whose container runs `true`: it exists so that Compose builds the two base images before the images that start from them | `python:3.13-slim` | platform | none | - | - | 16 MiB each | default |
+| `edge` | The front door for people. Plain HTTP on `127.0.0.1`: port 8080 serves the EU web application and passes `/api/` to the EU portal; 8081 does the same for the US; 8082 forwards **only the realm's sign-in paths** to Keycloak | Caddy 2.11 with the React build copied in | platform | `public`, `id-front`, `eu-edge`, `us-edge`, `edge-dev`, `welcome` | Nothing | - | 64 MiB | default |
+| `keycloak` | Signs people in; holds users, job roles and entitlements (mandates, restricted lists, regions); signs in registered internal systems. Its admin console is not reachable from the host | Keycloak 26.8.4, realm imported at start | platform (identity) | `id-db`, `id-front`, `eu-id-portal`, `eu-id-session`, `eu-id-systems`, `us-id-portal`, `us-id-session`, `us-id-systems` | Nothing itself | - | 1024 MiB | default |
+| `identity-db` | Keycloak's database | `ifp/postgres` (PostgreSQL 18) | platform (identity) | `id-db` | Users, groups, clients; volume | - | 192 MiB | default |
+| `model-fetch` (job) | Downloads the language-model file and the embedding-model files once, checks each against a pinned checksum | Python | platform | `fetch-egress` while it runs | Volume `models` (shared, read-only for readers) | - | 256 MiB | default |
+| `ref-publish` (job) | Generates the synthetic global reference data products (instruments, issuers, stand-in taxonomies) that each cell then ingests through its own EP1 | Python | platform; content by the reference-data domain team | none | Volume `global-ref` | - | 512 MiB | default |
+| `welcome` (job) | Last job. Waits for every door to be healthy and for the first builds to finish or report, then prints the addresses, every demo login (username, password, role, cell, working contexts), which model routes are live, and a warning that these are demo logins | Python | platform | `welcome` (with `edge`; it polls the doors itself) | Nothing | - | 64 MiB | default |
+| `xregion-broker` | The only component with a path to both cells; relays aggregate-only requests for cross-region questions (decision Q4) | In-house, FastAPI | platform | `eu-xr`, `us-xr` | Nothing (links held in memory) | relays to each cell's EP3 | 128 MiB | default |
+| `web-dev` | React development server with live reload | Node.js 26 + Vite, in a container | portal team | `edge-dev` | Nothing | - | 1024 MiB | `dev` |
+| `fake-anthropic-<cell>` | Stands in for the hosted model API so that the real hosted code path is tested without a key (fix F4) | In-house, FastAPI | platform | `<cell>-egress` (one container per cell, next to `llm-egress-<cell>`) | Records the requests it receives, in memory | - | 96 MiB each | `test` |
+| `e2e`, and per cell `contract-tests-<cell>`, `wall-tests-<cell>`, `agent-hostile-<cell>` | Browser tests through the real front door; generated requests against every OpenAPI document; tests that try each forbidden path and expect a refusal; a deliberately hostile agent image (fix A6) | Playwright, Schemathesis, pytest | platform | `e2e` shares the network of `edge`; `contract-tests-<cell>` shares that of `api-door-<cell>`; `wall-tests-<cell>` is on `<cell>-control` and `<cell>-front`; `agent-hostile-<cell>` takes the place of one agent on `<cell>-agent-client-m001` | Nothing | - | `e2e` 2048 MiB; per cell 512, 256 and 128 MiB | `test` |
 
 ### 2.2 Cell part - portal zone (outside the enforcement boundary)
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `portal-<cell>` | The web application's back end (BFF): sign-in, cookie session, the API React calls, conversation index, feedback; relays progress events and the filed answer. Applies its own table migrations at start | Django + django-ninja + Uvicorn + Authlib | portal team | `edge-<cell>`, `<cell>-id-portal`, `<cell>-portal-db-net`, `<cell>-front` | Via `portal-db-<cell>` | none - and must not | 0.75 GB |
-| `portal-db-<cell>` | The portal's own database | `ifp/postgres` | portal team | `<cell>-portal-db-net` | Web sessions (Keycloak tokens, encrypted), conversation index (pointers and generated titles), feedback (rating and category), pinned answers (pointers). **Nothing a user types** (fix B4); volume | - | 0.5 GB |
+| `portal-<cell>` | The web application's back end (BFF): sign-in, cookie session, the API React calls, conversation index, feedback; relays progress events and the filed answer. Its tables are made and upgraded by the job `portal-migrate-<cell>` (the same image), which runs before it | Django + django-ninja + Uvicorn + Authlib | portal team | `<cell>-edge`, `<cell>-id-portal`, `<cell>-portal-db`, `<cell>-front` | Via `portal-db-<cell>` | none - and must not | 320 MiB (`portal-migrate-<cell>`: 256 MiB) |
+| `portal-db-<cell>` | The portal's own database | `ifp/postgres` | portal team | `<cell>-portal-db` | Web sessions (Keycloak tokens, encrypted), conversation index (pointers and generated titles), feedback (rating and category), pinned answers (pointers). **Nothing a user types** (fix B4); volume | - | 192 MiB |
 
 ### 2.3 Cell part - access zone (platform-owned; the "agent access layer" of drawing 01, plus the way in for people and systems)
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `ask-service-<cell>` | People's way in. Lists a person's working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent container, fetches the answer of record from the gateway, checks every envelope's signature, files the answer, releases it, closes the session, reopens stored answers. Stores each turn's owner and context and refuses any other reader (fix B1) | In-house, FastAPI | platform | `<cell>-front`, `<cell>-control`, `<cell>-platform-db-net`, `<cell>-embed`, every `<cell>-agent-...` network, `xr-<cell>` (used only to hand a cross-region request to the broker; branch 34) | Turn index (ids, owner, context, status - no text) in `platform-db`; progress buffers in memory | none; calls EP3 and EP4 and verifies their signatures | 0.5 GB |
-| `session-service-<cell>` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, one run and one conversation; records session closure; checks both people's tokens and a recent sign-in for two-person approvals (fix D5) | In-house, FastAPI | platform (security) | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db-net`, `<cell>-systems`, `xr-<cell>` | Sessions and approvals in `platform-db`; signing key in the keys volume | token part of **EP3** (and of EP4) | 0.25 GB |
-| `opa-<cell>` | Answers "may this caller do this?" from written rules; no answer means refusal. Also confirms, with a separately written rule, that the requested wall scope is within the person's entitlements (fix D3) | Open Policy Agent 1.23.3 in a derived image: policy baked in, read-only, with a health probe | platform; rules reviewed by compliance | `<cell>-control` | Nothing | decision point for EP2, EP3, EP4 | 0.15 GB |
-| `registry-api-<cell>` | Dynamic state only (fix H1): which builds are live, which slot serves which build, the build-request queue, the query-time restrictions (deny list). Entries carry the walls of what they describe and are filtered by the caller's wall scope; only the query API may read the deny list (fix B3) | In-house, FastAPI | platform | `<cell>-control`, `<cell>-platform-db-net` | Database `registry` in `platform-db` | supports EP2, EP3 | 0.25 GB |
-| `query-api-<cell>` | The only way to data, **for agents**. One OpenAPI operation and one identical MCP tool per approved template; checks token and policy, picks the build, runs an identity probe, fills the template, applies restrictions, signs the envelope, writes the audit records | In-house, FastAPI + the official MCP Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db-net`, `<cell>-live`, `<cell>-embed`, `xr-<cell>` | No data of its own; per-build read-only credentials (volume written by the builder); its signing key | **EP3** | 0.5 GB |
-| `steward-query-<cell>` | The same image with other settings (fix C4): the steward route. It is the only caller of the two steward Ontop endpoints and is on no agent network | same image | platform | `<cell>-control`, `<cell>-steward` | as above | **EP3** (steward route) | 0.3 GB |
-| `systems-query-<cell>` | The same image with other settings (fix C4): the door for other internal systems. Serves the "no wall" scope only (fix G1) | same image | platform | `<cell>-systems`, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db-net`, `<cell>-embed` | as above | **EP3** (systems route) | 0.3 GB |
-| `oversight-service-<cell>` | Steward and oversight actions (fix C4): requesting and approving an all-walls steward session, adding or removing a restriction, approving an erasure, looking up an audit reference. Every action needs two different people (fix D5) | In-house, FastAPI | platform (security), under compliance | `<cell>-control`, `<cell>-platform-db-net` (the portal reaches it only through a thin pass-through in `ask-service`, which forwards the request and the person's token unchanged and keeps no oversight state) | Database `oversight` in `platform-db` | supports EP3 | 0.25 GB |
-| `llm-gateway-<cell>` | The only way to a language model. Owns the run transcript (fix A2): it builds what the model sees from the registered instructions, the recorded question, platform-built history and signed envelopes of this session. Decides which model the data may go to; writes an "opened" audit event before each call and a "closed" one after; has a built-in stub model | In-house, FastAPI + the Anthropic Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-llm-local`, `<cell>-llm-out` | Run transcripts in memory until filed; the vendor API key, if one is supplied, is given only to this service | **EP4** | 0.4 GB |
-| `catalog-api-<cell>` | The unified catalog, thin: data-product contracts, lineage events, quality scores, freshness, glossary, ownership, and whether a product is registered synthetic. Entries carry the walls of what they describe and are filtered by wall scope (fix B3) | In-house, FastAPI | platform; content by data-domain teams | `<cell>-control`, `<cell>-platform-db-net` | Database `catalog` in `platform-db` | supports EP1 (lineage, quality, freshness) | 0.25 GB |
-| `platform-db-<cell>` | Database server for the access zone's own bookkeeping | `ifp/postgres` | platform | `<cell>-platform-db-net` | Databases `registry`, `catalog`, `session`, `ask`, `oversight`; volume | - | 0.75 GB |
+| `ask-service-<cell>` | People's way in. Lists a person's working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent container, fetches the answer of record from the gateway, checks every envelope's signature, files the answer, releases it, closes the session, reopens stored answers. Stores each turn's owner and context and refuses any other reader (fix B1) | In-house, FastAPI | platform | `<cell>-front`, `<cell>-control`, `<cell>-platform-db`, `<cell>-embed`, `<cell>-xr`, every `<cell>-agent-...` network | Turn index (ids, owner, context, status - no text) in `platform-db`; progress buffers in memory | none; calls EP3 and EP4 and verifies their signatures | 256 MiB |
+| `session-service-<cell>` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, one run and one conversation; records session closure; checks both people's tokens and a recent sign-in for two-person approvals (fix D5) | In-house, FastAPI | platform (security) | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db`, `<cell>-systems`, `<cell>-xr` | Sessions and approvals in `platform-db`; signing key in the keys volume | token part of **EP3** (and of EP4) | 160 MiB |
+| `opa-<cell>` | Answers "may this caller do this?" from written rules; no answer means refusal. Also confirms, with a separately written rule, that the requested wall scope is within the person's entitlements (fix D3) | Open Policy Agent 1.23.3 in a derived image: policy baked in, read-only, with a health probe | platform; rules reviewed by compliance | `<cell>-control` | Nothing | decision point for EP2, EP3, EP4 | 96 MiB |
+| `registry-api-<cell>` | Dynamic state only (fix H1): which builds are live, which slot serves which build, the build-request queue, the query-time restrictions (deny list). Entries carry the walls of what they describe and are filtered by the caller's wall scope; only the query API may read the deny list (fix B3) | In-house, FastAPI | platform | `<cell>-control`, `<cell>-platform-db` | Database `registry` in `platform-db` | supports EP2, EP3 | 160 MiB |
+| `query-api-<cell>` | The only way to data, **for agents**. One OpenAPI operation and one identical MCP tool per approved template; checks token and policy, picks the build, runs an identity probe, fills the template, applies restrictions, signs the envelope, writes the audit records | In-house, FastAPI + the official MCP Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db`, `<cell>-embed`, `<cell>-live-db`, `<cell>-xr` | No data of its own; per-build read-only credentials (volume written by the builder); its signing key | **EP3** | 256 MiB |
+| `steward-query-<cell>` | The same image with other settings (fix C4): the steward route. It is the only caller of the two steward Ontop endpoints and is on no agent network | same image | platform | `<cell>-control`, `<cell>-steward` | as above | **EP3** (steward route) | 160 MiB |
+| `systems-query-<cell>` | The same image with other settings (fix C4): the door for other internal systems. Serves the "no wall" scope only (fix G1) | same image | platform | `<cell>-control`, `<cell>-systems`, `<cell>-serving`, `<cell>-serving-db` (not on `<cell>-embed`: a system's operations need no text search) | as above | **EP3** (systems route) | 160 MiB |
+| `xregion-query-<cell>` | The same image with other settings: the fourth instance. It answers the cross-region broker, and only it, with aggregate-only envelopes (totals over groups; decision Q4). It is on no agent network and no steward network | same image | platform | `<cell>-xr`, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db` | as above | **EP3** (cross-region route) | 160 MiB |
+| `oversight-service-<cell>` | Steward and oversight actions (fix C4): requesting and approving an all-walls steward session, adding or removing a restriction, approving an erasure, looking up an audit reference. Every action needs two different people (fix D5) | In-house, FastAPI | platform (security), under compliance | `<cell>-control` only (the portal reaches it only through a thin pass-through in `ask-service`, which forwards the request and the person's token unchanged and keeps no oversight state) | Nothing of its own: approvals and steward sessions are kept by `session-service`, restrictions by `registry-api`, every action by `audit-service` | supports EP3 | 128 MiB |
+| `llm-gateway-<cell>` | The only way to a language model. Owns the run transcript (fix A2): it builds what the model sees from the registered instructions, the recorded question, platform-built history and signed envelopes of this session. Decides which model the data may go to; writes an "opened" audit event before each call and a "closed" one after; has a built-in stub model | In-house, FastAPI + the Anthropic Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-llm-local`, `<cell>-llm-out` | Run transcripts in memory until filed; the vendor API key, if one is supplied, is given only to this service | **EP4** | 256 MiB |
+| `catalog-api-<cell>` | The unified catalog, thin: data-product contracts, lineage events, quality scores, freshness, glossary, ownership, and whether a product is registered synthetic. Entries carry the walls of what they describe and are filtered by wall scope (fix B3) | In-house, FastAPI | platform; content by data-domain teams | `<cell>-control`, `<cell>-platform-db` | Database `catalog` in `platform-db` | supports EP1 (lineage, quality, freshness) | 160 MiB |
+| `platform-db-<cell>` | Database server for the access zone's own bookkeeping | `ifp/postgres` | platform | `<cell>-platform-db` | Databases `registry`, `catalog`, `session`, `ask`; volume | - | 256 MiB |
 
 ### 2.4 Cell part - agent zone (team-owned, treated as untrusted)
 
@@ -173,14 +176,14 @@ Compose renderer fixes them*.
 
 | Name (EU shown) | Agent and wall scope | Calls tools over | Owner | Network | Stores | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `agent-research-public-eu` | Research; no wall | MCP | Research team | its own only | Nothing | none | 0.3 GB |
-| `agent-research-rl01-eu` | Research; no wall + restricted list `RL-EU-01` | MCP | Research team | its own only | Nothing | none | 0.3 GB |
-| `agent-risk-m001-eu` | Risk; no wall + mandate `M-EU-001` | REST | Risk team | its own only | Nothing | none | 0.3 GB |
-| `agent-risk-m002-eu` | Risk; no wall + mandate `M-EU-002` | REST | Risk team | its own only | Nothing | none | 0.3 GB |
-| `agent-client-m001-eu` | Client; no wall + `M-EU-001` | REST | Client team | its own only | Nothing | none | 0.3 GB |
-| `agent-client-m002-eu` | Client; no wall + `M-EU-002` | REST | Client team | its own only | Nothing | none | 0.3 GB |
-| `agent-trading-m001-eu` | Trading; no wall + `M-EU-001` | REST | Trading team | its own only | Nothing | none | 0.3 GB |
-| `agent-ops-public-eu` | Ops; no wall | MCP | Ops team | its own only | Nothing | none | 0.3 GB |
+| `agent-research-public-eu` | Research; no wall | MCP | Research team | its own only | Nothing | none | 128 MiB |
+| `agent-research-rl01-eu` | Research; no wall + restricted list `RL-EU-01` | MCP | Research team | its own only | Nothing | none | 128 MiB |
+| `agent-risk-m001-eu` | Risk; no wall + mandate `M-EU-001` | REST | Risk team | its own only | Nothing | none | 128 MiB |
+| `agent-risk-m002-eu` | Risk; no wall + mandate `M-EU-002` | REST | Risk team | its own only | Nothing | none | 128 MiB |
+| `agent-client-m001-eu` | Client; no wall + `M-EU-001` | REST | Client team | its own only | Nothing | none | 128 MiB |
+| `agent-client-m002-eu` | Client; no wall + `M-EU-002` | REST | Client team | its own only | Nothing | none | 128 MiB |
+| `agent-trading-m001-eu` | Trading; no wall + `M-EU-001` | REST | Trading team | its own only | Nothing | none | 128 MiB |
+| `agent-ops-public-eu` | Ops; no wall | MCP | Ops team | its own only | Nothing | none | 128 MiB |
 
 All are built from the platform agent runtime (a small FastAPI service plus a thin tool-calling loop) with a
 thin team layer on top. The goal-driven agent is **not in this build** (owner's answer to D7); its place is
@@ -190,31 +193,36 @@ reserved (section 9).
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` | One translator per live build: SPARQL in, SQL out. Each slot is pointed at exactly one build and signs in to the database as that build's own user. **The supervisor is the only listener** (fix C1): it checks the caller's service assertion and the session token against the slot's assignment, then forwards to Ontop, which listens on the container's loopback only. An idle slot runs a tiny loop and no Java | Ontop 5.5.0 (pinned by fingerprint) + PostgreSQL driver + the in-house supervisor (Python), as one derived image | platform | `<cell>-serving` (in), `<cell>-serving-db-net` (out) | Nothing; its assignment in the slots volume | back end of EP3; the supervisor's admission check and one database user per build are the independent barriers | 1 GB each when assigned (Java heap 384 MB); near zero idle |
-| `serving-db-<cell>` | Holds the build tables agents read and their vectors | `ifp/postgres` (PostgreSQL 18 + pgvector); `max_connections` 200, shared memory 256 MB (fix C2) | platform | `<cell>-serving-db-net` | One schema and one database user per build; volume | backs EP2, EP3 | 3 GB |
-| `live-db-<cell>` | Holds the latest tick values, apart from the build tables (fix C3) | `ifp/postgres` | platform | `<cell>-live` | Table of latest values under row-level security; volume | backs EP1 (ticks), EP3 | 0.5 GB |
-| `embedding-<cell>` | Turns text into vectors; one shared local model so build and search always match | Hugging Face text-embeddings-inference, CPU image `cpu-1.10`; model `BAAI/bge-small-en-v1.5` (384 dimensions) | platform | `<cell>-embed` | Reads the shared `models` volume, read-only | - | 1 GB |
-| `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | Free-form read-only SPARQL over the record tables in place: the first sees rows behind no wall only; the second sees every row of the cell and is used only for approved all-walls sessions (decision Q3). Same supervisor; the all-walls one also requires the approval claim and its expiry | Same derived Ontop image | platform | `<cell>-steward` (in), `<cell>-record` (out) | Nothing | back end of EP3's steward route | 1 GB limit each; both run in the default start, outside the pool of slots |
+| `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` | One translator per live build: SPARQL in, SQL out. Each slot is pointed at exactly one build and signs in to the database as that build's own user. **The supervisor is the only listener** (fix C1): it checks the caller's service assertion and the session token against the slot's assignment, then forwards to Ontop, which listens on the container's loopback only. An idle slot runs a tiny loop and no Java | Ontop 5.5.0 (pinned by fingerprint) + PostgreSQL driver + the in-house supervisor (Python), as one derived image | platform | `<cell>-serving` (in), `<cell>-serving-db` (out) | Nothing; its assignment in the slots volume | back end of EP3; the supervisor's admission check and one database user per build are the independent barriers | 1024 MiB each (Java heap 384 MB); an idle slot runs no Java and uses far less |
+| `serving-db-<cell>` | Holds the build tables agents read and their vectors | `ifp/postgres` (PostgreSQL 18 + pgvector); `max_connections` 200, shared memory 256 MB (fix C2) | platform | `<cell>-serving-db` | One schema and one database user per build; volume | backs EP2, EP3 | 768 MiB |
+| `live-db-<cell>` | Holds the latest tick values, apart from the build tables (fix C3) | `ifp/postgres` | platform | `<cell>-live-db` | Table of latest values under row-level security; volume | backs EP1 (ticks), EP3 | 128 MiB |
+| `embedding-<cell>` | Turns text into vectors; one shared local model so build and search always match | Hugging Face text-embeddings-inference, CPU image `cpu-1.10`; model `BAAI/bge-small-en-v1.5` (384 dimensions) | platform | `<cell>-embed` | Reads the shared `models` volume, read-only | - | 768 MiB |
+| `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | Free-form read-only SPARQL over the record tables in place: the first sees rows behind no wall only; the second sees every row of the cell and is used only for approved all-walls sessions (decision Q3). Same supervisor; the all-walls one also requires the approval claim and its expiry | Same derived Ontop image | platform | `<cell>-steward` (in), `<cell>-record-steward` (out: their own network to the record database, apart from the ingestion network) | Nothing | back end of EP3's steward route | 1024 MiB each; both run in the default start, outside the pool of slots |
 
 ### 2.6 Cell part - record zone (platform-owned; the system of record)
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `record-db-<cell>` | Holds the knowledge graph and core graphs as append-only bitemporal node and edge tables, tick history, and the quarantine (rows that failed tagging - treated as all-walls data) | `ifp/postgres`; shared memory 256 MB | platform | `<cell>-record` | Record tables; volume | backs EP1 (constraints), EP2 | 2 GB |
-| `projection-builder-<cell>` | Runs each team's projection spec, one build at a time from a queue: select (wall scope and region first), weight, augment and analyse, embed, write the manifest, publish to a free slot, test, switch | In-house, Python (SQL + NetworkX / rustworkx in memory) | platform; specs by agent teams | `<cell>-record`, `<cell>-serving-db-net`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | Writes build schemas to `serving-db`; slot assignments and per-build credentials to volumes | **EP2** | 3 GB |
-| `seed-data-<cell>` (job) | Generates this cell's synthetic regional data products, from a fixed seed, to a stated row budget | Python (the ingestion image) | platform | none | Volume `<cell>-landing` | - | 1 GB |
-| `ingest-batch-<cell>` (job at start; `docker compose run` for later loads; source in `services/ingest`, image `ifp/ingest`) | Batch ingestion: applies the record-table migrations the compiler generated; maps to ontology terms, validates, resolves entities, appends tagged rows; rejects any row without wall and residency tags; compares a derived product's wall rule with the tags of its declared inputs (fix D4) | In-house, Python + dlt + compiled checks | platform runs it; mappings by data-domain teams | `<cell>-record`, `<cell>-control` | Appends to `record-db` | **EP1** | 2 GB |
-| `keys-init-<cell>` (job) | Makes the cell's key pairs on first start: private halves where only their owner mounts them, public halves read-only for verifiers | Python | platform | none | The cell's keys volume | - | small |
-| `first-builds-<cell>` (job) | Queues the eight demo builds through the real builder and reports each one as live or failed. A failed build is reported; it does not keep the sign-in page down (fix H2) | Python | platform | `<cell>-control` | Nothing | exercises EP2 | small |
-| `admin-<cell>` (tool) | Platform command line: verify the audit chain, run an approved erasure, list builds and slots | Python | platform | `<cell>-control` | As commanded; every action audited | - | 0.2 GB; profile `jobs` |
+| `record-db-<cell>` | Holds the knowledge graph and core graphs as append-only bitemporal node and edge tables, tick history, and the quarantine (rows that failed tagging - treated as all-walls data) | `ifp/postgres`; shared memory 256 MB | platform | `<cell>-record`, `<cell>-record-steward` | Record tables; volume | backs EP1 (constraints), EP2 | 512 MiB |
+| `projection-builder-<cell>` | Runs each team's projection spec, one build at a time from a queue: select (wall scope and region first), weight, augment and analyse, embed, write the manifest, publish to a free slot, test, switch | In-house, Python (SQL + NetworkX / rustworkx in memory) | platform; specs by agent teams | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | Writes build schemas to `serving-db`; slot assignments and per-build credentials to volumes | **EP2** | 768 MiB |
+| `seed-data-<cell>` (job) | Generates this cell's synthetic regional data products, from a fixed seed, to a stated row budget | Python (the ingestion image) | platform | none | Volume `<cell>-landing` | - | 512 MiB |
+| `ingest-batch-<cell>` (job at start; `docker compose run` for later loads; source in `services/ingest`, image `ifp/ingest`) | Batch ingestion: applies the record-table migrations the compiler generated; maps to ontology terms, validates, resolves entities, appends tagged rows; rejects any row without wall and residency tags; compares a derived product's wall rule with the tags of its declared inputs (fix D4) | In-house, Python + dlt + compiled checks | platform runs it; mappings by data-domain teams | `<cell>-record`, `<cell>-control` | Appends to `record-db` | **EP1** | 768 MiB |
+| `keys-init-<cell>` (job) | Makes the cell's key pairs on first start: private halves where only their owner mounts them, public halves read-only for verifiers | Python | platform | none | The cell's keys volume | - | 64 MiB |
+| `first-builds-<cell>` (job) | Queues the eight demo builds through the real builder and reports each one as live or failed. A failed build is reported; it does not keep the sign-in page down (fix H2) | Python | platform | `<cell>-control` | Nothing | exercises EP2 | 64 MiB |
+
+There is no `admin` container. A platform command is run inside the service that owns the task:
+`docker compose exec <service> python -m app.cli <command>`. Verifying the audit chain is a command of
+`audit-service`, listing builds and slots a command of `registry-api`, queueing a rebuild a command of
+`projection-builder`. An erasure is not a command: it needs two people and goes through
+`oversight-service` (section 2.3).
 
 ### 2.7 Cell part - audit zone (platform-owned, administered apart)
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `audit-service-<cell>` | The single writer of the audit trail: chains events by keyed hash, stores questions, prompts, answers and envelopes encrypted per person, anchors the latest hash, serves receipts. Releases a stored answer only with a session token and itself checks owner and wall scope (fix B2) | In-house, FastAPI | platform (audit), under compliance | `<cell>-control` (in), `<cell>-audit` (out) | Via `audit-db`; anchor in volume `<cell>-audit-anchor` | all four EPs refuse if it cannot write | 0.4 GB |
-| `audit-db-<cell>` | The audit trail | `ifp/postgres` | platform (audit) | `<cell>-audit` | Hash-chained event table, encrypted payloads, key table; volume | - | 0.5 GB |
-| `audit-anchor-<cell>` | A tiny reader that owns the anchor volume and can print the anchored hashes. The anchor is outside the audit database, not outside Docker or the machine | shell | platform (audit) | none | Volume `<cell>-audit-anchor` | - | small |
+| `audit-service-<cell>` | The single writer of the audit trail: chains events by keyed hash, stores questions, prompts, answers and envelopes encrypted per person, anchors the latest hash, serves receipts. Releases a stored answer only with a session token and itself checks owner and wall scope (fix B2) | In-house, FastAPI | platform (audit), under compliance | `<cell>-control` (in), `<cell>-audit` and `<cell>-anchor` (out) | Via `audit-db`; anchor in volume `<cell>-audit-anchor` | all four EPs refuse if it cannot write | 160 MiB |
+| `audit-db-<cell>` | The audit trail | `ifp/postgres` | platform (audit) | `<cell>-audit` | Hash-chained event table, encrypted payloads, key table; volume | - | 192 MiB |
+| `audit-anchor-<cell>` | A small service that keeps the latest chain hashes outside the audit service's reach: it accepts one anchor line at a time from `audit-service` and appends it to its own volume. It never rewrites. The anchor is outside the audit database, not outside Docker or the machine | In-house, Python | platform (audit) | `<cell>-anchor` (with `audit-service` only) | Volume `<cell>-audit-anchor` | - | 64 MiB |
 
 ### 2.8 Cell part - stream, models, other systems
 
@@ -222,23 +230,24 @@ All of these are part of the default start (they were optional profiles in the f
 
 | Name | What it does | Technology | Owner | Networks | Stores | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `kafka-<cell>` | One message broker for the tick replay | Apache Kafka 4.4.0, single node | platform | `<cell>-stream` | Topic log; volume | - | 1 GB |
-| `tick-replay-<cell>` | Publishes synthetic ticks in event-time order at a chosen speed | Python | platform (stands in for the market-data team) | `<cell>-stream` | Nothing | - | 0.25 GB |
-| `tick-ingest-<cell>` | Reads ticks, validates, tags (walls, residency, receipt time), appends to history and updates the latest-value table; one audit event per window. It is **not** on the serving network (fix C3) | Python, plain Kafka consumer | platform | `<cell>-stream`, `<cell>-record`, `<cell>-live`, `<cell>-control` | Appends to `record-db`; writes `live-db` | **EP1** (ticks) | 0.25 GB |
-| `local-llm-<cell>` | The local open-source language model (decisions D4, Q6). One container per cell for network isolation; both read one copy of the weights (fix H6) | llama.cpp server on CPU (image pinned by fingerprint), OpenAI-compatible chat endpoint with tool calling; model `Qwen3-4B-Q4_K_M.gguf`, thinking mode off | platform | `<cell>-llm-local` (gateway only) | Reads the shared `models` volume, read-only | - | 5 GB* |
-| `llm-egress-<cell>` | The only way out towards the internet: a forward proxy that allows one host name, the hosted model's API. In tests its one allowed host is `fake-anthropic` | Forward proxy with a host allow-list (product fixed by its branch*) | platform | `<cell>-llm-out`, `egress` | Nothing | - | 0.1 GB |
-| `api-door-<cell>` | A second, separate door for other internal systems (decision D13) on `127.0.0.1`: port 8090 (EU), 8091 (US). Forwards only the two needed paths: the session service's token path and the systems query API | Caddy 2.11 (the front-door image) | platform | `<cell>-systems`, `<cell>-systems-public` | Nothing | - | 0.1 GB |
-| `sample-system-<cell>` | A tiny registered sample system that calls two operations through the door | Python | platform | `<cell>-systems-public` | Nothing | - | 0.1 GB |
+| `kafka-<cell>` | One message broker for the tick replay | Apache Kafka 4.4.0, single node | platform | `<cell>-stream` | Topic log; volume | - | 512 MiB |
+| `tick-replay-<cell>` | Publishes synthetic ticks in event-time order at a chosen speed | Python | platform (stands in for the market-data team) | `<cell>-stream` | Nothing | - | 64 MiB |
+| `tick-ingest-<cell>` | Reads ticks, validates, tags (walls, residency, receipt time), appends to history and updates the latest-value table; one audit event per window. It is **not** on the serving network (fix C3) | Python, plain Kafka consumer | platform | `<cell>-stream`, `<cell>-record`, `<cell>-live-db`, `<cell>-control` | Appends to `record-db`; writes `live-db` | **EP1** (ticks) | 128 MiB |
+| `local-llm-<cell>` | The local open-source language model (decisions D4, Q6). One container per cell for network isolation; both read one copy of the weights (fix H6) | llama.cpp server on CPU (image pinned by fingerprint), OpenAI-compatible chat endpoint with tool calling; model `Qwen3-4B-Q4_K_M.gguf`, thinking mode off | platform | `<cell>-llm-local` (gateway only) | Reads the shared `models` volume, read-only | - | 3584 MiB (context of 4,096 tokens) |
+| `llm-egress-<cell>` | The only way out towards the internet: a forward proxy that allows one host name, the hosted model's API. In tests its one allowed host is `fake-anthropic` | Forward proxy with a host allow-list (product fixed by its branch*) | platform | `<cell>-llm-out`, `<cell>-egress` | Nothing | - | 64 MiB |
+| `api-door-<cell>` | A second, separate door for other internal systems (decision D13) on `127.0.0.1`: port 8090 (EU), 8091 (US). Forwards only three groups of paths: Keycloak's token path of the realm (the client-credentials sign-in of a system); `/session/v1/system-sessions` to the session service; and the query paths `/v1/*`, `/mcp/*`, `/openapi/*` and `GET /.well-known/oauth-protected-resource/*` to the systems query API. Everything else is 404 | Caddy 2.11 (the front-door image) | platform | `<cell>-systems-door` (not internal; it publishes the port), `<cell>-systems`, `<cell>-systems-client`, `<cell>-id-systems` | Nothing | - | 64 MiB |
+| `sample-system-<cell>` | A tiny registered sample system that calls two operations through the door | Python | platform | `<cell>-systems-client` | Nothing | - | 64 MiB |
 
 **Not built in this build:** telemetry (`obs`), the write-once seal store (`seal`), the Trino comparison
 (`lake`), the goal-driven agent (`goal`). See section 9.
 
-**Counts.** Global: 3 standing containers (4 with the cross-region broker). One cell: about 48 standing
-containers* - 13 in the portal and access zones, 8 agents, 10 slots (8 running Ontop, 2 idle), 5 more in the
-serving zone (2 of them the steward Ontop endpoints), 2 in the record zone, 3 in the audit zone, 7 for
-stream, models and other systems - plus 4 one-shot jobs at start. Of these, 12 per cell come from the Ontop
-image and 10 per cell run an Ontop translator: 20 in all (section 7.6). These counts are taken from this
-page, not yet from the rendered Compose files*.
+**Counts** (from `docs/contracts/topology.yaml`, checked against the rendered Compose files by a test).
+Global: 4 standing containers and 7 jobs. One cell: 49 standing containers - 2 in the portal zone, 10 in the
+access zone, 8 agents, 13 in the serving zone (10 slots, the serving database, the live database, the
+embedding server), 1 in the record zone, 4 for the tick stream, 4 on the steward route, 3 for other systems,
+3 in the audit zone, 1 for cross-region totals - and 6 jobs. In all 121 containers: 102 keep running, 19 are
+jobs that exit. Of the standing ones, 12 per cell come from the Ontop image, and 10 per cell can run an Ontop
+translator at a time: 20 in all (section 7.6).
 
 ---
 
@@ -267,7 +276,7 @@ supported reset is `docker compose down -v` and a fresh start.
 | **Latest tick values** | `live-db`: one table under forced RLS. The rule maps the reading session's wall scope, set per transaction by the query API, to the rows whose `walls` are within it | `tick_writer` only | `query-api` only, as a read-only user |
 | **Catalog** | `platform-db`, database `catalog`: data-product contracts (ODCS documents), lineage (OpenLineage events), quality scores, freshness checks, glossary, owners, the "registered synthetic" flag. Every entry carries the walls of what it describes | `catalog-api` only (jobs post to it) | `catalog-api`, filtered by wall scope |
 | **Builds, slots, queue, restrictions** | `platform-db`, database `registry` | `registry-api` only | `registry-api`; the deny list only for the query API |
-| **Sessions and approvals; turn index; oversight actions** | `platform-db`, databases `session`, `ask`, `oversight` | their owning service only | the same |
+| **Sessions and approvals; turn index** | `platform-db`, databases `session`, `ask` | their owning service only | the same |
 | **Audit** | `audit-db`: hash-chained events; prompts, questions, answers and envelopes encrypted per person; key table. Latest hash also appended to the anchor volume | user `audit_writer`: INSERT only, used only by `audit-service` | `audit-service` |
 | **Portal data** | `portal-db`: web sessions, conversation index (pointers, a generated content-free title: agent, context, date), feedback (rating + category), pinned answers (pointers). **No answer text, no facts, no prompts, nothing a user types** | `portal` | `portal` |
 | **Identity and entitlements** | `identity-db` (global), Keycloak's own tables: people, job roles, group membership per mandate and restricted list, regions; client applications for the portal and each registered system | `keycloak` | `keycloak` |
@@ -713,50 +722,62 @@ tools/render_compose.py            renders the two cell files (a developer conve
   halves of one project, not two projects. Isolation between them stays what it was: no shared cell network,
   data volume or key.
 - **No `.env` files.** Cell settings (region, ports, address ranges, model routes, caps, the number of slots)
-  are values of the renderer and end up in the rendered files. Nothing in the default path reads a `.env`
-  file, and none is committed.
+  are values of `docs/contracts/topology.yaml` (`conventions.cells` and the service entries); the renderer
+  writes them into the rendered files. Nothing in the default path reads a `.env` file, and none is
+  committed.
 
 | Profile | Adds | Why it is not in the default start |
 |---|---|---|
-| (none) = **default** | Everything in section 2 with no profile named: both cells, five agents in eight containers per cell, the local model, the tick stream, the steward route, the door for other systems | - |
+| (none) = **default** | Everything in section 2 with no profile named: both cells, five agents in eight containers per cell, the local model, the tick stream, the steward route, the door for other systems, cross-region totals | - |
 | `test` | `fake-anthropic`, the hostile agent, the barrier, contract and browser test runners | large browser image; changes what the stack trusts |
 | `dev` | React dev server, live reload, `/api/docs` | development only |
-| `xregion` | The cross-region broker (decision Q4) | a later slice of this build; it joins the default start once its branch is merged |
-| `jobs` | The `admin` command line and later data loads | run by hand with `docker compose run --rm` |
+| (no profile `xregion` or `jobs`) | - | cross-region totals are part of the default start; later loads and platform commands (audit check, lists of builds and slots) run with `docker compose run --rm ingest-batch-<cell>` and `docker compose exec <service> python -m app.cli <command>` |
 | `obs`, `seal`, `lake`, `goal` | Telemetry; write-once seal store; the Trino comparison; the goal-driven agent | **not built in this build** (section 9) |
 
 ### 7.2 Networks as trust boundaries
 
-Every network is internal except `public`, the two `<cell>-systems-public` networks and `egress`. A service
-joins only the networks listed. Cell networks carry the cell prefix; `<cell>` is `eu` or `us`.
+Every network is internal except `public`, `fetch-egress` and, per cell, `<cell>-egress` and
+`<cell>-systems-door`. A service joins only the networks listed. Cell networks carry the cell prefix; `<cell>`
+is `eu` or `us`. The names, members and address ranges are those of `docs/contracts/topology.yaml`: 6 global
+networks and 33 per cell, 72 in all.
 
 | Network | Members | Boundary it draws |
 |---|---|---|
-| `public` (global) | `edge` | the published ports 8080, 8081, 8082 on `127.0.0.1` |
-| `edge-<cell>` (global) | `edge`, that cell's `portal` | the browser side reaches the portal and nothing else |
+| `public` (global, not internal) | `edge` | the published ports 8080, 8081, 8082 on `127.0.0.1` |
+| `<cell>-edge` | `edge`, that cell's `portal` | the browser side reaches the portal and nothing else |
 | `id-front`, `id-db` (global) | `edge` + `keycloak`; `keycloak` + `identity-db` | sign-in pages only (the admin console is not forwarded); only Keycloak reaches its database |
 | `<cell>-id-portal` | `keycloak`, that cell's `portal` | the portal's token traffic |
 | `<cell>-id-session` | `keycloak`, that cell's `session-service` | the session service fetches Keycloak's public keys. Separate from the network above, so **the portal cannot reach the session service** (fix C5) |
-| `<cell>-portal-db-net` | `portal`, `portal-db` | the portal's own data |
+| `<cell>-id-systems` | `keycloak`, that cell's `api-door` | a registered system signs in through its own door, never through the door for people |
+| `<cell>-portal-db` | `portal`, `portal-migrate`, `portal-db` | the portal's own data |
 | `<cell>-front` | `portal`, `ask-service` | **the only platform address the portal can reach** |
 | `<cell>-agent-<agent>-<scope>` (eight per cell) | that one agent container, `ask-service`, `query-api`, `llm-gateway` | untrusted agent code; a container cannot reach any other agent container |
-| `<cell>-control` | `ask-service`, `session-service`, `opa`, `registry-api`, `catalog-api`, `query-api`, `steward-query`, `systems-query`, `oversight-service`, `llm-gateway`, `audit-service`, `projection-builder`, `ingest-batch`, `tick-ingest`, `first-builds`, `admin` | platform services talking to each other; agents and the portal are not members. It is one flat network: each callee keeps its own list of allowed callers and checks the service assertion against it |
-| `<cell>-platform-db-net` | `platform-db` and the five services that own a database in it | bookkeeping data |
-| `<cell>-embed` | `embedding`, `query-api`, `systems-query`, `ask-service`, `projection-builder` | the shared embedding model |
-| `<cell>-serving` | `query-api`, `systems-query`, the Ontop slots, `projection-builder` | the supervisors' listening side. Membership is not the permission: the supervisor checks every call |
-| `<cell>-serving-db-net` | `serving-db`, the Ontop slots, `query-api`, `systems-query`, `projection-builder` | build tables. `tick-ingest` is **not** a member (fix C3) |
-| `<cell>-live` | `live-db`, `tick-ingest`, `query-api` | latest tick values |
-| `<cell>-record` | `record-db`, `projection-builder`, `ingest-batch`, `tick-ingest`, the outgoing side of the two steward Ontop endpoints | the record tables - **`query-api`, `systems-query` and the slots are not members** |
+| `<cell>-control` | `ask-service`, `session-service`, `opa`, `registry-api`, `catalog-api`, `query-api`, `steward-query`, `systems-query`, `xregion-query`, `oversight-service`, `llm-gateway`, `audit-service`, `projection-builder`, `ingest-batch`, `tick-ingest`, `first-builds` | platform services talking to each other; agents and the portal are not members. It is one flat network: each callee keeps its own list of allowed callers and checks the service assertion against it |
+| `<cell>-platform-db` | `platform-db`, `registry-api`, `catalog-api`, `session-service`, `ask-service` | bookkeeping data |
+| `<cell>-embed` | `embedding`, `query-api`, `ask-service`, `projection-builder` | the shared embedding model |
+| `<cell>-serving` | `query-api`, `systems-query`, `xregion-query`, `projection-builder`, the Ontop slots | the supervisors' listening side. Membership is not the permission: the supervisor checks every call |
+| `<cell>-serving-db` | `serving-db`, the Ontop slots, `query-api`, `systems-query`, `xregion-query`, `projection-builder` | build tables. `tick-ingest` is **not** a member (fix C3) |
+| `<cell>-live-db` | `live-db`, `tick-ingest`, `query-api` | latest tick values |
+| `<cell>-record` | `record-db`, `projection-builder`, `ingest-batch`, `tick-ingest` | the ingestion side of the record tables - **`query-api`, `systems-query`, `xregion-query` and the slots are not members** |
+| `<cell>-record-steward` | `record-db`, the outgoing side of the two steward Ontop endpoints | the steward route to the record tables, on a network of its own, so that the steward route and the ingestion route never share one |
 | `<cell>-audit` | `audit-service`, `audit-db` | only the single writer touches audit storage |
+| `<cell>-anchor` | `audit-service`, `audit-anchor` | anchor lines from the audit service to the anchor keeper |
 | `<cell>-steward` | `steward-query`, the listening side of the two steward Ontop endpoints | the steward route. `query-api` (the agents' instance) is not a member (fix C4) |
 | `<cell>-stream` | `kafka`, `tick-replay`, `tick-ingest` | the tick path |
 | `<cell>-llm-local` | `llm-gateway`, `local-llm` | the local model answers only the gateway |
-| `<cell>-llm-out` | `llm-gateway`, `llm-egress` (and `fake-anthropic` in profile `test`) | the gateway's only way towards the internet |
-| `egress` (not internal) | the two `llm-egress` proxies; `model-fetch` while it runs | the only route out for standing containers |
-| `<cell>-systems` | `session-service`, `systems-query`, `api-door` | other internal systems reach two addresses and nothing else |
-| `<cell>-systems-public` | `api-door`, `sample-system` | the published port 8090 (EU) or 8091 (US) on `127.0.0.1` |
-| `xr-<cell>` (global) | `xregion-broker`, that cell's `ask-service`, `session-service` and `query-api` | the one path between cells, aggregate-only. `ask-service` is a member because it, and never an agent, hands a cross-region request to the broker (branch 34) |
-| `edge-dev` (global, `dev`/`test`) | `edge`, `web-dev`, the browser-test container | development and test traffic |
+| `<cell>-llm-out` | `llm-gateway`, `llm-egress` | the gateway's only way towards the internet |
+| `<cell>-egress` (not internal) | `llm-egress` (and `fake-anthropic` in profile `test`) | the only route out for a standing container |
+| `fetch-egress` (global, not internal) | `model-fetch` while it runs | the one download of the first start |
+| `<cell>-systems` | `session-service`, `systems-query`, `api-door` | other internal systems reach two services and nothing else |
+| `<cell>-systems-client` | `sample-system`, `api-door` | a registered system inside Docker reaches the door and nothing else |
+| `<cell>-systems-door` (not internal) | `api-door` | the published port 8090 (EU) or 8091 (US) on `127.0.0.1` |
+| `<cell>-xr` | `xregion-broker`, that cell's `ask-service`, `session-service`, `query-api` and `xregion-query` | the one path between cells, aggregate-only. `ask-service` is a member because it, and never an agent, hands a cross-region request to the broker; `xregion-query` is the instance that answers the broker |
+| `welcome` (global) | `edge`, `welcome` | the welcome job asks the doors whether they are ready |
+| `edge-dev` (global) | `edge`, `web-dev` (profile `dev`) | development traffic |
+
+In profile `test`, `wall-tests-<cell>` joins `<cell>-control` and `<cell>-front` as an unregistered caller,
+`agent-hostile-<cell>` takes an agent's place on `<cell>-agent-client-m001`, and `e2e` and
+`contract-tests-<cell>` share the network of a door.
 
 - **A container on two networks answers on both** unless the program binds one address. That is why the Ontop
   supervisor, not Ontop, is the listener on a slot, and why it checks every caller: a slot is also on the
@@ -769,11 +790,12 @@ joins only the networks listed. Cell networks carry the cell prefix; `<cell>` is
   `oversight-service`; in the cross-region slice the broker also relays the token exchanged for the other
   cell to that cell's session service.
 - **The exceptions to "no route to the internet":** `edge` and the two `api-door` containers sit on
-  non-internal networks because they publish a port; `llm-egress` and `model-fetch` are on `egress`. What
+  non-internal networks because they publish a port; `llm-egress` is on `<cell>-egress` and `model-fetch` on
+  `fetch-egress`. What
   limits the doors is their forwarding list; what limits the proxy is its one allowed host.
 - Traffic between containers is **not encrypted** in this build. No container mounts the Docker control
   socket.
-- Two cells need about 60 networks in all*. Docker's default address pool allows roughly 31*, so every network
+- Two cells need 72 networks in all. Docker's default address pool allows roughly 31*, so every network
   gets a small explicit address range in the rendered files.
 - The network list and the call matrix of section 14 are checked against the rendered Compose files by a test
   (`docs/test-plans/compose-files.md`).
@@ -803,14 +825,28 @@ There is **no host step**. Nothing has to be created before the one command.
 Every standing service has an explicit health check; dependants wait on "healthy" or, after a job, on
 "completed successfully". Every one-shot job has a dependant (at the end, `welcome`).
 
-| Image | Health check (fix H3) |
-|---|---|
-| `ifp/postgres` | `pg_isready` |
-| Keycloak | `KC_HEALTH_ENABLED=true` and the bash `/dev/tcp` probe against the ready endpoint on its management port |
-| OPA | a probe baked into the derived image (the stock image has no shell) |
-| In-house Python services | `python -c` with urllib against `GET /readyz` (dependencies reachable); `GET /healthz` reports only that the process is up |
-| Ontop slots and steward endpoints | the supervisor's own check: "idle", or a real probe query that reaches the build's tables |
-| Embedding server, local model, Kafka, Caddy | a probe fixed by the branch that adds each image* |
+The probes and their timing are fields of `docs/contracts/topology.yaml` (`conventions.healthchecks`,
+`healthcheck_timing`); `docs/contracts/topology.md`, section 5.5, explains them. A probe runs in every
+standing container for as long as the stack runs, so it must cost next to nothing and it must be able to
+fail. No probe starts a Python or a Java program (measured on the skeleton: with a Python one-liner every 10
+seconds the idle stack kept several processors busy).
+
+| Health check | Used by | Probe (fix H3) |
+|---|---|---|
+| `in_house` | every in-house Python service | `bash` built-ins: open `127.0.0.1:8000`, send `GET /healthz`, want ` 200 ` in the first line. `/healthz` says that the process is up; `GET /readyz` (dependencies reachable) is for callers and people, not for Docker |
+| `ontop` | Ontop slots and steward endpoints | the same `bash` probe against the supervisor's `GET /readyz`: an idle slot is healthy, a slot whose assignment is not valid is not |
+| `keycloak` | Keycloak (`KC_HEALTH_ENABLED=true`) | the same `bash` probe against port 9000, `/health/ready` |
+| `tei` | the embedding server | the same `bash` probe against `/health` |
+| `kafka` | Kafka | `bash`: one ApiVersions request of the Kafka protocol to port 9092; the answer must carry the same correlation id |
+| `postgres` | every database (`ifp/postgres`) | `pg_isready` over TCP |
+| `opa` | OPA | `opa eval --fail` with a query in two steps (request, then comparison), so that a dead OPA gives exit code 1; the image has no shell |
+| `caddy_edge`, `caddy_door` | the two doors | `wget --spider` on the door's own `/healthz` |
+| `llama` | the local model | `curl -fsS` on `/health` |
+
+Timing, the same for all: while a container starts, the check runs every 2 seconds inside a start period of
+120 seconds (300 seconds for Keycloak, Kafka, the local model, the embedding server and the Ontop
+containers), until the first success; then every 30 seconds, with a time limit of 5 seconds; 4 failures in a
+row mean unhealthy.
 
 **Each service depends only on what it needs to boot (fix H2).** `query-api` already refuses with a reason
 when no build is live, so it does not wait for builds. Only `welcome` waits for `first-builds`.
@@ -854,7 +890,8 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Seed data | `ref-publish` (global), `seed-data-<cell>` (regional), then the real ingestion path `ingest-batch-<cell>`, so seeding tests EP1 |
 | First projection builds | `first-builds-<cell>` through the real builder, so it tests EP2 |
 | The printed logins | `welcome` |
-| Later loads; audit check; erasure | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose --profile jobs run --rm admin-<cell> ...` |
+| Later loads; audit check | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose exec audit-service-<cell> python -m app.cli verify` |
+| Erasure | no command: requested and approved by two people through `oversight-service`, executed by `audit-service` |
 
 ### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose)
 
@@ -937,13 +974,14 @@ conveniences for developers and each has a container equivalent.
   by the EU database's own constraint; a container in one cell cannot find the other cell's services; one
   cell's token is refused by the other; the EU gateway refuses to send walled data to the hosted model while
   the US cell (synthetic stamp + cell setting) allows it.
-- **Cross-region questions (decision Q4), a later slice of this build.** A person picks a **cross-region
+- **Cross-region questions (decision Q4), part of the default start.** A person picks a **cross-region
   context**: one working context per cell, each of which they are entitled to. The portal obtains a second
   exchanged token for the other cell; `ask-service` (never the agent) hands it to the broker, over the
-  network `xr-<cell>`. Each cell's own
+  network `<cell>-xr`. Each cell's own
   session service issues its own session; in the other cell the session's purpose allows **aggregate
   templates only** (totals and counts over groups, with a minimum group size set in the contract, plus a
-  per-person query budget). The other cell returns a signed envelope of totals and audits it in its own
+  per-person query budget). The other cell answers through its own query API instance for this purpose,
+  `xregion-query-<cell>`, which returns a signed envelope of totals and audits it in its own
   trail. Each cell publishes only its envelope-verification public key to the other. The home gateway accepts
   such an envelope only if it is flagged aggregate and signed by the other cell's key. Individual resident or
   walled records never cross. A total, once returned, is treated as resident in both cells. Designed in
@@ -958,10 +996,14 @@ be lower.
 
 - **Stated minimum (checked by `preflight`, fix H5):** 32 GB of memory for Docker and 30 GB of free disk.
   Below it `preflight` prints a plain warning.
-- **Target:** the default start totals at most about 48 GB of memory limits.
+- **Budget:** the limits of the default start add up to exactly 49,152 MiB (48 GiB): 1,408 MiB for the global
+  part and 23,872 MiB for each cell (`docs/contracts/topology.md`, section 7). There is no headroom: a new
+  standing container must take its limit from another. Measured on the idle skeleton, the 102 containers
+  use about 9.2 GiB.
 - Every service has a memory limit and log rotation (`max-size`, `max-file`) through one shared block.
-- The largest parts*: 20 running Ontop translators (16 build slots and 4 steward endpoints, 1 GB limit each,
-  about 20 GB of limits); two local-model containers; thirteen database servers; two builders.
+- The largest parts, per cell: the ten slots (1,024 MiB each; an idle slot runs no Java), the local model
+  (3,584 MiB), the two steward endpoints (1,024 MiB each), the embedding server, the builder and the serving
+  database (768 MiB each).
 - **Disk***: third-party images, in-house images on one shared base, the two model files (2.33 GB and
   0.12 GB, stored once), the build cache and the data volumes. The image store of current Docker keeps both
   the compressed and the unpacked copy of each image, so a download size must be multiplied by more than
@@ -1024,7 +1066,7 @@ be lower.
 | `policy/` | `opa` rules and their tests; named wall scopes; job role -> agent table; purposes; the model routing table | platform; reviewed by compliance |
 | `compiler/` | The schema compiler and its tests | platform |
 | `generated/` | Compiler output, **committed** so every change is reviewed, and baked into images: Ontop mappings and steward lenses, per-contract OpenAPI documents and MCP tool lists, numbered table migrations, data checks, policy data. Never edited by hand; a test fails if regenerating changes anything | generated |
-| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, `admin`, and the small jobs | platform |
+| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, and the small jobs. There is no `admin` folder: a platform command is part of the service that owns the task (`app/cli.py`) | platform |
 | `libs/ifp_common/` | Shared Python package: settings, logs, errors, token and assertion checks, envelope signing and verification, audit client, the migration helper | platform |
 | `portal/api/`, `portal/web/`, `portal/api-contract/` | The Django project; the React application; the portal's committed OpenAPI document | portal team |
 | `deploy/` | Compose files, derived images (base, postgres, Ontop + driver + supervisor, OPA + policy, Keycloak + realm, front door), database first-start scripts | platform |
@@ -1253,7 +1295,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 5 | **Ontop**: no release since February 2026, new corporate owner, Java 11 image; speed on our table shapes unmeasured*; the supervisor that re-points a slot is our own and untested*. | Pinned image; internal networks and loopback only; documented accepted alerts; the "translate at build time" fallback rehearsed in a test. The query API hides Ontop behind templates, so it can be swapped. |
 | 6 | **Compose is not a hardened perimeter.** One machine, one administrator; networks are not authentication; demo secrets are plain text; traffic between containers and to the browser is unencrypted; both cells share a front door and Keycloak. | Say so on every demo. Per-service keys and tokens on every call; non-root, read-only containers; nothing published but the doors, on `127.0.0.1`. Production controls arrive with Kubernetes on-premises. |
 | 7 | **The portal holds every signed-in person's tokens.** A compromised portal can act as any signed-in person inside that person's entitlements. | 5-minute access tokens; the two-person rule and the recent sign-in are checked by the session service from two Keycloak tokens, not by Django; ownership of every turn checked by `ask-service`. |
-| 8 | **Many moving parts**: about 100 standing containers for two cells, a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
+| 8 | **Many moving parts**: 102 standing containers for two cells (121 with the one-shot jobs), a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
 | 9 | **Memory and disk are unmeasured***; Docker's disk does not shrink by itself*. | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
 | 10 | **Entitlements as token claims**: a change in Keycloak takes effect only when the token is refreshed; a person in many mandates carries a large token; a Keycloak administrator can grant any wall, outside the audit chain. | 5-minute access tokens; the session service re-reads claims on every turn; a size test with many groups; the admin console not reachable from the host. |
 | 11 | **The audit store is also the conversation store**: if it is down nothing can be asked or reopened; erasure changes what users see; its key table is protected only by one master secret. | The dependency is intended (refuse rather than run unaudited). Per-person keys; the anchor; a verify command that also reports "opened but never closed"; retention and key management settled with decision 1. |
@@ -1315,11 +1357,11 @@ it says otherwise.
 | Caller | May call | On network | With credential | For |
 |---|---|---|---|---|
 | Browser | `edge` | host loopback, port 8080 (EU), 8081 (US), 8082 (sign-in) | session cookie + CSRF header | pages, `/api/`, sign-in |
-| `edge` | `portal` | `edge-<cell>` | passes the cookie through | `/api/` |
+| `edge` | `portal` | `<cell>-edge` | passes the cookie through | `/api/` |
 | `edge` | `keycloak` | `id-front` | - | the realm's sign-in paths only |
 | `edge` | `web-dev` | `edge-dev` | - | pages, in `dev` |
 | `portal` | `keycloak` | `<cell>-id-portal` | its client secret | code-for-token swap, refresh, token exchange |
-| `portal` | `portal-db` | `portal-db-net` | database password | its own data |
+| `portal` | `portal-db` | `portal-db` | database password | its own data |
 | `portal` | `ask-service` | `front` | assertion + the person's exchanged Keycloak token, on every call | everything a person does |
 | `ask-service` | `session-service` | `control` | assertion + the person's Keycloak token | contexts, session tokens, closing a session, shared-link checks |
 | `ask-service` | `llm-gateway` | `control` | assertion + session token | open a run with question and history; fetch the answer of record and its envelopes |
@@ -1330,16 +1372,15 @@ it says otherwise.
 | `ask-service` | `audit-service` | `control` | assertion + session token | question received, answer delivered, receipt |
 | `ask-service` | `registry-api` | `control` | assertion + session token | which agents have a live build for this context (filtered by wall scope) |
 | `ask-service` | `embedding` | `embed` | - (network membership) | routing similarity |
-| `ask-service` | `platform-db` | `platform-db-net` | database password | turn index |
-| `ask-service` | `xregion-broker` | `xr-<cell>` | assertion + the person's Keycloak token exchanged for the other cell | hand over the other cell's part of a cross-region question (decision Q4; added by branch 34) |
+| `ask-service` | `platform-db` | `platform-db` | database password | turn index |
+| `ask-service` | `xregion-broker` | `<cell>-xr` | assertion + the person's Keycloak token exchanged for the other cell | hand over the other cell's part of a cross-region question (decision Q4; added by branch 34) |
 | `session-service` | `keycloak` | `<cell>-id-session` | - (public keys) | fetch the keys that verify Keycloak tokens |
 | `session-service` | `opa` | `control` | assertion | may this caller hold this scope? is the scope within the entitlements? |
 | `session-service` | `audit-service` | `control` | assertion | session opened, session closed, approval given |
-| `session-service` | `platform-db` | `platform-db-net` | database password | sessions, approvals |
+| `session-service` | `platform-db` | `platform-db` | database password | sessions, approvals |
 | `oversight-service` | `session-service` | `control` | assertion + both people's Keycloak tokens | two-person check, recent sign-in, the approved all-walls session |
 | `oversight-service` | `registry-api` | `control` | assertion + approved session | add or remove a restriction |
 | `oversight-service` | `audit-service` | `control` | assertion (+ approved session) | every action; approved erasure; audit reference look-up |
-| `oversight-service` | `platform-db` | `platform-db-net` | database password | its own records |
 | agent container | `query-api` | its own `agent-...` network | session token + assertion | approved operations (REST or MCP) |
 | agent container | `llm-gateway` | its own `agent-...` network | session token + assertion | "next step"; hand back signed envelopes |
 | `query-api` | `session-service` | `control` | assertion | is this session closed? |
@@ -1348,21 +1389,22 @@ it says otherwise.
 | `query-api` | `catalog-api` | `control` | assertion + session token | quality and freshness of the source data products; catalog look-ups, filtered by wall scope |
 | `query-api` | `audit-service` | `control` | assertion + session token | query opened and closed; stored answers for reopening (the audit service checks owner and scope itself) |
 | `query-api` | supervisor of an Ontop slot | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | filled-in SPARQL template |
-| `query-api` | `serving-db` | `serving-db-net` | the build's own database user | identity probe, vector search, series |
+| `query-api` | `serving-db` | `serving-db` | the build's own database user | identity probe, vector search, series |
 | `query-api` | `live-db` | `live` | a read-only user under RLS | latest values |
 | `query-api` | `embedding` | `embed` | - (network membership) | embed the search text |
 | `steward-query` | `session-service`, `opa`, `registry-api`, `catalog-api`, `audit-service` | `control` | as `query-api` | as `query-api`, for the steward route |
 | `steward-query` | supervisor of a steward Ontop endpoint | `steward` | assertion + session token; for the all-walls endpoint also the approval claim and its expiry | steward SPARQL |
-| `systems-query` | as `query-api`, without the agent networks, `live` and the steward network | `control`, `serving`, `serving-db-net`, `embed` | as `query-api` | operations of a registered system's contract, "no wall" scope |
-| Ontop slot | `serving-db` | `serving-db-net` | its one build's database user | generated SQL |
-| steward Ontop endpoint | `record-db` | `record` | `steward_ro` or `steward_allwalls` | generated SQL over record views |
+| `systems-query` | as `query-api`, without the agent networks, the live values, the embedding server and the cross-region network | `control`, `systems`, `serving`, `serving-db` | as `query-api` | operations of a registered system's contract, "no wall" scope |
+| `xregion-query` | `session-service`, `opa`, `registry-api`, `audit-service`; an Ontop slot; `serving-db` | `control`, `serving`, `serving-db` | as `query-api` | aggregate templates for the cross-region broker, and nothing else |
+| Ontop slot | `serving-db` | `serving-db` | its one build's database user | generated SQL |
+| steward Ontop endpoint | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls` | generated SQL over record views |
 | `llm-gateway` | `session-service` | `control` | assertion | is this session closed? |
 | `llm-gateway` | `opa` | `control` | assertion | which model may this data go to? |
 | `llm-gateway` | `audit-service` | `control` | assertion + session token | model call opened (before forwarding) and closed |
 | `llm-gateway` | `local-llm` | `llm-local` | - (network membership) | local model |
-| `llm-gateway` | `llm-egress` -> hosted API | `llm-out`, then `egress` | vendor API key, only if one was supplied | hosted model, one allowed host |
+| `llm-gateway` | `llm-egress` -> hosted API | `llm-out`, then `<cell>-egress` | vendor API key, only if one was supplied | hosted model, one allowed host |
 | `projection-builder` | `record-db` | `record` | `builder_reader` under RLS | select in-scope rows |
-| `projection-builder` | `serving-db` | `serving-db-net` | builder user; a separate verifier user | write, hand over, create the build user; verify "walls within scope" |
+| `projection-builder` | `serving-db` | `serving-db` | builder user; a separate verifier user | write, hand over, create the build user; verify "walls within scope" |
 | `projection-builder` | supervisor of an Ontop slot | `serving` | assertion + a build-scoped session token | publish tests; SQL capture for the fallback |
 | `projection-builder` | `embedding` | `embed` | - (network membership) | embed chunks |
 | `projection-builder` | `registry-api`, `opa`, `catalog-api`, `audit-service` | `control` | assertion | claim requests, publish, lineage and the synthetic flag, build events |
@@ -1372,17 +1414,19 @@ it says otherwise.
 | `tick-replay` | `kafka` | `stream` | - | publish ticks |
 | `tick-ingest` | `kafka`; `record-db`; `live-db` | `stream`; `record`; `live` | -; `tick_writer`; `tick_writer` | consume, append history, update latest values |
 | `tick-ingest` | `audit-service` | `control` | assertion | one event per window |
-| `registry-api`, `catalog-api` | `platform-db` | `platform-db-net` | database password each | their own database |
+| `registry-api`, `catalog-api` | `platform-db` | `platform-db` | database password each | their own database |
 | every in-house service | `audit-service` | `control` | assertion | `release.loaded` at start. `opa` itself calls nothing: the **calling** service records the policy decision id in its own audit event |
 | `audit-service` | `audit-db` | `audit` | `audit_writer` | append |
 | `keycloak` | `identity-db` | `id-db` | database password | its own data |
-| other internal system (host) | `api-door` | host loopback, port 8090 (EU) or 8091 (US) | - | reach the two addresses below |
-| other internal system | `keycloak` through `edge` (port 8082, the realm's token path), then `session-service` through `api-door` | `systems` | its Keycloak client credentials -> Keycloak token; then its own service assertion | obtain a session token for the "no wall" scope, bound to its own key |
+| other internal system (host) | `api-door` | host loopback, port 8090 (EU) or 8091 (US) | - | reach the three groups of paths the door forwards: Keycloak's token path, the system-session path, the query paths |
+| other internal system | `keycloak` through `api-door` (the realm's token path only), then `session-service` through `api-door` | `id-systems`, then `systems` | its Keycloak client credentials -> Keycloak token; then its own service assertion | obtain a session token for the "no wall" scope, bound to its own key |
 | other internal system | `systems-query` through `api-door` | `systems` | session token + its own service assertion | the operations of its own contract |
-| `sample-system` | `api-door` | `systems-public` | as an other internal system | two sample operations |
-| `xregion-broker` | each cell's `session-service`, `query-api` | `xr-<cell>` | assertion + the person's token exchanged for that cell; then that cell's session token | aggregate-only operations |
-| `model-fetch` (job) | model download hosts | `egress` | - | model files with pinned checksums |
-| `welcome` (job) | nothing | none | - | waits on health conditions; prints |
+| `sample-system` | `api-door` | `systems-client` | as an other internal system | two sample operations |
+| `xregion-broker` | each cell's `session-service`, then that cell's `xregion-query` | `<cell>-xr` | assertion + the person's token exchanged for that cell; then that cell's session token | an aggregate-only session; aggregate-only operations |
+| `query-api` | `xregion-broker` | `<cell>-xr` | assertion; the session token to ask for a total | one total from the other cell; the other cell's public envelope key |
+| `audit-service` | `audit-anchor` | `anchor` | assertion | hand over each anchor line |
+| `model-fetch` (job) | model download hosts | `fetch-egress` | - | model files with pinned checksums |
+| `welcome` (job) | `edge` | `welcome` | none | asks the three doors whether they are ready, then prints |
 
 **Blocked by construction, each with a test in `wall-tests`:**
 

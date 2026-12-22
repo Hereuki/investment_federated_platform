@@ -389,8 +389,18 @@ One line of `holdings.jsonl`:
 ```
 
 Decimal values are written as strings (so no precision is lost); whole numbers may be JSON
-numbers. Landing roots: `/landing/global` (volume `global-ref`) and
-`/landing/cell` (volume `<cell>-landing`).
+numbers. Landing roots, as the reader `ingest-batch-<cell>` mounts them: `/landing/global`
+(volume `global-ref`) and `/landing/cell` (volume `<cell>-landing`). The two writers each see
+their own volume at `/landing` (`SEED_OUT_DIR` in `topology.yaml`): `ref-publish` writes the
+root of `global-ref`, `seed-data-<cell>` the root of `<cell>-landing`. So the layout above is
+relative to a landing root, whatever its mount path.
+
+A writer leaves one file of its own in the root, `_seed.json`, written last of all:
+`{"version": 1, "scope": "global" or "cell", "cell": "<cell>" or null, "seed": 20261221,
+"products": ["<product id>", ...], "rows": <integer>, "complete": true}`. A second run with the
+same values skips the work. A root marked complete with another seed, scope or list of
+products is refused with a plain line that says to reset the volumes; it is never taken for
+filled. The reader looks at product folders only and ignores this file.
 
 ---
 

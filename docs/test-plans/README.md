@@ -163,7 +163,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 | ask-service | [ask-service.md](ask-service.md) | ASK |
 | session-service | [session-service.md](session-service.md) | SES |
 | registry-api | [registry-api.md](registry-api.md) | REG |
-| query-api (three instances) | [query-api.md](query-api.md) | QRY |
+| query-api (four instances) | [query-api.md](query-api.md) | QRY |
 | llm-gateway | [llm-gateway.md](llm-gateway.md) | LLM |
 | catalog-api | [catalog-api.md](catalog-api.md) | CAT |
 | audit-service | [audit-service.md](audit-service.md) | AUD |
@@ -228,7 +228,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 Small parts without a file of their own are covered where they are used: the message broker and the sample
 ticks in [tick-ingest.md](tick-ingest.md); the model proxy `llm-egress` and `fake-anthropic` in
 [llm-gateway.md](llm-gateway.md); the sample system in [query-api.md](query-api.md); the audit anchor reader
-and the `admin` command line in [audit-service.md](audit-service.md); `ref-publish` and `seed-data` in
+and the command line of `audit-service` in [audit-service.md](audit-service.md); `ref-publish` and `seed-data` in
 [data-products.md](data-products.md); Keycloak's own database in [keycloak-realm.md](keycloak-realm.md).
 
 ## 7. What each plan contains

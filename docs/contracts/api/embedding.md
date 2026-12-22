@@ -30,8 +30,9 @@ It stores nothing and knows nothing about walls: what may be embedded is decided
 | Volume | `models` at `/models`, read-only (filled once by `model-fetch`, `api/jobs.md`) |
 | Network | `<cell>-embed` only. Internal: no route to the internet |
 | Waits for | `model-fetch` completed |
-| Memory limit | 768 MiB |
-| Health check | `GET /health` answers 200. The image has no curl or wget, so the check is run by `bash` with built-in commands only: `["CMD", "bash", "-c", ...]` opens `/dev/tcp/127.0.0.1/8000`, sends the request and reads the status line (`topology.yaml`, `healthchecks.tei`). It must be `bash` by name: `/bin/sh` of the image does not know `/dev/tcp`. Start period 300 s. To be confirmed on the pinned image: that `bash` exists (skeleton test "all healthy", `topology.md`, 5.5) |
+| Memory limit | 768 MiB (measured: 330 MiB idle; up to 640 MiB with four callers sending batches of 32 long texts at once) |
+| Hardening | runs as uid 10001 (the image's own user is root), read-only root, `/tmp` on a memory file system, no capability, no new privileges (`topology.yaml`, the image's entry; tried on the running stack) |
+| Health check | `GET /health` answers 200. The image has no curl or wget, so the check is run by `bash` with built-in commands only: `["CMD", "bash", "-c", ...]` opens `/dev/tcp/127.0.0.1/8000`, sends the request and reads the status line (`topology.yaml`, `healthchecks.tei`). It must be `bash` by name: `/bin/sh` of the image does not know `/dev/tcp`. Start period 300 s, then every 30 seconds (`topology.md`, 5.5). Confirmed on the pinned image: `bash` exists, and the container becomes healthy (skeleton test "all healthy") |
 
 Who may call it (`topology.yaml`, `allowed_calls`): `projection-builder` (embed chunks),
 `query-api` (embed the search text), `ask-service` (routing similarity). These three and the
@@ -91,15 +92,35 @@ Example:
 
 (The strings in the example stand for the remaining numbers; a real answer holds numbers only.)
 
-Errors. The server answers with its own body, `{ "error": "<text>", "error_type": "<type>" }`:
+Errors. For a request it could read, the server answers with its own body,
+`{ "error": "<text>", "error_type": "<type>" }`. The first five rows were measured on the
+running image (version 1.10.1); the last four are from the server's documentation and were not
+provoked.
 
-| Status | `error_type` | When | What the caller does |
-|---|---|---|---|
-| 413 | `Validation` | more than 32 inputs in one call, or an empty input | a defect in the caller; never retried |
-| 422 | `Tokenizer` | the text cannot be tokenised | treated as a failure of that text |
-| 429 | `Overloaded` | too many requests waiting | wait 1 second, try again, at most 3 times |
-| 500 | `Backend` | the model failed | failure |
-| 503 | `Unhealthy` | the model is not loaded | failure |
+| Status | `error_type` | When | Measured | What the caller does |
+|---|---|---|---|---|
+| 422 | `Validation` | more than 32 inputs in one call (`batch size 33 > maximum allowed batch size 32`) | yes | **caller error**; never retried |
+| 422 | `Validation` | a text longer than 512 tokens with `truncate: false` (we never send that) | yes | **caller error**; never retried |
+| 400 | `Empty` | no text: an empty array, an empty string, or an array in which one string is empty (`inputs cannot be empty`) | yes | **caller error**; never retried |
+| 422 | none: the body is plain text, not JSON | the JSON has the wrong shape: `inputs` is missing or is not a string or an array of strings | yes | **caller error**; never retried |
+| 400 | none: the body is plain text, not JSON | the body is not JSON | yes | **caller error**; never retried |
+| 422 | `Tokenizer` | the text cannot be tokenised | no | failure of that text; never retried |
+| 429 | `Overloaded` | too many requests waiting | no | wait 1 second, try again, at most 3 times |
+| 500 | `Backend` | the model failed | no | failure |
+| 503 | `Unhealthy` | the model is not loaded | no | failure |
+
+**The rule for callers.** Read the status code only; the body of an error may be JSON or plain
+text and is never parsed.
+
+| Status | Class | Caller |
+|---|---|---|
+| 200 | success | checks the vectors (section 5) |
+| 429 | busy | the one retry rule above |
+| any other 4xx (400, 413, 422, ...) | **caller error**: the caller sent something this contract forbids | never retried. It is a defect of the caller, logged with level `error` and event `embedding_caller_error` (status code and counts only, no text). To the caller's own caller it looks like any other embedding failure (section 5) |
+| 5xx, no answer, time limit | server failure | as section 5 says for each caller |
+
+The server does not answer 413 for too many inputs (an earlier version of this contract said
+so). A caller must still treat 413 as a caller error: it is a 4xx.
 
 The server's error text is never passed on to a person or a model.
 
@@ -118,6 +139,12 @@ The server's error text is never passed on to a person or a model.
 (The real answer has more fields; they are ignored.) `projection-builder` reads it at start and
 refuses to build if `max_client_batch_size` is smaller than its batch size.
 
+Measured on the running image: `max_input_length` 512, `max_client_batch_size` 32,
+`max_batch_requests` 8, `version` 1.10.1. At start the server logs two warnings that are
+harmless: the model folder holds no `sentence_bert_config.json` (the input length of 512 is
+taken from the model's own configuration), and the backend runs at most 8 texts at a time
+(a batch of 32 is accepted and worked through in parts).
+
 No other path of the server is used. In particular the platform does not use its OpenAI-style
 path, its re-ranking or its sparse-embedding paths.
 
@@ -127,7 +154,7 @@ path, its re-ranking or its sparse-embedding paths.
 |---|---|
 | all | time limit 10 seconds per call; check that the answer has one vector per input and that every vector has exactly 384 numbers; a wrong length is a failure, never stored or used |
 | all | never log the text or the vector; log counts and durations only |
-| `projection-builder` | embeds only chunk texts of rows it selected for the build's wall scope. On failure the build is dropped and tried again; after three tries it fails with `dependency_unavailable`. A wrong vector length fails the build: `embedding_dimension_mismatch` |
+| `projection-builder` | embeds only chunk texts of rows it selected for the build's wall scope. On a server failure (5xx, no answer, time limit, or still 429 after the retries of 4.1) the build is dropped and tried again; after three tries it fails with `dependency_unavailable`. A caller error (4.1) is not tried again, because the same request would be refused again: the build fails at once, with the same code `dependency_unavailable`. A wrong vector length fails the build: `embedding_dimension_mismatch` |
 | `query-api` | embeds the search text of `semantic_search` after the policy decision and after the `query.opened` audit event. On failure: 503 `embedding_unavailable`, never an empty result |
 | `ask-service` | embeds the question and the example questions for routing. On failure it falls back as its own contract says; it never sends the text anywhere else |
 
@@ -154,7 +181,9 @@ suites (with a stub server) and to the cross-service tests in `tests/` (with the
 | 1 | real server, two texts | two vectors of 384 numbers; each has length 1 within 0.001 |
 | 2 | the same text twice, in two calls | the same vector (the build and the search agree) |
 | 3 | a text of 5,000 words | accepted (cut), one vector |
-| 4 | 33 inputs in one call | 413; the builder never sends more than 32 |
+| 4 | 33 inputs in one call | 422 `Validation`; the builder never sends more than 32 |
+| 4a | an empty array; an array holding one empty string | 400 `Empty` |
+| 4b | stub answering 400, 413 or 422 once | the caller does not try again; one log line `embedding_caller_error` without text. Builder: the build fails at once with `dependency_unavailable`, and the stub saw one call. Query API: 503 `embedding_unavailable` |
 | 5 | stub answering vectors of 383 numbers | builder: `embedding_dimension_mismatch`; query API: 503 `embedding_unavailable` |
 | 6 | stub answering 429 twice, then 200 | the caller succeeds on the third try |
 | 7 | server stopped | query API: 503 `embedding_unavailable`; builder: `dependency_unavailable` after three tries |
@@ -171,7 +200,11 @@ suites (with a stub server) and to the cross-service tests in `tests/` (with the
 - Batches of at most 32, the server's default limit per call; the limit is checked through
   `/info` at the builder's start.
 - The caller checks the vector length on every answer.
-- The status codes per `error_type` are those of the server's documentation for the 1.x line;
-  callers act on "200 or not" except for the one retry rule on 429.
+- The status codes were measured on the running image where a request could provoke them
+  (the 422 and 400 rows); the others are those of the server's documentation for the 1.x line.
+- Callers act on the status code alone: 200, 429 (retry), any other 4xx (caller error, never
+  retried), everything else (server failure).
+- "Never retried" also holds one level up: the builder does not start a build again after a
+  caller error. A build is tried again only after a server failure.
 - The 503 code of the query API is `embedding_unavailable` (the general rule of `README.md`,
   4.4, for a callee that cannot be reached).

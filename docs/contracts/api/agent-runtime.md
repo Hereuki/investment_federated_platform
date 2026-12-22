@@ -49,6 +49,7 @@ Eight containers per cell, one per agent and wall scope (`topology.yaml`):
 | `IFP_CELL`, `IFP_REGION` | string | set by Compose | |
 | `IFP_SERVICE` | string | `agent-<agent>-<scope>` | the identity that signs its assertions; equals the `holder` of every token it may use |
 | `AGENT_ID` | string | `<agent>` | `research`, `risk`, `client`, `trading`, `ops` |
+| `AGENT_IMAGE` | string | set inside the image, never by Compose | the agent an image was built for (`ENV AGENT_IMAGE=<agent>` in `agents/<agent>/Dockerfile`; not set in the bare runtime image). The runtime refuses to start when `AGENT_ID` names another agent, so a container cannot run one team's layer under another team's identity |
 | `AGENT_WALL_SCOPE` | string | `<cell>-<scope>` | the one wall scope this container serves |
 | `AGENT_SURFACE` | string | from the table above | `rest` or `mcp`: how it calls the query API |
 | `QUERY_URL` | string | `http://query-api-<cell>:8000` | |

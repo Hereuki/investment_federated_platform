@@ -49,7 +49,11 @@ def test_volumes_are_plain_named_volumes(rendered):
 def test_nothing_widens_a_container(rendered):
     for name, service in rendered.all_services.items():
         assert not (set(service) & FORBIDDEN_SERVICE_KEYS), name
-        assert set(service.get("cap_add", [])) <= {"CHOWN", "DAC_OVERRIDE", "FOWNER"}, name
+        # File ownership and the change of user at start; never a network or system right.
+        assert set(service.get("cap_add", [])) <= {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"}, name
+        for mount in service.get("tmpfs", []):
+            assert re.fullmatch(r"/[A-Za-z0-9_./-]+(:uid=\d+,gid=\d+)?", mount), f"{name}: {mount}"
+            assert "exec" not in mount, name
 
 
 def test_every_running_service_has_a_memory_limit_and_log_rotation(rendered):

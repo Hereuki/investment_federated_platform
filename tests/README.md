@@ -50,7 +50,7 @@ with the number of failed checks and exit code 1. It takes about two minutes*.
 
 | Part | What it shows |
 |---|---|
-| 1 all healthy | every container of the default start exists, every service is running and healthy, every job ended with code 0, no container was restarted or stopped for lack of memory (`docs/contracts/topology.md`, section 5.5) |
+| 1 all healthy | every container of the default start exists, every service is running and healthy, every job ended with code 0, no container was restarted or stopped for lack of memory (`docs/contracts/topology.md`, section 5.5); every volume a container uses has a name (section 5.6) |
 | 2 ports | only `127.0.0.1:8080`, `8081`, `8082`, `8090` and `8091` are published |
 | 3 barriers by name | from inside 12 containers: allowed pairs connect, forbidden pairs do not. Every name asked for must be a service of the platform, so a misspelt name fails |
 | 4 barriers by IP address | forbidden pairs do not connect by address either |
@@ -74,6 +74,14 @@ must hold the same names:
 ```
 docker compose config --services
 docker compose ps -a --format "{{.Service}}"
+```
+
+Named volumes only. The command prints one line per container and mount: container, type,
+volume, path. Every volume name must start with `ifp_`. A name of 64 hex digits is a volume
+Docker made by itself, for a volume path an image declares and nothing covers:
+
+```
+docker inspect --format '{{$c := .Name}}{{range .Mounts}}{{println $c .Type .Name .Destination}}{{end}}' $(docker compose ps -a -q)
 ```
 
 Published ports. A published port is written with an arrow, for example

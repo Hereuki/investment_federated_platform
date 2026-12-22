@@ -1,401 +1,726 @@
-"""Unit tests of the Ontop supervisor (skeleton). Standard library only:
+"""L1 tests of the Ontop supervisor (docs/test-plans/ontop-supervisor.md, ONT-01 to ONT-09 and
+ONT-24; api/ontop-supervisor.md, section 9, the cases that need no Java and no database).
 
-    python -m unittest discover -s /opt/ifp/tests -v
+    python -m unittest discover -s /opt/ifp/tests -t /opt/ifp -v      (run by the test stage)
 
-The case numbers are those of TESTPLAN.md.
+The Java child is replaced by fake_ontop.py on a loopback port. Test names start with the case
+they prove: ont01_... is ONT-01, c13_... is case 13 of the contract's section 9.
 """
 
-import http.client
-import io
+from __future__ import annotations
+
 import json
 import os
-import socket
+import re
+import signal
 import subprocess
 import sys
-import tempfile
-import threading
 import time
 import unittest
-import zipfile
+import urllib.request
+
+from tests import support  # noqa: E402
+from tests.support import BUILD_A, BUILD_B, Supervisor, assignment_doc  # noqa: E402
 
 sys.path.insert(0, "/opt/ifp")
 
-from supervisor import assignment, log, server, settings  # noqa: E402
 
-SLOT_ENV = {"IFP_SERVICE": "ontop-slot-03", "IFP_CELL": "eu", "ONTOP_MODE": "slot", "SLOT_NO": "03", "SLOT_DIR": "/run/ifp/slot"}
-BUILD = "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e"
-
-
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+def code(response) -> str:
+    return response.json()["error"]["code"]
 
 
-class RunningSupervisor:
-    def __init__(self, env=None):
-        merged = dict(SLOT_ENV)
-        merged.update(env or {})
-        merged["ONTOP_SUPERVISOR_PORT"] = str(free_port())
-        self.settings = settings.load(merged)
-        self.log = io.StringIO()
-        log.setup(self.settings.service, self.settings.cell, "info", stream=self.log)
-        self.httpd = server.make_server(self.settings, host="127.0.0.1")
-        self.thread = threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+class SlotCase(unittest.TestCase):
+    """A slot serving build A (generation 1) with the fake child."""
 
-    def __enter__(self):
-        self.thread.start()
-        return self
+    env: dict = {}
 
-    def __exit__(self, *_):
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        log.setup("ontop", "", "info", stream=None)
+    def setUp(self):
+        self.sup = Supervisor(self.env)
+        self.addCleanup(self.sup.close)
 
-    def call(self, method, path, body=None, headers=None):
-        connection = http.client.HTTPConnection("127.0.0.1", self.settings.port, timeout=5)
-        connection.request(method, path, body=body, headers=headers or {})
-        response = connection.getresponse()
-        raw = response.read()
-        connection.close()
-        return response.status, dict((k.lower(), v) for k, v in response.getheaders()), raw
+    def serve_a(self):
+        self.sup.assign(assignment_doc(1))
+        self.assertEqual(self.sup.manager.state, "ready")
 
 
-class HealthTests(unittest.TestCase):
-    def test_01_healthz_answers_200_with_exactly_three_fields(self):
-        with RunningSupervisor() as sup:
-            status, headers, raw = sup.call("GET", "/healthz")
-        self.assertEqual(status, 200)
-        self.assertEqual(json.loads(raw), {"status": "ok", "service": "ontop-slot-03", "cell": "eu"})
-        self.assertEqual(headers["content-type"], "application/json")
-
-    READY = {"status": "ready", "checks": {"assignment": True, "endpoint": True}}
-
-    def write(self, folder, document):
-        with open(os.path.join(folder, "assignment.json"), "w", encoding="utf-8") as handle:
-            handle.write(document if isinstance(document, str) else json.dumps(document))
-
-    def test_02_an_empty_slot_is_ready(self):
-        with tempfile.TemporaryDirectory() as folder:
-            with RunningSupervisor({"SLOT_DIR": folder}) as sup:
-                status, _, raw = sup.call("GET", "/readyz")
-                self.assertEqual((status, json.loads(raw)), (200, self.READY))
-                # An assignment file that says "idle" is an empty slot too.
-                self.write(folder, {"version": 1, "generation": 18, "slot_no": 3, "state": "idle"})
-                status, _, raw = sup.call("GET", "/readyz")
-                self.assertEqual((status, json.loads(raw)), (200, self.READY))
-
-    def test_02b_a_slot_with_a_broken_assignment_file_is_not_ready(self):
-        with tempfile.TemporaryDirectory() as folder:
-            with RunningSupervisor({"SLOT_DIR": folder}) as sup:
-                self.write(folder, "{not json")  # written after the start: seen all the same
-                status, _, raw = sup.call("GET", "/readyz")
-                self.assertEqual(status, 503)
-                self.assertEqual(json.loads(raw), {"status": "not_ready", "checks": {"assignment": False, "endpoint": False}})
-                status, _, raw = sup.call("POST", "/v1/sparql", body=b"")
-                self.assertEqual((status, json.loads(raw)["error"]["code"]), (503, "slot_not_ready"))
-                env = dict(os.environ, ONTOP_SUPERVISOR_PORT=str(sup.settings.port))
-                self.assertEqual(subprocess.run([sys.executable, "/opt/ifp/supervisor/healthcheck.py"], env=env).returncode, 1)
-
-    def test_02c_the_skeleton_cannot_serve_an_assigned_build(self):
-        document = {"version": 1, "generation": 17, "slot_no": 3, "state": "assigned", "build_id": BUILD}
-        with tempfile.TemporaryDirectory() as folder:
-            self.write(folder, document)
-            with RunningSupervisor({"SLOT_DIR": folder}) as sup:
-                status, _, raw = sup.call("GET", "/readyz")
-                self.assertEqual(status, 503)
-                self.assertEqual(json.loads(raw), {"status": "not_ready", "checks": {"assignment": True, "endpoint": False}})
-                status, _, raw = sup.call("GET", "/healthz")
-                self.assertEqual(status, 200)  # the supervisor itself listens
-
-    def test_03_healthy_in_steward_modes_too(self):
-        for mode, service in (("steward", "ontop-steward"), ("steward-allwalls", "ontop-steward-allwalls")):
-            env = {"ONTOP_MODE": mode, "IFP_SERVICE": service, "SLOT_NO": "", "SLOT_DIR": ""}
-            with RunningSupervisor(env) as sup:
-                status, _, raw = sup.call("GET", "/healthz")
-                ready_status, _, ready_raw = sup.call("GET", "/readyz")
-            self.assertEqual(status, 200)
-            self.assertEqual(json.loads(raw)["service"], service)
-            # No Ontop process runs, so no check is claimed: 200 with an empty list.
-            self.assertEqual((ready_status, json.loads(ready_raw)), (200, {"status": "ready", "checks": {}}))
-
-    def test_04_health_check_script_passes_and_fails(self):
-        script = "/opt/ifp/supervisor/healthcheck.py"
-        with RunningSupervisor() as sup:
-            env = dict(os.environ, ONTOP_SUPERVISOR_PORT=str(sup.settings.port))
-            self.assertEqual(subprocess.run([sys.executable, script], env=env).returncode, 0)
-        env = dict(os.environ, ONTOP_SUPERVISOR_PORT=str(free_port()))
-        self.assertEqual(subprocess.run([sys.executable, script], env=env).returncode, 1)
-
-    def test_05_request_id_is_echoed_or_made(self):
-        with RunningSupervisor() as sup:
-            given = "0f3b6c1d2e4a49b5a7c8d9e0f1a2b3c4"
-            _, headers, _ = sup.call("GET", "/healthz", headers={"X-IFP-Request-Id": given})
-            self.assertEqual(headers["x-ifp-request-id"], given)
-            _, headers, _ = sup.call("GET", "/healthz", headers={"X-IFP-Request-Id": "not-an-id"})
-            self.assertRegex(headers["x-ifp-request-id"], r"^[0-9a-f]{32}$")
-            _, headers, _ = sup.call("GET", "/healthz")
-            self.assertRegex(headers["x-ifp-request-id"], r"^[0-9a-f]{32}$")
+# ---------------------------------------------------------------- admission: ONT-01 to ONT-05
 
 
-class NoBuildTests(unittest.TestCase):
-    EXPECTED = {"error": {"code": "slot_idle", "message": server.SLOT_IDLE_MESSAGE, "audit_ref": None}}
+class Admission(SlotCase):
+    def test_ont01_a_matching_call_is_forwarded_and_the_answer_returned_unchanged(self):
+        self.serve_a()
+        response = self.sup.query()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers["content-type"], "application/sparql-results+json")
+        self.assertEqual(response.headers["x-ifp-slot-generation"], "1")
+        # The fake answers with the schema it found in its (substituted) mapping: unchanged bytes.
+        expected = {"head": {"vars": ["schema"]}, "results": {"bindings": [{"schema": {"type": "literal", "value": BUILD_A}}]}}
+        self.assertEqual(json.loads(response.content), expected)
+        self.assertEqual(self.sup.forwarded(), 1)
 
-    NOT_BUILT = {"error": {"code": "not_implemented", "message": server.NOT_IMPLEMENTED_MESSAGE, "audit_ref": None}}
+    def test_ont01_every_allowed_caller_of_a_slot_is_admitted(self):
+        self.serve_a()
+        keys = self.sup.keys
+        for caller, token in (
+                ("query-api", keys.session()),
+                ("xregion-query", keys.session(kind="xregion", holder=None,
+                                               aud=["xregion-query", "ontop-slot", "audit-service"],
+                                               flags={"aggregate_only": True})),
+                ("projection-builder", keys.session(kind="build_test"))):
+            response = self.sup.query(caller=caller, token=token)
+            self.assertEqual(response.status_code, 200, (caller, response.text))
+        # systems-query: a system session has the no-wall scope, so a slot serving that scope
+        self.sup.assign(assignment_doc(2, wall_scope="eu-public", projection="ops", contract="sys-sample-dashboard"))
+        response = self.sup.query(caller="systems-query", token=keys.session(kind="system"))
+        self.assertEqual(response.status_code, 200, response.text)
 
-    def test_10_a_query_on_an_empty_slot_is_503_slot_idle(self):
-        with RunningSupervisor() as sup:
-            for path in ("/v1/sparql", "/v1/sparql?x=1"):
-                status, headers, raw = sup.call("POST", path, body=b"")
-                self.assertEqual(status, 503, path)
-                self.assertEqual(json.loads(raw), self.EXPECTED, path)
-                self.assertEqual(headers["content-type"], "application/json")
-
-    def test_10b_a_query_on_a_steward_endpoint_is_503_slot_not_ready(self):
-        env = {"ONTOP_MODE": "steward", "IFP_SERVICE": "ontop-steward", "SLOT_NO": "", "SLOT_DIR": ""}
-        with RunningSupervisor(env) as sup:
-            status, _, raw = sup.call("POST", "/v1/sparql", body=b"")
-        self.assertEqual((status, json.loads(raw)["error"]["code"]), (503, "slot_not_ready"))
-
-    def test_10c_every_other_path_is_501_not_implemented(self):
-        with RunningSupervisor() as sup:
-            for method, path in (
-                ("GET", "/"),
-                ("GET", "/sparql?query=SELECT%20*%20%7B%7D"),
-                ("POST", "/sparql"),
-                ("GET", "/v1/sparql"),
-                ("PUT", "/v1/sparql"),
-                ("POST", "/v1/sparql/extra"),
-                ("GET", "/v1/status"),
-                ("GET", "/v1/slot"),
-                ("PUT", "/v1/assignment"),
-                ("DELETE", "/v1/assignment"),
-                ("PATCH", "/anything/else"),
-                ("POST", "/healthz"),
-                ("GET", "/healthz/extra"),
-                ("GET", "/HEALTHZ"),
-                ("GET", "/ontop/reformulate"),
-            ):
-                status, headers, raw = sup.call(method, path, body=b"" if method != "GET" else None)
-                self.assertEqual(status, 501, f"{method} {path}")
-                self.assertEqual(json.loads(raw), self.NOT_BUILT, f"{method} {path}")
-                self.assertEqual(headers["content-type"], "application/json")
-
-    def test_11_a_query_body_is_never_echoed_or_logged(self):
-        secret = "SELECT ?s WHERE { ?s ?p 'WALLMARK-SECRET-TEXT' }"
-        with RunningSupervisor() as sup:
-            status, _, raw = sup.call(
-                "POST", "/v1/sparql", body=secret.encode(), headers={"Content-Type": "application/sparql-query", "Authorization": "Bearer abc.def.ghi"}
-            )
-            # The log line is written after the answer was sent: wait for it.
-            deadline = time.monotonic() + 5
-            while "query.refused" not in sup.log.getvalue() and time.monotonic() < deadline:
-                time.sleep(0.01)
-            logged = sup.log.getvalue()
-        self.assertEqual(status, 503)
-        self.assertNotIn(b"WALLMARK", raw)
-        self.assertNotIn("WALLMARK", logged)
-        self.assertNotIn("abc.def.ghi", logged)
-        self.assertNotIn("sparql", logged)
-        line = json.loads(logged.strip().splitlines()[-1])
-        self.assertEqual(line["event"], "query.refused")
-        self.assertEqual(sorted(line), ["cell", "detail", "event", "ids", "level", "service", "time"])
-        self.assertEqual(line["detail"], {"status": 503, "code": "slot_idle"})
-
-    def test_12_a_large_body_still_gets_the_refusal(self):
-        with RunningSupervisor() as sup:
-            status, _, raw = sup.call("POST", "/v1/sparql", body=b"x" * (300 * 1024))
-        self.assertEqual(status, 503)
-        self.assertEqual(json.loads(raw), self.EXPECTED)
-
-    def test_13_head_has_no_body(self):
-        with RunningSupervisor() as sup:
-            status, _, raw = sup.call("HEAD", "/v1/sparql")
-            self.assertEqual((status, raw), (501, b""))
-            status, _, raw = sup.call("HEAD", "/healthz")
-            self.assertEqual((status, raw), (200, b""))
-
-    def test_14_an_unknown_method_is_405(self):
-        with RunningSupervisor() as sup:
-            status, _, raw = sup.call("BREW", "/v1/sparql")
-        self.assertEqual(status, 405)
-        self.assertEqual(json.loads(raw)["error"]["code"], "method_not_allowed")
-
-    def test_15_garbage_instead_of_http_is_400_with_the_standard_body(self):
-        with RunningSupervisor() as sup:
-            with socket.create_connection(("127.0.0.1", sup.settings.port), timeout=5) as sock:
-                sock.sendall(b"this is not http\r\n\r\n")
-                data = b""
-                while chunk := sock.recv(4096):
-                    data += chunk
-        self.assertIn(b" 400 ", data.split(b"\r\n", 1)[0])
-        self.assertEqual(json.loads(data.split(b"\r\n\r\n", 1)[1])["error"]["code"], "validation_failed")
-
-    def test_16_no_java_process_is_started(self):
-        with RunningSupervisor() as sup:
-            sup.call("POST", "/v1/sparql", body=b"SELECT * {}")
-            time.sleep(0.2)
-            commands = []
-            for pid in filter(str.isdigit, os.listdir("/proc")):
-                try:
-                    with open(f"/proc/{pid}/cmdline", "rb") as handle:
-                        commands.append(handle.read().replace(b"\0", b" ").decode("utf-8", "replace"))
-                except OSError:
-                    pass
-        self.assertFalse([c for c in commands if "java" in c.split(" ")[0]], "a Java process is running")
-
-
-class AssignmentTests(unittest.TestCase):
-    def write(self, folder, document):
-        with open(os.path.join(folder, "assignment.json"), "w", encoding="utf-8") as handle:
-            handle.write(document if isinstance(document, str) else json.dumps(document))
-
-    def test_20_no_file_means_idle(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.assertEqual(assignment.read_state(folder, 3), {"state": "idle", "generation": None, "build_id": None})
-
-    def test_21_an_idle_file_means_idle(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.write(folder, {"version": 1, "generation": 18, "slot_no": 3, "state": "idle"})
-            self.assertEqual(assignment.read_state(folder, 3), {"state": "idle", "generation": 18, "build_id": None})
-
-    def test_22_an_assignment_is_recognised_and_its_password_is_not_returned(self):
-        document = {
-            "version": 1, "generation": 17, "slot_no": 3, "state": "assigned", "build_id": BUILD,
-            "projection": "risk", "contract": "risk", "wall_scope": "eu-m001", "region": "EU", "mapping": "risk",
-            "db": {"host": "serving-db-eu", "port": 5432, "name": "serving", "schema": BUILD,
-                   "user": "r_" + BUILD[2:], "password": "not-to-be-seen"},
-            "assigned_at": "2026-12-21T08:41:30Z",
+    def test_ont02_c07_another_wall_scope_another_agent_another_region_are_refused(self):
+        self.serve_a()
+        cases = {
+            "wall_scope": self.sup.keys.session(wall_scope="eu-m002", walls=["M-EU-002"]),
+            "agent": self.sup.keys.session(agent="client", projection="client", contract="client",
+                                           holder="agent-client-m001"),
         }
-        with tempfile.TemporaryDirectory() as folder:
-            self.write(folder, document)
-            state = assignment.read_state(folder, 3)
-        self.assertEqual(state, {"state": "assigned", "generation": 17, "build_id": BUILD})
-        self.assertNotIn("not-to-be-seen", json.dumps(state))
+        for reason, token in cases.items():
+            with support.captured_stdout() as log:
+                response = self.sup.query(token=token)
+            self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"), reason)
+            self.assertIn('"admission_refused"', log.getvalue())
+        # Another region: a token for region US in this cell is not a valid EU token at all.
+        response = self.sup.query(token=self.sup.keys.session(region="US"))
+        self.assertEqual((response.status_code, code(response)), (401, "session_invalid"))
+        self.assertEqual(self.sup.forwarded(), 0)
 
-    def test_23_broken_files_are_invalid_never_an_error(self):
+    def test_ont02_a_slot_assigned_to_another_region_never_serves(self):
+        self.sup.assign(assignment_doc(1, region="US"))
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        response = self.sup.query()
+        self.assertEqual((response.status_code, code(response)), (503, "slot_not_ready"))
+
+    def test_c08_a_steward_session_on_a_slot_is_refused(self):
+        self.serve_a()
+        token = self.sup.keys.session(kind="steward", aud=["ontop-slot"])
+        response = self.sup.query(token=token)
+        self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
+
+    def test_ont03_c04_c05_assertion_refusals(self):
+        self.serve_a()
+        keys = self.sup.keys
+        now = int(time.time())
+        claims = {"iss": "query-api", "aud": "ontop-slot-03", "cell": "eu", "iat": now - 120, "exp": now - 60,
+                  "jti": "5f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f", "mth": "POST", "pth": "/v1/sparql"}
+        replayed = keys.assertion("query-api")
+        self.assertEqual(self.sup.query(assertion=replayed).status_code, 200)
         cases = [
-            "{not json",
-            "[]",
-            {"version": 2, "generation": 1, "slot_no": 3, "state": "idle"},
-            {"version": 1, "generation": "x", "slot_no": 3, "state": "idle"},
-            {"version": 1, "generation": 1, "slot_no": 4, "state": "idle"},           # another slot's file
-            {"version": 1, "generation": 1, "slot_no": 3, "state": "assigned"},       # no build id
-            {"version": 1, "generation": 1, "slot_no": 3, "state": "assigned", "build_id": "b_XYZ"},
-            {"version": 1, "generation": 1, "slot_no": 3, "state": "running"},
+            ("no assertion", None, {"X-IFP-Assertion": ""}, 401, "assertion_missing"),
+            ("caller not on the list: an agent", keys.assertion("agent-risk-m001"), {}, 403, "caller_not_allowed"),
+            ("caller not on the list: ask-service", keys.assertion("ask-service"), {}, 403, "caller_not_allowed"),
+            ("caller not on the list: steward-query", keys.assertion("steward-query"), {}, 403, "caller_not_allowed"),
+            ("caller not on the list: tick-ingest", keys.assertion("tick-ingest"), {}, 403, "caller_not_allowed"),
+            ("caller not on the list: another slot", keys.assertion("ontop-slot-04"), {}, 403, "caller_not_allowed"),
+            ("expired", keys.assertion_claims("query-api", claims), {}, 401, "assertion_expired"),
+            ("replayed", replayed, {}, 401, "assertion_replayed"),
+            ("wrong audience", keys.assertion("query-api", "ontop-slot-04"), {}, 401, "assertion_wrong_audience"),
+            ("other cell", keys.assertion_claims("query-api", dict(claims, iat=now, exp=now + 60, cell="us",
+                                                                     jti="6f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f")),
+             {}, 403, "wrong_cell"),
+            ("wrong path", keys.assertion("query-api", path="/v1/status"), {}, 401, "assertion_invalid"),
         ]
-        for document in cases:
-            with tempfile.TemporaryDirectory() as folder:
-                self.write(folder, document)
-                self.assertEqual(assignment.read_state(folder, 3)["state"], "assignment_invalid", document)
+        for name, assertion, headers, status, expected in cases:
+            if assertion is None:
+                response = self.sup.client.post("/v1/sparql", content=b"{}",
+                                                headers={"Authorization": "Bearer " + keys.session()})
+            else:
+                response = self.sup.query(assertion=assertion, headers=headers)
+            self.assertEqual((response.status_code, code(response)), (status, expected), name)
+        self.assertEqual(self.sup.forwarded(), 1)  # only the first, good call
 
-    def test_24_steward_modes_have_no_slot_folder(self):
-        self.assertEqual(assignment.read_state(None, None)["state"], "idle")
+    def test_ont04_c06_session_refusals(self):
+        self.serve_a()
+        keys = self.sup.keys
+        good = keys.session()
+        header, payload, signature = good.split(".")
+        tampered = ".".join([header, payload, signature[:-4] + ("AAAA" if signature[-4:] != "AAAA" else "BBBB")])
+        other_cell = support.Keys(os.path.join(self.sup.tmp, "us-keys"), "us")
+        now = int(time.time())
+        cases = [
+            ("no token", "", 401, "session_missing"),
+            ("bad signature", tampered, 401, "session_invalid"),
+            ("expired", keys.session(iat=now - 700, nbf=now - 700, exp=now - 100), 401, "session_expired"),
+            ("signed by the other cell's key", other_cell.session(), 403, "wrong_cell"),
+            ("audience without ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
+        ]
+        for name, token, status, expected in cases:
+            response = self.sup.query(token=token)
+            self.assertEqual((response.status_code, code(response)), (status, expected), name)
+        self.assertEqual(self.sup.forwarded(), 0)
+
+    def test_c09_build_test_only_from_the_builder_and_the_builder_only_with_build_test(self):
+        self.serve_a()
+        keys = self.sup.keys
+        build_test = keys.session(kind="build_test")
+        response = self.sup.query(caller="query-api", token=build_test)
+        self.assertEqual((response.status_code, code(response)), (403, "session_kind_not_allowed"))
+        response = self.sup.query(caller="projection-builder", token=keys.session())
+        self.assertEqual((response.status_code, code(response)), (403, "session_kind_not_allowed"))
+        response = self.sup.query(caller="projection-builder", token=build_test)
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_c10_a_body_naming_another_build_is_refused(self):
+        self.serve_a()
+        response = self.sup.query({"query": "SELECT ?x WHERE { ?x ?p ?o }", "build_id": BUILD_B})
+        self.assertEqual((response.status_code, code(response)), (409, "build_identity_mismatch"))
+        self.assertEqual(self.sup.forwarded(), 0)
+
+    def test_c11_body_shape_and_sizes(self):
+        self.serve_a()
+        too_long = "SELECT ?x WHERE { ?x ?p ?o } #" + "x" * 70000
+        for body in ({"query": "SELECT ?x WHERE {?x ?p ?o}"},                       # no build_id
+                     {"query": "", "build_id": BUILD_A},
+                     {"query": too_long, "build_id": BUILD_A},
+                     {"query": "SELECT ?x {}", "build_id": BUILD_A, "timeout_seconds": 99},
+                     {"query": "SELECT ?x {}", "build_id": BUILD_A, "other": 1}):
+            response = self.sup.query(body)
+            self.assertEqual((response.status_code, code(response)), (422, "validation_failed"), body.keys())
+        response = self.sup.query(raw=b"not json")
+        self.assertEqual((response.status_code, code(response)), (422, "validation_failed"))
+
+    def test_c20_updates_and_construct_never_reach_ontop(self):
+        self.serve_a()
+        for query in ("PREFIX ifp: <https://ifp.example/ontology#>\nINSERT DATA { <a> <b> <c> }",
+                      "DELETE WHERE { ?s ?p ?o }", "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }",
+                      "DESCRIBE <https://ifp.example/id/fund/F1>", "# SELECT\nLOAD <http://example.org/x>"):
+            response = self.sup.query({"query": query, "build_id": BUILD_A})
+            self.assertEqual((response.status_code, code(response)), (422, "sparql_rejected"), query)
+        self.assertEqual(self.sup.forwarded(), 0)
+
+    def test_c20_ontop_errors_are_not_passed_on(self):
+        self.serve_a()
+        for marker, status, expected in (("BADQUERY", 422, "sparql_rejected"), ("ERROR500", 502, "ontop_error"),
+                                         ("TURTLE", 422, "sparql_rejected")):
+            response = self.sup.query({"query": f"SELECT ?x WHERE {{ ?x ?p ?o }} # {marker}", "build_id": BUILD_A})
+            self.assertEqual((response.status_code, code(response)), (status, expected), marker)
+            self.assertNotIn("cannot parse", response.text)
+            self.assertNotIn("boom", response.text)
+
+    def test_c21_a_query_running_past_its_limit_is_504(self):
+        self.serve_a()
+        response = self.sup.query({"query": "SELECT ?x WHERE { ?x ?p ?o } # SLOW", "build_id": BUILD_A,
+                                   "timeout_seconds": 1})
+        self.assertEqual((response.status_code, code(response)), (504, "query_timeout"))
+
+    def test_a_result_above_the_limit_is_413(self):
+        self.sup.close()
+        self.sup = Supervisor({"ONTOP_MAX_RESULT_BYTES": "10000"})
+        self.serve_a()
+        response = self.sup.query({"query": "SELECT ?x WHERE { ?x ?p ?o } # BIGRESULT", "build_id": BUILD_A})
+        self.assertEqual((response.status_code, code(response)), (413, "result_too_large"))
+
+    def test_c28_logs_hold_no_query_text_no_password_no_token(self):
+        token = self.sup.keys.session()
+        with support.captured_stdout() as log:
+            self.serve_a()
+            self.sup.query({"query": "SELECT ?secretvariable WHERE { ?x ?p ?o }", "build_id": BUILD_A}, token=token)
+            self.sup.query({"query": "SELECT ?secretvariable WHERE { ?x ?p ?o }", "build_id": BUILD_B}, token=token)
+            self.sup.client.get("/v1/status", headers={"X-IFP-Assertion": self.sup.keys.assertion(
+                "query-api", method="GET", path="/v1/status")})
+        text = log.getvalue()
+        self.assertIn('"query_served"', text)
+        self.assertIn('"admission_refused"', text)
+        for secret in ("secretvariable", support.PASSWORD, token, token.split(".")[2]):
+            self.assertNotIn(secret, text)
+        for line in text.splitlines():
+            json.loads(line)  # one JSON object per line
 
 
-class SettingsTests(unittest.TestCase):
-    def test_30_slot_settings(self):
-        loaded = settings.load(dict(SLOT_ENV))
-        self.assertEqual((loaded.service, loaded.cell, loaded.mode, loaded.slot_no, loaded.slot_dir, loaded.port),
-                         ("ontop-slot-03", "eu", "slot", 3, "/run/ifp/slot", 8000))
+class Steward(unittest.TestCase):
+    def start(self, env):
+        sup = Supervisor(mode_env=env)
+        self.addCleanup(sup.close)
+        sup.manager.step()
+        self.assertEqual(sup.manager.state, "ready")
+        return sup
 
-    def test_30b_the_slot_folder_has_the_default_of_the_contract(self):
-        env = {key: value for key, value in SLOT_ENV.items() if key != "SLOT_DIR"}
-        self.assertEqual(settings.load(env).slot_dir, "/run/ifp/slot")
-        for mode, role in (("steward", "steward_ro"), ("steward-allwalls", "steward_allwalls")):
-            loaded = settings.load({"IFP_SERVICE": "ontop-" + mode, "IFP_CELL": "eu", "ONTOP_MODE": mode, "RECORD_DB_USER": role})
-            self.assertEqual(loaded.mode, mode)
+    def ask(self, sup, token, caller="steward-query", body=None):
+        return sup.client.post("/v1/sparql", content=json.dumps(body or {"query": "SELECT ?s WHERE { ?s ?p ?o }"}).encode(),
+                               headers={"X-IFP-Assertion": sup.keys.assertion(caller, sup.settings.ifp_service),
+                                        "Authorization": "Bearer " + token})
 
-    def test_31_steward_settings_need_no_slot(self):
-        loaded = settings.load({"IFP_SERVICE": "ontop-steward", "IFP_CELL": "us", "ONTOP_MODE": "steward"})
-        self.assertEqual((loaded.mode, loaded.slot_no, loaded.slot_dir), ("steward", None, None))
+    def test_c22_ontop_steward_wants_a_steward_session(self):
+        sup = self.start(support.STEWARD_ENV)
+        keys = sup.keys
+        agent = keys.session(aud=["ontop-steward"])
+        self.assertEqual(code(self.ask(sup, agent)), "steward_session_required")
+        steward = keys.session(kind="steward")
+        response = self.ask(sup, steward)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn("x-ifp-slot-generation", response.headers)
+        # a build_id is never part of a steward request
+        self.assertEqual(code(self.ask(sup, keys.session(kind="steward"),
+                                       body={"query": "SELECT ?s WHERE { ?s ?p ?o }", "build_id": BUILD_A})),
+                         "validation_failed")
 
-    def test_32_refuses_missing_or_wrong_settings(self):
-        for change in (
-            {"IFP_SERVICE": ""},
-            {"IFP_CELL": ""},
-            {"IFP_CELL": "mars"},
-            {"ONTOP_MODE": ""},
-            {"ONTOP_MODE": "turbo"},
-            {"SLOT_NO": ""},
-            {"SLOT_NO": "abc"},
-            {"SLOT_NO": "0"},
-            {"ONTOP_MODE": "steward", "IFP_SERVICE": "ontop-steward", "RECORD_DB_USER": "steward_allwalls"},
-            {"ONTOP_MODE": "steward-allwalls", "IFP_SERVICE": "ontop-steward-allwalls", "RECORD_DB_USER": "steward_ro"},
-        ):
-            env = dict(SLOT_ENV)
-            env.update(change)
-            with self.assertRaises(settings.SettingsError, msg=str(change)):
-                settings.load(env)
+    def test_ont05_c23_all_walls_needs_an_approved_claim_still_in_force(self):
+        sup = self.start(support.ALLWALLS_ENV)
+        keys = sup.keys
+        now = int(time.time())
+        refused = (403, "all_walls_not_approved")
 
-    def test_33_start_with_a_wrong_setting_exits_64_and_says_why(self):
-        env = {"PATH": os.environ.get("PATH", ""), "IFP_SERVICE": "ontop-slot-01", "IFP_CELL": "eu", "ONTOP_MODE": "turbo"}
-        result = subprocess.run([sys.executable, "-m", "supervisor"], cwd="/opt/ifp", env=env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 64)
-        self.assertIn("ONTOP_MODE", result.stderr)
+        def outcome(token):
+            response = self.ask(sup, token)
+            return response.status_code, (code(response) if response.status_code != 200 else None)
 
+        # a steward session with no approval claim (all_walls false), the endpoint in its audience
+        self.assertEqual(outcome(keys.session(kind="steward", aud=["steward-query", "ontop-steward-allwalls"])), refused)
+        # the approval has ended; the token itself is still inside the 5 s leeway
+        ended = support.all_walls_claims(all_walls_exp=now - 2)
+        ended.update(iat=now - 300, nbf=now - 300, exp=now - 2)
+        self.assertEqual(outcome(keys.session(**ended)), refused)
+        # basis "approval" without an approval id: refused already by the token checks (check 3)
+        self.assertEqual(outcome(keys.session(**support.all_walls_claims(approval_id=None))), (401, "session_invalid"))
+        # the audience does not name ontop-steward-allwalls
+        self.assertEqual(outcome(keys.session(**dict(support.all_walls_claims(), aud=["steward-query", "ontop-steward"]))),
+                         (403, "session_wrong_audience"))
+        # a valid approved all-walls session is forwarded; so is one on the compliance-role basis
+        self.assertEqual(outcome(keys.session(**support.all_walls_claims())), (200, None))
+        self.assertEqual(outcome(keys.session(**support.all_walls_claims(all_walls_basis="compliance_role",
+                                                                         approval_id=None))), (200, None))
 
-class WholeProcessTests(unittest.TestCase):
-    def test_40_the_process_starts_serves_and_stops_on_sigterm(self):
-        port = free_port()
-        env = dict(SLOT_ENV, PATH=os.environ.get("PATH", ""), ONTOP_SUPERVISOR_PORT=str(port), SLOT_DIR=tempfile.mkdtemp())
-        process = subprocess.Popen([sys.executable, "-m", "supervisor"], cwd="/opt/ifp", env=env, stdout=subprocess.PIPE, text=True)
-        try:
-            deadline = time.time() + 10
-            while True:
-                try:
-                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
-                    connection.request("GET", "/healthz")
-                    response = connection.getresponse()
-                    response.read()
-                    connection.close()
-                    self.assertEqual(response.status, 200)
-                    break
-                except OSError:
-                    if time.time() > deadline:
-                        raise
-                    time.sleep(0.1)
-            process.terminate()
-            out, _ = process.communicate(timeout=10)
-        finally:
-            if process.poll() is None:
-                process.kill()
-        self.assertEqual(process.returncode, 0)
-        events = [json.loads(line) for line in out.splitlines()]
-        started = events[0]
-        self.assertEqual(started["event"], "supervisor.started")
-        self.assertEqual(started["detail"]["slot_state"], "idle")
-        self.assertEqual(started["detail"]["java"], "not_started")
-        self.assertEqual(events[-1]["event"], "supervisor.stopped")
+    def test_steward_endpoints_refuse_every_caller_but_steward_query(self):
+        sup = self.start(support.STEWARD_ENV)
+        steward = sup.keys.session(kind="steward")
+        for caller in ("query-api", "agent-risk-m001", "projection-builder"):
+            self.assertEqual(code(self.ask(sup, steward, caller=caller)), "caller_not_allowed", caller)
+
+    def test_steward_child_gets_lenses_and_the_fixed_role(self):
+        sup = self.start(support.ALLWALLS_ENV)
+        with open(os.path.join(sup.child.folder, "fake-start.json"), encoding="utf-8") as handle:
+            started = json.load(handle)
+        self.assertTrue(any(a.startswith("--lenses=") for a in started["argv"]))
+        self.assertEqual(started["props"]["jdbc.user"], "steward_allwalls")
+        self.assertEqual(started["props"]["jdbc.url"],
+                         "jdbc:postgresql://record-db-eu:5432/record?ApplicationName=ontop-steward-allwalls")
 
 
-class ImageTests(unittest.TestCase):
-    """What the image must hold besides the supervisor."""
+# ---------------------------------------------------------------- re-pointing: ONT-06, ONT-07; cases 11 to 18
 
-    def test_50_the_postgresql_driver_is_where_ontop_looks(self):
-        jar = "/opt/ontop/jdbc/postgresql-42.7.15.jar"
-        self.assertTrue(os.path.isfile(jar))
-        with zipfile.ZipFile(jar) as archive:
-            self.assertIn("org/postgresql/Driver.class", archive.namelist())
-            manifest = archive.read("META-INF/MANIFEST.MF").decode()
-        self.assertIn("42.7.15", manifest)
-        self.assertEqual(os.listdir("/opt/ontop/jdbc"), ["postgresql-42.7.15.jar"])
 
-    def test_51_ontop_itself_still_runs_as_this_user(self):
-        result = subprocess.run(["/opt/ontop/ontop", "--version"], capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stderr[-400:])
-        self.assertIn("5.5.0", result.stdout + result.stderr)
+class Repointing(SlotCase):
+    def test_ont06_c11_a_renamed_file_stops_and_starts_the_child_once(self):
+        self.serve_a()
+        first = self.sup.child.process.pid
+        old_session = self.sup.keys.session()
+        b = assignment_doc(2, BUILD_B, wall_scope="eu-m002")
+        support.write_assignment(self.sup.slot_dir, b)
+        self.sup.manager.step()
+        self.assertEqual(self.sup.child.starts, 2)
+        self.assertNotEqual(self.sup.child.process.pid, first)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(first, 0)
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["generation"], snap["build_id"], snap["wall_scope"]),
+                         ("ready", 2, BUILD_B, "eu-m002"))
+        self.sup.manager.step()  # nothing changed: nothing restarts
+        self.assertEqual(self.sup.child.starts, 2)
+        response = self.sup.query(token=old_session)
+        self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
+        new_session = self.sup.keys.session(wall_scope="eu-m002", walls=["M-EU-002"])
+        response = self.sup.query({"query": "SELECT ?x WHERE {?x ?p ?o}", "build_id": BUILD_B}, token=new_session)
+        self.assertEqual(response.json()["results"]["bindings"][0]["schema"]["value"], BUILD_B)
 
-    def test_52_runs_as_user_10001(self):
+    def test_c11_no_query_is_admitted_while_the_child_restarts(self):
+        self.serve_a()
+        self.sup.manager._stop_serving()  # step 1 of re-pointing: the state leaves "ready" first
+        response = self.sup.query()
+        self.assertEqual((response.status_code, code(response)), (503, "slot_not_ready"))
+
+    def test_ont07_c14_a_half_written_temporary_file_is_ignored(self):
+        temporary = os.path.join(self.sup.slot_dir, "assignment.json.tmp")
+        with open(temporary, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(assignment_doc(1))[:40])
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.child.starts), ("idle", 0))
+        with open(temporary, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(assignment_doc(1)))
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.child.starts), ("idle", 0))
+        os.replace(temporary, os.path.join(self.sup.slot_dir, "assignment.json"))
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.child.starts), ("ready", 1))
+
+    def test_c12_a_generation_with_state_idle_stops_the_child(self):
+        self.serve_a()
+        pid = self.sup.child.process.pid
+        self.sup.assign(assignment_doc(2, state="idle"))
+        self.assertEqual(self.sup.manager.snapshot()["state"], "idle")
+        self.assertIsNone(self.sup.child.process)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+        self.assertEqual(code(self.sup.query()), "slot_idle")
+
+    def test_a_removed_file_makes_the_slot_idle(self):
+        self.serve_a()
+        os.remove(os.path.join(self.sup.slot_dir, "assignment.json"))
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.child.process), ("idle", None))
+
+    def test_c13_assignments_that_name_anything_else_are_invalid(self):
+        bad = {
+            "another host": assignment_doc(1, db={"host": "record-db-eu"}),
+            "another database": assignment_doc(1, db={"name": "record"}),
+            "another port": assignment_doc(1, db={"port": 5433}),
+            "a schema that is not the build": assignment_doc(1, db={"schema": BUILD_B}),
+            "a user that is not the build's reader": assignment_doc(1, db={"user": "builder"}),
+            "another slot number": assignment_doc(1, slot_no=4),
+            "another region": assignment_doc(1, region="US"),
+            "a mapping that is not baked in": assignment_doc(1, mapping="nosuchcontract"),
+            "a mapping that climbs out": assignment_doc(1, mapping="../steward"),
+            "a probe value with a quote": assignment_doc(1, wall_scope='eu-m001" . } #'),
+            "a bad build id": assignment_doc(1, build_id="b_XYZ"),
+            "version 2": assignment_doc(1, version=2),
+            "an unknown state": dict(assignment_doc(1), state="busy"),
+            "not JSON": "{not json",
+            "not an object": "[1, 2]",
+        }
+        for generation, (name, document) in enumerate(bad.items(), start=1):
+            if isinstance(document, dict):
+                document = dict(document, generation=generation)
+            self.sup.assign(document)
+            self.assertEqual(self.sup.manager.state, "assignment_invalid", name)
+            self.assertIsNone(self.sup.child.process, name)
+            self.assertEqual(self.sup.child.starts, 0, name)
+            ready = self.sup.client.get("/readyz")
+            self.assertEqual((ready.status_code, ready.json()["checks"]["assignment"]), (503, False), name)
+            self.assertEqual(code(self.sup.query()), "slot_not_ready", name)
+
+    def test_c15_a_lower_or_equal_generation_is_ignored(self):
+        self.serve_a()
+        for generation in (1, 0):
+            with support.captured_stdout() as log:
+                self.sup.assign(assignment_doc(generation, BUILD_B))
+            self.assertEqual(self.sup.manager.snapshot()["build_id"], BUILD_A)
+            self.assertIn('"assignment_stale"', log.getvalue())
+        self.assertEqual(self.sup.child.starts, 1)
+
+    def test_c16_a_build_that_is_not_what_the_file_says_is_never_ready(self):
+        self.sup.assign(assignment_doc(1, password="fake-probefalse-0000000000"))
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "identity_probe_failed"))
+        self.assertIsNone(self.sup.child.process)
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
+
+    def test_c17_a_role_the_database_refuses_leaves_the_slot_failed(self):
+        self.sup.assign(assignment_doc(1, password="fake-probeerror-0000000000"))
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "identity_probe_failed"))
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
+
+    def test_a_child_that_never_listens_ends_in_start_timeout(self):
+        self.sup.close()
+        self.sup = Supervisor({"ONTOP_START_TIMEOUT_SECONDS": "2"})
+        self.sup.assign(assignment_doc(1, password="fake-neverlisten-000000000"))
+        self.assertEqual(self.sup.manager.snapshot()["reason"], "start_timeout")
+        self.assertIsNone(self.sup.child.process)
+
+
+# ---------------------------------------------------------------- health: ONT-08, ONT-09
+
+
+class Health(SlotCase):
+    def test_ont08_c01_no_assignment_means_idle_and_no_java(self):
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "idle")
+        self.assertIsNone(self.sup.child.process)
+        self.assertEqual(self.sup.child.starts, 0)
+        self.assertEqual(support.java_processes(), [])
+        ready = self.sup.client.get("/readyz")
+        self.assertEqual((ready.status_code, ready.json()),
+                         (200, {"status": "ready", "checks": {"assignment": True, "endpoint": True}}))
+        self.assertEqual(code(self.sup.query()), "slot_idle")
+        self.assertEqual(self.sup.client.get("/healthz").json(), {"status": "ok", "service": "ontop-slot-03", "cell": "eu"})
+        head = self.sup.client.head("/readyz")
+        self.assertEqual((head.status_code, head.content), (200, b""))
+
+    def test_c02_a_valid_assignment_starts_the_child_with_the_substituted_mapping(self):
+        self.serve_a()
+        folder = self.sup.child.folder
+        with open(os.path.join(folder, "mapping.obda"), encoding="utf-8") as handle:
+            mapping = handle.read()
+        self.assertIn(f'"{BUILD_A}"."build_identity"', mapping)
+        self.assertNotIn("__BUILD_SCHEMA__", mapping)
+        for name in ("mapping.obda", "ontology.ttl", "ontop.properties"):
+            self.assertEqual(os.stat(os.path.join(folder, name)).st_mode & 0o777, 0o600, name)
+        self.assertEqual(os.stat(folder).st_mode & 0o777, 0o700)
+        with open(os.path.join(folder, "fake-start.json"), encoding="utf-8") as handle:
+            started = json.load(handle)
+        props = started["props"]
+        self.assertEqual(props["jdbc.url"], "jdbc:postgresql://serving-db-eu:5432/serving?ApplicationName=ontop-slot-03")
+        self.assertEqual(props["jdbc.user"], "r_" + BUILD_A[2:])
+        self.assertEqual((props["jdbc.pool.initialSize"], props["jdbc.pool.maxSize"]), ("1", "4"))
+        self.assertEqual(props["ontop.query.defaultTimeout"], "2")
+        # shape 7: heap 384 MB; loopback only; no development mode; a clean environment
+        self.assertEqual(started["env"]["ONTOP_JAVA_ARGS"], "-Xmx384m -Dserver.address=127.0.0.1")
+        self.assertNotIn("ONTOP_DEV_MODE", started["env"])
+        self.assertFalse(any(k.startswith(("IFP_", "ONTOP_DB")) for k in started["env"]))
+        self.assertNotIn("--dev", started["argv"])
+        self.assertIn("--disable-portal-page", started["argv"])
+        self.assertIn(f"--port={self.sup.child.port}", started["argv"])
+        status = self.sup.client.get("/v1/status", headers={"X-IFP-Assertion": self.sup.keys.assertion(
+            "projection-builder", method="GET", path="/v1/status")})
+        self.assertEqual(status.status_code, 200)
+        body = status.json()
+        self.assertEqual({k: body[k] for k in ("mode", "state", "reason", "generation", "build_id", "projection",
+                                                "wall_scope", "region")},
+                         {"mode": "slot", "state": "ready", "reason": None, "generation": 1, "build_id": BUILD_A,
+                          "projection": "risk", "wall_scope": "eu-m001", "region": "EU"})
+        self.assertIsNotNone(body["last_probe_at"])
+
+    def test_the_files_of_a_stopped_child_are_deleted(self):
+        self.serve_a()
+        folder = self.sup.child.folder
+        self.sup.assign(assignment_doc(2, state="idle"))
+        self.assertFalse(os.path.exists(folder))
+
+    def test_ont09_c18_a_child_that_dies_is_reported_and_started_again(self):
+        self.serve_a()
+        os.killpg(self.sup.child.process.pid, signal.SIGKILL)
+        self.sup.child.process.wait()
+        self.sup.manager.step()
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "child_exited"))
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
+        self.assertEqual(code(self.sup.query()), "slot_not_ready")
+        time.sleep(1.1)  # the first back-off
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.snapshot()["state"], "ready")
+        self.assertEqual(self.sup.child.starts, 2)
+
+    def test_ont09_repeated_failure_stays_unhealthy_with_a_reason_and_backs_off(self):
+        self.sup.assign(assignment_doc(1, password="fake-dieafterstart-0000000"))
+        self.assertEqual(self.sup.manager.snapshot()["reason"], "child_exited")
+        time.sleep(1.1)
+        self.sup.manager.step()
+        self.assertEqual(self.sup.child.starts, 2)
+        self.sup.manager.step()  # inside the doubled back-off (2 s): no new start
+        self.assertEqual(self.sup.child.starts, 2)
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "child_exited"))
+        self.assertEqual(self.sup.client.get("/readyz").json()["checks"], {"assignment": True, "endpoint": False})
+
+    def test_the_probe_is_repeated_while_ready(self):
+        self.sup.close()
+        self.sup = Supervisor({"ONTOP_PROBE_SECONDS": "1"})
+        self.serve_a()
+        first = self.sup.manager.snapshot()["last_probe_at"]
+        time.sleep(1.1)
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "ready")
+        self.assertGreaterEqual(self.sup.manager.snapshot()["last_probe_at"], first)
+
+    def test_c27_status_needs_the_assertion_only_and_enforces_the_caller_list(self):
+        def status(caller):
+            return self.sup.client.get("/v1/status", headers={"X-IFP-Assertion": self.sup.keys.assertion(
+                caller, method="GET", path="/v1/status")})
+
+        self.serve_a()
+        response = status("projection-builder")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(support.PASSWORD, response.text)
+        self.assertNotIn("password", response.text)
+        self.assertEqual(code(status("agent-risk-m001")), "caller_not_allowed")
+        self.assertEqual(code(self.sup.client.get("/v1/status")), "assertion_missing")
+
+    def test_ontop_paths_and_unknown_paths_are_not_served(self):
+        self.serve_a()
+        for method, path in (("GET", "/sparql"), ("POST", "/sparql"), ("GET", "/ontop/reformulate"),
+                             ("POST", "/ontop/reformulate"), ("GET", "/ontop/restart"), ("GET", "/index.html"),
+                             ("GET", "/v1/sparql/../../sparql")):
+            response = self.sup.client.request(method, path)
+            self.assertIn(response.status_code, (404, 405), path)
+        self.assertEqual(self.sup.client.get("/v1/sparql").status_code, 405)
+        self.assertEqual(self.sup.forwarded(), 0)
+
+
+class StewardHealth(unittest.TestCase):
+    def test_steward_endpoints_report_both_checks_and_start_their_child(self):
+        sup = Supervisor(mode_env=support.STEWARD_ENV)
+        self.addCleanup(sup.close)
+        self.assertEqual(sup.client.get("/readyz").json()["checks"], {"assignment": True, "endpoint": False})
+        sup.manager.step()
+        self.assertEqual(sup.client.get("/readyz").json(),
+                         {"status": "ready", "checks": {"assignment": True, "endpoint": True}})
+        status = sup.client.get("/v1/status", headers={"X-IFP-Assertion": sup.keys.assertion(
+            "steward-query", "ontop-steward", method="GET", path="/v1/status")}).json()
+        self.assertEqual((status["mode"], status["state"], status["generation"], status["build_id"]),
+                         ("steward", "ready", None, None))
+
+    def test_a_steward_child_that_cannot_reach_its_database_is_failed(self):
+        env = dict(support.STEWARD_ENV, IFP_PW_STEWARD_RO="fake-probeerror-0000000000")
+        sup = Supervisor(mode_env=env)
+        self.addCleanup(sup.close)
+        sup.manager.step()
+        self.assertEqual((sup.manager.state, sup.manager.reason), ("failed", "probe_failed"))
+        self.assertEqual(sup.client.get("/readyz").status_code, 503)
+
+
+# ---------------------------------------------------------------- settings, start and stop
+
+
+class SettingsAndProcess(unittest.TestCase):
+    def load(self, env):
+        from ifp_common.settings import SettingsError, load
+        from supervisor.settings import Settings
+
+        with support.environment(env):
+            try:
+                return load(Settings)
+            except SettingsError as error:
+                return error
+
+    def test_slot_settings_and_defaults_of_the_contract(self):
+        settings = self.load(support.SLOT_ENV)
+        self.assertEqual((settings.slot_number, settings.slot_dir, settings.java_heap_mb, settings.ontop_pool_max,
+                          settings.ontop_query_timeout_seconds, settings.ontop_start_timeout_seconds,
+                          settings.ontop_probe_seconds, settings.ontop_max_query_bytes, settings.ontop_max_result_bytes,
+                          settings.serving_db_port, settings.serving_db_name, settings.slot_poll_seconds),
+                         (3, "/run/ifp/slot", 384, 4, 20, 120, 30, 65536, 8388608, 5432, "serving", 1))
+
+    def test_c26_wrong_settings_are_refused(self):
+        bad = [
+            dict(support.STEWARD_ENV, RECORD_DB_USER="steward_allwalls"),
+            dict(support.ALLWALLS_ENV, RECORD_DB_USER="steward_ro"),
+            {k: v for k, v in support.STEWARD_ENV.items() if k != "IFP_PW_STEWARD_RO"},
+            {k: v for k, v in support.STEWARD_ENV.items() if k != "RECORD_DB_HOST"},
+            dict(support.SLOT_ENV, SLOT_NO="11"),
+            dict(support.SLOT_ENV, SLOT_NO="04"),               # IFP_SERVICE says slot 03
+            {k: v for k, v in support.SLOT_ENV.items() if k != "SERVING_DB_HOST"},
+            dict(support.SLOT_ENV, ONTOP_MODE="dev"),
+            dict(support.SLOT_ENV, JAVA_HEAP_MB="0"),
+            dict(support.SLOT_ENV, IFP_CELL="global", IFP_REGION="GLOBAL"),
+        ]
+        from ifp_common.settings import SettingsError
+
+        for env in bad:
+            self.assertIsInstance(self.load(env), SettingsError, env)
+        message = str(self.load(dict(support.STEWARD_ENV, RECORD_DB_USER="steward_allwalls")).message)
+        self.assertIn("RECORD_DB_USER", message)
+        self.assertNotIn("test-steward-ro-password", message)
+
+    def run_supervisor(self, env):
+        full = {"PATH": os.environ["PATH"], "HOME": "/tmp", "PYTHONPATH": "/opt/ifp"}
+        full.update(env)
+        return subprocess.Popen([sys.executable, "-m", "supervisor"], cwd="/opt/ifp", env=full,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def test_a_wrong_setting_stops_the_start_with_exit_code_64(self):
+        process = self.run_supervisor(dict(support.STEWARD_ENV, RECORD_DB_USER="steward_allwalls"))
+        out, err = process.communicate(timeout=30)
+        self.assertEqual(process.returncode, 64)
+        self.assertIn(b"RECORD_DB_USER", err)
+
+    def test_the_process_waits_for_the_keys_serves_and_ends_with_0_on_sigterm(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            port = support.free_port()
+            keys_dir = os.path.join(tmp, "keys")
+            slot_dir = os.path.join(tmp, "slot")
+            os.makedirs(slot_dir)
+            process = self.run_supervisor(dict(support.SLOT_ENV, IFP_KEYS_DIR=keys_dir, SLOT_DIR=slot_dir,
+                                               ONTOP_SUPERVISOR_PORT=str(port)))
+            lines: list[str] = []
+            import threading
+
+            reader = threading.Thread(target=lambda: lines.extend(l.decode() for l in process.stdout), daemon=True)
+            reader.start()
+            try:
+                deadline = time.time() + 30
+                while not any('"keys_not_ready"' in line for line in list(lines)):
+                    self.assertLess(time.time(), deadline, "the supervisor never said it waits for the keys")
+                    time.sleep(0.2)
+                with self.assertRaises(OSError):  # no keys.json yet: /healthz does not answer
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2)
+                support.Keys(keys_dir)
+                deadline = time.time() + 30
+                while True:
+                    try:
+                        with urllib.request.urlopen(f"http://127.0.0.1:{port}/readyz", timeout=2) as answer:
+                            self.assertEqual(json.loads(answer.read())["checks"], {"assignment": True, "endpoint": True})
+                        break
+                    except OSError:
+                        if time.time() > deadline:
+                            raise
+                        time.sleep(0.3)
+                self.assertEqual(support.java_processes(), [])
+                started = time.time()
+                process.send_signal(signal.SIGTERM)
+                process.wait(timeout=30)
+                reader.join(5)
+                self.assertEqual(process.returncode, 0)
+                self.assertLess(time.time() - started, 5)
+                events = [json.loads(line)["event"] for line in lines if line.startswith("{")]
+                self.assertIn("supervisor_stopped", events)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+    def test_shutdown_stops_the_java_child(self):
+        sup = Supervisor()
+        self.addCleanup(sup.close)
+        sup.assign(assignment_doc(1))
+        pid = sup.child.process.pid
+        sup.manager.shutdown()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+
+# ---------------------------------------------------------------- the image: ONT-24 and shape
+
+
+class Image(unittest.TestCase):
+    def test_ont24_the_base_image_is_referenced_by_fingerprint(self):
+        with open("/opt/ifp/tests/image/Dockerfile", encoding="utf-8") as handle:
+            lines = [line for line in handle if line.startswith("FROM ontop/")]
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            self.assertRegex(line, r"^FROM ontop/ontop:5\.5\.0@sha256:[0-9a-f]{64} AS ")
+
+    def test_ont24_the_accepted_alerts_are_listed(self):
+        with open("/opt/ifp/tests/image/ontop.md", encoding="utf-8") as handle:
+            text = handle.read()
+        with open("/opt/ifp/tests/image/Dockerfile", encoding="utf-8") as handle:
+            digest = re.search(r"ontop/ontop:5\.5\.0@(sha256:[0-9a-f]{64})", handle.read()).group(1)
+        self.assertIn(digest, text)
+        for alert in ("No release since 5.5.0", "new corporate owner", "Java 11", "scanner"):
+            self.assertIn(alert, text)
+
+    def test_the_postgresql_driver_is_where_ontop_looks(self):
+        self.assertTrue(os.path.isfile("/opt/ontop/jdbc/postgresql-42.7.15.jar"))
+        with open("/opt/ontop/ontop", encoding="utf-8") as handle:
+            self.assertIn("$ONTOP_HOME/jdbc/*", handle.read())
+
+    def test_runs_as_10001_and_ontop_runs_as_that_user(self):
         self.assertEqual((os.getuid(), os.getgid()), (10001, 10001))
+        self.assertTrue(os.access("/opt/ontop/ontop", os.X_OK))
+        self.assertTrue(os.access("/opt/ontop/lib", os.R_OK | os.X_OK))
 
-    def test_53_the_generated_folder_is_baked_in(self):
-        self.assertTrue(os.path.isfile("/opt/ifp/generated/ontop/README.md"))
+    def test_the_generated_folder_and_the_policy_data_are_baked_in(self):
+        for contract in ("research", "risk", "client", "trading", "ops", "sys-sample-dashboard"):
+            for name in ("mapping.obda", "ontology.ttl"):
+                self.assertTrue(os.path.isfile(f"/opt/ifp/generated/ontop/{contract}/{name}"), (contract, name))
+        for name in ("mapping.obda", "ontology.ttl", "lenses.json"):
+            self.assertTrue(os.path.isfile(f"/opt/ifp/generated/ontop/steward/{name}"))
+        self.assertTrue(os.path.isfile("/app/generated/policy/data.json"))
 
-    def test_54_python_is_the_pinned_one(self):
-        self.assertEqual(sys.version_info[:2], (3, 13))
-        import hashlib, ssl, sqlite3  # noqa: F401,E401  the standard library is complete enough
+    def test_python_is_the_pinned_one_and_has_ifp_common(self):
+        self.assertEqual(sys.version_info[:3], (3, 13, 18))
+        import ifp_common.deps  # noqa: F401
+
+        self.assertFalse(os.path.exists("/opt/python/bin/pip"))
+
+    def test_no_health_check_script_is_left(self):
+        self.assertFalse(os.path.exists("/opt/ifp/supervisor/healthcheck.py"))
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    unittest.main()

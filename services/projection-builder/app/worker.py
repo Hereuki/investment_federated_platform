@@ -237,8 +237,10 @@ class Worker:
         try:
             reserved = await self._registry("POST", f"/v1/builds/{job.build_id}/reserve-slot", {})
         except IfpError as exc:
+            # 409 no_free_slot or build_state_conflict (registry-api.md, 5.10): a refusal, not an outage.
             if exc.status == 409:
-                raise BuildFailed("no_free_slot", "publish") from None
+                raise BuildFailed(exc.code if exc.code in ("no_free_slot", "build_state_conflict")
+                                  else "no_free_slot", "publish") from None
             raise DependencyDown("registry", "publish") from None
         slot = reserved.json()
         slot_no, generation = int(slot["slot_no"]), int(slot["generation"])
@@ -357,7 +359,11 @@ class Worker:
         try:
             answer = (await self._registry("POST", f"/v1/builds/{job.build_id}/publish",
                                            {"manifest": job.manifest, "manifest_sha256": job.manifest_sha256})).json()
-        except IfpError:
+        except IfpError as exc:
+            # A refusal of the registry (409, 422: registry-api.md, 5.11) keeps its own code;
+            # only an outage is dependency_unavailable.
+            if 400 <= exc.status < 500:
+                raise _with_slot(BuildFailed(exc.code, "publish"), slot_no) from None
             raise _with_slot(DependencyDown("registry", "publish"), slot_no) from None
         elapsed = int((clock.now() - started).total_seconds() * 1000)
         await self._audit_until_written("build.published", ids={"build_id": job.build_id, "wall_scope": job.wall_scope},
@@ -399,10 +405,15 @@ class Worker:
                     tests_failed: int = 0) -> None:
         """Clean-up after a failure, in the order of section 8; each step is safe to repeat."""
         log_event("build_failed", "error", ids=ids, code=code, step=step)
+        if step not in FAIL_STEPS:  # "switch" is the registry's publish step (registry-api.md, 5.12)
+            step = "publish"
         try:
-            await self._registry("POST", f"/v1/builds/{job.build_id}/fail", {"failure_code": code, "step": step})
-        except IfpError as exc:
-            log_event("fail_not_recorded", "error", ids=ids, code=exc.code)
+            failed = (await self._registry("POST", f"/v1/builds/{job.build_id}/fail",
+                                           {"failure_code": code, "step": step})).json()
+            if slot_no is None and failed.get("slot_no") is not None:
+                slot_no = int(failed["slot_no"])  # a resumed build may hold a slot of an earlier try
+        except (IfpError, ValueError, AttributeError) as exc:
+            log_event("fail_not_recorded", "error", ids=ids, code=getattr(exc, "code", type(exc).__name__))
         if slot_no is not None:
             await self._empty_slot(slot_no)
         try:
@@ -419,6 +430,9 @@ class Worker:
         await self._audit_until_written("build.failed", outcome="error", reason_code=code, ids=ids,
                                         fields={"request_id": job.request_id, "projection": job.projection,
                                                 "step": step, "publish_tests_failed": tests_failed})
+
+
+FAIL_STEPS = ("policy", "select", "weight", "augment", "embed", "publish", "test")
 
 
 def _with_slot(exc: Exception, slot_no: int) -> Exception:

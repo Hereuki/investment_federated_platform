@@ -1,0 +1,148 @@
+# What docs/contracts/demo-world.md and docs/contracts/generated-layout.md fix
+# for the agents and for the sample system. The checker image holds no docs/
+# folder, so the binding facts are repeated here. When a contract changes,
+# change this file in the same commit.
+#
+# Each block names the section it comes from. All names and numbers are
+# invented demo values; no real issuer, person or client is named.
+
+# generated-layout.md, 4.1.
+agents: [research, risk, client, trading, ops]
+
+# generated-layout.md, 4.2.
+platform_operations: [semantic_search, series_at, latest_value, catalog_lookup, request_build]
+
+# generated-layout.md, section 5 (policy/caps.yaml): the most rows one build
+# may hold.
+build_row_cap: 50000
+
+# demo-world.md, sections 1 and 3: the two cells and the wall scopes.
+cells:
+  eu: { CELL: EU }
+  us: { CELL: US }
+wall_scopes: [public, m001, m002, rl01]
+
+# api/llm-gateway.md: the most model steps of one run.
+max_steps_per_run: 8
+
+# demo-world.md, section 3: one block per agent.
+#   operations           the operation names that other contracts use; an
+#                        agent may add more, it must not drop or rename one
+#   platform_operations  the platform operations the test questions call
+#   classes              the classes of the projection; it may add more
+#   series               the series kinds of the projection, exactly
+#   scopes               the wall scopes of the standing builds
+per_agent:
+  research:
+    surface: mcp
+    purpose: investment_research
+    scopes: [public, rl01]
+    operations: [issuer_peers, issuer_suppliers, issuer_officers, issuer_esg, issuer_deal_events]
+    platform_operations: []
+    classes: [Issuer, Instrument, SectorNode, Person, EsgAssessment, MacroIndicator, DealEvent]
+    series: [eod_close]
+  risk:
+    surface: rest
+    purpose: risk_oversight
+    scopes: [m001, m002]
+    operations: [portfolio_factor_exposures, fund_holding_weight, portfolio_overview, holding_totals]
+    platform_operations: []
+    classes: [Portfolio, Holding, Instrument, Issuer, Fund, Mandate, RiskFactor, FactorExposure,
+              Benchmark, MacroIndicator]
+    series: [factor_return, macro_value]
+  client:
+    surface: rest
+    purpose: client_service
+    scopes: [m001, m002]
+    operations: [mandate_restrictions, mandate_client, mandate_profile]
+    platform_operations: []
+    classes: [Client, ClientContact, Mandate, MandateRestriction, Portfolio, Regulation,
+              SectorNode, Benchmark, Engagement, Issuer]
+    series: []
+  trading:
+    surface: rest
+    purpose: trading
+    scopes: [m001]
+    operations: [portfolio_position, instrument_listing]
+    platform_operations: [series_at, latest_value]
+    classes: [Instrument, Issuer, Venue, Portfolio, Holding, Mandate]
+    series: [eod_close]
+  ops:
+    surface: mcp
+    purpose: operations
+    scopes: [public]
+    operations: [funds_by_domicile, fund_regulation]
+    platform_operations: [catalog_lookup]
+    classes: [Fund, Portfolio, Holding, Instrument, Jurisdiction, Regulation, Benchmark]
+    series: []
+
+# generated-layout.md, 4.2, 7.8 and 7.10: the Risk contract has exactly these
+# operations.
+risk_operations_exactly: [fund_holding_weight, holding_totals, portfolio_factor_exposures,
+                          portfolio_overview]
+
+# demo-world.md, section 8: the test questions. Every one must be in the
+# agent's questions.yaml with this operation and these parameters ({CELL} is
+# the cell in capitals). "also" lists further entries that carry the second
+# operation of a question, the other cell or the other wall.
+questions:
+  research-q1: { agent: research, operation: issuer_peers, parameters: { issuer: ISS-GL-0001 } }
+  research-q2: { agent: research, operation: issuer_suppliers, parameters: { issuer: ISS-GL-0042 } }
+  research-q3: { agent: research, operation: issuer_officers, parameters: { issuer: ISS-GL-0001 } }
+  research-q3b: { agent: research, operation: issuer_esg, parameters: { issuer: ISS-GL-0001 } }
+  research-q4: { agent: research, operation: issuer_deal_events, parameters: { issuer: ISS-GL-0002 } }
+  research-q4-public: { agent: research, operation: issuer_deal_events, parameters: { issuer: ISS-GL-0002 } }
+  risk-q1: { agent: risk, operation: portfolio_factor_exposures, parameters: { portfolio: "PRT-{CELL}-M001" } }
+  risk-q2: { agent: risk, operation: fund_holding_weight, parameters: { fund: FND-GL-0001, instrument: INS-GL-0003 } }
+  risk-q3: { agent: risk, operation: portfolio_overview, parameters: { portfolio: "PRT-{CELL}-M001" } }
+  risk-x1: { agent: risk, operation: holding_totals, parameters: {} }
+  client-q1: { agent: client, operation: mandate_restrictions, parameters: { mandate: "MND-{CELL}-001" } }
+  client-q2: { agent: client, operation: mandate_client, parameters: { mandate: "MND-{CELL}-001" } }
+  client-q3: { agent: client, operation: mandate_profile, parameters: { mandate: "MND-{CELL}-001" } }
+  trading-q1: { agent: trading, operation: portfolio_position, parameters: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001 } }
+  trading-q2: { agent: trading, operation: instrument_listing, parameters: { instrument: INS-GL-0001 } }
+  trading-q2b: { agent: trading, operation: series_at, parameters: { series: EOD-INS-GL-0001, limit: 1 } }
+  trading-q3: { agent: trading, operation: latest_value, parameters: { series: TICK-INS-GL-0001 } }
+  ops-q1: { agent: ops, operation: funds_by_domicile, parameters: { jurisdiction: JUR-LU } }
+  ops-q1-us: { agent: ops, operation: funds_by_domicile, parameters: { jurisdiction: JUR-US } }
+  ops-q2: { agent: ops, operation: fund_regulation, parameters: { fund: FND-EU-0001 } }
+  ops-q2-us: { agent: ops, operation: fund_regulation, parameters: { fund: FND-US-0001 } }
+  ops-q3: { agent: ops, operation: catalog_lookup, parameters: { kind: quality_below_target, product: null, term: null } }
+
+# The slice question of the delivery plan. No contract names an operation for
+# it; this branch answers it with the binding operation below.
+slice:
+  agent: risk
+  id: risk-slice
+  question: "Which factor exposures moved most this week in mandate M-{CELL}-001?"
+  operation: portfolio_factor_exposures
+  parameters: { portfolio: "PRT-{CELL}-M001" }
+
+# demo-world.md, section 5, and generated-layout.md, section 6.
+system:
+  folder: sample-dashboard
+  registration:
+    system: sample-dashboard
+    display_name: Sample dashboard
+    owner: platform
+    cells: [eu, us]
+    keycloak_client: sys-sample-dashboard
+    identity: sys-sample-dashboard
+    wall_scope: public
+    purpose: system_integration
+    approved_by: { platform: demo-approval-0001, compliance: demo-approval-0002 }
+  contract:
+    contract: sys-sample-dashboard
+    version: 1.0.0
+    owner: platform
+    caller: { kind: system, system: sample-dashboard }
+    projection: ops
+    surface: rest
+    purpose: system_integration
+    operations: [funds_by_domicile, fund_regulation]
+    platform_operations: []
+    guarantees: { max_build_age_hours: 168, min_quality_score: "0.900" }
+
+# Strings that are planted behind a wall or in one cell (demo-world.md, 7.3
+# and 7.4). A source file outside questions.yaml must hold none of them.
+markers: ["WALLMARK-", "RESMARK-"]

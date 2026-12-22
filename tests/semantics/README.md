@@ -27,8 +27,10 @@ failed check.
 | `pytest.ini` | The pytest settings. A warning is an error. |
 | `conftest.py` | Shared fixtures. |
 | `semlib.py` | Shared helpers: load the ontology, read shapes, the glossary, the deny list. |
+| `agentlib.py` | Helpers of the agent and system checks: read the source files, check a contract, a projection, a template, a question. |
+| `sampleworld.py` | A small sample world made from the planted cases, and the running of templates on it. |
 | `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. |
-| `schemas/` | The form of each YAML fixture file. |
+| `schemas/` | The form of each YAML fixture file, and of the source files of agents and systems. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |
 | `test_<folder>_*.py` | The checks, one group of modules per source folder. |
 

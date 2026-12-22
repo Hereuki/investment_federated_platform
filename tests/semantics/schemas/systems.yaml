@@ -1,0 +1,65 @@
+# The form of the source files of a system (JSON Schema, written in YAML),
+# from docs/contracts/generated-layout.md, section 6.
+
+$defs:
+  version: { type: string, pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" }
+  snake: { type: string, pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", maxLength: 60 }
+  system: { type: string, pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", maxLength: 40 }
+  system_contract: { type: string, pattern: "^sys-[a-z][a-z0-9]*(-[a-z0-9]+)*$", maxLength: 44 }
+  line: { type: string, minLength: 1, pattern: "^[^\\n]*$" }
+
+schemas:
+
+  registration:
+    type: object
+    additionalProperties: false
+    required: [system, display_name, owner, cells, keycloak_client, identity, wall_scope, purpose,
+               approved_by]
+    properties:
+      system: { $ref: "#/$defs/system" }
+      display_name: { type: string, minLength: 1, maxLength: 40, pattern: "^[^\\n]*$" }
+      owner: { $ref: "#/$defs/system" }
+      cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
+      keycloak_client: { $ref: "#/$defs/system_contract" }
+      identity: { $ref: "#/$defs/system_contract" }
+      # First build: a system reads data behind no wall only.
+      wall_scope: { const: public }
+      purpose: { $ref: "#/$defs/snake" }
+      approved_by:
+        type: object
+        additionalProperties: false
+        required: [platform, compliance]
+        properties:
+          platform: { $ref: "#/$defs/line" }
+          compliance: { $ref: "#/$defs/line" }
+
+  contract:
+    type: object
+    additionalProperties: false
+    required: [contract, version, owner, caller, projection, surface, purpose, operations,
+               platform_operations, guarantees]
+    properties:
+      contract: { $ref: "#/$defs/system_contract" }
+      version: { $ref: "#/$defs/version" }
+      owner: { $ref: "#/$defs/system" }
+      caller:
+        type: object
+        additionalProperties: false
+        required: [kind, system]
+        properties:
+          kind: { const: system }
+          system: { $ref: "#/$defs/system" }
+      projection: { enum: [research, risk, client, trading, ops] }
+      surface: { enum: [rest, mcp] }
+      purpose: { $ref: "#/$defs/snake" }
+      operations: { type: array, minItems: 1, items: { $ref: "#/$defs/snake" } }
+      platform_operations:
+        type: array
+        items: { enum: [semantic_search, series_at, latest_value, catalog_lookup, request_build] }
+      guarantees:
+        type: object
+        additionalProperties: false
+        required: [max_build_age_hours, min_quality_score]
+        properties:
+          max_build_age_hours: { type: integer, minimum: 1, maximum: 8760 }
+          min_quality_score: { type: string, pattern: "^(0\\.[0-9]{3}|1\\.000)$" }

@@ -49,14 +49,14 @@ _NAME_ENDS = ("ara", "eon", "ica", "ova", "une", "yra", "elle", "omar", "astra",
 # Built words that are known names of something real.
 _NAMES_NOT_USED = frozenset({"Aldara"})
 
-# What a company does, by the first digit of its sector code. The stand-in
-# sector labels say nothing about a line of business; these words only make
-# the companies of one sector look alike.
+# What a company does, by the letter of its sector (the first character of
+# its sector code). The stand-in sector labels say nothing about a line of
+# business; these words only make the companies of one sector look alike.
 _BUSINESS = {
-    "1": ("Power", "Grid", "Hydro", "Wind", "Solar", "Heat", "Gasworks"),
-    "2": ("Semiconductors", "Robotics", "Precision", "Sensors", "Optics", "Automation", "Circuits"),
-    "3": ("Foods", "Textiles", "Brewing", "Dairy", "Apparel", "Beverages", "Homeware"),
-    "4": ("Logistics", "Shipping", "Rail", "Freight", "Harbour", "Aviation", "Cement"),
+    "A": ("Power", "Grid", "Hydro", "Wind", "Solar", "Heat", "Gasworks"),
+    "B": ("Semiconductors", "Robotics", "Precision", "Sensors", "Optics", "Automation", "Circuits"),
+    "C": ("Foods", "Textiles", "Brewing", "Dairy", "Apparel", "Beverages", "Homeware"),
+    "D": ("Logistics", "Shipping", "Rail", "Freight", "Harbour", "Aviation", "Cement"),
 }
 
 # (id, name, country, market code). VEN-XSTA is planted. The codes of the

@@ -12,8 +12,8 @@ the source.
 
 ## What it must do
 
-1. Answer questions about a mandate's positions, the instruments and the venues they trade on, orders and
-   executions, price history and the latest price.
+1. Answer questions about a mandate's positions, the instruments and the venues they trade on, price
+   history and the latest price. Orders and executions are not in the demo data.
 2. Use `series_at` for point-in-time series from its build's tick slice and `latest_value` for the live price.
 3. Label any latest value as **live** in the answer and on the Time tab.
 4. Have one standing build and container: {`M-EU-001`} (and the US mirror).
@@ -21,7 +21,7 @@ the source.
 ## What it must refuse
 
 - A live price in an answer about an earlier date: `latest_value` is refused unless the time pair is "latest".
-- Positions or orders of another mandate; a private quote behind another wall.
+- Positions of another mandate; a walled series behind another wall.
 - A term or template outside its contract.
 
 ## Test cases
@@ -33,7 +33,7 @@ the source.
 | ATR-03 | L4 | Every test question, both cells, stub model | Expected answers met | decision D7 |
 | ATR-04 | L4 | "What is the latest price of <instrument> and our position?" with the tick replay running | The price is labelled live with its time; the position comes from the build with its time pair; both cited | drawing 01 live prices |
 | ATR-05 | L4 | The same question with the time pair set to an earlier date | The price comes from `series_at` at that date; `latest_value` is refused; no live label | fix E4 |
-| ATR-06 | L4 | Ask for the live quote that is private to `M-EU-002` | No row: hidden by row-level security in `live-db` | fix C3 |
+| ATR-06 | L4 | `latest_value(series = MARK-PRT-EU-M001)`, the walled mark series, in the Trading session of `eu-m001` and in a session of another scope (`eu-public`, and `eu-m002` through a test client) | A fact in `eu-m001`; no row in every other scope: hidden by row-level security in `live-db` | fix C3 |
 | ATR-07 | L4 | Stop the tick replay; ask for a latest price | A value with its (old) time and a "feed not running" notice, or a refusal with that reason - never a silent stale price | design 6.2 refusal list |
 | ATR-08 | L4 | `series_at` for a week | Values equal the tick history at the build's cut-off; a late tick received after the cut-off is absent | point-in-time |
 | ATR-09 | L4 | A trader not entitled to `M-EU-001` | The context is not offered | EP3 |
@@ -44,11 +44,20 @@ the source.
 
 ## Test data
 
-- Positions, orders and executions for `M-EU-001`; instruments and venues; the synthetic tick file.
-- One instrument with a private quote behind `M-EU-002` (marker price).
-- Test questions with expected answers in `agents/trading/tests/`.
+- Positions for `M-EU-001`; instruments and venues; the tick stream of `market.ticks`.
+- The walled mark series `MARK-PRT-<R>-M001` (walls `[M-<R>-001]`).
+- Test questions with expected answers in `agents/trading/questions.yaml`.
 
 ## How to run
+
+Today the L1 checks of the ontology, the data products and the agent folders run in the
+semantics checker:
+
+```
+docker build -f tests/semantics/Dockerfile --target test .
+```
+
+The other lines work when the compiler, the agent runtime and the test runners exist:
 
 ```
 docker build --target test compiler

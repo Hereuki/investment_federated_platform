@@ -30,7 +30,8 @@ failed check.
 | `dplib.py` | Helpers of the data-product checks: run the generators, read the landing files, the row pipeline of ingestion in plain Python. |
 | `agentlib.py` | Helpers of the agent and system checks: read the source files, check a contract, a projection, a template, a question. |
 | `sampleworld.py` | A small sample world made from the planted cases, and the running of templates on it. |
-| `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. |
+| `generatedworld.py` | The views of the agents built from the files the generators write, and the script that prints what each test question returns on them (`agents/TESTPLAN.md`). |
+| `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. It was decided to keep this list: it is a guard, not a copy of a scheme (`docs/contracts/CHANGES-AFTER-SEMANTICS.md`, S-06). |
 | `schemas/` | The form of each YAML fixture file and of the YAML source files of data products, agents and systems. Also the public JSON Schema of the Open Data Contract Standard 3.2.0, see below. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |
 | `test_<folder>_*.py` | The checks, one group of modules per source folder. |
@@ -56,6 +57,10 @@ You do not change the `Dockerfile`.
    term (`glossary_index`), list the property rules of a class
    (`shape_paths_by_class`), search a text for licensed scheme names
    (`scan_denylist`) and check dated membership rows (`check_membership`).*
+   It also gives the scale of every decimal (`scales`), the ids of the
+   concepts of a scheme (`concept_ids`), and the rules a code of a stand-in
+   scheme breaks (`refused_code`). Call `refused_code` on the `code` of every
+   row that loads a scheme.
 
 ## Rules of this folder
 

@@ -127,8 +127,14 @@ supervisor's own admission check is the third, independent barrier.
 - A fact is removed when its `subject` (class and id), or the id in any `values` column of type
   `entity`, is an entity of a restriction in force (`restricted_entities` of the registry's
   answer in step 9; the same set as `GET /v1/restrictions` with `state=active`).
-- For `semantic_search` a chunk is removed when its subject is restricted; the filter runs
-  before the `limit` is applied. For `series_at` and `latest_value` the series' subject counts.
+- For `semantic_search` a chunk is removed when any entity it references is restricted: any
+  entry of the chunk's `refs` (`data-model.md`, 3.3), which always holds the subject. The
+  filter runs before the `limit` is applied. A search fact lists the same entities in
+  `values.refs`, so a stored search fact is judged by the same rule (5.5). For `series_at` and
+  `latest_value` the series' subject counts.
+- A fact of a total (an aggregate operation) names no entity, so this rule never removes it.
+- A text that names an entity in words without a link to it is not seen by this rule. That is
+  a known limit (`demo-world.md`, 7.7).
 - Removed facts are not counted anywhere, in the envelope, the logs or the audit event.
 - `withheld.items_outside_view` is the build's standing number (`withheld_count` of the build).
 - `withheld.standing_restriction_notice` is the registry's `standing_restriction_notice` of
@@ -370,7 +376,7 @@ searched by cosine distance on the query API's own connection as the build's rea
 |---|---|
 | `statement` | the chunk's `text` (composed by the builder from the projection spec, never by a model) |
 | `subject` | `class` = the chunk's `subject_class`, `id` = `subject_id`, `label` = `subject_id` |
-| `values` | `chunk_id`, `profile`, `similarity` (string, 0 to 1, three decimals: 1 minus the cosine distance) |
+| `values` | `chunk_id`, `profile`, `similarity` (string, 0 to 1, three decimals: 1 minus the cosine distance), `refs` (string: the chunk's referenced entities, each as `<class in snake_case>/<id>`, sorted, separated by one space; for example, from a Risk build, `"holding/HLD-PRT-EU-M001-INS-GL-0042 instrument/INS-GL-0042 issuer/ISS-GL-0042 mandate/MND-EU-001 portfolio/PRT-EU-M001"`: the mandate is there because its name stands in the text of the chunk) |
 | `provenance` | `data_product` = the chunk's `source`; `valid_from`, `known_at` from the chunk; `valid_to` null; the rest from `source_stamp` |
 
 ```json
@@ -397,8 +403,13 @@ pair). Envelope `kind = "series"`. One fact per point, newest first:
 
 A value of a `numeric(20,8)` column (series values here, live values in 6.3) is written without
 trailing zeros, but with at least two decimal places: `48.20`, `0.125`. This rule is for these
-two operations only. A value of a graph template keeps the lexical form the slot returns:
-`weight_pct` is `"4.5"`, never `"4.50"`.
+two operations only. A decimal of a graph template is written with the fixed scale of its
+column (`generated-layout.md`, 2.4; the compiled template names the scale), whatever form the
+slot returned: `weight_pct` has scale 1 and is `"4.5"`, never `"4.50"`; a factor exposure has
+scale 2 and is `"0.42"` or `"0.00"`. Statements use the same form. The routine is
+`ifp_common.decimals.fixed` (`tokens.md`, 8.12); a computed value is rounded half up. A
+`dateTime` value is written in UTC with `Z`, whatever form the slot returned (Ontop returns
+`2026-12-18T06:00:00+00:00`).
 
 ```json
 { "series": "EOD-INS-GL-0001", "from": null, "to": null, "limit": 1 }
@@ -605,11 +616,18 @@ Path: `POST /v1/<contract>/<operation>`. Section 4 applies in full, with these e
 | the session has asked for fewer than `caps.xregion_queries_per_session` (3) totals (counted in memory per `sid`) | 429 `xregion_budget_exhausted` |
 | every result row carries the integer column `group_size`; a row with `group_size` below `caps.xregion_min_group_size` (5) is dropped and not counted | - |
 | a template marked aggregate that returns a row without `group_size` | 500 `internal_error`; nothing is returned |
+| a row of a total holds a value of an `enum` column that is not in the column's `values`, or any value that is an address (an IRI). This check also runs in an ordinary session | 500 `internal_error`; nothing is returned |
 
 Both numbers are read from `generated/policy/data.json` (`caps`); there is no setting for them.
 
 Envelope `kind = "aggregate"`, `signer = "xregion-query"`, `run_id = null`, `origin = null`;
 every fact has `values.group_size`. A total whose every group is too small is an envelope with `facts: []`.
+A fact of a total names no entity and no record, here and in an ordinary session alike:
+`subject.class` and `subject.id` are null, no value is an entity, and the provenance has no
+data product, owner, dates or quality score (`generated-layout.md`, 4.4). A total carries no
+free text either: its columns are numbers, booleans and texts of closed lists that the
+template states (`values`), and the label is made of such texts only. So nothing that crosses
+to the other cell names a walled entity or one record, by an id or in words.
 Platform operations are not served. In an ordinary session (agents instance, inside one cell)
 the same operation is served like any other and returns every group: the person is entitled to
 the single records there.
@@ -627,9 +645,12 @@ operation's parameters. The other half of this exchange is `api/xregion-broker.m
 3. The remote envelope is checked: signature valid with the remote cell's key
    (`GET /v1/keys/{cell}/envelope` at the broker, fetched once and pinned), `kind` is
    `aggregate`, `signer` is `xregion-query`, every fact has an integer `values.group_size` of at
-   least `caps.xregion_min_group_size`. Otherwise 502 `xregion_remote_invalid`: the remote cell
-   must already have dropped every smaller group, so a small group here is a fault of the other
-   side, and nothing of that envelope is used.
+   least `caps.xregion_min_group_size`, every fact has `subject.class` and `subject.id` null,
+   and every value of an `enum` column is in the `values` of the home side's own compiled
+   template (both cells run the same release). Otherwise 502 `xregion_remote_invalid`: the
+   remote cell must already have dropped every smaller group and every row outside the closed
+   lists, so such a fact here is a fault of the other side, and nothing of that envelope is
+   used.
 4. A home envelope is built and signed as the broker's contract lays down: `kind = "aggregate"`,
    `signer = "query-api"`, the home `session_id`, `run_id` and `audit_ref`,
    `operation.name` = `<operation>/other-region`, `build` = the remote envelope's with
@@ -720,7 +741,7 @@ container that holds two small build schemas. Barrier cases are repeated in the 
 | 16 | policy: `opa` says no; `opa` stopped | 403 `policy_denied`; 503 `policy_unavailable` |
 | 17 | audit: service stopped before the request; stopped after `query.opened`; a refused request (unknown parameter) | 503 `audit_unavailable` both, no envelope leaves; one `query.opened` and one `query.closed` with `outcome = "refused"` |
 | 18 | restriction (case P5): before; after the restriction; after its removal | 2 facts; 0 facts and `standing_restriction_notice` true, no count of removed facts; 2 facts and the notice still true |
-| 19 | restriction and search: "Halcyon Robotics" after the restriction | no chunk whose subject is `ISS-GL-0042` or `INS-GL-0042` |
+| 19 | restriction and search: "Halcyon Robotics" after the restriction, in a risk build and in a client build | no chunk whose `refs` hold `ISS-GL-0042` or `INS-GL-0042`: not the issuer's or instrument's own chunk, not the chunk of the holding in that instrument, not the chunk of the engagement `ENG-EU-0001`; a stored search fact with such `refs` is listed by `restriction_check` |
 | 20 | `latest_value`: `TICK-INS-GL-0001`; `MARK-PRT-EU-M001` in `eu-m001` and in `eu-public`; with a fixed time pair | 1 live fact; 1 fact and `facts: []`; 409 `live_needs_latest` |
 | 21 | `series_at`: `EOD-INS-GL-0001`, limit 1 | value `"48.20"`, unit `EUR`, date `2026-12-18` |
 | 22 | `catalog_lookup`: `quality_below_target`; `data_product` with a walled product in scope `eu-public` | 1 fact: `alternative.esg_scores`, `0.950`, `0.980`, `build` null; `facts: []` |
@@ -736,7 +757,11 @@ container that holds two small build schemas. Barrier cases are repeated in the 
 | 33 | `restriction_check` with an envelope of kind `catalog` (`build` null) and with a home envelope of a cross-region total (`origin` not null) | 200; neither is refused; none of their facts is listed |
 | 34 | **the reserved fall-back**: `risk/fund_holding_weight` for `risk-q2` with `QUERY_ENGINE=ontop` and with `QUERY_ENGINE=translated_sql` | the same facts, values and provenance; with `translated_sql` and a wrong build id bound, no row and 409 `build_identity_mismatch` |
 | 35 | `QUERY_ENGINE=translated_sql` with a graph template that has no `translated_sql` member | the instance does not start (exit 2) |
-| 36 | decimals: `risk-q2` and `trading-q2` | `weight_pct` is `"4.5"`; the close is `"48.20"` |
+| 36 | decimals: `risk-q2` and `trading-q2`; `risk-slice`; a slot that returns `4.50` for a column of scale 1 | `weight_pct` is `"4.5"`; the close is `"48.20"`; changes `"-0.12"` and `"0.00"`; `"4.5"` |
+| 37 | a total, `holding_totals`, in an ordinary session and in a cross-region session | every fact has `subject.class` and `subject.id` null, the label `Weight band large` or `Weight band other`, no entity value, and a provenance without data product and dates |
+| 38 | the slice: `factor_exposure_changes` for `PRT-EU-M001` in `eu-m001` | 8 facts in the order of `demo-world.md`, 7.3: MOMENTUM `-0.12` first, TERM `0.00` last |
+| 39 | **barrier**: a test template marked aggregate whose query returns a group label outside its `values` (a client name); one that returns an address | 500 `internal_error` both, in an ordinary and in a cross-region session; no envelope. On the home side a remote envelope with such a label, or with a `subject.id`, is refused: 502 `xregion_remote_invalid` |
+| 40 | a `dateTime` column for which the slot returns `2026-12-18T06:00:00+00:00`; a computed decimal for which it returns `37.40000000000000000000`, scale 2 | `"2026-12-18T06:00:00Z"`; `"37.40"` |
 | 30 | logs and audit fields hold no parameter value, fact value or query text | pass |
 
 ## Choices made here
@@ -774,7 +799,12 @@ container that holds two small build schemas. Barrier cases are repeated in the 
 - The metadata document for MCP lists no authorization server; the host-name check of the MCP
   library is switched off (`MCP_ALLOWED_HOSTS=*`) because no browser can reach the service.
 - Values of `numeric(20,8)` columns (`series_at`, `latest_value`) are written with at least two
-  decimal places; graph values keep the form the slot returns.
+  decimal places; a decimal of a graph template is written with the fixed scale of its column.
+- A chunk is removed when any entity it references is restricted; a search fact lists these
+  entities in `values.refs`.
+- A total names no entity and carries no record provenance. Its columns are numbers, booleans
+  and texts of closed lists; a value outside its list ends the request (500), and the home
+  side refuses such a remote envelope.
 - The group-size floor and the totals per cross-region session come from `policy/caps.yaml`
   only. A remote total with a group below the floor is refused whole (502
   `xregion_remote_invalid`), not trimmed.

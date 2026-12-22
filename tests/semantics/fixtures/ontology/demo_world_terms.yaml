@@ -5,7 +5,7 @@
 classes:
   instruments: [Issuer, Instrument, Venue, Fund]
   sectors: [SectorNode]
-  esg: [EsgAssessment, Engagement]
+  esg: [EsgAssessment, EsgTopic, Engagement]
   risk: [RiskFactor, FactorExposure, Benchmark]
   clients: [Client, ClientContact, Mandate, Portfolio, Holding, MandateRestriction]
   regulatory: [Jurisdiction, Regulation]
@@ -15,11 +15,15 @@ classes:
 # demo-world.md, section 6, and api/catalog-api.md, test 20.
 describes_person: [ClientContact, Person]
 
+# demo-world.md, section 6: in the ontology, but not loaded in the demo. No
+# data product, projection or question uses them.
+not_loaded: [Employee]
+
 # demo-world.md, section 3: the classes of each projection.
 projections:
   research: [Issuer, Instrument, SectorNode, Person, EsgAssessment, MacroIndicator, DealEvent]
   risk: [Portfolio, Holding, Instrument, Issuer, Fund, Mandate, RiskFactor, FactorExposure, Benchmark, MacroIndicator]
-  client: [Client, ClientContact, Mandate, MandateRestriction, Portfolio, Regulation, SectorNode, Benchmark, Engagement, Issuer]
+  client: [Client, ClientContact, Mandate, MandateRestriction, Portfolio, Regulation, SectorNode, Benchmark, Engagement, EsgTopic, Issuer]
   trading: [Instrument, Issuer, Venue, Portfolio, Holding, Mandate]
   ops: [Fund, Portfolio, Holding, Instrument, Jurisdiction, Regulation, Benchmark]
 
@@ -35,6 +39,10 @@ relations:
   toFactor: [FactorExposure, RiskFactor]
   benchmarkedAgainst: [Portfolio, Benchmark]
   classifiedAs: [Issuer, SectorNode]
+  partOfSector: [SectorNode, SectorNode]
+  engagesWith: [Engagement, Issuer]
+  concernsTopic: [Engagement, EsgTopic]
+  partOfTopic: [EsgTopic, EsgTopic]
 
 # What the test questions of demo-world.md, section 8, must be able to ask:
 # a way from the first class to the second, one relation, either direction.
@@ -45,12 +53,15 @@ question_links:
   - { question: research-q3 ESG, between: [EsgAssessment, Issuer], relation: assesses }
   - { question: research-q4, between: [DealEvent, Issuer], relation: targets }
   - { question: risk-q1, between: [FactorExposure, Portfolio], relation: exposureOf }
+  - { question: risk-slice, between: [FactorExposure, RiskFactor], relation: toFactor }
   - { question: risk-q3, between: [Portfolio, Benchmark], relation: benchmarkedAgainst }
   - { question: client-q1, between: [MandateRestriction, Mandate], relation: restricts }
   - { question: client-q1 sector, between: [MandateRestriction, SectorNode], relation: excludesSector }
   - { question: client-q2 client, between: [Mandate, Client], relation: givenBy }
   - { question: client-q2 contact, between: [ClientContact, Client], relation: contactFor }
   - { question: client-q3, between: [Mandate, Regulation], relation: subjectTo }
+  - { question: client-q5 issuer, between: [Engagement, Issuer], relation: engagesWith }
+  - { question: client-q5 topic, between: [Engagement, EsgTopic], relation: concernsTopic }
   - { question: trading-q2, between: [Instrument, Venue], relation: listedOn }
   - { question: ops-q1, between: [Fund, Jurisdiction], relation: domiciledIn }
   - { question: ops-q2, between: [Fund, Regulation], relation: governedBy }
@@ -63,8 +74,10 @@ properties:
   Instrument: [name, instrumentType, currency]
   Venue: [name]
   Fund: [name, registrationNumber]
-  SectorNode: [name]
+  SectorNode: [name, code, hierarchyLevel]
   EsgAssessment: [totalScore]
+  EsgTopic: [name, code, hierarchyLevel]
+  Engagement: [summary, engagementStatus, engagementDate]
   Mandate: [name, objective]
   Portfolio: [navAmount, currency]
   Holding: [quantity, weightPct]
@@ -76,36 +89,90 @@ properties:
   Person: [name]
   DealEvent: [headline, dealStatus, indicativeValue]
   Benchmark: [name]
-  RiskFactor: [name]
-  FactorExposure: [exposureValue]
+  RiskFactor: [name, code]
+  FactorExposure: [exposureValue, previousExposureValue, weeklyChange]
   MacroIndicator: [name]
 
 # Relation attributes the planted cases carry.
 attributes:
   suppliesTo: [revenueSharePct]
   holdsRoleAt: [roleTitle]
+  sensitiveTo: [sensitivityBeta]
 
 # Values the planted cases use; the shapes must allow them.
 allowed_values:
   - { class: Instrument, property: instrumentType, values: [equity, bond] }
   - { class: DealEvent, property: dealStatus, values: [pending] }
+  - { class: Engagement, property: engagementStatus, values: [open, closed] }
+
+# generated-layout.md, 2.4: the fixed number of decimals of every decimal
+# property and attribute (ifp:scale). The lists are complete: a decimal that
+# is not named here fails the test.
+scales:
+  properties:
+    quantity: 0
+    totalScore: 0
+    environmentScore: 0
+    socialScore: 0
+    governanceScore: 0
+    limitPct: 0
+    weightPct: 1
+    navAmount: 2
+    indicativeValue: 2
+    exposureValue: 2
+    previousExposureValue: 2
+    weeklyChange: 2
+  attributes:
+    revenueSharePct: 1
+    sensitivityBeta: 2
+
+# generated-layout.md, 2.5: the id of a concept's entity is this prefix plus
+# its notation (ifp:idPrefix).
+id_prefixes:
+  sector-standin: "SEC-"
+  esg-standin: "EST-"
+  riskfactor-standin: "FAC-"
+  regulation-standin: "REG-"
+  macro-standin: "MAC-"
+
+# generated-layout.md, 2.5: the shape patterns that hold the code forms.
+code_patterns:
+  SectorNode: "^[A-Z]([1-9][a-z]?)?$"
+  EsgTopic: "^X[A-C][1-9]?$"
+
+# generated-layout.md, 2.5, and demo-world.md, 7.1: the eight risk factor
+# codes, in the order of the contract.
+factor_codes: [VALUE, MOMENTUM, SIZE, QUALITY, LOWVOL, GROWTH, CARRY, TERM]
 
 # Taxonomy concepts the planted cases name: notation -> label.
 concepts:
   sector-standin:
-    "101010": null
-    "201010": Stand-in Industry B1a
-    "201020": null
-    "302020": Stand-in Industry C2b
+    A1a: Stand-in Industry A1a
+    B1a: Stand-in Industry B1a
+    B1b: Stand-in Industry B1b
+    C2b: Stand-in Industry C2b
+  esg-standin:
+    XA: Stand-in Pillar XA
+    XB: Stand-in Pillar XB
+    XC: Stand-in Pillar XC
+    XA1: Stand-in Topic XA1
+    XA2: Stand-in Topic XA2
+    XA3: Stand-in Topic XA3
+    XB1: Stand-in Topic XB1
+    XB2: Stand-in Topic XB2
+    XB3: Stand-in Topic XB3
+    XC1: Stand-in Topic XC1
+    XC2: Stand-in Topic XC2
+    XC3: Stand-in Topic XC3
   riskfactor-standin:
-    VALUE: null
-    MOMENTUM: null
-    SIZE: null
-    QUALITY: null
-    LOWVOL: null
-    GROWTH: null
-    YIELD: null
-    LIQUIDITY: null
+    VALUE: Stand-in Value Factor
+    MOMENTUM: Stand-in Momentum Factor
+    SIZE: Stand-in Size Factor
+    QUALITY: Stand-in Quality Factor
+    LOWVOL: Stand-in Low Volatility Factor
+    GROWTH: Stand-in Growth Factor
+    CARRY: Stand-in Carry Factor
+    TERM: Stand-in Term Factor
   regulation-standin:
     GL-01: Stand-in cross-border fund rule
     EU-01: Stand-in EU suitability rule
@@ -113,12 +180,15 @@ concepts:
     US-01: Stand-in US adviser rule
     US-02: Stand-in US registered fund rule
     GL-02: Stand-in disclosure rule
+  macro-standin:
+    "0005": Stand-in Energy Price Index
 
 # How many concepts a scheme must have, where the demo world fixes the number
-# (data products of section 6: SectorNode 40, RiskFactor 8, MacroIndicator 8,
-# Regulation 6).
+# (data products of section 6: SectorNode 40, EsgTopic 12, RiskFactor 8,
+# MacroIndicator 8, Regulation 6).
 concept_counts:
   sector-standin: 40
+  esg-standin: 12
   riskfactor-standin: 8
   macro-standin: 8
   regulation-standin: 6

@@ -105,8 +105,9 @@
 "fixtures/ontology/demo_world_terms.yaml":
   type: object
   additionalProperties: false
-  required: [classes, describes_person, projections, relations, question_links, properties,
-             attributes, allowed_values, concepts, concept_counts]
+  required: [classes, describes_person, not_loaded, projections, relations, question_links, properties,
+             attributes, allowed_values, scales, id_prefixes, code_patterns, factor_codes, concepts,
+             concept_counts]
   properties:
     classes: { $ref: "#/$defs/name_lists" }
     describes_person: { type: array, items: { type: string } }
@@ -136,6 +137,21 @@
           class: { type: string }
           property: { type: string }
           values: { type: array, minItems: 1, items: { type: string } }
+    not_loaded: { type: array, items: { type: string } }
+    scales:
+      type: object
+      additionalProperties: false
+      required: [properties, attributes]
+      properties:
+        properties: { $ref: "#/$defs/scale_list" }
+        attributes: { $ref: "#/$defs/scale_list" }
+    id_prefixes:
+      type: object
+      additionalProperties: { type: string, pattern: "^[A-Z]{3}-$" }
+    code_patterns:
+      type: object
+      additionalProperties: { type: string, pattern: "^\\^.*\\$$" }
+    factor_codes: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z]+$" } }
     concepts:
       type: object
       additionalProperties:
@@ -148,12 +164,16 @@
     name_lists:
       type: object
       additionalProperties: { type: array, minItems: 1, items: { type: string } }
+    scale_list:
+      type: object
+      minProperties: 1
+      additionalProperties: { type: integer, minimum: 0, maximum: 8 }
 
 "denylist.yaml":
   type: object
   additionalProperties: false
   required: [acronyms, names, category_name_hashes, label_word_hashes, allowed_labels, code_patterns,
-             forbidden_structures]
+             scheme_code_rules, forbidden_structures]
   properties:
     acronyms: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: "^[A-Z0-9]{2,}$" } }
     names: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 3 } }
@@ -170,6 +190,21 @@
         properties:
           name: { type: string }
           regex: { type: string }
+    scheme_code_rules:
+      type: object
+      additionalProperties: false
+      required: [sector-standin, esg-standin, riskfactor-standin]
+      patternProperties:
+        "^[a-z]+-standin$":
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, regex]
+            properties:
+              name: { type: string, minLength: 10 }
+              regex: { type: string, pattern: "^\\^" }
     forbidden_structures:
       type: array
       items:

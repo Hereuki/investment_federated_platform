@@ -1,10 +1,14 @@
 """Row budgets of the data products (docs/contracts/demo-world.md, section 6).
 
 RECORD_ROWS is the budget of the contract: record rows per cell, all tables
-together. One landing line can become several record rows (an entity and its
-links), so the budget a generator can check while it writes is counted in
-lines. LINES holds, per product and landing file, the most lines the file may
-have. The planted rows that ingestion must reject are lines too.
+together. Each product repeats its number as row_budget in its product.yaml
+(docs/contracts/generated-layout.md, 3.4); a check in tests/semantics/ fails
+when the two differ, or when a generator writes another number of rows.
+
+One landing line can become several record rows (an entity and its links),
+so the budget a generator can check while it writes is counted in lines.
+LINES holds, per product and landing file, the most lines the file may have.
+The planted rows that ingestion must reject are lines too.
 
 A generator that writes more lines than its budget stops with an error, and
 the run writes no manifest for that product.
@@ -17,7 +21,7 @@ RECORD_ROWS = {
     "reference.security_master": 274,
     "reference.sector_classification": 141,
     "reference.funds": 38,
-    "reference.fund_holdings": 190,
+    "reference.fund_holdings": 186,
     "reference.officers": 150,
     "reference.risk_factors": 8,
     "reference.regional_funds": 15,
@@ -30,9 +34,9 @@ RECORD_ROWS = {
     "internal.clients": 6,
     "internal.mandates": 22,
     "internal.holdings": 120,
-    "internal.engagements": 12,
+    "internal.engagements": 39,
     "internal.deal_events": 4,
-    "derived.factor_exposures": 48,
+    "derived.factor_exposures": 96,
 }
 
 LINES = {
@@ -45,8 +49,8 @@ LINES = {
     },
     "reference.funds": {"jurisdictions.jsonl": 6, "regulations.jsonl": 6, "benchmarks.jsonl": 2, "funds.jsonl": 4},
     # 60 holdings and the two extra versions of the restated one; a line is
-    # three record rows, so 63 lines is the most the budget of 190 allows.
-    "reference.fund_holdings": {"holdings.jsonl": 63},
+    # three record rows, so the 62 lines are the 186 rows of the budget.
+    "reference.fund_holdings": {"holdings.jsonl": 62},
     "reference.officers": {"persons.jsonl": 60, "roles.jsonl": 90},
     "reference.risk_factors": {"risk_factors.jsonl": 8},
     "reference.regional_funds": {"funds.jsonl": 3},
@@ -61,9 +65,12 @@ LINES = {
     "internal.mandates": {"mandates.jsonl": 2, "restrictions.jsonl": 4, "restriction_sectors.jsonl": 2},
     # 40 holdings and the four planted rows that must be rejected.
     "internal.holdings": {"holdings.jsonl": 44},
-    "internal.engagements": {"engagements.jsonl": 6},
+    # The 12 stand-in ESG topics, the 9 links of a topic to its pillar, and
+    # 6 engagements (a line is an engagement, its issuer link and its topic link).
+    "internal.engagements": {"esg_topics.jsonl": 12, "esg_topic_hierarchy.jsonl": 9, "engagements.jsonl": 6},
     "internal.deal_events": {"deal_events.jsonl": 2},
-    "derived.factor_exposures": {"exposures.jsonl": 16},
+    # 16 exposures, each in two dated versions.
+    "derived.factor_exposures": {"exposures.jsonl": 32},
 }
 
 

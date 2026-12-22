@@ -5,13 +5,15 @@ two suppliers, and Northwind Energy SE has exactly two peers. The six issuers
 of those planted links take part in no generated link.
 
 A peer link is written both ways: when A is a peer of B, B is a peer of A.
+So each of the two peers of Northwind Energy SE has one link, back to it. A
+supplier link runs from the supplier to the customer.
 """
 
 from __future__ import annotations
 
 import pathlib
 
-from seedlib import Stream, dates, landing, planted, world
+from seedlib import Stream, dates, landing, planted, standin, world
 
 PRODUCT = "alternative.supply_chain"
 
@@ -40,15 +42,16 @@ def _peer_links(seed: int, free: list[dict]) -> list[tuple[str, str]]:
     rng = Stream(seed, PRODUCT, "peers")
     pairs = list(planted.PEERS)
     wanted = PEER_LINK_COUNT // 2 - len(pairs)
-    # Peers are in the same line of business: first the same group (four
-    # digits of the sector code), then the same sector (two digits).
+    # Peers are in the same line of business: first the same group (the
+    # letter and the digit of the sector code), then the same sector (the letter).
     chosen: list[tuple[str, str]] = []
-    for digits in (4, 2):
+    for level in (2, 1):
+        length = standin.SECTOR_CODE_LENGTH[level]
         candidates = [
             (first["id"], second["id"])
             for index, first in enumerate(free)
             for second in free[index + 1:]
-            if first["sector"][:digits] == second["sector"][:digits] and (first["id"], second["id"]) not in chosen
+            if first["sector"][:length] == second["sector"][:length] and (first["id"], second["id"]) not in chosen
         ]
         chosen += rng.shuffled(candidates)[: wanted - len(chosen)]
     if len(chosen) != wanted:

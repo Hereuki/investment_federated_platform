@@ -41,11 +41,21 @@ Operation names other than `catalog_lookup` are examples*; the contract in `agen
 
 ## Test data
 
-- Funds, domiciles, the stand-in regulatory taxonomy; data-quality metrics per product.
+- Funds, domiciles, the stand-in regulatory taxonomy; the quality score and freshness of each product, as
+  ingestion computes them (planted: `alternative.esg_scores`, score `0.950`, target `0.980`).
 - Catalog entries for walled and unwalled products.
-- Test questions with expected answers in `agents/ops/tests/`.
+- Test questions with expected answers in `agents/ops/questions.yaml`.
 
 ## How to run
+
+Today the L1 checks of the ontology, the data products and the agent folders run in the
+semantics checker:
+
+```
+docker build -f tests/semantics/Dockerfile --target test .
+```
+
+The other lines work when the compiler, the agent runtime and the test runners exist:
 
 ```
 docker build --target test compiler

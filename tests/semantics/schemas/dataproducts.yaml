@@ -23,6 +23,7 @@ product:
     - freshness_target_seconds
     - quality_target
     - ingest
+    - row_budget
   properties:
     product: { type: string, pattern: '^(market|reference|alternative|internal|derived)\.[a-z][a-z0-9_]*$' }
     family: { enum: [market, reference, alternative, internal, derived] }
@@ -91,6 +92,9 @@ product:
       additionalProperties: false
       required: [mode]
       properties: { mode: { enum: [batch, stream] } }
+    # Record rows per cell after the first load (docs/contracts/demo-world.md,
+    # section 6); null for a stream.
+    row_budget: { type: [integer, "null"], minimum: 1 }
 
 mapping:
   type: object
@@ -135,6 +139,8 @@ mapping:
               required: [relation, from, to]
               properties:
                 relation: { type: string, pattern: '^ifp:[a-z][A-Za-z0-9]*$' }
+                # resolve may stand on both ends. On the from end a missing
+                # key means none.
                 from:
                   type: object
                   additionalProperties: false
@@ -142,6 +148,7 @@ mapping:
                   properties:
                     class: { type: string, pattern: '^ifp:[A-Z][A-Za-z0-9]*$' }
                     id: { type: string, minLength: 1 }
+                    resolve: { enum: [must_exist, none] }
                 to:
                   type: object
                   additionalProperties: false

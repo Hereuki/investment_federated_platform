@@ -34,20 +34,20 @@ id:portfolio\/PRT-FND-GL-0001 a ifp:Portfolio ;
     ifp:benchmarkedAgainst id:benchmark\/BMK-GL-0001 .
 
 id:holding\/HLD-PRT-EU-M901-INS-GL-0001 a ifp:Holding ;
-    ifp:quantity "12500"^^xsd:decimal ;
+    ifp:quantity "457"^^xsd:decimal ;
     ifp:weightPct 3.1 ;
     ifp:heldIn id:portfolio\/PRT-EU-M901 ;
     ifp:holdsInstrument id:instrument\/INS-GL-0001 .
 
 # The lowest and the highest weight are allowed.
 id:holding\/HLD-PRT-EU-M901-INS-GL-0101 a ifp:Holding ;
-    ifp:quantity 0.0 ;
+    ifp:quantity "0"^^xsd:decimal ;
     ifp:weightPct 0.0 ;
     ifp:heldIn id:portfolio\/PRT-EU-M901 ;
     ifp:holdsInstrument id:instrument\/INS-GL-0101 .
 
 id:holding\/HLD-PRT-FND-GL-0001-INS-GL-0001 a ifp:Holding ;
-    ifp:quantity 100000.0 ;
+    ifp:quantity "100000"^^xsd:decimal ;
     ifp:weightPct 100.0 ;
     ifp:heldIn id:portfolio\/PRT-FND-GL-0001 ;
     ifp:holdsInstrument id:instrument\/INS-GL-0001 .
@@ -62,10 +62,10 @@ id:mandate_restriction\/RST-EU-M901-01 a ifp:MandateRestriction ;
     ifp:restrictionText "No investments in Stand-in Industry A1a" ;
     ifp:restrictionType "sector_exclusion" ;
     ifp:restricts id:mandate\/MND-EU-901 ;
-    ifp:excludesSector id:sector_node\/SEC-101010 .
+    ifp:excludesSector id:sector_node\/SEC-A1a .
 
 id:mandate_restriction\/RST-EU-M901-02 a ifp:MandateRestriction ;
     ifp:restrictionText "At most 5 percent of portfolio value in one issuer" ;
     ifp:restrictionType "issuer_limit" ;
-    ifp:limitPct 5.0 ;
+    ifp:limitPct "5"^^xsd:decimal ;
     ifp:restricts id:mandate\/MND-EU-901 .

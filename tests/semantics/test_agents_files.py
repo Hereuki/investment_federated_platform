@@ -30,7 +30,6 @@ ALL_FILES = sorted(
     if path.is_file() and path.relative_to(AGENTS_DIR).parts[0] not in LATER_FOLDERS
 )
 SCHEMAS = agentlib.schemas("agents.yaml")
-MAX_INSTRUCTION_CHARACTERS = 2500
 
 
 def test_the_five_agents_are_there():
@@ -147,16 +146,16 @@ def test_agent_settings_name_their_folder(agent):
 def test_instructions_are_short_and_name_only_real_operations(agent):
     """instructions.md is the text given to the model (section 4.6).
 
-    The local model has a small window, so the text stays short. Every
+    The local model has a small window, so the text stays short: not empty
+    and at most 2,500 characters (compiler rule instructions_rule). Every
     operation it names exists in the contract, and it names every template
     operation, so the model knows what each one is for.
     """
     text = agentlib.instructions(agent)
     document = agentlib.contract(agent)
+    findings = agentlib.check_instructions(text)
+    assert not findings, f"agents/{agent}/instructions.md:\n{agentlib.report(findings)}"
     assert text.startswith("# "), "instructions.md starts with a heading"
-    assert len(text) <= MAX_INSTRUCTION_CHARACTERS, (
-        f"instructions.md has {len(text)} characters, at most {MAX_INSTRUCTION_CHARACTERS}"
-    )
     named = set(re.findall(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`", text))
     allowed = set(document["operations"]) | set(document["platform_operations"])
     assert named <= allowed, f"instructions.md names operations the contract does not have: {sorted(named - allowed)}"

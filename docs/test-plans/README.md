@@ -255,8 +255,10 @@ Per cell (EU shown; the US cell mirrors it with `M-US-...`, `RL-US-...`):
 - **Marker values**: one per wall and one per cell, placed by the generators, never used in any other row.
 - **The bitemporal example**: one figure first published as 4.0% and later restated to 4.2%, with the two
   known-at dates either side of a demo cut-off.
-- **A derived row with two walls**: one figure derived from `M-EU-001` and `M-EU-002` together, visible to
-  neither single-mandate scope.
+- **A row with two walls** (a fixture of the tests, not part of the demo data: no demo product is derived
+  from two mandates): one figure derived from `M-EU-001` and `M-EU-002` together, visible to neither
+  single-mandate scope. The cases that use it: LIB-16 (the wall function), DBR-11 (row-level security),
+  ING-07 (stored with both walls) and BLD-05 (in neither single-mandate build).
 - **A row with the wrong residency**: one US-resident row offered to the EU cell, which must be refused.
 
 The slice used at level L3: Risk agent, wall scope {`M-EU-001`}, EU cell, the question "Which factor

@@ -5,15 +5,15 @@
 #
 # What is written here in plain text: the names of real schemes and of their
 # owners, and the form of their codes. The contract itself names these
-# schemes (docs/contracts/generated-layout.md, 2.5).
+# schemes and these code forms (docs/contracts/generated-layout.md, 2.5).
 #
 # What is NOT written here in plain text: the category names of the schemes
 # (their sectors, industries, dimensions and factors). The file holds only a
 # SHA-256 hash of each such name. So the repository does not hold the content
 # of a licensed scheme, and the test can still find a copied name. A hash of
-# a well-known name can be guessed; the hashes are not a secret. Whether a
-# list of this kind may be kept at all is the owner's call
-# (ontology/README.md, "Open points").
+# a well-known name can be guessed; the hashes are not a secret. It was
+# decided to keep this list: it is a guard, not a copy of a scheme
+# (docs/contracts/CHANGES-AFTER-SEMANTICS.md, S-06).
 #
 # To add a category name, hash it with the checker and add the hash:
 #
@@ -130,6 +130,26 @@ code_patterns:
     regex: '(?<![A-Za-z0-9-])[A-Z]{2}-[A-Z]{2}(?![A-Za-z])'
   - name: a letter, two digits, a dot, digits - the form of a statistical activity code
     regex: '(?<![A-Za-z0-9])[A-Z][0-9]{2}\.[0-9]{1,2}(?![0-9])'
+
+# Code forms a stand-in scheme may not use, one list per scheme
+# (docs/contracts/generated-layout.md, 2.5, "Code forms a stand-in may not
+# use"). Each rule is applied to every skos:notation of the scheme, and to
+# the code of every row that loads the scheme (the id without its prefix).
+# A code that matches a rule is refused (semlib.refused_code).
+scheme_code_rules:
+  sector-standin:
+    - name: a code of digits only, the code form of licensed sector schemes
+      regex: '^[0-9]+$'
+  esg-standin:
+    - name: E, S or G alone or followed by digits, the code form of a public sustainability reporting standard
+      regex: '^[ESG][0-9]*$'
+    - name: EC, EN, LA, HR, SO or PR followed by digits, the code form of a public sustainability reporting guideline
+      regex: '^(EC|EN|LA|HR|SO|PR)[0-9]+$'
+    - name: two capital letters, a hyphen and two capital letters at the start, the code form of the framework the scheme stands in for
+      regex: '^[A-Z]{2}-[A-Z]{2}'
+  riskfactor-standin:
+    - name: one of the two codes that complete the list of a licensed factor classification
+      regex: '^(YIELD|LIQUIDITY)$'
 
 # The shape of a licensed sector scheme that the stand-in must not copy:
 # this number of levels together with this number of top-level categories.

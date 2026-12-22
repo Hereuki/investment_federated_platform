@@ -181,22 +181,61 @@ def test_dpr02_time_columns_follow_the_rules(ident, name):
 
 
 @pytest.mark.parametrize(("ident", "name"), OBJECTS, ids=OBJECT_IDS)
-def test_dpr02_an_end_that_must_exist_is_not_made_by_the_same_row(ident, name):
-    """resolve: none only where the row itself writes the other end; everything else must exist.
+def test_dpr02_every_end_the_row_does_not_write_must_exist(ident, name):
+    """Both ends of a relation: an end the same row does not write says must_exist.
 
-    Ingestion looks for the other end in the record tables or earlier in the
-    same file. An entity written by the very same row is neither, so such an
-    end is marked none. The stream is the one more exception: a tick names
-    its subject, and tick ingestion does not look it up in a landing file.
+    A link from or to an entity nobody loads is otherwise not noticed
+    (docs/contracts/generated-layout.md, 3.3). An end the row writes itself
+    needs no check, and these mappings ask for none there. The stream is the
+    one exception: a tick names its subject, and tick ingestion does not look
+    it up in a landing file.
     """
     item = mapping_object(ident, name)
     own = {(entity["class"], entity["id"]) for entity in item["entities"]}
     for relation in item["relations"]:
-        same_row = (relation["to"]["class"], relation["to"]["id"]) in own
-        assert relation["to"]["resolve"] == ("none" if same_row else "must_exist"), relation["relation"]
+        for end in ("from", "to"):
+            same_row = (relation[end]["class"], relation[end]["id"]) in own
+            found = relation[end].get("resolve", "none")
+            assert found == ("none" if same_row else "must_exist"), f"{relation['relation']}: the {end} end"
     for series in item["series"]:
         expected = "none" if ident == "market.ticks" else "must_exist"
         assert series["subject"]["resolve"] == expected
+
+
+def test_dpr02_the_from_end_must_exist_in_the_relations_that_write_no_entity():
+    """The relations whose from entity another line writes (docs/contracts/CHANGES-AFTER-SEMANTICS.md, B-14), and the topic hierarchy."""
+    found = sorted(
+        (ident, name, relation["relation"][4:], relation["from"]["class"][4:])
+        for ident, name in OBJECTS
+        for relation in mapping_object(ident, name)["relations"]
+        if relation["from"].get("resolve") == "must_exist"
+    )
+    assert found == [
+        ("alternative.macro_linkages", "sensitivities", "sensitiveTo", "Issuer"),
+        ("alternative.supply_chain", "peer_links", "peerOf", "Issuer"),
+        ("alternative.supply_chain", "supplier_links", "suppliesTo", "Issuer"),
+        ("internal.engagements", "esg_topic_hierarchy", "partOfTopic", "EsgTopic"),
+        ("internal.mandates", "restriction_sectors", "excludesSector", "MandateRestriction"),
+        ("reference.officers", "roles", "holdsRoleAt", "Person"),
+        ("reference.sector_classification", "issuer_sectors", "classifiedAs", "Issuer"),
+        ("reference.sector_classification", "sector_hierarchy", "partOfSector", "SectorNode"),
+    ]
+
+
+@pytest.mark.parametrize(("ident", "name"), OBJECTS, ids=OBJECT_IDS)
+def test_dpr02_a_link_column_is_required(ident, name):
+    """A link that must exist is enforced by the contract: the columns of both ids are required.
+
+    A relation whose id is built from an empty column would write no link,
+    without an error (docs/contracts/generated-layout.md, 3.3). No link of
+    the demo is optional, so every such column is required.
+    """
+    for relation in mapping_object(ident, name)["relations"]:
+        for end in ("from", "to"):
+            for column_name in dplib.placeholders(relation[end]["id"]):
+                assert dplib.column(ident, name, column_name)["required"] is True, (
+                    f"{relation['relation']}: {column_name} may be empty"
+                )
 
 
 def test_dpr02_series_products_fill_series_and_nothing_else():

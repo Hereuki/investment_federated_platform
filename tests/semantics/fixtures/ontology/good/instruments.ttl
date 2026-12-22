@@ -9,14 +9,14 @@ id:issuer\/ISS-GL-0001 a ifp:Issuer ;
     ifp:name "Northwind Energy SE" ;
     ifp:countryCode "DE" ;
     ifp:lei "ZZZZ00ISSGL000000100" ;
-    ifp:classifiedAs id:sector_node\/SEC-101010 ;
+    ifp:classifiedAs id:sector_node\/SEC-A1a ;
     ifp:peerOf id:issuer\/ISS-GL-0002 , id:issuer\/ISS-GL-0005 ;
     ifp:sensitiveTo id:macro_indicator\/MAC-0005 .
 
 id:issuer\/ISS-GL-0002 a ifp:Issuer ;
     ifp:name "Brightwater Utilities plc" ;
     ifp:countryCode "GB" ;
-    ifp:classifiedAs id:sector_node\/SEC-101010 .
+    ifp:classifiedAs id:sector_node\/SEC-A1a .
 
 id:issuer\/ISS-GL-0003 a ifp:Issuer ;
     ifp:name "Cobalt Semiconductors Inc" ;

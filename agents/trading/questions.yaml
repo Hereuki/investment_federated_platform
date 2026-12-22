@@ -4,11 +4,15 @@
 # have the same values in both cells.
 #
 # {cell} and {CELL} are replaced by the cell (eu / EU, us / US).
-# Decimal values are written as text, whole numbers as numbers.
+# "cells" is a key of the format: the cells an entry holds for. An entry
+# without it holds in both cells; every entry of this file does. No id has a
+# cell suffix.
+# Decimals are written as text in the form of generated-layout.md, 2.4 (the
+# fixed scale of the property: "3.1", "457"); whole numbers as numbers.
 # An entry holds one operation. A question that needs two operations is
 # written as two entries with the same question text (q2 and q2b).
 #
-# What this file cannot say (the format has no place for it):
+# What an entry cannot say (tested by the stack tests, from demo-world.md):
 # - trading-q2b: the close of 48.20 EUR is the point of 2026-12-18.
 # - trading-q3: the one fact is live; its value lies between 43.38 and 53.02
 #   and its event time within the last 60 seconds. With a fixed time pair the
@@ -27,7 +31,7 @@ questions:
       parameters: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001 }
       facts:
         - values: { portfolio: "PRT-{CELL}-M001", instrument: INS-GL-0001,
-                    quantity: "12500", weight_pct: "3.1" }
+                    quantity: "457", weight_pct: "3.1" }
       fact_count: 1
       must_not_contain: ["WALLMARK-"]
 
@@ -66,8 +70,8 @@ questions:
       operation: portfolio_positions
       parameters: { portfolio: "PRT-{CELL}-M001" }
       facts:
-        - values: { instrument: INS-GL-0001, quantity: "12500", weight_pct: "3.1" }
-        - values: { instrument: INS-GL-0042, quantity: "8000",  weight_pct: "2.4" }
+        - values: { instrument: INS-GL-0001, quantity: "457", weight_pct: "3.1" }
+        - values: { instrument: INS-GL-0042, quantity: "182", weight_pct: "2.4" }
       fact_count: 20
       must_not_contain: ["WALLMARK-", "INS-GL-0003"]
 

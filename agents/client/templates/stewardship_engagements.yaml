@@ -14,7 +14,9 @@ result:
     - { name: engagement,        var: engagement,        type: entity }
     - { name: issuer,            var: issuer,            type: entity }
     - { name: issuer_name,       var: issuer_name,       type: string }
-    - { name: engagement_status, var: engagement_status, type: string }
+    - { name: topic,             var: topic,             type: entity }
+    - { name: topic_name,        var: topic_name,        type: string }
+    - { name: engagement_status, var: engagement_status, type: enum, values: [open, closed] }
     - { name: summary,           var: summary,           type: string }
     - { name: engagement_date,   var: engagement_date,   type: date }
   statement: "An engagement with {issuer_name} has the status {engagement_status}: {summary}"

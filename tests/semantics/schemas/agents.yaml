@@ -120,7 +120,7 @@ schemas:
               minItems: 1
               items: { type: string, pattern: "^\\^?ifp:[a-z][A-Za-z0-9]*$" }
             depth: { type: integer, minimum: 1 }
-            combine: { enum: [product, min, sum] }
+            combine: { enum: [product, min, max, sum] }
       derived_edges:
         type: array
         items:
@@ -153,6 +153,15 @@ schemas:
             profile: { $ref: "#/$defs/snake" }
             subject: { $ref: "#/$defs/class_term" }
             text: { $ref: "#/$defs/line" }
+            # Paths to the entities the text names without a placeholder.
+            refs:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items:
+                type: array
+                minItems: 1
+                items: { type: string, pattern: "^\\^?ifp:[a-z][A-Za-z0-9]*$" }
       series:
         type: array
         items:
@@ -212,12 +221,15 @@ schemas:
       result:
         type: object
         additionalProperties: false
-        required: [subject, columns, statement, provenance_of, limit]
+        required: [subject, columns, statement, limit]
         properties:
+          # A total (aggregate: true) has a subject with a label only and no
+          # provenance_of; agentlib.py checks which form a template needs.
           subject:
             type: object
             additionalProperties: false
-            required: [var, class, label]
+            required: [label]
+            dependentRequired: { var: [class], class: [var] }
             properties:
               var: { $ref: "#/$defs/variable" }
               class: { $ref: "#/$defs/class_term" }
@@ -232,14 +244,18 @@ schemas:
               properties:
                 name: { $ref: "#/$defs/snake" }
                 var: { $ref: "#/$defs/variable" }
-                type: { enum: [entity, string, integer, decimal, date, dateTime, boolean] }
+                type: { enum: [entity, string, integer, decimal, date, dateTime, boolean, enum] }
+                # The closed list of the texts of an enum column.
+                values: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/line" } }
+                # The scale of a decimal column that is computed.
+                scale: { type: integer, minimum: 0, maximum: 8 }
           statement: { type: string, minLength: 1, maxLength: 300, pattern: "^[^\\n]*$" }
           provenance_of: { $ref: "#/$defs/variable" }
           limit: { type: integer, minimum: 1, maximum: 1000 }
       aggregate: { type: boolean }
 
-  # 4.5 questions.yaml. "cells" is an addition of this branch: the cells an
-  # entry holds for; without it the entry holds in every cell.
+  # 4.5 questions.yaml. "cells": the cells an entry holds for; without it
+  # the entry holds in both cells.
   questions:
     type: object
     additionalProperties: false
@@ -279,13 +295,29 @@ schemas:
                   items:
                     type: object
                     additionalProperties: false
-                    required: [values]
+                    anyOf: [ { required: [values] }, { required: [contains] } ]
                     properties:
                       values:
                         type: object
                         minProperties: 1
                         propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
                         additionalProperties: { type: [string, integer, boolean] }
+                      # Column -> a text the value of that string column contains.
+                      contains:
+                        type: object
+                        minProperties: 1
+                        propertyNames: { pattern: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
+                        additionalProperties: { type: string, minLength: 1 }
+                      # The provenance of the same row.
+                      provenance:
+                        type: object
+                        minProperties: 1
+                        additionalProperties: false
+                        properties:
+                          data_product: { type: string, pattern: "^[a-z]+\\.[a-z][a-z0-9_]*$" }
+                          valid_from: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+                          valid_to: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+                          known_at: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
                 fact_count: { type: integer, minimum: 0 }
                 must_not_contain:
                   type: array

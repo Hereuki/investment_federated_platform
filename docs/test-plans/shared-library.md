@@ -61,6 +61,8 @@
 | LIB-21 | L1 | Mount the health endpoints; make a dependency unreachable | `/healthz` stays 200; `/readyz` turns 503 | conventions |
 | LIB-22 | L1 | Build the base image | Runs as user and group id 10001; the package is importable; pinned dependency versions | fix H4, conventions |
 | LIB-23 | L1 | Read public keys from the keys folder; a key file is replaced by rename | The new key is picked up; a half-written file is never read | review 1 finding 1.8 |
+| LIB-24 | L1 | `decimals.fixed`: `"4.50"` with scale 1; `"37.40000000000000000000"` with scale 2; `"0.125"` and `"-0.125"` with scale 2; `"-0.001"` with scale 2; `"5"` with scale 0; a float | `"4.5"`; `"37.40"`; `"0.13"` and `"-0.13"`; `"0.00"`; `"5"`; refused | contracts: `generated-layout.md`, 2.4 |
+| LIB-25 | L1 | `questions.matches`: an address against an id; `4.50` against `"4.5"`; `...+00:00` against `...Z`; a `contains` text; a `provenance` date; then one wrong value of each kind | Pass; each wrong value gives one failure code, and no failure code holds a value | contracts: `generated-layout.md`, 4.5 |
 
 ## Test data
 

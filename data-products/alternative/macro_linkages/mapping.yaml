@@ -25,7 +25,7 @@ objects:
     entities: []
     relations:
       - relation: ifp:sensitiveTo
-        from: { class: ifp:Issuer, id: "{issuer_id}" }
+        from: { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
         to:   { class: ifp:MacroIndicator, id: "{indicator_id}", resolve: must_exist }
         attributes:
           sensitivityBeta: sensitivity_beta

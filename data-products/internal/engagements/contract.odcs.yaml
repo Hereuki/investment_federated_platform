@@ -9,15 +9,36 @@ status: active
 domain: internal
 dataProduct: internal.engagements
 description:
-  purpose: "The dialogues the firm holds with issuers as an investor."
+  purpose: "The dialogues the firm holds with issuers as an investor, and the stand-in hierarchy of the topics they are about."
   limitations: "Synthetic demo data. Resident in the cell's region. Behind no wall, by a named approval. The source does not state when a row became available."
 schema:
+  - name: esg_topics
+    physicalName: esg_topics.jsonl
+    description: "One row per node of the stand-in hierarchy of environmental, social and governance topics."
+    properties:
+      - { name: topic_id,        logicalType: string,  required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the topic node." }
+      - { name: code,            logicalType: string,  required: true,  description: "Code of the node in the stand-in scheme." }
+      - { name: name,            logicalType: string,  required: true,  description: "Label of the node." }
+      - { name: hierarchy_level, logicalType: integer, required: true,  description: "Level of the node: 1 or 2." }
+      - { name: valid_from,      logicalType: date,    required: true,  description: "First day the row is true." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty topic_id" }
+  - name: esg_topic_hierarchy
+    physicalName: esg_topic_hierarchy.jsonl
+    description: "One row per node below level 1: the node and its parent."
+    properties:
+      - { name: topic_id,        logicalType: string, required: true,  primaryKey: true, primaryKeyPosition: 1, description: "The node." }
+      - { name: parent_topic_id, logicalType: string, required: true,  description: "The node one level up." }
+      - { name: valid_from,      logicalType: date,   required: true,  description: "First day the row is true." }
+    quality:
+      - { metric: nullValues, mustBe: 0, description: "no empty topic_id" }
   - name: engagements
     physicalName: engagements.jsonl
     description: "One row per engagement."
     properties:
       - { name: engagement_id,     logicalType: string, required: true,  primaryKey: true, primaryKeyPosition: 1, description: "Id of the engagement." }
       - { name: issuer_id,         logicalType: string, required: true,  description: "The issuer the engagement is held with." }
+      - { name: topic_id,          logicalType: string, required: true,  description: "The topic the engagement is about: a node of level 2." }
       - { name: summary,           logicalType: string, required: true,  description: "A short text saying what the engagement is about." }
       - { name: engagement_status, logicalType: string, required: true,  description: "open or closed." }
       - { name: engagement_date,   logicalType: date,   required: false, description: "The day the engagement started." }

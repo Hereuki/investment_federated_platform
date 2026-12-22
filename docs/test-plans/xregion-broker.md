@@ -52,8 +52,8 @@ review must keep or sharpen.
 ## Test data
 
 - A demo person entitled to one mandate in each cell; one entitled in the EU only.
-- An aggregate template in one contract with a minimum group size; a sector with enough members in both cells
-  and one with too few.
+- An aggregate template in one contract with a minimum group size: `holding_totals`, with a weight band
+  that has enough holdings (17) and one that has too few (3) in scope `m001` of each cell.
 - US and EU marker values.
 
 ## How to run

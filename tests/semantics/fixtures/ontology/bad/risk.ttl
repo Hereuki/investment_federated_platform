@@ -22,6 +22,28 @@ id:factor_exposure\/BAD-FEX-FACTOR a ifp:FactorExposure ;
     ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
     ifp:toFactor id:benchmark\/BMK-GL-0001 .
 
+# A weekly change larger than two exposure values can differ by.
+id:factor_exposure\/BAD-FEX-CHANGE-RANGE a ifp:FactorExposure ;
+    ifp:exposureValue 0.42 ;
+    ifp:previousExposureValue 0.37 ;
+    ifp:weeklyChange 20.5 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
+# An earlier value below the allowed range.
+id:factor_exposure\/BAD-FEX-PREVIOUS-RANGE a ifp:FactorExposure ;
+    ifp:exposureValue 0.42 ;
+    ifp:previousExposureValue -10.5 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
+# Two changes for one exposure.
+id:factor_exposure\/BAD-FEX-TWO-CHANGES a ifp:FactorExposure ;
+    ifp:exposureValue 0.42 ;
+    ifp:weeklyChange 0.05 , 0.06 ;
+    ifp:exposureOf id:portfolio\/PRT-EU-M901 ;
+    ifp:toFactor id:risk_factor\/FAC-VALUE .
+
 # A code in small letters.
 id:risk_factor\/BAD-FAC-CODE a ifp:RiskFactor ;
     ifp:name "Bad factor: code in small letters" ;

@@ -334,3 +334,78 @@ def test_two_rollbacks_of_the_same_build_are_two_switches_with_two_events():
     assert len({event["event_id"] for event in switched}) == 5
 
 
+# ------------------------------------------------------------------ changes that wait, and everybody else
+
+
+def _service_connections() -> set:
+    """The database sessions of the registry instances (a role sees its own sessions)."""
+    rows = reg.sql("SELECT pid FROM pg_stat_activity WHERE usename = 'registry_app' "
+                   "AND application_name = 'registry-api'", user="registry_app")
+    return {row["pid"] for row in rows}
+
+
+def test_reads_and_the_ready_check_go_on_while_eight_changes_wait_for_the_audit_service():
+    """Eight audited changes are sent to one instance while audit-service does not answer.
+    Each would keep a database connection while it waits; the instance has eight. Only five
+    changes are let in at a time, so resolve, the listings and /readyz are served at once."""
+    live = reg.make_live("risk", "eu-m001")["build"]["build_id"]
+    reg.audit_mode("hold", ["build.requested"])
+    answers = []
+
+    def queue(projection, scope):
+        with httpx.Client(base_url=reg.REGISTRY, timeout=60) as client:
+            answers.append(client.post(
+                "/v1/build-requests", json=reg.standing_body(projection, scope, reason="age"),
+                headers={"X-IFP-Assertion": reg.assertion("first-builds", "POST", "/v1/build-requests")}))
+
+    threads = [threading.Thread(target=queue, args=pair) for pair in reg.STANDING_PAIRS]
+    for thread in threads:
+        thread.start()
+    try:
+        deadline = time.monotonic() + 15
+        while reg.audit_state()["held"] < 5:
+            assert time.monotonic() < deadline, "the changes never asked for their audit events"
+            time.sleep(0.05)
+        time.sleep(0.5)
+        assert reg.audit_state()["held"] == 5 and open_transactions() == 5  # three wait outside the database
+        slowest = 0.0
+        for _ in range(10):
+            for call in (lambda: reg.resolve("risk", "eu-m001"),
+                         lambda: reg.builder("GET", "/v1/slots"),
+                         lambda: reg.call("query-api", "GET", "/v1/restrictions"),
+                         lambda: httpx.get(reg.REGISTRY + "/readyz", timeout=10)):
+                started = time.monotonic()
+                answer = call()
+                slowest = max(slowest, time.monotonic() - started)
+                assert answer.status_code == 200, answer.text
+        assert slowest < 2.0, f"a read took {slowest:.1f} seconds while changes waited"
+        assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == live
+    finally:
+        reg.audit_release()
+        for thread in threads:
+            thread.join(timeout=40)
+    assert sorted(answer.status_code for answer in answers) == [201] * 8, [answer.text for answer in answers]
+    assert len(reg.audit_events("build.requested")) == 9 and open_transactions() == 0
+
+
+@pytest.mark.slow
+def test_a_change_that_waits_too_long_for_a_lock_is_told_to_try_again_and_no_connection_is_dropped():
+    """Another transaction holds the lock of the restriction list for longer than the lock
+    time limit of the service (10 seconds). The change is answered 503 (try again), nothing
+    is changed, no event is written - and the service keeps its database connections: a lock
+    wait says nothing about the database being away."""
+    reg.make_live("risk", "eu-m001")
+    for base in (reg.REGISTRY, reg.TWIN):
+        assert reg.resolve("risk", "eu-m001", base=base).status_code == 200
+    before, events, connections = reg.dump(), reg.audit_events(), _service_connections()
+    assert connections
+    with reg.connect() as owner, owner.transaction():
+        owner.execute("SELECT one_row FROM reg.cell_state FOR UPDATE")
+        started = time.monotonic()
+        answer = add(ISSUER)
+        waited = time.monotonic() - started
+    assert (answer.status_code, reg.code(answer)) == (503, "registry_api_unavailable"), answer.text
+    assert 9 < waited < 15
+    assert reg.dump() == before and reg.audit_events() == events and open_transactions() == 0
+    assert connections <= _service_connections()  # every session that was there is still there
+    assert add(ISSUER).status_code == 201  # tried again, it is made

@@ -17,6 +17,15 @@ A connection attempt is given CONNECT_TIMEOUT_SECONDS as a whole (name look-up i
 a failed attempt, the calls of the next RETRY_AFTER_SECONDS are refused at once, without a new
 attempt: while the database is away a caller gets its 503 quickly, and the few connection
 places are not all taken by attempts that wait.
+
+Reads keep working while changes wait. A change holds its connection while it waits for
+audit-service (up to about 10 seconds). At most MAX_CHANGES of the MAX_CONNECTIONS places are
+given to changes at the same moment; the others are always there for reads, so that resolve,
+the listings and /readyz answer while audit-service is slow (api/registry-api.md, section 7).
+
+A lock that was not given in time, a deadlock and a statement that ran into its time limit
+are also 503 registry_api_unavailable (the caller may try again), but they say nothing about
+the server: the transaction is rolled back, the connection is kept, and so are the idle ones.
 """
 
 from __future__ import annotations
@@ -35,6 +44,9 @@ from ifp_common.logging import log_event
 UNAVAILABLE_CODE = "registry_api_unavailable"
 UNAVAILABLE_MESSAGE = "The registry cannot be used at the moment. Try again later."
 MAX_CONNECTIONS = 8
+MAX_CHANGES = 5  # of those, how many a state change may hold at the same moment
+# SQLSTATEs of "busy, not broken": lock_not_available, deadlock_detected, query_canceled.
+BUSY_SQLSTATES = ("55P03", "40P01", "57014")
 CONNECT_TIMEOUT_SECONDS = 3
 RETRY_AFTER_SECONDS = 1.0
 READ_ONLY_BEGIN = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
@@ -68,12 +80,20 @@ def connector(*, host: str, port: int, dbname: str, user: str, password: str) ->
 
 
 class Database:
-    """At most MAX_CONNECTIONS connections; idle ones are kept and used again."""
+    """At most MAX_CONNECTIONS connections; idle ones are kept and used again. At most
+    MAX_CHANGES of them serve state changes at the same moment."""
 
-    def __init__(self, connect: Connect, max_connections: int = MAX_CONNECTIONS):
+    def __init__(self, connect: Connect, max_connections: int = MAX_CONNECTIONS, max_changes: int | None = None):
+        if max_changes is None:
+            # One place at least is kept for reads (with one connection there is nothing to keep:
+            # the command line, which only reads).
+            max_changes = min(MAX_CHANGES, max(1, max_connections - 1))
+        if max_connections < 1 or not 1 <= max_changes <= max_connections:
+            raise ValueError("a database needs at least one connection, and changes get at most all of them")
         self._connect = connect
         self._idle: list[psycopg.AsyncConnection] = []
         self._free = asyncio.Semaphore(max_connections)
+        self._free_for_changes = asyncio.Semaphore(max_changes)
         self._closed = False
         self._no_attempt_before = 0.0  # _monotonic() of the next allowed connection attempt
 
@@ -125,7 +145,10 @@ class Database:
     async def transaction(self, *, read_only: bool = False) -> AsyncIterator[psycopg.AsyncConnection]:
         if self._closed:
             raise unavailable()
-        async with self._free:
+        async with contextlib.AsyncExitStack() as places:
+            if not read_only:
+                await places.enter_async_context(self._free_for_changes)
+            await places.enter_async_context(self._free)
             conn = None
             clean = False
             try:
@@ -135,10 +158,19 @@ class Database:
                     await conn.execute("COMMIT")
                     clean = True
                 except (psycopg.OperationalError, psycopg.InterfaceError) as exc:
-                    # Cannot connect, connection lost, lock or statement time limit, deadlock.
-                    log_event("database_unavailable", "error", exception=type(exc).__name__,
-                              sqlstate=getattr(exc, "sqlstate", None))
-                    await self._drop_idle()  # the others are most likely gone as well
+                    sqlstate = getattr(exc, "sqlstate", None)
+                    if sqlstate in BUSY_SQLSTATES and conn is not None and not conn.closed:
+                        # A lock or statement time limit, or a deadlock: the server is there and
+                        # this connection is good. Nothing of the block stays; the caller may
+                        # try again.
+                        log_event("database_busy", "warning", exception=type(exc).__name__, sqlstate=sqlstate)
+                        with contextlib.suppress(Exception):
+                            await conn.execute("ROLLBACK")
+                            clean = True
+                    else:
+                        # Cannot connect, or the connection was lost.
+                        log_event("database_unavailable", "error", exception=type(exc).__name__, sqlstate=sqlstate)
+                        await self._drop_idle()  # the others are most likely gone as well
                     raise unavailable() from None
                 except Exception:
                     # A refusal or a defect inside the block: nothing of the block stays.

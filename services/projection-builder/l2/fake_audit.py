@@ -30,6 +30,11 @@ from ifp_common.settings import BaseSettings, load
 BODY_KEYS = {"event_type", "outcome", "reason_code", "pair_of", "ids", "fields", "payloads", "idempotency_key"}
 _CODE = re.compile(r"^[a-z][a-z0-9_]*$")
 _EVENT_TYPE = re.compile(r"^[a-z][a-z_]*(\.[a-z][a-z_]*)+$")
+SERVICE_ACTORS = {
+    ("registry-api", "build.requested"): ("service:first-builds", "service:projection-builder"),
+    ("session-service", "session.opened"): ("service:projection-builder",),
+    ("session-service", "session.refused"): ("service:projection-builder",),
+}
 state = {"events": [], "mode": "ok", "only": None, "keys": {}}
 app = create_app(load(BaseSettings))
 
@@ -52,6 +57,12 @@ async def append(request: Request, caller: Caller = Depends(caller_of)) -> JSONR
             or (outcome != "ok" and not (isinstance(reason_code, str) and _CODE.fullmatch(reason_code)))
             or not isinstance(ids, dict) or not set(ids) <= ID_KEYS):
         raise _refuse(422, "validation_failed")
+    # As the real service (services/audit-service, trail._ids_of_event): without a session token
+    # a service names only itself as actor, except where the contracts say otherwise.
+    actor = ids.get("actor", "service:" + caller.identity)
+    if (actor.startswith("service:") and actor != "service:" + caller.identity
+            and actor not in SERVICE_ACTORS.get((caller.identity, body["event_type"]), ())):
+        raise _refuse(422, "ids_conflict")
     try:
         check_fields(fields)
     except (ValueError, TypeError):

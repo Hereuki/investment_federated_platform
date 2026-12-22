@@ -807,7 +807,7 @@ Example line in a rendered Compose file:
 | `IFP_HOSTED_BASE_URL` | `https://api.anthropic.com` | `llm-gateway-<cell>` | tests point it at `http://fake-anthropic:8000` |
 | `IFP_HOSTED_MODEL` | `claude-opus-5-5` | `llm-gateway-<cell>` | hosted model name |
 | `IFP_EGRESS_ALLOW` | `api.anthropic.com:443` | `llm-egress-<cell>` | the one host and port the proxy lets through |
-| `IFP_LOCAL_ROUTE` | `llama` | `llm-gateway-<cell>` | `stub` for tests and weak machines |
+| `IFP_LOCAL_ROUTE` | `stub` | `llm-gateway-<cell>` | demo branch default; `llama` uses the local model, which is not built in the demo branch |
 | `IFP_DEMO_DATE` | `2026-12-18` | `projection-builder-<cell>` | not a secret: the as-of date of standing builds (`data-model.md`, 2.8). Empty = today's date |
 
 There is no Keycloak administrator password: the stack runs without an administrator

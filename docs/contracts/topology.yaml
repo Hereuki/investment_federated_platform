@@ -884,7 +884,7 @@ cell:
         SESSION_URL: "http://session-service-<cell>:8000"
         OPA_URL: "http://opa-<cell>:8181"
         AUDIT_URL: "http://audit-service-<cell>:8000"
-        LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"            # llama | stub
+        LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-stub}"             # stub | llama (demo branch: stub; llama is not built here)
         LOCAL_LLM_URL: "http://local-llm-<cell>:8000"
         LOCAL_PLAN_MODE: guided                             # guided | model
         HOSTED_PLAN_MODE: model

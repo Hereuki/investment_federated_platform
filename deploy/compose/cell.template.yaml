@@ -524,7 +524,7 @@ services:
       SESSION_URL: "http://session-service-<cell>:8000"
       OPA_URL: "http://opa-<cell>:8181"
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"
+      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-stub}"
       LOCAL_LLM_URL: "http://local-llm-<cell>:8000"
       LOCAL_PLAN_MODE: guided
       HOSTED_PLAN_MODE: model

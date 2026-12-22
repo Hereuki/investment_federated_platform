@@ -17,6 +17,7 @@ tax:regulation-standin a skos:ConceptScheme ;
     ifp:standInFor "a licensed regulatory taxonomy" ;
     ifp:synthetic true ;
     ifp:conceptClass ifp:Regulation ;
+    ifp:idPrefix "REG-" ;
     ifp:levels 1 .
 
 tax:regulation-standin\/GL-01 a skos:Concept ;

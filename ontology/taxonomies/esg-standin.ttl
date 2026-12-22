@@ -2,12 +2,17 @@
 #
 # Invented. It takes the place of a licensed ESG framework, for which no
 # licence is held. It has two levels: 3 pillars and 9 topics (12 nodes).
-# Names are letters and numbers; no name, code or text of a licensed
-# framework appears here.
+# No name, code or text of a licensed framework appears here.
 #
-# The entity of a node is id:esg_topic/<code>. A topic is tied to its pillar
-# by the relation ifp:partOfTopic. No data product of the first build loads
-# these nodes into the record tables.
+# The codes are XA, XB and XC for the pillars and XA1 ... XC3 for the topics.
+# The letters are not the initials of what a pillar is about, on purpose:
+# codes made of such initials and a number are the codes of public
+# sustainability reporting standards. The definitions say what a node is
+# about; the codes do not.
+#
+# The entity of a node is id:esg_topic/EST-<code>. A topic is tied to its
+# pillar by the relation ifp:partOfTopic. The data product
+# internal.engagements loads the nodes into the record tables.
 
 @prefix ifp:  <https://ifp.example/ontology#> .
 @prefix tax:  <https://ifp.example/taxonomy/> .
@@ -19,79 +24,80 @@ tax:esg-standin a skos:ConceptScheme ;
     ifp:standInFor "SASB" ;
     ifp:synthetic true ;
     ifp:conceptClass ifp:EsgTopic ;
+    ifp:idPrefix "EST-" ;
     ifp:levels 2 .
 
-# --- Pillar E ---
+# --- Pillar XA ---
 
-tax:esg-standin\/E a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "E" ; ifp:level 1 ;
-    skos:prefLabel "Stand-in Pillar E" ;
+tax:esg-standin\/XA a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XA" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Pillar XA" ;
     skos:definition "The invented pillar for environmental matters: what an issuer does to the natural world." .
 
-tax:esg-standin\/E1 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "E1" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic E1" ;
-    skos:definition "An invented topic inside Stand-in Pillar E: gases an issuer releases into the air." ;
-    skos:broader tax:esg-standin\/E .
+tax:esg-standin\/XA1 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XA1" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XA1" ;
+    skos:definition "An invented topic inside Stand-in Pillar XA: gases an issuer releases into the air." ;
+    skos:broader tax:esg-standin\/XA .
 
-tax:esg-standin\/E2 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "E2" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic E2" ;
-    skos:definition "An invented topic inside Stand-in Pillar E: how much water and raw material an issuer uses." ;
-    skos:broader tax:esg-standin\/E .
+tax:esg-standin\/XA2 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XA2" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XA2" ;
+    skos:definition "An invented topic inside Stand-in Pillar XA: how much water and raw material an issuer uses." ;
+    skos:broader tax:esg-standin\/XA .
 
-tax:esg-standin\/E3 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "E3" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic E3" ;
-    skos:definition "An invented topic inside Stand-in Pillar E: waste an issuer leaves behind." ;
-    skos:broader tax:esg-standin\/E .
+tax:esg-standin\/XA3 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XA3" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XA3" ;
+    skos:definition "An invented topic inside Stand-in Pillar XA: waste an issuer leaves behind." ;
+    skos:broader tax:esg-standin\/XA .
 
-# --- Pillar S ---
+# --- Pillar XB ---
 
-tax:esg-standin\/S a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "S" ; ifp:level 1 ;
-    skos:prefLabel "Stand-in Pillar S" ;
+tax:esg-standin\/XB a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XB" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Pillar XB" ;
     skos:definition "The invented pillar for social matters: how an issuer treats people." .
 
-tax:esg-standin\/S1 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "S1" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic S1" ;
-    skos:definition "An invented topic inside Stand-in Pillar S: safety and fair treatment of an issuer's own workers." ;
-    skos:broader tax:esg-standin\/S .
+tax:esg-standin\/XB1 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XB1" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XB1" ;
+    skos:definition "An invented topic inside Stand-in Pillar XB: safety and fair treatment of an issuer's own workers." ;
+    skos:broader tax:esg-standin\/XB .
 
-tax:esg-standin\/S2 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "S2" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic S2" ;
-    skos:definition "An invented topic inside Stand-in Pillar S: working conditions at an issuer's suppliers." ;
-    skos:broader tax:esg-standin\/S .
+tax:esg-standin\/XB2 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XB2" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XB2" ;
+    skos:definition "An invented topic inside Stand-in Pillar XB: working conditions at an issuer's suppliers." ;
+    skos:broader tax:esg-standin\/XB .
 
-tax:esg-standin\/S3 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "S3" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic S3" ;
-    skos:definition "An invented topic inside Stand-in Pillar S: safety of an issuer's products for the people who use them." ;
-    skos:broader tax:esg-standin\/S .
+tax:esg-standin\/XB3 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XB3" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XB3" ;
+    skos:definition "An invented topic inside Stand-in Pillar XB: safety of an issuer's products for the people who use them." ;
+    skos:broader tax:esg-standin\/XB .
 
-# --- Pillar G ---
+# --- Pillar XC ---
 
-tax:esg-standin\/G a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "G" ; ifp:level 1 ;
-    skos:prefLabel "Stand-in Pillar G" ;
+tax:esg-standin\/XC a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XC" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Pillar XC" ;
     skos:definition "The invented pillar for governance matters: how an issuer is led and controlled." .
 
-tax:esg-standin\/G1 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "G1" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic G1" ;
-    skos:definition "An invented topic inside Stand-in Pillar G: who sits on an issuer's board and how independent they are." ;
-    skos:broader tax:esg-standin\/G .
+tax:esg-standin\/XC1 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XC1" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XC1" ;
+    skos:definition "An invented topic inside Stand-in Pillar XC: who sits on an issuer's board and how independent they are." ;
+    skos:broader tax:esg-standin\/XC .
 
-tax:esg-standin\/G2 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "G2" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic G2" ;
-    skos:definition "An invented topic inside Stand-in Pillar G: how an issuer pays its leaders." ;
-    skos:broader tax:esg-standin\/G .
+tax:esg-standin\/XC2 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XC2" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XC2" ;
+    skos:definition "An invented topic inside Stand-in Pillar XC: how an issuer pays its leaders." ;
+    skos:broader tax:esg-standin\/XC .
 
-tax:esg-standin\/G3 a skos:Concept ;
-    skos:inScheme tax:esg-standin ; skos:notation "G3" ; ifp:level 2 ;
-    skos:prefLabel "Stand-in Topic G3" ;
-    skos:definition "An invented topic inside Stand-in Pillar G: honest conduct, such as no bribes." ;
-    skos:broader tax:esg-standin\/G .
+tax:esg-standin\/XC3 a skos:Concept ;
+    skos:inScheme tax:esg-standin ; skos:notation "XC3" ; ifp:level 2 ;
+    skos:prefLabel "Stand-in Topic XC3" ;
+    skos:definition "An invented topic inside Stand-in Pillar XC: honest conduct, such as no bribes." ;
+    skos:broader tax:esg-standin\/XC .

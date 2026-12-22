@@ -8,7 +8,7 @@ ifp:SectorNodeShape a sh:NodeShape ;
     sh:targetClass ifp:SectorNode ;
     sh:property [ sh:path ifp:name ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ifp:code ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
-                  sh:pattern "^[0-9]{2}([0-9]{2}){0,2}$" ] ;
+                  sh:pattern "^[A-Z]([1-9][a-z]?)?$" ] ;
     sh:property [ sh:path ifp:hierarchyLevel ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ;
                   sh:minInclusive 1 ; sh:maxInclusive 3 ] ;
     sh:property [ sh:path ifp:partOfSector ;   sh:class ifp:SectorNode ] .

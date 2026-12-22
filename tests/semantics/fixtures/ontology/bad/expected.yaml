@@ -36,6 +36,9 @@ risk:
   - { node: factor_exposure/BAD-FEX-NO-VALUE, shape: FactorExposureShape, path: exposureValue, component: MinCountConstraintComponent }
   - { node: factor_exposure/BAD-FEX-RANGE,    shape: FactorExposureShape, path: exposureValue, component: MaxInclusiveConstraintComponent }
   - { node: factor_exposure/BAD-FEX-FACTOR,   shape: FactorExposureShape, path: toFactor,      component: ClassConstraintComponent }
+  - { node: factor_exposure/BAD-FEX-CHANGE-RANGE,   shape: FactorExposureShape, path: weeklyChange,          component: MaxInclusiveConstraintComponent }
+  - { node: factor_exposure/BAD-FEX-PREVIOUS-RANGE, shape: FactorExposureShape, path: previousExposureValue, component: MinInclusiveConstraintComponent }
+  - { node: factor_exposure/BAD-FEX-TWO-CHANGES,    shape: FactorExposureShape, path: weeklyChange,          component: MaxCountConstraintComponent }
   - { node: risk_factor/BAD-FAC-CODE,         shape: RiskFactorShape,     path: code,          component: PatternConstraintComponent }
 
 clients:

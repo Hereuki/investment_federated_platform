@@ -17,6 +17,7 @@ tax:macro-standin a skos:ConceptScheme ;
     ifp:standInFor "a licensed macro indicator taxonomy" ;
     ifp:synthetic true ;
     ifp:conceptClass ifp:MacroIndicator ;
+    ifp:idPrefix "MAC-" ;
     ifp:levels 1 .
 
 tax:macro-standin\/0001 a skos:Concept ;

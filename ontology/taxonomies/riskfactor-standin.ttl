@@ -1,9 +1,9 @@
 # Stand-in risk-factor scheme.
 #
 # Invented. It takes the place of a licensed risk-factor model, for which no
-# licence is held. It has one level: 8 factors. The factor ideas are common
-# textbook ones; no name, code, definition or number of a licensed model
-# appears here.
+# licence is held. It has one level: 8 factors. The eight factors are a list
+# of our own: taken together, their names are the list of no licensed model.
+# No name, code or definition of a licensed model appears here.
 #
 # The entity of a factor is id:risk_factor/FAC-<code>.
 
@@ -17,6 +17,7 @@ tax:riskfactor-standin a skos:ConceptScheme ;
     ifp:standInFor "Barra" ;
     ifp:synthetic true ;
     ifp:conceptClass ifp:RiskFactor ;
+    ifp:idPrefix "FAC-" ;
     ifp:levels 1 .
 
 tax:riskfactor-standin\/VALUE a skos:Concept ;
@@ -49,12 +50,12 @@ tax:riskfactor-standin\/GROWTH a skos:Concept ;
     skos:prefLabel "Stand-in Growth Factor" ;
     skos:definition "The invented factor for fast-growing issuers: sales and profits that rise quicker than others." .
 
-tax:riskfactor-standin\/YIELD a skos:Concept ;
-    skos:inScheme tax:riskfactor-standin ; skos:notation "YIELD" ; ifp:level 1 ;
-    skos:prefLabel "Stand-in Yield Factor" ;
-    skos:definition "The invented factor for income: instruments that pay out much cash compared with their price." .
+tax:riskfactor-standin\/CARRY a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "CARRY" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Carry Factor" ;
+    skos:definition "The invented factor for income earned by holding: instruments that pay more while they are held than others." .
 
-tax:riskfactor-standin\/LIQUIDITY a skos:Concept ;
-    skos:inScheme tax:riskfactor-standin ; skos:notation "LIQUIDITY" ; ifp:level 1 ;
-    skos:prefLabel "Stand-in Liquidity Factor" ;
-    skos:definition "The invented factor for ease of trading: instruments that change hands often and in size." .
+tax:riskfactor-standin\/TERM a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "TERM" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Term Factor" ;
+    skos:definition "The invented factor for time to repayment: instruments that pay back late against those that pay back soon." .

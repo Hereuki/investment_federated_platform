@@ -27,15 +27,15 @@ id:engagement\/BAD-ENG-STATUS a ifp:Engagement ;
     ifp:summary "Bad engagement: unknown status" ;
     ifp:engagementStatus "paused" .
 
-# A code outside the framework.
+# A code in a form the framework does not use: an initial and a digit.
 id:esg_topic\/BAD-TOPIC-CODE a ifp:EsgTopic ;
-    ifp:name "Bad topic: unknown code" ;
-    ifp:code "X9" ;
+    ifp:name "Bad topic: code of an initial and a digit" ;
+    ifp:code "E9" ;
     ifp:hierarchyLevel 2 .
 
 # Part of something that is not an ESG topic.
 id:esg_topic\/BAD-TOPIC-PARENT a ifp:EsgTopic ;
     ifp:name "Bad topic: parent is an issuer" ;
-    ifp:code "S1" ;
+    ifp:code "XB1" ;
     ifp:hierarchyLevel 2 ;
     ifp:partOfTopic id:issuer\/ISS-GL-0001 .

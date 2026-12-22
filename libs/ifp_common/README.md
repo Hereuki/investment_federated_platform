@@ -135,6 +135,30 @@ every other rule still holds.
 token itself (api/xregion-broker.md, 5.3):
 `verify_session_token(token, "query-api", keysets[caller.cell], caller, cell=caller.cell)`.
 
+### Keycloak tokens (`ifp_common.keycloak`)
+
+The check of tokens.md, 2.5, used by the four services that accept a Keycloak token.
+
+| Function | Example |
+|---|---|
+| `KeycloakVerifier(issuer, jwks_source, audience, allowed_azp, cache_seconds=600)` | session-service: `KeycloakVerifier("http://localhost:8082/realms/ifp", "http://keycloak:8080", "ifp-platform-eu", ["ifp-portal-eu", "sys-sample-dashboard"])` |
+| `await verifier.verify(token, allowed_azp=None)` | `KeycloakClaims` (`sub`, `azp`, `preferred_username`, `name`, `auth_time`, `exp`, `groups`, `system`, `raw`) |
+| `await verifier.jwks(force=False)` | the JWKS as Keycloak hands it out (session-service's `GET /v1/keycloak/jwks`) |
+| `session_service_jwks(url, signer=None)` | ask-service, oversight-service: `KeycloakVerifier(issuer, session_service_jwks("http://session-service-eu:8000"), ...)` |
+| `entitlements_from_claims(claims)` | `Entitlements(roles, regions, mandates, restricted_lists, walls)`; `.as_dict()` is the object of tokens.md, 2.4 and the policy input |
+| `require_fresh_sign_in(claims, max_age_seconds=900)` | 403 `fresh_sign_in_required` |
+| `require_person(allowed_azp=None)` | FastAPI dependency; reads `app.state.keycloak` |
+
+Order of the checks: present (401 `unauthenticated`); RS256 signature against the JWKS,
+`iss` equal to the setting, `exp` with 5 s leeway (401 `keycloak_token_invalid`, the log
+line `keycloak_token_check_failed` says which: `signature`, `issuer`, `expired`, ...);
+`aud` contains the platform audience (401 `keycloak_wrong_audience`); `azp` allowed (403
+`keycloak_client_not_allowed`). The JWKS is kept `cache_seconds` and read again once on an
+unknown key id, at most once every 10 seconds; an older JWKS is not used, so Keycloak away
+for longer than that is 503 `identity_unavailable`. A token may be up to 16 KiB (a person
+in about 200 groups has one of about 7 KB). `require_person` checks the service assertion of
+the request first, and audits a refused token as `call.refused` where `app.state.audit` is set.
+
 ### Envelopes (`ifp_common.envelope`)
 
 | Function | Example |
@@ -302,7 +326,6 @@ gap.
 
 ## Not yet
 
-- `keycloak`: checking Keycloak tokens (comes with session-service).
 - `templates`: prompt templates.
 - `ServiceClient.stream()` for Server-Sent Events.
 - `AuditClient` covers `POST /v1/events` only. The other paths of audit-service are called
@@ -318,7 +341,7 @@ Run from the repository root. Only Docker is needed.
 docker build -f deploy/images/python-base/Dockerfile --target test .
 ```
 
-This builds the base image and runs the unit tests of `tests/` while it builds: 786 cases,
+This builds the base image and runs the unit tests of `tests/` while it builds: 815 cases,
 of which the 9 database cases are skipped; 15 to 25 seconds*. Test names carry the case id
 of `docs/test-plans/shared-library.md` (`test_lib_05_...` is LIB-05).
 

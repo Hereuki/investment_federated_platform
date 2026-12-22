@@ -72,8 +72,12 @@ They are not tested here.
 | 37 | A redirect to a listed host is followed (the list is changed in the test). |
 | 38 | The list of download hosts: the model site and its file hosts, no look-alike names. |
 | 39 | A redirect away from https or from the list is refused. |
+| 45 | A server that ignores range and cuts every answer ends the job after a few tries (exit 1 after 1 + `MODEL_FETCH_RETRIES` requests, with the waits in between). |
+| 46 | A line that breaks again and again still finishes while the file grows (more broken answers than `MODEL_FETCH_RETRIES`). |
+| 47 | A file is written to the disk before it gets its final name (`fsync` of the file, the rename, `fsync` of the folder; `.complete` last). |
 
-Case 28 also covers a pins file with no licence, an empty one and a placeholder.
+Case 28 also covers a pins file with no licence, an empty one and a placeholder. The numbers
+40 to 44 are the cases in the running platform, further down.
 
 ## Checked against the real model site: `checks/real.sh`
 
@@ -109,6 +113,8 @@ These need the internet and about 3 GB of disk. They are not part of the build.
 - A web proxy between the job and the model site*.
 - A line so slow that a request times out again and again*.
 - A redirect of the real model site to a host that is not listed (it did not happen)*.
+- A crash of the machine (or of the virtual machine of Docker) right after a download. Case
+  47 shows only the order of the steps*.
 - The pin tool `tools/pin_models.py` has no unit test. It was run against the real site:
   it printed a file equal to `pins.json`, and it stopped with exit code 1 on a copy of the
   pins with a wrong licence and on one with no licence.

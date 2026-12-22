@@ -94,7 +94,8 @@ class Settings(BaseSettings):
 
 
 def _write_json(path: str, data: dict) -> None:
-    """Temporary name in the same folder, then rename: a reader never sees half a file."""
+    """Temporary name in the same folder, written to the disk, then rename: a reader never
+    sees half a file. The rename is written to the disk too."""
     temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(data, handle, indent=2)
@@ -103,6 +104,7 @@ def _write_json(path: str, data: dict) -> None:
         os.fsync(handle.fileno())
     os.chmod(temporary, fetch.FILE_MODE)
     os.replace(temporary, path)
+    fetch._sync(os.path.dirname(path))
 
 
 def _already_complete(models_dir: str, pins_digest: str) -> bool:

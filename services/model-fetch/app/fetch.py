@@ -1,7 +1,8 @@
 """Download one pinned file, check it, put it in place.
 
-A file is written to "<target>.part" first. When its size and SHA-256 are right it is renamed
-to its final name. So a file with a final name is always complete and checked.
+A file is written to "<target>.part" first. When its size and SHA-256 are right it is written
+to the disk (fsync) and renamed to its final name. So a file with a final name is always
+complete and checked.
 
 A broken download continues where it stopped (HTTP Range). If the server does not support
 that, the file is fetched again from the start.
@@ -31,7 +32,7 @@ from app.pins import Pinned, Wanted
 CHUNK = 1024 * 1024
 TIMEOUT_SECONDS = 60  # default of MODEL_FETCH_TIMEOUT_SECONDS: per connection and per read
 RETRIES = 5  # default of MODEL_FETCH_RETRIES: tries per file
-MAX_TRIES = 200  # the most requests for one file, however much each one brought
+MAX_TRIES = 200  # the most requests for one file, however far each one got
 DISK_MARGIN = 64 * 1024 * 1024
 USER_AGENT = "ifp-model-fetch"  # no token and no cookie is ever sent
 FILE_MODE = 0o644
@@ -160,6 +161,15 @@ def _remove(path: str) -> None:
         pass
 
 
+def _sync(path: str) -> None:
+    """Have the file system write `path` (a file or a folder) to the disk now."""
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def _host(url: str) -> str:
     return urllib.parse.urlsplit(url).netloc or url
 
@@ -191,9 +201,12 @@ def download(
     `continued(have)` is called each time the server agrees to send the rest of a partial
     file of `have` bytes (HTTP 206).
 
-    `failures` counts tries in a row that brought no new bytes; `retries` of them end the
-    download. A try that brought bytes and then broke sets it back to 0, so a long download
-    over a poor line can go on; `tries` caps the whole thing.
+    `failures` counts tries in a row that made no progress; `retries` of them end the
+    download. Progress is a partial file that is longer than it ever was in this call
+    (`best`). A try that got that far and then broke sets `failures` back to 0, so a long
+    download over a poor line can go on. Bytes alone are no progress: a server that ignores
+    Range and breaks every answer at the same place sends the same start again and again.
+    `tries` caps the whole thing.
 
     The default opener follows redirects to listed hosts only (check_redirect), honours
     HTTPS_PROXY and NO_PROXY, and keeps no cookies. The only header added is the user agent
@@ -202,6 +215,7 @@ def download(
     opener = opener or urllib.request.build_opener(_ListedRedirects(url, pinned.name))
     failures = 0
     tries = 0
+    best = 0  # the longest the partial file ever was
     restarts = 0  # times the server refused to continue our partial file
     last_problem = "no answer"
     other_size = f"the server offers another size than the pinned {pinned.size} bytes"
@@ -212,6 +226,7 @@ def download(
             have = 0
         if have == pinned.size and os.path.exists(part):
             return
+        best = max(best, have)
         if failures >= retries or tries >= MAX_TRIES:
             raise could_not_download(pinned, url, f"{last_problem}; tried {tries} times")
         if failures:
@@ -269,7 +284,7 @@ def download(
                 # The answer ended without an error and without all bytes: a broken line.
                 # (A file of another size was refused above, where the server states its size.)
                 last_problem = "the answer ended early"
-                failures = 0 if written else failures + 1
+                failures = 0 if have + written > best else failures + 1
         except urllib.error.HTTPError as exc:
             if exc.code == 416:  # our partial file is not a prefix the server accepts
                 _remove(part)
@@ -287,7 +302,7 @@ def download(
         except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError, OSError) as exc:
             reason = getattr(exc, "reason", None)
             last_problem = type(reason if isinstance(reason, BaseException) else exc).__name__
-            failures = 0 if written else failures + 1
+            failures = 0 if have + written > best else failures + 1
 
 
 def missing_bytes(wanted: Wanted) -> int:
@@ -343,7 +358,12 @@ def fetch_file(
         got = sha256_of(part)
         if got == pinned.sha256:
             os.chmod(part, FILE_MODE)
+            # To the disk before the rename, and the rename to the disk before anything later
+            # (".complete" is written to the disk too): after a crash of the machine a final
+            # name must not stand for bytes that never left the memory.
+            _sync(part)
             os.replace(part, target)
+            _sync(folder)
             return "downloaded"
         _remove(part)
         refused = not_pinned(pinned, f"expected SHA-256 {pinned.sha256}, got {got}")

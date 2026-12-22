@@ -617,3 +617,72 @@ def test_39_a_redirect_away_from_https_or_from_the_list_is_refused(new_url, word
         fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", new_url, "file")
     fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", "https://us.aws.cdn.hf.co/x?y=1", "file")
     fetch.check_redirect("https://huggingface.co/a/b/resolve/c/file", "https://huggingface.co/api/other", "file")
+
+
+def test_45_a_server_that_ignores_range_and_cuts_every_answer_ends_the_job_after_a_few_tries(
+    site, models, lock_file, capsys
+):
+    """Every answer starts the file again and breaks at the same place: bytes arrive, but the
+    file never gets longer. That is no progress, so the tries are counted and waited for."""
+    site.rules[LLM_FILE] = {"ignore_range": True, "drop_after": 1_000_000}
+    waits = []
+    code = run(settings(site, models, model_fetch_retries=3), models, lock_file, sleep=waits.append)
+    assert code == EXIT_NOT_DOWNLOADED
+    assert "could not download tiny.gguf" in capsys.readouterr().err
+    asked = sum(1 for path, _ in site.requests if path == LLM_PATH)
+    assert asked == 1 + 3  # the first answer was progress; MODEL_FETCH_RETRIES more were not
+    assert waits == [1, 2]  # it waits between the tries, longer each time
+    assert os.path.getsize(os.path.join(models, "llm", LLM_FILE + ".part")) == 1_000_000  # what arrived is kept
+    assert not os.path.exists(os.path.join(models, "llm", LLM_FILE))
+    assert not os.path.exists(os.path.join(models, ".complete"))
+
+
+def test_46_a_line_that_breaks_again_and_again_still_finishes_while_the_file_grows(site, models, lock_file):
+    """More broken answers than MODEL_FETCH_RETRIES, but each one makes the file longer."""
+    site.rules[LLM_FILE] = {"drop_after": 500_000}
+    waits = []
+    code = run(settings(site, models, model_fetch_retries=2), models, lock_file, sleep=waits.append)
+    assert code == 0
+    ranges = [header for path, header in site.requests if path == LLM_PATH]
+    assert len(ranges) > 2 + 1 and ranges[0] is None
+    starts = [int(header[len("bytes="):-1]) for header in ranges[1:]]
+    assert starts == sorted(set(starts))  # every request continues further on
+    assert waits == []  # a try that made the file longer is not waited for
+    with open(os.path.join(models, "llm", LLM_FILE), "rb") as handle:
+        assert handle.read() == LLM_DATA
+
+
+def test_47_a_file_is_written_to_the_disk_before_it_gets_its_final_name(site, models, lock_file, monkeypatch):
+    """The order for every downloaded file: its bytes to the disk, the rename, the folder to
+    the disk. `.complete` gets its name after all of them."""
+    steps = []
+    real_sync, real_replace = fetch._sync, os.replace
+
+    def sync(path):
+        steps.append(("sync", path))
+        real_sync(path)
+
+    def replace(source, target):
+        steps.append(("replace", source, target))
+        real_replace(source, target)
+
+    monkeypatch.setattr(fetch, "_sync", sync)
+    monkeypatch.setattr(os, "replace", replace)
+    assert go(site, models, lock_file) == 0
+    for relative in EXPECTED_TREE:
+        if "/" not in relative:
+            continue  # checksums.json and .complete
+        target = os.path.join(models, relative)
+        renamed = steps.index(("replace", target + ".part", target))
+        assert steps[renamed - 1] == ("sync", target + ".part"), relative
+        assert steps[renamed + 1] == ("sync", os.path.dirname(target)), relative
+    marker = os.path.join(models, ".complete")
+    assert steps[-2:] == [("replace", marker + ".tmp", marker), ("sync", models)]
+
+    synced = []
+    real_fsync = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (synced.append(os.fstat(fd).st_ino), real_fsync(fd)))
+    monkeypatch.setattr(fetch, "_sync", real_sync)
+    for path in (os.path.join(models, "llm", LLM_FILE), os.path.join(models, "llm")):
+        fetch._sync(path)  # a file and a folder
+    assert synced == [os.stat(os.path.join(models, "llm", LLM_FILE)).st_ino, os.stat(os.path.join(models, "llm")).st_ino]

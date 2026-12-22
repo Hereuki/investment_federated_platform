@@ -70,8 +70,9 @@ depends on the host: every file must have its pinned size and SHA-256.
    job was stopped and started again. If the server cannot do that, the file is fetched again
    from the start.
 3. When the size is right, the SHA-256 of the whole file is checked.
-4. Only then is it renamed to its final name. A file with a final name is always complete
-   and checked.
+4. Only then is it written to the disk (`fsync`) and renamed to its final name, and the
+   rename is written to the disk too. A file with a final name is always complete and
+   checked, also after a crash of the machine. `.complete` is written the same way, last.
 
 A wrong checksum or a wrong size counts as a failed try: the downloaded file is deleted and
 the file is fetched again, up to `MODEL_FETCH_RETRIES` tries. If it is still wrong, nothing
@@ -118,9 +119,12 @@ site agreed to send only the rest of a partial file), `file_downloaded`, `file_k
 Every request carries the user agent `ifp-model-fetch` and no token or cookie.
 
 It tries a failing request `MODEL_FETCH_RETRIES` times, waiting 1, 2, 4, 8 ... seconds in
-between (at most 30). A try that brought new bytes before it broke does not count. An answer
-that says the file is not there (HTTP 4xx) ends the job at once. Before a download it checks
-that the volume can be written and has room for what is still missing.
+between (at most 30). A try that made the partial file longer than it ever was before it
+broke does not count. Bytes alone are not enough: when a server ignores `Range` and breaks
+every answer at the same place, the file does not grow, the tries count, and the job ends
+with code 1 after `MODEL_FETCH_RETRIES` of them. An answer that says the file is not there
+(HTTP 4xx) ends the job at once. Before a download it checks that the volume can be written
+and has room for what is still missing.
 
 ## Exit codes
 
@@ -198,9 +202,14 @@ read `docker compose logs model-fetch` (`TESTPLAN.md`, cases 40 and 41).
 
 On one machine and one internet line. Docker Desktop on Windows 11, 12 processors.
 
-- Test stage: 77 tests pass.
+- Test stage: 80 tests pass.
 - `checks/real.sh`, all five parts: every line held. While it ran, another full copy of the
-  platform was running on the same machine (load average about 40 on 12 processors).
+  platform was running on the same machine (load average about 40 on 12 processors). This
+  was before the last change to the download code (what counts as progress; `fsync` before
+  the rename). After that change parts 1 and 2 were run again and held, and part 3 was
+  started and stopped after 52 seconds: the 8 files of the embedding model (134 038 167
+  bytes) were in the volume and equal to the pins. The full parts 3 to 5 were not run
+  again*.
   - First run: 9 files, 2 631 318 423 bytes, in 686 seconds (11 minutes 26 seconds; about
     3.8 MB a second). The model site sent the two large files on to `us.aws.cdn.hf.co`.
   - Second run with no network: exit code 0 after 13 seconds, and after 5 seconds in a

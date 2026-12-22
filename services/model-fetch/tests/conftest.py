@@ -42,6 +42,8 @@ class FakeSite:
         # path suffix -> rule. Rules: {"redirect": True}, {"redirect": True, "to_host": name},
         # {"drop_after": n, "times": k}, {"ignore_range": True}, {"status": code, "times": k},
         # {"body": bytes}. A rule with "times" may name the rule that follows it: "then".
+        # "ignore_range" and "drop_after" together: every answer starts the file again and
+        # breaks at the same place.
         self.rules = {}
         self.lock = threading.Lock()
         self.port = 0

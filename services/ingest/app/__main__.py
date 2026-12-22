@@ -1,19 +1,8 @@
-"""ingest: skeleton stub job. Run with: python -m app
-
-It reads its settings, logs one line ("skeleton: nothing to do yet") and exits with code 0.
-"""
+"""ingest-batch: python -m app is the same as python -m app.cli run."""
 
 import sys
 
-from ifp_common.stub import run_stub_job
-
-from app.config import load_settings
-
-
-def main() -> int:
-    settings = load_settings()
-    return run_stub_job(settings)
-
+from app.cli import main
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:] or ["run"]))

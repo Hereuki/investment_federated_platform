@@ -2,20 +2,24 @@
 
 full plan: docs/test-plans/ingest.md
 
-## Skeleton cases (implemented now)
+## Unit cases (`tests/test_ingest_units.py`, the test stage)
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f services/ingest/Dockerfile --target test .` from the repository root.
+Settings named when missing; another service name refused; the wall tag has no default
+(empty, missing, unregistered, other cell, wrong kind); a row resident in the other region is
+refused; the shape checks of holdings (range, scale, datatype); a `known_at` in the future is
+`bad_time`; the load order of the real plans; a cycle is a defect; only this cell's walls; a
+derived product weaker than its input and an internal product behind no wall without an
+approval are refused (A6).
 
-| # | Case | Test |
-|---|---|---|
-| 1 | the job logs one line, `skeleton: nothing to do yet`, and exits 0 | `test_the_job_logs_one_line_and_exits_0` |
-| 2 | the job can run again | `test_the_job_can_run_again` |
-| 3 | each required setting, when missing, is named in the message | `test_a_missing_setting_is_named` |
-| 4 | a missing setting stops the start: exit code not 0, plain message, no traceback | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 5 | the image refuses to start under another `IFP_SERVICE` | `test_the_image_refuses_another_service_name` |
+## Slice check (`compose.test.yaml`, `itest/check_slice.py`)
 
-## Later
+Holdings and factor exposures of M-EU-001 in record-db with walls {M-EU-001}, exposures on
+2026-12-11 and 2026-12-18; exactly the five planted rejects; every batch done; a second run
+loads nothing; as `ingest_writer` an UPDATE, a DELETE, an unknown wall, a wrong residency, a
+row without walls and a write to `ctl.wall` are refused by the database; one opened and one
+closed audit event per batch, `release.loaded` at each run, every call with an assertion.
 
-The cases of the real service come with the branch that builds it. They are listed in the
-full plan.
+## Not tested
+
+ING cases of the full plan beyond these; catalog registration against a real catalog-api;
+`manifest_mismatch`, `file_hash_mismatch` and a lost database during a batch.

@@ -13,9 +13,16 @@ USER root
 COPY services/ingest/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/ingest/app /app/app
+# The generated files this image holds (generated-layout.md, 7.1).
+COPY generated/db/record /app/generated/db/record
+COPY generated/ingest /app/generated/ingest
+COPY generated/checks /app/generated/checks
+COPY generated/catalog /app/generated/catalog
+COPY generated/policy/data.json /app/generated/policy/data.json
+COPY generated/release.json /app/generated/release.json
 RUN python -m compileall -q /app/app
 USER 10001:10001
-CMD ["python", "-m", "app"]
+CMD ["python", "-m", "app.cli", "run"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
 FROM service AS test
@@ -24,6 +31,10 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY services/ingest/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider /app/tests
+
+# ---- itest: the fakes and the checker of compose.test.yaml (not part of the run-time image).
+FROM service AS itest
+COPY services/ingest/itest /app/itest
 
 # ---- run-time image (the last stage, so it is the default target).
 FROM service

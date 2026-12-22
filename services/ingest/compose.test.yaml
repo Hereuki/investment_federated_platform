@@ -1,0 +1,145 @@
+# Compose test of ingest-batch: the slice check of plan branch 12.
+# PostgreSQL of the platform's image with deploy/db/record, the keys of keys-init, seed-data
+# (global and cell), a fake audit service and catalog stub, ingest-batch twice, and the checker.
+# Not part of the platform's Compose project. From the repository root:
+#
+#   docker compose -f services/ingest/compose.test.yaml -p dd-ingest run --build --rm check
+#   docker compose -f services/ingest/compose.test.yaml -p dd-ingest down -v --rmi local
+#
+# No published port, no bind mount. All values below are TEST values.
+
+x-job: &job
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+
+services:
+  volumes-init-global:
+    build: {context: ../.., dockerfile: services/volumes-init/Dockerfile}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment: {IFP_CELL: global, IFP_REGION: GLOBAL, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: global}
+    network_mode: none
+    volumes:
+      - {type: volume, source: models, target: /vol/models}
+      - {type: volume, source: global-ref, target: /vol/global-ref}
+
+  volumes-init:
+    build: {context: ../.., dockerfile: services/volumes-init/Dockerfile}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: cell,
+                  VOLUMES_INIT_SLOTS: "10"}
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+
+  keys:
+    <<: *job
+    build: {context: ../.., dockerfile: services/keys-init/Dockerfile}
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys}
+    network_mode: none
+    volumes: [{type: volume, source: keys, target: /keys}]
+    depends_on: {volumes-init: {condition: service_completed_successfully}}
+
+  ref-publish:
+    <<: *job
+    build: {context: ../.., dockerfile: services/seed-data/Dockerfile}
+    environment: {IFP_CELL: global, IFP_REGION: GLOBAL, IFP_SERVICE: ref-publish, SEED_SCOPE: global,
+                  SEED_OUT_DIR: /landing, SEED_VALUE: "20261221"}
+    network_mode: none
+    volumes: [{type: volume, source: global-ref, target: /landing}]
+    depends_on: {volumes-init-global: {condition: service_completed_successfully}}
+
+  seed-data:
+    <<: *job
+    build: {context: ../.., dockerfile: services/seed-data/Dockerfile}
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: seed-data, SEED_SCOPE: cell,
+                  SEED_OUT_DIR: /landing, SEED_VALUE: "20261221"}
+    network_mode: none
+    volumes: [{type: volume, source: landing, target: /landing}]
+    depends_on: {volumes-init: {condition: service_completed_successfully}}
+
+  record-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment:
+      IFP_DB_ROLE: record
+      IFP_REGION: EU
+      POSTGRES_PASSWORD: test-pg-record
+      IFP_PW_RECORD_OWNER: test-record-owner
+      IFP_PW_INGEST_WRITER: test-ingest-writer
+      IFP_PW_TICK_WRITER: test-tick-writer
+      IFP_PW_BUILDER_READER: test-builder-reader
+      IFP_PW_STEWARD_RO: test-steward-ro
+      IFP_PW_STEWARD_ALLWALLS: test-steward-allwalls
+    shm_size: 256m
+    volumes: [{type: volume, source: record-db-data, target: /var/lib/postgresql}]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+    mem_limit: 512m
+
+  fakes:
+    build: {context: ../.., dockerfile: services/ingest/Dockerfile, target: itest}
+    command: ["python", "/app/itest/fakes.py"]
+    mem_limit: 128m
+
+  ingest: &ingest
+    <<: *job
+    build: {context: ../.., dockerfile: services/ingest/Dockerfile}
+    environment: &ingest-env
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ingest-batch
+      IFP_KEYS_DIR: /run/ifp/keys
+      RECORD_DB_HOST: record-db
+      RECORD_DB_NAME: record
+      IFP_PW_RECORD_OWNER: test-record-owner
+      IFP_PW_INGEST_WRITER: test-ingest-writer
+      CATALOG_URL: "http://fakes:8000"
+      AUDIT_URL: "http://fakes:8000"
+      LANDING_DIRS: "/landing/global:/landing/cell"
+      INGEST_WAIT_SECONDS: "120"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: landing, target: /landing/cell, read_only: true}
+      - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      seed-data: {condition: service_completed_successfully}
+      record-db: {condition: service_healthy}
+      fakes: {condition: service_started}
+    mem_limit: 768m
+
+  ingest-again:
+    <<: *ingest
+    depends_on: {ingest: {condition: service_completed_successfully}}
+
+  check:
+    build: {context: ../.., dockerfile: services/ingest/Dockerfile, target: itest}
+    user: "10001:10001"
+    command: ["python", "/app/itest/check_slice.py"]
+    depends_on: {ingest-again: {condition: service_completed_successfully}}
+
+volumes:
+  models: {}
+  global-ref: {}
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  record-db-data: {}

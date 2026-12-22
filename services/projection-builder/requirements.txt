@@ -3,4 +3,7 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# Reads agents/<agent>/questions.yaml, the stand-in for generated/questions/<agent>.tests.json
+# (the same version as compiler/requirements.txt).
+PyYAML==6.0.5

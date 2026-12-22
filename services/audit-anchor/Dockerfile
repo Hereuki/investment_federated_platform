@@ -16,8 +16,8 @@ COPY services/audit-anchor/app /app/app
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
-# No web framework here: the memory limit of this service is 32 MiB (see app/main.py).
-CMD ["python", "-m", "app"]
+# The memory limit of this service is 64 MiB. README.md gives the measured figures.
+CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
 FROM service AS test

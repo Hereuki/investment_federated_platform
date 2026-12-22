@@ -3,9 +3,8 @@
 The same image runs as "ref-publish" (SEED_SCOPE=global, the GLOBAL data products) and as
 "seed-data-<cell>" (SEED_SCOPE=cell, that cell's regional data products).
 
-SKELETON: no data product exists yet, so no product folder is written. The job still does
-everything around it for real: it checks its settings and its output folder, writes the
-completion marker last, and skips when the marker of the same scope, cell and seed is there.
+It runs the generators of data-products/ through seedlib, then writes the completion marker
+last, and skips when the marker of the same scope, cell, seed and products is there.
 
 Exit codes: 0 done or already complete; 1 a setting is missing or wrong (message of
 ifp_common.settings); 2 the output could not be written or belongs to another run (plain
@@ -21,7 +20,7 @@ from ifp_common.logging import log_event, setup_logging
 from ifp_common.settings import BaseSettings
 from pydantic import field_validator, model_validator
 
-from app.landing import SeedError, write_landing
+from app.landing import GeneratorFailed, SeedError, write_landing
 
 IFP_SERVICE = "seed-data"
 EXIT_NOT_WRITTEN = 2
@@ -76,7 +75,12 @@ class Settings(BaseSettings):
 def run(settings: Settings) -> int:
     cell = None if settings.seed_scope == "global" else settings.ifp_cell
     try:
-        outcome = write_landing(settings.seed_out_dir, settings.seed_scope, cell, settings.seed_value)
+        outcome = write_landing(settings.seed_out_dir, settings.seed_scope, cell, settings.seed_value,
+                                settings.ifp_region if cell else None)
+    except GeneratorFailed as exc:
+        log_event("seed_data.failed", "error", scope=settings.seed_scope)
+        print(f"seed-data: {exc}", file=sys.stderr, flush=True)
+        return 1
     except SeedError as exc:
         log_event("seed_data.failed", "error", scope=settings.seed_scope)
         print(f"seed-data: {exc}", file=sys.stderr, flush=True)
@@ -87,7 +91,6 @@ def run(settings: Settings) -> int:
         seed=settings.seed_value,
         products=outcome.products,
         rows=outcome.rows,
-        skeleton=True,
     )
     return 0
 

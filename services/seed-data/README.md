@@ -7,47 +7,21 @@ names:
 - `seed-data-<cell>` (once per cell): that cell's synthetic regional data products, into the
   volume `<cell>-landing`.
 
-## Skeleton: what it does now
+## What it does
 
-No data product exists yet, so **no data is written**. Everything around the data is real:
-
-- It checks its settings and its output folder.
-- It writes a completion marker, `_seed.json`, last.
-- When the marker of the same scope, cell, seed and list of data products is already there, it skips.
-- It refuses to write into a folder that another run filled.
-
-The marker:
+It runs the generators of `data-products/` (copied into the image at `/app/data-products`)
+through seedlib's runner (`data-products/README.md`, section 3): every batch product of its
+scope, one folder per product with its `.jsonl` files and `_manifest.json` written last.
+Then it writes its own marker, `_seed.json`, last of all:
 
 ```json
-{
-  "version": 1,
-  "scope": "cell",
-  "cell": "eu",
-  "seed": 20261221,
-  "products": [],
-  "rows": 0,
-  "complete": true
-}
+{"version": 1, "scope": "cell", "cell": "eu", "seed": 20261221,
+ "products": ["derived.factor_exposures", "..."], "rows": <lines of all its files>, "complete": true}
 ```
 
-For scope `global` the cell is `null`.
-
-## Later
-
-The job will call the generator of each data product
-(`docs/contracts/generated-layout.md`, sections 3.5 and 3.6). Each product gets its own folder
-with its `.jsonl` files and a `_manifest.json`, written last for that product:
-
-```
-<landing root>/<product id>/<object>.jsonl
-<landing root>/<product id>/_manifest.json
-<landing root>/_seed.json                    this job's marker, written last of all
-```
-
-The reader (`ingest-batch`) looks at product folders and ignores a folder without
-`_manifest.json`. A file in the root, such as `_seed.json`, is not a product folder.
-
-The same seed gives the same bytes.
+When the marker of the same scope, cell, seed and list of products is there, it skips. It
+refuses to write into a folder that another run (or the skeleton, with no products) filled.
+For scope `global` the cell is `null`. The same seed gives the same bytes.
 
 ## Settings
 
@@ -71,7 +45,7 @@ landing volume at `SEED_OUT_DIR`, writable, prepared by `volumes-init`.
 | Code | When |
 |---|---|
 | 0 | Done (`seed_data.done`), or already complete (`seed_data.already_complete`). |
-| 1 | A setting is missing or wrong. Nothing was written. |
+| 1 | A setting is missing or wrong (nothing was written), or a generator failed (its folder has no manifest; the seedlib lines are on stderr). |
 | 2 | The output folder is missing or not writable, its marker cannot be read or is not complete, or it was filled by a run with another scope, cell, seed or list of data products. A plain message on stderr says which. |
 
 Data of two runs is never mixed. To make the data again, reset the volumes
@@ -90,8 +64,6 @@ The second command runs the unit tests of `tests/`. The cases are in `TESTPLAN.m
 
 ## Measured
 
-- Test stage: 27 tests pass.
-- On a landing volume prepared by `volumes-init`: the first run wrote the marker, the second
-  run skipped, a run with another seed stopped with code 2 and left the marker as it was. The
-  same for `ref-publish` on the global volume (first run). Measured once.
-- Time and memory with real data: not measured*. There is no data yet.
+- Test stage: 27 tests pass (about 20 s; each case runs the generators).
+- In `services/ingest/compose.test.yaml`: ref-publish and seed-data-eu fill fresh volumes that
+  ingest-batch loads (1,567 graph rows and 3,036 series points in cell eu). Measured once.

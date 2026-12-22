@@ -45,17 +45,17 @@ def last_log(result):
 
 # ---- what it must do
 
-def test_01_a_cell_run_writes_the_marker_and_no_product_folder(out):
+def test_01_a_cell_run_writes_every_cell_product_then_the_marker(out):
     result = run_job(CELL_ENV, out)
     assert result.returncode == 0, result.stderr
-    assert os.listdir(out) == ["_seed.json"]
-    assert marker(out) == {
-        "version": 1, "scope": "cell", "cell": "eu", "seed": 20261221,
-        "products": [], "rows": 0, "complete": True,
-    }
+    products = [p for p, _ in landing.PRODUCTS["cell"]]
+    assert "internal.holdings" in products and "derived.factor_exposures" in products
+    assert sorted(os.listdir(out)) == sorted(products + ["_seed.json"])
+    content = marker(out)
+    assert content["products"] == products and content["rows"] > 0 and content["cell"] == "eu"
     log = last_log(result)
     assert log["event"] == "seed_data.done" and log["service"] == "seed-data"
-    assert log["detail"] == {"scope": "cell", "seed": 20261221, "products": 0, "rows": 0, "skeleton": True}
+    assert log["detail"] == {"scope": "cell", "seed": 20261221, "products": len(products), "rows": content["rows"]}
 
 
 def test_02_a_global_run_under_the_name_ref_publish_writes_cell_null(out):
@@ -93,13 +93,16 @@ def test_05_the_same_seed_gives_the_same_bytes(tmp_path):
     assert (first / "_seed.json").read_bytes() == (second / "_seed.json").read_bytes()
 
 
-def test_06_a_reader_that_looks_for_product_folders_finds_none(out):
+def test_06_a_reader_finds_one_folder_with_a_manifest_per_product(out):
     assert run_job(CELL_ENV, out).returncode == 0
     products = [
         name for name in os.listdir(out)
         if os.path.isdir(os.path.join(out, name)) and os.path.isfile(os.path.join(out, name, "_manifest.json"))
     ]
-    assert products == []
+    assert sorted(products) == sorted(p for p, _ in landing.PRODUCTS["cell"])
+    with open(os.path.join(out, "internal.holdings", "_manifest.json"), encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    assert manifest["cell"] == "eu" and manifest["files"][0]["rows"] == 44
 
 
 def test_07_other_files_in_the_folder_are_left_alone(out):
@@ -131,14 +134,16 @@ def test_20_a_folder_filled_by_another_run_is_refused_and_kept(out, first, secon
 def test_20b_a_folder_marked_complete_with_another_product_list_is_refused(out, monkeypatch):
     """A volume kept from a version with other products (the skeleton has none) is not
     taken for filled."""
-    assert run_job(CELL_ENV, out).returncode == 0          # the skeleton's marker: no product
-    before = open(os.path.join(out, "_seed.json"), "rb").read()
-    monkeypatch.setitem(landing.PRODUCTS, "cell", (("ref.instruments", None),))
-    with pytest.raises(landing.SeedError, match="another version of this job.*docker compose down -v"):
-        landing.write_landing(out, "cell", "eu", 20261221)
-    assert open(os.path.join(out, "_seed.json"), "rb").read() == before
-    # The other way round: a marker that lists products, read by a version that makes none.
     content = landing._marker_content("cell", "eu", 20261221)
+    content["products"] = []                                # the skeleton's marker: no product
+    with open(os.path.join(out, "_seed.json"), "w", encoding="ascii") as handle:
+        json.dump(content, handle)
+    before = open(os.path.join(out, "_seed.json"), "rb").read()
+    with pytest.raises(landing.SeedError, match="another version of this job.*docker compose down -v"):
+        landing.write_landing(out, "cell", "eu", 20261221, "EU")
+    assert open(os.path.join(out, "_seed.json"), "rb").read() == before
+    # The other way round: a marker that lists a product this version does not make.
+    content["products"] = ["ref.instruments"]
     with open(os.path.join(out, "_seed.json"), "w", encoding="ascii") as handle:
         json.dump(content, handle)
     result = run_job(CELL_ENV, out)

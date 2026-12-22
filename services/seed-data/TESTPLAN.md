@@ -13,12 +13,12 @@ a case is the number in its test name.
 
 | # | Case |
 |---|---|
-| 01 | A cell run writes the marker `_seed.json` and no product folder; the log line says scope, seed, 0 products, 0 rows, skeleton. |
+| 01 | A cell run writes one folder per cell product, then the marker `_seed.json` with the products and their rows; the log line says scope, seed, products, rows. |
 | 02 | A global run under the name `ref-publish` writes the marker with cell `null`. |
 | 03 | The marker is plain JSON with LF line ends, mode 644, and no temporary file is left. |
 | 04 | A second run skips and changes nothing. |
 | 05 | The same seed gives the same bytes in another folder. |
-| 06 | A reader that looks for product folders with a `_manifest.json` finds none. |
+| 06 | A reader that looks for product folders with a `_manifest.json` finds exactly the cell's products; `internal.holdings` has 44 lines. |
 | 07 | Other files in the folder are left alone. |
 
 ## What it must refuse
@@ -43,6 +43,5 @@ a case is the number in its test name.
 
 ## Not tested
 
-- Real data: the generators and their row counts, the planted cases, and that the same seed
-  gives the same bytes for real files. They come with the data products.
-- `ingest-batch` reading the landing root: it is a stub in the skeleton.
+- The row counts and planted cases of each generator: `data-products/TESTPLAN.md`. Their load
+  is checked by `services/ingest/compose.test.yaml`.

@@ -7,8 +7,10 @@ NEVER business content. "ids" holds identifiers only. "detail" holds counts, dur
 codes and error codes. No question, answer, fact value, prompt, person's name or token.
 
 To make a mistake harder, log_event() accepts only flat values in "detail" (text, numbers,
-true/false, nothing, or a list of those) and cuts long text. That is a safety net, not a
-licence: the caller still decides what is safe to write.
+true/false, nothing, or a list of those) and cuts long text. A field named like content
+(question, answer, prompt, facts, token, ...) is dropped, and a warning event
+"log_field_dropped" names it, so content cannot slip in by habit. That is a safety net, not
+a licence: the caller still decides what is safe to write.
 """
 
 from __future__ import annotations
@@ -24,6 +26,12 @@ from ifp_common import clock
 
 LEVELS = {"debug": 10, "info": 20, "warning": 30, "error": 40}
 MAX_TEXT = 200
+
+# Names a log field may not have, in "ids" or in "detail" (compared in lower case).
+CONTENT_FIELDS = frozenset({
+    "question", "answer", "prompt", "facts", "fact", "fact_values", "statement",
+    "token", "password", "secret", "authorization",
+})
 
 _write_lock = threading.Lock()
 _threshold: int | None = None
@@ -54,6 +62,15 @@ def log_event(event: str, level: str = "info", *, ids: dict | None = None, **det
     """Write one log line. `ids` holds identifiers only; `detail` holds counts and codes."""
     if level not in LEVELS:
         raise ValueError(f"unknown log level {level!r}; use debug, info, warning or error")
+    dropped = sorted(
+        {str(key) for key in detail if str(key).lower() in CONTENT_FIELDS}
+        | {str(key) for key in (ids or {}) if str(key).lower() in CONTENT_FIELDS}
+    )
+    if dropped:
+        detail = {key: value for key, value in detail.items() if str(key) not in dropped}
+        ids = {key: value for key, value in (ids or {}).items() if str(key) not in dropped}
+        # Names only, never the values. Written even when the line itself is below the level.
+        log_event("log_field_dropped", "warning", fields=dropped, in_event=str(event)[:MAX_TEXT])
     threshold = _threshold if _threshold is not None else _level_from_env()
     if LEVELS[level] < threshold:
         return

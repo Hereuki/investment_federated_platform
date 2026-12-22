@@ -15,7 +15,7 @@ _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 
 def new_id(prefix: str) -> str:
     """A new random id, for example new_id("ses") -> "ses_9a1b...e8f9"."""
-    if not _PREFIX.match(prefix):
+    if not _PREFIX.fullmatch(prefix):
         raise ValueError("an id prefix is lower-case letters and digits, starting with a letter")
     return f"{prefix}_{secrets.token_hex(16)}"
 
@@ -25,7 +25,7 @@ def is_id(value: str, prefix: str) -> bool:
     if not isinstance(value, str):
         return False
     head, sep, tail = value.rpartition("_")
-    return sep == "_" and head == prefix and _HEX32.match(tail) is not None
+    return sep == "_" and head == prefix and _HEX32.fullmatch(tail) is not None
 
 
 def new_request_id() -> str:
@@ -35,4 +35,4 @@ def new_request_id() -> str:
 
 def is_request_id(value: object) -> bool:
     """True if value is a well-formed request id."""
-    return isinstance(value, str) and _HEX32.match(value) is not None
+    return isinstance(value, str) and _HEX32.fullmatch(value) is not None

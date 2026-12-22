@@ -36,7 +36,7 @@ class IfpError(Exception):
     def __init__(self, status: int, code: str, message: str, audit_ref: str | None = None):
         if not isinstance(status, int) or not 400 <= status <= 599:
             raise ValueError("an IfpError needs an HTTP status between 400 and 599")
-        if not _CODE.match(code):
+        if not _CODE.fullmatch(code):
             raise ValueError("an error code is snake_case")
         super().__init__(f"{status} {code}")
         self.status = status

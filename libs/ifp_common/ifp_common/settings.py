@@ -64,7 +64,7 @@ class BaseSettings(pydantic.BaseModel):
     @pydantic.field_validator("ifp_service")
     @classmethod
     def _service_is_a_name(cls, value: str) -> str:
-        if not _SERVICE_NAME.match(value):
+        if not _SERVICE_NAME.fullmatch(value):
             raise ValueError("must be a service name: lower-case letters, digits and dashes")
         return value
 
@@ -144,7 +144,7 @@ def db_password(role: str) -> str:
 
     db_password("session_app") reads IFP_PW_SESSION_APP. A missing variable stops the process.
     """
-    if not _ROLE_NAME.match(role):
+    if not _ROLE_NAME.fullmatch(role):
         raise ValueError("a database role name is lower-case letters, digits and underscores")
     name = "IFP_PW_" + role.upper()
     value = os.environ.get(name)

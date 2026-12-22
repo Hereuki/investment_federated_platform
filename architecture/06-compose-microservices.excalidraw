@@ -147,9 +147,9 @@
   {
    "id": "text-0005",
    "type": "text",
-   "x": 1140,
-   "y": 425,
-   "width": 680,
+   "x": 1270,
+   "y": 424,
+   "width": 550,
    "height": 27.6,
    "angle": 0,
    "strokeColor": "#1f4e79",
@@ -172,8 +172,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "The US cell is an identical, separate set of containers behind port 8081: it shares no network, volume or key with the EU cell.\nA token signed in one cell is refused in the other.",
-   "originalText": "The US cell is an identical, separate set of containers behind port 8081: it shares no network, volume or key with the EU cell. A token signed in one cell is refused in the other.",
+   "text": "The US cell is an identical, separate set of containers behind ports 8081 and 8091: it shares no\nnetwork, volume or key with the EU cell. A token signed in one cell is refused in the other.",
+   "originalText": "The US cell is an identical, separate set of containers behind ports 8081 and 8091: it shares no network, volume or key with the EU cell. A token signed in one cell is refused in the other.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -320,7 +320,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0131"
+     "id": "arrow-0134"
     }
    ],
    "updated": 1766300000000,
@@ -398,7 +398,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0103"
+     "id": "arrow-0106"
     }
    ],
    "updated": 1766300000000,
@@ -446,7 +446,7 @@
   {
    "id": "rectangle-0013",
    "type": "rectangle",
-   "x": 990,
+   "x": 1100,
    "y": 138,
    "width": 240,
    "height": 82,
@@ -476,7 +476,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0132"
+     "id": "arrow-0135"
     }
    ],
    "updated": 1766300000000,
@@ -486,7 +486,7 @@
   {
    "id": "text-0014",
    "type": "text",
-   "x": 1002.0,
+   "x": 1112.0,
    "y": 160.0,
    "width": 216.0,
    "height": 37.9,
@@ -524,9 +524,9 @@
   {
    "id": "text-0015",
    "type": "text",
-   "x": 1270,
+   "x": 1380,
    "y": 142,
-   "width": 540,
+   "width": 430,
    "height": 37.9,
    "angle": 0,
    "strokeColor": "#555555",
@@ -549,8 +549,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "All addresses are plain HTTP on 127.0.0.1 - a demo setting; encryption (TLS) belongs to the production front\ndoor. Nothing else is published on the host. When the stack is ready, the console prints the addresses and the\ndemo logins.",
-   "originalText": "All addresses are plain HTTP on 127.0.0.1 - a demo setting; encryption (TLS) belongs to the production front door. Nothing else is published on the host. When the stack is ready, the console prints the addresses and the demo logins.",
+   "text": "All addresses are plain HTTP on 127.0.0.1 - a demo setting; encryption (TLS) belongs to\nthe production front door. When the stack is ready, the console prints the addresses and\nthe demo logins.",
+   "originalText": "All addresses are plain HTTP on 127.0.0.1 - a demo setting; encryption (TLS) belongs to the production front door. When the stack is ready, the console prints the addresses and the demo logins.",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "left",
@@ -669,7 +669,7 @@
    "type": "rectangle",
    "x": 310,
    "y": 294,
-   "width": 860,
+   "width": 514,
    "height": 96,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -697,19 +697,11 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0103"
+     "id": "arrow-0106"
     },
     {
      "type": "arrow",
-     "id": "arrow-0105"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0131"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0132"
+     "id": "arrow-0108"
     },
     {
      "type": "arrow",
@@ -717,7 +709,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0136"
+     "id": "arrow-0141"
     }
    ],
    "updated": 1766300000000,
@@ -727,9 +719,9 @@
   {
    "id": "text-0020",
    "type": "text",
-   "x": 336.0,
+   "x": 324.0,
    "y": 314.4,
-   "width": 808.0,
+   "width": 486.0,
    "height": 55.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -752,8 +744,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Front door  (edge: Caddy)  -  the only published ports, all on 127.0.0.1\n8080  EU portal     |     8081  US portal     |     8082  sign-in     |     8090, 8091  doors for other internal systems (EU, US)\nServes the built React application. Passes /api/ to the cell's Django back end, and only the sign-in pages to Keycloak: Keycloak's admin console is not\nreachable from the host.",
-   "originalText": "Front door  (edge: Caddy)  -  the only published ports, all on 127.0.0.1\n8080  EU portal     |     8081  US portal     |     8082  sign-in     |     8090, 8091  doors for other internal systems (EU, US)\nServes the built React application. Passes /api/ to the cell's Django back end, and only the sign-in pages to Keycloak: Keycloak's admin console is not reachable from the host.",
+   "text": "Front door  (edge: Caddy)  -  the door for people, on 127.0.0.1\n8080  EU portal     |     8081  US portal     |     8082  sign-in\nServes the built React application. Passes /api/ to the cell's Django back end, and only the\nsign-in pages to Keycloak: Keycloak's admin console is not reachable from the host.",
+   "originalText": "Front door  (edge: Caddy)  -  the door for people, on 127.0.0.1\n8080  EU portal     |     8081  US portal     |     8082  sign-in\nServes the built React application. Passes /api/ to the cell's Django back end, and only the sign-in pages to Keycloak: Keycloak's admin console is not reachable from the host.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
@@ -765,9 +757,9 @@
   {
    "id": "rectangle-0021",
    "type": "rectangle",
-   "x": 1214,
+   "x": 860,
    "y": 294,
-   "width": 200,
+   "width": 180,
    "height": 96,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -795,11 +787,11 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0136"
+     "id": "arrow-0141"
     },
     {
      "type": "arrow",
-     "id": "arrow-0137"
+     "id": "arrow-0142"
     }
    ],
    "updated": 1766300000000,
@@ -809,9 +801,9 @@
   {
    "id": "text-0022",
    "type": "text",
-   "x": 1227.0,
+   "x": 869.0,
    "y": 310.4,
-   "width": 174.0,
+   "width": 162.0,
    "height": 63.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -834,7 +826,7 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Keycloak\nsigns in people and registered\nsystems; holds the demo users and\ntheir entitlements (role, mandates,\nrestricted lists, region)",
+   "text": "Keycloak\nsigns in people and registered\nsystems; holds the demo users\nand their entitlements (role,\nmandates, restricted lists, region)",
    "originalText": "Keycloak\nsigns in people and registered systems; holds the demo users and their entitlements (role, mandates, restricted lists, region)",
    "fontSize": 11,
    "fontFamily": 2,
@@ -847,9 +839,9 @@
   {
    "id": "rectangle-0023",
    "type": "rectangle",
-   "x": 1458,
+   "x": 1076,
    "y": 294,
-   "width": 150,
+   "width": 116,
    "height": 96,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -877,7 +869,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0137"
+     "id": "arrow-0142"
     }
    ],
    "updated": 1766300000000,
@@ -887,10 +879,10 @@
   {
    "id": "text-0024",
    "type": "text",
-   "x": 1473.5,
-   "y": 323.0,
-   "width": 119.0,
-   "height": 37.9,
+   "x": 1092.5,
+   "y": 316.7,
+   "width": 83.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -912,7 +904,7 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Identity database\nPostgreSQL; Keycloak's\nown tables",
+   "text": "Identity database\nPostgreSQL;\nKeycloak's own\ntables",
    "originalText": "Identity database\nPostgreSQL; Keycloak's own tables",
    "fontSize": 11,
    "fontFamily": 2,
@@ -925,9 +917,9 @@
   {
    "id": "rectangle-0025",
    "type": "rectangle",
-   "x": 1636,
+   "x": 1250,
    "y": 294,
-   "width": 180,
+   "width": 230,
    "height": 96,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -961,9 +953,9 @@
   {
    "id": "text-0026",
    "type": "text",
-   "x": 1651.5,
+   "x": 1267.0,
    "y": 316.7,
-   "width": 149.0,
+   "width": 196.0,
    "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -986,7 +978,7 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Shared models volume\nread-only model files, fetched\nonce: the local language model\nand the embedding model",
+   "text": "Shared models volume\nread-only model files, fetched once: the\nlocal language model and the embedding\nmodel",
    "originalText": "Shared models volume\nread-only model files, fetched once: the local language model and the embedding model",
    "fontSize": 11,
    "fontFamily": 2,
@@ -997,7 +989,45 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0027",
+   "id": "text-0027",
+   "type": "text",
+   "x": 1510,
+   "y": 302,
+   "width": 300,
+   "height": 37.9,
+   "angle": 0,
+   "strokeColor": "#555555",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-003"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1907093493,
+   "version": 1,
+   "versionNonce": 915255300,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "Only the doors publish a port on the host: edge (8080, 8081,\n8082) and one api-door inside each cell (8090 EU, 8091 US).\nNothing else is published.",
+   "originalText": "Only the doors publish a port on the host: edge (8080, 8081, 8082) and one api-door inside each cell (8090 EU, 8091 US). Nothing else is published.",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": false,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0028",
    "type": "rectangle",
    "x": 130,
    "y": 478,
@@ -1018,9 +1048,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1907093493,
+   "seed": 1236605168,
    "version": 1,
-   "versionNonce": 915255300,
+   "versionNonce": 2178300,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1028,7 +1058,7 @@
    "locked": false
   },
   {
-   "id": "rectangle-0028",
+   "id": "rectangle-0029",
    "type": "rectangle",
    "x": 144,
    "y": 492,
@@ -1049,14 +1079,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1236605168,
+   "seed": 159391532,
    "version": 1,
-   "versionNonce": 2178300,
+   "versionNonce": 382360169,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0029"
+     "id": "text-0030"
     }
    ],
    "updated": 1766300000000,
@@ -1064,52 +1094,14 @@
    "locked": false
   },
   {
-   "id": "text-0029",
-   "type": "text",
-   "x": 157.5,
-   "y": 516.3,
-   "width": 123.0,
-   "height": 41.4,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 159391532,
-   "version": 1,
-   "versionNonce": 382360169,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Portal zone\nOUTSIDE the\nenforcement boundary",
-   "originalText": "Portal zone\nOUTSIDE the enforcement boundary",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0028",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
    "id": "text-0030",
    "type": "text",
-   "x": 310,
-   "y": 504,
-   "width": 250,
-   "height": 25.3,
+   "x": 152.5,
+   "y": 509.4,
+   "width": 133.0,
+   "height": 55.2,
    "angle": 0,
-   "strokeColor": "#555555",
+   "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -1129,6 +1121,44 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
+   "text": "Portal zone and systems\ndoor\nboth OUTSIDE the\nenforcement boundary",
+   "originalText": "Portal zone and systems door\nboth OUTSIDE the enforcement boundary",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0029",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "text-0031",
+   "type": "text",
+   "x": 310,
+   "y": 504,
+   "width": 250,
+   "height": 25.3,
+   "angle": 0,
+   "strokeColor": "#555555",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 2119598242,
+   "version": 1,
+   "versionNonce": 235144384,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
    "text": "React is not a container of its own: its built files sit in\nthe front door image and are served from there.",
    "originalText": "React is not a container of its own: its built files sit in the front door image and are served from there.",
    "fontSize": 11,
@@ -1140,7 +1170,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0031",
+   "id": "rectangle-0032",
    "type": "rectangle",
    "x": 594,
    "y": 492,
@@ -1161,30 +1191,30 @@
    "roundness": {
     "type": 3
    },
-   "seed": 2119598242,
+   "seed": 780877734,
    "version": 1,
-   "versionNonce": 235144384,
+   "versionNonce": 785548304,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0032"
+     "id": "text-0033"
     },
     {
      "type": "arrow",
-     "id": "arrow-0105"
+     "id": "arrow-0108"
     },
     {
      "type": "arrow",
-     "id": "arrow-0107"
+     "id": "arrow-0110"
     },
     {
      "type": "arrow",
-     "id": "arrow-0129"
+     "id": "arrow-0132"
     },
     {
      "type": "arrow",
-     "id": "arrow-0138"
+     "id": "arrow-0143"
     }
    ],
    "updated": 1766300000000,
@@ -1192,7 +1222,7 @@
    "locked": false
   },
   {
-   "id": "text-0032",
+   "id": "text-0033",
    "type": "text",
    "x": 603.0,
    "y": 511.7,
@@ -1211,9 +1241,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 780877734,
+   "seed": 168885799,
    "version": 1,
-   "versionNonce": 785548304,
+   "versionNonce": 2114055096,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1225,12 +1255,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0031",
+   "containerId": "rectangle-0032",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0033",
+   "id": "rectangle-0034",
    "type": "rectangle",
    "x": 858,
    "y": 492,
@@ -1251,18 +1281,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 168885799,
+   "seed": 771523776,
    "version": 1,
-   "versionNonce": 2114055096,
+   "versionNonce": 1791531252,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0034"
+     "id": "text-0035"
     },
     {
      "type": "arrow",
-     "id": "arrow-0138"
+     "id": "arrow-0143"
     }
    ],
    "updated": 1766300000000,
@@ -1270,7 +1300,7 @@
    "locked": false
   },
   {
-   "id": "text-0034",
+   "id": "text-0035",
    "type": "text",
    "x": 868.5,
    "y": 511.7,
@@ -1278,44 +1308,6 @@
    "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 771523776,
-   "version": 1,
-   "versionNonce": 1791531252,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Portal database\nPostgreSQL: web sessions, pointers\nto conversations, ratings. No answer\ntext, nothing a user types",
-   "originalText": "Portal database\nPostgreSQL: web sessions, pointers to conversations, ratings. No answer text, nothing a user types",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0033",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "text-0035",
-   "type": "text",
-   "x": 1140,
-   "y": 496,
-   "width": 670,
-   "height": 25.3,
-   "angle": 0,
-   "strokeColor": "#555555",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -1335,7 +1327,131 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "The portal holds each signed-in person's Keycloak tokens, but no session token, no store credential and no route to data: its only platform\naddress is ask-service. If it were compromised it could act as a signed-in person inside that person's entitlements - never more.",
+   "text": "Portal database\nPostgreSQL: web sessions, pointers\nto conversations, ratings. No answer\ntext, nothing a user types",
+   "originalText": "Portal database\nPostgreSQL: web sessions, pointers to conversations, ratings. No answer text, nothing a user types",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0034",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0036",
+   "type": "rectangle",
+   "x": 1100,
+   "y": 492,
+   "width": 240,
+   "height": 90,
+   "angle": 0,
+   "strokeColor": "#c0392b",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 106097692,
+   "version": 1,
+   "versionNonce": 696620382,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0037"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0135"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0137"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0139"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0037",
+   "type": "text",
+   "x": 1112.0,
+   "y": 499.1,
+   "width": 216.0,
+   "height": 75.9,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1666243686,
+   "version": 1,
+   "versionNonce": 650752501,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "api-door-eu  -  the systems door (Caddy)\na separate small door inside each cell: port\n8090 (US cell: api-door-us, 8091). Forwards\nto the session service's token path and to\nsystems-query, where the checks are made\n(EP3)",
+   "originalText": "api-door-eu  -  the systems door (Caddy)\na separate small door inside each cell: port 8090 (US cell: api-door-us, 8091). Forwards to the session service's token path and to systems-query, where the checks are made (EP3)",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0036",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "text-0038",
+   "type": "text",
+   "x": 1380,
+   "y": 496,
+   "width": 430,
+   "height": 50.6,
+   "angle": 0,
+   "strokeColor": "#555555",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 2005631502,
+   "version": 1,
+   "versionNonce": 485238021,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "The portal holds each signed-in person's Keycloak tokens, but no session token, no\nstore credential and no route to data: its only platform address is ask-service. If it were\ncompromised it could act as a signed-in person inside that person's entitlements - never\nmore.",
    "originalText": "The portal holds each signed-in person's Keycloak tokens, but no session token, no store credential and no route to data: its only platform address is ask-service. If it were compromised it could act as a signed-in person inside that person's entitlements - never more.",
    "fontSize": 11,
    "fontFamily": 2,
@@ -1346,7 +1462,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0036",
+   "id": "rectangle-0039",
    "type": "rectangle",
    "x": 130,
    "y": 642,
@@ -1367,9 +1483,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 106097692,
+   "seed": 697522324,
    "version": 1,
-   "versionNonce": 696620382,
+   "versionNonce": 737087217,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1377,7 +1493,7 @@
    "locked": false
   },
   {
-   "id": "rectangle-0037",
+   "id": "rectangle-0040",
    "type": "rectangle",
    "x": 144,
    "y": 656,
@@ -1398,14 +1514,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1666243686,
+   "seed": 2063883423,
    "version": 1,
-   "versionNonce": 650752501,
+   "versionNonce": 502174629,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0038"
+     "id": "text-0041"
     }
    ],
    "updated": 1766300000000,
@@ -1413,7 +1529,7 @@
    "locked": false
   },
   {
-   "id": "text-0038",
+   "id": "text-0041",
    "type": "text",
    "x": 152.0,
    "y": 696.4,
@@ -1432,9 +1548,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 2005631502,
+   "seed": 1070113166,
    "version": 1,
-   "versionNonce": 485238021,
+   "versionNonce": 412345354,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1446,12 +1562,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0037",
+   "containerId": "rectangle-0040",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0039",
+   "id": "rectangle-0042",
    "type": "rectangle",
    "x": 310,
    "y": 656,
@@ -1472,30 +1588,30 @@
    "roundness": {
     "type": 3
    },
-   "seed": 697522324,
+   "seed": 680898683,
    "version": 1,
-   "versionNonce": 737087217,
+   "versionNonce": 204358411,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0040"
+     "id": "text-0043"
     },
     {
      "type": "arrow",
-     "id": "arrow-0111"
+     "id": "arrow-0114"
     },
     {
      "type": "arrow",
-     "id": "arrow-0123"
+     "id": "arrow-0126"
     },
     {
      "type": "arrow",
-     "id": "arrow-0125"
+     "id": "arrow-0128"
     },
     {
      "type": "arrow",
-     "id": "arrow-0141"
+     "id": "arrow-0146"
     }
    ],
    "updated": 1766300000000,
@@ -1503,7 +1619,7 @@
    "locked": false
   },
   {
-   "id": "text-0040",
+   "id": "text-0043",
    "type": "text",
    "x": 320.0,
    "y": 686.0,
@@ -1522,9 +1638,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 2063883423,
+   "seed": 1396053103,
    "version": 1,
-   "versionNonce": 502174629,
+   "versionNonce": 1776115898,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1536,12 +1652,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0039",
+   "containerId": "rectangle-0042",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0041",
+   "id": "rectangle-0044",
    "type": "rectangle",
    "x": 594,
    "y": 656,
@@ -1562,38 +1678,38 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1070113166,
+   "seed": 2070615190,
    "version": 1,
-   "versionNonce": 412345354,
+   "versionNonce": 950504232,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0042"
+     "id": "text-0045"
     },
     {
      "type": "arrow",
-     "id": "arrow-0107"
+     "id": "arrow-0110"
     },
     {
      "type": "arrow",
-     "id": "arrow-0109"
+     "id": "arrow-0112"
     },
     {
      "type": "arrow",
-     "id": "arrow-0111"
+     "id": "arrow-0114"
     },
     {
      "type": "arrow",
-     "id": "arrow-0113"
+     "id": "arrow-0116"
     },
     {
      "type": "arrow",
-     "id": "arrow-0127"
+     "id": "arrow-0130"
     },
     {
      "type": "arrow",
-     "id": "arrow-0129"
+     "id": "arrow-0132"
     }
    ],
    "updated": 1766300000000,
@@ -1601,12 +1717,12 @@
    "locked": false
   },
   {
-   "id": "text-0042",
+   "id": "text-0045",
    "type": "text",
    "x": 602.5,
-   "y": 692.4,
+   "y": 686.0,
    "width": 203.0,
-   "height": 63.2,
+   "height": 75.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1620,26 +1736,26 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 680898683,
+   "seed": 1345734118,
    "version": 1,
-   "versionNonce": 204358411,
+   "versionNonce": 1753668222,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "ask-service\npeople's way in: lists the person's working\ncontexts, proposes the agent (shown;\ncan be overridden), opens and closes the\nrun, files the answer, then releases it",
-   "originalText": "ask-service\npeople's way in: lists the person's working contexts, proposes the agent (shown; can be overridden), opens and closes the run, files the answer, then releases it",
+   "text": "ask-service\npeople's way in: lists the person's working\ncontexts, proposes the agent (shown;\ncan be overridden), opens the run, files\nthe answer, releases it, then closes the\nsession",
+   "originalText": "ask-service\npeople's way in: lists the person's working contexts, proposes the agent (shown; can be overridden), opens the run, files the answer, releases it, then closes the session",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0041",
+   "containerId": "rectangle-0044",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0043",
+   "id": "rectangle-0046",
    "type": "rectangle",
    "x": 858,
    "y": 656,
@@ -1660,18 +1776,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1396053103,
+   "seed": 1298972531,
    "version": 1,
-   "versionNonce": 1776115898,
+   "versionNonce": 963700029,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0044"
+     "id": "text-0047"
     },
     {
      "type": "arrow",
-     "id": "arrow-0109"
+     "id": "arrow-0112"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0139"
     }
    ],
    "updated": 1766300000000,
@@ -1679,7 +1799,7 @@
    "locked": false
   },
   {
-   "id": "text-0044",
+   "id": "text-0047",
    "type": "text",
    "x": 866.0,
    "y": 692.4,
@@ -1698,9 +1818,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 2070615190,
+   "seed": 1078107318,
    "version": 1,
-   "versionNonce": 950504232,
+   "versionNonce": 50949933,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1712,12 +1832,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0043",
+   "containerId": "rectangle-0046",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0045",
+   "id": "rectangle-0048",
    "type": "rectangle",
    "x": 1048,
    "y": 656,
@@ -1738,38 +1858,38 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1345734118,
+   "seed": 45103271,
    "version": 1,
-   "versionNonce": 1753668222,
+   "versionNonce": 120405310,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0046"
+     "id": "text-0049"
     },
     {
      "type": "arrow",
-     "id": "arrow-0115"
+     "id": "arrow-0118"
     },
     {
      "type": "arrow",
-     "id": "arrow-0117"
+     "id": "arrow-0120"
     },
     {
      "type": "arrow",
-     "id": "arrow-0121"
+     "id": "arrow-0124"
     },
     {
      "type": "arrow",
-     "id": "arrow-0134"
+     "id": "arrow-0137"
     },
     {
      "type": "arrow",
-     "id": "arrow-0139"
+     "id": "arrow-0144"
     },
     {
      "type": "arrow",
-     "id": "arrow-0140"
+     "id": "arrow-0145"
     }
    ],
    "updated": 1766300000000,
@@ -1777,7 +1897,7 @@
    "locked": false
   },
   {
-   "id": "text-0046",
+   "id": "text-0049",
    "type": "text",
    "x": 1058.0,
    "y": 679.7,
@@ -1796,9 +1916,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1298972531,
+   "seed": 1840549509,
    "version": 1,
-   "versionNonce": 963700029,
+   "versionNonce": 103496168,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1810,12 +1930,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0045",
+   "containerId": "rectangle-0048",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0047",
+   "id": "rectangle-0050",
    "type": "rectangle",
    "x": 1392,
    "y": 656,
@@ -1836,18 +1956,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1078107318,
+   "seed": 977325015,
    "version": 1,
-   "versionNonce": 50949933,
+   "versionNonce": 362040761,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0048"
+     "id": "text-0051"
     },
     {
      "type": "arrow",
-     "id": "arrow-0139"
+     "id": "arrow-0144"
     }
    ],
    "updated": 1766300000000,
@@ -1855,7 +1975,7 @@
    "locked": false
   },
   {
-   "id": "text-0048",
+   "id": "text-0051",
    "type": "text",
    "x": 1440.5,
    "y": 662.4,
@@ -1874,9 +1994,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 45103271,
+   "seed": 1567312800,
    "version": 1,
-   "versionNonce": 120405310,
+   "versionNonce": 2984045,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1888,12 +2008,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0047",
+   "containerId": "rectangle-0050",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0049",
+   "id": "rectangle-0052",
    "type": "rectangle",
    "x": 1392,
    "y": 705,
@@ -1914,18 +2034,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1840549509,
+   "seed": 1277194618,
    "version": 1,
-   "versionNonce": 103496168,
+   "versionNonce": 124423922,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0050"
+     "id": "text-0053"
     },
     {
      "type": "arrow",
-     "id": "arrow-0140"
+     "id": "arrow-0145"
     }
    ],
    "updated": 1766300000000,
@@ -1933,11 +2053,11 @@
    "locked": false
   },
   {
-   "id": "text-0050",
+   "id": "text-0053",
    "type": "text",
-   "x": 1407.5,
+   "x": 1403.5,
    "y": 711.4,
-   "width": 175.0,
+   "width": 183.0,
    "height": 25.3,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -1952,26 +2072,26 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 977325015,
+   "seed": 1118252719,
    "version": 1,
-   "versionNonce": 362040761,
+   "versionNonce": 642031203,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "registry\ntemplates, live builds, slots, deny list",
-   "originalText": "registry\ntemplates, live builds, slots, deny list",
+   "text": "registry\nlive builds, slots, build queue, deny list",
+   "originalText": "registry\nlive builds, slots, build queue, deny list",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0049",
+   "containerId": "rectangle-0052",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0051",
+   "id": "rectangle-0054",
    "type": "rectangle",
    "x": 1392,
    "y": 754,
@@ -1992,14 +2112,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1567312800,
+   "seed": 721858531,
    "version": 1,
-   "versionNonce": 2984045,
+   "versionNonce": 51044761,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0052"
+     "id": "text-0055"
     }
    ],
    "updated": 1766300000000,
@@ -2007,7 +2127,7 @@
    "locked": false
   },
   {
-   "id": "text-0052",
+   "id": "text-0055",
    "type": "text",
    "x": 1423.0,
    "y": 760.4,
@@ -2026,9 +2146,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1277194618,
+   "seed": 146409978,
    "version": 1,
-   "versionNonce": 124423922,
+   "versionNonce": 2010428649,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2040,12 +2160,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0051",
+   "containerId": "rectangle-0054",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0053",
+   "id": "rectangle-0056",
    "type": "rectangle",
    "x": 1610,
    "y": 656,
@@ -2066,14 +2186,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1118252719,
+   "seed": 914867980,
    "version": 1,
-   "versionNonce": 642031203,
+   "versionNonce": 1902129953,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0054"
+     "id": "text-0057"
     }
    ],
    "updated": 1766300000000,
@@ -2081,7 +2201,7 @@
    "locked": false
   },
   {
-   "id": "text-0054",
+   "id": "text-0057",
    "type": "text",
    "x": 1650.0,
    "y": 662.4,
@@ -2100,9 +2220,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 721858531,
+   "seed": 1163895337,
    "version": 1,
-   "versionNonce": 51044761,
+   "versionNonce": 1644199293,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2114,12 +2234,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0053",
+   "containerId": "rectangle-0056",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0055",
+   "id": "rectangle-0058",
    "type": "rectangle",
    "x": 1610,
    "y": 705,
@@ -2140,14 +2260,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 146409978,
+   "seed": 1843056812,
    "version": 1,
-   "versionNonce": 2010428649,
+   "versionNonce": 50641727,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0056"
+     "id": "text-0059"
     }
    ],
    "updated": 1766300000000,
@@ -2155,7 +2275,7 @@
    "locked": false
   },
   {
-   "id": "text-0056",
+   "id": "text-0059",
    "type": "text",
    "x": 1644.0,
    "y": 711.4,
@@ -2174,9 +2294,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 914867980,
+   "seed": 298352666,
    "version": 1,
-   "versionNonce": 1902129953,
+   "versionNonce": 1546748636,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2188,12 +2308,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0055",
+   "containerId": "rectangle-0058",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "text-0057",
+   "id": "text-0060",
    "type": "text",
    "x": 1612,
    "y": 759,
@@ -2212,9 +2332,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1163895337,
+   "seed": 1644358290,
    "version": 1,
-   "versionNonce": 1644199293,
+   "versionNonce": 770991626,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2231,7 +2351,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0058",
+   "id": "rectangle-0061",
    "type": "rectangle",
    "x": 130,
    "y": 852,
@@ -2252,9 +2372,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1843056812,
+   "seed": 499574972,
    "version": 1,
-   "versionNonce": 50641727,
+   "versionNonce": 953502805,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2262,7 +2382,7 @@
    "locked": false
   },
   {
-   "id": "rectangle-0059",
+   "id": "rectangle-0062",
    "type": "rectangle",
    "x": 144,
    "y": 866,
@@ -2283,14 +2403,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 298352666,
+   "seed": 1663684793,
    "version": 1,
-   "versionNonce": 1546748636,
+   "versionNonce": 1501911885,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0060"
+     "id": "text-0063"
     }
    ],
    "updated": 1766300000000,
@@ -2298,7 +2418,7 @@
    "locked": false
   },
   {
-   "id": "text-0060",
+   "id": "text-0063",
    "type": "text",
    "x": 155.0,
    "y": 901.3,
@@ -2317,9 +2437,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1644358290,
+   "seed": 1720744843,
    "version": 1,
-   "versionNonce": 770991626,
+   "versionNonce": 295410898,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2331,12 +2451,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0059",
+   "containerId": "rectangle-0062",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0061",
+   "id": "rectangle-0064",
    "type": "rectangle",
    "x": 470,
    "y": 866,
@@ -2357,30 +2477,30 @@
    "roundness": {
     "type": 3
    },
-   "seed": 499574972,
+   "seed": 8708765,
    "version": 1,
-   "versionNonce": 953502805,
+   "versionNonce": 615593908,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0062"
+     "id": "text-0065"
     },
     {
      "type": "arrow",
-     "id": "arrow-0113"
+     "id": "arrow-0116"
     },
     {
      "type": "arrow",
-     "id": "arrow-0115"
+     "id": "arrow-0118"
     },
     {
      "type": "arrow",
-     "id": "arrow-0121"
+     "id": "arrow-0124"
     },
     {
      "type": "arrow",
-     "id": "arrow-0123"
+     "id": "arrow-0126"
     }
    ],
    "updated": 1766300000000,
@@ -2388,7 +2508,7 @@
    "locked": false
   },
   {
-   "id": "text-0062",
+   "id": "text-0065",
    "type": "text",
    "x": 493.5,
    "y": 894.4,
@@ -2407,9 +2527,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1663684793,
+   "seed": 2143164209,
    "version": 1,
-   "versionNonce": 1501911885,
+   "versionNonce": 1269939383,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2421,12 +2541,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0061",
+   "containerId": "rectangle-0064",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0063",
+   "id": "rectangle-0066",
    "type": "rectangle",
    "x": 1320,
    "y": 866,
@@ -2442,111 +2562,6 @@
    "opacity": 100,
    "groupIds": [
     "group-006"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 1720744843,
-   "version": 1,
-   "versionNonce": 295410898,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0064"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0064",
-   "type": "text",
-   "x": 1357.0,
-   "y": 901.3,
-   "width": 422.0,
-   "height": 41.4,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-006"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 8708765,
-   "version": 1,
-   "versionNonce": 615593908,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "The other 7 agent containers of this cell  (8 per cell, all declared up front)\nResearch: no wall   |   Research: restricted list RL-EU-01   |   Risk: M-EU-002\nClient: M-EU-001   |   Client: M-EU-002   |   Trading: M-EU-001   |   Ops: no wall",
-   "originalText": "The other 7 agent containers of this cell  (8 per cell, all declared up front)\nResearch: no wall   |   Research: restricted list RL-EU-01   |   Risk: M-EU-002\nClient: M-EU-001   |   Client: M-EU-002   |   Trading: M-EU-001   |   Ops: no wall",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0063",
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0065",
-   "type": "rectangle",
-   "x": 130,
-   "y": 1038,
-   "width": 1700,
-   "height": 152,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "#e6f4ea",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-007"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 2143164209,
-   "version": 1,
-   "versionNonce": 1269939383,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "rectangle-0066",
-   "type": "rectangle",
-   "x": 144,
-   "y": 1052,
-   "width": 150,
-   "height": 124,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-007"
    ],
    "frameId": null,
    "roundness": {
@@ -2569,6 +2584,111 @@
   {
    "id": "text-0067",
    "type": "text",
+   "x": 1357.0,
+   "y": 901.3,
+   "width": 422.0,
+   "height": 41.4,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-006"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1005497643,
+   "version": 1,
+   "versionNonce": 840051653,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "The other 7 agent containers of this cell  (8 per cell, all declared up front)\nResearch: no wall   |   Research: restricted list RL-EU-01   |   Risk: M-EU-002\nClient: M-EU-001   |   Client: M-EU-002   |   Trading: M-EU-001   |   Ops: no wall",
+   "originalText": "The other 7 agent containers of this cell  (8 per cell, all declared up front)\nResearch: no wall   |   Research: restricted list RL-EU-01   |   Risk: M-EU-002\nClient: M-EU-001   |   Client: M-EU-002   |   Trading: M-EU-001   |   Ops: no wall",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0066",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0068",
+   "type": "rectangle",
+   "x": 130,
+   "y": 1038,
+   "width": 1700,
+   "height": 152,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "#e6f4ea",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-007"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1202957663,
+   "version": 1,
+   "versionNonce": 989722378,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "rectangle-0069",
+   "type": "rectangle",
+   "x": 144,
+   "y": 1052,
+   "width": 150,
+   "height": 124,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-007"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 806491665,
+   "version": 1,
+   "versionNonce": 533187304,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0070"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0070",
+   "type": "text",
    "x": 160.5,
    "y": 1093.3,
    "width": 117.0,
@@ -2586,9 +2706,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1005497643,
+   "seed": 896869743,
    "version": 1,
-   "versionNonce": 840051653,
+   "versionNonce": 1923988983,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2600,12 +2720,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0066",
+   "containerId": "rectangle-0069",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0068",
+   "id": "rectangle-0071",
    "type": "rectangle",
    "x": 310,
    "y": 1052,
@@ -2626,18 +2746,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1202957663,
+   "seed": 186961576,
    "version": 1,
-   "versionNonce": 989722378,
+   "versionNonce": 1131852972,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0069"
+     "id": "text-0072"
     },
     {
      "type": "arrow",
-     "id": "arrow-0125"
+     "id": "arrow-0128"
     }
    ],
    "updated": 1766300000000,
@@ -2645,12 +2765,12 @@
    "locked": false
   },
   {
-   "id": "text-0069",
+   "id": "text-0072",
    "type": "text",
-   "x": 327.0,
-   "y": 1082.4,
-   "width": 186.0,
-   "height": 63.2,
+   "x": 319.5,
+   "y": 1076.0,
+   "width": 201.0,
+   "height": 75.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2664,26 +2784,26 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 806491665,
+   "seed": 1296208771,
    "version": 1,
-   "versionNonce": 533187304,
+   "versionNonce": 392907225,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "local-llm  -  local language model\nllama.cpp server on CPU with an open\nmodel file (2.33 GB). Answers only the\ngateway. The only route for walled or\nresident data",
-   "originalText": "local-llm  -  local language model\nllama.cpp server on CPU with an open model file (2.33 GB). Answers only the gateway. The only route for walled or resident data",
+   "text": "local-llm  -  local language model\nllama.cpp server on CPU with an open\nmodel file (2.33 GB). Answers only the\ngateway. The only route for walled or\nresident data, with one exception: see the\nhosted route",
+   "originalText": "local-llm  -  local language model\nllama.cpp server on CPU with an open model file (2.33 GB). Answers only the gateway. The only route for walled or resident data, with one exception: see the hosted route",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0068",
+   "containerId": "rectangle-0071",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0070",
+   "id": "rectangle-0073",
    "type": "rectangle",
    "x": 560,
    "y": 1052,
@@ -2704,18 +2824,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 896869743,
+   "seed": 1712039324,
    "version": 1,
-   "versionNonce": 1923988983,
+   "versionNonce": 2005544724,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0071"
+     "id": "text-0074"
     },
     {
      "type": "arrow",
-     "id": "arrow-0141"
+     "id": "arrow-0146"
     }
    ],
    "updated": 1766300000000,
@@ -2723,12 +2843,12 @@
    "locked": false
   },
   {
-   "id": "text-0071",
+   "id": "text-0074",
    "type": "text",
    "x": 568.0,
-   "y": 1088.7,
+   "y": 1082.4,
    "width": 214.0,
-   "height": 50.6,
+   "height": 63.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2742,26 +2862,26 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 186961576,
+   "seed": 884296630,
    "version": 1,
-   "versionNonce": 1131852972,
+   "versionNonce": 1131617653,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Hosted route  ->  Claude API, on the internet\nonly for public or synthetic-demo data;\nswitched on only when an API key is\nsupplied",
-   "originalText": "Hosted route  ->  Claude API, on the internet\nonly for public or synthetic-demo data; switched on only when an API key is supplied",
+   "text": "Hosted route  ->  Claude API, on the internet\nonly for data behind no wall, or data\nstamped synthetic in a cell that allows it (US\ncell in the demo). Switched on only when an\nAPI key is supplied",
+   "originalText": "Hosted route  ->  Claude API, on the internet\nonly for data behind no wall, or data stamped synthetic in a cell that allows it (US cell in the demo). Switched on only when an API key is supplied",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0070",
+   "containerId": "rectangle-0073",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0072",
+   "id": "rectangle-0075",
    "type": "rectangle",
    "x": 820,
    "y": 1052,
@@ -2782,14 +2902,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1296208771,
+   "seed": 900673104,
    "version": 1,
-   "versionNonce": 392907225,
+   "versionNonce": 1519256615,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0073"
+     "id": "text-0076"
     }
    ],
    "updated": 1766300000000,
@@ -2797,7 +2917,7 @@
    "locked": false
   },
   {
-   "id": "text-0073",
+   "id": "text-0076",
    "type": "text",
    "x": 831.5,
    "y": 1088.7,
@@ -2816,9 +2936,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1712039324,
+   "seed": 1957012247,
    "version": 1,
-   "versionNonce": 2005544724,
+   "versionNonce": 1621362768,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2830,12 +2950,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0072",
+   "containerId": "rectangle-0075",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0074",
+   "id": "rectangle-0077",
    "type": "rectangle",
    "x": 1048,
    "y": 1052,
@@ -2856,26 +2976,26 @@
    "roundness": {
     "type": 3
    },
-   "seed": 884296630,
+   "seed": 766778560,
    "version": 1,
-   "versionNonce": 1131617653,
+   "versionNonce": 1329053891,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0075"
+     "id": "text-0078"
     },
     {
      "type": "arrow",
-     "id": "arrow-0117"
+     "id": "arrow-0120"
     },
     {
      "type": "arrow",
-     "id": "arrow-0119"
+     "id": "arrow-0122"
     },
     {
      "type": "arrow",
-     "id": "arrow-0146"
+     "id": "arrow-0151"
     }
    ],
    "updated": 1766300000000,
@@ -2883,12 +3003,12 @@
    "locked": false
   },
   {
-   "id": "text-0075",
+   "id": "text-0078",
    "type": "text",
    "x": 1059.5,
-   "y": 1076.0,
+   "y": 1063.4,
    "width": 259.0,
-   "height": 75.9,
+   "height": 101.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2902,26 +3022,26 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 900673104,
+   "seed": 156221910,
    "version": 1,
-   "versionNonce": 1519256615,
+   "versionNonce": 460169654,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "10 Ontop slots  (8 live builds + 2 spare)\nEach slot serves ONE build. Its supervisor is the only\nlistener and makes the ADMISSION CHECK: the\ncaller's assertion and session token must match the\nslot's agent, wall scope and region. Then Ontop turns\nSPARQL into SQL; it stores no data",
-   "originalText": "10 Ontop slots  (8 live builds + 2 spare)\nEach slot serves ONE build. Its supervisor is the only listener and makes the ADMISSION CHECK: the caller's assertion and session token must match the slot's agent, wall scope and region. Then Ontop turns SPARQL into SQL; it stores no data",
+   "text": "10 Ontop slots  (8 live builds + 2 spare slots)\nEach slot serves ONE build. Its supervisor is the only\nlistener and makes the ADMISSION CHECK: the\ncaller's assertion and session token must match the\nslot's agent, wall scope and region. Then Ontop turns\nSPARQL into SQL; it stores no data.\nPlus 2 steward Ontop endpoints per cell over the\nrecord tables (not drawn)",
+   "originalText": "10 Ontop slots  (8 live builds + 2 spare slots)\nEach slot serves ONE build. Its supervisor is the only listener and makes the ADMISSION CHECK: the caller's assertion and session token must match the slot's agent, wall scope and region. Then Ontop turns SPARQL into SQL; it stores no data.\nPlus 2 steward Ontop endpoints per cell over the record tables (not drawn)",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0074",
+   "containerId": "rectangle-0077",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0076",
+   "id": "rectangle-0079",
    "type": "rectangle",
    "x": 1390,
    "y": 1052,
@@ -2942,22 +3062,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1957012247,
+   "seed": 766793141,
    "version": 1,
-   "versionNonce": 1621362768,
+   "versionNonce": 1699416622,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0077"
+     "id": "text-0080"
     },
     {
      "type": "arrow",
-     "id": "arrow-0119"
+     "id": "arrow-0122"
     },
     {
      "type": "arrow",
-     "id": "arrow-0148"
+     "id": "arrow-0153"
     }
    ],
    "updated": 1766300000000,
@@ -2965,7 +3085,7 @@
    "locked": false
   },
   {
-   "id": "text-0077",
+   "id": "text-0080",
    "type": "text",
    "x": 1403.0,
    "y": 1082.4,
@@ -2984,9 +3104,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 766778560,
+   "seed": 1392655125,
    "version": 1,
-   "versionNonce": 1329053891,
+   "versionNonce": 1121124394,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2998,12 +3118,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0076",
+   "containerId": "rectangle-0079",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0078",
+   "id": "rectangle-0081",
    "type": "rectangle",
    "x": 1630,
    "y": 1052,
@@ -3024,18 +3144,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 156221910,
+   "seed": 837577359,
    "version": 1,
-   "versionNonce": 460169654,
+   "versionNonce": 334055075,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0079"
+     "id": "text-0082"
     },
     {
      "type": "arrow",
-     "id": "arrow-0150"
+     "id": "arrow-0155"
     }
    ],
    "updated": 1766300000000,
@@ -3043,7 +3163,7 @@
    "locked": false
   },
   {
-   "id": "text-0079",
+   "id": "text-0082",
    "type": "text",
    "x": 1649.5,
    "y": 1088.7,
@@ -3062,9 +3182,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 766793141,
+   "seed": 1478899139,
    "version": 1,
-   "versionNonce": 1699416622,
+   "versionNonce": 1798565066,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3076,12 +3196,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0078",
+   "containerId": "rectangle-0081",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0080",
+   "id": "rectangle-0083",
    "type": "rectangle",
    "x": 130,
    "y": 1236,
@@ -3102,9 +3222,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1392655125,
+   "seed": 1779274622,
    "version": 1,
-   "versionNonce": 1121124394,
+   "versionNonce": 696185854,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3112,7 +3232,7 @@
    "locked": false
   },
   {
-   "id": "rectangle-0081",
+   "id": "rectangle-0084",
    "type": "rectangle",
    "x": 144,
    "y": 1250,
@@ -3133,14 +3253,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 837577359,
+   "seed": 1420265051,
    "version": 1,
-   "versionNonce": 334055075,
+   "versionNonce": 728920158,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0082"
+     "id": "text-0085"
     }
    ],
    "updated": 1766300000000,
@@ -3148,7 +3268,7 @@
    "locked": false
   },
   {
-   "id": "text-0082",
+   "id": "text-0085",
    "type": "text",
    "x": 165.0,
    "y": 1291.3,
@@ -3167,9 +3287,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1478899139,
+   "seed": 1425561380,
    "version": 1,
-   "versionNonce": 1798565066,
+   "versionNonce": 2112319070,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3181,12 +3301,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0081",
+   "containerId": "rectangle-0084",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0083",
+   "id": "rectangle-0086",
    "type": "rectangle",
    "x": 310,
    "y": 1250,
@@ -3207,18 +3327,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1779274622,
+   "seed": 1598249159,
    "version": 1,
-   "versionNonce": 696185854,
+   "versionNonce": 50209351,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0084"
+     "id": "text-0087"
     },
     {
      "type": "arrow",
-     "id": "arrow-0143"
+     "id": "arrow-0148"
     }
    ],
    "updated": 1766300000000,
@@ -3226,7 +3346,7 @@
    "locked": false
   },
   {
-   "id": "text-0084",
+   "id": "text-0087",
    "type": "text",
    "x": 320.5,
    "y": 1274.0,
@@ -3245,9 +3365,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1420265051,
+   "seed": 1954343169,
    "version": 1,
-   "versionNonce": 728920158,
+   "versionNonce": 70445961,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3259,12 +3379,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0083",
+   "containerId": "rectangle-0086",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0085",
+   "id": "rectangle-0088",
    "type": "rectangle",
    "x": 560,
    "y": 1250,
@@ -3285,22 +3405,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1425561380,
+   "seed": 22827197,
    "version": 1,
-   "versionNonce": 2112319070,
+   "versionNonce": 500600791,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0086"
+     "id": "text-0089"
     },
     {
      "type": "arrow",
-     "id": "arrow-0143"
+     "id": "arrow-0148"
     },
     {
      "type": "arrow",
-     "id": "arrow-0144"
+     "id": "arrow-0149"
     }
    ],
    "updated": 1766300000000,
@@ -3308,7 +3428,7 @@
    "locked": false
   },
   {
-   "id": "text-0086",
+   "id": "text-0089",
    "type": "text",
    "x": 575.5,
    "y": 1280.4,
@@ -3327,9 +3447,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1598249159,
+   "seed": 60701168,
    "version": 1,
-   "versionNonce": 50209351,
+   "versionNonce": 1139469556,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3341,12 +3461,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0085",
+   "containerId": "rectangle-0088",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0087",
+   "id": "rectangle-0090",
    "type": "rectangle",
    "x": 840,
    "y": 1250,
@@ -3367,22 +3487,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1954343169,
+   "seed": 1832029754,
    "version": 1,
-   "versionNonce": 70445961,
+   "versionNonce": 1269678525,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0088"
+     "id": "text-0091"
     },
     {
      "type": "arrow",
-     "id": "arrow-0144"
+     "id": "arrow-0149"
     },
     {
      "type": "arrow",
-     "id": "arrow-0145"
+     "id": "arrow-0150"
     }
    ],
    "updated": 1766300000000,
@@ -3390,7 +3510,7 @@
    "locked": false
   },
   {
-   "id": "text-0088",
+   "id": "text-0091",
    "type": "text",
    "x": 856.0,
    "y": 1286.7,
@@ -3409,9 +3529,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 22827197,
+   "seed": 1929165370,
    "version": 1,
-   "versionNonce": 500600791,
+   "versionNonce": 1331190608,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3423,12 +3543,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0087",
+   "containerId": "rectangle-0090",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0089",
+   "id": "rectangle-0092",
    "type": "rectangle",
    "x": 1180,
    "y": 1250,
@@ -3449,26 +3569,26 @@
    "roundness": {
     "type": 3
    },
-   "seed": 60701168,
+   "seed": 137589376,
    "version": 1,
-   "versionNonce": 1139469556,
+   "versionNonce": 1230708599,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0090"
+     "id": "text-0093"
     },
     {
      "type": "arrow",
-     "id": "arrow-0145"
+     "id": "arrow-0150"
     },
     {
      "type": "arrow",
-     "id": "arrow-0146"
+     "id": "arrow-0151"
     },
     {
      "type": "arrow",
-     "id": "arrow-0148"
+     "id": "arrow-0153"
     }
    ],
    "updated": 1766300000000,
@@ -3476,7 +3596,7 @@
    "locked": false
   },
   {
-   "id": "text-0090",
+   "id": "text-0093",
    "type": "text",
    "x": 1191.0,
    "y": 1280.4,
@@ -3495,9 +3615,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1832029754,
+   "seed": 423985066,
    "version": 1,
-   "versionNonce": 1269678525,
+   "versionNonce": 1396114505,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3509,12 +3629,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0089",
+   "containerId": "rectangle-0092",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0091",
+   "id": "rectangle-0094",
    "type": "rectangle",
    "x": 1630,
    "y": 1250,
@@ -3535,18 +3655,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1929165370,
+   "seed": 1061354299,
    "version": 1,
-   "versionNonce": 1331190608,
+   "versionNonce": 2126737399,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0092"
+     "id": "text-0095"
     },
     {
      "type": "arrow",
-     "id": "arrow-0150"
+     "id": "arrow-0155"
     }
    ],
    "updated": 1766300000000,
@@ -3554,7 +3674,7 @@
    "locked": false
   },
   {
-   "id": "text-0092",
+   "id": "text-0095",
    "type": "text",
    "x": 1646.0,
    "y": 1286.7,
@@ -3573,9 +3693,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 137589376,
+   "seed": 116756144,
    "version": 1,
-   "versionNonce": 1230708599,
+   "versionNonce": 993387680,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3587,12 +3707,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0091",
+   "containerId": "rectangle-0094",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0093",
+   "id": "rectangle-0096",
    "type": "rectangle",
    "x": 130,
    "y": 1434,
@@ -3613,9 +3733,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 423985066,
+   "seed": 1344204528,
    "version": 1,
-   "versionNonce": 1396114505,
+   "versionNonce": 2098498645,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3623,7 +3743,7 @@
    "locked": false
   },
   {
-   "id": "rectangle-0094",
+   "id": "rectangle-0097",
    "type": "rectangle",
    "x": 144,
    "y": 1448,
@@ -3644,14 +3764,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1061354299,
+   "seed": 416775988,
    "version": 1,
-   "versionNonce": 2126737399,
+   "versionNonce": 1112946230,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0095"
+     "id": "text-0098"
     }
    ],
    "updated": 1766300000000,
@@ -3659,7 +3779,7 @@
    "locked": false
   },
   {
-   "id": "text-0095",
+   "id": "text-0098",
    "type": "text",
    "x": 168.0,
    "y": 1454.2,
@@ -3678,9 +3798,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 116756144,
+   "seed": 1419687861,
    "version": 1,
-   "versionNonce": 993387680,
+   "versionNonce": 234895113,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3692,12 +3812,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0094",
+   "containerId": "rectangle-0097",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0096",
+   "id": "rectangle-0099",
    "type": "rectangle",
    "x": 310,
    "y": 1448,
@@ -3718,22 +3838,22 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1344204528,
+   "seed": 149044991,
    "version": 1,
-   "versionNonce": 2098498645,
+   "versionNonce": 1334944766,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0097"
+     "id": "text-0100"
     },
     {
      "type": "arrow",
-     "id": "arrow-0127"
+     "id": "arrow-0130"
     },
     {
      "type": "arrow",
-     "id": "arrow-0152"
+     "id": "arrow-0157"
     }
    ],
    "updated": 1766300000000,
@@ -3741,7 +3861,7 @@
    "locked": false
   },
   {
-   "id": "text-0097",
+   "id": "text-0100",
    "type": "text",
    "x": 322.0,
    "y": 1464.7,
@@ -3760,9 +3880,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 416775988,
+   "seed": 1079863818,
    "version": 1,
-   "versionNonce": 1112946230,
+   "versionNonce": 1967213449,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3774,12 +3894,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0096",
+   "containerId": "rectangle-0099",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0098",
+   "id": "rectangle-0101",
    "type": "rectangle",
    "x": 800,
    "y": 1448,
@@ -3800,18 +3920,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1419687861,
+   "seed": 931331893,
    "version": 1,
-   "versionNonce": 234895113,
+   "versionNonce": 33237322,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0099"
+     "id": "text-0102"
     },
     {
      "type": "arrow",
-     "id": "arrow-0152"
+     "id": "arrow-0157"
     }
    ],
    "updated": 1766300000000,
@@ -3819,7 +3939,7 @@
    "locked": false
   },
   {
-   "id": "text-0099",
+   "id": "text-0102",
    "type": "text",
    "x": 821.5,
    "y": 1471.0,
@@ -3838,9 +3958,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 149044991,
+   "seed": 216560356,
    "version": 1,
-   "versionNonce": 1334944766,
+   "versionNonce": 1558133684,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3852,12 +3972,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0098",
+   "containerId": "rectangle-0101",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0100",
+   "id": "rectangle-0103",
    "type": "rectangle",
    "x": 1140,
    "y": 1448,
@@ -3878,14 +3998,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1079863818,
+   "seed": 1164648411,
    "version": 1,
-   "versionNonce": 1967213449,
+   "versionNonce": 1363493701,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0101"
+     "id": "text-0104"
     }
    ],
    "updated": 1766300000000,
@@ -3893,7 +4013,7 @@
    "locked": false
   },
   {
-   "id": "text-0101",
+   "id": "text-0104",
    "type": "text",
    "x": 1156.0,
    "y": 1471.0,
@@ -3912,9 +4032,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 931331893,
+   "seed": 1044548822,
    "version": 1,
-   "versionNonce": 33237322,
+   "versionNonce": 68787379,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3926,12 +4046,12 @@
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0100",
+   "containerId": "rectangle-0103",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "text-0102",
+   "id": "text-0105",
    "type": "text",
    "x": 1470,
    "y": 1456,
@@ -3950,9 +4070,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 216560356,
+   "seed": 1717360998,
    "version": 1,
-   "versionNonce": 1558133684,
+   "versionNonce": 1632497750,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3969,7 +4089,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0103",
+   "id": "arrow-0106",
    "type": "arrow",
    "x": 704.0,
    "y": 224,
@@ -3986,9 +4106,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1164648411,
+   "seed": 618277105,
    "version": 1,
-   "versionNonce": 1363493701,
+   "versionNonce": 1325459784,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4019,7 +4139,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0104",
+   "id": "text-0107",
    "type": "text",
    "x": 712.0,
    "y": 249.5,
@@ -4038,9 +4158,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1044548822,
+   "seed": 1519942118,
    "version": 1,
-   "versionNonce": 68787379,
+   "versionNonce": 1774675531,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4057,7 +4177,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0105",
+   "id": "arrow-0108",
    "type": "arrow",
    "x": 704.0,
    "y": 394,
@@ -4074,9 +4194,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1717360998,
+   "seed": 1344765072,
    "version": 1,
-   "versionNonce": 1632497750,
+   "versionNonce": 679567904,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4098,7 +4218,7 @@
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0031",
+    "elementId": "rectangle-0032",
     "focus": 0,
     "gap": 4
    },
@@ -4107,7 +4227,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0106",
+   "id": "text-0109",
    "type": "text",
    "x": 712.0,
    "y": 433.5,
@@ -4126,9 +4246,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 618277105,
+   "seed": 1147014333,
    "version": 1,
-   "versionNonce": 1325459784,
+   "versionNonce": 923902311,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4145,7 +4265,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0107",
+   "id": "arrow-0110",
    "type": "arrow",
    "x": 670.0,
    "y": 586,
@@ -4162,9 +4282,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1519942118,
+   "seed": 1596442961,
    "version": 1,
-   "versionNonce": 1774675531,
+   "versionNonce": 1018124421,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4181,12 +4301,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0031",
+    "elementId": "rectangle-0032",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
@@ -4195,7 +4315,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0108",
+   "id": "text-0111",
    "type": "text",
    "x": 655.0,
    "y": 611.5,
@@ -4214,9 +4334,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1344765072,
+   "seed": 1668719149,
    "version": 1,
-   "versionNonce": 679567904,
+   "versionNonce": 1572920590,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4233,7 +4353,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0109",
+   "id": "arrow-0112",
    "type": "arrow",
    "x": 818,
    "y": 724.0,
@@ -4250,9 +4370,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1147014333,
+   "seed": 1614602951,
    "version": 1,
-   "versionNonce": 923902311,
+   "versionNonce": 1800429476,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4269,12 +4389,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0043",
+    "elementId": "rectangle-0046",
     "focus": 0,
     "gap": 4
    },
@@ -4283,7 +4403,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0110",
+   "id": "text-0113",
    "type": "text",
    "x": 832.5,
    "y": 704.0,
@@ -4302,9 +4422,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1596442961,
+   "seed": 1633240137,
    "version": 1,
-   "versionNonce": 1018124421,
+   "versionNonce": 864273198,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4321,7 +4441,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0111",
+   "id": "arrow-0114",
    "type": "arrow",
    "x": 590,
    "y": 724.0,
@@ -4338,9 +4458,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1668719149,
+   "seed": 1383068526,
    "version": 1,
-   "versionNonce": 1572920590,
+   "versionNonce": 482403704,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4357,12 +4477,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0039",
+    "elementId": "rectangle-0042",
     "focus": 0,
     "gap": 4
    },
@@ -4371,7 +4491,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0112",
+   "id": "text-0115",
    "type": "text",
    "x": 568.5,
    "y": 704.0,
@@ -4390,9 +4510,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1614602951,
+   "seed": 1215540773,
    "version": 1,
-   "versionNonce": 1800429476,
+   "versionNonce": 1120813181,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4409,7 +4529,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0113",
+   "id": "arrow-0116",
    "type": "arrow",
    "x": 704.0,
    "y": 796,
@@ -4426,9 +4546,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1633240137,
+   "seed": 825824675,
    "version": 1,
-   "versionNonce": 864273198,
+   "versionNonce": 1823578329,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4445,12 +4565,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0061",
+    "elementId": "rectangle-0064",
     "focus": 0,
     "gap": 4
    },
@@ -4459,7 +4579,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0114",
+   "id": "text-0117",
    "type": "text",
    "x": 712.0,
    "y": 821.5,
@@ -4478,9 +4598,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1383068526,
+   "seed": 509255690,
    "version": 1,
-   "versionNonce": 482403704,
+   "versionNonce": 1593713586,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4497,7 +4617,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0115",
+   "id": "arrow-0118",
    "type": "arrow",
    "x": 1085.0,
    "y": 862,
@@ -4514,9 +4634,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1215540773,
+   "seed": 332086889,
    "version": 1,
-   "versionNonce": 1120813181,
+   "versionNonce": 1620827833,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4533,12 +4653,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0061",
+    "elementId": "rectangle-0064",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
@@ -4547,7 +4667,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0116",
+   "id": "text-0119",
    "type": "text",
    "x": 1070.0,
    "y": 821.5,
@@ -4566,9 +4686,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 825824675,
+   "seed": 1876338990,
    "version": 1,
-   "versionNonce": 1823578329,
+   "versionNonce": 1446271425,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4585,7 +4705,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0117",
+   "id": "arrow-0120",
    "type": "arrow",
    "x": 1290.0,
    "y": 796,
@@ -4602,9 +4722,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 509255690,
+   "seed": 1559891682,
    "version": 1,
-   "versionNonce": 1593713586,
+   "versionNonce": 386434851,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4621,12 +4741,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0074",
+    "elementId": "rectangle-0077",
     "focus": 0,
     "gap": 4
    },
@@ -4635,7 +4755,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0118",
+   "id": "text-0121",
    "type": "text",
    "x": 1298.0,
    "y": 914.5,
@@ -4654,9 +4774,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 332086889,
+   "seed": 1229936541,
    "version": 1,
-   "versionNonce": 1620827833,
+   "versionNonce": 1792759868,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4673,7 +4793,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0119",
+   "id": "arrow-0122",
    "type": "arrow",
    "x": 1334,
    "y": 1114.0,
@@ -4690,9 +4810,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1876338990,
+   "seed": 1901331131,
    "version": 1,
-   "versionNonce": 1446271425,
+   "versionNonce": 426651442,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4709,12 +4829,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0074",
+    "elementId": "rectangle-0077",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0076",
+    "elementId": "rectangle-0079",
     "focus": 0,
     "gap": 4
    },
@@ -4723,7 +4843,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0120",
+   "id": "text-0123",
    "type": "text",
    "x": 1356.5,
    "y": 1094.0,
@@ -4742,9 +4862,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1559891682,
+   "seed": 643223862,
    "version": 1,
-   "versionNonce": 386434851,
+   "versionNonce": 1639667024,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4761,7 +4881,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0121",
+   "id": "arrow-0124",
    "type": "arrow",
    "x": 1150.0,
    "y": 796,
@@ -4778,9 +4898,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1229936541,
+   "seed": 100974250,
    "version": 1,
-   "versionNonce": 1792759868,
+   "versionNonce": 1094201820,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4797,12 +4917,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0061",
+    "elementId": "rectangle-0064",
     "focus": 0,
     "gap": 4
    },
@@ -4811,7 +4931,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0122",
+   "id": "text-0125",
    "type": "text",
    "x": 1158.0,
    "y": 821.5,
@@ -4830,9 +4950,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1901331131,
+   "seed": 845405445,
    "version": 1,
-   "versionNonce": 426651442,
+   "versionNonce": 584147208,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4849,7 +4969,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0123",
+   "id": "arrow-0126",
    "type": "arrow",
    "x": 510.0,
    "y": 862,
@@ -4866,9 +4986,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 643223862,
+   "seed": 2109991517,
    "version": 1,
-   "versionNonce": 1639667024,
+   "versionNonce": 1246731953,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4885,12 +5005,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0061",
+    "elementId": "rectangle-0064",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0039",
+    "elementId": "rectangle-0042",
     "focus": 0,
     "gap": 4
    },
@@ -4899,7 +5019,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0124",
+   "id": "text-0127",
    "type": "text",
    "x": 518.0,
    "y": 821.5,
@@ -4918,9 +5038,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 100974250,
+   "seed": 1072993079,
    "version": 1,
-   "versionNonce": 1094201820,
+   "versionNonce": 54405128,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4937,7 +5057,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0125",
+   "id": "arrow-0128",
    "type": "arrow",
    "x": 380.0,
    "y": 796,
@@ -4954,9 +5074,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 845405445,
+   "seed": 1655794513,
    "version": 1,
-   "versionNonce": 584147208,
+   "versionNonce": 153061188,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4973,12 +5093,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0039",
+    "elementId": "rectangle-0042",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0068",
+    "elementId": "rectangle-0071",
     "focus": 0,
     "gap": 4
    },
@@ -4987,11 +5107,11 @@
    "elbowed": false
   },
   {
-   "id": "text-0126",
+   "id": "text-0129",
    "type": "text",
-   "x": 310,
+   "x": 173.0,
    "y": 822,
-   "width": 59.0,
+   "width": 199.0,
    "height": 14.9,
    "angle": 0,
    "strokeColor": "#0b5d4a",
@@ -5004,16 +5124,16 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 2109991517,
+   "seed": 2017207429,
    "version": 1,
-   "versionNonce": 1246731953,
+   "versionNonce": 81619569,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "model call",
-   "originalText": "model call",
+   "text": "model call  (inside steps 7 and 11)",
+   "originalText": "model call  (inside steps 7 and 11)",
    "fontSize": 13,
    "fontFamily": 2,
    "textAlign": "left",
@@ -5023,7 +5143,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0127",
+   "id": "arrow-0130",
    "type": "arrow",
    "x": 620.0,
    "y": 652,
@@ -5040,9 +5160,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1072993079,
+   "seed": 1881476594,
    "version": 1,
-   "versionNonce": 54405128,
+   "versionNonce": 1656928254,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5071,12 +5191,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0096",
+    "elementId": "rectangle-0099",
     "focus": 0,
     "gap": 4
    },
@@ -5085,7 +5205,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0128",
+   "id": "text-0131",
    "type": "text",
    "x": 160,
    "y": 608,
@@ -5102,9 +5222,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1655794513,
+   "seed": 1270451366,
    "version": 1,
-   "versionNonce": 153061188,
+   "versionNonce": 1478745818,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5121,7 +5241,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0129",
+   "id": "arrow-0132",
    "type": "arrow",
    "x": 760.0,
    "y": 652,
@@ -5138,9 +5258,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 2017207429,
+   "seed": 1954886773,
    "version": 1,
-   "versionNonce": 81619569,
+   "versionNonce": 623064918,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5157,12 +5277,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0041",
+    "elementId": "rectangle-0044",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0031",
+    "elementId": "rectangle-0032",
     "focus": 0,
     "gap": 4
    },
@@ -5171,7 +5291,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0130",
+   "id": "text-0133",
    "type": "text",
    "x": 768.0,
    "y": 611.5,
@@ -5190,9 +5310,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1881476594,
+   "seed": 885828357,
    "version": 1,
-   "versionNonce": 1656928254,
+   "versionNonce": 991396225,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5209,7 +5329,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0131",
+   "id": "arrow-0134",
    "type": "arrow",
    "x": 435.0,
    "y": 224,
@@ -5226,9 +5346,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1270451366,
+   "seed": 1771863069,
    "version": 1,
-   "versionNonce": 1478745818,
+   "versionNonce": 1222991532,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5259,10 +5379,96 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0132",
+   "id": "arrow-0135",
    "type": "arrow",
-   "x": 1110.0,
+   "x": 1220.0,
    "y": 224,
+   "width": 0.0,
+   "height": 264,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "dashed",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 800581480,
+   "version": 1,
+   "versionNonce": 949842294,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     264
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0013",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0036",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0136",
+   "type": "text",
+   "x": 1230,
+   "y": 242,
+   "width": 139.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 755561971,
+   "version": 1,
+   "versionNonce": 607844961,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "port 8090  (US cell: 8091)",
+   "originalText": "port 8090  (US cell: 8091)",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0137",
+   "type": "arrow",
+   "x": 1250.0,
+   "y": 586,
    "width": 0.0,
    "height": 66,
    "angle": 0,
@@ -5276,9 +5482,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1954886773,
+   "seed": 1210174142,
    "version": 1,
-   "versionNonce": 623064918,
+   "versionNonce": 859704009,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5295,12 +5501,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0013",
+    "elementId": "rectangle-0036",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0019",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
@@ -5309,97 +5515,9 @@
    "elbowed": false
   },
   {
-   "id": "text-0133",
+   "id": "text-0138",
    "type": "text",
-   "x": 1118.0,
-   "y": 250.1,
-   "width": 92.0,
-   "height": 13.8,
-   "angle": 0,
-   "strokeColor": "#8a8a8a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-002"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 885828357,
-   "version": 1,
-   "versionNonce": 991396225,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "ports 8090, 8091",
-   "originalText": "ports 8090, 8091",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "arrow-0134",
-   "type": "arrow",
-   "x": 1110.0,
-   "y": 394,
-   "width": 0.0,
-   "height": 258,
-   "angle": 0,
-   "strokeColor": "#8a8a8a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1771863069,
-   "version": 1,
-   "versionNonce": 1222991532,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     0.0,
-     258
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0019",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0045",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "text-0135",
-   "type": "text",
-   "x": 1120,
+   "x": 1260,
    "y": 612,
    "width": 92.0,
    "height": 13.8,
@@ -5414,9 +5532,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 800581480,
+   "seed": 1124451897,
    "version": 1,
-   "versionNonce": 949842294,
+   "versionNonce": 499602572,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5433,11 +5551,107 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0136",
+   "id": "arrow-0139",
    "type": "arrow",
-   "x": 1174,
+   "x": 1130.0,
+   "y": 586,
+   "width": 140.0,
+   "height": 66,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "dashed",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1353132798,
+   "version": 1,
+   "versionNonce": 187082054,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     40
+    ],
+    [
+     -140.0,
+     40
+    ],
+    [
+     -140.0,
+     66
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0036",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0046",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0140",
+   "type": "text",
+   "x": 1031.5,
+   "y": 607.2,
+   "width": 57.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1547500863,
+   "version": 1,
+   "versionNonce": 743768108,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "token path",
+   "originalText": "token path",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0141",
+   "type": "arrow",
+   "x": 828,
    "y": 342.0,
-   "width": 36,
+   "width": 28,
    "height": 0.0,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -5450,9 +5664,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 755561971,
+   "seed": 1821509698,
    "version": 1,
-   "versionNonce": 607844961,
+   "versionNonce": 2024999946,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5464,7 +5678,7 @@
      0.0
     ],
     [
-     36,
+     28,
      0.0
     ]
    ],
@@ -5483,11 +5697,11 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0137",
+   "id": "arrow-0142",
    "type": "arrow",
-   "x": 1418,
+   "x": 1044,
    "y": 342.0,
-   "width": 36,
+   "width": 28,
    "height": 0.0,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -5500,9 +5714,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1210174142,
+   "seed": 1425021504,
    "version": 1,
-   "versionNonce": 859704009,
+   "versionNonce": 1707386078,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5514,7 +5728,7 @@
      0.0
     ],
     [
-     36,
+     28,
      0.0
     ]
    ],
@@ -5533,7 +5747,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0138",
+   "id": "arrow-0143",
    "type": "arrow",
    "x": 818,
    "y": 537.0,
@@ -5550,9 +5764,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1124451897,
+   "seed": 1629289694,
    "version": 1,
-   "versionNonce": 499602572,
+   "versionNonce": 1508559330,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5569,12 +5783,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0031",
+    "elementId": "rectangle-0032",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0033",
+    "elementId": "rectangle-0034",
     "focus": 0,
     "gap": 4
    },
@@ -5583,7 +5797,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0139",
+   "id": "arrow-0144",
    "type": "arrow",
    "x": 1352,
    "y": 675.0,
@@ -5600,9 +5814,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1353132798,
+   "seed": 122643372,
    "version": 1,
-   "versionNonce": 187082054,
+   "versionNonce": 2012753349,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5619,12 +5833,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0047",
+    "elementId": "rectangle-0050",
     "focus": 0,
     "gap": 4
    },
@@ -5633,7 +5847,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0140",
+   "id": "arrow-0145",
    "type": "arrow",
    "x": 1352,
    "y": 724.0,
@@ -5650,9 +5864,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1547500863,
+   "seed": 1029422976,
    "version": 1,
-   "versionNonce": 743768108,
+   "versionNonce": 2114156677,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5669,12 +5883,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0048",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0049",
+    "elementId": "rectangle-0052",
     "focus": 0,
     "gap": 4
    },
@@ -5683,7 +5897,7 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0141",
+   "id": "arrow-0146",
    "type": "arrow",
    "x": 440.0,
    "y": 796,
@@ -5700,9 +5914,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1821509698,
+   "seed": 160100704,
    "version": 1,
-   "versionNonce": 2024999946,
+   "versionNonce": 1473838148,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5727,12 +5941,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0039",
+    "elementId": "rectangle-0042",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0070",
+    "elementId": "rectangle-0073",
     "focus": 0,
     "gap": 4
    },
@@ -5741,7 +5955,7 @@
    "elbowed": false
   },
   {
-   "id": "text-0142",
+   "id": "text-0147",
    "type": "text",
    "x": 456,
    "y": 1006,
@@ -5758,9 +5972,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1425021504,
+   "seed": 978260107,
    "version": 1,
-   "versionNonce": 1707386078,
+   "versionNonce": 68455296,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5777,250 +5991,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0143",
+   "id": "arrow-0148",
    "type": "arrow",
    "x": 524,
    "y": 1312.0,
    "width": 32,
    "height": 0.0,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1629289694,
-   "version": 1,
-   "versionNonce": 1508559330,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0.0
-    ],
-    [
-     32,
-     0.0
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0083",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0085",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "arrow-0144",
-   "type": "arrow",
-   "x": 804,
-   "y": 1312.0,
-   "width": 32,
-   "height": 0.0,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 122643372,
-   "version": 1,
-   "versionNonce": 2012753349,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0.0
-    ],
-    [
-     32,
-     0.0
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0085",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0087",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "arrow-0145",
-   "type": "arrow",
-   "x": 1144,
-   "y": 1312.0,
-   "width": 32,
-   "height": 0.0,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1029422976,
-   "version": 1,
-   "versionNonce": 2114156677,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0.0
-    ],
-    [
-     32,
-     0.0
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0087",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0089",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "arrow-0146",
-   "type": "arrow",
-   "x": 1250.0,
-   "y": 1246,
-   "width": 0.0,
-   "height": 66,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 160100704,
-   "version": 1,
-   "versionNonce": 1473838148,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     0.0,
-     -66
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0089",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0074",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "text-0147",
-   "type": "text",
-   "x": 1258.0,
-   "y": 1206.1,
-   "width": 104.0,
-   "height": 13.8,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-008"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 978260107,
-   "version": 1,
-   "versionNonce": 68455296,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "re-points a free slot",
-   "originalText": "re-points a free slot",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "arrow-0148",
-   "type": "arrow",
-   "x": 1500.0,
-   "y": 1246,
-   "width": 0.0,
-   "height": 66,
    "angle": 0,
    "strokeColor": "#1f4e79",
    "backgroundColor": "transparent",
@@ -6042,21 +6018,21 @@
    "locked": false,
    "points": [
     [
-     0.0,
-     0
+     0,
+     0.0
     ],
     [
-     0.0,
-     -66
+     32,
+     0.0
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0089",
+    "elementId": "rectangle-0086",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0076",
+    "elementId": "rectangle-0088",
     "focus": 0,
     "gap": 4
    },
@@ -6065,23 +6041,21 @@
    "elbowed": false
   },
   {
-   "id": "text-0149",
-   "type": "text",
-   "x": 1508.0,
-   "y": 1206.1,
-   "width": 111.0,
-   "height": 13.8,
+   "id": "arrow-0149",
+   "type": "arrow",
+   "x": 804,
+   "y": 1312.0,
+   "width": 32,
+   "height": 0.0,
    "angle": 0,
    "strokeColor": "#1f4e79",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
-   "strokeWidth": 1,
+   "strokeWidth": 1.5,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
-   "groupIds": [
-    "group-008"
-   ],
+   "groupIds": [],
    "frameId": null,
    "roundness": null,
    "seed": 138802348,
@@ -6092,23 +6066,37 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "copies allowed rows",
-   "originalText": "copies allowed rows",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
+   "points": [
+    [
+     0,
+     0.0
+    ],
+    [
+     32,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0088",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0090",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
   },
   {
    "id": "arrow-0150",
    "type": "arrow",
-   "x": 1723.0,
-   "y": 1246,
-   "width": 0.0,
-   "height": 66,
+   "x": 1144,
+   "y": 1312.0,
+   "width": 32,
+   "height": 0.0,
    "angle": 0,
    "strokeColor": "#1f4e79",
    "backgroundColor": "transparent",
@@ -6130,6 +6118,56 @@
    "locked": false,
    "points": [
     [
+     0,
+     0.0
+    ],
+    [
+     32,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0090",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0092",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "arrow-0151",
+   "type": "arrow",
+   "x": 1250.0,
+   "y": 1246,
+   "width": 0.0,
+   "height": 66,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1692715629,
+   "version": 1,
+   "versionNonce": 1127118515,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
      0.0,
      0
     ],
@@ -6139,12 +6177,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0091",
+    "elementId": "rectangle-0092",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0078",
+    "elementId": "rectangle-0077",
     "focus": 0,
     "gap": 4
    },
@@ -6153,7 +6191,183 @@
    "elbowed": false
   },
   {
-   "id": "text-0151",
+   "id": "text-0152",
+   "type": "text",
+   "x": 1258.0,
+   "y": 1206.1,
+   "width": 104.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-008"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 867822685,
+   "version": 1,
+   "versionNonce": 1098881939,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "re-points a free slot",
+   "originalText": "re-points a free slot",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0153",
+   "type": "arrow",
+   "x": 1500.0,
+   "y": 1246,
+   "width": 0.0,
+   "height": 66,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1973915936,
+   "version": 1,
+   "versionNonce": 1102365231,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     -66
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0092",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0079",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0154",
+   "type": "text",
+   "x": 1508.0,
+   "y": 1206.1,
+   "width": 111.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-008"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 281620212,
+   "version": 1,
+   "versionNonce": 1097820973,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "copies allowed rows",
+   "originalText": "copies allowed rows",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0155",
+   "type": "arrow",
+   "x": 1723.0,
+   "y": 1246,
+   "width": 0.0,
+   "height": 66,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 82887382,
+   "version": 1,
+   "versionNonce": 426816730,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     -66
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0094",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0081",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0156",
    "type": "text",
    "x": 1731.0,
    "y": 1206.1,
@@ -6172,9 +6386,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1692715629,
+   "seed": 196189541,
    "version": 1,
-   "versionNonce": 1127118515,
+   "versionNonce": 1551117448,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6191,7 +6405,7 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0152",
+   "id": "arrow-0157",
    "type": "arrow",
    "x": 764,
    "y": 1490.0,
@@ -6208,9 +6422,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 867822685,
+   "seed": 1282069052,
    "version": 1,
-   "versionNonce": 1098881939,
+   "versionNonce": 1069493894,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6227,12 +6441,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0096",
+    "elementId": "rectangle-0099",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0098",
+    "elementId": "rectangle-0101",
     "focus": 0,
     "gap": 4
    },
@@ -6241,7 +6455,7 @@
    "elbowed": false
   },
   {
-   "id": "rectangle-0153",
+   "id": "rectangle-0158",
    "type": "rectangle",
    "x": 96,
    "y": 1582,
@@ -6260,14 +6474,14 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1973915936,
+   "seed": 2134002501,
    "version": 1,
-   "versionNonce": 1102365231,
+   "versionNonce": 1257146963,
    "isDeleted": false,
    "boundElements": [
     {
      "type": "text",
-     "id": "text-0154"
+     "id": "text-0159"
     }
    ],
    "updated": 1766300000000,
@@ -6275,7 +6489,7 @@
    "locked": false
   },
   {
-   "id": "text-0154",
+   "id": "text-0159",
    "type": "text",
    "x": 104,
    "y": 1595.0,
@@ -6292,31 +6506,31 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 281620212,
+   "seed": 1936668559,
    "version": 1,
-   "versionNonce": 1097820973,
+   "versionNonce": 498151661,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Terms   Docker Compose = the tool that starts a set of containers from text files  |  one-shot job = a container that does one task and exits  |  network = a private wire: two containers can talk only if both are attached to it  |  cell = everything one jurisdiction needs, kept apart from the other  |  wall = an information barrier around one client mandate or one\nrestricted list  |  wall scope = the walls one session may see  |  build = one frozen set of tables made for one agent, wall scope, region and time pair  |  slot = one standing Ontop container that serves one live build  |  Ontop = open-source translator from SPARQL (graph queries in ontology terms) to SQL  |  session token = a short-lived signed note saying who\nis asking and what they may see  |  service assertion = a signed 60-second proof of which service is calling  |  envelope = one query result with its provenance, signed by the query API  |  Keycloak = open-source sign-in server  |  OPA = Open Policy Agent, which answers 'may this caller do this?'  |  row-level security = the database itself hides rows from a\ndatabase user  |  pgvector = PostgreSQL add-on that stores and searches embeddings (lists of numbers that represent text)  |  MCP = standard way to offer tools to an AI agent  |  EP = enforcement point",
-   "originalText": "Terms   Docker Compose = the tool that starts a set of containers from text files  |  one-shot job = a container that does one task and exits  |  network = a private wire: two containers can talk only if both are attached to it  |  cell = everything one jurisdiction needs, kept apart from the other  |  wall = an information barrier around one client mandate or one restricted list  |  wall scope = the walls one session may see  |  build = one frozen set of tables made for one agent, wall scope, region and time pair  |  slot = one standing Ontop container that serves one live build  |  Ontop = open-source translator from SPARQL (graph queries in ontology terms) to SQL  |  session token = a short-lived signed note saying who is asking and what they may see  |  service assertion = a signed 60-second proof of which service is calling  |  envelope = one query result with its provenance, signed by the query API  |  Keycloak = open-source sign-in server  |  OPA = Open Policy Agent, which answers 'may this caller do this?'  |  row-level security = the database itself hides rows from a database user  |  pgvector = PostgreSQL add-on that stores and searches embeddings (lists of numbers that represent text)  |  MCP = standard way to offer tools to an AI agent  |  EP = enforcement point",
+   "text": "Terms   Docker Compose = the tool that starts a set of containers from text files  |  one-shot job = a container that does one task and exits  |  network = a private wire: two containers can talk only if both are attached to it  |  cell = everything one jurisdiction needs, kept apart from the other  |  wall = an information barrier around one client mandate or one\nrestricted list  |  wall scope = the walls one session may see  |  build = one frozen set of tables made for one agent, wall scope, region and time pair  |  slot = one standing Ontop container that serves one live build  |  Ontop = open-source translator from SPARQL (graph queries in ontology terms) to SQL  |  session token = a short-lived signed note saying who\nis asking and what they may see  |  service assertion = a signed 60-second proof of which service is calling  |  envelope = one query result with its provenance, signed by the query API  |  context pack (drawings 01-05) = a set of envelopes  |  door = a container that publishes a port on the host  |  Keycloak = open-source sign-in server  |  OPA = Open Policy\nAgent, which answers 'may this caller do this?'  |  row-level security = the database itself hides rows from a database user  |  pgvector = PostgreSQL add-on that stores and searches embeddings (lists of numbers that represent text)  |  MCP = standard way to offer tools to an AI agent  |  EP = enforcement point",
+   "originalText": "Terms   Docker Compose = the tool that starts a set of containers from text files  |  one-shot job = a container that does one task and exits  |  network = a private wire: two containers can talk only if both are attached to it  |  cell = everything one jurisdiction needs, kept apart from the other  |  wall = an information barrier around one client mandate or one restricted list  |  wall scope = the walls one session may see  |  build = one frozen set of tables made for one agent, wall scope, region and time pair  |  slot = one standing Ontop container that serves one live build  |  Ontop = open-source translator from SPARQL (graph queries in ontology terms) to SQL  |  session token = a short-lived signed note saying who is asking and what they may see  |  service assertion = a signed 60-second proof of which service is calling  |  envelope = one query result with its provenance, signed by the query API  |  context pack (drawings 01-05) = a set of envelopes  |  door = a container that publishes a port on the host  |  Keycloak = open-source sign-in server  |  OPA = Open Policy Agent, which answers 'may this caller do this?'  |  row-level security = the database itself hides rows from a database user  |  pgvector = PostgreSQL add-on that stores and searches embeddings (lists of numbers that represent text)  |  MCP = standard way to offer tools to an AI agent  |  EP = enforcement point",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "left",
    "verticalAlign": "middle",
-   "containerId": "rectangle-0153",
+   "containerId": "rectangle-0158",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0155",
+   "id": "rectangle-0160",
    "type": "rectangle",
    "x": 1890,
    "y": 124,
    "width": 640,
-   "height": 426.6,
+   "height": 468.0,
    "angle": 0,
    "strokeColor": "#0b5d4a",
    "backgroundColor": "#ffffff",
@@ -6332,9 +6546,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 82887382,
+   "seed": 405440016,
    "version": 1,
-   "versionNonce": 426816730,
+   "versionNonce": 676369542,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6342,7 +6556,7 @@
    "locked": false
   },
   {
-   "id": "text-0156",
+   "id": "text-0161",
    "type": "text",
    "x": 1904,
    "y": 134,
@@ -6361,9 +6575,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 196189541,
+   "seed": 1393083756,
    "version": 1,
-   "versionNonce": 1551117448,
+   "versionNonce": 438504975,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6380,12 +6594,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0157",
+   "id": "text-0162",
    "type": "text",
    "x": 1904,
    "y": 162,
    "width": 612,
-   "height": 372.6,
+   "height": 414.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6399,16 +6613,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1282069052,
+   "seed": 440826009,
    "version": 1,
-   "versionNonce": 1069493894,
+   "versionNonce": 625748036,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "1  The browser sends the question to the front door (port 8080 for the EU cell). It holds one cookie and no token.\nThe screen has already shown which model route will be used.\n2  The front door passes it to the cell's Django back end, which decides nothing.\n3  Django calls ask-service with the person's own Keycloak token. ask-service records the question in the audit\ntrail before any work, and proposes one agent from the question and the person's role - shown to the person, who\ncan override it.\n4  The session service checks the Keycloak token and the entitlements in it, asks policy for a second opinion, and\nissues a session token for this one question: person, agent, ONE wall scope, region, purpose, run id and a keyed\nhash of the question.\n5  ask-service opens the run at the LLM gateway: the question, plus history that the platform rebuilds under\ntoday's entitlements. The gateway owns the transcript.\n6  ask-service starts the run in the one agent container for this agent and wall scope.\n7  The agent asks the gateway for the next step. When the model asks for a tool, the agent calls that operation of\nthe query API (plain HTTP or MCP). Wall scope, region and agent come from the token, never from parameters.\n8  The query API checks token, policy and contract, writes 'query opened', finds the live build and sends the\nfilled-in SPARQL template to that build's Ontop slot, whose admission check must agree. No build, a stale build or\nno audit: refused with a reason, never an empty answer.\n9  Ontop turns it into SQL and runs it as that build's own database user, on that build's tables only.\n10  The query API removes anything restricted since the build and returns a signed envelope: the facts, each with\nsource, as-of, known-at, quality and freshness.\n11  The agent hands the envelopes to the gateway. The gateway accepts only envelopes signed for this session\nand picks the model route (walled or resident data: the local model only). The model writes the answer with\ncitations.\n12  ask-service fetches the final answer from the gateway - not from the agent - and files it in the audit trail with\nthe question and the envelopes. Then it closes the session.\n13  Only then is the answer released: ask-service, Django, front door, screen - with its sources, the time pair, a\ncount of items outside the person's view, and a receipt. Django keeps a pointer, no text.",
-   "originalText": "1  The browser sends the question to the front door (port 8080 for the EU cell). It holds one cookie and no token. The screen has already shown which model route will be used.\n2  The front door passes it to the cell's Django back end, which decides nothing.\n3  Django calls ask-service with the person's own Keycloak token. ask-service records the question in the audit trail before any work, and proposes one agent from the question and the person's role - shown to the person, who can override it.\n4  The session service checks the Keycloak token and the entitlements in it, asks policy for a second opinion, and issues a session token for this one question: person, agent, ONE wall scope, region, purpose, run id and a keyed hash of the question.\n5  ask-service opens the run at the LLM gateway: the question, plus history that the platform rebuilds under today's entitlements. The gateway owns the transcript.\n6  ask-service starts the run in the one agent container for this agent and wall scope.\n7  The agent asks the gateway for the next step. When the model asks for a tool, the agent calls that operation of the query API (plain HTTP or MCP). Wall scope, region and agent come from the token, never from parameters.\n8  The query API checks token, policy and contract, writes 'query opened', finds the live build and sends the filled-in SPARQL template to that build's Ontop slot, whose admission check must agree. No build, a stale build or no audit: refused with a reason, never an empty answer.\n9  Ontop turns it into SQL and runs it as that build's own database user, on that build's tables only.\n10  The query API removes anything restricted since the build and returns a signed envelope: the facts, each with source, as-of, known-at, quality and freshness.\n11  The agent hands the envelopes to the gateway. The gateway accepts only envelopes signed for this session and picks the model route (walled or resident data: the local model only). The model writes the answer with citations.\n12  ask-service fetches the final answer from the gateway - not from the agent - and files it in the audit trail with the question and the envelopes. Then it closes the session.\n13  Only then is the answer released: ask-service, Django, front door, screen - with its sources, the time pair, a count of items outside the person's view, and a receipt. Django keeps a pointer, no text.",
+   "text": "1  The browser sends the question to the front door (port 8080 for the EU cell). It holds one cookie and no token.\nThe screen has already shown which model route will be used.\n2  The front door passes it to the cell's Django back end, which decides nothing.\n3  Django calls ask-service with the person's own Keycloak token. ask-service records the question in the audit\ntrail before any work, and proposes one agent from the question and the person's role - shown to the person, who\ncan override it.\n4  The session service checks the Keycloak token and the entitlements in it, asks policy for a second opinion, and\nissues a session token for this one question: person, agent, ONE wall scope, region, purpose, run id and a keyed\nhash of the question.\n5  ask-service opens the run at the LLM gateway: the question, plus history that the platform rebuilds under\ntoday's entitlements. The gateway owns the transcript.\n6  ask-service starts the run in the one agent container for this agent and wall scope.\n7  The agent asks the gateway for the next step. When the model asks for a tool, the agent calls that operation of\nthe query API (plain HTTP or MCP). Wall scope, region and agent come from the token, never from parameters.\n8  The query API checks token, policy and contract, writes 'query opened', finds the live build and sends the\nfilled-in SPARQL template to that build's Ontop slot, whose admission check must agree. No build, a stale build or\nno audit: refused with a reason, never an empty answer.\n9  Ontop turns it into SQL and runs it as that build's own database user, on that build's tables only.\n10  The query API removes anything restricted since the build and returns a signed envelope: the facts, each with\nsource, as-of, known-at, quality and freshness.\n11  The agent hands the envelopes to the gateway. The gateway accepts only envelopes signed for this session\nand picks the model route (walled or resident data: the local model only, unless the data is stamped synthetic and\nthe cell allows the hosted route). The model writes the answer with citations.\n12  ask-service fetches the final answer from the gateway - not from the agent - and files it in the audit trail with\nthe question and the envelopes.\n13  Only then is the answer released: ask-service, Django, front door, screen - with its sources, the time pair, a\ncount of items outside the person's view, and a receipt. Django keeps a pointer, no text. Last, ask-service closes\nthe session.\nThe green arrow 'model call' has no number of its own: the gateway calls the model inside steps 7 and 11, each\ntime the agent asks for the next step.",
+   "originalText": "1  The browser sends the question to the front door (port 8080 for the EU cell). It holds one cookie and no token. The screen has already shown which model route will be used.\n2  The front door passes it to the cell's Django back end, which decides nothing.\n3  Django calls ask-service with the person's own Keycloak token. ask-service records the question in the audit trail before any work, and proposes one agent from the question and the person's role - shown to the person, who can override it.\n4  The session service checks the Keycloak token and the entitlements in it, asks policy for a second opinion, and issues a session token for this one question: person, agent, ONE wall scope, region, purpose, run id and a keyed hash of the question.\n5  ask-service opens the run at the LLM gateway: the question, plus history that the platform rebuilds under today's entitlements. The gateway owns the transcript.\n6  ask-service starts the run in the one agent container for this agent and wall scope.\n7  The agent asks the gateway for the next step. When the model asks for a tool, the agent calls that operation of the query API (plain HTTP or MCP). Wall scope, region and agent come from the token, never from parameters.\n8  The query API checks token, policy and contract, writes 'query opened', finds the live build and sends the filled-in SPARQL template to that build's Ontop slot, whose admission check must agree. No build, a stale build or no audit: refused with a reason, never an empty answer.\n9  Ontop turns it into SQL and runs it as that build's own database user, on that build's tables only.\n10  The query API removes anything restricted since the build and returns a signed envelope: the facts, each with source, as-of, known-at, quality and freshness.\n11  The agent hands the envelopes to the gateway. The gateway accepts only envelopes signed for this session and picks the model route (walled or resident data: the local model only, unless the data is stamped synthetic and the cell allows the hosted route). The model writes the answer with citations.\n12  ask-service fetches the final answer from the gateway - not from the agent - and files it in the audit trail with the question and the envelopes.\n13  Only then is the answer released: ask-service, Django, front door, screen - with its sources, the time pair, a count of items outside the person's view, and a receipt. Django keeps a pointer, no text. Last, ask-service closes the session.\nThe green arrow 'model call' has no number of its own: the gateway calls the model inside steps 7 and 11, each time the agent asks for the next step.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -6418,12 +6632,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0158",
+   "id": "rectangle-0163",
    "type": "rectangle",
    "x": 1890,
-   "y": 564.6,
+   "y": 606.0,
    "width": 640,
-   "height": 371.4,
+   "height": 426.6,
    "angle": 0,
    "strokeColor": "#d4a017",
    "backgroundColor": "#fffbe6",
@@ -6439,9 +6653,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 2134002501,
+   "seed": 201692819,
    "version": 1,
-   "versionNonce": 1257146963,
+   "versionNonce": 1202860322,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6449,10 +6663,10 @@
    "locked": false
   },
   {
-   "id": "text-0159",
+   "id": "text-0164",
    "type": "text",
    "x": 1904,
-   "y": 574.6,
+   "y": 616.0,
    "width": 193.0,
    "height": 17.2,
    "angle": 0,
@@ -6468,9 +6682,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1936668559,
+   "seed": 1820428926,
    "version": 1,
-   "versionNonce": 498151661,
+   "versionNonce": 2144116611,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6487,12 +6701,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0160",
+   "id": "text-0165",
    "type": "text",
    "x": 1904,
-   "y": 602.6,
+   "y": 644.0,
    "width": 612,
-   "height": 317.4,
+   "height": 372.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6506,16 +6720,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 405440016,
+   "seed": 957147378,
    "version": 1,
-   "versionNonce": 676369542,
+   "versionNonce": 2001175772,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "-  D1: microservices on Docker Compose, started by one command; a Django + React web application for end\nusers.\n-  PostgreSQL first: graph tables, vectors and tick data. No Iceberg, Trino, Qdrant or ClickHouse in this build; D12\nis a later side comparison.\n-  D7: all five agents - Research, Risk, Client, Trading, Ops. The goal-driven agent comes later.\n-  Q2: two regional cells, EU and US, side by side on one workstation.\n-  D4 + Q6: both model routes behind one gateway - a local open-source model and the hosted Claude API.\nWalled or resident data goes only to the local model in its cell.\n-  Keycloak signs people in and holds demo entitlements; a company directory can be connected later.\n-  D11 + D8: a live Ontop per live build, taken from a fixed pool of 10 declared slots per cell: 8 standing builds, 2\nspare for switch-overs and for builds of earlier dates. No container controls Docker.\n-  D10 + D16: allowed rows are copied into the build's own tables, then locked. How deep a relation chain is\nprecomputed is set per chain by each agent team, within a platform cap on rows per build.\n-  D14: Ontop is pinned to one exact version and sits on an internal network with no outside access.\n-  Q4: cross-region questions combine per-cell totals through a small broker between the cells (not drawn; built\nlast). Individual resident or walled records never cross.\n-  Q1 + Q3: a wall is a mandate or a restricted list. A count of withheld items is shown, never the content. An\nall-walls session needs a named second person's approval.\n-  D13: other registered internal systems may call the query API through their own door.\n-  The agent is chosen automatically from the question and the person's role, shown, and can be overridden.\n-  D9: LLM extraction at build time is designed and switched off. D5 + D6: a lean ontology with FIBO links;\ninvented stand-in taxonomies.\n-  Q5 + Q7: full prompt and answer text is kept, encrypted with a key per data subject.",
-   "originalText": "-  D1: microservices on Docker Compose, started by one command; a Django + React web application for end users.\n-  PostgreSQL first: graph tables, vectors and tick data. No Iceberg, Trino, Qdrant or ClickHouse in this build; D12 is a later side comparison.\n-  D7: all five agents - Research, Risk, Client, Trading, Ops. The goal-driven agent comes later.\n-  Q2: two regional cells, EU and US, side by side on one workstation.\n-  D4 + Q6: both model routes behind one gateway - a local open-source model and the hosted Claude API. Walled or resident data goes only to the local model in its cell.\n-  Keycloak signs people in and holds demo entitlements; a company directory can be connected later.\n-  D11 + D8: a live Ontop per live build, taken from a fixed pool of 10 declared slots per cell: 8 standing builds, 2 spare for switch-overs and for builds of earlier dates. No container controls Docker.\n-  D10 + D16: allowed rows are copied into the build's own tables, then locked. How deep a relation chain is precomputed is set per chain by each agent team, within a platform cap on rows per build.\n-  D14: Ontop is pinned to one exact version and sits on an internal network with no outside access.\n-  Q4: cross-region questions combine per-cell totals through a small broker between the cells (not drawn; built last). Individual resident or walled records never cross.\n-  Q1 + Q3: a wall is a mandate or a restricted list. A count of withheld items is shown, never the content. An all-walls session needs a named second person's approval.\n-  D13: other registered internal systems may call the query API through their own door.\n-  The agent is chosen automatically from the question and the person's role, shown, and can be overridden.\n-  D9: LLM extraction at build time is designed and switched off. D5 + D6: a lean ontology with FIBO links; invented stand-in taxonomies.\n-  Q5 + Q7: full prompt and answer text is kept, encrypted with a key per data subject.",
+   "text": "-  D1: microservices on Docker Compose, started by one command; a Django + React web application for end\nusers.\n-  PostgreSQL first: graph tables, vectors and tick data. No Iceberg, Trino, Qdrant or ClickHouse in this build; D12\nis a later side comparison.\n-  D7: all five agents - Research, Risk, Client, Trading, Ops. The goal-driven agent comes later.\n-  Q2: two regional cells, EU and US, side by side on one workstation.\n-  D4 + Q6: both model routes behind one gateway - a local open-source model and the hosted Claude API.\nWalled or resident data goes only to the local model in its cell. One exception: data stamped synthetic, in a cell\nthat allows it (the US cell in the demo; the EU cell does not).\n-  Keycloak signs people in and holds demo entitlements; a company directory can be connected later.\n-  D11 + D8: a live Ontop per live build, taken from a fixed pool of 10 declared slots per cell: 8 standing builds, 2\nspare for switch-overs and for builds of earlier dates. Plus 2 steward Ontop endpoints per cell over the record\ntables (not drawn). So 12 Ontop containers per cell, 10 of them running a translator (20 in both cells); the memory\nlimits of those 10 add up to about 10 GB per cell*. No container controls Docker.\n-  D10 + D16: allowed rows are copied into the build's own tables, then locked. How deep a relation chain is\nprecomputed is set per chain by each agent team, within a platform cap on rows per build.\n-  D14: Ontop is pinned to one exact version and sits on an internal network with no outside access.\n-  Q4: cross-region questions combine per-cell totals through a small broker between the cells (not drawn; built\nlast). Individual resident or walled records never cross.\n-  Q1 + Q3: a wall is a mandate or a restricted list. A count of withheld items is shown, never the content. An\nall-walls session needs a named second person's approval.\n-  D13: other registered internal systems may call the query API through their own door: api-door, one inside each\ncell (8090 EU, 8091 US), separate from the front door.\n-  The agent is chosen automatically from the question and the person's role, shown, and can be overridden.\n-  D9: LLM extraction at build time is designed and switched off. D5 + D6: a lean ontology with FIBO links;\ninvented stand-in taxonomies.\n-  Q5 + Q7: full prompt and answer text is kept, encrypted with a key per data subject.",
+   "originalText": "-  D1: microservices on Docker Compose, started by one command; a Django + React web application for end users.\n-  PostgreSQL first: graph tables, vectors and tick data. No Iceberg, Trino, Qdrant or ClickHouse in this build; D12 is a later side comparison.\n-  D7: all five agents - Research, Risk, Client, Trading, Ops. The goal-driven agent comes later.\n-  Q2: two regional cells, EU and US, side by side on one workstation.\n-  D4 + Q6: both model routes behind one gateway - a local open-source model and the hosted Claude API. Walled or resident data goes only to the local model in its cell. One exception: data stamped synthetic, in a cell that allows it (the US cell in the demo; the EU cell does not).\n-  Keycloak signs people in and holds demo entitlements; a company directory can be connected later.\n-  D11 + D8: a live Ontop per live build, taken from a fixed pool of 10 declared slots per cell: 8 standing builds, 2 spare for switch-overs and for builds of earlier dates. Plus 2 steward Ontop endpoints per cell over the record tables (not drawn). So 12 Ontop containers per cell, 10 of them running a translator (20 in both cells); the memory limits of those 10 add up to about 10 GB per cell*. No container controls Docker.\n-  D10 + D16: allowed rows are copied into the build's own tables, then locked. How deep a relation chain is precomputed is set per chain by each agent team, within a platform cap on rows per build.\n-  D14: Ontop is pinned to one exact version and sits on an internal network with no outside access.\n-  Q4: cross-region questions combine per-cell totals through a small broker between the cells (not drawn; built last). Individual resident or walled records never cross.\n-  Q1 + Q3: a wall is a mandate or a restricted list. A count of withheld items is shown, never the content. An all-walls session needs a named second person's approval.\n-  D13: other registered internal systems may call the query API through their own door: api-door, one inside each cell (8090 EU, 8091 US), separate from the front door.\n-  The agent is chosen automatically from the question and the person's role, shown, and can be overridden.\n-  D9: LLM extraction at build time is designed and switched off. D5 + D6: a lean ontology with FIBO links; invented stand-in taxonomies.\n-  Q5 + Q7: full prompt and answer text is kept, encrypted with a key per data subject.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -6525,12 +6739,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0161",
+   "id": "rectangle-0166",
    "type": "rectangle",
    "x": 1890,
-   "y": 950.0,
+   "y": 1046.6,
    "width": 640,
-   "height": 247.2,
+   "height": 274.8,
    "angle": 0,
    "strokeColor": "#2f9e6e",
    "backgroundColor": "#e6f4ea",
@@ -6546,9 +6760,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1393083756,
+   "seed": 82112736,
    "version": 1,
-   "versionNonce": 438504975,
+   "versionNonce": 885191211,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6556,10 +6770,10 @@
    "locked": false
   },
   {
-   "id": "text-0162",
+   "id": "text-0167",
    "type": "text",
    "x": 1904,
-   "y": 960.0,
+   "y": 1056.6,
    "width": 284.0,
    "height": 17.2,
    "angle": 0,
@@ -6575,9 +6789,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 440826009,
+   "seed": 762477499,
    "version": 1,
-   "versionNonce": 625748036,
+   "versionNonce": 1995939273,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6594,12 +6808,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0163",
+   "id": "text-0168",
    "type": "text",
    "x": 1904,
-   "y": 988.0,
+   "y": 1084.6,
    "width": 612,
-   "height": 193.2,
+   "height": 220.8,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6613,16 +6827,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 201692819,
+   "seed": 1209355298,
    "version": 1,
-   "versionNonce": 1202860322,
+   "versionNonce": 866667752,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "-  Run it from the repository root. Nothing else is needed on the host: no Python, Node.js or Java, no API key, no\ncertificate, no file to create, no second command.\n-  What starts: the shared part and both cells, as one Compose project. Per cell: portal, access zone, 8 agent\ncontainers, 10 Ontop slots, databases, local model, embedding model, tick stream, audit.\n-  One-shot jobs, in order: (1) preflight checks memory and disk; volumes-init prepares the volumes. (2)\nmodel-fetch downloads the two model files once, with pinned checksums; keys-init makes each cell's key pairs.\n(3) Each database creates its own users, each service its own tables; Keycloak imports the demo users. (4)\nSynthetic seed data goes through the real ingestion (EP1); the first 8 builds per cell go through the real builder\n(EP2). (5) welcome waits until every door answers.\n-  The console then prints: the addresses (http://localhost:8080 EU portal, 8081 US portal, 8082 sign-in), every\ndemo username with its password, role, cell and working contexts, and a warning that these are demo logins.\n-  The local model works out of the box. The hosted Claude route switches on only when an API key is supplied.\n-  Minimum machine*: 32 GB of memory for Docker and 30 GB of free disk; preflight warns below that. The first\nstart is long: image builds, about 2.5 GB of model files, the first builds.",
-   "originalText": "-  Run it from the repository root. Nothing else is needed on the host: no Python, Node.js or Java, no API key, no certificate, no file to create, no second command.\n-  What starts: the shared part and both cells, as one Compose project. Per cell: portal, access zone, 8 agent containers, 10 Ontop slots, databases, local model, embedding model, tick stream, audit.\n-  One-shot jobs, in order: (1) preflight checks memory and disk; volumes-init prepares the volumes. (2) model-fetch downloads the two model files once, with pinned checksums; keys-init makes each cell's key pairs. (3) Each database creates its own users, each service its own tables; Keycloak imports the demo users. (4) Synthetic seed data goes through the real ingestion (EP1); the first 8 builds per cell go through the real builder (EP2). (5) welcome waits until every door answers.\n-  The console then prints: the addresses (http://localhost:8080 EU portal, 8081 US portal, 8082 sign-in), every demo username with its password, role, cell and working contexts, and a warning that these are demo logins.\n-  The local model works out of the box. The hosted Claude route switches on only when an API key is supplied.\n-  Minimum machine*: 32 GB of memory for Docker and 30 GB of free disk; preflight warns below that. The first start is long: image builds, about 2.5 GB of model files, the first builds.",
+   "text": "-  Run it from the repository root. Nothing else is needed on the host: no Python, Node.js or Java, no API key, no\ncertificate, no file to create, no second command.\n-  What starts: the shared part and both cells, as one Compose project. Per cell: portal, access zone, 8 agent\ncontainers, 10 Ontop slots, 2 steward Ontop endpoints, databases, local model, embedding model, tick stream,\naudit, the systems door.\n-  One-shot jobs, in order: (1) preflight checks memory and disk; volumes-init prepares the volumes. (2)\nmodel-fetch downloads the two model files once, with pinned checksums; keys-init makes each cell's key pairs.\n(3) Each database creates its own users, each service its own tables; Keycloak imports the demo users. (4)\nSynthetic seed data goes through the real ingestion (EP1); the first 8 builds per cell go through the real builder\n(EP2). (5) welcome waits for every door and for the first builds to finish or report.\n-  The console then prints: the five addresses (http://localhost:8080 EU portal, 8081 US portal, 8082 sign-in, 8090\nand 8091 the EU and US doors for other internal systems), every demo username with its password, role, cell\nand working contexts, and a warning that these are demo logins.\n-  The local model works out of the box. The hosted Claude route switches on only when an API key is supplied.\n-  Minimum machine*: 32 GB of memory for Docker and 30 GB of free disk; preflight warns below that. The first\nstart is long: image builds, about 2.5 GB of model files, the first builds.",
+   "originalText": "-  Run it from the repository root. Nothing else is needed on the host: no Python, Node.js or Java, no API key, no certificate, no file to create, no second command.\n-  What starts: the shared part and both cells, as one Compose project. Per cell: portal, access zone, 8 agent containers, 10 Ontop slots, 2 steward Ontop endpoints, databases, local model, embedding model, tick stream, audit, the systems door.\n-  One-shot jobs, in order: (1) preflight checks memory and disk; volumes-init prepares the volumes. (2) model-fetch downloads the two model files once, with pinned checksums; keys-init makes each cell's key pairs. (3) Each database creates its own users, each service its own tables; Keycloak imports the demo users. (4) Synthetic seed data goes through the real ingestion (EP1); the first 8 builds per cell go through the real builder (EP2). (5) welcome waits for every door and for the first builds to finish or report.\n-  The console then prints: the five addresses (http://localhost:8080 EU portal, 8081 US portal, 8082 sign-in, 8090 and 8091 the EU and US doors for other internal systems), every demo username with its password, role, cell and working contexts, and a warning that these are demo logins.\n-  The local model works out of the box. The hosted Claude route switches on only when an API key is supplied.\n-  Minimum machine*: 32 GB of memory for Docker and 30 GB of free disk; preflight warns below that. The first start is long: image builds, about 2.5 GB of model files, the first builds.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -6632,10 +6846,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0164",
+   "id": "rectangle-0169",
    "type": "rectangle",
    "x": 1890,
-   "y": 1211.2,
+   "y": 1335.4,
    "width": 640,
    "height": 233.4,
    "angle": 0,
@@ -6653,9 +6867,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1820428926,
+   "seed": 1891069914,
    "version": 1,
-   "versionNonce": 2144116611,
+   "versionNonce": 495548754,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6663,10 +6877,10 @@
    "locked": false
   },
   {
-   "id": "text-0165",
+   "id": "text-0170",
    "type": "text",
    "x": 1904,
-   "y": 1221.2,
+   "y": 1345.4,
    "width": 269.0,
    "height": 17.2,
    "angle": 0,
@@ -6682,9 +6896,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 957147378,
+   "seed": 1724222938,
    "version": 1,
-   "versionNonce": 2001175772,
+   "versionNonce": 145105996,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6701,10 +6915,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0166",
+   "id": "text-0171",
    "type": "text",
    "x": 1904,
-   "y": 1249.2,
+   "y": 1373.4,
    "width": 612,
    "height": 179.4,
    "angle": 0,
@@ -6720,9 +6934,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 82112736,
+   "seed": 1131700920,
    "version": 1,
-   "versionNonce": 885191211,
+   "versionNonce": 697503387,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6739,10 +6953,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0167",
+   "id": "rectangle-0172",
    "type": "rectangle",
    "x": 1890,
-   "y": 1458.6,
+   "y": 1582.8,
    "width": 640,
    "height": 123.0,
    "angle": 0,
@@ -6760,9 +6974,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 762477499,
+   "seed": 2116388607,
    "version": 1,
-   "versionNonce": 1995939273,
+   "versionNonce": 1622128986,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6770,10 +6984,10 @@
    "locked": false
   },
   {
-   "id": "text-0168",
+   "id": "text-0173",
    "type": "text",
    "x": 1904,
-   "y": 1468.6,
+   "y": 1592.8,
    "width": 202.0,
    "height": 17.2,
    "angle": 0,
@@ -6789,9 +7003,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1209355298,
+   "seed": 741588114,
    "version": 1,
-   "versionNonce": 866667752,
+   "versionNonce": 1720219379,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6808,10 +7022,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0169",
+   "id": "text-0174",
    "type": "text",
    "x": 1904,
-   "y": 1496.6,
+   "y": 1620.8,
    "width": 612,
    "height": 69.0,
    "angle": 0,
@@ -6827,9 +7041,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1891069914,
+   "seed": 2012819671,
    "version": 1,
-   "versionNonce": 495548754,
+   "versionNonce": 1014277614,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6846,10 +7060,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0170",
+   "id": "rectangle-0175",
    "type": "rectangle",
    "x": 1890,
-   "y": 1595.6,
+   "y": 1719.8,
    "width": 640,
    "height": 164.4,
    "angle": 0,
@@ -6867,9 +7081,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1724222938,
+   "seed": 1773951864,
    "version": 1,
-   "versionNonce": 145105996,
+   "versionNonce": 1535790400,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6877,10 +7091,10 @@
    "locked": false
   },
   {
-   "id": "text-0171",
+   "id": "text-0176",
    "type": "text",
    "x": 1904,
-   "y": 1605.6,
+   "y": 1729.8,
    "width": 74.0,
    "height": 17.2,
    "angle": 0,
@@ -6896,9 +7110,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1131700920,
+   "seed": 1012805271,
    "version": 1,
-   "versionNonce": 697503387,
+   "versionNonce": 90940351,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -6915,10 +7129,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0172",
+   "id": "text-0177",
    "type": "text",
    "x": 1904,
-   "y": 1633.6,
+   "y": 1757.8,
    "width": 612,
    "height": 110.4,
    "angle": 0,
@@ -6934,9 +7148,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 2116388607,
+   "seed": 683663649,
    "version": 1,
-   "versionNonce": 1622128986,
+   "versionNonce": 259729191,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,

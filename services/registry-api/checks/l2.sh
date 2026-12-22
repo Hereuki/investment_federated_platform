@@ -6,7 +6,8 @@
 #   services/registry-api/checks/l2.sh down     only remove the project, its volumes and images
 #
 # Needs Docker with Compose only. Publishes no port, mounts no host folder. Everything it
-# makes is named b13-registry... and is removed at the end, by name.
+# makes is named b13-registry... and is removed at the end, by name. Another name (to run a
+# second copy on the same machine): L2_PROJECT=<name> services/registry-api/checks/l2.sh
 #
 # Steps (one line "ok" or "FAIL" each; exit code 0 only when all are ok):
 #   1  the main suite (pytest, everything not marked "phase")
@@ -22,11 +23,12 @@ export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /paths in arguments
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../../.."
 
-PROJECT=b13-registry
+PROJECT="${L2_PROJECT:-b13-registry}"
+export L2_PROJECT="$PROJECT"   # compose.test.yaml names the project and its images with it
 FILE=services/registry-api/compose.test.yaml
 C="docker compose -p $PROJECT -f $FILE"
-IMAGES="b13-registry/test b13-registry/fake-audit b13-registry/registry-api-demo b13-registry/registry-api
-b13-registry/keys-init b13-registry/volumes-init b13-registry/postgres b13-registry/python-base"
+IMAGES="$PROJECT/test $PROJECT/fake-audit $PROJECT/registry-api-demo $PROJECT/registry-api
+$PROJECT/keys-init $PROJECT/volumes-init $PROJECT/postgres $PROJECT/python-base"
 
 down() {
   $C --profile test down --volumes --remove-orphans >/dev/null 2>&1

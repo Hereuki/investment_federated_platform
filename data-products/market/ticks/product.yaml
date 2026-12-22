@@ -14,3 +14,4 @@ public_approved_by: null
 freshness_target_seconds: 60
 quality_target: "0.980"
 ingest: { mode: stream }
+row_budget: null

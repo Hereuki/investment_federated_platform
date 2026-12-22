@@ -23,7 +23,7 @@ objects:
     entities: []
     relations:
       - relation: ifp:holdsRoleAt
-        from: { class: ifp:Person, id: "{person_id}" }
+        from: { class: ifp:Person, id: "{person_id}", resolve: must_exist }
         to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
         attributes:
           roleTitle: role_title

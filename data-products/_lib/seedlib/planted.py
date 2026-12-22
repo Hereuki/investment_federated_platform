@@ -28,12 +28,12 @@ def region_of(cell: str) -> str:
 # Country and currency are our choice where the contract gives none; the
 # currencies of INS-GL-0001, INS-GL-0003 and INS-GL-0042 are planted.
 ISSUERS = {
-    "ISS-GL-0001": {"name": "Northwind Energy SE", "country": "DE", "currency": "EUR", "sector": "101010"},
-    "ISS-GL-0002": {"name": "Brightwater Utilities plc", "country": "GB", "currency": "GBP", "sector": "101010"},
-    "ISS-GL-0003": {"name": "Cobalt Semiconductors Inc", "country": "US", "currency": "USD", "sector": "201010"},
-    "ISS-GL-0005": {"name": "Meridian Power SA", "country": "FR", "currency": "EUR", "sector": "101010"},
-    "ISS-GL-0006": {"name": "Tessel Precision KK", "country": "JP", "currency": "JPY", "sector": "201020"},
-    "ISS-GL-0042": {"name": "Halcyon Robotics AG", "country": "CH", "currency": "CHF", "sector": "201020"},
+    "ISS-GL-0001": {"name": "Northwind Energy SE", "country": "DE", "currency": "EUR", "sector": "A1a"},
+    "ISS-GL-0002": {"name": "Brightwater Utilities plc", "country": "GB", "currency": "GBP", "sector": "A1a"},
+    "ISS-GL-0003": {"name": "Cobalt Semiconductors Inc", "country": "US", "currency": "USD", "sector": "B1a"},
+    "ISS-GL-0005": {"name": "Meridian Power SA", "country": "FR", "currency": "EUR", "sector": "A1a"},
+    "ISS-GL-0006": {"name": "Tessel Precision KK", "country": "JP", "currency": "JPY", "sector": "B1b"},
+    "ISS-GL-0042": {"name": "Halcyon Robotics AG", "country": "CH", "currency": "CHF", "sector": "B1b"},
 }
 
 # Issuers that take part in a planted peer or supply link. They get no other
@@ -61,12 +61,18 @@ LAST_CLOSE = {
     "INS-GL-0042": "88.40",
 }
 
-# (person, name, issuer, role title, governance body). The two are the only
-# officers of ISS-GL-0001, and each holds no other role.
+# (person, name, issuer, role title, governance body). The two people are the
+# only officers of ISS-GL-0001. Henrik Daalgaard also leads ISS-GL-0060, so
+# that every issuer has one chief executive. The two issuers get no other
+# officer.
 OFFICERS = (
     ("PER-GL-0001", "Ingrid Solberg", "ISS-GL-0001", "Chief Executive Officer", "executive"),
     ("PER-GL-0002", "Henrik Daalgaard", "ISS-GL-0001", "Chair of the Board", "board"),
+    ("PER-GL-0002", "Henrik Daalgaard", "ISS-GL-0060", "Chief Executive Officer", "executive"),
 )
+
+# Northwind Energy SE has exactly one macro sensitivity: (issuer, indicator, beta).
+MACRO_SENSITIVITY = ("ISS-GL-0001", "MAC-0005", "0.75")
 
 # ESG assessment ESG-GL-0001 of Northwind Energy SE.
 ESG_NORTHWIND = {"assessment": "ESG-GL-0001", "total_score": "62", "valid_from": "2026-11-30"}
@@ -125,7 +131,7 @@ MANDATES = {
             "contact_name": "Maja Lindqvist",
             "benchmark": "BMK-GL-0001",
             "regulation": "REG-EU-01",
-            "excluded_sector": "SEC-302020",
+            "excluded_sector": "SEC-C2b",
             "exclusion_text": "No investments in Stand-in Industry C2b",
             "issuer_limit": "5",
             "limit_text": "At most 5 percent of portfolio value in one issuer",
@@ -145,7 +151,7 @@ MANDATES = {
             "contact_name": "Chidi Okafor",
             "benchmark": "BMK-GL-0002",
             "regulation": "REG-EU-01",
-            "excluded_sector": "SEC-201010",
+            "excluded_sector": "SEC-B1a",
             "exclusion_text": "No investments in Stand-in Industry B1a",
             "issuer_limit": "10",
             "limit_text": "At most 10 percent of portfolio value in one issuer",
@@ -167,7 +173,7 @@ MANDATES = {
             "contact_name": "Eleanor Harcourt",
             "benchmark": "BMK-GL-0001",
             "regulation": "REG-US-01",
-            "excluded_sector": "SEC-302020",
+            "excluded_sector": "SEC-C2b",
             "exclusion_text": "No investments in Stand-in Industry C2b",
             "issuer_limit": "5",
             "limit_text": "At most 5 percent of portfolio value in one issuer",
@@ -187,7 +193,7 @@ MANDATES = {
             "contact_name": "Rafael Delgado",
             "benchmark": "BMK-GL-0002",
             "regulation": "REG-US-01",
-            "excluded_sector": "SEC-201010",
+            "excluded_sector": "SEC-B1a",
             "exclusion_text": "No investments in Stand-in Industry B1a",
             "issuer_limit": "10",
             "limit_text": "At most 10 percent of portfolio value in one issuer",
@@ -225,11 +231,26 @@ DEALS = {
 }
 
 # Planted holdings of the first mandate portfolio, the same in both cells:
-# (instrument, quantity, weight in percent).
+# (instrument, quantity, weight in percent). The quantities follow from the
+# rule below; the generator computes them and stops when they differ.
 MANDATE_1_HOLDINGS = (
-    ("INS-GL-0001", 12500, "3.1"),
-    ("INS-GL-0042", 8000, "2.4"),
+    ("INS-GL-0001", 457, "3.1"),
+    ("INS-GL-0042", 182, "2.4"),
 )
+
+# The quantity of a mandate holding (section 7.3):
+#   quantity = weight / 100 x portfolio value / value of one unit,
+# rounded half up, at least 1. The value of one unit is the close of the demo
+# date, turned into euro with these invented rates, and for a portfolio in
+# US dollars multiplied by USD_PER_EUR. One unit is one share, or 100 of face
+# value of a bond (a bond's close is a percent of its face value). The rates
+# are no data product; they are fixed here.
+EUR_VALUE_OF_ONE = {"EUR": "1", "CHF": "1.06", "GBP": "1.17", "SEK": "0.088", "JPY": "0.0061"}
+USD_PER_EUR = "1.14"
+
+# The weights of the twenty holdings of a mandate portfolio add up to a
+# number in this range: the holdings are a part of the portfolio.
+WEIGHT_SUM_RANGE = ("30.0", "65.0")
 
 # Instruments a mandate portfolio must not hold.
 MANDATE_1_NEVER = ("INS-GL-0003",)
@@ -243,29 +264,36 @@ MAX_WEIGHT = "5.0"
 HOLDINGS_PER_MANDATE = 20
 LARGE_HOLDINGS = {1: 3, 2: 6}
 
-# Factor exposures, the same in both cells: factor code -> value.
+# Factor exposures, the same in both cells:
+# (factor code, value on 11 December, value on 18 December).
+# The change over the week is not typed here: the generator takes the
+# difference of the two values.
 EXPOSURES = {
     1: (
-        ("VALUE", "0.42"),
-        ("MOMENTUM", "-0.31"),
-        ("SIZE", "0.18"),
-        ("GROWTH", "0.09"),
-        ("QUALITY", "0.07"),
-        ("LOWVOL", "-0.05"),
-        ("YIELD", "0.03"),
-        ("LIQUIDITY", "-0.02"),
+        ("VALUE", "0.37", "0.42"),
+        ("MOMENTUM", "-0.19", "-0.31"),
+        ("SIZE", "0.10", "0.18"),
+        ("GROWTH", "0.13", "0.09"),
+        ("QUALITY", "0.04", "0.07"),
+        ("LOWVOL", "-0.03", "-0.05"),
+        ("CARRY", "0.02", "0.03"),
+        ("TERM", "-0.02", "-0.02"),
     ),
     2: (
-        ("QUALITY", "0.33"),
-        ("MOMENTUM", "0.27"),
-        ("LOWVOL", "0.21"),
-        ("YIELD", "0.15"),
-        ("VALUE", "-0.12"),
-        ("GROWTH", "-0.08"),
-        ("SIZE", "0.05"),
-        ("LIQUIDITY", "0.01"),
+        ("QUALITY", "0.28", "0.33"),
+        ("MOMENTUM", "0.33", "0.27"),
+        ("LOWVOL", "0.11", "0.21"),
+        ("CARRY", "0.19", "0.15"),
+        ("VALUE", "-0.05", "-0.12"),
+        ("GROWTH", "-0.11", "-0.08"),
+        ("SIZE", "0.07", "0.05"),
+        ("TERM", "0.00", "0.01"),
     ),
 }
+
+# The two record versions of every exposure: (valid_from, computed_at).
+EXPOSURE_WEEK_BEFORE = ("2026-12-11", "2026-12-11T06:00:00Z")
+EXPOSURE_DEMO_DATE = ("2026-12-18", "2026-12-18T06:00:00Z")
 
 # --- 7.4 P3: region-resident rows --------------------------------------------
 
@@ -359,7 +387,48 @@ def rejected_client(cell: str) -> dict:
 # --- 7.6 The planted quality case --------------------------------------------
 
 ESG_FUTURE = ("ESG-GL-0058", "ESG-GL-0059", "ESG-GL-0060")
-ESG_FUTURE_DATE = "2027-06-30"
+# Far in the future, so that the demo has no last day on which it is valid.
+ESG_FUTURE_DATE = "2099-12-31"
+
+# --- 7.8 Stewardship engagements and ESG topics --------------------------------
+
+# The first engagement of each cell, ENG-<R>-0001. It names Halcyon Robotics
+# AG, the issuer a test restricts later (case P5).
+ENGAGEMENT = {
+    "number": 1,
+    "issuer": "ISS-GL-0042",
+    "subject": "executive pay",
+    "status": "open",
+    "date": "2026-03-30",
+}
+
+# The subject at the end of a summary decides the topic of the engagement:
+# subject -> code of the stand-in ESG topic. No subject maps to XA3.
+ENGAGEMENT_SUBJECTS = {
+    "emissions reporting": "XA1",
+    "water use": "XA2",
+    "workplace safety": "XB1",
+    "labour standards at suppliers": "XB2",
+    "data privacy": "XB3",
+    "board independence": "XC1",
+    "executive pay": "XC2",
+    "lobbying disclosure": "XC3",
+}
+
+
+def engagement_summary(issuer_name: str, subject: str) -> str:
+    return f"Dialogue with {issuer_name} on {subject}."
+
+
+def named_issuers() -> frozenset[str]:
+    """Every issuer the demo world names: the planted issuers, the issuers of
+    the planted officers and the targets of the planted deal events of both
+    cells. A generated engagement is held with none of them."""
+    named = set(ISSUERS)
+    named.update(issuer for _person, _name, issuer, _title, _body in OFFICERS)
+    for deals in DEALS.values():
+        named.update(deals[key]["target"] for key in ("first", "second"))
+    return frozenset(named)
 
 # --- Ticks (section 8, "Ticks", and docs/contracts/api/stream.md, 5.2) -------
 

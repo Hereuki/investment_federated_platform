@@ -2,9 +2,11 @@
 
 Planted (docs/contracts/demo-world.md, 7.1 and 7.6): the assessment of
 Northwind Energy SE has the total score 62 and is valid from 2026-11-30;
-three assessments are dated in the future. Those three fail the check
-"not in the future", which lowers the quality score to 57 of 60 and rejects
-nothing. They are valid only from that future date, so no build holds them.
+three assessments are dated far in the future (2099-12-31), as a source with
+a typing error would send them. Those three fail the check "not in the
+future", which lowers the quality score to 57 of 60 and rejects nothing. They
+are valid only from that future date, so no build holds them, on whatever day
+the stack runs.
 """
 
 from __future__ import annotations

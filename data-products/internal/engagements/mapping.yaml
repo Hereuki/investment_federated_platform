@@ -3,6 +3,31 @@
 product: internal.engagements
 version: 1.0.0
 objects:
+  esg_topics:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: null
+    entities:
+      - class: ifp:EsgTopic
+        id: "{topic_id}"
+        properties:
+          code: code
+          name: name
+          hierarchyLevel: hierarchy_level
+    relations: []
+    series: []
+  esg_topic_hierarchy:
+    time:
+      valid_from: valid_from
+      valid_to: null
+      known_at: null
+    entities: []
+    relations:
+      - relation: ifp:partOfTopic
+        from: { class: ifp:EsgTopic, id: "{topic_id}", resolve: must_exist }
+        to:   { class: ifp:EsgTopic, id: "{parent_topic_id}", resolve: must_exist }
+    series: []
   engagements:
     time:
       valid_from: valid_from
@@ -19,4 +44,7 @@ objects:
       - relation: ifp:engagesWith
         from: { class: ifp:Engagement, id: "{engagement_id}" }
         to:   { class: ifp:Issuer, id: "{issuer_id}", resolve: must_exist }
+      - relation: ifp:concernsTopic
+        from: { class: ifp:Engagement, id: "{engagement_id}" }
+        to:   { class: ifp:EsgTopic, id: "{topic_id}", resolve: must_exist }
     series: []

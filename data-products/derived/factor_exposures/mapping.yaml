@@ -13,6 +13,8 @@ objects:
         id: "{exposure_id}"
         properties:
           exposureValue: exposure_value
+          previousExposureValue: previous_exposure_value
+          weeklyChange: weekly_change
     relations:
       - relation: ifp:exposureOf
         from: { class: ifp:FactorExposure, id: "{exposure_id}" }

@@ -16,8 +16,12 @@ semlib.require_folder("agents")
 
 # Files of the folder that are not source files of an agent.
 TOP_FILES = {"README.md", "TESTPLAN.md", ".gitattributes"}
-# Section 4.1 also lists these. Later branches add them; this check lets them be.
-LATER_FILES = {"Dockerfile"}
+# Section 4.1 also lists the Dockerfile. The image of an agent brings its own
+# pages, its thin team layer (team/) and the tests of the image (tests/); they
+# are parts of the image, not source files of the agent, and this check lets
+# them be.
+LATER_FILES = {"Dockerfile", "README.md", "TESTPLAN.md"}
+IMAGE_FOLDERS = {"team", "tests"}
 LATER_FOLDERS = {"_runtime"}
 
 ALL_FILES = sorted(
@@ -46,7 +50,8 @@ def test_agent_folder_is_the_contract_layout(agent):
     folder = agentlib.agent_dir(agent)
     found = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
     templates = {name for name in found if name.startswith("templates/")}
-    other = found - templates - LATER_FILES
+    image_parts = {name for name in found if name.split("/")[0] in IMAGE_FOLDERS}
+    other = found - templates - image_parts - LATER_FILES
     assert other == set(agentlib.AGENT_FILES), (
         f"missing: {sorted(set(agentlib.AGENT_FILES) - other)}; not in the layout: {sorted(other - set(agentlib.AGENT_FILES))}"
     )
@@ -77,7 +82,13 @@ def test_file_names_no_machine_and_no_licensed_scheme(path, denylist):
     assert not found, f"{semlib.rel(path)} names a licensed scheme: {found}"
 
 
-@pytest.mark.parametrize("path", [p for p in ALL_FILES if p.name != "questions.yaml"], ids=semlib.rel)
+def _reaches_a_session(path):
+    """Not the test questions, and not the tests of an agent image (agents/<agent>/tests/)."""
+    parts = path.relative_to(AGENTS_DIR).parts
+    return path.name != "questions.yaml" and not (len(parts) > 2 and parts[1] == "tests")
+
+
+@pytest.mark.parametrize("path", [p for p in ALL_FILES if _reaches_a_session(p)], ids=semlib.rel)
 def test_planted_values_stand_only_in_the_test_questions(path):
     """A value planted behind a wall or in one cell must not leak into a file every build ships.
 

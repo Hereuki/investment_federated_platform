@@ -13,7 +13,9 @@ USER root
 COPY services/seed-data/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/seed-data/app /app/app
-RUN python -m compileall -q /app/app
+# The generators of the data products and their helper package seedlib (ingest.md, part B).
+COPY data-products /app/data-products
+RUN python -m compileall -q /app/app /app/data-products
 USER 10001:10001
 CMD ["python", "-m", "app"]
 

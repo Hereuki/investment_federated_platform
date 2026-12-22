@@ -1,0 +1,8 @@
+
+# ING-18 (services/ingest/l2): a class added to the ontology fixture.
+ifp:Clearinghouse a owl:Class ;
+    rdfs:label "Clearinghouse" ;
+    skos:definition "A stand-in clearing house, added by the ingestion test of additive migrations." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:noFiboEquivalent true .

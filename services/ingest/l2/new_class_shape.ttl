@@ -1,0 +1,4 @@
+
+ifp:ClearinghouseShape a sh:NodeShape ;
+    sh:targetClass ifp:Clearinghouse ;
+    sh:property [ sh:path ifp:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .

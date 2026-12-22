@@ -1,0 +1,380 @@
+# The database tests of registry-api (level L2): test plan cases REG-01 to REG-08, REG-12,
+# REG-14, REG-17, REG-18 and the registry's part of DBP-01 to DBP-09, the test plan of
+# docs/contracts/api/registry-api.md (section 9), and the races.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, named
+# volumes only, no bind mount, no Docker socket. Run it with
+#
+#     services/registry-api/checks/l2.sh
+#
+# which builds, starts, runs every step, and removes everything again (README, "Tests").
+#
+# What runs:
+#   platform-db-eu          the platform's database image, first start with deploy/db/platform/
+#   platform-db-scratch-eu  a second server of the same image, for the migration cases
+#   volumes-init-eu, keys-init-eu   the platform's own jobs: the key volume is the real layout
+#   audit-service-eu        a stand-in for audit-service that can be told to fail (l2/fake_audit.py)
+#   registry-api-eu         the image under test, with demo policy data and a release fingerprint
+#   registry-api-twin-eu    a second instance on the same database
+#   registry-api-bare-eu    the image exactly as the platform builds it today (placeholder
+#                           policy data, no release.json)
+#   projection-builder-eu, query-api-eu   containers that only hold the keys of these two
+#                           identities, as the real services do; checks/stack.sh runs its
+#                           client in them
+#   test                    pytest (profile "test"; started with "run")
+#
+# The service names of the registry, the database, the audit stand-in and the two client
+# containers are the names of the platform's cell "eu", so that checks/stack.sh runs here
+# unchanged.
+#
+# The passwords below are for this throw-away project only. They protect nothing: no port is
+# published and "down --volumes" deletes the databases.
+
+name: b13-registry
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-db-passwords: &db-passwords
+  POSTGRES_PASSWORD: throw-away-pg-platform
+  IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+  IFP_PW_REGISTRY_APP: throw-away-registry-app
+  IFP_PW_CATALOG_OWNER: throw-away-catalog-owner
+  IFP_PW_CATALOG_APP: throw-away-catalog-app
+  IFP_PW_SESSION_OWNER: throw-away-session-owner
+  IFP_PW_SESSION_APP: throw-away-session-app
+  IFP_PW_ASK_OWNER: throw-away-ask-owner
+  IFP_PW_ASK_APP: throw-away-ask-app
+
+x-db: &db
+  image: b13-registry/postgres
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp, /var/run/postgresql]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  mem_limit: 256m
+  environment:
+    <<: *db-passwords
+    IFP_DB_ROLE: platform
+  networks: [test]
+  healthcheck:
+    test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 120s
+    start_interval: 2s
+  depends_on:
+    image-postgres: {condition: service_started}
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+# A service container as the platform runs it (deploy/compose/cell-eu.yaml).
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+x-registry: &registry
+  <<: *service
+  mem_limit: 160m
+  environment: &registry-env
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: registry-api
+    IFP_KEYS_DIR: /run/ifp/keys
+    IFP_LOG_LEVEL: info
+    PLATFORM_DB_HOST: platform-db-eu
+    DB_NAME: registry
+    IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
+    IFP_PW_REGISTRY_APP: throw-away-registry-app
+    AUDIT_URL: "http://audit-service-eu:8000"
+    REGISTRY_SLOT_COUNT: "10"
+  volumes:
+    - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
+    - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+  healthcheck: *http-health
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: b13-registry/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-postgres:
+    image: b13-registry/postgres
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-keys-init:
+    image: b13-registry/keys-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/keys-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-volumes-init:
+    image: b13-registry/volumes-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/volumes-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  # The image under test, built exactly as the platform builds ifp/registry-api.
+  image-registry-api:
+    image: b13-registry/registry-api
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/registry-api/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-registry-api-demo:
+    image: b13-registry/registry-api-demo
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: services/registry-api/l2/Dockerfile
+      target: registry
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "registry-image": "service:image-registry-api"
+    scale: 0
+    network_mode: none
+
+  image-fake-audit:
+    image: b13-registry/fake-audit
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/registry-api/l2/Dockerfile
+      target: fake-audit
+    scale: 0
+    network_mode: none
+
+  # ---- the key volume, made by the platform's own jobs
+  volumes-init-eu:
+    image: b13-registry/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  keys-init-eu:
+    image: b13-registry/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the databases
+  platform-db-eu:
+    <<: *db
+    volumes:
+      - {type: volume, source: db-data, target: /var/lib/postgresql}
+
+  platform-db-scratch-eu:
+    <<: *db
+    volumes:
+      - {type: volume, source: db-scratch-data, target: /var/lib/postgresql}
+
+  # ---- the stand-in for audit-service
+  audit-service-eu:
+    <<: *service
+    image: b13-registry/fake-audit
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-audit: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the registry
+  registry-api-eu:
+    <<: *registry
+    image: b13-registry/registry-api-demo
+    depends_on: &registry-needs
+      image-registry-api-demo: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+
+  registry-api-twin-eu:
+    <<: *registry
+    image: b13-registry/registry-api-demo
+    depends_on: *registry-needs
+
+  registry-api-bare-eu:
+    <<: *registry
+    image: b13-registry/registry-api
+    depends_on:
+      image-registry-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+
+  # ---- containers that hold the keys of two callers (for checks/stack.sh)
+  projection-builder-eu:
+    <<: *service
+    image: b13-registry/python-base
+    mem_limit: 96m
+    command: ["sleep", "infinity"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: projection-builder
+      IFP_KEYS_DIR: /run/ifp/keys
+      REGISTRY_URL: "http://registry-api-eu:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/projection-builder}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      python-base: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  query-api-eu:
+    <<: *service
+    image: b13-registry/python-base
+    mem_limit: 96m
+    command: ["sleep", "infinity"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: query-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      REGISTRY_URL: "http://registry-api-eu:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/query-api}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      python-base: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the tests
+  test:
+    image: b13-registry/test
+    pull_policy: never
+    build:
+      <<: *base-context
+      dockerfile: services/registry-api/l2/Dockerfile
+      target: runner
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 2g
+    environment:
+      <<: *db-passwords
+      IFP_CELL: eu
+      IFP_REGION: EU
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      REGISTRY_TWIN_URL: "http://registry-api-twin-eu:8000"
+      REGISTRY_BARE_URL: "http://registry-api-bare-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      PLATFORM_DB_HOST: platform-db-eu
+      SCRATCH_DB_HOST: platform-db-scratch-eu
+      TEST_KEYS_DIR: /keys
+      TEST_STATE_DIR: /state
+      L2_FRESH: "${L2_FRESH:-0}"
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: state, target: /state}
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  db-data: {}
+  db-scratch-data: {}
+  state: {}

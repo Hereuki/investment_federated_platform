@@ -1,0 +1,15 @@
+# Added to compose.test.yaml by tests/l2.sh for the host half of KCK-12: the front door's
+# sign-in port is published on the host, on 127.0.0.1 only and on a test port
+# (KCK12_HOST_PORT, default 18082; never the platform's 8080 to 8082, 8090, 8091), so the
+# test can show from the host that the administration console and Keycloak's management port
+# cannot be reached. Keycloak itself publishes nothing and stays on internal networks only.
+# Docker publishes no port of a container that is on internal networks only, so the door
+# joins one more network, id-host, as the platform's door does with its own.
+services:
+  edge:
+    ports:
+      - "127.0.0.1:${KCK12_HOST_PORT:-18082}:8082"
+    networks: [id-front, id-host]
+
+networks:
+  id-host: {}

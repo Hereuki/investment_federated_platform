@@ -55,16 +55,19 @@ the ask service and the builder are stubs. The model servers themselves run.
 
 ### Where the lines come from
 
-- **Logins.** From `deploy/keycloak/demo-users.yaml`. The image holds a copy. The Keycloak
-  realm is made from the same file, so the printed logins are the logins that work. The
-  password is always `demo-<user name>`.
-- **Labels of the working contexts.** From the policy's named wall scopes,
-  `policy/wall_scopes.yaml` (the image holds a copy at `/app/policy/wall_scopes.yaml`): the
-  labels the session service and the portal show. A working context of `demo-users.yaml` that
-  is not a wall scope of the policy stops the job. `docs/contracts/api/jobs.md` names the
-  rendered `generated/policy/data.json` as the source; the job reads that form as well, and
-  the image is switched to it (one `COPY` line and `SCOPES_FILE`) once the schema compiler
-  writes the real file.
+- **Logins.** From the Keycloak realm file `deploy/keycloak/realm-ifp.json`, the file
+  Keycloak imports (the image holds a copy at `/app/realm-ifp.json`): the user name, the
+  password of the user's password credential, the job role (group `/roles/<role>`) and the
+  cells (groups `/regions/<REGION>`). So the printed logins are the logins Keycloak holds.
+  The order of the table and the working contexts come from the source file the realm is made
+  from, `deploy/keycloak/demo-users.yaml` (copy at `/app/demo-users.yaml`). Both files must
+  name the same people in the same order with the same job role and cells; if not, the job
+  stops without a banner (exit 1) and says to render the realm file again.
+- **Labels of the working contexts.** From the named wall scopes of the rendered policy data,
+  `generated/policy/data.json` (the image holds a copy at `/app/generated/policy/data.json`):
+  the labels the session service and the portal show. A working context of `demo-users.yaml`
+  that is not a wall scope of the policy data stops the job. The reader also takes the policy
+  source form (`policy/wall_scopes.yaml`); both give the same labels.
 - **Views built.** From `/status/eu/first-builds.json` and `/status/us/first-builds.json`
   (`summary` and `builds`). `live` counts as live. Other builds are named:
   `(failed: ...)` and `(still building: ...)`. A missing or odd file gives `<CELL> unknown`.
@@ -105,7 +108,7 @@ default of the contract, so the job also starts with the three common settings a
 | Code | When |
 |---|---|
 | 0 | The banner was printed, with or without the warning. |
-| 1 | A setting is missing or wrong. No banner. |
+| 1 | A setting is missing or wrong, or the realm file and `demo-users.yaml` disagree. No banner. |
 
 ## Build and test
 
@@ -121,7 +124,7 @@ The second command runs the unit tests of `tests/` against small door servers on
 
 ## Measured
 
-- Test stage: 46 tests pass.
+- Test stage: 53 tests pass.
 - At the end of a full start of the whole platform the job printed the banner above, with
   all 16 demo logins, and exited 0. `docker compose logs welcome` shows it again.
 - A demo login of each cell, as printed, signs in on the real sign-in page

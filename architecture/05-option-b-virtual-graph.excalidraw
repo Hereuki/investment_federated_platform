@@ -40,10 +40,80 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0002",
-   "type": "text",
+   "id": "rectangle-0002",
+   "type": "rectangle",
    "x": 40,
    "y": 66,
+   "width": 1230,
+   "height": 34,
+   "angle": 0,
+   "strokeColor": "#c0392b",
+   "backgroundColor": "#fde8e4",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1813142054,
+   "version": 1,
+   "versionNonce": 642988458,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0003"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0003",
+   "type": "text",
+   "x": 292.5,
+   "y": 74.4,
+   "width": 725.0,
+   "height": 17.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 602372068,
+   "version": 1,
+   "versionNonce": 725904026,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "First build uses drawing 06 (PostgreSQL, Docker Compose). This drawing is the later on-premises growth path.",
+   "originalText": "First build uses drawing 06 (PostgreSQL, Docker Compose). This drawing is the later on-premises growth path.",
+   "fontSize": 15,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0002",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "text-0004",
+   "type": "text",
+   "x": 40,
+   "y": 110,
    "width": 1802.0,
    "height": 29.9,
    "angle": 0,
@@ -57,9 +127,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1813142054,
+   "seed": 1506786279,
    "version": 1,
-   "versionNonce": 642988458,
+   "versionNonce": 1009955340,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -76,10 +146,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0003",
+   "id": "rectangle-0005",
    "type": "rectangle",
    "x": 110,
-   "y": 120,
+   "y": 162,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -97,89 +167,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 602372068,
-   "version": 1,
-   "versionNonce": 725904026,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0004",
-   "type": "text",
-   "x": 124,
-   "y": 130,
-   "width": 44.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#ffffff",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-001"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1506786279,
-   "version": 1,
-   "versionNonce": 1009955340,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Callers",
-   "originalText": "Callers",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0005",
-   "type": "rectangle",
-   "x": 124,
-   "y": 160,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#0b5d4a",
-   "backgroundColor": "#d9efe6",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-001"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 631116635,
    "version": 1,
    "versionNonce": 1146209768,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0006"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0074"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -187,12 +179,12 @@
   {
    "id": "text-0006",
    "type": "text",
-   "x": 142.5,
-   "y": 193.7,
-   "width": 139.0,
-   "height": 50.6,
+   "x": 124,
+   "y": 172,
+   "width": 44.0,
+   "height": 16.1,
    "angle": 0,
-   "strokeColor": "#1e1e1e",
+   "strokeColor": "#ffffff",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -212,29 +204,29 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Ontology stewards\npeople who maintain the\nontology; the only users of\nfree-form queries (SPARQL)",
-   "originalText": "Ontology stewards\npeople who maintain the ontology; the only users of free-form queries (SPARQL)",
-   "fontSize": 11,
+   "text": "Callers",
+   "originalText": "Callers",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0005",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0007",
    "type": "rectangle",
-   "x": 329,
-   "y": 160,
-   "width": 996,
+   "x": 124,
+   "y": 202,
+   "width": 176,
    "height": 118,
    "angle": 0,
    "strokeColor": "#0b5d4a",
    "backgroundColor": "#d9efe6",
    "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "dashed",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
@@ -256,10 +248,6 @@
     {
      "type": "arrow",
      "id": "arrow-0076"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0078"
     }
    ],
    "updated": 1766300000000,
@@ -269,10 +257,10 @@
   {
    "id": "text-0008",
    "type": "text",
-   "x": 342.5,
-   "y": 198.3,
-   "width": 969.0,
-   "height": 41.4,
+   "x": 142.5,
+   "y": 235.7,
+   "width": 139.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -294,9 +282,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Agents (LangGraph), one team each: Research, Risk, Client, Trading, Ops, goal-driven (ad hoc)\nEach session gets a token from the platform, bound to ONE wall scope, region and purpose, valid for the query API and the LLM gateway only - an agent holds no credential for any\nstore. It calls the API as plain HTTP (OpenAPI) or as MCP tools: the same operations either way.",
-   "originalText": "Agents (LangGraph), one team each: Research, Risk, Client, Trading, Ops, goal-driven (ad hoc)\nEach session gets a token from the platform, bound to ONE wall scope, region and purpose, valid for the query API and the LLM gateway only - an agent holds no credential for any store. It calls the API as plain HTTP (OpenAPI) or as MCP tools: the same operations either way.",
-   "fontSize": 12,
+   "text": "Ontology stewards\npeople who maintain the\nontology; the only users of\nfree-form queries (SPARQL)",
+   "originalText": "Ontology stewards\npeople who maintain the ontology; the only users of free-form queries (SPARQL)",
+   "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -307,8 +295,90 @@
   {
    "id": "rectangle-0009",
    "type": "rectangle",
+   "x": 329,
+   "y": 202,
+   "width": 996,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#0b5d4a",
+   "backgroundColor": "#d9efe6",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "dashed",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-001"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 2059743899,
+   "version": 1,
+   "versionNonce": 1759674490,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0010"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0078"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0080"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0010",
+   "type": "text",
+   "x": 342.5,
+   "y": 240.3,
+   "width": 969.0,
+   "height": 41.4,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-001"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1810222413,
+   "version": 1,
+   "versionNonce": 1312136465,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "Agents (LangGraph), one team each: Research, Risk, Client, Trading, Ops, goal-driven (ad hoc)\nEach session gets a token from the platform, bound to ONE wall scope, region and purpose, valid for the query API and the LLM gateway only - an agent holds no credential for any\nstore. It calls the API as plain HTTP (OpenAPI) or as MCP tools: the same operations either way.",
+   "originalText": "Agents (LangGraph), one team each: Research, Risk, Client, Trading, Ops, goal-driven (ad hoc)\nEach session gets a token from the platform, bound to ONE wall scope, region and purpose, valid for the query API and the LLM gateway only - an agent holds no credential for any store. It calls the API as plain HTTP (OpenAPI) or as MCP tools: the same operations either way.",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0009",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0011",
+   "type": "rectangle",
    "x": 110,
-   "y": 340,
+   "y": 382,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -326,96 +396,18 @@
    "roundness": {
     "type": 3
    },
-   "seed": 2059743899,
-   "version": 1,
-   "versionNonce": 1759674490,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "arrow",
-     "id": "arrow-0100"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0109"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0010",
-   "type": "text",
-   "x": 124,
-   "y": 350,
-   "width": 120.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-002"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1810222413,
-   "version": 1,
-   "versionNonce": 1312136465,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Agent access layer",
-   "originalText": "Agent access layer",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0011",
-   "type": "rectangle",
-   "x": 124,
-   "y": 380,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-002"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 868483009,
    "version": 1,
    "versionNonce": 1274641743,
    "isDeleted": false,
    "boundElements": [
     {
-     "type": "text",
-     "id": "text-0012"
+     "type": "arrow",
+     "id": "arrow-0102"
     },
     {
      "type": "arrow",
-     "id": "arrow-0074"
+     "id": "arrow-0111"
     }
    ],
    "updated": 1766300000000,
@@ -425,10 +417,10 @@
   {
    "id": "text-0012",
    "type": "text",
-   "x": 139.5,
-   "y": 413.7,
-   "width": 145.0,
-   "height": 50.6,
+   "x": 124,
+   "y": 392,
+   "width": 120.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -450,21 +442,21 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Keycloak\nsigns in agents and stewards;\nissues the short-lived session\ntokens",
-   "originalText": "Keycloak\nsigns in agents and stewards; issues the short-lived session tokens",
-   "fontSize": 11,
+   "text": "Agent access layer",
+   "originalText": "Agent access layer",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0011",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0013",
    "type": "rectangle",
-   "x": 329,
-   "y": 380,
+   "x": 124,
+   "y": 422,
    "width": 176,
    "height": 118,
    "angle": 0,
@@ -493,7 +485,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0080"
+     "id": "arrow-0076"
     }
    ],
    "updated": 1766300000000,
@@ -503,9 +495,9 @@
   {
    "id": "text-0014",
    "type": "text",
-   "x": 337.0,
-   "y": 413.7,
-   "width": 160.0,
+   "x": 139.5,
+   "y": 455.7,
+   "width": 145.0,
    "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -528,8 +520,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Open Policy Agent + OpenFGA\ndecide every request: agent, wall\nscope, region, purpose,\ntemplate, time pair",
-   "originalText": "Open Policy Agent + OpenFGA\ndecide every request: agent, wall scope, region, purpose, template, time pair",
+   "text": "Keycloak\nsigns in agents and stewards;\nissues the short-lived session\ntokens",
+   "originalText": "Keycloak\nsigns in agents and stewards; issues the short-lived session tokens",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -541,9 +533,9 @@
   {
    "id": "rectangle-0015",
    "type": "rectangle",
-   "x": 534,
-   "y": 380,
-   "width": 381,
+   "x": 329,
+   "y": 422,
+   "width": 176,
    "height": 118,
    "angle": 0,
    "strokeColor": "#2f9e6e",
@@ -571,23 +563,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0076"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0080"
-    },
-    {
-     "type": "arrow",
      "id": "arrow-0082"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0084"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0088"
     }
    ],
    "updated": 1766300000000,
@@ -597,10 +573,10 @@
   {
    "id": "text-0016",
    "type": "text",
-   "x": 542.0,
-   "y": 401.1,
-   "width": 365.0,
-   "height": 75.9,
+   "x": 337.0,
+   "y": 455.7,
+   "width": 160.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -622,8 +598,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Query API service  (EP3)\nThe only way in, for agents and stewards. OpenAPI 3.1 endpoints, one per\napproved query template; the same operations as MCP tools. Checks\ntoken and policy, picks the build, fills the template, writes the audit record,\nanswers in JSON with provenance; assembles and signs the context pack.\nNever cached. Stewards get one extra, audited free-form route.",
-   "originalText": "Query API service  (EP3)\nThe only way in, for agents and stewards. OpenAPI 3.1 endpoints, one per approved query template; the same operations as MCP tools. Checks token and policy, picks the build, fills the template, writes the audit record, answers in JSON with provenance; assembles and signs the context pack. Never cached. Stewards get one extra, audited free-form route.",
+   "text": "Open Policy Agent + OpenFGA\ndecide every request: agent, wall\nscope, region, purpose,\ntemplate, time pair",
+   "originalText": "Open Policy Agent + OpenFGA\ndecide every request: agent, wall scope, region, purpose, template, time pair",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -635,9 +611,9 @@
   {
    "id": "rectangle-0017",
    "type": "rectangle",
-   "x": 944,
-   "y": 380,
-   "width": 176,
+   "x": 534,
+   "y": 422,
+   "width": 381,
    "height": 118,
    "angle": 0,
    "strokeColor": "#2f9e6e",
@@ -665,7 +641,23 @@
     },
     {
      "type": "arrow",
+     "id": "arrow-0078"
+    },
+    {
+     "type": "arrow",
      "id": "arrow-0082"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0084"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0086"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0090"
     }
    ],
    "updated": 1766300000000,
@@ -675,10 +667,10 @@
   {
    "id": "text-0018",
    "type": "text",
-   "x": 953.5,
-   "y": 407.4,
-   "width": 157.0,
-   "height": 63.2,
+   "x": 542.0,
+   "y": 443.1,
+   "width": 365.0,
+   "height": 75.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -700,8 +692,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Contract + template registry\nper agent: allowed terms,\napproved templates, and its own\ngenerated OpenAPI document +\nMCP tool list",
-   "originalText": "Contract + template registry\nper agent: allowed terms, approved templates, and its own generated OpenAPI document + MCP tool list",
+   "text": "Query API service  (EP3)\nThe only way in, for agents and stewards. OpenAPI 3.1 endpoints, one per\napproved query template; the same operations as MCP tools. Checks\ntoken and policy, picks the build, fills the template, writes the audit record,\nanswers in JSON with provenance; assembles and signs the context pack.\nNever cached. Stewards get one extra, audited free-form route.",
+   "originalText": "Query API service  (EP3)\nThe only way in, for agents and stewards. OpenAPI 3.1 endpoints, one per approved query template; the same operations as MCP tools. Checks token and policy, picks the build, fills the template, writes the audit record, answers in JSON with provenance; assembles and signs the context pack. Never cached. Stewards get one extra, audited free-form route.",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -713,8 +705,8 @@
   {
    "id": "rectangle-0019",
    "type": "rectangle",
-   "x": 1149,
-   "y": 380,
+   "x": 944,
+   "y": 422,
    "width": 176,
    "height": 118,
    "angle": 0,
@@ -743,11 +735,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0078"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0090"
+     "id": "arrow-0084"
     }
    ],
    "updated": 1766300000000,
@@ -757,9 +745,9 @@
   {
    "id": "text-0020",
    "type": "text",
-   "x": 1160.0,
-   "y": 407.4,
-   "width": 154.0,
+   "x": 953.5,
+   "y": 449.4,
+   "width": 157.0,
    "height": 63.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -782,8 +770,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "LLM gateway  (EP4)\ncontext packs go only to an\nin-region model; refuses if none\nis permitted or if the pack mixes\nsessions; audited",
-   "originalText": "LLM gateway  (EP4)\ncontext packs go only to an in-region model; refuses if none is permitted or if the pack mixes sessions; audited",
+   "text": "Contract + template registry\nper agent: allowed terms,\napproved templates, and its own\ngenerated OpenAPI document +\nMCP tool list",
+   "originalText": "Contract + template registry\nper agent: allowed terms, approved templates, and its own generated OpenAPI document + MCP tool list",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -795,8 +783,90 @@
   {
    "id": "rectangle-0021",
    "type": "rectangle",
+   "x": 1149,
+   "y": 422,
+   "width": 176,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-002"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 457466318,
+   "version": 1,
+   "versionNonce": 262049283,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0022"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0080"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0092"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0022",
+   "type": "text",
+   "x": 1160.0,
+   "y": 449.4,
+   "width": 154.0,
+   "height": 63.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-002"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1638817522,
+   "version": 1,
+   "versionNonce": 926672787,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "LLM gateway  (EP4)\ncontext packs go only to an\nin-region model; refuses if none\nis permitted or if the pack mixes\nsessions; audited",
+   "originalText": "LLM gateway  (EP4)\ncontext packs go only to an in-region model; refuses if none is permitted or if the pack mixes sessions; audited",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0021",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0023",
+   "type": "rectangle",
    "x": 110,
-   "y": 560,
+   "y": 602,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -814,9 +884,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 457466318,
+   "seed": 1656051411,
    "version": 1,
-   "versionNonce": 262049283,
+   "versionNonce": 1911401797,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -824,10 +894,10 @@
    "locked": false
   },
   {
-   "id": "text-0022",
+   "id": "text-0024",
    "type": "text",
    "x": 124,
-   "y": 570,
+   "y": 612,
    "width": 337.0,
    "height": 16.1,
    "angle": 0,
@@ -843,9 +913,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1638817522,
+   "seed": 2098104688,
    "version": 1,
-   "versionNonce": 926672787,
+   "versionNonce": 1692451722,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -862,96 +932,14 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0023",
+   "id": "text-0025",
    "type": "text",
    "x": 124,
-   "y": 602,
+   "y": 644,
    "width": 371,
    "height": 63.2,
    "angle": 0,
    "strokeColor": "#555555",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-003"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1656051411,
-   "version": 1,
-   "versionNonce": 1911401797,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "One Ontop endpoint per live build (agent x wall scope x region x time pair). It\ncan read that build's tables and nothing else. A TLS sidecar admits only the\nquery API and the build service, and only with a session token that matches\nthis build (untested*); agents can never reach it. The count grows with\nmandates, so live builds are capped (D16).",
-   "originalText": "One Ontop endpoint per live build (agent x wall scope x region x time pair). It can read that build's tables and nothing else. A TLS sidecar admits only the query API and the build service, and only with a session token that matches this build (untested*); agents can never reach it. The count grows with mandates, so live builds are capped (D16).",
-   "fontSize": 11,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": false,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0024",
-   "type": "rectangle",
-   "x": 534,
-   "y": 600,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "#dbe7f3",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-003"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 2098104688,
-   "version": 1,
-   "versionNonce": 1692451722,
-   "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0025"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0084"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0086"
-    }
-   ],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0025",
-   "type": "text",
-   "x": 543.0,
-   "y": 621.0,
-   "width": 158.0,
-   "height": 75.9,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -971,26 +959,26 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Ontop projection endpoint\nstateless translator: SPARQL in,\nSQL out; stores no data. Loaded\nwith this projection's mapping +\nlenses, pointed at this build's\ntables",
-   "originalText": "Ontop projection endpoint\nstateless translator: SPARQL in, SQL out; stores no data. Loaded with this projection's mapping + lenses, pointed at this build's tables",
+   "text": "One Ontop endpoint per live build (agent x wall scope x region x time pair). It\ncan read that build's tables and nothing else. A TLS sidecar admits only the\nquery API and the build service, and only with a session token that matches\nthis build (untested*); agents can never reach it. The count grows with\nmandates, so live builds are capped (D16).",
+   "originalText": "One Ontop endpoint per live build (agent x wall scope x region x time pair). It can read that build's tables and nothing else. A TLS sidecar admits only the query API and the build service, and only with a session token that matches this build (untested*); agents can never reach it. The count grows with mandates, so live builds are capped (D16).",
    "fontSize": 11,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0024",
-   "autoResize": true,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": false,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0026",
    "type": "rectangle",
-   "x": 739,
-   "y": 600,
+   "x": 534,
+   "y": 642,
    "width": 176,
    "height": 118,
    "angle": 0,
    "strokeColor": "#2f9e6e",
-   "backgroundColor": "#ffffff",
+   "backgroundColor": "#dbe7f3",
    "fillStyle": "solid",
    "strokeWidth": 1,
    "strokeStyle": "solid",
@@ -1018,7 +1006,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0092"
+     "id": "arrow-0088"
     }
    ],
    "updated": 1766300000000,
@@ -1028,10 +1016,10 @@
   {
    "id": "text-0027",
    "type": "text",
-   "x": 751.0,
-   "y": 633.7,
-   "width": 152.0,
-   "height": 50.6,
+   "x": 543.0,
+   "y": 663.0,
+   "width": 158.0,
+   "height": 75.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1053,8 +1041,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Trino serving pool\nruns the generated SQL as this\nbuild's own database user, with\nits own resource limits",
-   "originalText": "Trino serving pool\nruns the generated SQL as this build's own database user, with its own resource limits",
+   "text": "Ontop projection endpoint\nstateless translator: SPARQL in,\nSQL out; stores no data. Loaded\nwith this projection's mapping +\nlenses, pointed at this build's\ntables",
+   "originalText": "Ontop projection endpoint\nstateless translator: SPARQL in, SQL out; stores no data. Loaded with this projection's mapping + lenses, pointed at this build's tables",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1066,8 +1054,8 @@
   {
    "id": "rectangle-0028",
    "type": "rectangle",
-   "x": 944,
-   "y": 600,
+   "x": 739,
+   "y": 642,
    "width": 176,
    "height": 118,
    "angle": 0,
@@ -1097,6 +1085,10 @@
     {
      "type": "arrow",
      "id": "arrow-0088"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0094"
     }
    ],
    "updated": 1766300000000,
@@ -1106,10 +1098,10 @@
   {
    "id": "text-0029",
    "type": "text",
-   "x": 961.0,
-   "y": 621.0,
-   "width": 142.0,
-   "height": 75.9,
+   "x": 751.0,
+   "y": 675.7,
+   "width": 152.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1131,8 +1123,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Qdrant collection (per build)\nvector similarity search\n\nTick views (ClickHouse*)\nwall-filtered values at the time\npair, or latest, labelled live",
-   "originalText": "Qdrant collection (per build)\nvector similarity search\n\nTick views (ClickHouse*)\nwall-filtered values at the time pair, or latest, labelled live",
+   "text": "Trino serving pool\nruns the generated SQL as this\nbuild's own database user, with\nits own resource limits",
+   "originalText": "Trino serving pool\nruns the generated SQL as this build's own database user, with its own resource limits",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1144,8 +1136,8 @@
   {
    "id": "rectangle-0030",
    "type": "rectangle",
-   "x": 1149,
-   "y": 600,
+   "x": 944,
+   "y": 642,
    "width": 176,
    "height": 118,
    "angle": 0,
@@ -1184,10 +1176,10 @@
   {
    "id": "text-0031",
    "type": "text",
-   "x": 1167.5,
-   "y": 640.0,
-   "width": 139.0,
-   "height": 37.9,
+   "x": 961.0,
+   "y": 663.0,
+   "width": 142.0,
+   "height": 75.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1209,8 +1201,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "vLLM* model servers (GPU)\nself-hosted language +\nembedding models, in-region",
-   "originalText": "vLLM* model servers (GPU)\nself-hosted language + embedding models, in-region",
+   "text": "Qdrant collection (per build)\nvector similarity search\n\nTick views (ClickHouse*)\nwall-filtered values at the time\npair, or latest, labelled live",
+   "originalText": "Qdrant collection (per build)\nvector similarity search\n\nTick views (ClickHouse*)\nwall-filtered values at the time pair, or latest, labelled live",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1222,8 +1214,86 @@
   {
    "id": "rectangle-0032",
    "type": "rectangle",
+   "x": 1149,
+   "y": 642,
+   "width": 176,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-003"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 669807771,
+   "version": 1,
+   "versionNonce": 2001494429,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0033"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0092"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0033",
+   "type": "text",
+   "x": 1167.5,
+   "y": 682.0,
+   "width": 139.0,
+   "height": 37.9,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-003"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 529598728,
+   "version": 1,
+   "versionNonce": 785532539,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "vLLM* model servers (GPU)\nself-hosted language +\nembedding models, in-region",
+   "originalText": "vLLM* model servers (GPU)\nself-hosted language + embedding models, in-region",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0032",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0034",
+   "type": "rectangle",
    "x": 110,
-   "y": 780,
+   "y": 822,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -1241,89 +1311,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 669807771,
-   "version": 1,
-   "versionNonce": 2001494429,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0033",
-   "type": "text",
-   "x": 124,
-   "y": 790,
-   "width": 441.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 529598728,
-   "version": 1,
-   "versionNonce": 785532539,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Projection builds  -  each build is a set of tables, never a loaded graph",
-   "originalText": "Projection builds  -  each build is a set of tables, never a loaded graph",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0034",
-   "type": "rectangle",
-   "x": 124,
-   "y": 820,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#0b5d4a",
-   "backgroundColor": "#d9efe6",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-004"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 397736769,
    "version": 1,
    "versionNonce": 1188451389,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0035"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0094"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -1331,10 +1323,10 @@
   {
    "id": "text-0035",
    "type": "text",
-   "x": 140.0,
-   "y": 853.7,
-   "width": 144.0,
-   "height": 50.6,
+   "x": 124,
+   "y": 832,
+   "width": 441.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1356,29 +1348,29 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Team files\nprojection spec + semantic\ncontract + query templates, in\nthe team's own folder",
-   "originalText": "Team files\nprojection spec + semantic contract + query templates, in the team's own folder",
-   "fontSize": 11,
+   "text": "Projection builds  -  each build is a set of tables, never a loaded graph",
+   "originalText": "Projection builds  -  each build is a set of tables, never a loaded graph",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0034",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0036",
    "type": "rectangle",
-   "x": 329,
-   "y": 820,
-   "width": 381,
+   "x": 124,
+   "y": 862,
+   "width": 176,
    "height": 118,
    "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "#e6f4ea",
+   "strokeColor": "#0b5d4a",
+   "backgroundColor": "#d9efe6",
    "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "dashed",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
@@ -1399,14 +1391,6 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0094"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0095"
-    },
-    {
-     "type": "arrow",
      "id": "arrow-0096"
     }
    ],
@@ -1417,10 +1401,10 @@
   {
    "id": "text-0037",
    "type": "text",
-   "x": 346.5,
-   "y": 851.4,
-   "width": 346.0,
-   "height": 55.2,
+   "x": 140.0,
+   "y": 895.7,
+   "width": 144.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1442,9 +1426,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Projection build service  (EP2)  -  Spark batch jobs\nSelect (wall scope + region first, then the time pair)  >  Weight  > \nAugment + analyse (ranking, communities, similar-item edges,\nreach along named relation chains)  >  Embed  >  Publish",
-   "originalText": "Projection build service  (EP2)  -  Spark batch jobs\nSelect (wall scope + region first, then the time pair)  >  Weight  >  Augment + analyse (ranking, communities, similar-item edges, reach along named relation chains)  >  Embed  >  Publish",
-   "fontSize": 12,
+   "text": "Team files\nprojection spec + semantic\ncontract + query templates, in\nthe team's own folder",
+   "originalText": "Team files\nprojection spec + semantic contract + query templates, in the team's own folder",
+   "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -1455,13 +1439,13 @@
   {
    "id": "rectangle-0038",
    "type": "rectangle",
-   "x": 739,
-   "y": 820,
-   "width": 176,
+   "x": 329,
+   "y": 862,
+   "width": 381,
    "height": 118,
    "angle": 0,
    "strokeColor": "#2f9e6e",
-   "backgroundColor": "#dbe7f3",
+   "backgroundColor": "#e6f4ea",
    "fillStyle": "solid",
    "strokeWidth": 1,
    "strokeStyle": "solid",
@@ -1485,11 +1469,15 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0092"
+     "id": "arrow-0096"
     },
     {
      "type": "arrow",
-     "id": "arrow-0095"
+     "id": "arrow-0097"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0098"
     }
    ],
    "updated": 1766300000000,
@@ -1499,10 +1487,10 @@
   {
    "id": "text-0039",
    "type": "text",
-   "x": 749.5,
-   "y": 847.4,
-   "width": 155.0,
-   "height": 63.2,
+   "x": 346.5,
+   "y": 893.4,
+   "width": 346.0,
+   "height": 55.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1524,9 +1512,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Build tables\none Iceberg schema per build:\nin-scope nodes + edges,\nweights, derived edges, scores.\nWrite-locked after publish (D10)",
-   "originalText": "Build tables\none Iceberg schema per build: in-scope nodes + edges, weights, derived edges, scores. Write-locked after publish (D10)",
-   "fontSize": 11,
+   "text": "Projection build service  (EP2)  -  Spark batch jobs\nSelect (wall scope + region first, then the time pair)  >  Weight  > \nAugment + analyse (ranking, communities, similar-item edges,\nreach along named relation chains)  >  Embed  >  Publish",
+   "originalText": "Projection build service  (EP2)  -  Spark batch jobs\nSelect (wall scope + region first, then the time pair)  >  Weight  >  Augment + analyse (ranking, communities, similar-item edges, reach along named relation chains)  >  Embed  >  Publish",
+   "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -1535,10 +1523,92 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0040",
+   "id": "rectangle-0040",
+   "type": "rectangle",
+   "x": 739,
+   "y": 862,
+   "width": 176,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "#dbe7f3",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1951752290,
+   "version": 1,
+   "versionNonce": 919402399,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0041"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0094"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0097"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0041",
+   "type": "text",
+   "x": 749.5,
+   "y": 889.4,
+   "width": 155.0,
+   "height": 63.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-004"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 864384236,
+   "version": 1,
+   "versionNonce": 2111666448,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "Build tables\none Iceberg schema per build:\nin-scope nodes + edges,\nweights, derived edges, scores.\nWrite-locked after publish (D10)",
+   "originalText": "Build tables\none Iceberg schema per build: in-scope nodes + edges, weights, derived edges, scores. Write-locked after publish (D10)",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0040",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "text-0042",
    "type": "text",
    "x": 944,
-   "y": 822,
+   "y": 864,
    "width": 371,
    "height": 50.6,
    "angle": 0,
@@ -1554,9 +1624,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1951752290,
+   "seed": 800672676,
    "version": 1,
-   "versionNonce": 919402399,
+   "versionNonce": 599400390,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -1573,10 +1643,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0041",
+   "id": "rectangle-0043",
    "type": "rectangle",
    "x": 110,
-   "y": 1000,
+   "y": 1042,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -1594,93 +1664,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 864384236,
-   "version": 1,
-   "versionNonce": 2111666448,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0042",
-   "type": "text",
-   "x": 124,
-   "y": 1010,
-   "width": 363.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-005"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 800672676,
-   "version": 1,
-   "versionNonce": 599400390,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Knowledge graph and time series  -  the system of record",
-   "originalText": "Knowledge graph and time series  -  the system of record",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0043",
-   "type": "rectangle",
-   "x": 124,
-   "y": 1040,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-005"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 16861164,
    "version": 1,
    "versionNonce": 337479911,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0044"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0098"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0100"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -1688,10 +1676,10 @@
   {
    "id": "text-0044",
    "type": "text",
-   "x": 136.0,
-   "y": 1067.4,
-   "width": 152.0,
-   "height": 63.2,
+   "x": 124,
+   "y": 1052,
+   "width": 363.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1713,21 +1701,21 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Steward Ontop endpoint\nreached only through the query\nAPI's steward route; read-only;\nlatest-known view; public rows\nunless approved (Q3)",
-   "originalText": "Steward Ontop endpoint\nreached only through the query API's steward route; read-only; latest-known view; public rows unless approved (Q3)",
-   "fontSize": 11,
+   "text": "Knowledge graph and time series  -  the system of record",
+   "originalText": "Knowledge graph and time series  -  the system of record",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0043",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0045",
    "type": "rectangle",
-   "x": 329,
-   "y": 1040,
+   "x": 124,
+   "y": 1082,
    "width": 176,
    "height": 118,
    "angle": 0,
@@ -1756,11 +1744,11 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0098"
+     "id": "arrow-0100"
     },
     {
      "type": "arrow",
-     "id": "arrow-0099"
+     "id": "arrow-0102"
     }
    ],
    "updated": 1766300000000,
@@ -1770,10 +1758,10 @@
   {
    "id": "text-0046",
    "type": "text",
-   "x": 342.0,
-   "y": 1073.7,
-   "width": 150.0,
-   "height": 50.6,
+   "x": 136.0,
+   "y": 1109.4,
+   "width": 152.0,
+   "height": 63.2,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -1795,8 +1783,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Trino batch pool\ndata-product SQL and steward\nqueries; kept apart from agent\ntraffic",
-   "originalText": "Trino batch pool\ndata-product SQL and steward queries; kept apart from agent traffic",
+   "text": "Steward Ontop endpoint\nreached only through the query\nAPI's steward route; read-only;\nlatest-known view; public rows\nunless approved (Q3)",
+   "originalText": "Steward Ontop endpoint\nreached only through the query API's steward route; read-only; latest-known view; public rows unless approved (Q3)",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -1808,13 +1796,13 @@
   {
    "id": "rectangle-0047",
    "type": "rectangle",
-   "x": 534,
-   "y": 1040,
-   "width": 381,
+   "x": 329,
+   "y": 1082,
+   "width": 176,
    "height": 118,
    "angle": 0,
    "strokeColor": "#1f4e79",
-   "backgroundColor": "#1f4e79",
+   "backgroundColor": "#ffffff",
    "fillStyle": "solid",
    "strokeWidth": 1,
    "strokeStyle": "solid",
@@ -1838,15 +1826,11 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0096"
+     "id": "arrow-0100"
     },
     {
      "type": "arrow",
-     "id": "arrow-0099"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0104"
+     "id": "arrow-0101"
     }
    ],
    "updated": 1766300000000,
@@ -1856,12 +1840,12 @@
   {
    "id": "text-0048",
    "type": "text",
-   "x": 547.5,
-   "y": 1064.5,
-   "width": 354.0,
-   "height": 69.0,
+   "x": 342.0,
+   "y": 1115.7,
+   "width": 150.0,
+   "height": 50.6,
    "angle": 0,
-   "strokeColor": "#ffffff",
+   "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -1881,9 +1865,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Knowledge graph + core graphs = bitemporal node + edge tables\n(Iceberg)\nappend-only; every row carries wall, residency, as-of, known-at,\nrecorded-at and source tags. Stewards read it in place; nothing is\nloaded into a graph database.",
-   "originalText": "Knowledge graph + core graphs = bitemporal node + edge tables (Iceberg)\nappend-only; every row carries wall, residency, as-of, known-at, recorded-at and source tags. Stewards read it in place; nothing is loaded into a graph database.",
-   "fontSize": 12,
+   "text": "Trino batch pool\ndata-product SQL and steward\nqueries; kept apart from agent\ntraffic",
+   "originalText": "Trino batch pool\ndata-product SQL and steward queries; kept apart from agent traffic",
+   "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -1894,13 +1878,13 @@
   {
    "id": "rectangle-0049",
    "type": "rectangle",
-   "x": 944,
-   "y": 1040,
-   "width": 176,
+   "x": 534,
+   "y": 1082,
+   "width": 381,
    "height": 118,
    "angle": 0,
    "strokeColor": "#1f4e79",
-   "backgroundColor": "#ffffff",
+   "backgroundColor": "#1f4e79",
    "fillStyle": "solid",
    "strokeWidth": 1,
    "strokeStyle": "solid",
@@ -1924,6 +1908,14 @@
     },
     {
      "type": "arrow",
+     "id": "arrow-0098"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0101"
+    },
+    {
+     "type": "arrow",
      "id": "arrow-0106"
     }
    ],
@@ -1934,12 +1926,12 @@
   {
    "id": "text-0050",
    "type": "text",
-   "x": 955.5,
-   "y": 1067.4,
-   "width": 153.0,
-   "height": 63.2,
+   "x": 547.5,
+   "y": 1106.5,
+   "width": 354.0,
+   "height": 69.0,
    "angle": 0,
-   "strokeColor": "#1e1e1e",
+   "strokeColor": "#ffffff",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -1959,9 +1951,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "ClickHouse* tick store\nprices and other series; as-of,\nknown-at, wall + residency tags\non every value; outside the\nvirtual graph",
-   "originalText": "ClickHouse* tick store\nprices and other series; as-of, known-at, wall + residency tags on every value; outside the virtual graph",
-   "fontSize": 11,
+   "text": "Knowledge graph + core graphs = bitemporal node + edge tables\n(Iceberg)\nappend-only; every row carries wall, residency, as-of, known-at,\nrecorded-at and source tags. Stewards read it in place; nothing is\nloaded into a graph database.",
+   "originalText": "Knowledge graph + core graphs = bitemporal node + edge tables (Iceberg)\nappend-only; every row carries wall, residency, as-of, known-at, recorded-at and source tags. Stewards read it in place; nothing is loaded into a graph database.",
+   "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -1970,10 +1962,88 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0051",
+   "id": "rectangle-0051",
+   "type": "rectangle",
+   "x": 944,
+   "y": 1082,
+   "width": 176,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-005"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1340664924,
+   "version": 1,
+   "versionNonce": 725226997,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0052"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0108"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0052",
+   "type": "text",
+   "x": 955.5,
+   "y": 1109.4,
+   "width": 153.0,
+   "height": 63.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-005"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1330973648,
+   "version": 1,
+   "versionNonce": 607371261,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "ClickHouse* tick store\nprices and other series; as-of,\nknown-at, wall + residency tags\non every value; outside the\nvirtual graph",
+   "originalText": "ClickHouse* tick store\nprices and other series; as-of, known-at, wall + residency tags on every value; outside the virtual graph",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0051",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "text-0053",
    "type": "text",
    "x": 1149,
-   "y": 1042,
+   "y": 1084,
    "width": 170,
    "height": 75.9,
    "angle": 0,
@@ -1989,9 +2059,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1340664924,
+   "seed": 1373606975,
    "version": 1,
-   "versionNonce": 725226997,
+   "versionNonce": 2137343722,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -2008,10 +2078,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0052",
+   "id": "rectangle-0054",
    "type": "rectangle",
    "x": 110,
-   "y": 1220,
+   "y": 1262,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -2029,89 +2099,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1330973648,
-   "version": 1,
-   "versionNonce": 607371261,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0053",
-   "type": "text",
-   "x": 124,
-   "y": 1230,
-   "width": 136.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-006"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1373606975,
-   "version": 1,
-   "versionNonce": 2137343722,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Ingestion and catalog",
-   "originalText": "Ingestion and catalog",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0054",
-   "type": "rectangle",
-   "x": 124,
-   "y": 1260,
-   "width": 176,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#0b5d4a",
-   "backgroundColor": "#d9efe6",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-006"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 147752358,
    "version": 1,
    "versionNonce": 707305168,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0055"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0102"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -2119,10 +2111,10 @@
   {
    "id": "text-0055",
    "type": "text",
-   "x": 144.5,
-   "y": 1293.7,
-   "width": 135.0,
-   "height": 50.6,
+   "x": 124,
+   "y": 1272,
+   "width": 136.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2144,29 +2136,29 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Data products\npublished by domain teams:\nschema, owner, freshness,\nresidency tag, wall-tag rule",
-   "originalText": "Data products\npublished by domain teams: schema, owner, freshness, residency tag, wall-tag rule",
-   "fontSize": 11,
+   "text": "Ingestion and catalog",
+   "originalText": "Ingestion and catalog",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0054",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0056",
    "type": "rectangle",
-   "x": 329,
-   "y": 1260,
+   "x": 124,
+   "y": 1302,
    "width": 176,
    "height": 118,
    "angle": 0,
-   "strokeColor": "#8a8a8a",
-   "backgroundColor": "#ffffff",
+   "strokeColor": "#0b5d4a",
+   "backgroundColor": "#d9efe6",
    "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "dashed",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
@@ -2187,11 +2179,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0102"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0103"
+     "id": "arrow-0104"
     }
    ],
    "updated": 1766300000000,
@@ -2201,10 +2189,10 @@
   {
    "id": "text-0057",
    "type": "text",
-   "x": 340.5,
-   "y": 1300.0,
-   "width": 153.0,
-   "height": 37.9,
+   "x": 144.5,
+   "y": 1335.7,
+   "width": 135.0,
+   "height": 50.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2226,8 +2214,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "OpenMetadata + OpenLineage\ncatalog: lineage, quality,\nfreshness, glossary, ownership",
-   "originalText": "OpenMetadata + OpenLineage\ncatalog: lineage, quality, freshness, glossary, ownership",
+   "text": "Data products\npublished by domain teams:\nschema, owner, freshness,\nresidency tag, wall-tag rule",
+   "originalText": "Data products\npublished by domain teams: schema, owner, freshness, residency tag, wall-tag rule",
    "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
@@ -2239,9 +2227,9 @@
   {
    "id": "rectangle-0058",
    "type": "rectangle",
-   "x": 534,
-   "y": 1260,
-   "width": 381,
+   "x": 329,
+   "y": 1302,
+   "width": 176,
    "height": 118,
    "angle": 0,
    "strokeColor": "#8a8a8a",
@@ -2269,11 +2257,11 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0103"
+     "id": "arrow-0104"
     },
     {
      "type": "arrow",
-     "id": "arrow-0104"
+     "id": "arrow-0105"
     }
    ],
    "updated": 1766300000000,
@@ -2283,10 +2271,10 @@
   {
    "id": "text-0059",
    "type": "text",
-   "x": 552.0,
-   "y": 1298.3,
-   "width": 345.0,
-   "height": 41.4,
+   "x": 340.5,
+   "y": 1342.0,
+   "width": 153.0,
+   "height": 37.9,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2308,9 +2296,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Batch ingestion  (EP1)  -  Spark + SQLMesh, Airflow\nmaps, validates, resolves entities, appends tagged rows; rejects\nany record without wall and residency tags",
-   "originalText": "Batch ingestion  (EP1)  -  Spark + SQLMesh, Airflow\nmaps, validates, resolves entities, appends tagged rows; rejects any record without wall and residency tags",
-   "fontSize": 12,
+   "text": "OpenMetadata + OpenLineage\ncatalog: lineage, quality,\nfreshness, glossary, ownership",
+   "originalText": "OpenMetadata + OpenLineage\ncatalog: lineage, quality, freshness, glossary, ownership",
+   "fontSize": 11,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -2321,9 +2309,9 @@
   {
    "id": "rectangle-0060",
    "type": "rectangle",
-   "x": 944,
-   "y": 1260,
-   "width": 176,
+   "x": 534,
+   "y": 1302,
+   "width": 381,
    "height": 118,
    "angle": 0,
    "strokeColor": "#8a8a8a",
@@ -2351,6 +2339,10 @@
     },
     {
      "type": "arrow",
+     "id": "arrow-0105"
+    },
+    {
+     "type": "arrow",
      "id": "arrow-0106"
     }
    ],
@@ -2361,10 +2353,10 @@
   {
    "id": "text-0061",
    "type": "text",
-   "x": 957.0,
-   "y": 1287.4,
-   "width": 150.0,
-   "height": 63.2,
+   "x": 552.0,
+   "y": 1340.3,
+   "width": 345.0,
+   "height": 41.4,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2386,9 +2378,9 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Streaming ingestion  (EP1)\nKafka + Flink; low-latency ticks\nand quotes, tagged with wall +\nresidency; writes the tick store\nonly",
-   "originalText": "Streaming ingestion  (EP1)\nKafka + Flink; low-latency ticks and quotes, tagged with wall + residency; writes the tick store only",
-   "fontSize": 11,
+   "text": "Batch ingestion  (EP1)  -  Spark + SQLMesh, Airflow\nmaps, validates, resolves entities, appends tagged rows; rejects\nany record without wall and residency tags",
+   "originalText": "Batch ingestion  (EP1)  -  Spark + SQLMesh, Airflow\nmaps, validates, resolves entities, appends tagged rows; rejects any record without wall and residency tags",
+   "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
    "verticalAlign": "middle",
@@ -2399,8 +2391,86 @@
   {
    "id": "rectangle-0062",
    "type": "rectangle",
+   "x": 944,
+   "y": 1302,
+   "width": 176,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-006"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 728299160,
+   "version": 1,
+   "versionNonce": 537372806,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0063"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0108"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0063",
+   "type": "text",
+   "x": 957.0,
+   "y": 1329.4,
+   "width": 150.0,
+   "height": 63.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-006"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 2105894941,
+   "version": 1,
+   "versionNonce": 1039458025,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "Streaming ingestion  (EP1)\nKafka + Flink; low-latency ticks\nand quotes, tagged with wall +\nresidency; writes the tick store\nonly",
+   "originalText": "Streaming ingestion  (EP1)\nKafka + Flink; low-latency ticks and quotes, tagged with wall + residency; writes the tick store only",
+   "fontSize": 11,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0062",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0064",
+   "type": "rectangle",
    "x": 110,
-   "y": 1440,
+   "y": 1482,
    "width": 1230,
    "height": 174,
    "angle": 0,
@@ -2418,89 +2488,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 728299160,
-   "version": 1,
-   "versionNonce": 537372806,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0063",
-   "type": "text",
-   "x": 124,
-   "y": 1450,
-   "width": 518.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-007"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 2105894941,
-   "version": 1,
-   "versionNonce": 1039458025,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Ontology and schema compiler  -  one source, every other file is generated from it",
-   "originalText": "Ontology and schema compiler  -  one source, every other file is generated from it",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0064",
-   "type": "rectangle",
-   "x": 124,
-   "y": 1480,
-   "width": 381,
-   "height": 118,
-   "angle": 0,
-   "strokeColor": "#d4a017",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-007"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 2000855229,
    "version": 1,
    "versionNonce": 490537158,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0065"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0108"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -2508,10 +2500,10 @@
   {
    "id": "text-0065",
    "type": "text",
-   "x": 132.0,
-   "y": 1518.3,
-   "width": 365.0,
-   "height": 41.4,
+   "x": 124,
+   "y": 1492,
+   "width": 518.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2533,22 +2525,22 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Ontology + SHACL shapes (Turtle files in git)\nthe one normative schema; changed only through the compatibility\ngate. Ontop does not check SHACL - the compiler's data checks do.",
-   "originalText": "Ontology + SHACL shapes (Turtle files in git)\nthe one normative schema; changed only through the compatibility gate. Ontop does not check SHACL - the compiler's data checks do.",
-   "fontSize": 12,
+   "text": "Ontology and schema compiler  -  one source, every other file is generated from it",
+   "originalText": "Ontology and schema compiler  -  one source, every other file is generated from it",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0064",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0066",
    "type": "rectangle",
-   "x": 534,
-   "y": 1480,
-   "width": 791,
+   "x": 124,
+   "y": 1522,
+   "width": 381,
    "height": 118,
    "angle": 0,
    "strokeColor": "#d4a017",
@@ -2576,11 +2568,7 @@
     },
     {
      "type": "arrow",
-     "id": "arrow-0108"
-    },
-    {
-     "type": "arrow",
-     "id": "arrow-0109"
+     "id": "arrow-0110"
     }
    ],
    "updated": 1766300000000,
@@ -2590,10 +2578,10 @@
   {
    "id": "text-0067",
    "type": "text",
-   "x": 556.5,
-   "y": 1511.4,
-   "width": 746.0,
-   "height": 55.2,
+   "x": 132.0,
+   "y": 1560.3,
+   "width": 365.0,
+   "height": 41.4,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2615,8 +2603,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Schema compiler (to be written)  -  generates, and tests in CI:\nfor Ontop: mappings (table columns -> ontology terms, standard R2RML), lenses (key declarations, each also a data check), the part of the\nontology Ontop can reason over   |   for the query API: OpenAPI document, JSON schemas, MCP tool definitions   |   for ingestion: table\nschemas, data checks",
-   "originalText": "Schema compiler (to be written)  -  generates, and tests in CI:\nfor Ontop: mappings (table columns -> ontology terms, standard R2RML), lenses (key declarations, each also a data check), the part of the ontology Ontop can reason over   |   for the query API: OpenAPI document, JSON schemas, MCP tool definitions   |   for ingestion: table schemas, data checks",
+   "text": "Ontology + SHACL shapes (Turtle files in git)\nthe one normative schema; changed only through the compatibility\ngate. Ontop does not check SHACL - the compiler's data checks do.",
+   "originalText": "Ontology + SHACL shapes (Turtle files in git)\nthe one normative schema; changed only through the compatibility gate. Ontop does not check SHACL - the compiler's data checks do.",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
@@ -2628,8 +2616,90 @@
   {
    "id": "rectangle-0068",
    "type": "rectangle",
+   "x": 534,
+   "y": 1522,
+   "width": 791,
+   "height": 118,
+   "angle": 0,
+   "strokeColor": "#d4a017",
+   "backgroundColor": "#ffffff",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-007"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1673481292,
+   "version": 1,
+   "versionNonce": 1371288634,
+   "isDeleted": false,
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0069"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0110"
+    },
+    {
+     "type": "arrow",
+     "id": "arrow-0111"
+    }
+   ],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "text-0069",
+   "type": "text",
+   "x": 556.5,
+   "y": 1553.4,
+   "width": 746.0,
+   "height": 55.2,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-007"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 255101577,
+   "version": 1,
+   "versionNonce": 1504515401,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "Schema compiler (to be written)  -  generates, and tests in CI:\nfor Ontop: mappings (table columns -> ontology terms, standard R2RML), lenses (key declarations, each also a data check), the part of the\nontology Ontop can reason over   |   for the query API: OpenAPI document, JSON schemas, MCP tool definitions   |   for ingestion: table\nschemas, data checks",
+   "originalText": "Schema compiler (to be written)  -  generates, and tests in CI:\nfor Ontop: mappings (table columns -> ontology terms, standard R2RML), lenses (key declarations, each also a data check), the part of the ontology Ontop can reason over   |   for the query API: OpenAPI document, JSON schemas, MCP tool definitions   |   for ingestion: table schemas, data checks",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0068",
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "rectangle-0070",
+   "type": "rectangle",
    "x": 110,
-   "y": 1660,
+   "y": 1702,
    "width": 1230,
    "height": 124,
    "angle": 0,
@@ -2647,85 +2717,11 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1673481292,
-   "version": 1,
-   "versionNonce": 1371288634,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "text-0069",
-   "type": "text",
-   "x": 124,
-   "y": 1670,
-   "width": 314.0,
-   "height": 16.1,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-008"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 255101577,
-   "version": 1,
-   "versionNonce": 1504515401,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "Storage and audit  -  one of each per regional cell",
-   "originalText": "Storage and audit  -  one of each per regional cell",
-   "fontSize": 14,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "rectangle-0070",
-   "type": "rectangle",
-   "x": 124,
-   "y": 1700,
-   "width": 586,
-   "height": 70,
-   "angle": 0,
-   "strokeColor": "#6f4fa8",
-   "backgroundColor": "#ffffff",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-008"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
    "seed": 561942967,
    "version": 1,
    "versionNonce": 1128913215,
    "isDeleted": false,
-   "boundElements": [
-    {
-     "type": "text",
-     "id": "text-0071"
-    }
-   ],
+   "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false
@@ -2733,10 +2729,10 @@
   {
    "id": "text-0071",
    "type": "text",
-   "x": 240.0,
-   "y": 1721.2,
-   "width": 354.0,
-   "height": 27.6,
+   "x": 124,
+   "y": 1712,
+   "width": 314.0,
+   "height": 16.1,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2758,21 +2754,21 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Object storage (S3-compatible) + Polaris catalog\nother cells cannot reach it: network policy and per-cell credentials",
-   "originalText": "Object storage (S3-compatible) + Polaris catalog\nother cells cannot reach it: network policy and per-cell credentials",
-   "fontSize": 12,
+   "text": "Storage and audit  -  one of each per regional cell",
+   "originalText": "Storage and audit  -  one of each per regional cell",
+   "fontSize": 14,
    "fontFamily": 2,
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "rectangle-0070",
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "rectangle-0072",
    "type": "rectangle",
-   "x": 739,
-   "y": 1700,
+   "x": 124,
+   "y": 1742,
    "width": 586,
    "height": 70,
    "angle": 0,
@@ -2807,10 +2803,10 @@
   {
    "id": "text-0073",
    "type": "text",
-   "x": 750.5,
-   "y": 1714.3,
-   "width": 563.0,
-   "height": 41.4,
+   "x": 240.0,
+   "y": 1763.2,
+   "width": 354.0,
+   "height": 27.6,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -2832,8 +2828,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "Audit trail\nhash-chained events sealed to write-once storage. The query API's record is the binding one; Ontop and\nTrino logs only support it",
-   "originalText": "Audit trail\nhash-chained events sealed to write-once storage. The query API's record is the binding one; Ontop and Trino logs only support it",
+   "text": "Object storage (S3-compatible) + Polaris catalog\nother cells cannot reach it: network policy and per-cell credentials",
+   "originalText": "Object storage (S3-compatible) + Polaris catalog\nother cells cannot reach it: network policy and per-cell credentials",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "center",
@@ -2843,64 +2839,50 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0074",
-   "type": "arrow",
-   "x": 273.6,
-   "y": 282,
-   "width": 0.0,
-   "height": 94,
+   "id": "rectangle-0074",
+   "type": "rectangle",
+   "x": 739,
+   "y": 1742,
+   "width": 586,
+   "height": 70,
    "angle": 0,
-   "strokeColor": "#0b5d4a",
-   "backgroundColor": "transparent",
+   "strokeColor": "#6f4fa8",
+   "backgroundColor": "#ffffff",
    "fillStyle": "solid",
-   "strokeWidth": 1.5,
+   "strokeWidth": 1,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
-   "groupIds": [],
+   "groupIds": [
+    "group-008"
+   ],
    "frameId": null,
-   "roundness": null,
+   "roundness": {
+    "type": 3
+   },
    "seed": 602400853,
    "version": 1,
    "versionNonce": 1740896228,
    "isDeleted": false,
-   "boundElements": [],
+   "boundElements": [
+    {
+     "type": "text",
+     "id": "text-0075"
+    }
+   ],
    "updated": 1766300000000,
    "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     0.0,
-     94
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0005",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0011",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
+   "locked": false
   },
   {
    "id": "text-0075",
    "type": "text",
-   "x": 281.6,
-   "y": 322.1,
-   "width": 36.0,
-   "height": 13.8,
+   "x": 750.5,
+   "y": 1756.3,
+   "width": 563.0,
+   "height": 41.4,
    "angle": 0,
-   "strokeColor": "#0b5d4a",
+   "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -2908,7 +2890,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "group-001"
+    "group-008"
    ],
    "frameId": null,
    "roundness": null,
@@ -2920,21 +2902,21 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "sign in",
-   "originalText": "sign in",
+   "text": "Audit trail\nhash-chained events sealed to write-once storage. The query API's record is the binding one; Ontop and\nTrino logs only support it",
+   "originalText": "Audit trail\nhash-chained events sealed to write-once storage. The query API's record is the binding one; Ontop and Trino logs only support it",
    "fontSize": 12,
    "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "rectangle-0074",
    "autoResize": true,
    "lineHeight": 1.15
   },
   {
    "id": "arrow-0076",
    "type": "arrow",
-   "x": 724.5,
-   "y": 282,
+   "x": 273.6,
+   "y": 324,
    "width": 0.0,
    "height": 94,
    "angle": 0,
@@ -2972,7 +2954,7 @@
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0015",
+    "elementId": "rectangle-0013",
     "focus": 0,
     "gap": 4
    },
@@ -2983,9 +2965,9 @@
   {
    "id": "text-0077",
    "type": "text",
-   "x": 732.5,
-   "y": 322.1,
-   "width": 277.0,
+   "x": 281.6,
+   "y": 364.1,
+   "width": 36.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#0b5d4a",
@@ -3008,8 +2990,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "1  OpenAPI call or MCP tool, with the session token",
-   "originalText": "1  OpenAPI call or MCP tool, with the session token",
+   "text": "sign in",
+   "originalText": "sign in",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3021,8 +3003,8 @@
   {
    "id": "arrow-0078",
    "type": "arrow",
-   "x": 1237.0,
-   "y": 282,
+   "x": 724.5,
+   "y": 324,
    "width": 0.0,
    "height": 94,
    "angle": 0,
@@ -3055,12 +3037,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0007",
+    "elementId": "rectangle-0009",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0019",
+    "elementId": "rectangle-0017",
     "focus": 0,
     "gap": 4
    },
@@ -3071,9 +3053,9 @@
   {
    "id": "text-0079",
    "type": "text",
-   "x": 1161.0,
-   "y": 322.1,
-   "width": 68.0,
+   "x": 732.5,
+   "y": 364.1,
+   "width": 277.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#0b5d4a",
@@ -3096,8 +3078,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "context pack",
-   "originalText": "context pack",
+   "text": "1  OpenAPI call or MCP tool, with the session token",
+   "originalText": "1  OpenAPI call or MCP tool, with the session token",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3109,12 +3091,12 @@
   {
    "id": "arrow-0080",
    "type": "arrow",
-   "x": 530,
-   "y": 439.0,
-   "width": 21,
-   "height": 0.0,
+   "x": 1237.0,
+   "y": 324,
+   "width": 0.0,
+   "height": 94,
    "angle": 0,
-   "strokeColor": "#2f9e6e",
+   "strokeColor": "#0b5d4a",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1.5,
@@ -3134,21 +3116,21 @@
    "locked": false,
    "points": [
     [
-     0,
-     0.0
+     0.0,
+     0
     ],
     [
-     -21,
-     0.0
+     0.0,
+     94
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0015",
+    "elementId": "rectangle-0009",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0013",
+    "elementId": "rectangle-0021",
     "focus": 0,
     "gap": 4
    },
@@ -3159,12 +3141,12 @@
   {
    "id": "text-0081",
    "type": "text",
-   "x": 516.0,
-   "y": 420.2,
-   "width": 7.0,
+   "x": 1161.0,
+   "y": 364.1,
+   "width": 68.0,
    "height": 13.8,
    "angle": 0,
-   "strokeColor": "#2f9e6e",
+   "strokeColor": "#0b5d4a",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1,
@@ -3172,7 +3154,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "group-002"
+    "group-001"
    ],
    "frameId": null,
    "roundness": null,
@@ -3184,8 +3166,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "2",
-   "originalText": "2",
+   "text": "context pack",
+   "originalText": "context pack",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3197,8 +3179,8 @@
   {
    "id": "arrow-0082",
    "type": "arrow",
-   "x": 919,
-   "y": 439.0,
+   "x": 530,
+   "y": 481.0,
    "width": 21,
    "height": 0.0,
    "angle": 0,
@@ -3226,17 +3208,17 @@
      0.0
     ],
     [
-     21,
+     -21,
      0.0
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0015",
+    "elementId": "rectangle-0017",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0017",
+    "elementId": "rectangle-0015",
     "focus": 0,
     "gap": 4
    },
@@ -3247,8 +3229,8 @@
   {
    "id": "text-0083",
    "type": "text",
-   "x": 926.0,
-   "y": 420.2,
+   "x": 516.0,
+   "y": 462.2,
    "width": 7.0,
    "height": 13.8,
    "angle": 0,
@@ -3272,8 +3254,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "3",
-   "originalText": "3",
+   "text": "2",
+   "originalText": "2",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3285,10 +3267,10 @@
   {
    "id": "arrow-0084",
    "type": "arrow",
-   "x": 622.0,
-   "y": 502,
-   "width": 0.0,
-   "height": 94,
+   "x": 919,
+   "y": 481.0,
+   "width": 21,
+   "height": 0.0,
    "angle": 0,
    "strokeColor": "#2f9e6e",
    "backgroundColor": "transparent",
@@ -3310,21 +3292,21 @@
    "locked": false,
    "points": [
     [
-     0.0,
-     0
+     0,
+     0.0
     ],
     [
-     0.0,
-     94
+     21,
+     0.0
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0015",
+    "elementId": "rectangle-0017",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0024",
+    "elementId": "rectangle-0019",
     "focus": 0,
     "gap": 4
    },
@@ -3335,9 +3317,9 @@
   {
    "id": "text-0085",
    "type": "text",
-   "x": 459.0,
-   "y": 542.1,
-   "width": 155.0,
+   "x": 926.0,
+   "y": 462.2,
+   "width": 7.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#2f9e6e",
@@ -3360,8 +3342,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "4  filled-in SPARQL template",
-   "originalText": "4  filled-in SPARQL template",
+   "text": "3",
+   "originalText": "3",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3373,10 +3355,10 @@
   {
    "id": "arrow-0086",
    "type": "arrow",
-   "x": 714,
-   "y": 659.0,
-   "width": 21,
-   "height": 0.0,
+   "x": 622.0,
+   "y": 544,
+   "width": 0.0,
+   "height": 94,
    "angle": 0,
    "strokeColor": "#2f9e6e",
    "backgroundColor": "transparent",
@@ -3398,16 +3380,16 @@
    "locked": false,
    "points": [
     [
-     0,
-     0.0
+     0.0,
+     0
     ],
     [
-     21,
-     0.0
+     0.0,
+     94
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0024",
+    "elementId": "rectangle-0017",
     "focus": 0,
     "gap": 4
    },
@@ -3423,8 +3405,96 @@
   {
    "id": "text-0087",
    "type": "text",
+   "x": 459.0,
+   "y": 584.1,
+   "width": 155.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-002"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 120729349,
+   "version": 1,
+   "versionNonce": 1663311712,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "4  filled-in SPARQL template",
+   "originalText": "4  filled-in SPARQL template",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0088",
+   "type": "arrow",
+   "x": 714,
+   "y": 701.0,
+   "width": 21,
+   "height": 0.0,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1034847633,
+   "version": 1,
+   "versionNonce": 710477410,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0,
+     0.0
+    ],
+    [
+     21,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0026",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0028",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0089",
+   "type": "text",
    "x": 721.0,
-   "y": 640.2,
+   "y": 682.2,
    "width": 7.0,
    "height": 13.8,
    "angle": 0,
@@ -3440,9 +3510,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 120729349,
+   "seed": 1055725,
    "version": 1,
-   "versionNonce": 1663311712,
+   "versionNonce": 2003425366,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3459,10 +3529,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0088",
+   "id": "arrow-0090",
    "type": "arrow",
    "x": 903.6,
-   "y": 502,
+   "y": 544,
    "width": 58.0,
    "height": 94,
    "angle": 0,
@@ -3471,94 +3541,6 @@
    "fillStyle": "solid",
    "strokeWidth": 1.5,
    "strokeStyle": "dashed",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1034847633,
-   "version": 1,
-   "versionNonce": 710477410,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     58.0,
-     94
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0015",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0028",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "text-0089",
-   "type": "text",
-   "x": 940.6,
-   "y": 542.1,
-   "width": 136.0,
-   "height": 13.8,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-002"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1055725,
-   "version": 1,
-   "versionNonce": 2003425366,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "text": "vector search, tick values",
-   "originalText": "vector search, tick values",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
-  },
-  {
-   "id": "arrow-0090",
-   "type": "arrow",
-   "x": 1237.0,
-   "y": 502,
-   "width": 0.0,
-   "height": 94,
-   "angle": 0,
-   "strokeColor": "#2f9e6e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [],
@@ -3578,12 +3560,12 @@
      0
     ],
     [
-     0.0,
+     58.0,
      94
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0019",
+    "elementId": "rectangle-0017",
     "focus": 0,
     "gap": 4
    },
@@ -3599,9 +3581,9 @@
   {
    "id": "text-0091",
    "type": "text",
-   "x": 1173.0,
-   "y": 542.1,
-   "width": 56.0,
+   "x": 940.6,
+   "y": 584.1,
+   "width": 136.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#2f9e6e",
@@ -3624,8 +3606,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "model call",
-   "originalText": "model call",
+   "text": "vector search, tick values",
+   "originalText": "vector search, tick values",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3637,8 +3619,8 @@
   {
    "id": "arrow-0092",
    "type": "arrow",
-   "x": 827.0,
-   "y": 722,
+   "x": 1237.0,
+   "y": 544,
    "width": 0.0,
    "height": 94,
    "angle": 0,
@@ -3671,12 +3653,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0026",
+    "elementId": "rectangle-0021",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0038",
+    "elementId": "rectangle-0032",
     "focus": 0,
     "gap": 4
    },
@@ -3687,9 +3669,9 @@
   {
    "id": "text-0093",
    "type": "text",
-   "x": 835.0,
-   "y": 762.1,
-   "width": 124.0,
+   "x": 1173.0,
+   "y": 584.1,
+   "width": 56.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#2f9e6e",
@@ -3700,7 +3682,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "group-003"
+    "group-002"
    ],
    "frameId": null,
    "roundness": null,
@@ -3712,8 +3694,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "6  reads one build only",
-   "originalText": "6  reads one build only",
+   "text": "model call",
+   "originalText": "model call",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -3725,12 +3707,12 @@
   {
    "id": "arrow-0094",
    "type": "arrow",
-   "x": 304,
-   "y": 879.0,
-   "width": 21,
-   "height": 0.0,
+   "x": 827.0,
+   "y": 764,
+   "width": 0.0,
+   "height": 94,
    "angle": 0,
-   "strokeColor": "#0b5d4a",
+   "strokeColor": "#2f9e6e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1.5,
@@ -3750,21 +3732,21 @@
    "locked": false,
    "points": [
     [
-     0,
-     0.0
+     0.0,
+     0
     ],
     [
-     21,
-     0.0
+     0.0,
+     94
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0034",
+    "elementId": "rectangle-0028",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0036",
+    "elementId": "rectangle-0040",
     "focus": 0,
     "gap": 4
    },
@@ -3773,14 +3755,52 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0095",
+   "id": "text-0095",
+   "type": "text",
+   "x": 835.0,
+   "y": 804.1,
+   "width": 124.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#2f9e6e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-003"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1984216917,
+   "version": 1,
+   "versionNonce": 1022950740,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "6  reads one build only",
+   "originalText": "6  reads one build only",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0096",
    "type": "arrow",
-   "x": 714,
-   "y": 879.0,
+   "x": 304,
+   "y": 921.0,
    "width": 21,
    "height": 0.0,
    "angle": 0,
-   "strokeColor": "#2f9e6e",
+   "strokeColor": "#0b5d4a",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1.5,
@@ -3790,9 +3810,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1984216917,
+   "seed": 1082883907,
    "version": 1,
-   "versionNonce": 1022950740,
+   "versionNonce": 407736854,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -3823,14 +3843,14 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0096",
+   "id": "arrow-0097",
    "type": "arrow",
-   "x": 622.0,
-   "y": 1036,
-   "width": 0.0,
-   "height": 94,
+   "x": 714,
+   "y": 921.0,
+   "width": 21,
+   "height": 0.0,
    "angle": 0,
-   "strokeColor": "#1f4e79",
+   "strokeColor": "#2f9e6e",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1.5,
@@ -3838,58 +3858,6 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1082883907,
-   "version": 1,
-   "versionNonce": 407736854,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0.0,
-     0
-    ],
-    [
-     0.0,
-     -94
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0047",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0036",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "text-0097",
-   "type": "text",
-   "x": 512.0,
-   "y": 982.1,
-   "width": 102.0,
-   "height": 13.8,
-   "angle": 0,
-   "strokeColor": "#1f4e79",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "group-005"
-   ],
    "frameId": null,
    "roundness": null,
    "seed": 1377060203,
@@ -3900,23 +3868,37 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "in-scope rows only",
-   "originalText": "in-scope rows only",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
+   "points": [
+    [
+     0,
+     0.0
+    ],
+    [
+     21,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0038",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0040",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
   },
   {
    "id": "arrow-0098",
    "type": "arrow",
-   "x": 304,
-   "y": 1099.0,
-   "width": 21,
-   "height": 0.0,
+   "x": 622.0,
+   "y": 1078,
+   "width": 0.0,
+   "height": 94,
    "angle": 0,
    "strokeColor": "#1f4e79",
    "backgroundColor": "transparent",
@@ -3938,21 +3920,21 @@
    "locked": false,
    "points": [
     [
-     0,
-     0.0
+     0.0,
+     0
     ],
     [
-     21,
-     0.0
+     0.0,
+     -94
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0043",
+    "elementId": "rectangle-0049",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0045",
+    "elementId": "rectangle-0038",
     "focus": 0,
     "gap": 4
    },
@@ -3961,10 +3943,48 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0099",
+   "id": "text-0099",
+   "type": "text",
+   "x": 512.0,
+   "y": 1024.1,
+   "width": 102.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-005"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1576933535,
+   "version": 1,
+   "versionNonce": 1198708074,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "in-scope rows only",
+   "originalText": "in-scope rows only",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0100",
    "type": "arrow",
-   "x": 509,
-   "y": 1099.0,
+   "x": 304,
+   "y": 1141.0,
    "width": 21,
    "height": 0.0,
    "angle": 0,
@@ -3978,9 +3998,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1576933535,
+   "seed": 945524262,
    "version": 1,
-   "versionNonce": 1198708074,
+   "versionNonce": 407598051,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4011,10 +4031,60 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0100",
+   "id": "arrow-0101",
+   "type": "arrow",
+   "x": 509,
+   "y": 1141.0,
+   "width": 21,
+   "height": 0.0,
+   "angle": 0,
+   "strokeColor": "#1f4e79",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1939387453,
+   "version": 1,
+   "versionNonce": 252849262,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
+     0,
+     0.0
+    ],
+    [
+     21,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0047",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0049",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "arrow-0102",
    "type": "arrow",
    "x": 106,
-   "y": 439.0,
+   "y": 481.0,
    "width": 24,
    "height": 660.0,
    "angle": 0,
@@ -4028,9 +4098,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 945524262,
+   "seed": 1348161271,
    "version": 1,
-   "versionNonce": 407598051,
+   "versionNonce": 399817362,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4055,12 +4125,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0009",
+    "elementId": "rectangle-0011",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0043",
+    "elementId": "rectangle-0045",
     "focus": 0,
     "gap": 4
    },
@@ -4069,10 +4139,10 @@
    "elbowed": false
   },
   {
-   "id": "text-0101",
+   "id": "text-0103",
    "type": "text",
    "x": 44,
-   "y": 710,
+   "y": 752,
    "width": 39.0,
    "height": 25.3,
    "angle": 0,
@@ -4086,9 +4156,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1939387453,
+   "seed": 281642669,
    "version": 1,
-   "versionNonce": 252849262,
+   "versionNonce": 1468693745,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4105,112 +4175,12 @@
    "lineHeight": 1.15
   },
   {
-   "id": "arrow-0102",
-   "type": "arrow",
-   "x": 304,
-   "y": 1319.0,
-   "width": 21,
-   "height": 0.0,
-   "angle": 0,
-   "strokeColor": "#8a8a8a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1348161271,
-   "version": 1,
-   "versionNonce": 399817362,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0.0
-    ],
-    [
-     21,
-     0.0
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0054",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0056",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
-   "id": "arrow-0103",
-   "type": "arrow",
-   "x": 509,
-   "y": 1319.0,
-   "width": 21,
-   "height": 0.0,
-   "angle": 0,
-   "strokeColor": "#8a8a8a",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1.5,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "frameId": null,
-   "roundness": null,
-   "seed": 281642669,
-   "version": 1,
-   "versionNonce": 1468693745,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1766300000000,
-   "link": null,
-   "locked": false,
-   "points": [
-    [
-     0,
-     0.0
-    ],
-    [
-     21,
-     0.0
-    ]
-   ],
-   "startBinding": {
-    "elementId": "rectangle-0056",
-    "focus": 0,
-    "gap": 4
-   },
-   "endBinding": {
-    "elementId": "rectangle-0058",
-    "focus": 0,
-    "gap": 4
-   },
-   "startArrowhead": null,
-   "endArrowhead": "triangle",
-   "elbowed": false
-  },
-  {
    "id": "arrow-0104",
    "type": "arrow",
-   "x": 724.5,
-   "y": 1256,
-   "width": 0.0,
-   "height": 94,
+   "x": 304,
+   "y": 1361.0,
+   "width": 21,
+   "height": 0.0,
    "angle": 0,
    "strokeColor": "#8a8a8a",
    "backgroundColor": "transparent",
@@ -4232,21 +4202,21 @@
    "locked": false,
    "points": [
     [
-     0.0,
-     0
+     0,
+     0.0
     ],
     [
-     0.0,
-     -94
+     21,
+     0.0
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0058",
+    "elementId": "rectangle-0056",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0047",
+    "elementId": "rectangle-0058",
     "focus": 0,
     "gap": 4
    },
@@ -4255,23 +4225,21 @@
    "elbowed": false
   },
   {
-   "id": "text-0105",
-   "type": "text",
-   "x": 732.5,
-   "y": 1202.1,
-   "width": 197.0,
-   "height": 13.8,
+   "id": "arrow-0105",
+   "type": "arrow",
+   "x": 509,
+   "y": 1361.0,
+   "width": 21,
+   "height": 0.0,
    "angle": 0,
    "strokeColor": "#8a8a8a",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
-   "strokeWidth": 1,
+   "strokeWidth": 1.5,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
-   "groupIds": [
-    "group-006"
-   ],
+   "groupIds": [],
    "frameId": null,
    "roundness": null,
    "seed": 1854498483,
@@ -4282,21 +4250,35 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "validated, tagged rows; append only",
-   "originalText": "validated, tagged rows; append only",
-   "fontSize": 12,
-   "fontFamily": 2,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.15
+   "points": [
+    [
+     0,
+     0.0
+    ],
+    [
+     21,
+     0.0
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0058",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0060",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
   },
   {
    "id": "arrow-0106",
    "type": "arrow",
-   "x": 1032.0,
-   "y": 1256,
+   "x": 724.5,
+   "y": 1298,
    "width": 0.0,
    "height": 94,
    "angle": 0,
@@ -4345,9 +4327,9 @@
   {
    "id": "text-0107",
    "type": "text",
-   "x": 1040.0,
-   "y": 1202.1,
-   "width": 65.0,
+   "x": 732.5,
+   "y": 1244.1,
+   "width": 197.0,
    "height": 13.8,
    "angle": 0,
    "strokeColor": "#8a8a8a",
@@ -4370,8 +4352,8 @@
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "tagged ticks",
-   "originalText": "tagged ticks",
+   "text": "validated, tagged rows; append only",
+   "originalText": "validated, tagged rows; append only",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -4383,12 +4365,12 @@
   {
    "id": "arrow-0108",
    "type": "arrow",
-   "x": 509,
-   "y": 1539.0,
-   "width": 21,
-   "height": 0.0,
+   "x": 1032.0,
+   "y": 1298,
+   "width": 0.0,
+   "height": 94,
    "angle": 0,
-   "strokeColor": "#d4a017",
+   "strokeColor": "#8a8a8a",
    "backgroundColor": "transparent",
    "fillStyle": "solid",
    "strokeWidth": 1.5,
@@ -4408,6 +4390,94 @@
    "locked": false,
    "points": [
     [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     -94
+    ]
+   ],
+   "startBinding": {
+    "elementId": "rectangle-0062",
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "rectangle-0051",
+    "focus": 0,
+    "gap": 4
+   },
+   "startArrowhead": null,
+   "endArrowhead": "triangle",
+   "elbowed": false
+  },
+  {
+   "id": "text-0109",
+   "type": "text",
+   "x": 1040.0,
+   "y": 1244.1,
+   "width": 65.0,
+   "height": 13.8,
+   "angle": 0,
+   "strokeColor": "#8a8a8a",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "group-006"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 387176185,
+   "version": 1,
+   "versionNonce": 1161674455,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "text": "tagged ticks",
+   "originalText": "tagged ticks",
+   "fontSize": 12,
+   "fontFamily": 2,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.15
+  },
+  {
+   "id": "arrow-0110",
+   "type": "arrow",
+   "x": 509,
+   "y": 1581.0,
+   "width": 21,
+   "height": 0.0,
+   "angle": 0,
+   "strokeColor": "#d4a017",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1.5,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "frameId": null,
+   "roundness": null,
+   "seed": 853614985,
+   "version": 1,
+   "versionNonce": 1002543037,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1766300000000,
+   "link": null,
+   "locked": false,
+   "points": [
+    [
      0,
      0.0
     ],
@@ -4417,12 +4487,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0064",
+    "elementId": "rectangle-0066",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0066",
+    "elementId": "rectangle-0068",
     "focus": 0,
     "gap": 4
    },
@@ -4431,10 +4501,10 @@
    "elbowed": false
   },
   {
-   "id": "arrow-0109",
+   "id": "arrow-0111",
    "type": "arrow",
    "x": 1329,
-   "y": 1539.0,
+   "y": 1581.0,
    "width": 41,
    "height": 1100.0,
    "angle": 0,
@@ -4448,9 +4518,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 387176185,
+   "seed": 386302740,
    "version": 1,
-   "versionNonce": 1161674455,
+   "versionNonce": 54791260,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4475,12 +4545,12 @@
     ]
    ],
    "startBinding": {
-    "elementId": "rectangle-0066",
+    "elementId": "rectangle-0068",
     "focus": 0,
     "gap": 4
    },
    "endBinding": {
-    "elementId": "rectangle-0009",
+    "elementId": "rectangle-0011",
     "focus": 0,
     "gap": 4
    },
@@ -4489,10 +4559,10 @@
    "elbowed": false
   },
   {
-   "id": "text-0110",
+   "id": "text-0112",
    "type": "text",
    "x": 1378.0,
-   "y": 954.5,
+   "y": 996.5,
    "width": 56.0,
    "height": 69.0,
    "angle": 0,
@@ -4508,9 +4578,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 853614985,
+   "seed": 92244697,
    "version": 1,
-   "versionNonce": 1002543037,
+   "versionNonce": 1773815257,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4527,10 +4597,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0111",
+   "id": "rectangle-0113",
    "type": "rectangle",
    "x": 1520,
-   "y": 120,
+   "y": 162,
    "width": 520,
    "height": 233.4,
    "angle": 0,
@@ -4548,9 +4618,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 386302740,
+   "seed": 996185267,
    "version": 1,
-   "versionNonce": 54791260,
+   "versionNonce": 1698400355,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4558,10 +4628,10 @@
    "locked": false
   },
   {
-   "id": "text-0112",
+   "id": "text-0114",
    "type": "text",
    "x": 1534,
-   "y": 130,
+   "y": 172,
    "width": 280.0,
    "height": 17.2,
    "angle": 0,
@@ -4577,9 +4647,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 92244697,
+   "seed": 22965492,
    "version": 1,
-   "versionNonce": 1773815257,
+   "versionNonce": 2037628384,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4596,10 +4666,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0113",
+   "id": "text-0115",
    "type": "text",
    "x": 1534,
-   "y": 158,
+   "y": 200,
    "width": 492,
    "height": 179.4,
    "angle": 0,
@@ -4615,9 +4685,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 996185267,
+   "seed": 348093048,
    "version": 1,
-   "versionNonce": 1698400355,
+   "versionNonce": 1683816411,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4634,10 +4704,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0114",
+   "id": "rectangle-0116",
    "type": "rectangle",
    "x": 1520,
-   "y": 367.4,
+   "y": 409.4,
    "width": 520,
    "height": 233.4,
    "angle": 0,
@@ -4655,9 +4725,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 22965492,
+   "seed": 1105359519,
    "version": 1,
-   "versionNonce": 2037628384,
+   "versionNonce": 2013788555,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4665,10 +4735,10 @@
    "locked": false
   },
   {
-   "id": "text-0115",
+   "id": "text-0117",
    "type": "text",
    "x": 1534,
-   "y": 377.4,
+   "y": 419.4,
    "width": 129.0,
    "height": 17.2,
    "angle": 0,
@@ -4684,9 +4754,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 348093048,
+   "seed": 1124891074,
    "version": 1,
-   "versionNonce": 1683816411,
+   "versionNonce": 843667150,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4703,10 +4773,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0116",
+   "id": "text-0118",
    "type": "text",
    "x": 1534,
-   "y": 405.4,
+   "y": 447.4,
    "width": 492,
    "height": 179.4,
    "angle": 0,
@@ -4722,16 +4792,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1105359519,
+   "seed": 668134930,
    "version": 1,
-   "versionNonce": 2013788555,
+   "versionNonce": 1889478551,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "1  A team edits its contract, templates or spec; CI checks them against the ontology and\nruns the test questions.\n2  The compiler generates this projection's mapping, lenses, OpenAPI operations and MCP\ntools.\n3  Select: only rows inside the wall scope and region, for the build's as-of and known-at\ndates, up to a recorded cut-off. A goal-driven agent asks for a build on demand: same path,\nsize and time capped.\n4  Weight, then augment + analyse in batch; results are written as tables and inherit the\nstrictest wall.\n5  Embed in-region; vectors go to a new Qdrant collection.\n6  Publish: new schema, write-locked; a new Ontop endpoint starts and passes its tests; the\nAPI switches over; the old build is retired; an audit event records inputs and withheld\ncounts (disclosed to the agent only if approved, Q3).",
-   "originalText": "1  A team edits its contract, templates or spec; CI checks them against the ontology and runs the test questions.\n2  The compiler generates this projection's mapping, lenses, OpenAPI operations and MCP tools.\n3  Select: only rows inside the wall scope and region, for the build's as-of and known-at dates, up to a recorded cut-off. A goal-driven agent asks for a build on demand: same path, size and time capped.\n4  Weight, then augment + analyse in batch; results are written as tables and inherit the strictest wall.\n5  Embed in-region; vectors go to a new Qdrant collection.\n6  Publish: new schema, write-locked; a new Ontop endpoint starts and passes its tests; the API switches over; the old build is retired; an audit event records inputs and withheld counts (disclosed to the agent only if approved, Q3).",
+   "text": "1  A team edits its contract, templates or spec; CI checks them against the ontology and\nruns the test questions.\n2  The compiler generates this projection's mapping, lenses, OpenAPI operations and MCP\ntools.\n3  Select: only rows inside the wall scope and region, for the build's as-of and known-at\ndates, up to a recorded cut-off. A goal-driven agent asks for a build on demand: same path,\nsize and time capped.\n4  Weight, then augment + analyse in batch; results are written as tables and carry the\nunion of their inputs' walls.\n5  Embed in-region; vectors go to a new Qdrant collection.\n6  Publish: new schema, write-locked; a new Ontop endpoint starts and passes its tests; the\nAPI switches over; the old build is retired; an audit event records inputs and the withheld\ncount (shown to the user as a count only, Q3).",
+   "originalText": "1  A team edits its contract, templates or spec; CI checks them against the ontology and runs the test questions.\n2  The compiler generates this projection's mapping, lenses, OpenAPI operations and MCP tools.\n3  Select: only rows inside the wall scope and region, for the build's as-of and known-at dates, up to a recorded cut-off. A goal-driven agent asks for a build on demand: same path, size and time capped.\n4  Weight, then augment + analyse in batch; results are written as tables and carry the union of their inputs' walls.\n5  Embed in-region; vectors go to a new Qdrant collection.\n6  Publish: new schema, write-locked; a new Ontop endpoint starts and passes its tests; the API switches over; the old build is retired; an audit event records inputs and the withheld count (shown to the user as a count only, Q3).",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -4741,10 +4811,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0117",
+   "id": "rectangle-0119",
    "type": "rectangle",
    "x": 1520,
-   "y": 614.8,
+   "y": 656.8,
    "width": 520,
    "height": 233.4,
    "angle": 0,
@@ -4762,9 +4832,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1124891074,
+   "seed": 609348479,
    "version": 1,
-   "versionNonce": 843667150,
+   "versionNonce": 767064225,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4772,10 +4842,10 @@
    "locked": false
   },
   {
-   "id": "text-0118",
+   "id": "text-0120",
    "type": "text",
    "x": 1534,
-   "y": 624.8,
+   "y": 666.8,
    "width": 173.0,
    "height": 17.2,
    "angle": 0,
@@ -4791,9 +4861,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 668134930,
+   "seed": 866182157,
    "version": 1,
-   "versionNonce": 1889478551,
+   "versionNonce": 1145689305,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4810,10 +4880,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0119",
+   "id": "text-0121",
    "type": "text",
    "x": 1534,
-   "y": 652.8,
+   "y": 694.8,
    "width": 492,
    "height": 179.4,
    "angle": 0,
@@ -4829,16 +4899,16 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 609348479,
+   "seed": 1987265831,
    "version": 1,
-   "versionNonce": 767064225,
+   "versionNonce": 156438158,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
    "link": null,
    "locked": false,
-   "text": "-  A session token carries exactly one wall scope. The query API signs each answer; the\nLLM gateway refuses a context pack holding unsigned items or items from another session\n(not designed in detail*).\n-  A second barrier that does not depend on the API routing correctly: the sidecar in front of\neach Ontop endpoint admits only session tokens that match that build (untested*); each\nQdrant collection and tick view has its own credential.\n-  Templates are SELECT only, with a hard row limit, typed parameters that are escaped\nand never pasted in as text, and paging tied to the build.\n-  After a new restriction, only direct lookups are served, with restricted items removed;\neverything derived (scores, paths, similar items, totals) is unavailable until the rebuild.\n-  One OpenAPI document per contract, shown only to its agent; build ids are random and\nreveal nothing.\n-  Walled rows for stewards only on a named second person's approval (Q3).",
-   "originalText": "-  A session token carries exactly one wall scope. The query API signs each answer; the LLM gateway refuses a context pack holding unsigned items or items from another session (not designed in detail*).\n-  A second barrier that does not depend on the API routing correctly: the sidecar in front of each Ontop endpoint admits only session tokens that match that build (untested*); each Qdrant collection and tick view has its own credential.\n-  Templates are SELECT only, with a hard row limit, typed parameters that are escaped and never pasted in as text, and paging tied to the build.\n-  After a new restriction, only direct lookups are served, with restricted items removed; everything derived (scores, paths, similar items, totals) is unavailable until the rebuild.\n-  One OpenAPI document per contract, shown only to its agent; build ids are random and reveal nothing.\n-  Walled rows for stewards only on a named second person's approval (Q3).",
+   "text": "-  A session token carries exactly one wall scope. The query API signs each answer; the\nLLM gateway refuses a context pack holding unsigned items or items from another session\n(not designed in detail*).\n-  A second barrier that does not depend on the API routing correctly: the sidecar in front of\neach Ontop endpoint admits only session tokens that match that build (untested*); each\nQdrant collection and tick view has its own credential.\n-  Templates are SELECT only, with a hard row limit, typed parameters written into the\nquery only through strict typed encoders (never pasted in raw), and paging tied to the build.\n-  After a new restriction, only direct lookups are served, with restricted items removed;\neverything derived (scores, paths, similar items, totals) is unavailable until the rebuild.\n-  One OpenAPI document per contract, shown only to its agent; build ids are random and\nreveal nothing.\n-  Walled rows for stewards only on a named second person's approval (Q3).",
+   "originalText": "-  A session token carries exactly one wall scope. The query API signs each answer; the LLM gateway refuses a context pack holding unsigned items or items from another session (not designed in detail*).\n-  A second barrier that does not depend on the API routing correctly: the sidecar in front of each Ontop endpoint admits only session tokens that match that build (untested*); each Qdrant collection and tick view has its own credential.\n-  Templates are SELECT only, with a hard row limit, typed parameters written into the query only through strict typed encoders (never pasted in raw), and paging tied to the build.\n-  After a new restriction, only direct lookups are served, with restricted items removed; everything derived (scores, paths, similar items, totals) is unavailable until the rebuild.\n-  One OpenAPI document per contract, shown only to its agent; build ids are random and reveal nothing.\n-  Walled rows for stewards only on a named second person's approval (Q3).",
    "fontSize": 12,
    "fontFamily": 2,
    "textAlign": "left",
@@ -4848,10 +4918,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0120",
+   "id": "rectangle-0122",
    "type": "rectangle",
    "x": 1520,
-   "y": 862.2,
+   "y": 904.2,
    "width": 520,
    "height": 150.6,
    "angle": 0,
@@ -4869,9 +4939,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 866182157,
+   "seed": 2118332645,
    "version": 1,
-   "versionNonce": 1145689305,
+   "versionNonce": 1578381285,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4879,10 +4949,10 @@
    "locked": false
   },
   {
-   "id": "text-0121",
+   "id": "text-0123",
    "type": "text",
    "x": 1534,
-   "y": 872.2,
+   "y": 914.2,
    "width": 210.0,
    "height": 17.2,
    "angle": 0,
@@ -4898,9 +4968,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1987265831,
+   "seed": 217452458,
    "version": 1,
-   "versionNonce": 156438158,
+   "versionNonce": 351693474,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4917,10 +4987,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0122",
+   "id": "text-0124",
    "type": "text",
    "x": 1534,
-   "y": 900.2,
+   "y": 942.2,
    "width": 492,
    "height": 96.6,
    "angle": 0,
@@ -4936,9 +5006,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 2118332645,
+   "seed": 1505920595,
    "version": 1,
-   "versionNonce": 1578381285,
+   "versionNonce": 734340697,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4955,10 +5025,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0123",
+   "id": "rectangle-0125",
    "type": "rectangle",
    "x": 1520,
-   "y": 1026.8,
+   "y": 1068.8,
    "width": 520,
    "height": 150.6,
    "angle": 0,
@@ -4976,9 +5046,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 217452458,
+   "seed": 1976984037,
    "version": 1,
-   "versionNonce": 351693474,
+   "versionNonce": 1847391878,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -4986,10 +5056,10 @@
    "locked": false
   },
   {
-   "id": "text-0124",
+   "id": "text-0126",
    "type": "text",
    "x": 1534,
-   "y": 1036.8,
+   "y": 1078.8,
    "width": 50.0,
    "height": 17.2,
    "angle": 0,
@@ -5005,9 +5075,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1505920595,
+   "seed": 1834723038,
    "version": 1,
-   "versionNonce": 734340697,
+   "versionNonce": 519014531,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5024,10 +5094,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0125",
+   "id": "text-0127",
    "type": "text",
    "x": 1534,
-   "y": 1064.8,
+   "y": 1106.8,
    "width": 492,
    "height": 96.6,
    "angle": 0,
@@ -5043,9 +5113,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1976984037,
+   "seed": 1585062928,
    "version": 1,
-   "versionNonce": 1847391878,
+   "versionNonce": 1060398123,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5062,10 +5132,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "rectangle-0126",
+   "id": "rectangle-0128",
    "type": "rectangle",
    "x": 1520,
-   "y": 1191.4,
+   "y": 1233.4,
    "width": 520,
    "height": 247.2,
    "angle": 0,
@@ -5083,9 +5153,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1834723038,
+   "seed": 1650467667,
    "version": 1,
-   "versionNonce": 519014531,
+   "versionNonce": 2068813860,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5093,10 +5163,10 @@
    "locked": false
   },
   {
-   "id": "text-0127",
+   "id": "text-0129",
    "type": "text",
    "x": 1534,
-   "y": 1201.4,
+   "y": 1243.4,
    "width": 152.0,
    "height": 17.2,
    "angle": 0,
@@ -5112,9 +5182,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1585062928,
+   "seed": 710749081,
    "version": 1,
-   "versionNonce": 1060398123,
+   "versionNonce": 313525622,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,
@@ -5131,10 +5201,10 @@
    "lineHeight": 1.15
   },
   {
-   "id": "text-0128",
+   "id": "text-0130",
    "type": "text",
    "x": 1534,
-   "y": 1229.4,
+   "y": 1271.4,
    "width": 492,
    "height": 193.2,
    "angle": 0,
@@ -5150,9 +5220,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1650467667,
+   "seed": 651801963,
    "version": 1,
-   "versionNonce": 2068813860,
+   "versionNonce": 872644580,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1766300000000,

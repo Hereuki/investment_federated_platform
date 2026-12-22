@@ -39,6 +39,9 @@ the steward route, the other systems and the cross-region totals.
 3. The start check: `docker compose up --build -d`, then `docker compose wait welcome` returns 0*.
 4. Generated files are current: regenerating `generated/` and the rendered cell files changes nothing.
 5. No file that must not be committed is in the branch (assistant tooling files, API keys, `.env` files).
+6. The to-dos the skeleton left for this branch are done: `docs/contracts/CHANGES-AFTER-REVIEW.md`, section
+   4.5, lists them by branch (03, 07, 10, 14, 15, 16, 20, 28, 29, 33, 36, 37, and two rows for any branch
+   that adds a standing container or an image). A builder reads that table next to its own contract.
 
 **Push the branch and `main` to `origin` after each green merge.** "Green" means the gate above has passed
 and the branch is merged into `main`. This is the owner's hand-over rule 6 (`docs/design/decisions.md`,
@@ -218,8 +221,9 @@ Each branch below ends with a **slice check**: the slice question, as far as the
 
 - **Delivers**: the audit service (chain with keyed hashes, per-person encryption, anchor volume, receipts,
   release of stored answers only with a session token, opened/closed events, `release.loaded`), the anchor
-  reader, the `admin` verify command.
-- **Folders**: `services/audit-service/`, `services/admin/`, `deploy/db/` (audit role scripts).
+  reader, the verify command (the command line of `audit-service`:
+  `docker compose exec audit-service-<cell> python -m app.cli verify`).
+- **Folders**: `services/audit-service/`, `services/audit-anchor/`, `deploy/db/` (audit role scripts).
 - **Depends on**: 03. **Parallel with**: 11, 14.
 - **Acceptance checks**: AUD-01 to AUD-14, AUD-18 to AUD-21 and DBA-01 to DBA-10 pass.
   **Slice check**: a test client writes `question.received` and reads its receipt; verify reports "intact".

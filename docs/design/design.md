@@ -210,9 +210,12 @@ reserved (section 9).
 | `keys-init-<cell>` (job) | Makes the cell's key pairs on first start: private halves where only their owner mounts them, public halves read-only for verifiers | Python | platform | none | The cell's keys volume | - | 64 MiB |
 | `first-builds-<cell>` (job) | Queues the eight demo builds through the real builder and reports each one as live or failed. A failed build is reported; it does not keep the sign-in page down (fix H2) | Python | platform | `<cell>-control` | Nothing | exercises EP2 | 64 MiB |
 
-There is no `admin` container. A platform command (verify the audit chain, run an approved erasure,
-list builds and slots) is run inside the service that owns the task:
-`docker compose exec <service> python -m app.cli <command>`.
+There is no `admin` container. A platform command is run inside the service that owns the task:
+`docker compose exec <service> python -m app.cli <command>`. Verifying the audit chain is a command of
+`audit-service`, listing builds and slots a command of `registry-api`, queueing a rebuild a command of
+`projection-builder`. An erasure is not a command: it needs two people and goes through
+`oversight-service` (section 2.3).
+
 ### 2.7 Cell part - audit zone (platform-owned, administered apart)
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
@@ -719,15 +722,16 @@ tools/render_compose.py            renders the two cell files (a developer conve
   halves of one project, not two projects. Isolation between them stays what it was: no shared cell network,
   data volume or key.
 - **No `.env` files.** Cell settings (region, ports, address ranges, model routes, caps, the number of slots)
-  are values of the renderer and end up in the rendered files. Nothing in the default path reads a `.env`
-  file, and none is committed.
+  are values of `docs/contracts/topology.yaml` (`conventions.cells` and the service entries); the renderer
+  writes them into the rendered files. Nothing in the default path reads a `.env` file, and none is
+  committed.
 
 | Profile | Adds | Why it is not in the default start |
 |---|---|---|
 | (none) = **default** | Everything in section 2 with no profile named: both cells, five agents in eight containers per cell, the local model, the tick stream, the steward route, the door for other systems, cross-region totals | - |
 | `test` | `fake-anthropic`, the hostile agent, the barrier, contract and browser test runners | large browser image; changes what the stack trusts |
 | `dev` | React dev server, live reload, `/api/docs` | development only |
-| (no profile `xregion` or `jobs`) | - | cross-region totals are part of the default start; later loads and platform commands run with `docker compose run --rm ingest-batch-<cell>` and `docker compose exec <service> python -m app.cli <command>` |
+| (no profile `xregion` or `jobs`) | - | cross-region totals are part of the default start; later loads and platform commands (audit check, lists of builds and slots) run with `docker compose run --rm ingest-batch-<cell>` and `docker compose exec <service> python -m app.cli <command>` |
 | `obs`, `seal`, `lake`, `goal` | Telemetry; write-once seal store; the Trino comparison; the goal-driven agent | **not built in this build** (section 9) |
 
 ### 7.2 Networks as trust boundaries
@@ -821,14 +825,28 @@ There is **no host step**. Nothing has to be created before the one command.
 Every standing service has an explicit health check; dependants wait on "healthy" or, after a job, on
 "completed successfully". Every one-shot job has a dependant (at the end, `welcome`).
 
-| Image | Health check (fix H3) |
-|---|---|
-| `ifp/postgres` | `pg_isready` |
-| Keycloak | `KC_HEALTH_ENABLED=true` and the bash `/dev/tcp` probe against the ready endpoint on its management port |
-| OPA | a probe baked into the derived image (the stock image has no shell) |
-| In-house Python services | `python -c` with urllib against `GET /readyz` (dependencies reachable); `GET /healthz` reports only that the process is up |
-| Ontop slots and steward endpoints | the supervisor's own check: "idle", or a real probe query that reaches the build's tables |
-| Embedding server, local model, Kafka, Caddy | a probe fixed by the branch that adds each image* |
+The probes and their timing are fields of `docs/contracts/topology.yaml` (`conventions.healthchecks`,
+`healthcheck_timing`); `docs/contracts/topology.md`, section 5.5, explains them. A probe runs in every
+standing container for as long as the stack runs, so it must cost next to nothing and it must be able to
+fail. No probe starts a Python or a Java program (measured on the skeleton: with a Python one-liner every 10
+seconds the idle stack kept several processors busy).
+
+| Health check | Used by | Probe (fix H3) |
+|---|---|---|
+| `in_house` | every in-house Python service | `bash` built-ins: open `127.0.0.1:8000`, send `GET /healthz`, want ` 200 ` in the first line. `/healthz` says that the process is up; `GET /readyz` (dependencies reachable) is for callers and people, not for Docker |
+| `ontop` | Ontop slots and steward endpoints | the same `bash` probe against the supervisor's `GET /readyz`: an idle slot is healthy, a slot whose assignment is not valid is not |
+| `keycloak` | Keycloak (`KC_HEALTH_ENABLED=true`) | the same `bash` probe against port 9000, `/health/ready` |
+| `tei` | the embedding server | the same `bash` probe against `/health` |
+| `kafka` | Kafka | `bash`: one ApiVersions request of the Kafka protocol to port 9092; the answer must carry the same correlation id |
+| `postgres` | every database (`ifp/postgres`) | `pg_isready` over TCP |
+| `opa` | OPA | `opa eval --fail` with a query in two steps (request, then comparison), so that a dead OPA gives exit code 1; the image has no shell |
+| `caddy_edge`, `caddy_door` | the two doors | `wget --spider` on the door's own `/healthz` |
+| `llama` | the local model | `curl -fsS` on `/health` |
+
+Timing, the same for all: while a container starts, the check runs every 2 seconds inside a start period of
+120 seconds (300 seconds for Keycloak, Kafka, the local model, the embedding server and the Ontop
+containers), until the first success; then every 30 seconds, with a time limit of 5 seconds; 4 failures in a
+row mean unhealthy.
 
 **Each service depends only on what it needs to boot (fix H2).** `query-api` already refuses with a reason
 when no build is live, so it does not wait for builds. Only `welcome` waits for `first-builds`.
@@ -872,7 +890,8 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Seed data | `ref-publish` (global), `seed-data-<cell>` (regional), then the real ingestion path `ingest-batch-<cell>`, so seeding tests EP1 |
 | First projection builds | `first-builds-<cell>` through the real builder, so it tests EP2 |
 | The printed logins | `welcome` |
-| Later loads; audit check; erasure | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose exec <service> python -m app.cli <command>` |
+| Later loads; audit check | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose exec audit-service-<cell> python -m app.cli verify` |
+| Erasure | no command: requested and approved by two people through `oversight-service`, executed by `audit-service` |
 
 ### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose)
 
@@ -1047,7 +1066,7 @@ be lower.
 | `policy/` | `opa` rules and their tests; named wall scopes; job role -> agent table; purposes; the model routing table | platform; reviewed by compliance |
 | `compiler/` | The schema compiler and its tests | platform |
 | `generated/` | Compiler output, **committed** so every change is reviewed, and baked into images: Ontop mappings and steward lenses, per-contract OpenAPI documents and MCP tool lists, numbered table migrations, data checks, policy data. Never edited by hand; a test fails if regenerating changes anything | generated |
-| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, `admin`, and the small jobs | platform |
+| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, and the small jobs. There is no `admin` folder: a platform command is part of the service that owns the task (`app/cli.py`) | platform |
 | `libs/ifp_common/` | Shared Python package: settings, logs, errors, token and assertion checks, envelope signing and verification, audit client, the migration helper | platform |
 | `portal/api/`, `portal/web/`, `portal/api-contract/` | The Django project; the React application; the portal's committed OpenAPI document | portal team |
 | `deploy/` | Compose files, derived images (base, postgres, Ontop + driver + supervisor, OPA + policy, Keycloak + realm, front door), database first-start scripts | platform |
@@ -1276,7 +1295,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 5 | **Ontop**: no release since February 2026, new corporate owner, Java 11 image; speed on our table shapes unmeasured*; the supervisor that re-points a slot is our own and untested*. | Pinned image; internal networks and loopback only; documented accepted alerts; the "translate at build time" fallback rehearsed in a test. The query API hides Ontop behind templates, so it can be swapped. |
 | 6 | **Compose is not a hardened perimeter.** One machine, one administrator; networks are not authentication; demo secrets are plain text; traffic between containers and to the browser is unencrypted; both cells share a front door and Keycloak. | Say so on every demo. Per-service keys and tokens on every call; non-root, read-only containers; nothing published but the doors, on `127.0.0.1`. Production controls arrive with Kubernetes on-premises. |
 | 7 | **The portal holds every signed-in person's tokens.** A compromised portal can act as any signed-in person inside that person's entitlements. | 5-minute access tokens; the two-person rule and the recent sign-in are checked by the session service from two Keycloak tokens, not by Django; ownership of every turn checked by `ask-service`. |
-| 8 | **Many moving parts**: about 100 standing containers for two cells, a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
+| 8 | **Many moving parts**: 102 standing containers for two cells (121 with the one-shot jobs), a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
 | 9 | **Memory and disk are unmeasured***; Docker's disk does not shrink by itself*. | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
 | 10 | **Entitlements as token claims**: a change in Keycloak takes effect only when the token is refreshed; a person in many mandates carries a large token; a Keycloak administrator can grant any wall, outside the audit chain. | 5-minute access tokens; the session service re-reads claims on every turn; a size test with many groups; the admin console not reachable from the host. |
 | 11 | **The audit store is also the conversation store**: if it is down nothing can be asked or reopened; erasure changes what users see; its key table is protected only by one master secret. | The dependency is intended (refuse rather than run unaudited). Per-person keys; the anchor; a verify command that also reports "opened but never closed"; retention and key management settled with decision 1. |

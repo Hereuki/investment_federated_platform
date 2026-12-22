@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Element | `audit-service-<cell>`: the single writer of the audit trail; with it the anchor reader `audit-anchor-<cell>` and the `admin` command line |
-| Folder | `services/audit-service/`, `services/admin/` |
+| Element | `audit-service-<cell>`: the single writer of the audit trail; with it the anchor reader `audit-anchor-<cell>` and the command line of `audit-service` (`docker compose exec audit-service-<cell> python -m app.cli <command>`) |
+| Folder | `services/audit-service/`, `services/audit-anchor/` |
 | Design | sections 2.7, 3.3 (Audit), 4.2, 4.5, 14 |
 | Enforcement | all four enforcement points refuse to work when it cannot write |
 
@@ -19,8 +19,8 @@
    itself.
 6. Accept "opened" and "closed" events for queries and model calls; `release.loaded` at every start of every
    service.
-7. Verify (the `admin` command): recompute the chain, compare with the anchor, and report every "opened"
-   event that has no "closed" event.
+7. Verify (the command `verify` of the service's command line): recompute the chain, compare with the
+   anchor, and report every "opened" event that has no "closed" event.
 8. Erase: destroy one person's key after a recorded two-person approval; the text becomes unreadable and the
    chain stays intact.
 
@@ -54,7 +54,7 @@
 | AUD-16 | L3 | Stop the audit service after the answer was produced but before filing | The answer is not shown; the turn is "not recorded" | fix A3 |
 | AUD-17 | L4 | From every container except `audit-service`, connect to `audit-db` | No route | design 14 |
 | AUD-18 | L2 | Read the anchor through `audit-anchor` | The latest hash equals the chain's last hash | shape 9 |
-| AUD-19 | L2 | `admin`: list builds and slots; verify; erasure | Each action is itself an audit event | design 2.6 |
+| AUD-19 | L2 | The command line of `audit-service` (`docker compose exec audit-service-<cell> python -m app.cli <command>`): `verify` on an intact chain, then after AUD-02; `head` | `verify` ends with code 0 and no finding, then with code 1 and the finding; `head` prints the newest position, its hash and the newest anchor (`docs/contracts/api/audit-service.md`, section 8). There is no `admin` container: listing builds and slots is the command line of `registry-api`, and an erasure is not a command (AUD-10, AUD-11) | design 2.6 |
 | AUD-20 | L2 | Two writers append at the same moment | Both events are in the chain, in one order, with no fork | single writer |
 | AUD-21 | L2 | Start twice against the same database | Migrations apply once | fix C6 |
 | AUD-22 | L4 | Search the service's logs for marker values and question text | None found | conventions: logs |

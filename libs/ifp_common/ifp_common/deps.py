@@ -12,8 +12,11 @@ What the dependencies read from the application (set these at start):
 
     app.state.settings         the service's settings (create_app sets it): identity and cell
     app.state.keyset           KeySet.load()  - loaded at first use if it is not set
-    app.state.wall_scopes      optional WallScopes: session tokens are then also checked
-                               against the registered scopes
+    app.state.wall_scopes      the registered wall scopes every session token is checked
+                               against. Not set: the policy data of the image
+                               (walls.default_scopes()); if the image holds none, every
+                               session token is refused with a 500. A service whose image
+                               holds no policy data sets walls.NOT_HELD here.
     app.state.session_client   ServiceClient for session-service; needed for check_open=True
     app.state.audit            optional AuditClient: a refused credential is then also written
                                to the audit trail as "call.refused"
@@ -21,6 +24,10 @@ What the dependencies read from the application (set these at start):
 The assertion of a request is checked once, whichever dependency asks first, and the result
 is kept on the request. So require_session() never accepts a session token without a
 checked assertion, and the two dependencies can be named in any order.
+
+A route has an allow-list or it has no callers: require_session() refuses every call on a
+route that has no require_caller() (403 caller_not_allowed, and the error log line
+"route_without_allow_list"). Check 8 of tokens.md, 1.2, cannot be left out by accident.
 
 This module loads FastAPI. Jobs do not import it.
 """
@@ -162,7 +169,23 @@ def require_caller(*allowed: str):
             raise
         return caller
 
+    dependency.ifp_allow_list = names  # how require_session() sees that the route has check 8
     return dependency
+
+
+def _route_has_allow_list(request: Request) -> bool:
+    """True if the route of this request names a require_caller() dependency, at any depth
+    (on the function, on its router or on the application)."""
+    route = request.scope.get("route")
+    todo = [getattr(route, "dependant", None)]
+    while todo:
+        dependant = todo.pop()
+        if dependant is None:
+            continue
+        if getattr(getattr(dependant, "call", None), "ifp_allow_list", None):
+            return True
+        todo.extend(getattr(dependant, "dependencies", None) or ())
+    return False
 
 
 def require_session(audience: str, *, check_open: bool = False):
@@ -172,6 +195,13 @@ def require_session(audience: str, *, check_open: bool = False):
 
     async def dependency(request: Request) -> SessionClaims:
         caller = await caller_of(request)
+        if not _route_has_allow_list(request):
+            # Checks 1 to 7 passed, but nobody wrote down who may call this route. Then
+            # nobody may: a session token alone says nothing about the calling service.
+            log_event("route_without_allow_list", "error", method=request.method)
+            error = IfpError(403, "caller_not_allowed", assertion_module.NOT_ALLOWED_MESSAGE)
+            await _refused(request, "assertion", error, caller=caller)
+            raise error
         token, well_formed = bearer_token(request)
         _, cell = _identity_and_cell(request.app)
         try:

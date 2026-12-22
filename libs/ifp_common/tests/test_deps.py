@@ -67,7 +67,32 @@ def app(session_volume, be, scopes, token):
         return {"caller": caller.identity}
 
     @app.get("/v1/open")
-    async def needs_open(session: SessionClaims = fastapi.Depends(require_session("query-api", check_open=True))):
+    async def needs_open(caller: Caller = fastapi.Depends(require_caller("agent-risk-*")),
+                         session: SessionClaims = fastapi.Depends(require_session("query-api", check_open=True))):
+        return {"sid": session.sid}
+
+    # An allow-list for a whole router, and one inside a dependency of a dependency.
+    router = fastapi.APIRouter(dependencies=[fastapi.Depends(require_caller("agent-risk-*", "ask-service"))])
+
+    @router.get("/v1/router-guarded")
+    async def router_guarded(session: SessionClaims = fastapi.Depends(require_session("query-api"))):
+        return {"sid": session.sid}
+
+    app.include_router(router)
+
+    async def agent_with_session(caller: Caller = fastapi.Depends(require_caller("agent-risk-*")),
+                                 session: SessionClaims = fastapi.Depends(require_session("query-api"))):
+        return caller, session
+
+    @app.get("/v1/nested-guarded")
+    async def nested_guarded(both=fastapi.Depends(agent_with_session)):
+        return {"caller": both[0].identity, "sid": both[1].sid}
+
+    async def session_inside(session: SessionClaims = fastapi.Depends(require_session("query-api"))):
+        return session
+
+    @app.get("/v1/nested-session-only")
+    async def nested_session_only(session: SessionClaims = fastapi.Depends(session_inside)):
         return {"sid": session.sid}
 
     return app
@@ -188,7 +213,8 @@ def test_a_call_without_a_session_or_with_a_wrong_header_is_refused(client, sess
     assert code(call(Authorization="Bearer")) == (401, "session_invalid")
     assert code(call(Authorization="Bearer a b")) == (401, "session_invalid")
     assert code(call(Authorization=token)) == (401, "session_invalid")
-    assert code(call(Authorization="Bearer " + token[:-4] + "AAAA")) == (401, "session_invalid")
+    changed = token[:-40] + ("A" if token[-40] != "A" else "B") + token[-39:]  # one character of the signature
+    assert code(call(Authorization="Bearer " + changed)) == (401, "session_invalid")
     assert call(Authorization="bearer " + token).status_code == 200  # the scheme name has no case
     refused = [line for line in log_lines() if line["event"] == "session_refused"]
     assert len(refused) == 6
@@ -227,6 +253,101 @@ def test_a_session_whose_walls_differ_from_the_registered_scope_is_refused(sessi
     be(session_volume, "query-api")
     call = headers(session_volume, "agent-risk-m001", "POST", PATH, forged)
     assert code(client.post(PATH, headers=call)) == (401, "session_invalid")
+
+
+# ---------------------------------------------------------------- the default: the registered scopes of the image
+
+
+def union_token(session_volume, be) -> str:
+    """Signed with the real session key: the scope eu-m001 with the walls of two scopes."""
+    from conftest import policy_data
+    from ifp_common.walls import WallScopes
+
+    widened = policy_data()
+    widened["ifp"]["wall_scopes"]["eu-m001"]["walls"] = ["M-EU-001", "M-EU-002"]
+    be(session_volume, "session-service")
+    forged = sign_session_token(session_claims(walls=["M-EU-001", "M-EU-002"]) | _times(),
+                                scopes=WallScopes.from_policy_data(widened))
+    be(session_volume, "query-api")
+    return forged
+
+
+def test_a_service_that_sets_no_scopes_checks_against_the_policy_data_of_its_image(session_volume, be, app, client,
+                                                                                    token):
+    """LIB-10 at the door of a service. The service did nothing: app.state.wall_scopes is
+    not set. The token with the walls of two scopes is refused all the same."""
+    del app.state.wall_scopes
+    forged = union_token(session_volume, be)
+    call = headers(session_volume, "agent-risk-m001", "POST", PATH, forged)
+    assert code(client.post(PATH, headers=call)) == (401, "session_invalid")
+    # a good token passes, with the walls of its one scope
+    good = client.post(PATH, headers=headers(session_volume, "agent-risk-m001", "POST", PATH, token))
+    assert good.status_code == 200 and good.json()["walls"] == ["M-EU-001"]
+
+
+def test_a_service_without_policy_data_that_did_not_say_so_accepts_no_session(session_volume, be, app, client, token,
+                                                                             no_policy_data, log_lines):
+    del app.state.wall_scopes
+    log_lines()
+    forged = union_token(session_volume, be)
+    for presented in (token, forged):
+        call = headers(session_volume, "agent-risk-m001", "POST", PATH, presented)
+        response = client.post(PATH, headers=call)
+        assert code(response) == (500, "internal_error")
+        assert "policy" not in response.text and "data.json" not in response.text
+    events = [line["event"] for line in log_lines()]
+    assert "policy_data_unreadable" in events and "session_refused" in events
+
+
+def test_a_service_whose_image_holds_no_policy_data_says_so(session_volume, be, app, client, token, no_policy_data):
+    """audit-service and catalog-api hold no policy data. They say so; their tokens are then
+    checked for everything but the walls of the named scope."""
+    from ifp_common.walls import NOT_HELD
+
+    app.state.wall_scopes = NOT_HELD
+    good = client.post(PATH, headers=headers(session_volume, "agent-risk-m001", "POST", PATH, token))
+    assert good.status_code == 200 and good.json()["wall_scope"] == "eu-m001"
+    assert code(client.post(PATH, headers=headers(session_volume, "sys-sample-dashboard", "POST", PATH, token))) == (
+        403, "session_holder_mismatch")
+
+
+# ---------------------------------------------------------------- a route has an allow-list or no callers
+
+
+def test_a_route_with_a_session_but_no_allow_list_refuses_every_caller(client, session_volume, token, log_lines):
+    """Check 8 cannot be left out by accident: require_session() alone lets nobody in, not
+    even the holder of the session, and says why in the log."""
+    log_lines()
+    for path in ("/v1/session-only", "/v1/nested-session-only"):
+        for identity in ("agent-risk-m001", "wall-tests", "ask-service", "query-api"):
+            call = headers(session_volume, identity, "GET", path, token)
+            assert code(client.get(path, headers=call)) == (403, "caller_not_allowed"), (path, identity)
+    lines = log_lines()
+    assert len([line for line in lines if line["event"] == "route_without_allow_list"]) == 8
+    assert all(line["level"] == "error" for line in lines if line["event"] == "route_without_allow_list")
+    assert len([line for line in lines if line["event"] == "assertion_refused"]) == 8
+    assert token not in str(lines)
+
+
+def test_an_allow_list_on_the_router_or_inside_a_dependency_counts(client, session_volume, token):
+    for path, allowed, refused in (("/v1/router-guarded", ("agent-risk-m001", "ask-service"), ("wall-tests",)),
+                                   ("/v1/nested-guarded", ("agent-risk-m001",), ("wall-tests", "ask-service"))):
+        for identity in allowed:
+            response = client.get(path, headers=headers(session_volume, identity, "GET", path, token))
+            assert response.status_code == 200 and response.json()["sid"] == SID, (path, identity)
+        for identity in refused:
+            call = headers(session_volume, identity, "GET", path, token)
+            assert code(client.get(path, headers=call)) == (403, "caller_not_allowed"), (path, identity)
+
+
+def test_wall_tests_gets_nowhere_with_someone_else_s_session(client, session_volume, token):
+    """wall-tests is the identity no allow-list contains. With a valid assertion of its own
+    and the session of agent-risk-m001 it is refused on every path of this service."""
+    for method, path in (("POST", PATH), ("GET", "/v1/session-first"), ("GET", "/v1/session-only"),
+                         ("GET", "/v1/internal"), ("GET", "/v1/open"), ("GET", "/v1/router-guarded"),
+                         ("GET", "/v1/nested-guarded"), ("GET", "/v1/nested-session-only")):
+        call = headers(session_volume, "wall-tests", method, path, token)
+        assert code(client.request(method, path, headers=call)) == (403, "caller_not_allowed"), path
 
 
 # ---------------------------------------------------------------- check_open

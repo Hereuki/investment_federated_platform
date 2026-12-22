@@ -12,7 +12,14 @@ accepts it checks it with verify_session_token().
 
 "Never two wall scopes in one token" is kept on both sides. The maker looks the scope up by
 its id in the generated policy data and writes the walls of exactly that scope. The checker
-refuses a token whose "wall_scope" is not one single scope id of its cell, whoever signed it.
+refuses a token whose "wall_scope" is not one single scope id of its cell, whoever signed
+it, and a token whose "walls" are not exactly the walls registered for that one scope.
+
+Both sides read the registered scopes from the policy data of their image
+(ifp_common.walls.default_scopes) unless they are given some. A checker whose image holds
+no policy data must say so with scopes=NOT_HELD; then, and only then, the walls of a token
+are not compared with the registered scope. Without policy data and without that word,
+every token is refused.
 
 This module does not load FastAPI; require_session() loads it when it is called.
 """
@@ -27,7 +34,7 @@ from ifp_common import _jws, hashes, ids, keys
 from ifp_common.assertion import Caller
 from ifp_common.errors import IfpError
 from ifp_common.keys import KeySet
-from ifp_common.walls import REGION_OF_CELL, UnknownWallScope, WallScopes, visible
+from ifp_common.walls import NOT_HELD, REGION_OF_CELL, UnknownWallScope, WallScopes, default_scopes, visible
 
 SESSION_TYP = "ifp-session+jwt"
 APPROVAL_TYP = "ifp-approval+jwt"
@@ -268,6 +275,18 @@ def _check_against_scopes(claims: dict, scopes: WallScopes) -> None:
         raise _Bad("walls are not exactly the walls of the one named scope")
 
 
+def _registry(scopes: object, *, may_be_absent: bool) -> WallScopes | None:
+    """The registered scopes to check against: the given ones, or those of the image.
+    None only for the explicit NOT_HELD of a checker."""
+    if scopes is None:
+        return default_scopes()
+    if scopes is NOT_HELD and may_be_absent:
+        return None
+    if not isinstance(scopes, WallScopes):
+        raise TypeError("scopes is a WallScopes (ifp_common.walls)")
+    return scopes
+
+
 # ------------------------------------------------------------------ session-service: sign
 
 
@@ -279,16 +298,16 @@ def sign_session_token(claims: dict, *, scopes: WallScopes | None = None) -> str
     tokens.md, 3.1, must be given.
 
     `scopes` are the registered wall scopes (default: the generated policy data of the
-    image). The scope is looked up by its id; walls that are not exactly the walls of that
-    one scope are refused. Raises ValueError when the claims break a rule: such a token is
-    never built.
+    image; PolicyDataError if the image holds none). The scope is looked up by its id; walls
+    that are not exactly the walls of that one scope are refused. Raises ValueError when the
+    claims break a rule: such a token is never built.
     """
     if not isinstance(claims, dict):
         raise ValueError("claims is an object")
     cell = _own("IFP_CELL")
     if cell not in REGION_OF_CELL:
         raise ValueError("a session token is issued in cell eu or us")
-    registry = scopes if scopes is not None else WallScopes.load()
+    registry = _registry(scopes, may_be_absent=False)
     full = dict(claims)
     for name, value in (("iss", ISSUER), ("cell", cell), ("jti", full.get("sid"))):
         if name in full and full[name] != value:
@@ -347,16 +366,22 @@ def verify_session_token(
     caller: Caller | None = None,
     *,
     cell: str | None = None,
-    scopes: WallScopes | None = None,
+    scopes: object = None,
 ) -> SessionClaims:
     """Checks 1 to 6 of tokens.md, section 3.3, in that order. Returns the claims.
 
     `audience` is the verifier's audience name (its identity; "ontop-slot" for every slot).
     `caller` is the checked assertion of the same request: check 6 needs it. `cell` defaults
-    to IFP_CELL. With `scopes`, the token's scope must also be a registered one with exactly
-    these walls. Raises IfpError with the code of the first check that fails.
+    to IFP_CELL. Raises IfpError with the code of the first check that fails.
+
+    `scopes` are the registered wall scopes (a WallScopes; default: the policy data of the
+    image). The token's one scope must be registered, and its walls must be exactly the
+    walls of that scope: 401 session_invalid otherwise. If the image holds no policy data,
+    nothing is accepted (PolicyDataError, a 500) unless the service passes
+    scopes=ifp_common.walls.NOT_HELD; the walls are then taken as the token states them.
     """
     own_cell = cell or _own("IFP_CELL")
+    registry = _registry(scopes, may_be_absent=True)
 
     # 1: present
     if token is None or token == "":
@@ -368,8 +393,8 @@ def verify_session_token(
         if isinstance(claims, IfpError):
             raise claims
         _check_session_claims(claims)
-        if scopes is not None:
-            _check_against_scopes(claims, scopes)
+        if registry is not None:
+            _check_against_scopes(claims, registry)
     except _Bad:
         raise IfpError(401, "session_invalid", INVALID_MESSAGE) from None
 

@@ -17,6 +17,7 @@ from ifp_common.assertion import AssertionSigner, Caller
 from ifp_common.errors import IfpError
 from ifp_common.session import SessionClaims, sign_approval_token, sign_session_token, verify_session_token
 from ifp_common import walls
+from ifp_common.walls import NOT_HELD, PolicyDataError
 
 KID = "eu.session-service.session"
 AGENT = Caller("agent-risk-m001", "a" * 32)
@@ -193,9 +194,11 @@ def test_lib_10_the_maker_refuses_to_build_a_token_with_two_wall_scopes(issuer, 
 
 @pytest.mark.parametrize("over", TWO_SCOPES)
 def test_lib_10_the_checker_refuses_a_two_scope_token_built_by_hand(issuer, frozen_now, over):
-    """Signed with the REAL session key, so only the claim check can refuse it."""
+    """Signed with the REAL session key, so only the claim check can refuse it. It does so
+    with the registered scopes (the default) and without them."""
     token = by_hand(issuer, full_session_claims(**over))
     assert refused(token, issuer.keyset()) == (401, "session_invalid")
+    assert refused(token, issuer.keyset(), scopes=NOT_HELD) == (401, "session_invalid")
 
 
 @pytest.mark.parametrize("over", WALLS_OF_TWO_SCOPES)
@@ -205,12 +208,95 @@ def test_lib_10_the_checker_with_the_scope_list_refuses_walls_beyond_the_named_s
     assert refused(token, issuer.keyset(), scopes=scopes) == (401, "session_invalid")
 
 
+# One scope id, but walls that are not the walls of that scope. Signed with the real key.
+UNION_TOKENS = WALLS_OF_TWO_SCOPES + [
+    {"wall_scope": "eu-m001", "walls": ["M-EU-001", "M-EU-002", "RL-EU-01"]},  # every wall of the cell
+    {"wall_scope": "eu-public", "walls": ["M-EU-001", "M-EU-002", "RL-EU-01"]},
+    {"wall_scope": "eu-zzz", "walls": ["M-EU-001", "M-EU-002"]},               # a scope nobody registered
+    {"wall_scope": "eu-zzz", "walls": []},
+    {"wall_scope": "eu-m001", "walls": ["M-US-001"]},                          # a wall of the other cell
+]
+
+
+@pytest.mark.parametrize("over", UNION_TOKENS)
+def test_lib_10_the_checker_refuses_the_walls_of_two_scopes_by_default(issuer, frozen_now, over):
+    """No `scopes` argument: the checker reads the registered scopes of its image and refuses
+    walls that are not exactly the walls of the one named scope."""
+    token = by_hand(issuer, full_session_claims(**over))
+    assert refused(token, issuer.keyset()) == (401, "session_invalid")
+    assert refused(token, issuer.keyset(), caller=AGENT) == (401, "session_invalid")
+
+
+def test_lib_10_the_default_accepts_exactly_the_walls_of_each_registered_scope(issuer, frozen_now):
+    for scope, scope_walls in (("eu-m001", ["M-EU-001"]), ("eu-m002", ["M-EU-002"]), ("eu-rl01", ["RL-EU-01"]),
+                               ("eu-public", [])):
+        token = by_hand(issuer, full_session_claims(wall_scope=scope, walls=scope_walls))
+        claims = verify_session_token(token, "query-api", issuer.keyset(), cell="eu")
+        assert (claims.wall_scope, claims.walls) == (scope, scope_walls)
+
+
+def test_lib_10_without_policy_data_the_checker_accepts_nothing(issuer, scopes, frozen_now, no_policy_data):
+    """An image without policy data and a service that did not say so: the walls cannot be
+    compared, so no token is accepted - not even a good one. The error names the file."""
+    keyset = issuer.keyset()
+    good = sign_session_token(session_claims(), scopes=scopes)
+    union = by_hand(issuer, full_session_claims(walls=["M-EU-001", "M-EU-002"]))
+    for token in (good, union, None, "junk"):
+        with pytest.raises(PolicyDataError) as stopped:
+            verify_session_token(token, "query-api", keyset, cell="eu")
+        assert (stopped.value.status, stopped.value.code) == (500, "internal_error")
+        assert "image-generated-policy-data.json" in str(stopped.value) and "NOT_HELD" in str(stopped.value)
+        assert "image-generated-policy-data.json" not in stopped.value.message  # nothing of it reaches a caller
+    # the same service with scopes given works
+    assert verify_session_token(good, "query-api", keyset, cell="eu", scopes=scopes).sid.startswith("ses_")
+    assert refused(union, keyset, scopes=scopes) == (401, "session_invalid")
+
+
+def test_lib_10_policy_data_that_cannot_be_read_is_not_no_policy_data(issuer, scopes, frozen_now,
+                                                                        image_policy_data):
+    keyset = issuer.keyset()
+    good = sign_session_token(session_claims(), scopes=scopes)
+    for content in ("{", "[]", '{"ifp": {"wall_scopes": {"eu-m001": {"cell": "us"}}}}', "\ufffe"):
+        image_policy_data.write_text(content, encoding="utf-16" if content == "\ufffe" else "utf-8")
+        with pytest.raises(PolicyDataError):
+            verify_session_token(good, "query-api", keyset, cell="eu")
+    # policy data that registers no scope at all: every token names an unregistered scope
+    image_policy_data.write_text('{"ifp": {}}')
+    assert refused(good, keyset) == (401, "session_invalid")
+
+
+def test_lib_10_a_service_without_policy_data_says_so_and_only_then_the_walls_are_not_compared(
+        issuer, scopes, frozen_now, no_policy_data):
+    """The opt-out, for images that hold no policy data. It is a stated limit, not a check:
+    with it the walls of a token are believed as the session key signed them."""
+    keyset = issuer.keyset()
+    good = sign_session_token(session_claims(), scopes=scopes)
+    assert verify_session_token(good, "audit-service", keyset, cell="eu", scopes=NOT_HELD).walls == ["M-EU-001"]
+    union = by_hand(issuer, full_session_claims(walls=["M-EU-001", "M-EU-002"]))
+    assert verify_session_token(union, "audit-service", keyset, cell="eu", scopes=NOT_HELD).walls == [
+        "M-EU-001", "M-EU-002"]
+    # every other rule still holds
+    assert refused(by_hand(issuer, full_session_claims(wall_scope="eu-m001,eu-m002")), keyset,
+                   scopes=NOT_HELD) == (401, "session_invalid")
+    assert refused(good, keyset, audience="steward-query", scopes=NOT_HELD) == (403, "session_wrong_audience")
+    # the maker has no such word: it never signs without the registered scopes
+    for no_scopes in (NOT_HELD, {}, "eu-m001", False):
+        with pytest.raises(TypeError):
+            sign_session_token(session_claims(), scopes=no_scopes)
+    with pytest.raises(PolicyDataError):
+        sign_session_token(session_claims())
+    for no_scopes in ({}, "eu-m001", False, 0):
+        with pytest.raises(TypeError):
+            verify_session_token(good, "query-api", keyset, cell="eu", scopes=no_scopes)
+
+
 def test_lib_10_a_scope_that_is_not_registered_or_of_another_cell_is_refused(issuer, scopes, frozen_now):
     for scope in ("eu-m003", "us-m001", "eu-", "m001", "", None, 7):
         with pytest.raises(ValueError):
             sign_session_token(session_claims(wall_scope=scope, walls=..., all_walls=...), scopes=scopes)
     # by hand: another cell's scope in a token of this cell
     token = by_hand(issuer, full_session_claims(wall_scope="us-m001", walls=["M-US-001"]))
+    assert refused(token, issuer.keyset(), scopes=NOT_HELD) == (401, "session_invalid")
     assert refused(token, issuer.keyset()) == (401, "session_invalid")
     token = by_hand(issuer, full_session_claims(wall_scope="eu-m003", walls=[]))
     assert refused(token, issuer.keyset(), scopes=scopes) == (401, "session_invalid")
@@ -226,6 +312,14 @@ def test_lib_10_the_maker_reads_the_scopes_of_the_image_when_none_are_given(issu
     path.write_text('{"ifp": {}}')
     with pytest.raises(ValueError):
         sign_session_token(session_claims())
+    # A changed file is read again; an unchanged one is read once.
+    widened = policy_data()
+    widened["ifp"]["wall_scopes"]["eu-m001"]["walls"] = ["M-EU-001", "M-EU-002"]
+    path.write_text(json.dumps(widened))
+    assert walls.default_scopes().walls_of("eu-m001") == {"M-EU-001", "M-EU-002"}
+    assert walls.default_scopes() is walls.default_scopes()
+    with pytest.raises(ValueError):
+        sign_session_token(session_claims())  # walls ["M-EU-001"] are no longer the walls of eu-m001
 
 
 # ---------------------------------------------------------------- LIB-11: a Keycloak-shaped token
@@ -390,7 +484,11 @@ BAD_CLAIMS = [
 def test_claims_that_break_a_rule_are_refused_by_maker_and_checker(issuer, scopes, frozen_now, over):
     with pytest.raises(ValueError):
         sign_session_token(full_session_claims(**over), scopes=scopes)
-    assert refused(by_hand(issuer, full_session_claims(**over)), issuer.keyset()) == (401, "session_invalid")
+    # The checker refuses on the claim rules alone (no registered scopes to help) ...
+    token = by_hand(issuer, full_session_claims(**over))
+    assert refused(token, issuer.keyset(), scopes=NOT_HELD) == (401, "session_invalid")
+    # ... and with them.
+    assert refused(token, issuer.keyset()) == (401, "session_invalid")
 
 
 def test_the_issuer_fields_cannot_be_set_by_the_caller_of_the_maker(issuer, scopes, frozen_now):
@@ -454,3 +552,4 @@ def test_only_session_service_s_key_folder_can_sign(session_volume, be, scopes, 
     with pytest.raises(Exception) as error:
         sign_session_token(session_claims(), scopes=scopes)
     assert "session.key" in str(error.value)
+

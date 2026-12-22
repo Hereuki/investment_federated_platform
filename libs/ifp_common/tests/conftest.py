@@ -209,6 +209,28 @@ def scopes():
     return WallScopes.from_policy_data(policy_data())
 
 
+@pytest.fixture(autouse=True)
+def image_policy_data(tmp_path, monkeypatch):
+    """The image of the service under test holds the generated policy data, as the images
+    of query-api, llm-gateway and session-service do: the session token functions read it
+    when they are given no scopes. Returns the path of the file. A test of an image
+    WITHOUT policy data uses the fixture no_policy_data."""
+    from ifp_common import walls
+
+    path = tmp_path / "image-generated-policy-data.json"
+    path.write_text(json.dumps(policy_data()))
+    monkeypatch.setattr(walls, "DEFAULT_POLICY_DATA", str(path))
+    monkeypatch.setattr(walls, "_default", None)
+    return path
+
+
+@pytest.fixture
+def no_policy_data(image_policy_data):
+    """The image of the service under test holds no policy data (ifp/audit-service,
+    ifp/catalog-api, ifp/ontop: generated-layout.md, 7.1)."""
+    image_policy_data.unlink()
+
+
 def session_claims(**over) -> dict:
     """The claims session-service gives sign_session_token() for a person's turn through the
     Risk agent (the example of tokens.md, 3.1), issued at NOW. `...` removes a claim."""

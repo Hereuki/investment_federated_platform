@@ -13,16 +13,53 @@ every wall registered for the cell.
 
 Fail closed: a row whose walls are unknown (None) is never visible, and a text where a set
 is expected is refused, because "M-EU-001" read as a set would be its single letters.
+
+default_scopes() gives the registered scopes of the image a service runs in. The session
+token functions use it when they are given no scopes, so that a token is compared with the
+registered scopes unless a service says, with NOT_HELD, that its image holds none.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import threading
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from ifp_common.errors import INTERNAL_ERROR_MESSAGE, IfpError
+from ifp_common.logging import log_event
+
 DEFAULT_POLICY_DATA = "/app/generated/policy/data.json"
 REGION_OF_CELL = {"eu": "EU", "us": "US"}
+
+
+class _NotHeld:
+    """Marks "the image of this service holds no policy data" (ifp/audit-service,
+    ifp/catalog-api, ifp/ontop: generated-layout.md, 7.1). Saying it is a decision:
+    nothing in this package assumes it."""
+
+    def __repr__(self) -> str:
+        return "<no policy data in this image>"
+
+
+NOT_HELD = _NotHeld()
+
+
+class PolicyDataError(IfpError):
+    """The generated policy data of the image is missing or cannot be used.
+
+    At start a service lets this stop the process: str(error) is a plain message that names
+    the file. If it is raised while a request is handled, the caller gets 500 internal_error
+    and no detail: a check that cannot be made refuses.
+    """
+
+    def __init__(self, detail: str):
+        super().__init__(500, "internal_error", INTERNAL_ERROR_MESSAGE)
+        self.detail = detail
+
+    def __str__(self) -> str:
+        return self.detail
 
 
 def wall_set(walls: Iterable[str]) -> frozenset[str]:
@@ -176,3 +213,42 @@ class WallScopes:
     def sees(self, scope_id: str, row_walls: Iterable[str]) -> bool:
         """True if a row behind `row_walls` is visible in the named scope."""
         return self.get(scope_id).sees(row_walls)
+
+
+# ------------------------------------------------------------------ the scopes of the image
+
+_default_lock = threading.Lock()
+_default: tuple[str, tuple, WallScopes] | None = None
+
+
+def default_scopes() -> WallScopes:
+    """The registered wall scopes of the image this process runs in: DEFAULT_POLICY_DATA,
+    read once and again only when the file changed.
+
+    Raises PolicyDataError when the file is missing or is not policy data. A service whose
+    image holds no policy data says so with NOT_HELD where scopes are asked for.
+    """
+    global _default
+    path = DEFAULT_POLICY_DATA
+    try:
+        info = os.stat(path)
+    except OSError:
+        log_event("policy_data_unreadable", "error")
+        raise PolicyDataError(
+            f"The policy data file {path} is missing. Session tokens are checked against the "
+            "wall scopes it registers. An image that holds no policy data must say so: "
+            "ifp_common.walls.NOT_HELD."
+        ) from None
+    signature = (info.st_ino, info.st_size, info.st_mtime_ns)
+    with _default_lock:
+        if _default is not None and _default[0] == path and _default[1] == signature:
+            return _default[2]
+    try:
+        scopes = WallScopes.load(path)
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        log_event("policy_data_unreadable", "error")
+        reason = "it is not UTF-8 text" if isinstance(exc, UnicodeDecodeError) else str(exc)
+        raise PolicyDataError(f"The policy data file {path} cannot be used: {reason}") from None
+    with _default_lock:
+        _default = (path, signature, scopes)
+    return scopes

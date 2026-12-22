@@ -30,6 +30,7 @@ failed check.
 | `dplib.py` | Helpers of the data-product checks: run the generators, read the landing files, the row pipeline of ingestion in plain Python. |
 | `agentlib.py` | Helpers of the agent and system checks: read the source files, check a contract, a projection, a template, a question. |
 | `sampleworld.py` | A small sample world made from the planted cases, and the running of templates on it. |
+| `generatedworld.py` | The views of the agents built from the files the generators write, and the script that prints what each test question returns on them (`agents/TESTPLAN.md`). |
 | `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. It was decided to keep this list: it is a guard, not a copy of a scheme (`docs/contracts/CHANGES-AFTER-SEMANTICS.md`, S-06). |
 | `schemas/` | The form of each YAML fixture file and of the YAML source files of data products, agents and systems. Also the public JSON Schema of the Open Data Contract Standard 3.2.0, see below. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |

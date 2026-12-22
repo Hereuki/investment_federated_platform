@@ -1,13 +1,9 @@
-"""audit-service: skeleton stub.
+"""The application object Uvicorn serves: python -m ifp_common.serve app.main:app
 
-It reads its settings, answers GET /healthz and GET /readyz with 200, and answers every
-other path with 501 not_implemented. The real service replaces create_stub_app() by
-ifp_common.app.create_app() and adds its routes.
+Everything is in app/service.py. Importing this module reads the settings and the key
+files; a missing setting or key file stops the process with one plain line.
 """
 
-from ifp_common.stub import create_stub_app
+from app.service import create
 
-from app.config import load_settings
-
-settings = load_settings()
-app = create_stub_app(settings)
+app = create()

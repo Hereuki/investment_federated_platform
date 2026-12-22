@@ -13,12 +13,19 @@ USER root
 COPY services/audit-service/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/audit-service/app /app/app
-RUN python -m compileall -q /app/app
+COPY services/audit-service/migrations /app/migrations
+# The generated policy data: session tokens are checked against the wall scopes it registers
+# (ifp_common.session). The release fingerprint is copied if it exists: "release.jso[n]" is a
+# pattern, so the build also works while the compiler has not written the file yet.
+COPY generated/policy/data.json generated/release.jso[n] /app/generated/
+RUN mkdir /app/generated/policy && mv /app/generated/data.json /app/generated/policy/data.json \
+    && python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
 CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
+# compose.test.yaml runs the same stage as the test runner of the L2 cases.
 FROM service AS test
 USER root
 RUN pip install --no-deps -r /opt/ifp/requirements-test.txt

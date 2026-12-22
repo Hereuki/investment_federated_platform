@@ -18,3 +18,12 @@ REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;
 \connect audit
 
 CREATE SCHEMA aud AUTHORIZATION audit_owner;
+
+-- Erasure (api/audit-service.md, 5.6). When audit-service destroys a person's key, the old
+-- row version is still in the write-ahead log (WAL) of this server. After an erasure the
+-- service ends the current WAL segment (pg_switch_wal) and asks for a checkpoint; the server
+-- then removes the ended segment instead of keeping it for reuse (wal_recycle = off). The two
+-- rights below let audit_writer do exactly that; neither lets it read or change data.
+GRANT pg_checkpoint TO audit_writer;
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_switch_wal() TO audit_writer;
+ALTER SYSTEM SET wal_recycle = off;

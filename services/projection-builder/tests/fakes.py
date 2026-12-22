@@ -1,0 +1,415 @@
+"""Stand-ins for the callees and the databases of the builder (test plan, "Test data").
+
+Each records what it was asked, in order, into one shared journal, so a test can say "audit
+build.started came before any row was read" or "the schema was dropped before the build was
+retired".
+"""
+
+from __future__ import annotations
+
+import datetime
+import decimal
+import json
+import types
+
+import httpx
+
+from ifp_common import clock
+from ifp_common.errors import IfpError
+
+from app import analysis, store
+from app.clients import EmbeddingCallerError, Refused, Unavailable
+
+NOW = datetime.datetime(2026, 12, 21, 8, 40, 11, tzinfo=datetime.timezone.utc)
+BUILD_ID = "b_" + "ab" * 16
+REQUEST_ID = "req_" + "cd" * 16
+
+
+class Journal(list):
+    def names(self):
+        return [entry[0] for entry in self]
+
+    def index_of(self, name):
+        return self.names().index(name)
+
+
+def claim(projection="risk", wall_scope="eu-m001", walls=("M-EU-001",), kind="standing", time_mode="latest",
+          as_of=None, known_at=None, resumed=False, free_slots=10, build_id=BUILD_ID):
+    return {
+        "request": {"request_id": REQUEST_ID, "projection": projection, "wall_scope": wall_scope, "kind": kind,
+                    "time_mode": time_mode, "as_of": as_of, "known_at": known_at,
+                    "requested_by": "service:first-builds" if kind == "standing" else "person:abc",
+                    "reason": "first_start" if kind == "standing" else "question",
+                    "requested_at": "2026-12-21T08:40:00Z"},
+        "build_id": build_id, "walls": list(walls), "region": "EU",
+        "state": {"free_slots": free_slots, "requested_today": 0}, "resumed": resumed,
+    }
+
+
+class FakeRegistry:
+    def __init__(self, journal, *, claims=None, reserve=None, builds=None, slots=None, due=None, publish_error=None):
+        self.j = journal
+        self.claims = list(claims or [])
+        self.reserve = reserve or {"slot_no": 3, "slot_identity": "ontop-slot-03", "generation": 7}
+        self.build_rows = builds or {}
+        self.slot_rows = slots or []
+        self.due = list(due or [])
+        self.publish_error = publish_error
+        self.requests = []
+        self.replaced = None
+
+    async def claim(self):
+        self.j.append(("registry.claim",))
+        return self.claims.pop(0) if self.claims else None
+
+    async def refuse(self, request_id, code, decision_id):
+        self.j.append(("registry.refuse", code))
+        return {}
+
+    async def build(self, build_id):
+        self.j.append(("registry.build", build_id))
+        return self.build_rows.get(build_id, {"build_id": build_id, "status": "building", "slot_no": None})
+
+    async def builds(self, *, all_pages=True, **params):
+        self.j.append(("registry.builds", tuple(sorted(params.items()))))
+        out = []
+        for b in self.build_rows.values():
+            if all(b.get(k) == v for k, v in params.items() if k not in ("limit",)):
+                out.append(b)
+        return out
+
+    async def slots(self):
+        return list(self.slot_rows)
+
+    async def reserve_slot(self, build_id):
+        self.j.append(("registry.reserve_slot", build_id))
+        if isinstance(self.reserve, Exception):
+            raise self.reserve
+        return dict(self.reserve)
+
+    async def publish(self, build_id, manifest, sha256, rollback=False):
+        self.j.append(("registry.publish", build_id, sha256))
+        self.published = manifest
+        if self.publish_error:
+            raise self.publish_error
+        return {"build": {"build_id": build_id, "status": "live"}, "replaced": self.replaced, "audit_ref": None}
+
+    async def fail(self, build_id, code, step):
+        self.j.append(("registry.fail", code, step))
+        return {"build": {}, "slot_no": None}
+
+    async def release(self, slot_no):
+        self.j.append(("registry.release", slot_no))
+        return {"slot_no": slot_no, "generation": 99}
+
+    async def retire(self, build_id):
+        self.j.append(("registry.retire", build_id))
+        return {}
+
+    async def expire(self, build_id):
+        self.j.append(("registry.expire", build_id))
+        return {}
+
+    async def due_for_retire(self):
+        items, self.due = self.due, []
+        return items
+
+    async def request_build(self, body):
+        self.j.append(("registry.request_build", body["reason"], body["projection"], body["wall_scope"]))
+        self.requests.append(body)
+        return {"request_id": REQUEST_ID, "existing": False}
+
+    async def aclose(self):
+        pass
+
+
+def stamp(product, synthetic=True, availability=True, loaded="2026-12-21T08:13:02Z"):
+    return {"data_product": product, "owner": "owner-team", "quality_score": "1.000", "quality_target": "0.980",
+            "freshness_target_seconds": 86400, "last_loaded_at": loaded, "freshness_ok": loaded is not None,
+            "synthetic": synthetic, "records_availability": availability,
+            "last_batch_id": "bat_" + "0" * 32, "walls": []}
+
+
+class FakeCatalog:
+    def __init__(self, journal, *, synthetic=None, missing=(), down=0, availability=None, loaded=None):
+        self.j = journal
+        self.synthetic = synthetic or {}
+        self.availability = availability or {}
+        self.missing = set(missing)
+        self.down = down
+        self.loaded = loaded
+
+    async def source_stamps(self, products):
+        self.j.append(("catalog.source_stamps",))
+        if self.down:
+            self.down -= 1
+            raise Unavailable("catalog-api", 503)
+        if self.missing & set(products):
+            raise Refused("catalog-api", 422, "source_not_registered")
+        return [stamp(p, self.synthetic.get(p, True), self.availability.get(p, True),
+                      self.loaded or "2026-12-21T08:13:02Z") for p in products]
+
+    async def lineage(self, cell, event_type, *args):
+        self.j.append(("catalog.lineage", event_type))
+
+    async def aclose(self):
+        pass
+
+
+class FakeOpa:
+    def __init__(self, journal, *, allow=True, deny=(), down=0):
+        self.j = journal
+        self.allow, self.deny, self.down = allow, list(deny), down
+        self.inputs = []
+
+    async def build_decision(self, policy_input):
+        self.j.append(("opa.build",))
+        self.inputs.append(policy_input)
+        if self.down:
+            self.down -= 1
+            raise Unavailable("opa")
+        return self.allow, self.deny, "d5b7c9e1-2f4a-4c6e-8b0d-1f3a5c7e9b2d"
+
+    async def aclose(self):
+        pass
+
+
+class FakeSessions:
+    def __init__(self, journal, *, down=0):
+        self.j = journal
+        self.down = down
+
+    async def build_test(self, projection, wall_scope, time_pair):
+        self.j.append(("session.open", projection, wall_scope, json.dumps(time_pair, sort_keys=True)))
+        if self.down:
+            self.down -= 1
+            raise Unavailable("session-service")
+        return "token", "ses_" + "1" * 32
+
+    async def close(self, sid):
+        self.j.append(("session.close", sid))
+
+    async def aclose(self):
+        pass
+
+
+class FakeSlots:
+    """A slot that serves what was written; question answers come from `answers`."""
+
+    def __init__(self, journal, settings, *, state="ready", answers=None, probe=None):
+        self.j = journal
+        self.settings = settings
+        self.state = state
+        self.answers = answers or {}
+        self.probe = probe
+
+    async def status(self, slot_no):
+        from app import files
+
+        doc = files.read_assignment(self.settings, slot_no) or {}
+        self.j.append(("slot.status", slot_no))
+        return {"mode": "slot", "state": self.state, "reason": None, "generation": doc.get("generation"),
+                "build_id": doc.get("build_id")}
+
+    async def sparql(self, slot_no, token, build_id, query):
+        self.j.append(("slot.sparql", slot_no))
+        if query.lstrip().startswith("PREFIX ifp: <https://ifp.example/ontology#>\nASK"):
+            truth = build_id in query if self.probe is None else self.probe(query)
+            return httpx.Response(200, json={"head": {}, "boolean": truth})
+        if query in self.answers:
+            return httpx.Response(200, json=self.answers[query])
+        return httpx.Response(200, json={"head": {"vars": []}, "results": {"bindings": []}})
+
+    async def aclose(self):
+        pass
+
+
+class FakeEmbedding:
+    def __init__(self, journal, *, dimensions=384, down=0, caller_error=False):
+        self.j = journal
+        self.dimensions = dimensions
+        self.down = down
+        self.caller_error = caller_error
+        self.calls = 0
+
+    async def embed(self, texts):
+        self.calls += 1
+        self.j.append(("embedding.embed", len(texts)))
+        if self.caller_error:
+            raise EmbeddingCallerError(422)
+        if self.down:
+            self.down -= 1
+            raise Unavailable("embedding")
+        return [[0.01] * self.dimensions for _ in texts]
+
+    async def aclose(self):
+        pass
+
+
+class FakeAudit:
+    def __init__(self, journal, *, down=0):
+        self.j = journal
+        self.down = down
+        self.events = []
+
+    async def event(self, event_type, **kw):
+        if self.down:
+            self.down -= 1
+            raise IfpError(503, "audit_unavailable", "down")
+        self.j.append(("audit", event_type, kw.get("outcome", "ok"), kw.get("reason_code")))
+        self.events.append((event_type, kw))
+        return "evt_" + "0" * 32
+
+    async def release_loaded(self, release):
+        return await self.event("release.loaded", fields={"release": release["release"]})
+
+    async def aclose(self):
+        pass
+
+
+def small_selection(walls=("M-EU-001",)):
+    """A tiny Risk build: one portfolio of the mandate, one holding, one instrument, one issuer."""
+    tags = {"residency": "EU", "valid_from": datetime.date(2026, 12, 1), "valid_to": None,
+            "known_at": NOW, "source": "internal.holdings"}
+    g = dict(tags, residency="GLOBAL", walls=[], source="reference.security_master")
+    w = dict(tags, walls=list(walls))
+    data = analysis.Data()
+    data.nodes = {
+        "n_portfolio": {"PRT-EU-M001": dict(w, id="PRT-EU-M001", name="Portfolio M-EU-001", currency="EUR",
+                                            nav_amount=decimal.Decimal("710001.11"))},
+        "n_holding": {"HLD-1": dict(w, id="HLD-1", quantity=decimal.Decimal("100"),
+                                    weight_pct=decimal.Decimal("4.50"))},
+        "n_instrument": {"INS-GL-0001": dict(g, id="INS-GL-0001", name="Cobalt Semiconductors Inc ordinary shares",
+                                             currency="USD", instrument_type="equity", isin=None)},
+        "n_issuer": {"ISS-GL-0001": dict(g, id="ISS-GL-0001", name="Cobalt Semiconductors Inc", country_code="US",
+                                         lei=None)},
+        "n_fund": {}, "n_mandate": {}, "n_risk_factor": {}, "n_factor_exposure": {}, "n_benchmark": {},
+        "n_macro_indicator": {},
+    }
+    data.edges = {
+        "e_held_in": {("HLD-1", "PRT-EU-M001"): dict(w, src_id="HLD-1", dst_id="PRT-EU-M001")},
+        "e_holds_instrument": {("HLD-1", "INS-GL-0001"): dict(w, src_id="HLD-1", dst_id="INS-GL-0001")},
+        "e_issued_by": {("INS-GL-0001", "ISS-GL-0001"): dict(g, src_id="INS-GL-0001", dst_id="ISS-GL-0001")},
+        "e_has_portfolio": {}, "e_has_mandate_portfolio": {}, "e_exposure_of": {}, "e_to_factor": {},
+        "e_benchmarked_against": {}, "e_sensitive_to": {},
+    }
+    return store.Selection(data=data, items_outside_view=117, overlapping_versions=0)
+
+
+class FakeDb:
+    """The functions of app.store the worker calls, recorded."""
+
+    DatabaseDown = store.DatabaseDown
+
+    def __init__(self, journal, *, selection=None, select_down=0, structural=()):
+        self.j = journal
+        self.selection = selection or small_selection()
+        self.select_down = select_down
+        self.structural = list(structural)
+        self.schemas = set()
+        self.written = None
+
+    def drop(self, settings, build_id):
+        self.j.append(("db.drop", build_id))
+        existed = build_id in self.schemas
+        self.schemas.discard(build_id)
+        return existed
+
+    def create_schema(self, settings, plan, build_id, walls):
+        self.j.append(("db.create_schema", build_id, tuple(walls)))
+        self.schemas.add(build_id)
+
+    def select(self, settings, plan, ctx, **kw):
+        self.j.append(("db.select", ctx.build_id))
+        if self.select_down:
+            self.select_down -= 1
+            raise store.DatabaseDown("record_db")
+        import copy
+
+        return copy.deepcopy(self.selection)
+
+    def write(self, settings, plan, ctx, contents):
+        self.j.append(("db.write", ctx.build_id))
+        self.written = contents
+
+    def lock(self, settings, build_id, password):
+        self.j.append(("db.lock", build_id))
+        self.password = password
+
+    def list_builds(self, settings):
+        return [{"build_id": b, "locked": True, "reader_exists": True} for b in sorted(self.schemas)]
+
+    def structural_db(self, settings, ctx, walls, counts, password):
+        self.j.append(("db.structural", ctx.build_id))
+        return list(self.structural)
+
+
+def worker(settings, gen, journal=None, **parts):
+    from app.worker import Worker
+
+    journal = journal if journal is not None else Journal()
+
+    async def no_sleep(seconds):
+        journal.append(("sleep", seconds))
+
+    w = Worker(
+        settings, gen,
+        registry=parts.pop("registry", None) or FakeRegistry(journal),
+        catalog=parts.pop("catalog", None) or FakeCatalog(journal),
+        opa=parts.pop("opa", None) or FakeOpa(journal),
+        sessions=parts.pop("sessions", None) or FakeSessions(journal),
+        slots=parts.pop("slots", None) or FakeSlots(journal, settings),
+        embedding=parts.pop("embedding", None) or FakeEmbedding(journal),
+        audit=parts.pop("audit", None) or FakeAudit(journal),
+        db=parts.pop("db", None) or FakeDb(journal),
+        sleep=no_sleep, **parts)
+    w.journal = journal
+    clock.freeze(NOW)
+    return w
+
+
+def ns(**kw):
+    return types.SimpleNamespace(**kw)
+
+
+def honest_answers(w, c) -> dict:
+    """What a slot serving a correct build answers to each question test of the claim: the
+    expected facts as rows, padded to fact_count."""
+    from ifp_common.questions import PROVENANCE_VARS
+    from ifp_common.templates import fill
+
+    ctx = w.context(c)
+    contract = w.gen.contract_of(ctx.projection)
+    out = {}
+    for entry in w.question_tests(ctx):
+        expect = entry["expect"]
+        template = w.gen.templates[(contract, expect["operation"])]
+        query = fill(template, expect.get("parameters", {}), w.platform_values(ctx))
+        columns = {col["name"]: col for col in template["result"]["columns"]}
+        rows = []
+        for fact in expect.get("facts", []):
+            row = {}
+            for name, value in fact.get("values", {}).items():
+                col = columns[name]
+                if col["type"] == "entity":
+                    row[col["var"]] = {"type": "uri", "value": f"https://ifp.example/id/thing/{value}"}
+                else:
+                    row[col["var"]] = {"type": "literal", "value": str(value)}
+            for name, text in fact.get("contains", {}).items():
+                row[columns[name]["var"]] = {"type": "literal", "value": "about " + text}
+            for key, value in fact.get("provenance", {}).items():
+                row[PROVENANCE_VARS[key]] = {"type": "literal", "value": value}
+            rows.append(row)
+        count = expect.get("fact_count", len(rows))
+        while len(rows) < count:
+            rows.append({"pad": {"type": "literal", "value": f"pad {len(rows)}"}})
+        out[query] = {"head": {"vars": []}, "results": {"bindings": rows}}
+    return out
+
+
+def ready(settings, gen, c=None, journal=None, **parts):
+    """A worker whose slot answers every question test correctly."""
+    w = worker(settings, gen, journal, **parts)
+    if isinstance(w.slots, FakeSlots):
+        w.slots.answers = honest_answers(w, c or claim())
+    return w

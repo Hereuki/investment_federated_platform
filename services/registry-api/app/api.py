@@ -201,6 +201,16 @@ async def audited(rt: Runtime, event_type: str, *, ids: dict, fields: dict, same
     return receipt.event_id
 
 
+def notice_is_due(build: dict, last_change) -> bool:
+    """The standing restriction notice (5.2): true for a build that is older than the last
+    change of the restriction list. A build is as old as its content: the earlier of the
+    moment its tests passed (published_at) and the moment of its last switch (live_at). A
+    rollback makes an old build live again with a new live_at; it still owes the notice."""
+    if last_change is None:
+        return False
+    return last_change > min(build["published_at"], build["live_at"])
+
+
 async def serving(request: Request) -> None:
     """Before release.loaded is recorded no /v1/ route is served (section 7)."""
     if not runtime_of(request).released:
@@ -288,7 +298,7 @@ async def resolve(body: ResolveBody, request: Request,
         raise IfpError(404, "no_live_build", NO_LIVE_BUILD_MESSAGE)
     return {
         "build": views.build_view(build),
-        "standing_restriction_notice": last_change is not None and last_change > build["live_at"],
+        "standing_restriction_notice": notice_is_due(build, last_change),
         "last_restriction_change_at": views.ts(last_change),
         "restricted_entities": views.restricted_entities(in_force) if with_entities else None,
     }

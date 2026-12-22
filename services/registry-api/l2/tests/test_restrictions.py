@@ -83,6 +83,37 @@ def test_reg_12_contract_13_a_restriction_is_added_with_an_approved_two_person_s
     assert len(after["restricted_entities"]) == 3  # the entities are still restricted
 
 
+def test_after_a_rollback_the_build_made_before_the_restriction_still_carries_the_notice():
+    """The rollback gives the old build a new live_at, later than the restriction. The build
+    itself was made before the restriction, so the notice is due (the reading of 5.2 that
+    keeps the record safe: a build is as old as the moment its tests passed)."""
+    first = reg.make_live("risk", "eu-m001")
+    old = first["build"]["build_id"]
+    time.sleep(1.1)  # the times of the API are whole seconds
+    second = reg.make_live("risk", "eu-m001", reason="age")
+    assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
+    time.sleep(1.1)
+    assert add(ISSUER).status_code == 201
+    assert reg.resolve("risk", "eu-m001").json()["standing_restriction_notice"] is True
+    time.sleep(1.1)
+    assert reg.reserve(old).status_code == 200
+    back = reg.publish(old, first["manifest"], rollback=True)
+    assert back.status_code == 200, back.text
+    resolved = reg.resolve("risk", "eu-m001").json()
+    assert resolved["build"]["build_id"] == old
+    assert resolved["build"]["live_at"] > resolved["last_restriction_change_at"] > resolved["build"]["published_at"]
+    assert resolved["standing_restriction_notice"] is True
+    for identity in ("systems-query", "xregion-query", "ask-service"):
+        assert reg.resolve("risk", "eu-m001", by=identity).json()["standing_restriction_notice"] is True
+    # the rollback did not change when the build was made
+    assert resolved["build"]["published_at"] == first["build"]["published_at"]
+    assert second["build"]["published_at"] < resolved["last_restriction_change_at"]
+    # a build made after the change carries no notice
+    time.sleep(1.1)
+    reg.make_live("risk", "eu-m001", reason="new_data")
+    assert reg.resolve("risk", "eu-m001").json()["standing_restriction_notice"] is False
+
+
 def test_the_time_of_the_last_restriction_change_cannot_be_set_back_or_emptied():
     """If it could, the standing notice would vanish. Neither the service's role nor the owner
     role can do it; moving it forward is what every change of the list does."""

@@ -532,6 +532,27 @@ def test_resolve_gives_the_restricted_entities_to_the_query_api_instances_only(c
             assert body["restricted_entities"] == ENTITIES
 
 
+@pytest.mark.parametrize("published,live,changed,notice", [
+    # (tests passed, last switch, last change of the list) in minutes after T0 -> the notice
+    (0, 1, 5, True),      # made and switched before the change
+    (6, 7, 5, False),     # made and switched after the change
+    (0, 9, 5, True),      # a rollback: made before the change, made live again after it
+    (4, 6, 5, True),      # tests passed before the change, switched after it: its content is older
+    (0, 1, None, False),  # the list never changed
+])
+def test_the_standing_restriction_notice_is_due_for_a_build_made_before_the_last_change(call, rows, published, live,
+                                                                                        changed, notice):
+    """5.2, with the reading that keeps the record safe: a build is as old as its content. A
+    rollback gives an old build a new live_at; it still owes the notice."""
+    minute = datetime.timedelta(minutes=1)
+    rows(resolve=build_row(published_at=T0 + published * minute, live_at=T0 + live * minute),
+         last_restriction_change=None if changed is None else T0 + changed * minute, restrictions=[])
+    response = call.request("ask-service", "POST", "/v1/builds/resolve", json={
+        "projection": "risk", "wall_scope": "eu-m001", "time_pair": {"mode": "latest"}})
+    assert response.status_code == 200, response.text
+    assert response.json()["standing_restriction_notice"] is notice
+
+
 def test_resolve_without_a_live_build_is_no_live_build(call, rows):
     rows(resolve=None, last_restriction_change=None, restrictions=[])
     response = call.request("query-api", "POST", "/v1/builds/resolve", json={

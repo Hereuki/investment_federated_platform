@@ -117,6 +117,21 @@ markers of `M-EU-002` and `RL-EU-01` as `build_verifier`. One `ok`/`FAIL` line p
 code 0 only when all are ok. `docker compose logs first-builds-eu` shows how each first build
 ended.
 
+## Measured
+
+On the development machine (Windows 11, Docker Desktop), full stack, project `ifp-main`, every
+volume new except the model volume, commit of the audit-service fix:
+
+- `docker compose up --build -d` returned after 371 s (it waits for `welcome`'s dependencies,
+  among them both `first-builds` jobs); `welcome` exited 0 at 378 s and printed
+  `Views built: EU 8 of 8 live    US 8 of 8 live`.
+- `first-builds-eu` ran from 21:37:47 to 21:41:16: 8 of 8 EU builds live in 3 min 29 s, about
+  25 s per build (select to switch, slot start included). The 900 s limit of the contract
+  (`FIRST_BUILDS_TIMEOUT_SECONDS`) leaves ample room.
+- The full-stack start of 5d8ffcf found that audit-service refused `build.requested` and the
+  build-test `session.opened` (422 `ids_conflict`); fixed in `services/audit-service` (README,
+  "ids.actor").
+
 ## Choices
 
 Where the contract was silent or two readings were possible:

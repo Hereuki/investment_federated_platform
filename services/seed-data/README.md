@@ -13,7 +13,7 @@ No data product exists yet, so **no data is written**. Everything around the dat
 
 - It checks its settings and its output folder.
 - It writes a completion marker, `_seed.json`, last.
-- When the marker of the same scope, cell and seed is already there, it skips.
+- When the marker of the same scope, cell, seed and list of data products is already there, it skips.
 - It refuses to write into a folder that another run filled.
 
 The marker:
@@ -72,7 +72,7 @@ landing volume at `SEED_OUT_DIR`, writable, prepared by `volumes-init`.
 |---|---|
 | 0 | Done (`seed_data.done`), or already complete (`seed_data.already_complete`). |
 | 1 | A setting is missing or wrong. Nothing was written. |
-| 2 | The output folder is missing or not writable, its marker cannot be read or is not complete, or it was filled by a run with another scope, cell or seed. A plain message on stderr says which. |
+| 2 | The output folder is missing or not writable, its marker cannot be read or is not complete, or it was filled by a run with another scope, cell, seed or list of data products. A plain message on stderr says which. |
 
 Data of two runs is never mixed. To make the data again, reset the volumes
 (`docker compose down -v`).
@@ -90,7 +90,7 @@ The second command runs the unit tests of `tests/`. The cases are in `TESTPLAN.m
 
 ## Measured
 
-- Test stage: 26 tests pass.
+- Test stage: 27 tests pass.
 - On a landing volume prepared by `volumes-init`: the first run wrote the marker, the second
   run skipped, a run with another seed stopped with code 2 and left the marker as it was. The
   same for `ref-publish` on the global volume (first run). Measured once.

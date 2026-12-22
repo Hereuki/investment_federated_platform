@@ -128,6 +128,24 @@ def test_20_a_folder_filled_by_another_run_is_refused_and_kept(out, first, secon
     assert open(os.path.join(out, "_seed.json"), "rb").read() == before
 
 
+def test_20b_a_folder_marked_complete_with_another_product_list_is_refused(out, monkeypatch):
+    """A volume kept from a version with other products (the skeleton has none) is not
+    taken for filled."""
+    assert run_job(CELL_ENV, out).returncode == 0          # the skeleton's marker: no product
+    before = open(os.path.join(out, "_seed.json"), "rb").read()
+    monkeypatch.setitem(landing.PRODUCTS, "cell", (("ref.instruments", None),))
+    with pytest.raises(landing.SeedError, match="another version of this job.*docker compose down -v"):
+        landing.write_landing(out, "cell", "eu", 20261221)
+    assert open(os.path.join(out, "_seed.json"), "rb").read() == before
+    # The other way round: a marker that lists products, read by a version that makes none.
+    content = landing._marker_content("cell", "eu", 20261221)
+    with open(os.path.join(out, "_seed.json"), "w", encoding="ascii") as handle:
+        json.dump(content, handle)
+    result = run_job(CELL_ENV, out)
+    assert result.returncode == EXIT_NOT_WRITTEN
+    assert "another version of this job" in result.stderr
+
+
 def test_21_a_missing_output_folder_is_refused(tmp_path):
     result = run_job(CELL_ENV, str(tmp_path / "not-there"))
     assert result.returncode == EXIT_NOT_WRITTEN

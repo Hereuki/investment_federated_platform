@@ -357,6 +357,41 @@ def test_23_a_public_key_without_its_private_key_is_refused(made):
     assert files(made) == before
 
 
+def _orphan_public_key(root):
+    key = Ed25519PrivateKey.generate().public_key()
+    pem = key.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    put(root, "public/assertion/query-api.pub", pem, 0o444)
+
+
+def _bad_last_secret(root):
+    last = plan.secrets()[-1]
+    put(root, last.path, b"short\n")
+
+
+def _link_for_a_key(root):
+    last = plan.key_pairs(IDENTITIES, SYSTEMS)[-1]
+    os.symlink("/nowhere", os.path.join(root, last.private_path))
+
+
+@pytest.mark.parametrize("spoil", [_orphan_public_key, _bad_last_secret, _link_for_a_key])
+def test_23b_a_refused_volume_that_is_nearly_empty_gets_no_file(keys, spoil):
+    """The checks come before the first write: one bad file among many missing ones means
+    exit 1 and not one new file (docs/contracts/api/jobs.md, section 3)."""
+    spoil(keys)
+    before = None if spoil is _link_for_a_key else files(keys)   # a link to nowhere has no bytes
+    listing = sorted(os.path.join(folder, name) for folder, _, names in os.walk(keys) for name in names)
+    with pytest.raises(make.KeysError) as caught:
+        make.ensure_all("eu", keys)
+    assert not isinstance(caught.value, make.VolumeError)
+    after = sorted(os.path.join(folder, name) for folder, _, names in os.walk(keys) for name in names)
+    assert after == listing, "a file was made in a volume that was refused"
+    if before is not None:
+        assert files(keys) == before
+    result = run_job({**ENV, "KEYS_DIR": keys})
+    assert result.returncode == EXIT_INCONSISTENT
+    assert sorted(os.path.join(folder, name) for folder, _, names in os.walk(keys) for name in names) == listing
+
+
 def test_24_two_different_question_hash_keys_are_refused(made):
     other = base64.urlsafe_b64encode(os.urandom(32)) + b"\n"
     os.chmod(os.path.join(made, "private/llm-gateway/question-hash.key"), 0o600)

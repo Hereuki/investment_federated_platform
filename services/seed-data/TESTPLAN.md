@@ -26,6 +26,7 @@ a case is the number in its test name.
 | # | Case |
 |---|---|
 | 20 | A folder filled by another run (another seed, another cell, or another scope): exit 2, and the marker is kept as it was. |
+| 20b | A folder marked complete with another list of data products (for example a volume kept from the skeleton): exit 2, and the marker is kept as it was. |
 | 21 | A missing output folder: exit 2. |
 | 22 | A marker that cannot be read: exit 2, the file is kept. |
 | 23 | A marker that is not complete: exit 2. |

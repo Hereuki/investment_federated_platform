@@ -7,6 +7,7 @@ GET /readyz   200 {"status": "ready", "checks": {"<name>": true}}
               What the service needs is reachable. For callers and for the welcome job.
 
 Neither path needs a credential and neither reveals anything but these fields.
+Both also answer HEAD, with the status of GET and no body.
 """
 
 from __future__ import annotations
@@ -34,13 +35,13 @@ async def _run_check(name: str, check: ReadyCheck) -> bool:
 
 
 def health_router(ready_checks: dict[str, ReadyCheck] | None = None) -> fastapi.APIRouter:
-    """A router with GET /healthz and GET /readyz. Each ready check is an async callable
+    """A router with GET (and HEAD) /healthz and /readyz. Each ready check is an async callable
     that returns True or False. A check that raises, or takes more than 3 seconds, is False.
     """
     checks = dict(ready_checks or {})
     router = fastapi.APIRouter()
 
-    @router.get("/healthz", include_in_schema=False)
+    @router.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
     async def healthz() -> dict:
         return {
             "status": "ok",
@@ -48,7 +49,7 @@ def health_router(ready_checks: dict[str, ReadyCheck] | None = None) -> fastapi.
             "cell": os.environ.get("IFP_CELL", ""),
         }
 
-    @router.get("/readyz", include_in_schema=False)
+    @router.api_route("/readyz", methods=["GET", "HEAD"], include_in_schema=False)
     async def readyz() -> JSONResponse:
         names = list(checks)
         results = await asyncio.gather(*(_run_check(name, checks[name]) for name in names))

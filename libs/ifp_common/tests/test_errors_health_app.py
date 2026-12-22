@@ -230,6 +230,15 @@ def test_stub_health_paths_answer_200():
     assert client.get("/readyz").status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/healthz", "/readyz"])
+def test_head_on_a_health_path_answers_like_get_without_a_body(path):
+    for client in (stub_client(), TestClient(make_app())):
+        response = client.head(path)
+        assert response.status_code == 200
+        assert response.content == b""
+        assert client.post(path).status_code in (405, 501)    # only GET and HEAD are health
+
+
 @pytest.mark.parametrize("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])
 @pytest.mark.parametrize("path", ["/", "/v1/sessions", "/v1/a/b/c", "/docs", "/openapi.json", "/mcp"])
 def test_stub_answers_501_with_the_standard_body_everywhere_else(method, path):

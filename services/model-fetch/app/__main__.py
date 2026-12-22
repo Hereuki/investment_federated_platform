@@ -231,6 +231,19 @@ def run(
             ),
             EXIT_VOLUME,
         )
+    except OSError as exc:
+        # What is left is the file system of the volume: no space while a list or the marker
+        # is written, a folder that cannot be made. Network errors never arrive here: the
+        # download code turns them into FetchError.
+        return _failed(
+            "volume_not_usable",
+            fetch.VolumeError(
+                f"could not write under {models_dir} ({exc.strerror or type(exc).__name__}). Check the free "
+                "disk space of Docker, then run `docker compose up` again; finished files are kept.",
+                type(exc).__name__,
+            ),
+            EXIT_VOLUME,
+        )
     log_event("download_done", files=len(wanted), megabytes=total // 1_000_000, **counts)
     return 0
 

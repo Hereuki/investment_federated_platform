@@ -38,6 +38,7 @@ test name in plain words.
 | 28 | A pins file that does not pin properly is refused. |
 | 29 | Too little free disk is refused before the download. |
 | 33 | A volume that cannot be written is refused before the download. |
+| 35 | A full disk while the lists are written is a volume error (exit 3, no traceback). |
 | 30 | A link in the place of a model file is refused. |
 | 31 | Wrong settings stop the job. |
 | 32 | The job as a process refuses a missing volume. |

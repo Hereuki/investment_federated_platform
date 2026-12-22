@@ -36,6 +36,7 @@ test name in plain words.
 | 21 | A key of another kind is refused. |
 | 22 | A public key that does not belong to its private key is refused. |
 | 23 | A public key without its private key is refused. |
+| 23b | A refused volume that is nearly empty gets no file (the checks come before the first write). |
 | 24 | Two different question hash keys are refused. |
 | 25 | A secret of the wrong size is refused and kept. |
 | 26 | A link in the place of a key is refused and not followed. |

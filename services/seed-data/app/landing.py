@@ -16,6 +16,11 @@ The reader (ingest-batch) looks at product folders only and ignores a folder wit
 
 SKELETON: PRODUCTS is empty, so no product folder is written. When the data products exist,
 their generators are called here (generated-layout.md, section 3.5) and listed in the marker.
+
+The list of products is part of what "the same run" means. A volume that an older version of
+this job marked complete with another list (for example the empty list of the skeleton) is
+not skipped: it is refused with the "reset the volumes" message, so it is never taken for
+filled when it holds none of the products of this version.
 """
 
 from __future__ import annotations
@@ -76,6 +81,10 @@ def _read_marker(path: str) -> dict | None:
     return data
 
 
+def _count(products) -> int:
+    return len(products) if isinstance(products, list) else 0
+
+
 def write_landing(out_dir: str, scope: str, cell: str | None, seed: int) -> Outcome:
     if os.path.islink(out_dir) or not os.path.isdir(out_dir):
         raise SeedError(
@@ -87,6 +96,12 @@ def write_landing(out_dir: str, scope: str, cell: str | None, seed: int) -> Outc
     existing = _read_marker(marker_path)
     if existing is not None:
         same_run = all(existing.get(key) == wanted[key] for key in ("version", "scope", "cell", "seed"))
+        if same_run and existing.get("products") != wanted["products"]:
+            raise SeedError(
+                f"{out_dir} was filled by another version of this job: it holds "
+                f"{_count(existing.get('products'))} data products, this version makes "
+                f"{len(wanted['products'])}. Data of two runs is never mixed. {RESET_HINT}"
+            )
         if same_run and existing.get("complete") is True:
             return Outcome(True, len(existing.get("products") or []), int(existing.get("rows") or 0))
         raise SeedError(

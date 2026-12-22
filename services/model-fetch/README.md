@@ -127,7 +127,7 @@ The second command runs the unit tests of `tests/` against a small model server 
 
 On one machine and one internet line.
 
-- Test stage: 52 tests pass.
+- Test stage: 53 tests pass.
 - In the full start the job fetched all 9 pinned files (2 631 MB) from the real site; every
   pinned size and SHA-256 matched. It took 6 minutes 23 seconds. This depends on the line.
 - The second start logged `already_complete` and downloaded nothing.

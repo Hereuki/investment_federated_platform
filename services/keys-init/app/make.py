@@ -11,6 +11,10 @@ What "exists" means for a pair:
 - private there, public missing: the public file is made again from the private key.
 - private missing, public there: refused. A new private key would not match the public key
   that other services may already trust.
+
+Order of the work: first every file that exists is read and checked (check_all), and nothing
+is written. Only when all of them agree is the first missing file made. So a volume that is
+refused is left exactly as it was found (docs/contracts/api/jobs.md, section 3).
 """
 
 from __future__ import annotations
@@ -137,6 +141,24 @@ def _load_public(path: str, data: bytes) -> Ed25519PublicKey:
     return key
 
 
+def check_pair(keys_dir: str, pair: plan.KeyPair) -> None:
+    """Read-only: refuse a pair that this job would refuse later. Writes nothing."""
+    private_path = os.path.join(keys_dir, pair.private_path)
+    public_path = os.path.join(keys_dir, pair.public_path)
+    private_data = _read_regular(private_path)
+    public_data = _read_regular(public_path)
+    if private_data is None and public_data is not None:
+        raise KeysError(
+            f"{public_path} exists but its private key {private_path} is missing. "
+            f"A new private key would not match it. Nothing was changed. {RESET_HINT}"
+        )
+    if private_data is None:
+        return
+    key = _load_private(private_path, private_data)
+    if public_data is not None and _raw(_load_public(public_path, public_data)) != _raw(key.public_key()):
+        raise KeysError(f"{public_path} does not belong to {private_path}. Nothing was changed. {RESET_HINT}")
+
+
 def ensure_pair(keys_dir: str, pair: plan.KeyPair, outcome: Outcome) -> None:
     private_path = os.path.join(keys_dir, pair.private_path)
     public_path = os.path.join(keys_dir, pair.public_path)
@@ -194,7 +216,9 @@ def _check_secret(path: str, data: bytes, kind: str) -> None:
         raise KeysError(f"{path} does not hold 64 characters. It is left as it is. {RESET_HINT}")
 
 
-def ensure_secret(keys_dir: str, secret: plan.Secret, outcome: Outcome) -> None:
+def check_secret(keys_dir: str, secret: plan.Secret) -> dict[str, bytes]:
+    """Read-only: the copies of one secret that exist, each checked, all holding the same
+    value. Returns {relative path: bytes}. Writes nothing."""
     paths = [secret.path, *secret.same_as]
     present = {}
     for relative in paths:
@@ -208,6 +232,12 @@ def ensure_secret(keys_dir: str, secret: plan.Secret, outcome: Outcome) -> None:
             + ", ".join(os.path.join(keys_dir, relative) for relative in paths)
             + f". Nothing was changed. {RESET_HINT}"
         )
+    return present
+
+
+def ensure_secret(keys_dir: str, secret: plan.Secret, outcome: Outcome) -> None:
+    paths = [secret.path, *secret.same_as]
+    present = check_secret(keys_dir, secret)
     value = next(iter(present.values())) if present else _new_secret(secret.kind)
     for relative in paths:
         if relative in present:
@@ -251,6 +281,25 @@ def find_systems(systems_dir: str | None, listed: tuple[str, ...] = ()) -> tuple
         if name in make_pair:
             make_pair.remove(name)
     return tuple(make_pair), own_key
+
+
+def check_system_public_key(keys_dir: str, system: str, pem: bytes) -> None:
+    """Read-only: refuse what ensure_system_public_key would refuse. Writes nothing."""
+    identity = plan.system_identity(system)
+    private_path = os.path.join(keys_dir, f"private/{identity}/assertion.key")
+    public_path = os.path.join(keys_dir, f"public/assertion/{identity}.pub")
+    if _read_regular(private_path) is not None:
+        raise KeysError(
+            f"systems/{system}/public_key.pem was added, but this volume already holds a private key "
+            f"made for {identity}. Nothing was changed. {RESET_HINT}"
+        )
+    wanted = _load_public(f"systems/{system}/public_key.pem", pem)
+    existing = _read_regular(public_path)
+    if existing is not None and _raw(_load_public(public_path, existing)) != _raw(wanted):
+        raise KeysError(
+            f"{public_path} differs from systems/{system}/public_key.pem. A key is never replaced. "
+            f"Nothing was changed. {RESET_HINT}"
+        )
 
 
 def ensure_system_public_key(keys_dir: str, system: str, pem: bytes, outcome: Outcome) -> None:
@@ -319,6 +368,18 @@ def write_index(cell: str, keys_dir: str, outcome: Outcome) -> None:
 
 # ------------------------------------------------------------------ everything
 
+def check_all(keys_dir: str, pairs, own_key: dict[str, bytes], secrets) -> None:
+    """The read-only pass. Every file that exists is read and checked against the others.
+    Raises KeysError for the first thing that does not fit. Writes nothing, so a refused
+    volume is left as it was found."""
+    for pair in pairs:
+        check_pair(keys_dir, pair)
+    for system, pem in sorted(own_key.items()):
+        check_system_public_key(keys_dir, system, pem)
+    for secret in secrets:
+        check_secret(keys_dir, secret)
+
+
 def ensure_all(cell: str, keys_dir: str, systems_dir: str | None = None,
                identities_file: str = plan.IDENTITIES_FILE) -> Outcome:
     outcome = Outcome()
@@ -341,6 +402,8 @@ def ensure_all(cell: str, keys_dir: str, systems_dir: str | None = None,
         owners |= {relative.split("/")[1] for secret in secrets for relative in secret.same_as}
         for identity in sorted(owners):
             _require_folder(os.path.join(keys_dir, "private", identity))
+
+        check_all(keys_dir, pairs, own_key, secrets)    # nothing is written before this passes
 
         for pair in pairs:
             ensure_pair(keys_dir, pair, outcome)

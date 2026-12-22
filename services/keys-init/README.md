@@ -103,7 +103,7 @@ The second command runs the unit tests of `tests/`. The cases are in `TESTPLAN.m
 
 ## Measured
 
-- Test stage: 41 tests pass.
+- Test stage: 44 tests pass.
 - On a volume prepared by `volumes-init`: the first run made 71 files and the index. The
   second run made nothing, and a checksum over all 72 files was the same before and after.
   In the full start each cell logged `keys_ready` with 71 created, then 71 present on the

@@ -407,6 +407,18 @@ def test_33_a_volume_that_cannot_be_written_is_refused_before_the_download(site,
     assert site.requests == []
 
 
+def test_35_a_full_disk_while_the_lists_are_written_is_a_volume_error(site, models, lock_file, capsys, monkeypatch):
+    def no_space(path, data):
+        raise OSError(28, "No space left on device", path)
+
+    monkeypatch.setattr("app.__main__._write_json", no_space)
+    assert go(site, models, lock_file) == EXIT_VOLUME
+    captured = capsys.readouterr()
+    assert "could not write under" in captured.err and "No space left on device" in captured.err
+    assert "Traceback" not in captured.err
+    assert not os.path.exists(os.path.join(models, ".complete"))
+
+
 def test_30_a_link_in_the_place_of_a_model_file_is_refused(site, models, lock_file, tmp_path, capsys):
     outside = tmp_path / "outside"
     os.makedirs(os.path.join(models, "llm"))

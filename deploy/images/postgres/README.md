@@ -43,7 +43,8 @@ Demo values of the passwords are defaults in the Compose files
 - **First start** (empty volume). The entrypoint checks the settings. PostgreSQL makes its data
   folder. Then `00-ifp-first-start.sh` runs every `*.sql` file of the kind, in name order, with
   `ON_ERROR_STOP`. Each password reaches the SQL as a psql variable
-  (`IFP_PW_RECORD_OWNER` becomes `:'pw_record_owner'`). The marker file is written last.
+  (`IFP_PW_RECORD_OWNER` becomes `:'pw_record_owner'`). psql reads the value from the
+  environment itself, so no password is written on a command line. The marker file is written last.
 - **Later starts.** The marker is there. Nothing is run again. Passwords are not changed.
 
 The marker is `/var/lib/postgresql/ifp-first-start.done`. It holds the kind. It sits at the

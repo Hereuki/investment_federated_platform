@@ -150,7 +150,7 @@ class Manager:
         self._set(STARTING)
         try:
             self.child.start(a)
-        except OSError as exc:
+        except Exception as exc:  # not only OSError: any failure must leave state starting
             log_event("child_start_failed", "error", exception=type(exc).__name__)
             self._fail("child_exited")
             return

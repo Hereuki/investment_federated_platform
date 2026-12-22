@@ -1,0 +1,14 @@
+[PrefixDeclaration]
+ifp:    https://ifp.example/ontology#
+id:     https://ifp.example/id/
+xsd:    http://www.w3.org/2001/XMLSchema#
+
+[MappingDeclaration] @collection [[
+mappingId   build_identity
+target      id:build/{build_id} a ifp:Build ; ifp:buildId {build_id}^^xsd:string ; ifp:buildProjection {projection}^^xsd:string ; ifp:buildWallScope {wall_scope}^^xsd:string ; ifp:buildRegion {region}^^xsd:string .
+source      SELECT build_id, projection, wall_scope, region FROM "__BUILD_SCHEMA__"."build_identity"
+
+mappingId   other_build_portfolio
+target      id:portfolio/{id} a ifp:Portfolio ; ifp:name {name}^^xsd:string .
+source      SELECT id, name FROM "b_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"."n_portfolio"
+]]

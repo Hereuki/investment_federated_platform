@@ -39,8 +39,9 @@ import yaml
 # --------------------------------------------------------------------------------------
 # This renderer holds no table of its own. Every value comes from topology.yaml: the images
 # and their digests, the hardening of each image, the health probes and their timing, the
-# restart and stop rules, the demo secret defaults, the labels, the name of the image
-# builders. What is below is only how topology.yaml words map to Compose words.
+# restart and stop rules, the demo secret defaults and the form of their names, the labels,
+# the name of the image builders, the words of the global part, the paths of the files
+# written. What is below is only how topology.yaml words map to Compose words.
 # --------------------------------------------------------------------------------------
 
 CONDITIONS = {
@@ -61,9 +62,6 @@ HARDENING_KEYS = {
     "user": "user", "read_only_root": "read_only", "tmpfs": "tmpfs", "init": "init",
     "cap_drop": "cap_drop", "cap_add": "cap_add", "security_opt": "security_opt",
 }
-
-OUTPUT_DIR = "deploy/compose"
-IDENTITIES_FILE = "deploy/compose/identities.json"
 
 
 class RenderError(Exception):
@@ -248,14 +246,28 @@ class Images:
     def base(self, name: str) -> str:
         return self.entry(name)["from"]
 
+    def is_built(self, name: str) -> bool:
+        """True when images.built covers the name, exactly or by one of its patterns."""
+        return name in self.exact or any(regex.match(name) for regex, _ in self.patterns)
+
     def ancestors(self, name: str) -> list[str]:
         """Built images this image starts from, nearest first."""
         out = []
         base = self.base(name)
-        while base.startswith("ifp/"):
+        while self.is_built(base):
             out.append(base)
             base = self.base(base)
         return out
+
+    def declared_volumes(self, name: str, built: bool) -> list[str]:
+        """The paths the image declares as volumes itself (declared_volumes of its entry)."""
+        if built:
+            entry = self.entry(name)
+        elif name in self.third_party:
+            entry = self.third_party[name]
+        else:
+            raise RenderError(f"image {name} is not listed under images.third_party")
+        return [str(path) for path in entry.get("declared_volumes") or []]
 
     def in_house(self, name: str) -> bool:
         """Built FROM the in-house base image, or said to be in-house by its entry."""
@@ -348,11 +360,16 @@ _SECRET = re.compile(r"\$\{([A-Za-z0-9_<>]+)\}")
 class DemoSecrets:
     """conventions.demo_secret_defaults: the Compose default of every "${NAME}"."""
 
-    _DATABASE = re.compile(r"^IFP_(?:(<CELL>|[A-Z]{2})_)?PW_([A-Z0-9_]+)$")
-
     def __init__(self, conv: dict):
         table = conv["demo_secret_defaults"]
-        self.rule = table["rule"]
+        cells = "|".join(["<CELL>", *(re.escape(cell.upper()) for cell in conv["cells"])])
+        # rule: the form of a name ("name", with <CELL> and <ROLE>) and its default. The
+        # cell form is tried first.
+        self.rules = []
+        for scope in ("cell", "global"):
+            form = re.escape(table["rule"][scope]["name"]).replace(r"\<", "<").replace(r"\>", ">")
+            form = form.replace("<CELL>", f"(?P<cell>{cells})").replace("<ROLE>", "(?P<role>[A-Z0-9_]+)")
+            self.rules.append((re.compile(f"^{form}$"), table["rule"][scope]["default"]))
         self.other: dict[str, str] = {}
         for name, value in table["other"].items():
             self.other[name] = value            # a cell entry keeps its placeholders
@@ -362,16 +379,15 @@ class DemoSecrets:
     def default(self, name: str) -> str:
         if name in self.other:
             return self.other[name]
-        match = self._DATABASE.match(name)
-        if not match:
-            raise RenderError(f"no demo default known for ${{{name}}}; "
-                              "see conventions.demo_secret_defaults")
-        cell, role = match.groups()
-        role = role.lower().replace("_", "-")
-        if cell is None:
-            return self.rule["global"].replace("<role>", role)
-        text = self.rule["cell"].replace("<role>", role)
-        return text if cell == "<CELL>" else text.replace("<cell>", cell.lower())
+        for form, default in self.rules:
+            match = form.match(name)
+            if match:
+                found = match.groupdict()
+                text = default.replace("<role>", found["role"].lower().replace("_", "-"))
+                cell = found.get("cell")
+                return text if cell in (None, "<CELL>") else text.replace("<cell>", cell.lower())
+        raise RenderError(f"no demo default known for ${{{name}}}; "
+                          "see conventions.demo_secret_defaults")
 
     def fill(self, value):
         """Give every "${NAME}" its demo default. Returns the value and whether it is a demo
@@ -425,7 +441,8 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     if entry.get("command"):
         out["command"] = Flow([_no_interpolation(part) for part in shlex.split(entry["command"])])
 
-    for key, value in images.hardening(built or entry["image"], bool(built)).items():
+    hardening = images.hardening(built or entry["image"], bool(built))
+    for key, value in hardening.items():
         if isinstance(value, list):
             if value:
                 out[HARDENING_KEYS[key]] = Flow([str(item) for item in value])
@@ -439,17 +456,14 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     if entry.get("shm_size"):
         out["shm_size"] = str(entry["shm_size"])
 
+    # A cell entry keeps <cell> and <CELL>; a global one gets the words of global_scope.
+    words = {"<service>": identity}
+    if scope != "cell":
+        words.update({"<cell>": conv["global_scope"]["cell"], "<CELL>": conv["global_scope"]["region"]})
     env: dict = {}
     if in_house:
         for key, value in conv["common_env"].items():
-            if key == "IFP_CELL":
-                env[key] = "<cell>" if scope == "cell" else "global"
-            elif key == "IFP_REGION":
-                env[key] = "<CELL>" if scope == "cell" else "GLOBAL"
-            elif key == "IFP_SERVICE":
-                env[key] = identity
-            else:
-                env[key] = str(value)
+            env[key] = _replace(str(value), words)
     for key, value in env_in.items():
         text, demo = secrets.fill(value)
         env[key] = Note(text, "DEMO") if demo else text
@@ -489,6 +503,15 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
         mounts.append(_volume(vol["volume"], vol["mount"], vol["ro"], vol.get("subpath")))
     if mounts:
         out["volumes"] = mounts
+    # A path the image declares as a volume and no mount covers would get a volume without a
+    # name at every start (images, declared_volumes).
+    covered = {mount.value["target"] for mount in mounts}
+    covered |= {str(item).split(":", 1)[0] for item in hardening.get("tmpfs") or []}
+    bare = [path for path in images.declared_volumes(built or entry["image"], bool(built))
+            if path not in covered]
+    if bare:
+        raise RenderError(f"{name}: its image declares the volume paths {bare}; cover each with "
+                          "a named volume or a memory file system (hardening.tmpfs)")
 
     check = entry.get("healthcheck")
     if check:
@@ -532,7 +555,7 @@ def render_service(entry: dict, *, scope: str, conv: dict, images: Images,
     out["labels"] = Flow({
         labels["kind"]: kind,
         labels["zone"]: entry["zone"],
-        labels["cell"]: "<cell>" if scope == "cell" else "global",
+        labels["cell"]: words.get("<cell>", "<cell>"),
     })
 
     profile = f", profile {entry['profile']}" if entry.get("profile") else ""
@@ -811,10 +834,10 @@ def render(topology_path: Path, root: Path | None = None) -> dict[str, str]:
             + _DEMO_NOTE
         ) + body
 
-    out[IDENTITIES_FILE] = identities_document(global_services, cell_services, root)
+    out[files["identities"]] = identities_document(global_services, cell_services, root)
 
     for path, text in out.items():
-        if path == files["cell_template"] or path == IDENTITIES_FILE:
+        if path == files["cell_template"] or path == files["identities"]:
             continue
         for number, line in enumerate(text.splitlines(), 1):
             code = line.split("  # ")[0] if not line.lstrip().startswith("#") else ""

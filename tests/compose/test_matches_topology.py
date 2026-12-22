@@ -41,8 +41,16 @@ def test_the_renderer_holds_no_table_of_its_own(expected):
     assert not re.search(r"sha256:[0-9a-f]{8}", source)
     assert not re.search(r"ifp/[a-z]", source), "an image name"
     for word in ("demo-", "CHOWN", "SETUID", "EDGE_WEB_DEV", "/dev/tcp", "http.send", "unless-stopped",
-                 "ghcr.io", "apache/", '"image-"', "10001", "runs as root"):
+                 "ghcr.io", "apache/", '"image-"', "10001", "runs as root", "GLOBAL", "_PW_",
+                 "IFP_CELL", "IFP_REGION", '"ifp/"', "/etc/kafka"):
         assert word not in source, word
+    code = source.split('"""', 2)[2]            # without the text at the top of the file
+    assert "deploy/compose" not in re.sub(r'""".*?"""', "", code, flags=re.S), (
+        "the paths of the files written are conventions.compose_files")
+    assert expected.conv["global_scope"] == {"cell": "global", "region": "GLOBAL"}
+    assert expected.conv["common_env"]["IFP_CELL"] == "<cell>"
+    assert expected.conv["common_env"]["IFP_REGION"] == "<CELL>"
+    assert expected.conv["common_env"]["IFP_SERVICE"] == "<service>"
     assert BUILDER_PREFIX == "image-"
     assert expected.conv["in_house_base"] == "ifp/python-base"
     assert expected.conv["labels"] == {"kind": "ifp.kind", "zone": "ifp.zone", "cell": "ifp.cell"}
@@ -344,7 +352,10 @@ def test_demo_secret_defaults_of_the_contract_are_those_of_the_token_contract(ex
     """conventions.demo_secret_defaults repeats tokens.md, section 7 (7.1 the rule, 7.2 the table)."""
     table = _tokens_table_defaults()
     defaults = expected.conv["demo_secret_defaults"]
-    assert defaults["rule"] == {"cell": "demo-<cell>-<role>", "global": "demo-<role>"}
+    assert defaults["rule"] == {
+        "cell": {"name": "IFP_<CELL>_PW_<ROLE>", "default": "demo-<cell>-<role>"},
+        "global": {"name": "IFP_PW_<ROLE>", "default": "demo-<role>"},
+    }
     assert _demo_default("IFP_EU_PW_PG_RECORD") == "demo-eu-pg-record"
     assert _demo_default("IFP_PW_PG_IDENTITY") == "demo-pg-identity"
     for variable, default in defaults["other"].items():
@@ -461,6 +472,34 @@ def _rendered_mounts(service):
 def test_mounts_of_every_service(expected, rendered):
     for name in expected.services:
         assert _rendered_mounts(rendered.services[name]) == _expected_mounts(expected, name), name
+
+
+def test_no_container_gets_a_volume_without_a_name(expected, rendered):
+    """An image can declare volume paths itself. Docker makes a volume without a name for
+    every such path that a container does not cover, at every start, and "docker compose
+    down" leaves it behind. The contract lists the paths (declared_volumes); every service
+    that runs the image covers each with a named volume or a memory file system."""
+    entries = [*expected.topo["images"]["third_party"], *expected.topo["images"]["built"]]
+    declared = {e["name"]: e["declared_volumes"] for e in entries if "declared_volumes" in e}
+    assert declared == {
+        "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
+        "ifp/postgres": ["/var/lib/postgresql"],
+        "ifp/ontop": ["/tmp"],
+    }, "what docker image inspect shows for the images of this file (Config.Volumes)"
+    seen = set()
+    for name, entry in expected.services.items():
+        if entry.get("build"):
+            image = expected.image_entry(entry["build"])[0]
+        else:
+            (image,) = [e for e in expected.topo["images"]["third_party"] if e["name"] == entry["image"]]
+        service = rendered.services[name]
+        covered = {mount["target"] for mount in service.get("volumes") or []}
+        covered |= {mount.split(":", 1)[0] for mount in service.get("tmpfs") or []}
+        for path in image.get("declared_volumes") or []:
+            assert path in covered, f"{name}: {path} would get a volume without a name"
+            seen.add(image["name"])
+    assert seen == set(declared), "every image that declares a volume is used"
+    assert rendered.services["kafka-eu"]["tmpfs"] == ["/etc/kafka/secrets", "/mnt/shared/config"]
 
 
 def test_volume_definitions(expected, rendered):
@@ -655,10 +694,10 @@ def test_memory_budget(expected, rendered):
 
 # -- identities ------------------------------------------------------------------------------------
 
-def test_identities_file_lists_who_has_a_signing_key():
+def test_identities_file_lists_who_has_a_signing_key(expected):
     """api/jobs.md, section 2: deploy/compose/identities.json, used by volumes-init and keys-init."""
     from conftest import ROOT
-    document = json.loads((ROOT / "deploy" / "compose" / "identities.json").read_text(encoding="utf-8"))
+    document = json.loads((ROOT / expected.conv["compose_files"]["identities"]).read_text(encoding="utf-8"))
     assert set(document) == {"identities"}
     have = document["identities"]
     assert have == sorted(set(have)), "sorted, no name twice"

@@ -37,8 +37,9 @@ def test_check_mode_agrees():
 
 def test_renderer_writes_every_file_the_contract_names(expected):
     files = expected.conv["compose_files"]
-    names = {files["global"], files["cell_template"], *files["cell_rendered"],
-             "deploy/compose/identities.json"}
+    names = {files["global"], files["cell_template"], *files["cell_rendered"], files["identities"]}
+    assert files["identities"] == "deploy/compose/identities.json", (
+        "the Dockerfiles of volumes-init and keys-init copy the file from this path")
     assert set(_renderer().render(TOPOLOGY, ROOT)) == names
     assert files["renderer"] == "tools/render_compose.py"
     assert (ROOT / files["renderer"]).is_file()

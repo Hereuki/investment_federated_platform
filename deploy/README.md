@@ -46,9 +46,11 @@ defined in another file.
 
 The renderer is `tools/render_compose.py`. It reads `docs/contracts/topology.yaml` and nothing
 else: it holds no table of its own. Image folders, base images, health probes and their timing,
-hardening, restart policy, stop grace period, labels, the digest of a pinned image and the demo
-secret defaults are all fields of the contract. A test fails when a name of an image, a digest
-or a demo default appears in the renderer.
+hardening, restart policy, stop grace period, labels, the digest of a pinned image, the demo
+secret defaults and the form of their names, the words of the global part and the paths of the
+files written are all fields of the contract. A test fails when a name of an image, a digest,
+a demo default or one of those words appears in the renderer. The rules the renderer applies
+(for example the two key mounts of `keys:`) are written in the header of the contract.
 
 **The container way (no Python on the host, no folder mounted).** Files go into the image with
 `COPY` and come out with `docker build --output`.
@@ -76,7 +78,8 @@ Both ways write the same bytes. Line endings are LF on every host.
 The renderer stops with a plain message when `topology.yaml` cannot be rendered. Examples: an
 unknown key in a service, a `${NAME}` with no known demo default, a memory budget that does not
 add up, an image that must be pinned by digest and has no digest, an image whose entry does
-not say its hardening.
+not say its hardening, a volume path an image declares that no named volume and no memory file
+system covers.
 
 The tests are in `tests/compose/`. They read `topology.yaml` with their own code, not with the
 renderer, and compare it with the committed files. They check: nothing is stale; every service
@@ -86,7 +89,8 @@ socket; every service has a memory limit and log rotation; internal networks are
 network joins the two cells; the limits of the default start add up to exactly 49,152 MiB
 (48 GiB); every container carries the hardening its image entry names, and no container is
 left without an entry; no health probe starts Python or Java; the OPA probe can fail; every
-container has the stop grace period and the restart policy of the contract.
+container has the stop grace period and the restart policy of the contract; every volume path
+an image declares is covered, so that no volume without a name is made.
 
 After a change to the Compose files, also run `docker compose config` once per profile:
 
@@ -222,11 +226,12 @@ Configured as `topology.yaml` says. What was tried with the rendered service def
 | `kafka-<cell>` (`apache/kafka:4.4.0`, one node, KRaft) | started with the rendered variables, volume and 512 MiB limit; created the tick topic; wrote and read one message | healthy after about 12 seconds; 295 MiB in use |
 | `embedding-<cell>` (text-embeddings-inference `cpu-1.10`) | started with the model folder in the volume and `HF_HUB_OFFLINE=1` | healthy; one text gave 384 numbers; 323 MiB in use |
 | `local-llm-<cell>` (llama.cpp server, pinned by digest) | started with every rendered flag and a tiny stand-in model file | healthy; a chat request with a tool list was answered |
-| `local-llm-<cell>` with the real Qwen3-4B file | the full start | healthy; 3.1 to 3.4 GiB of the 3.5 GiB limit in use while idle; speed of an answer not measured* |
-| `embedding-<cell>` with the 8 pinned files | the full start | healthy; 325 to 455 MiB of the 768 MiB limit |
-| `keycloak` | the full start | healthy; about 660 MiB of the 1 GiB limit |
-| `kafka-<cell>` | the full start | healthy; 350 to 370 MiB of the 512 MiB limit |
+| `local-llm-<cell>` with the real Qwen3-4B file | an earlier full start, with the old probes (the last row of this table has the present figures) | healthy; 3.1 to 3.4 GiB of the 3.5 GiB limit in use while idle; speed of an answer not measured* |
+| `embedding-<cell>` with the 8 pinned files | the same earlier start | healthy; 325 to 455 MiB of the 768 MiB limit |
+| `keycloak` | the same earlier start | healthy; about 660 MiB of the 1 GiB limit |
+| `kafka-<cell>` | the same earlier start | healthy; 350 to 370 MiB of the 512 MiB limit |
 | Health checks of `keycloak`, `opa-<cell>`, `edge`, the databases | run against the base images (Keycloak in dev mode, OPA without the bundle) | all reported healthy |
+| `kafka-<cell>` with two memory file systems on the volume paths the image declares and the platform does not use (`/etc/kafka/secrets`, `/mnt/shared/config`) | a throw-away container with the rendered variables, no capability, 512 MiB and no swap, a new volume; then a second start on that volume | the probe passed at both starts; a topic was created and was there after the second start; no volume without a name. A container made without the two memory file systems got one for each path |
 | The full start with the probes, limits and hardening of sections 6.1 and 6.2 (kept volumes) | memory in use and highest value seen, from the container's own counters, a few minutes after the start, idle | `keycloak` 585 and 589 of 1,024 MiB; `kafka-<cell>` 334 to 336 and 340 to 346 of 512 (no swap used; before, with Kafka's own tool as the probe, the highest value was the limit); `local-llm-<cell>` 2,334 and 2,337 of 3,584; `embedding-<cell>` 324 and 328 of 768; `identity-db` 41 and 45 of 192; `audit-anchor-<cell>` 16 and 21 of 64 |
 
 The llama.cpp image is pinned by digest. Tag `server` was
@@ -247,8 +252,8 @@ The probes and their timing are in `topology.yaml` (`conventions.healthchecks`,
   `pg_isready`, the two Caddy images `wget`, the model server `curl`, OPA its own `opa eval`.
   No probe starts Python or Java (a test checks this). Measured cost of one probe, as processor
   time of the whole `docker exec`: 0.12 s for bash against 0.76 s for the Python one-liner used
-  before, and about 7.3 s for Kafka's own command-line tool. The cost of the `opa eval` probe
-  was not measured*.
+  before; Kafka's own command-line tool 7.3 s measured with the container's own checks running,
+  about 4.6 s net (estimate). The cost of the `opa eval` probe was not measured*.
 - Timing: every 2 s during the start period (120 s; 300 s for Keycloak, Kafka, the model
   server, the embedding server and the Ontop containers) until the first success, then every
   30 s; time-out 5 s; 4 failures in a row mean unhealthy. A container that becomes ready only
@@ -267,6 +272,15 @@ a read-only root file system except `kafka-eu` and `kafka-us`; the databases get
 capabilities back (the start script of the image changes user and hands the data folder
 over); the model server and the embedding server run as user 10001; no container restarted
 and none was stopped for lack of memory.
+
+Named volumes only: `apache/kafka`, `ifp/postgres` and `ifp/ontop` declare volume paths of
+their own, and Docker makes a volume without a name for each such path that nothing covers.
+The contract lists the paths (`declared_volumes` of the image entry) and every one is covered
+by a named volume or a memory file system (`docs/contracts/topology.md`, section 5.6). The
+renderer stops otherwise, and `sh tests/skeleton/check.sh` fails when a running container
+uses a volume without a name. Starts made before this was settled left two such volumes per
+broker behind; `docker volume ls --filter dangling=true` lists volumes that no container
+uses, theirs among them.
 
 Each line of that table was tried in throw-away containers with new volumes (first and second
 start) and on the whole stack with kept volumes. Not tried: the whole stack with new volumes,
@@ -299,8 +313,11 @@ constants at the top of `tools/render_compose.py`. They are fields of `topology.
 | `attach: false` on `opa-<cell>` | the service field `attach` | a plain `docker compose up` does not show OPA's log lines; `docker compose logs opa-<cell>` does. OPA writes two lines for every request, also for its own health check |
 | `EDGE_WEB_DEV` on `edge` | the `env` of `edge` | `${IFP_WEB_DEV:-}`: empty in the default start, set for profile `dev` |
 | Labels | `conventions.labels` | `ifp.kind` (`service`, `job`, `image`), `ifp.zone`, `ifp.cell` on every service; for example `docker ps --filter label=ifp.kind=job` |
-| Demo defaults | `conventions.demo_secret_defaults` | database passwords by the naming rule of `tokens.md` 7.1; the others listed; a new `${NAME}` without a rule stops the renderer |
+| Demo defaults | `conventions.demo_secret_defaults` | database passwords by the naming rule of `tokens.md` 7.1 (`rule`: the form of the name and its default); the others listed; a new `${NAME}` without a rule stops the renderer |
 | Digest of a pinned image | `images.third_party`, fields `pin`, `digest`, `digest_resolved` | section 6 |
+| Volume paths an image declares itself | `declared_volumes` of the image entry | each is covered by a named volume or a memory file system; section 6.2 |
+| Words of the global part | `conventions.global_scope` | `global` and `GLOBAL` where a cell service gets its cell (`IFP_CELL`, `IFP_REGION`, the label `ifp.cell`) |
+| Path of the identities file | `conventions.compose_files.identities` | `deploy/compose/identities.json` |
 
 What the renderer still decides is how a contract field is written in Compose, and nothing
 that a reader of the contract would have to know:
@@ -310,7 +327,7 @@ that a reader of the contract would have to know:
 | Extra `depends_on` edge | every service that runs a built image waits for its builder (`service_started`) | starting one service builds its image; no other edge is added |
 | No network listed (`networks: []`) | `network_mode: none` | otherwise Compose would attach the container to a default network |
 | Volume mounts | long form, `type: volume`, sub-path by `volume.subpath` | a reader sees only its own part of a shared volume |
-| `keys: {own, public}` | sub-path `private/<IFP_SERVICE>` at `/run/ifp/keys/own`, sub-path `public` at `/run/ifp/keys/public`, both read-only | as the header of `topology.yaml` says |
+| `keys: {own, public}` | sub-path `private/<IFP_SERVICE>` of the volume `<cell>-keys` at `/run/ifp/keys/own`, sub-path `public` at `/run/ifp/keys/public`, both read-only | a rule, written in the header of `topology.yaml` |
 | Commands | written as a list of words | no second round of shell splitting |
 
 ## 8. Known limits
@@ -322,6 +339,9 @@ that a reader of the contract would have to know:
   limit and the old probe; they are corrected with the audit branch.
 - `kafka-<cell>` keeps a writable root file system (the image writes its configuration and
   its log files under `/opt/kafka` at every start).
+- The list of volume paths an image declares (`declared_volumes`) is written by hand from
+  `docker image inspect`. A new image version can declare another path; the skeleton check
+  on the running stack is what notices it.
 - The in-house containers end with exit code 143 on `docker compose stop`, not 0 (section 6.3).
 - The fixed subnets `10.77.x`, `10.78.x`, `10.79.x` must be free in Docker on the machine.
 - The profiles `test` and `dev` were checked with `docker compose config` only; their containers

@@ -1699,6 +1699,7 @@ services:
   # ifp.eu.ticks.v1.
   kafka-eu:
     image: "apache/kafka:4.4.0"
+    tmpfs: [/etc/kafka/secrets, /mnt/shared/config]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped

@@ -600,9 +600,10 @@ embedding image and in `apache/kafka`.
 
 Measured cost of one probe (processor time of the whole `docker exec`, inside a container):
 bash 0.12 s, which is the cost of `docker exec` alone (0.11 s); the Python one-liner the
-contract had before 0.76 s; Kafka's own command-line tool about 4.6 s, inside the broker's
-memory limit, which it filled. A skeleton test starts the stack and fails unless every standing
-container reaches `healthy` (`tests/skeleton`, case "all healthy").
+contract had before 0.76 s; Kafka's own command-line tool 7.3 s measured with the container's
+own checks running, about 4.6 s net (estimate), inside the broker's memory limit, which it
+filled. A skeleton test starts the stack and fails unless every standing container reaches
+`healthy` (`tests/skeleton`, case "all healthy").
 
 ### 5.6 Hardening
 
@@ -620,13 +621,34 @@ what was not done and why.
 | `ifp/postgres` | starts as root, changes to `postgres` | yes | `/tmp`, `/var/run/postgresql` | CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID | yes | the image's start script needs these five to hand the data folder to `postgres` and to change user; with fewer, the first or the second start fails |
 | `ifp/keycloak` | 1000 (the image's) | yes | `/tmp`, `/opt/keycloak/data/transaction-logs` | none | yes | |
 | `ifp/opa` | 1000 (set in the image) | yes | none needed | none | yes | |
-| `apache/kafka` | 1000 (the image's) | **no** | - | none | yes | at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own log files into `/opt/kafka/logs`; on a memory file system those logs would grow inside the 512 MiB limit |
+| `apache/kafka` | 1000 (the image's) | **no** | `/etc/kafka/secrets`, `/mnt/shared/config` (two volume paths the image declares; both stay empty) | none | yes | no read-only root: at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own log files into `/opt/kafka/logs`; on a memory file system those logs would grow inside the 512 MiB limit |
 | `ghcr.io/ggml-org/llama.cpp` | 10001 (the image's is root) | yes | `/tmp` | none | yes | |
 | `ghcr.io/huggingface/text-embeddings-inference` | 10001 (the image's is root) | yes | `/tmp` | none | yes | |
 | `ifp/web-dev` (profile `dev`) | the image's | no | - | default | no | a developer tool; not tried |
 
 Every container, hardened or not: a memory limit, log rotation, no host port except the doors,
 named volumes only, no Docker socket.
+
+**Named volumes only, also where an image declares a volume itself.** An image can name volume
+paths of its own (`docker image inspect`, `Config.Volumes`). For every such path that a
+container does not cover, Docker makes a volume without a name at every start, and
+`docker compose down` leaves it behind. Three images of the platform declare paths; they are
+written in `topology.yaml` as `declared_volumes` of the image entry:
+
+| Image | Declared path | Covered by |
+|---|---|---|
+| `apache/kafka:4.4.0` | `/var/lib/kafka/data` | the named volume `<cell>-kafka-data` |
+| `apache/kafka:4.4.0` | `/etc/kafka/secrets`, `/mnt/shared/config` | a memory file system each (not used by this platform; they stay empty) |
+| `ifp/postgres` (from `pgvector/pgvector`) | `/var/lib/postgresql` | the data volume of each database |
+| `ifp/ontop` (from `ontop/ontop`) | `/tmp` | the memory file system of the in-house defaults |
+
+No other image named in `topology.yaml` declares a volume (looked up with `docker image
+inspect` for each; `node:26-alpine` of profile `dev` included). The renderer stops when a
+declared path is not covered, a Compose test checks the same, and the skeleton check
+"all healthy" fails when a running container uses a volume without a name. Measured: a broker
+container made without the two memory file systems gets two volumes without a name, so every
+start of the stack left four behind; with them a broker starts, answers the probe at a first
+and a second start, creates a topic, and no volume without a name appears.
 
 ## 6. Allowed calls
 
@@ -816,7 +838,7 @@ Two limits were changed after the skeleton ran, and the total stayed the same.
 `audit-anchor-<cell>` has 64 MiB instead of 32: at 32 MiB, on a host without swap, the health
 check together with one `docker exec` got it killed for lack of memory (measured; with the bash
 probe it peaks at 24 MiB, a FastAPI service of the same kind at 42). `identity-db` has 192 MiB
-instead of 256: it holds Keycloak's 17 demo users and peaked at 44 MiB.
+instead of 256: it holds Keycloak's 17 demo users and peaked at 45 MiB.
 
 Measured on the idle skeleton, for the next change of a limit: `kafka-<cell>` reached its
 512 MiB limit while the old health check ran (it started a Java program inside the container

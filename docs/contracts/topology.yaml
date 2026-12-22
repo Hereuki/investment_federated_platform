@@ -31,7 +31,10 @@
 # - Everything not listed under allowed_calls is forbidden and is tested.
 #
 # The renderer (tools/render_compose.py) takes every value from this file. It holds no table
-# of its own. What it adds by rule is stated under conventions (labels, image_builders).
+# of values of its own. The rules it applies are written here and nowhere else: in this
+# header (keys: own and public; networks: []; "${NAME}") and under conventions (compose_files,
+# global_scope, common_env, labels, image_builders, demo_secret_defaults.rule). The list of
+# identities it writes follows api/jobs.md, section 2.
 
 version: 1
 project: ifp
@@ -43,15 +46,19 @@ conventions:
     cell_template: deploy/compose/cell.template.yaml
     cell_rendered: [deploy/compose/cell-eu.yaml, deploy/compose/cell-us.yaml]
     renderer: tools/render_compose.py        # reads this file; a test fails if output is stale
+    identities: deploy/compose/identities.json   # who has a signing key (api/jobs.md, section 2); written by the renderer
   cells:
     eu: {region: EU, subnet_prefix: "10.78", portal_port: 8080, systems_port: 8090, synthetic_cell: false}
     us: {region: US, subnet_prefix: "10.79", portal_port: 8081, systems_port: 8091, synthetic_cell: true}
+  # A service of the global part belongs to no cell. Where a cell service gets its cell
+  # (<cell> and <CELL> in common_env, the label ifp.cell), a global one gets these two words.
+  global_scope: {cell: global, region: GLOBAL}
   global_subnet_prefix: "10.77"              # network subnet = <prefix>.<subnet_index>.0/24
   in_house_port: 8000
   common_env:
-    IFP_CELL: "<cell>"                       # global in-house services get IFP_CELL=global
-    IFP_REGION: "<CELL>"                     # global in-house services get IFP_REGION=GLOBAL
-    IFP_SERVICE: "<service name without the cell suffix>"
+    IFP_CELL: "<cell>"                       # global in-house services: global_scope.cell
+    IFP_REGION: "<CELL>"                     # global in-house services: global_scope.region
+    IFP_SERVICE: "<service>"                 # the service name without the cell suffix
     IFP_KEYS_DIR: /run/ifp/keys
     IFP_LOG_LEVEL: info
   # "In-house" = every image built FROM in_house_base (directly, or through ifp/agent-runtime)
@@ -76,6 +83,7 @@ conventions:
   # and exits with code 0 (README.md, section 3, "Stop"). The renderer writes grace_period as
   # stop_grace_period on every container. Compose's own default of 10 s was too short when
   # 102 containers stop at once (measured: Keycloak and the two model servers were killed).
+  # clean_exit_code is for the reader and the tests; nothing of it is written into Compose.
   stop: {grace_period: 30s, clean_exit_code: 0}
   logging: {driver: json-file, max_size: 10m, max_file: 3}   # every service
   # Labels the renderer puts on every service, so that containers can be filtered
@@ -89,10 +97,13 @@ conventions:
   # exception: the jobs python-base and agent-runtime build them (images.build_bases).
   image_builders: {prefix: "image-", scale: 0}
   # Compose defaults of the demo secrets, written "${NAME}" in the env blocks. The source is
-  # tokens.md, section 7; a test compares. rule = the database passwords (tokens.md, 7.1):
-  # IFP_<CELL>_PW_<ROLE> and IFP_PW_<ROLE>, <role> in lower case with "-" for "_".
+  # tokens.md, section 7; a test compares. rule = the database passwords (tokens.md, 7.1): a
+  # variable whose name has the form "name" gets "default", <role> being <ROLE> in lower case
+  # with "-" for "_". Every other variable must be listed under "other".
   demo_secret_defaults:
-    rule: {cell: "demo-<cell>-<role>", global: "demo-<role>"}
+    rule:
+      cell: {name: "IFP_<CELL>_PW_<ROLE>", default: "demo-<cell>-<role>"}
+      global: {name: "IFP_PW_<ROLE>", default: "demo-<role>"}
     other:
       IFP_KC_SECRET_PORTAL_<CELL>: "demo-portal-<cell>-secret"
       IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: demo-sample-dashboard-secret
@@ -112,8 +123,9 @@ conventions:
     ontop: {start_period: 300s}              # twelve supervisors start side by side in a cell
     tei: {start_period: 300s}
   # Probes. A probe must be cheap: it runs in every container for as long as the stack runs.
-  # No probe starts a Python or a Java program (measured per probe: Python with urllib 0.76
-  # processor-seconds, the Kafka command-line tool 4.6, bash 0.12, which is the cost of the
+  # No probe starts a Python or a Java program (measured per probe, in processor-seconds:
+  # Python with urllib 0.76; the Kafka command-line tool 7.3 with the container's own checks
+  # running, about 4.6 net, which is an estimate; bash 0.12, which is the cost of the
   # "docker exec" itself). Every probe can fail: it exits with a code other than 0 when
   # nothing listens.
   # In a Compose file every $ of a probe is written $$.
@@ -154,8 +166,8 @@ conventions:
       ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
       printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
       read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-    # One round trip of the Kafka protocol with bash and three small tools of the image
-    # (head, tail, od): the 14 bytes are an ApiVersions request (API key 18, version 0,
+    # One round trip of the Kafka protocol with bash and four small tools of the image
+    # (head, tail, od, tr): the 14 bytes are an ApiVersions request (API key 18, version 0,
     # correlation id 1, no client id); the broker answers with the same correlation id in
     # bytes 5 to 8. It replaces kafka-broker-api-versions.sh, which started a Java program for
     # every probe inside the broker's memory limit.
@@ -170,11 +182,20 @@ images:
   # newer build: docker buildx imagetools inspect <name>, change both values, render again.
   # The other images are named by a version tag, here and in the FROM lines (README.md,
   # section 3, "Images").
+  # declared_volumes (here and under "built"): the paths the image itself declares as volumes
+  # ("docker image inspect", Config.Volumes; a built image inherits those of its base). For
+  # every such path that a container does not cover, Docker makes a volume without a name at
+  # every start, and "docker compose down" leaves it behind. So every service that runs the
+  # image must cover every declared path: with a named volume, or with a memory file system
+  # (hardening.tmpfs). The renderer stops and a test fails otherwise; a skeleton check looks at
+  # the running containers. An entry without the field declares no volume (looked up for
+  # every image named in this file).
   third_party:
     - name: "apache/kafka:4.4.0"
       used_by: [kafka-<cell>]
-      hardening: {cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
-      hardening_note: "Runs as uid 1000 (the image's user). No read-only root: at every start the image writes its configuration into /opt/kafka/config, and Kafka writes its own log files into /opt/kafka/logs. On a memory file system those logs would grow inside the 512 MiB limit (tried: it starts, but nothing bounds the logs)."
+      declared_volumes: [/etc/kafka/secrets, /mnt/shared/config, /var/lib/kafka/data]
+      hardening: {tmpfs: [/etc/kafka/secrets, /mnt/shared/config], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
+      hardening_note: "Runs as uid 1000 (the image's user). The two memory file systems cover two volume paths the image declares and this platform does not use (both stay empty); without them every start left two volumes without a name behind (measured). No read-only root: at every start the image writes its configuration into /opt/kafka/config, and Kafka writes its own log files into /opt/kafka/logs. On a memory file system those logs would grow inside the 512 MiB limit (tried: it starts, but nothing bounds the logs)."
     - name: "ghcr.io/ggml-org/llama.cpp:server"
       pin: digest
       digest: "sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"   # the multi-platform index
@@ -204,9 +225,12 @@ images:
       dockerfile: deploy/images/postgres/Dockerfile
       from: "pgvector/pgvector:1.0.0-pg18"
       holds: "first-start scripts from deploy/db/<IFP_DB_ROLE>/"
+      declared_volumes: [/var/lib/postgresql]   # from the base image; every database mounts its data volume there
       hardening: {read_only_root: true, tmpfs: [/tmp, /var/run/postgresql], cap_drop: [ALL], cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID], security_opt: ["no-new-privileges:true"]}
       hardening_note: "The image starts as root, hands the data folder to the user postgres and changes to that user; the five capabilities are what that needs, at a first start and at every later one (without DAC_OVERRIDE a second start fails)."
-    - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/", in_house_defaults: true}   # runs the in-house supervisor as uid 10001
+    # ifp/ontop runs the in-house supervisor as uid 10001. Its base image declares /tmp as a
+    # volume; the memory file system of the in-house defaults covers it.
+    - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/", in_house_defaults: true, declared_volumes: [/tmp]}
     - name: ifp/opa
       dockerfile: deploy/images/opa/Dockerfile
       from: "openpolicyagent/opa:1.23.3"
@@ -1777,7 +1801,7 @@ memory_budget:
   total_default_start: 49152  # 1408 + 2 x 23872 = 48.0 GiB: exactly the ceiling. A new standing container must free memory elsewhere.
   # After the skeleton: audit-anchor 32 -> 64 per cell (at 32 it was killed for lack of memory
   # as soon as the host had no swap; measured), paid for by identity-db 256 -> 192 (measured
-  # peak 44 MiB with its final load: Keycloak's 17 users). The total did not change.
+  # peak 45 MiB with its final load: Keycloak's 17 users). The total did not change.
   # Cross-region moved into the default start after the review: + xregion-broker (limit lowered
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.

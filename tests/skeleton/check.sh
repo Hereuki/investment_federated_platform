@@ -11,7 +11,7 @@
 #
 #   1  all healthy   every container of the default start exists, every service is running
 #                    and healthy, every job ended with code 0, nothing restarts, nothing
-#                    was stopped for lack of memory
+#                    was stopped for lack of memory, every volume in use has a name
 #   2  ports         only 127.0.0.1:8080, 8081, 8082, 8090 and 8091 are published
 #   3  barriers      allowed pairs connect, forbidden pairs do not (by name); every name
 #                    asked for is a service of the platform, so a misspelt name fails
@@ -78,6 +78,16 @@ if [ -z "$restarted" ]; then ok "no container was restarted"; else
     fail "these containers were restarted:"; printf '%s\n' "$restarted" | sed 's/^/        /'; fi
 if [ -z "$killed" ]; then ok "no container was stopped for lack of memory"; else
     fail "these containers were stopped for lack of memory:"; printf '%s\n' "$killed" | sed 's/^/        /'; fi
+
+# Named volumes only. An image can declare a volume path itself; when no named volume and no
+# memory file system covers it, Docker makes a volume whose name is 64 hex digits, at every
+# start, and "docker compose down" leaves it behind (topology.yaml, declared_volumes).
+# shellcheck disable=SC2086
+unnamed=$(docker inspect --format '{{$c := .Name}}{{range .Mounts}}{{println $c .Type .Name .Destination}}{{end}}' $ids \
+    | grep -E '^[^ ]+ volume [0-9a-f]{64} ')
+if [ -z "$unnamed" ]; then ok "every volume in use has a name"; else
+    fail "these containers use a volume without a name (container, type, volume, path):"
+    printf '%s\n' "$unnamed" | sed 's/^/        /'; fi
 
 # ---------------------------------------------------------------------------------------
 title "2 published ports"

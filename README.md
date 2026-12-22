@@ -1,2 +1,166 @@
 # investment_federated_platform
 A unified investment knowledge graph feeds for purpose built context and information retrieval to each specialise agent
+
+## What this is
+
+- A platform that answers investment questions from one knowledge graph.
+- The graph is virtual: the facts stay in PostgreSQL and Ontop turns each question into SQL.
+- Each team has its own agent, and each agent sees only the facts its team may see.
+- Two regions (cells), EU and US, run side by side and share no network.
+- Everything runs on one machine with one command, on invented demo data.
+
+**This branch is the skeleton.** Every container of the design starts, sits on its own
+networks and reports healthy. The databases, Kafka, Keycloak, the policy engine, the two
+model servers and the two front doors run for real. **The in-house services are stubs**:
+each answers its two health paths and says "not built yet" (HTTP 501) to everything else.
+The web page is a placeholder. You can sign in at Keycloak, but no question is answered yet.
+
+## Start
+
+You need Docker and nothing else. No other tool, no account, no API key, no file to create.
+
+```
+docker compose up --build
+```
+
+Run it in the folder of this file. The first start builds 37 images and downloads two
+models (2.6 GB) from the internet. Wait for the welcome text. It is the last thing printed.
+It shows the addresses and the demo logins:
+
+```
+==========================================================================================
+ Investment federated platform - DEMO. Synthetic data only. These are demo logins.
+==========================================================================================
+ Open:   EU portal   http://localhost:8080
+         US portal   http://localhost:8081
+         Sign-in     http://localhost:8082   (you are sent there automatically)
+ Other internal systems:  EU http://localhost:8090   US http://localhost:8091
+ ...
+ USER             PASSWORD              ROLE                CELLS   WORKING CONTEXTS
+ rita.research    demo-rita.research    research-analyst    EU      Public (EU);
+ ...
+```
+
+To see it again: `docker compose logs welcome`.
+
+In the skeleton the welcome text also says `local model: not ready` and
+`0 of 8 live (failed: ...)`. That is the true state: the services that would use the model
+and build the views are stubs.
+
+A later start downloads nothing and needs no internet.
+
+## Addresses
+
+Only these five ports are open, and only on this machine (`127.0.0.1`).
+
+| Address | What |
+|---|---|
+| http://localhost:8080 | EU portal (a placeholder page in the skeleton) |
+| http://localhost:8081 | US portal (a placeholder page in the skeleton) |
+| http://localhost:8082 | Sign-in (Keycloak, realm `ifp`). Only the sign-in pages are served here; `/` answers 404. See "Try a sign-in" below. |
+| http://localhost:8090 | Door for other internal systems, EU. `/healthz` answers `ok`. |
+| http://localhost:8091 | Door for other internal systems, US. `/healthz` answers `ok`. |
+
+### Try a sign-in
+
+The real portal will send you to the sign-in page. The skeleton's portal cannot do that yet.
+To see the sign-in page now, open this address (one line):
+
+```
+http://localhost:8082/realms/ifp/protocol/openid-connect/auth?client_id=ifp-portal-eu&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fapi%2Fv1%2Fauth%2Fcallback&response_type=code&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
+```
+
+Sign in as `rita.research` with the password `demo-rita.research`. Keycloak accepts it and
+sends the browser back to the portal, which answers "not built yet" (501): the portal's side
+of the sign-in is a stub. A wrong password is refused. This was tried with a command-line
+HTTP client, not with a browser*.
+
+## The logins are demo credentials
+
+The welcome text prints 16 users with their passwords. **These are demo credentials.** The
+people are invented. Every password is `demo-` plus the user name. The data is synthetic.
+Do not put real data into this system.
+
+Keycloak has no administrator account. The other passwords and secrets of the demo have
+built-in default values in the Compose files (`docs/contracts/tokens.md`, section 7).
+No real secret is in this repository.
+
+## The machine you need
+
+| | Minimum | Measured on the build machine |
+|---|---|---|
+| Memory for Docker | 32 GB | The memory limits of all containers add up to 48 GB. The idle skeleton used 12.0 GB. The real services will use more*. |
+| Free disk for Docker | 30 GB | About 5.5 GB of images (shared layers counted once) and 3.6 GB of volumes, of which 2.6 GB are the models. The build cache comes on top*. |
+| Processors | not stated | 12 were there. The idle skeleton kept 4 to 7 of them busy (five samples). The likely cause is the health checks: about 80 containers each start a small Python every 10 seconds*. |
+| Internet | first start only | 2.6 GB of models, and the base images if they are not on the machine yet. |
+
+The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk,
+and goes on.
+
+Measured once each, on Windows 11 with Docker Desktop (Linux containers, 12 processors,
+62 GB for Docker, swap on), Docker Engine 29.10.2, Compose v5.8.1:
+
+| What | Time |
+|---|---|
+| Building all 37 images with no build cache (base images already on the machine) | 1 minute 11 seconds |
+| First start, from the command to the end of the welcome text (images built, models downloaded) | 7 minutes 26 seconds |
+| Of that, the model download | 6 minutes 16 seconds; this depends on the internet line |
+| Second start, from the command to the end of the welcome text | 2 minutes 17 seconds |
+| `docker compose down` | 55 seconds |
+
+Not measured*: a machine with exactly 32 GB, a machine without swap, macOS, Linux without
+Docker Desktop, the download of the base images.
+
+Docker Desktop: companies above a certain size need a paid Docker subscription to use it.
+At the time of writing the limit was 250 employees or 10 million US dollars of yearly
+revenue. Check Docker's current terms. Docker Engine on Linux has no such condition.
+
+## Stop and reset
+
+| Want | Command |
+|---|---|
+| Stop, keep the data and the models | Ctrl+C, then `docker compose down` |
+| Stop and delete all data, keys and models | `docker compose down -v` |
+
+After `down -v` the next start is a first start again.
+
+## Tests
+
+Everything runs in containers. Commands run in the folder of this file.
+
+| What | Command |
+|---|---|
+| Checks of the running skeleton: all healthy, open ports, barriers between networks, front door, a demo sign-in | `sh tests/skeleton/check.sh` (or the plain docker commands in `tests/README.md`) |
+| Compose files against the topology and the hand-over rules | `docker build -f tools/render.Dockerfile --target test .` |
+| Unit tests of one image | `docker build -f <folder>/Dockerfile --target test .` |
+| Sign-in against a real Keycloak behind the real front door, alone | see `deploy/images/keycloak/README.md` |
+
+`tests/README.md` says more. Each folder with a Dockerfile has a `README.md` and a
+`TESTPLAN.md`.
+
+## Where things are
+
+| Folder | Holds |
+|---|---|
+| `compose.yaml`, `deploy/compose/` | The one Compose project `ifp`. The files under `deploy/compose/` are generated from `docs/contracts/topology.yaml`; do not edit them. |
+| `deploy/images/`, `deploy/db/`, `deploy/keycloak/` | Images of the third-party parts, database start scripts, the demo people and the Keycloak realm. |
+| `services/`, `agents/`, `portal/` | The in-house services, the agents, the portal (API and web pages). Stubs in this branch. |
+| `libs/ifp_common/` | The shared Python package of the in-house services. |
+| `generated/` | Files a later branch generates from the model (policy bundle, Ontop files). Placeholders now. |
+| `tools/` | Developer tools: the renderer of the Compose files, of the realm, and the model pin tool. |
+| `tests/` | Tests that do not belong to one service. |
+| `docs/`, `architecture/` | Contracts, design, plan, test plans, drawings. `deploy/README.md` says how the Compose files and images are built. |
+
+## Known limits of the skeleton
+
+- No question is answered. Every in-house path but the health paths answers 501.
+- `audit-anchor-<cell>` has a memory limit of 32 MiB. It fits, with little room. On a
+  machine where Docker has no swap it can be stopped for lack of memory*. See
+  `services/audit-anchor/README.md`.
+- The fixed network ranges `10.77.x`, `10.78.x` and `10.79.x` must be free in Docker.
+
+\* Not measured.
+
+## Licence
+
+MIT. See `LICENSE`.

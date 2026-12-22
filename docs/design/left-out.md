@@ -1,0 +1,133 @@
+# What is deliberately left out of this build
+
+Nothing on this page is forgotten. Each item was left out on purpose, something simpler stands in for it, and
+a later replacement is named. The last section lists the points that are still open for the owner.
+
+An asterisk (*) marks a point nobody has verified. "Fix" refers to [reviews.md](reviews.md); "decision" to
+[decisions.md](decisions.md); "port" means a named interface behind which a part can be swapped.
+
+## 1. What this build proves and does not prove
+
+**It proves the rules**, on synthetic data, with real enforcement inside databases and networks: walls,
+residency, point-in-time reads, the audit trail, contracts, the virtual graph, both ways of calling the query
+API (REST and MCP), the web application and both model routes.
+
+**It does not prove:**
+
+- speed at scale (latency), tick throughput or automatic scaling;
+- a hardened perimeter: one machine, one administrator, unencrypted traffic, demo secrets in plain text;
+- separate machines, administrators or legal entities per cell;
+- Ontop's speed on another engine (Trino);
+- a firm with hundreds of mandates: ten slots per cell show the mechanism only;
+- that a small local model on a processor (no graphics card) answers well and fast enough*.
+
+## 2. Left out by the build brief (the short list)
+
+| Left out | What stands in for it now | What replaces it later |
+|---|---|---|
+| Keycloak administrator events in the audit chain | Nothing. A Keycloak administrator can grant any wall and that change is not in the chain. The admin console is not reachable from the host | Forward every entitlement change into each cell's audit chain |
+| Erasure of a person's data from the knowledge graph and old builds | Only audit text is erasable (destroy the person's key). Builds expire by rebuild | A designed erasure process |
+| Break-glass access (an emergency way past the walls) | None. The only cross-wall path is the approved, time-limited all-walls steward session | After the owner decides |
+| An audit retention period | Everything is kept | A setting, fixed with compliance before any real data |
+| The Trino comparison (profile `lake`, decision D12) | Not built. PostgreSQL is the only engine | The same templates through Ontop over Trino + Iceberg, as a speed comparison |
+| Telemetry (profile `obs`): traces and metrics | JSON logs on standard output with log rotation; no business content in logs | A telemetry stack that takes identifiers, timings and counts only |
+| A write-once seal store for audit batches | The hash chain plus the latest hash in a named volume owned by a tiny reader (outside the audit database, not outside the machine) | A write-once storage product, chosen with the retention decision |
+| Provisional token streaming of the answer | Status events are live; the answer text appears once it has been filed in the audit store (fix A3) | Streaming, with a rule for withdrawing text that was never filed |
+| Walled scopes for other internal systems | A registered system gets the "no wall" scope only, with a token bound to its own key (fix G1) | A walled scope with a recorded compliance approval naming the people who see the system's output |
+| LLM extraction of relationships at build time | Designed, place reserved, flag off (decision D9) | Switch on, through the gateway's local route |
+| The goal-driven agent | Place reserved; the on-request build path exists for earlier dates | A later slice |
+
+## 3. Left out against the drawings (technology)
+
+| Left out (drawing) | What stands in for it now | What replaces it later, behind which port |
+|---|---|---|
+| Kubernetes, auto-scaling, high availability (04, 05) | Docker Compose, fixed limits, one copy of each service | Kubernetes on-premises (decision D2): same images, networks as network policies, one cluster per cell |
+| Iceberg + Polaris + object storage + Trino (05) | PostgreSQL 18 | **Table-store port**. Honest note: this is a re-implementation, not a swap - the database-enforced guarantees (constraints, triggers, row-level security, one user per build, keys Ontop reads itself) are PostgreSQL-specific |
+| Spark, GraphFrames (05) | Python builder: SQL to select, graph algorithms in memory | **Build-step port**: Spark when a build no longer fits in memory (also a rewrite of each step) |
+| Airflow, SQLMesh (05) | A build queue in the registry; one-shot Compose jobs | A scheduler when jobs need calendars and retries |
+| A new Ontop endpoint started per build (05) | A fixed pool of 10 slots per cell, re-pointed by the builder | **Slot-manager port**: a Kubernetes operator starts endpoints on demand; the cap becomes a quota |
+| TLS sidecar per Ontop; encrypted traffic between services (05) | The supervisor's admission check inside the Ontop image (no TLS); small networks; one database user per build; service assertions | Mutual TLS or a service mesh |
+| HTTPS at the front door | Plain HTTP on `127.0.0.1`; `Secure` cookies off | TLS at the production front door |
+| Qdrant, one collection per build (05) | A pgvector table inside each build's schema | **Vector-index port** |
+| An embedding model per agent | Per-agent chunk text over one shared embedding model | Per-agent models behind the same interface |
+| ClickHouse tick store (05) | Partitioned PostgreSQL tables; a small database for latest values | **Series-store port** |
+| Flink (05) | A Python consumer on the same Kafka topics | A Flink job reading the same topics |
+| OpenMetadata (05) | A thin `catalog-api` storing the same open formats, filtered by wall | **Catalog port**, once OpenMetadata's hiding of walled lineage is verified |
+| OpenFGA (05) | Entitlements as Keycloak claims, checked by the session service and again by `opa` | OpenFGA or the firm's entitlement system |
+| A company directory | Demo users and groups imported into Keycloak at start | Keycloak connected to the directory |
+| Model servers on graphics cards (05) | llama.cpp on the processor; the hosted API when a key is supplied; a stub | **Model-route setting** of the gateway |
+| LangGraph (05) | A thin loop in the platform agent runtime | LangGraph inside an agent, if a team outgrows a loop |
+| A secrets manager and key service | Demo defaults in the Compose files; key pairs in volumes; audit keys under one master secret | A secrets and key-management product |
+| Entity-resolution tooling | Deterministic matching on synthetic identifiers with a dated identifier crosswalk | A matching tool, with real data |
+| Licensed taxonomies (sector schemes, risk models, ESG frameworks) | Invented stand-ins with the same structure (decision D6) | The licensed schemes, loaded under licence |
+
+## 4. Left out of the behaviour
+
+| Left out | What stands in for it now | What replaces it later |
+|---|---|---|
+| All-walls view through agents | All-walls only on the steward route, for named compliance roles and approved steward sessions | All-walls builds per agent, if compliance asks |
+| A per-answer count of newly restricted items; counts by type | One count per view; a standing notice after any restriction in the cell (fix B5) | Whatever granularity compliance confirms |
+| User-typed text kept by the portal (saved questions, own titles, feedback comments) | Generated titles; rating plus category; pointers (fix B4) | Free text stored in the audit store under per-person encryption |
+| Backfilled history from sources with no availability date | Such sources are left out of builds for earlier dates and named to the user (fix E4) | A recorded availability date per source |
+| Expected-answer tests on temporary builds | Structural tests only on requested builds (fix E4) | - |
+| Tokens tied to their holder; a sandbox per session | Short-lived bearer tokens plus service assertions; one agent container per wall scope; one process per run | Sender-bound tokens; per-session sandboxes |
+| LLM-based routing to an agent | Rules plus similarity, shown to the user, who can override | A routing call through the gateway |
+| Cross-region questions (decision Q4) on day one | A later slice of this build, after a threat-model review; aggregate totals only | - |
+| A policy that forces "local model only" per job role | The routing rule by data class; the route shown before sending (fix F2) | A per-role rule in `policy/` |
+| Non-additive ontology changes (removing or renaming a class) | Additive migrations only; otherwise reset with `docker compose down -v` | A migration path with a deprecation window |
+| A deprecation window for contracts (old and new published together) | A contract change is one release | Versioned contracts served side by side |
+| A fake `ask-service` for portal development | The real stack with the stub model | - |
+| A "rebuild one build quickly" developer command | Restart the stack, or queue a build through the registry | A developer command with a time target |
+| Mobile layout, exports, notifications | None | Portal backlog |
+| Backups, in-place upgrades | None; volumes can be rebuilt from seed | Operations design |
+| Continuous-integration service | The merge gate is run locally with Docker (`docs/test-plans/README.md`) | A hosted runner for the unit and service levels |
+
+## 5. Accepted and written down (not left out, but known weak points)
+
+- Ontop: no release since February 2026, a Java 11 image. Pinned, internal only, alerts recorded in
+  `docs/accepted-risks/ontop.md` (decision D14).
+- Any database user can read row-count estimates of other builds' tables.
+- The portal holds every signed-in person's Keycloak tokens; a compromised portal can act as any signed-in
+  person inside that person's entitlements, never more.
+- Erasing one person's key also makes unreadable the audit text of answers that concern other people together
+  with that person.
+- Both portals are one site for the browser; cookie names carry the cell, and the request-forgery token and
+  the same-origin rule do the separating.
+- The audit anchor is outside the audit database but on the same machine.
+- The front doors and the model proxy have a route out of Docker; every other standing container has none.
+
+## 6. Points still open for the owner
+
+Each has an assumed answer, used throughout the build (design section 11 has the full table).
+
+**Never asked**
+
+1. **Audit retention period**, and whether write-once storage is required. Assumed: keep everything; decide
+   with compliance before any real data.
+2. **Break-glass access.** Assumed: none.
+3. **The goal-driven agent in a later slice.** Assumed: yes, as the next slice.
+
+**For compliance to confirm (the owner's own answers already ask for it)**
+
+4. **The wording and granularity of "withheld"**: one count per view and a standing notice. A finer count
+   can reveal that an issuer has just been restricted.
+5. **Erasure and record-keeping**: destroying one person's key erases more than that person's data. Accept,
+   or keep one sealed copy per person?
+6. **Erasure from the knowledge graph** (the second half of Q7). Not built.
+
+**Raised by the build**
+
+7. **Other internal systems get the "no wall" scope only.** This is narrower than "the same wall and audit
+   rules" for walled data. Confirm, or name the approval needed for a walled scope.
+8. **Which data is resident and which is global.** Assumed: reference data and public prices are global;
+   everything about mandates, clients, holdings, orders and internal research is resident in its cell.
+9. **Who may read the quarantine.** Assumed: all-walls data, approved steward route only.
+10. **A cross-region total, once returned, is treated as resident in both cells.** Confirm before that slice.
+11. **The pass mark for the local model**: the longest acceptable answer time for a walled question. Measured
+    in the last branch of the build.
+12. **Keycloak administrator is in effect an all-walls role.** Accepted for the demo; to be closed before
+    real data.
+13. **Docker Desktop licence**: larger organisations need paid seats (Docker's own terms*). Confirm, or plan
+    another way to run Docker.
+14. **The demo settings** - plain HTTP, built-in demo passwords, `Secure` cookies off - are what "one command,
+    no manual step" costs. Confirm they are acceptable for a demo on synthetic data.

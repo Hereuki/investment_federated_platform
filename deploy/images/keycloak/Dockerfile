@@ -47,9 +47,13 @@ CMD ["start", "--import-realm"]
 # Unit tests of the renderer, and "the committed realm file is up to date".
 # The sign-in test against a running Keycloak is compose.test.yaml (see TESTPLAN.md).
 # ---------------------------------------------------------------------------
+# KCK-01, KCK-02, the file halves of KCK-12 and KCK-18 (deploy/keycloak/tests/test_kck_files.py)
+# read the policy data of branch 07 and the Compose files as well; they only read them.
 FROM realm-render AS test
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements-test.txt
 COPY deploy/keycloak/realm-ifp.json ./deploy/keycloak/realm-ifp.json
+COPY policy/walls.yaml policy/role_agents.yaml policy/wall_scopes.yaml ./policy/
+COPY deploy/compose/global.yaml deploy/compose/cell-eu.yaml deploy/compose/cell-us.yaml ./deploy/compose/
 COPY deploy/keycloak/tests/ ./deploy/keycloak/tests/
 RUN python tools/render_realm.py --check \
  && python -m pytest -q -p no:cacheprovider deploy/keycloak/tests
@@ -60,7 +64,12 @@ COPY deploy/keycloak/requirements.txt /opt/ifp/requirements.txt
 RUN pip install --no-cache-dir --disable-pip-version-check -r /opt/ifp/requirements.txt
 COPY deploy/keycloak/demo-users.yaml deploy/keycloak/realm-ifp.template.json /opt/ifp/deploy/keycloak/
 COPY tools/render_realm.py /opt/ifp/tools/render_realm.py
-COPY deploy/images/keycloak/tests/signin_test.py /opt/ifp/signin_test.py
+# The welcome banner is rendered here with welcome's own code from the realm file, so that
+# KCK-05 signs in with exactly the logins the banner prints.
+COPY deploy/keycloak/realm-ifp.json /opt/ifp/deploy/keycloak/realm-ifp.json
+COPY generated/policy/data.json /opt/ifp/generated/policy/data.json
+COPY services/welcome/app/__init__.py services/welcome/app/banner.py services/welcome/app/status.py services/welcome/app/users.py /opt/ifp/welcome/app/
+COPY deploy/images/keycloak/tests/signin_test.py deploy/images/keycloak/tests/stack_test.py /opt/ifp/
 ENV PYTHONUNBUFFERED=1
 USER 10001:10001
 CMD ["python", "/opt/ifp/signin_test.py"]

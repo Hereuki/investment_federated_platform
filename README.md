@@ -17,6 +17,8 @@ The web page is a placeholder. You can sign in at Keycloak, but no question is a
 
 ## Start
 
+**The end-to-end demo** (sign in, ask the Risk agent one question, get a recorded answer): see [DEMO.md](DEMO.md).
+
 You need Docker and nothing else. No other tool, no account, no API key, no file to create.
 
 ```

@@ -284,7 +284,11 @@ Events:
   words, taken literally). The memory of keys is per process; the platform runs one instance.
 - **`ids.actor` of an event without a session token** is taken from `ids`, but a service can
   only name itself: `service:<other service>` is 422 `ids_conflict`. A person or a system as
-  actor is accepted as before (the contract: "taken from ids").
+  actor is accepted as before (the contract: "taken from ids"). Three exceptions the contracts
+  name (`eventtypes.OTHER_SERVICE_ACTORS`): `session-service` writes `session.opened` and
+  `session.refused` of the builder's build-test session with `service:projection-builder`,
+  and `registry-api` writes `build.requested` with the request's `requested_by`
+  (`service:first-builds` or `service:projection-builder`).
 - **`ids.wall_scope` of an event without a session token** must be a wall scope the policy
   data registers for this cell; any other is 422 `validation_failed`. With the placeholder
   policy data of today no such event can name a wall scope.

@@ -56,6 +56,17 @@ WRITERS: dict[str, dict[str, str]] = {
     "anchor.written": {},
 }
 
+# Another service a writer may name as the actor of an event sent without a session token
+# (writer, event type) -> actors. Every other service actor but the writer's own is
+# 422 ids_conflict. From the contracts: session-service opens the build-test session of the
+# builder (api/session-service.md, 6: actor service:projection-builder); registry-api records
+# a standing build request with its requested_by (api/registry-api.md, 5.5).
+OTHER_SERVICE_ACTORS: dict[tuple[str, str], tuple[str, ...]] = {
+    ("session-service", "session.opened"): ("service:projection-builder",),
+    ("session-service", "session.refused"): ("service:projection-builder",),
+    ("registry-api", "build.requested"): ("service:first-builds", "service:projection-builder"),
+}
+
 # closed type -> its opened type (4.4)
 OPENED_OF = {
     "session.closed": "session.opened",

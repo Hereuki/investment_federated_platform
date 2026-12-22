@@ -390,6 +390,25 @@ def test_m4_a_service_cannot_name_another_service_as_the_actor(h):
     assert h.event("ingest-batch", "ingest.batch.closed", pair_of=opened["event_id"]).status_code == 201
 
 
+def test_m4_the_contract_names_the_other_service_actors_a_writer_may_give(h):
+    """session-service opens the builder's build-test session (session-service.md, 6);
+    registry-api records a standing request with its requested_by (registry-api.md, 5.5)."""
+    opened = h.stored("session-service", "session.opened",
+                      ids={"actor": "service:projection-builder", "session_id": "ses_" + "1" * 32,
+                           "wall_scope": "eu-m001"},
+                      fields={"kind": "build_test"})
+    assert h.seen(opened["event_id"])["actor"] == "service:projection-builder"
+    for actor in ("service:first-builds", "service:projection-builder"):
+        stored = h.stored("registry-api", "build.requested", ids={"actor": actor, "wall_scope": "eu-m001"},
+                          fields={"request_id": "r-1"})
+        assert h.seen(stored["event_id"])["actor"] == actor
+    # The table is narrow: the same actor in another writer's event, or another type, is refused.
+    assert h.code(h.event("registry-api", "build.switched", ids={"actor": "service:first-builds"},
+                          fields={"build_id": "b-1"})) == (422, "ids_conflict")
+    assert h.code(h.event("session-service", "session.opened", ids={"actor": "service:registry-api",
+                          "session_id": "ses_" + "2" * 32})) == (422, "ids_conflict")
+
+
 def test_m5_a_wall_scope_without_a_session_token_must_be_registered_for_this_cell(h):
     fields = {"request_id": "r-1", "projection": "risk"}
     for scope in ("us-m001", "eu-nowhere", "eu", "m001"):
@@ -412,9 +431,10 @@ def test_m5_a_registered_wall_scope_of_the_other_cell_is_refused_and_missing_pol
     assert unit.code(unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "us-u001"})) \
         == (422, "validation_failed")
     assert unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "eu-m001"}).status_code == 201
-    # No scopes given: the policy data of the image. This test image holds the placeholder
-    # (or none): no scope is registered, so every named scope is refused.
+    # No scopes given: the policy data of the image (the generated one of the demo branch).
+    # A scope it does not register for this cell is refused.
     unit.trail._wall_scopes = None
-    assert unit.code(unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": "eu-m001"})) \
-        == (422, "validation_failed")
+    for scope in ("eu-nowhere", "us-m001"):
+        assert unit.code(unit.event("projection-builder", "build.started", fields=fields, ids={"wall_scope": scope})) \
+            == (422, "validation_failed"), scope
     assert unit.event("projection-builder", "build.started", fields=fields).status_code == 201

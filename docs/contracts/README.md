@@ -376,6 +376,7 @@ Words are used with exactly these meanings in every contract.
   interval (30 seconds after the start phase). The figures after the change are in
   `CHANGES-AFTER-REVIEW.md`, "After the skeleton".
 - A service exits with code 0 on SIGTERM. Uvicorn 0.58 started from its command line ends a
-  clean shutdown by raising the signal again (exit code 143), so the shared library starts it
-  (`CHANGES-AFTER-REVIEW.md`, "After the skeleton", to do for branch 03).
+  clean shutdown by raising the signal again (exit code 143), so the shared library starts it:
+  every in-house HTTP image has `CMD ["python", "-m", "ifp_common.serve", "app.main:app"]`
+  (`libs/ifp_common/ifp_common/serve.py`); the portal calls the same function.
 - Image tags: version tags are accepted; a digest only where the tag has no version.

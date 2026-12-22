@@ -37,6 +37,9 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY libs/ifp_common/tests /opt/ifp/tests/ifp_common
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider /opt/ifp/tests/ifp_common
+# The health probe of every in-house container is written with bash's /dev/tcp. A base image
+# without bash, or with a bash that lacks it, must fail here and not at the first start.
+RUN bash -c 'exec 3<>/dev/tcp/127.0.0.1/1' 2>/tmp/probe.txt; grep -q "Connection refused" /tmp/probe.txt
 
 # ---- run-time image (the last stage, so it is the default target).
 FROM base

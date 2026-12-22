@@ -59,7 +59,7 @@
 | ONT-19 | L4 | From `tick-ingest`, from another slot, from an agent container: connect to a slot's supervisor port and to Ontop's port | No route, or refused by the supervisor; Ontop's port is closed to all | fix C1, C3 |
 | ONT-20 | L4 | From `query-api` (agents' instance): connect to the steward endpoints | No route | fix C4 |
 | ONT-21 | L4 | In the test stack only, the test changes the registry's records so that scope A's live entry points at scope B's build and slot; then a question is asked in scope A | Refused "build identity mismatch" with an alarm; no row of B is returned. A direct call to B's supervisor with A's token is refused as well | fix C1, D1 |
-| ONT-22 | L4 | Count running Java processes in a fresh default start | 8 per cell in slots, plus the 2 steward endpoints per cell; 2 idle slots per cell | decision D11, shape 7 |
+| ONT-22 | L4 | Count running Java processes in a fresh default start | 8 per cell in slots, plus the 2 steward endpoints per cell: 10 per cell, 20 in all; 2 idle slots per cell with no Java | decision D11, shape 7 |
 | ONT-23 | L4 | From any slot: resolve `record-db`, the internet | No route | decision D14 |
 | ONT-24 | L1 | Image check | The base image is referenced by fingerprint; the accepted alerts are listed in `docs/accepted-risks/ontop.md` | decision D14 |
 | ONT-25 | L2 | A value with quotes and braces arrives inside a filled template | It is a literal in the SQL parameters or text-encoded; the query shape is unchanged | design 3.2 |

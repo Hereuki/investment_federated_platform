@@ -169,7 +169,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 | audit-service | [audit-service.md](audit-service.md) | AUD |
 | oversight-service | [oversight-service.md](oversight-service.md) | OVS |
 | projection-builder | [projection-builder.md](projection-builder.md) | BLD |
-| ingest | [ingest.md](ingest.md) | ING |
+| ingest-batch (folder `services/ingest`) | [ingest.md](ingest.md) | ING |
 | tick-replay | [tick-replay.md](tick-replay.md) | TRP |
 | tick-ingest | [tick-ingest.md](tick-ingest.md) | TIN |
 | agent-runtime (and the hostile agent) | [agent-runtime.md](agent-runtime.md) | ART |

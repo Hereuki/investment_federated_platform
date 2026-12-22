@@ -89,8 +89,14 @@ Terms used below, each defined once:
 - D15 (Ontop over an embedded store in the former "Option A") is moot: there is no embedded-store option any more.
 - D12 (a two-week timing test on Trino) no longer blocks anything.
 - Live Ontop per build (D11) x five agents x wall scopes x two cells means many Ontop containers. The design
-  must state the number for the demo data set and cap it. It does: 8 running per cell, 16 in all, in a pool of
-  10 slots per cell (see [design.md](design.md), section 7.6).
+  must state the number for the demo data set and cap it. It does (see [design.md](design.md), section 7.6):
+  - Per cell, 12 containers are declared from the Ontop image: a pool of 10 slots (8 serve the standing
+    builds, 2 are spare) plus 2 steward endpoints over the record tables.
+  - 8 build slots + 2 steward endpoints = 10 running Ontop translators per cell, 20 in all. An idle slot
+    runs no Java.
+  - The cap is the pool: 10 live builds per cell.
+  - Memory: 1 GB limit each, so about 10 GB of limits per cell for running translators* (* = an estimate,
+    not yet measured).
 
 ## 5. Not yet asked
 

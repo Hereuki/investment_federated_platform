@@ -32,7 +32,7 @@
 | JFB-03 | L1 | A scope already has a live build | It is skipped with "already live" | design 7.4 |
 | JFB-04 | L1 | The registry is not reachable yet | The job waits and retries; it does not fail at once | design 7.4 |
 | JFB-05 | L1 | A build stays "running" beyond the time limit | Reported as "timed out"; the job ends | hand-over |
-| JFB-06 | L4 | A clean start | 8 builds live per cell, 16 in all; 8 slots per cell assigned, 2 idle | decision D11 count |
+| JFB-06 | L4 | A clean start | 8 builds live per cell, 16 builds in all; 8 slots per cell assigned, 2 idle | decision D11 count |
 | JFB-07 | L4 | While first builds run: open `http://localhost:8080` and sign in | The sign-in page and the application are up; a question before its build is live gets "no view yet" as a refusal | fix H2 |
 | JFB-08 | L4 | Break one projection spec in a test override and start | That build is reported failed; the sign-in page is up; the other seven scopes answer questions; `welcome` prints the failure | fix H2 |
 | JFB-09 | L4 | Start again without removing volumes | No rebuild of live scopes; the job ends in seconds | design 7.4 |

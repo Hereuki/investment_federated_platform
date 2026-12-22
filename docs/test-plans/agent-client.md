@@ -40,11 +40,15 @@ Operation names below are examples*; the contract in `agents/client/` is the sou
 | ACL-11 | L4 | Mandate restriction "no tobacco" and a holdings overview | The overview is consistent with the SQL-computed expected answer; each figure cited | risk 1 |
 | ACL-12 | L4 | Feedback "I should not see this" on an answer | An incident event is raised; only a rating and a category are stored, no text | fix B4 |
 | ACL-13 | L4 | The conversation title in History | Generated: agent, context, date - no client name | fix B4 |
+| ACL-14 | L4 | In the `M-EU-001` context, ask about the issuer on restricted list `RL-EU-01`; search both Client builds for the marker phrase of its restricted note | Nothing from the restricted list is shown: the marker is not in the answer, in the cited facts or in either Client build; no Client wall scope holds a restricted list | walls, EP2, decision Q1 |
+| ACL-15 | L4 | The agent calls a Research operation, and then a template that uses a term outside its contract (both forced through a test contract) | Each is refused by the query API with the reason "outside your contract"; never an empty answer | EP3 |
 
 ## Test data
 
 - Two clients (people and organisations) with marker names, one per mandate; guidelines; restrictions.
 - The stand-in regulatory taxonomy.
+- The marker phrase of the note behind restricted list `RL-EU-01` (from the Research data); a test contract
+  that forces the two out-of-contract calls.
 - Test questions with expected answers in `agents/client/tests/`.
 
 ## How to run

@@ -85,10 +85,12 @@ This is the design of the first build of the investment federated platform, **as
    ticks), on six small servers per cell so that the network, not only a grant, separates record, serving,
    live, platform, audit and portal data. No graph database, no triple store (decision D3).
 3. **Choice 2 - live Ontop from a fixed pool of slots.** One running Ontop container per live build,
-   re-pointed by the builder; no container may control Docker. The demo data set starts **8 builds and 8
-   running Ontop containers per cell, 16 in all**, 1 GB limit each*; the cap is **10 slots per cell** (8
-   standing + 2 spare). Each slot has a supervisor that admits only a session whose agent, wall scope and
-   region equal the slot's assignment.
+   re-pointed by the builder; no container may control Docker. The demo data set starts **8 builds per cell,
+   each on its own slot**; the cap is **10 slots per cell** (8 standing + 2 spare). With the two steward
+   endpoints that is **10 running Ontop translators per cell, 20 in all**, 1 GB limit each*. Per cell 12
+   containers are declared from the Ontop image (10 pool slots + 2 steward endpoints; section 7.6). Each slot
+   has a supervisor that admits only a session whose agent, wall scope and region equal the slot's
+   assignment.
 4. **Choice 3 - people enter through a platform-owned "ask" service, not through Django.** React -> Django
    (BFF) -> ask service -> one agent container -> query API and LLM gateway. Django never holds a session
    token, a store credential or a route to data; answers are stored once, in the audit store.
@@ -150,7 +152,7 @@ every cell network and volume carries the cell prefix (`eu-control`, `eu-record-
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `ask-service-<cell>` | People's way in. Lists a person's working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent container, fetches the answer of record from the gateway, checks every envelope's signature, files the answer, releases it, closes the session, reopens stored answers. Stores each turn's owner and context and refuses any other reader (fix B1) | In-house, FastAPI | platform | `<cell>-front`, `<cell>-control`, `<cell>-platform-db-net`, `<cell>-embed`, every `<cell>-agent-...` network | Turn index (ids, owner, context, status - no text) in `platform-db`; progress buffers in memory | none; calls EP3 and EP4 and verifies their signatures | 0.5 GB |
+| `ask-service-<cell>` | People's way in. Lists a person's working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent container, fetches the answer of record from the gateway, checks every envelope's signature, files the answer, releases it, closes the session, reopens stored answers. Stores each turn's owner and context and refuses any other reader (fix B1) | In-house, FastAPI | platform | `<cell>-front`, `<cell>-control`, `<cell>-platform-db-net`, `<cell>-embed`, every `<cell>-agent-...` network, `xr-<cell>` (used only to hand a cross-region request to the broker; branch 34) | Turn index (ids, owner, context, status - no text) in `platform-db`; progress buffers in memory | none; calls EP3 and EP4 and verifies their signatures | 0.5 GB |
 | `session-service-<cell>` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, one run and one conversation; records session closure; checks both people's tokens and a recent sign-in for two-person approvals (fix D5) | In-house, FastAPI | platform (security) | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db-net`, `<cell>-systems`, `xr-<cell>` | Sessions and approvals in `platform-db`; signing key in the keys volume | token part of **EP3** (and of EP4) | 0.25 GB |
 | `opa-<cell>` | Answers "may this caller do this?" from written rules; no answer means refusal. Also confirms, with a separately written rule, that the requested wall scope is within the person's entitlements (fix D3) | Open Policy Agent 1.23.3 in a derived image: policy baked in, read-only, with a health probe | platform; rules reviewed by compliance | `<cell>-control` | Nothing | decision point for EP2, EP3, EP4 | 0.15 GB |
 | `registry-api-<cell>` | Dynamic state only (fix H1): which builds are live, which slot serves which build, the build-request queue, the query-time restrictions (deny list). Entries carry the walls of what they describe and are filtered by the caller's wall scope; only the query API may read the deny list (fix B3) | In-house, FastAPI | platform | `<cell>-control`, `<cell>-platform-db-net` | Database `registry` in `platform-db` | supports EP2, EP3 | 0.25 GB |
@@ -192,7 +194,7 @@ reserved (section 9).
 | `serving-db-<cell>` | Holds the build tables agents read and their vectors | `ifp/postgres` (PostgreSQL 18 + pgvector); `max_connections` 200, shared memory 256 MB (fix C2) | platform | `<cell>-serving-db-net` | One schema and one database user per build; volume | backs EP2, EP3 | 3 GB |
 | `live-db-<cell>` | Holds the latest tick values, apart from the build tables (fix C3) | `ifp/postgres` | platform | `<cell>-live` | Table of latest values under row-level security; volume | backs EP1 (ticks), EP3 | 0.5 GB |
 | `embedding-<cell>` | Turns text into vectors; one shared local model so build and search always match | Hugging Face text-embeddings-inference, CPU image `cpu-1.10`; model `BAAI/bge-small-en-v1.5` (384 dimensions) | platform | `<cell>-embed` | Reads the shared `models` volume, read-only | - | 1 GB |
-| `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | Free-form read-only SPARQL over the record tables in place: the first sees rows behind no wall only; the second sees every row of the cell and is used only for approved all-walls sessions (decision Q3). Same supervisor; the all-walls one also requires the approval claim and its expiry | Same derived Ontop image | platform | `<cell>-steward` (in), `<cell>-record` (out) | Nothing | back end of EP3's steward route | 1 GB each |
+| `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | Free-form read-only SPARQL over the record tables in place: the first sees rows behind no wall only; the second sees every row of the cell and is used only for approved all-walls sessions (decision Q3). Same supervisor; the all-walls one also requires the approval claim and its expiry | Same derived Ontop image | platform | `<cell>-steward` (in), `<cell>-record` (out) | Nothing | back end of EP3's steward route | 1 GB limit each; both run in the default start, outside the pool of slots |
 
 ### 2.6 Cell part - record zone (platform-owned; the system of record)
 
@@ -201,7 +203,7 @@ reserved (section 9).
 | `record-db-<cell>` | Holds the knowledge graph and core graphs as append-only bitemporal node and edge tables, tick history, and the quarantine (rows that failed tagging - treated as all-walls data) | `ifp/postgres`; shared memory 256 MB | platform | `<cell>-record` | Record tables; volume | backs EP1 (constraints), EP2 | 2 GB |
 | `projection-builder-<cell>` | Runs each team's projection spec, one build at a time from a queue: select (wall scope and region first), weight, augment and analyse, embed, write the manifest, publish to a free slot, test, switch | In-house, Python (SQL + NetworkX / rustworkx in memory) | platform; specs by agent teams | `<cell>-record`, `<cell>-serving-db-net`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | Writes build schemas to `serving-db`; slot assignments and per-build credentials to volumes | **EP2** | 3 GB |
 | `seed-data-<cell>` (job) | Generates this cell's synthetic regional data products, from a fixed seed, to a stated row budget | Python (the ingestion image) | platform | none | Volume `<cell>-landing` | - | 1 GB |
-| `ingest-<cell>` (job at start; `docker compose run` for later loads) | Batch ingestion: applies the record-table migrations the compiler generated; maps to ontology terms, validates, resolves entities, appends tagged rows; rejects any row without wall and residency tags; compares a derived product's wall rule with the tags of its declared inputs (fix D4) | In-house, Python + dlt + compiled checks | platform runs it; mappings by data-domain teams | `<cell>-record`, `<cell>-control` | Appends to `record-db` | **EP1** | 2 GB |
+| `ingest-batch-<cell>` (job at start; `docker compose run` for later loads; source in `services/ingest`, image `ifp/ingest`) | Batch ingestion: applies the record-table migrations the compiler generated; maps to ontology terms, validates, resolves entities, appends tagged rows; rejects any row without wall and residency tags; compares a derived product's wall rule with the tags of its declared inputs (fix D4) | In-house, Python + dlt + compiled checks | platform runs it; mappings by data-domain teams | `<cell>-record`, `<cell>-control` | Appends to `record-db` | **EP1** | 2 GB |
 | `keys-init-<cell>` (job) | Makes the cell's key pairs on first start: private halves where only their owner mounts them, public halves read-only for verifiers | Python | platform | none | The cell's keys volume | - | small |
 | `first-builds-<cell>` (job) | Queues the eight demo builds through the real builder and reports each one as live or failed. A failed build is reported; it does not keep the sign-in page down (fix H2) | Python | platform | `<cell>-control` | Nothing | exercises EP2 | small |
 | `admin-<cell>` (tool) | Platform command line: verify the audit chain, run an approved erasure, list builds and slots | Python | platform | `<cell>-control` | As commanded; every action audited | - | 0.2 GB; profile `jobs` |
@@ -233,8 +235,10 @@ All of these are part of the default start (they were optional profiles in the f
 
 **Counts.** Global: 3 standing containers (4 with the cross-region broker). One cell: about 48 standing
 containers* - 13 in the portal and access zones, 8 agents, 10 slots (8 running Ontop, 2 idle), 5 more in the
-serving zone, 2 in the record zone, 3 in the audit zone, 7 for stream, models and other systems - plus 4
-one-shot jobs at start. These counts are taken from this page, not yet from the rendered Compose files*.
+serving zone (2 of them the steward Ontop endpoints), 2 in the record zone, 3 in the audit zone, 7 for
+stream, models and other systems - plus 4 one-shot jobs at start. Of these, 12 per cell come from the Ontop
+image and 10 per cell run an Ontop translator: 20 in all (section 7.6). These counts are taken from this
+page, not yet from the rendered Compose files*.
 
 ---
 
@@ -404,7 +408,7 @@ Example: a risk analyst in the EU cell asks "Which factor exposures moved most t
 | 13 | `query-api-eu` -> agent | signed with the query API's key | Removes anything restricted since the build, shapes rows to the contract and returns an **envelope**: the facts, each with source data product, as-of, known-at, quality and freshness; build id, time pair and the build's "synthetic" stamp; contract, mapping and policy versions; the per-view withheld count; the audit record id. | `query.closed` with counts and keyed hashes | "Found 6 facts" (a count only; the facts appear with the answer) |
 | 14 | agent -> `llm-gateway-eu`, repeated | as 8 and 9 | The agent hands the signed envelopes back and asks for the next step. The gateway verifies each envelope (signature, this session, this run), adds it to the transcript and calls the model again. Anything that is not a signed envelope of this session is refused. The model writes the answer with numbered citations. | `model.opened` / `model.closed` per round | Status only |
 | 15 | `ask-service` -> `llm-gateway-eu` | service assertion + session token | **The answer of record is the final model output as recorded by the gateway** (fix A3). `ask-service` fetches it and the envelopes of the run from the platform side. The agent's own stream carried progress only; nothing the agent wrote reaches the user. `ask-service` checks every signature and session id itself and reconciles: every citation must point at a verified fact. | - | - |
-| 16 | `ask-service` -> `audit-service-eu` | service assertion + session token | Files the final answer, question and envelopes (encrypted) and gets the **receipt**. **Only then** is the answer released to the portal stream. Then `ask-service` closes the session; the query API, the gateway and the supervisors refuse a closed session. If filing fails the answer is not shown and the turn is marked "not recorded". | `answer.delivered` with the answer's keyed hash and its place in the chain; `session.closed` | The answer text with citations; the Evidence panel; green "Evidence verified" or amber "Evidence incomplete" |
+| 16 | `ask-service` -> `audit-service-eu` | service assertion + session token | The order is fixed: file, release, close. `ask-service` files the final answer, question and envelopes (encrypted) in the audit trail and gets the **receipt**. **Only then** is the answer released to the portal stream, and so to the screen. Then `ask-service` closes the session; the query API, the gateway and the supervisors refuse a closed session. If filing fails the answer is not shown and the turn is marked "not recorded". | `answer.delivered` with the answer's keyed hash and its place in the chain; `session.closed` | The answer text with citations; the Evidence panel; green "Evidence verified" or amber "Evidence incomplete" |
 | 17 | `portal-eu` -> `portal-db-eu` | portal database password | Django saves the pointer: turn id, receipt id, status, a generated title. No text, no facts. | - | The Receipt tab shows the audit reference |
 
 Every refusal is an audit event with its reason. An "opened" event with no "closed" event is itself a finding
@@ -736,13 +740,13 @@ joins only the networks listed. Cell networks carry the cell prefix; `<cell>` is
 | `<cell>-portal-db-net` | `portal`, `portal-db` | the portal's own data |
 | `<cell>-front` | `portal`, `ask-service` | **the only platform address the portal can reach** |
 | `<cell>-agent-<agent>-<scope>` (eight per cell) | that one agent container, `ask-service`, `query-api`, `llm-gateway` | untrusted agent code; a container cannot reach any other agent container |
-| `<cell>-control` | `ask-service`, `session-service`, `opa`, `registry-api`, `catalog-api`, `query-api`, `steward-query`, `systems-query`, `oversight-service`, `llm-gateway`, `audit-service`, `projection-builder`, `ingest`, `tick-ingest`, `first-builds`, `admin` | platform services talking to each other; agents and the portal are not members. It is one flat network: each callee keeps its own list of allowed callers and checks the service assertion against it |
+| `<cell>-control` | `ask-service`, `session-service`, `opa`, `registry-api`, `catalog-api`, `query-api`, `steward-query`, `systems-query`, `oversight-service`, `llm-gateway`, `audit-service`, `projection-builder`, `ingest-batch`, `tick-ingest`, `first-builds`, `admin` | platform services talking to each other; agents and the portal are not members. It is one flat network: each callee keeps its own list of allowed callers and checks the service assertion against it |
 | `<cell>-platform-db-net` | `platform-db` and the five services that own a database in it | bookkeeping data |
 | `<cell>-embed` | `embedding`, `query-api`, `systems-query`, `ask-service`, `projection-builder` | the shared embedding model |
 | `<cell>-serving` | `query-api`, `systems-query`, the Ontop slots, `projection-builder` | the supervisors' listening side. Membership is not the permission: the supervisor checks every call |
 | `<cell>-serving-db-net` | `serving-db`, the Ontop slots, `query-api`, `systems-query`, `projection-builder` | build tables. `tick-ingest` is **not** a member (fix C3) |
 | `<cell>-live` | `live-db`, `tick-ingest`, `query-api` | latest tick values |
-| `<cell>-record` | `record-db`, `projection-builder`, `ingest`, `tick-ingest`, the outgoing side of the two steward Ontop endpoints | the record tables - **`query-api`, `systems-query` and the slots are not members** |
+| `<cell>-record` | `record-db`, `projection-builder`, `ingest-batch`, `tick-ingest`, the outgoing side of the two steward Ontop endpoints | the record tables - **`query-api`, `systems-query` and the slots are not members** |
 | `<cell>-audit` | `audit-service`, `audit-db` | only the single writer touches audit storage |
 | `<cell>-steward` | `steward-query`, the listening side of the two steward Ontop endpoints | the steward route. `query-api` (the agents' instance) is not a member (fix C4) |
 | `<cell>-stream` | `kafka`, `tick-replay`, `tick-ingest` | the tick path |
@@ -751,7 +755,7 @@ joins only the networks listed. Cell networks carry the cell prefix; `<cell>` is
 | `egress` (not internal) | the two `llm-egress` proxies; `model-fetch` while it runs | the only route out for standing containers |
 | `<cell>-systems` | `session-service`, `systems-query`, `api-door` | other internal systems reach two addresses and nothing else |
 | `<cell>-systems-public` | `api-door`, `sample-system` | the published port 8090 (EU) or 8091 (US) on `127.0.0.1` |
-| `xr-<cell>` (global) | `xregion-broker`, that cell's `session-service` and `query-api` | the one path between cells, aggregate-only |
+| `xr-<cell>` (global) | `xregion-broker`, that cell's `ask-service`, `session-service` and `query-api` | the one path between cells, aggregate-only. `ask-service` is a member because it, and never an agent, hands a cross-region request to the broker (branch 34) |
 | `edge-dev` (global, `dev`/`test`) | `edge`, `web-dev`, the browser-test container | development and test traffic |
 
 - **A container on two networks answers on both** unless the program binds one address. That is why the Ontop
@@ -762,7 +766,8 @@ joins only the networks listed. Cell networks carry the cell prefix; `<cell>` is
   one-time id; checked against public keys handed out as read-only files, so no service needs a path to a key
   server), and every call made for a person or system also carries the **session token**
   (`Authorization: Bearer ...`). Keycloak tokens stop at `ask-service`, `session-service` and
-  `oversight-service`.
+  `oversight-service`; in the cross-region slice the broker also relays the token exchanged for the other
+  cell to that cell's session service.
 - **The exceptions to "no route to the internet":** `edge` and the two `api-door` containers sit on
   non-internal networks because they publish a port; `llm-egress` and `model-fetch` are on `egress`. What
   limits the doors is their forwarding list; what limits the proxy is its one allowed host.
@@ -819,8 +824,8 @@ when no build is live, so it does not wait for builds. Only `welcome` waits for 
    `registry-api`, `catalog-api`, `session-service`, `embedding`, `local-llm`. Each in-house service applies
    its own migrations and writes a `release.loaded` audit event carrying the fingerprint of the policy bundle,
    contracts, mappings and ontology it was built with (fix E2).
-5. **Data:** `ref-publish` and `seed-data-<cell>` -> `ingest-<cell>` (EP1) -> `projection-builder` healthy ->
-   `first-builds-<cell>` (EP2).
+5. **Data:** `ref-publish` and `seed-data-<cell>` -> `ingest-batch-<cell>` (EP1) -> `projection-builder`
+   healthy -> `first-builds-<cell>` (EP2).
 6. **Way in:** `query-api`, `steward-query`, `systems-query`, `llm-gateway`, the agent containers,
    `ask-service`, `oversight-service`, `portal`, `edge`, `api-door` - none of them waits for step 5.
 7. **Last:** `welcome` waits for the doors to be healthy and for `first-builds` of both cells to finish, then
@@ -844,12 +849,12 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Model files with pinned checksums | `model-fetch` |
 | Sign-in realm: demo users for every role, groups per mandate and restricted list, regions, clients for the portal and each registered system | no job: the realm file is committed with fixed demo secrets and imported by Keycloak at start |
 | Databases, roles | no job: first-start scripts of `ifp/postgres` |
-| Tables | no job: each service migrates its own tables at start; record tables by `ingest-<cell>` |
+| Tables | no job: each service migrates its own tables at start; record tables by `ingest-batch-<cell>` |
 | Generated files, policy data | no job: committed and baked into images; the compiler runs as a test |
-| Seed data | `ref-publish` (global), `seed-data-<cell>` (regional), then the real ingestion path `ingest-<cell>`, so seeding tests EP1 |
+| Seed data | `ref-publish` (global), `seed-data-<cell>` (regional), then the real ingestion path `ingest-batch-<cell>`, so seeding tests EP1 |
 | First projection builds | `first-builds-<cell>` through the real builder, so it tests EP2 |
 | The printed logins | `welcome` |
-| Later loads; audit check; erasure | `docker compose run --rm ingest-<cell> ...`, `docker compose --profile jobs run --rm admin-<cell> ...` |
+| Later loads; audit check; erasure | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose --profile jobs run --rm admin-<cell> ...` |
 
 ### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose)
 
@@ -875,13 +880,23 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Client | no wall + `M-EU-001`; no wall + `M-EU-002` | 2 | 2 |
 | Trading | no wall + `M-EU-001` | 1 | 1 |
 | Ops | no wall | 1 | 1 |
-| **Per cell** | | **8 builds = 8 running Ontop containers** | **8** |
+| **Per cell** | | **8 builds = 8 slots running Ontop** | **8** |
 
-- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 running Ontop containers and 16 agent
-  containers**. Ontop memory: 1 GB limit each (384 MB Java heap) = **8 GB per cell, 16 GB for both***.
+- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 slots running Ontop and 16 agent
+  containers**.
+- **The number of Ontop containers, stated** (the owner asked for it; [decisions.md](decisions.md),
+  section 4). Per cell the Compose files declare **12 containers from the Ontop image**:
+  - 10 pool slots. 8 serve the standing builds; 2 are spare. An idle slot runs its supervisor but no Java.
+  - `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>`, over the record tables. Both are in the
+    default start, with a 1 GB limit each.
+
+  So the default start runs **10 Ontop translators per cell, 20 in all**: 8 build slots + 2 steward
+  endpoints, per cell.
+- **Ontop memory:** 1 GB limit each (384 MB Java heap). Running translators use about **10 GB of limits per
+  cell, 20 GB for both***. A spare slot adds 1 GB only while it is assigned.
 - **Cap:** 10 live builds per cell (the pool): 8 standing + 2 spare for switch-overs and temporary builds for
   earlier dates. A request that finds no free slot is refused with "try later". The two steward endpoints
-  (1 GB each) are outside the pool.
+  are outside the pool and are not counted in the cap.
 - **Connections:** each slot's database pool is 4; `serving-db` allows 200 connections (fix C2).
 - **Platform caps** (settings, fixed from the measurements of the last branch*): rows per build; builds queued
   per person; lifetime of a temporary build.
@@ -924,7 +939,8 @@ conveniences for developers and each has a container equivalent.
   the US cell (synthetic stamp + cell setting) allows it.
 - **Cross-region questions (decision Q4), a later slice of this build.** A person picks a **cross-region
   context**: one working context per cell, each of which they are entitled to. The portal obtains a second
-  exchanged token for the other cell; `ask-service` (never the agent) hands it to the broker. Each cell's own
+  exchanged token for the other cell; `ask-service` (never the agent) hands it to the broker, over the
+  network `xr-<cell>`. Each cell's own
   session service issues its own session; in the other cell the session's purpose allows **aggregate
   templates only** (totals and counts over groups, with a minimum group size set in the contract, plus a
   per-person query budget). The other cell returns a signed envelope of totals and audits it in its own
@@ -944,8 +960,8 @@ be lower.
   Below it `preflight` prints a plain warning.
 - **Target:** the default start totals at most about 48 GB of memory limits.
 - Every service has a memory limit and log rotation (`max-size`, `max-file`) through one shared block.
-- The largest parts*: 16 running Ontop containers (1 GB limit each); two local-model containers; thirteen
-  database servers; two builders.
+- The largest parts*: 20 running Ontop translators (16 build slots and 4 steward endpoints, 1 GB limit each,
+  about 20 GB of limits); two local-model containers; thirteen database servers; two builders.
 - **Disk***: third-party images, in-house images on one shared base, the two model files (2.33 GB and
   0.12 GB, stored once), the build cache and the data volumes. The image store of current Docker keeps both
   the compressed and the unpacked copy of each image, so a download size must be multiplied by more than
@@ -999,7 +1015,7 @@ be lower.
 | Folder | What lives there | Owner |
 |---|---|---|
 | `compose.yaml` | The root Compose file: project `ifp`, includes the three files under `deploy/compose/` | platform |
-| `architecture/` | The validated drawings (already there) | owner + platform |
+| `architecture/` | The drawings: 01-05 (the validated proposal, aligned again with the owner's answers on 21 December 2026) and 06 (`06-compose-microservices`, the drawing of this design) | owner + platform |
 | `ontology/` | Lean bespoke ontology and SHACL shapes (Turtle files), one sub-folder per ontology domain (8). Every class carries an explicit link to its FIBO equivalent, or an explicit "no equivalent" marker; the compiler fails without one (decision D5). Invented stand-in taxonomies with the same structure as the licensed ones (decision D6). Glossary | ontology stewards |
 | `data-products/<family>/<product>/` | Data contract (ODCS), mapping to ontology terms, wall-tag rule, residency tag, declared inputs (lineage), the "synthetic" registration, synthetic generator | data-domain teams |
 | `agents/<agent>/` | Semantic contract, projection spec (including each relation chain and its depth), query templates, test questions with expected answers, instructions, the thin team layer of the image | each agent team |
@@ -1008,7 +1024,7 @@ be lower.
 | `policy/` | `opa` rules and their tests; named wall scopes; job role -> agent table; purposes; the model routing table | platform; reviewed by compliance |
 | `compiler/` | The schema compiler and its tests | platform |
 | `generated/` | Compiler output, **committed** so every change is reviewed, and baked into images: Ontop mappings and steward lenses, per-contract OpenAPI documents and MCP tool lists, numbered table migrations, data checks, policy data. Never edited by hand; a test fails if regenerating changes anything | generated |
-| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest`, `tick-ingest`, `tick-replay`, `xregion-broker`, `admin`, and the small jobs | platform |
+| `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, `admin`, and the small jobs | platform |
 | `libs/ifp_common/` | Shared Python package: settings, logs, errors, token and assertion checks, envelope signing and verification, audit client, the migration helper | platform |
 | `portal/api/`, `portal/web/`, `portal/api-contract/` | The Django project; the React application; the portal's committed OpenAPI document | portal team |
 | `deploy/` | Compose files, derived images (base, postgres, Ontop + driver + supervisor, OPA + policy, Keycloak + realm, front door), database first-start scripts | platform |
@@ -1077,7 +1093,13 @@ hardened perimeter, or Ontop's speed on Trino.
 
 ---
 
-## 10. How this maps to drawings 01-05
+## 10. How this maps to the drawings
+
+Drawing 06 (`architecture/06-compose-microservices`) is the drawing of this design. Drawings 01-05 are the
+proposal that was validated first. They were aligned again with the owner's answers on 21 December 2026.
+Sections 10.1 and 10.2 compare this design with drawings 01-05, quoting them as they stood before that
+update. A sample of the phrases in 10.1 still stands in the updated drawings*; 10.2 is explained under its
+heading.
 
 ### 10.1 What stays true
 
@@ -1089,6 +1111,12 @@ hardened perimeter, or Ontop's speed on Trino.
 
 ### 10.2 Statements this design contradicts or changes
 
+**This table is a record of what changed.** The phrases below are quoted from drawings 01-05 as they stood
+before the update of 21 December 2026. That update removed or corrected many of them, so they are no longer
+statements about the drawings in the repository. Not every row was checked again against the updated
+drawings*. Some rows about the technology of Option B (drawings 04 and 05) still match those two drawings*,
+which keep Option B as it was reviewed.
+
 | Drawing | Phrase as drawn | This design |
 |---|---|---|
 | 01 | "Specialised agents" band as the only callers; "Goal-driven agent (ad hoc)" | People (through the portal and `ask-service`) and other registered internal systems are callers too. The goal-driven agent is not in the first slice. |
@@ -1096,7 +1124,7 @@ hardened perimeter, or Ontop's speed on Trino.
 | 01 | "Time-series store" (a separate store) | Tables in the same PostgreSQL engine; still read only through the query API. |
 | 01 | "Projection build service (LLM + graph algorithms per projection)" | Graph algorithms only; the LLM step is designed and switched off (D9). |
 | 01 | "licensed schemes are loaded at build time" | No licences are held: invented stand-in taxonomies only (D6). |
-| 01 | "Every agent session carries agent id, wall scope ..., region and purpose" | It also names the person or system, one run, one conversation and the keyed hash of the question; it is issued per question turn and closed when the answer is filed. |
+| 01 | "Every agent session carries agent id, wall scope ..., region and purpose" | It also names the person or system, one run, one conversation and the keyed hash of the question; it is issued per question turn and closed after the answer is filed and released. |
 | 01 | "LLM gateway - model endpoint chosen per region" | Chosen per data class as well: walled or resident data only to the local model in the cell (Q6). |
 | 01, 02 | "Separate pools that scale independently"; "separate compute pools" | Separate containers with fixed limits; builds queue one at a time. Nothing scales in Compose. |
 | 02 | "C1 Session starts - the platform issues a session token ...; then the question or goal" | For a person the question comes first (it picks the agent), then the token. |
@@ -1153,9 +1181,9 @@ hardened perimeter, or Ontop's speed on Trino.
 | 05 | "typed parameters ... never pasted in as text" | Ontop takes SPARQL as text, so values are written into text - through strict typed encoders, with injection attempts as tests. |
 | 05 | "Never cached" | Still true for results. Reopening a stored answer is an archive read; the stored-SQL fallback keeps a translation, not results. |
 | 05 | "Trino batch pool ... kept apart" from serving | Steward queries share `record-db` with ingestion and builds; a statement time limit on the steward users keeps them from starving the others*. |
-| 01-05 | (not drawn) how the system is started | One Compose project, one command, two rendered cells, plain HTTP doors, one agent container per wall scope. |
+| 01-05 | (not drawn) how the system is started | One Compose project, one command, two rendered cells, plain HTTP doors, one agent container per wall scope. Drawn in 06. |
 
-Drawings 04 and 05 need a new drawing for this design. The owner asked for the architecture to be updated from the answers; the new drawing is made by its own branch.
+Drawing 06 (`architecture/06-compose-microservices`) is the drawing of this design. The owner asked for the architecture to be updated from the answers; drawing 06 and the update of drawings 01-05 are that update.
 
 ### 10.3 Slide content
 
@@ -1187,7 +1215,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 5 | Session tokens issued by an in-house session service; Keycloak signs in and carries entitlements as signed claims | Yes. Keycloak says who and what they hold; the session service says what this one session may see. |
 | 6 | Policy by Open Policy Agent alone (no OpenFGA) | Yes, while entitlements fit in token claims. |
 | 7 | Answers stored once, in the audit store; the portal keeps only pointers and generated titles; reopening re-checks access and restrictions | Yes. Otherwise erasure and new restrictions would miss the portal's copy. |
-| 8 | Demo wall scopes: 8 builds per cell (16 in all); a pool of 10 slots per cell | Yes; revisit the cap after the measurements of the last branch. |
+| 8 | Demo wall scopes: 8 builds per cell (16 builds in all); a pool of 10 slots per cell. With the two steward endpoints per cell: 10 running Ontop translators per cell, 20 in all | Yes; revisit the cap after the measurements of the last branch. |
 | 9 | Model routing default: the EU cell enforces "walled or resident -> local only" as if data were real; the US cell uses the synthetic-demo allowance | Yes; it shows both behaviours of your answer to Q6. |
 | 10 | The local model is a small open model on CPU. You set the pass mark: the longest acceptable answer time for a walled question | Measure in the last branch; plan graphics cards for production on-premises. |
 | 11 | All-walls view only on the steward and oversight route, not through agents | Yes for this build. |
@@ -1198,7 +1226,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 16 | Keycloak and the front door shared by both cells on the workstation | Yes; in production one directory, one front door per cell. |
 | 17 | Thin loop instead of LangGraph; in-house LLM gateway; Python builder instead of Spark; thin in-house catalog instead of OpenMetadata; no Airflow or Flink | Yes to all; each has a named replacement in section 9. |
 | 18 | Plain HTTP on `127.0.0.1` with one port per door, demo passwords with built-in defaults, `Secure` cookies off | Yes for the demo: it is what "one command, no manual step" costs. TLS and real secrets belong to production. |
-| 19 | One agent container per agent and wall scope (16 in all), declared up front | Yes. It closes the one real leak the reviews found. |
+| 19 | One agent container per agent and wall scope (16 agent containers in all), declared up front | Yes. It closes the one real leak the reviews found. |
 | 20 | Nothing a user types is stored in the portal: no saved questions, no own titles, no feedback comments | Yes for this build. |
 
 **Added by the reviews, still open**
@@ -1219,7 +1247,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | # | Risk | Mitigation |
 |---|---|---|
 | 1 | **A wall leak nobody notices.** A wrong tag at ingestion, a wrong grant, or a mapping error gives an answer that looks verified. A signature proves where a fact came from, not that it is right. | Tags as sets, NOT NULL with checks; the lineage check on derived products; RLS on the builder's own reads; "walls within scope" verified at publish by a different user; one user per build; three identity checks. Barrier tests on every publish: each build user tries every other schema; marker values unique to each wall are searched for in every other build, its vectors and its answers. Every test question has an expected answer computed independently in plain SQL. Generated files are committed and reviewed. |
-| 2 | **Agent code is untrusted.** It could try to carry facts between sessions or write its own answer. | One container per agent and wall scope; the gateway owns the transcript; the answer of record comes from the gateway; the session names one run and is closed when the answer is filed; the hostile-agent test. Residual: within one wall scope, one person's question could in theory influence a later one through agent code; one process per run limits it. |
+| 2 | **Agent code is untrusted.** It could try to carry facts between sessions or write its own answer. | One container per agent and wall scope; the gateway owns the transcript; the answer of record comes from the gateway; the session names one run and is closed after the answer is filed and released; the hostile-agent test. Residual: within one wall scope, one person's question could in theory influence a later one through agent code; one process per run limits it. |
 | 3 | **The local model decides whether walled questions work at all** (decision Q6), and it is a 4-billion-parameter model on CPU: speed and tool-calling quality are unmeasured*. | The `guided` plan mode, in which the model only writes the answer from signed envelopes; the stub for tests and weak machines; the US cell's synthetic-demo allowance; graphics cards for production. |
 | 4 | **The token chain is new**: Keycloak token, session token, service assertions, envelope signatures, two signing keys per cell. A mistake is a wall breach. | Formats written once in `docs/contracts/tokens.md` and implemented once in the shared library. Tests for the rules that matter: never two wall scopes in one token; a token for one build refused at another; an unsigned or foreign envelope refused at the gateway; a Keycloak token refused everywhere except the three services that take it; one cell's token refused in the other; a closed session refused. |
 | 5 | **Ontop**: no release since February 2026, new corporate owner, Java 11 image; speed on our table shapes unmeasured*; the supervisor that re-points a slot is our own and untested*. | Pinned image; internal networks and loopback only; documented accepted alerts; the "translate at build time" fallback rehearsed in a test. The query API hides Ontop behind templates, so it can be swapped. |
@@ -1242,21 +1270,23 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 
 Three candidate designs - "lean", "fidelity" (closest to the drawings) and "end-user" (web application
 first) - were judged choice by choice. The table is the final design's, with the "Final" column corrected
-where the build changed it. "Fix" refers to [reviews.md](reviews.md).
+where the build changed it. "Fix" refers to [reviews.md](reviews.md). Figures about third-party
+products in this table (sizes, memory, counts) come from the final design's research, not from our own
+measurement: they are marked *.
 
 | Choice | Lean | Fidelity | End-user | **Final** | Why the others lost |
 |---|---|---|---|---|---|
 | Table engine behind Ontop | PostgreSQL 18, one server | Iceberg + Polaris + RustFS + Trino | PostgreSQL 18, several servers | **PostgreSQL 18** | Owner's decision. Trino gives Ontop no keys, needs a lens per table and has open speed issues; it stays as the `lake` comparison. |
 | Database servers per cell | 2 (data, front) | 3 + lake | 5 by trust zone | **6 by trust zone** (the five of the final design plus a small server for latest tick values, fix C3) | One server keeps every wall behind grants alone. Separate servers let the network keep the portal, the slots and the query API away from the record and audit tables. Same image, so no disk cost. |
 | Vector store | pgvector in the build schema | Qdrant, one collection per build | pgvector in the build schema | **pgvector in the build schema** | Qdrant adds a service and a second credential system, and advises against many collections. Vectors should live and die with their build. |
-| Tick store | Partitioned PostgreSQL, RLS | ClickHouse | Partitioned PostgreSQL; live values public only | **Partitioned PostgreSQL**; per-build slice; latest values in their own small server under RLS | ClickHouse recommends 32 GB of memory and has no Ontop connector. Trading is now in the first slice, so walled live values are kept (lean's RLS), not dropped. |
+| Tick store | Partitioned PostgreSQL, RLS | ClickHouse | Partitioned PostgreSQL; live values public only | **Partitioned PostgreSQL**; per-build slice; latest values in their own small server under RLS | ClickHouse recommends 32 GB of memory* and has no Ontop connector. Trading is now in the first slice, so walled live values are kept (lean's RLS), not dropped. |
 | Identity | Keycloak per cell | One global Keycloak | One global Keycloak | **One global Keycloak** | A copy per cell is not how a firm's directory works and blocks cross-region questions. |
 | Where entitlements live | `opa` data file | OpenFGA | Rows in the session service | **Keycloak groups and attributes, as signed claims** | Owner's answer 22: entitlements are loaded into Keycloak and later come from the company directory. The other three each add a second source of truth. |
 | Who issues the session token | In-house session service | In-house session service (with a ticket step) | In-house session service, per turn | **In-house session service, per turn** | Unanimous. Keycloak issuing it needs a custom extension and is untested. Per turn, so each question re-checks entitlement. The ticket step is unnecessary once a platform service sits between portal and agent. |
 | Policy engine | OPA alone | OPA + OpenFGA | OPA alone | **OPA alone** | OpenFGA needs a database, a migration step and a sync, for relationships that already arrive as claims. |
-| Catalog | Tables, no service | Thin service + optional OpenMetadata | Thin `catalog-api` | **Thin `catalog-api`** | OpenMetadata costs 3-4.5 GB of disk and 6 GB of memory and its hiding of walled lineage is unverified; tables without a service couple three writers through a database. |
+| Catalog | Tables, no service | Thin service + optional OpenMetadata | Thin `catalog-api` | **Thin `catalog-api`** | OpenMetadata costs 3-4.5 GB of disk and 6 GB of memory* and its hiding of walled lineage is unverified*; tables without a service couple three writers through a database. |
 | Messaging | One Kafka node, optional | Kafka + Python processor + ClickHouse | One Kafka node, optional | **One Kafka 4.4 node + plain Python consumer, in the default start** | Flink is heavy for proving ordering; Redpanda is no longer open source; NATS would be thrown away. An idempotent insert makes a stream-processing library unnecessary. |
-| Build-job engine | Python job, run by hand | Spark jobs run by a controller | Python builder | **Python builder as a queue worker** | Spark adds a 659 MB image and 8 GB per run for synthetic volumes. A worker (not a hand-run job) is needed because the owner wants builds on request for earlier dates. |
+| Build-job engine | Python job, run by hand | Spark jobs run by a controller | Python builder | **Python builder as a queue worker** | Spark adds a 659 MB image* and 8 GB per run* for synthetic volumes. A worker (not a hand-run job) is needed because the owner wants builds on request for earlier dates. |
 | How Ontop containers start | Fixed slots named per agent; brief refusals at switch-over | A controller with control of Docker | Fixed pool of generic slots | **Fixed pool of 10 generic slots per cell; new build goes to a free slot, then switch** | Control of Docker is administrator-level power in one container. Named slots refuse requests during switch-over; a generic pool with spares keeps the old build live. |
 | Second barrier at Ontop | Network + user per slot + build-identity row | A build-gate service + one network per build | Network + user per build + identity row | **Supervisor admission check inside the Ontop image + user per build + identity probe** (fixes C1, D1) | The final design chose "user per build + identity check" alone. The reviews showed that check depends on the query API it is meant to guard, so an independent admission check came back - inside the Ontop image, not as a separate gate service or one network per build. |
 | How agents are packaged | One container each, shared kit | One container each, fixed service contract, team's choice inside | One container each from a platform runtime; one process per run | **Platform runtime + team layer; fixed contract; one container per agent and wall scope; one process per run** (fix A1) | All agree on the thin loop. One container per agent, as all three proposed, lets untrusted agent code hold two walls at once; one container per wall scope removes that. |
@@ -1265,7 +1295,7 @@ where the build changed it. "Fix" refers to [reviews.md](reviews.md).
 | How Django, React and agents connect | Portal gets the session token and calls the agent | Portal gets a single-use ticket; the agent redeems it | Portal calls a platform conversation service, which gets the token and calls the agent | **Portal -> `ask-service` -> agent** | Lean's portal holds a token the query API would accept. Fidelity's ticket works but leaves routing, receipts and stored answers in the portal. Automatic routing (owner's answer 21) needs a platform service anyway. |
 | Where answers are stored | Portal database | Portal database, with receipts | Audit store only | **Audit store only** | A portal copy outlives new restrictions and key-based erasure, and sits outside the trust boundary. |
 | Service-to-service proof | Networks + per-service tokens | Keycloak service accounts for agents | Signed service assertions, keys as files | **Service assertions inside a cell; Keycloak only for people and outside systems** | Keycloak on every internal call puts it in every hot path and on every network. |
-| LLM gateway and models | In-house; stub; embeddings inside | In-house; hosted first | In-house; stub first | **In-house; owns the run transcript; two real routes (local llama.cpp, hosted Claude API when a key is supplied) + stub; allow-listed way out** | Owner's D4 and Q6 require both routes and a rule between them. LiteLLM was compromised twice in 2026. |
+| LLM gateway and models | In-house; stub; embeddings inside | In-house; hosted first | In-house; stub first | **In-house; owns the run transcript; two real routes (local llama.cpp, hosted Claude API when a key is supplied) + stub; allow-listed way out** | Owner's D4 and Q6 require both routes and a rule between them. LiteLLM was compromised twice in 2026*. |
 | Embedding | Inside the gateway | Shared embedding service | Shared embedding service | **Shared embedding service** | Build and search must use the same model; the gateway should do one job. |
 | Audit | Chain in the data server | Own server + write-once bucket | Own server; bucket optional | **Own server and network; anchor in a named volume; no bucket in this build** | Audit in the data server shares its administrator path; the bucket's lock is untested and costs disk. |
 | Compose projects and profiles | One project per cell, everything twice | Global + cell; a "shell" profile on fixtures | Global + cell; core is the real path | **One project: a global part and two rendered cell parts; the default start is the owner's whole first build, with the local model** | The owner's one-command rule: separate projects need a wrapper script and several commands. A fixtures mode is a second code path that proves nothing about walls. |
@@ -1301,6 +1331,7 @@ it says otherwise.
 | `ask-service` | `registry-api` | `control` | assertion + session token | which agents have a live build for this context (filtered by wall scope) |
 | `ask-service` | `embedding` | `embed` | - (network membership) | routing similarity |
 | `ask-service` | `platform-db` | `platform-db-net` | database password | turn index |
+| `ask-service` | `xregion-broker` | `xr-<cell>` | assertion + the person's Keycloak token exchanged for the other cell | hand over the other cell's part of a cross-region question (decision Q4; added by branch 34) |
 | `session-service` | `keycloak` | `<cell>-id-session` | - (public keys) | fetch the keys that verify Keycloak tokens |
 | `session-service` | `opa` | `control` | assertion | may this caller hold this scope? is the scope within the entitlements? |
 | `session-service` | `audit-service` | `control` | assertion | session opened, session closed, approval given |
@@ -1336,8 +1367,8 @@ it says otherwise.
 | `projection-builder` | `embedding` | `embed` | - (network membership) | embed chunks |
 | `projection-builder` | `registry-api`, `opa`, `catalog-api`, `audit-service` | `control` | assertion | claim requests, publish, lineage and the synthetic flag, build events |
 | `first-builds` | `registry-api` | `control` | assertion | queue the demo builds; read their state |
-| `ingest` | `record-db` | `record` | a migration role (tables only); `ingest_writer` (INSERT only) | create record tables; append tagged rows |
-| `ingest` | `catalog-api`, `audit-service` | `control` | assertion | lineage, quality, declared inputs, run events |
+| `ingest-batch` | `record-db` | `record` | a migration role (tables only); `ingest_writer` (INSERT only) | create record tables; append tagged rows |
+| `ingest-batch` | `catalog-api`, `audit-service` | `control` | assertion | lineage, quality, declared inputs, run events |
 | `tick-replay` | `kafka` | `stream` | - | publish ticks |
 | `tick-ingest` | `kafka`; `record-db`; `live-db` | `stream`; `record`; `live` | -; `tick_writer`; `tick_writer` | consume, append history, update latest values |
 | `tick-ingest` | `audit-service` | `control` | assertion | one event per window |

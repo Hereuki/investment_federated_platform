@@ -29,7 +29,7 @@ Other documents and every test plan refer to these by id.
 | A1 | One agent container per agent and wall scope, declared up front; each on its own network. |
 | A2 | The LLM gateway owns the run transcript; the agent asks for the "next step" and hands back signed envelopes; it never sends free text or earlier turns to a model. |
 | A3 | The answer of record is the model output recorded by the gateway; it is filed in the audit store before it is shown. The agent's stream carries progress only. |
-| A4 | The session token names one run, one conversation and the keyed hash of the question; the session is closed when the answer is filed and refused afterwards. |
+| A4 | The session token names one run, one conversation and the keyed hash of the question; the session is closed after the answer is filed and released, and refused afterwards. |
 | A5 | Follow-ups: history is rebuilt by `ask-service` from stored answers under today's entitlements and restrictions and given to the gateway directly. A conversation is pinned to one context and one time pair. |
 | A6 | The barrier tests include a deliberately hostile agent image. |
 | **B - who may read what** | |

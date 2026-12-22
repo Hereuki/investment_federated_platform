@@ -124,6 +124,6 @@ Anything else is refused.
 | Which part delivers which promise, and which test proves it | [../traceability.md](../traceability.md) |
 | The plan of work, branch by branch | [../plan/delivery-plan.md](../plan/delivery-plan.md) |
 | How everything is tested | [../test-plans/README.md](../test-plans/README.md) |
-| The drawings (01 to 05) | the `architecture/` folder |
+| The drawings (01 to 06; 06 shows this build) | the `architecture/` folder |
 | The exact interfaces between services | `docs/contracts/` (written by its own branch) |
 | Measured sizes, memory and start-up time | `docs/runbook.md` (written by the last branch of the build) |

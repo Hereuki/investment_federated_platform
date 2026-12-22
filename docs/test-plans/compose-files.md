@@ -14,8 +14,8 @@ the build, so they run on every change.
 
 1. Start everything with one command, `docker compose up --build`, from the repository root: one project
    named `ifp`, with no other tool on the host, no file to create, no `.env` file and no profile to name.
-2. Declare every container up front: 10 Ontop slots and 8 agent containers per cell, the steward endpoints,
-   the three query API instances. Nothing mounts the Docker control socket.
+2. Declare every container up front: per cell 10 Ontop slots and the 2 steward Ontop endpoints (12 containers
+   from the Ontop image), 8 agent containers and the three query API instances. Nothing mounts the Docker control socket.
 3. Render the two cell files from one template; every cell service carries the cell suffix, every cell network
    and volume the cell prefix. The rendered files are committed and current.
 4. Publish only five host ports, all on `127.0.0.1`: 8080, 8081, 8082 (`edge`), 8090, 8091 (`api-door`).
@@ -46,7 +46,7 @@ the build, so they run on every change.
 | CPS-01 | L1 | `docker compose config` on the root file, in a clean checkout with an empty environment | Valid; project name `ifp`; no warning about an unset variable | shape 1, 4 |
 | CPS-02 | L1 | Render the cell files in a container and compare with the committed ones | Identical | shape 2 |
 | CPS-03 | L1 | From the resolved configuration: list every name | No duplicates; every cell service ends in `-eu` or `-us`; every cell network and volume starts with `eu-` or `us-` | shape 2 |
-| CPS-04 | L1 | Count per cell: Ontop slots, agent containers, query API instances, database servers | 10; 8; 3; 6 | shape 7, fix A1, C4, C3 |
+| CPS-04 | L1 | Count per cell: Ontop slots, steward Ontop endpoints, agent containers, query API instances, database servers | 10; 2 (so 12 containers from the Ontop image); 8; 3; 6 | shape 7, fix A1, C4, C3 |
 | CPS-05 | L1 | List published ports | Exactly 8080, 8081, 8082, 8090, 8091, each on `127.0.0.1` | shape 3 |
 | CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile | None | owner's rule, conventions |
 | CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, the two `systems-public` networks and `egress`; every network has an explicit range; ranges do not overlap | design 7.2 |

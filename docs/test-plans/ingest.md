@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Element | `ingest-<cell>`: batch ingestion into the record tables. A one-shot job at start; `docker compose run` for later loads |
+| Element | `ingest-batch-<cell>`: batch ingestion into the record tables. A one-shot job at start; `docker compose run` for later loads. The container is named `ingest-batch-<cell>`; its source folder is `services/ingest` and its image `ifp/ingest` |
 | Folder | `services/ingest/` |
 | Design | sections 2.6, 3.1, 3.3, 7.4, 14 |
 | Enforcement | **EP1** |
@@ -51,9 +51,9 @@
 | ING-14 | L2 | Read the quarantine as `builder_reader` and as `steward_ro` | Refused or empty: the quarantine is all-walls data | fix B3 |
 | ING-15 | L1 | The audit client fails | No row is written | audit rule |
 | ING-16 | L2 | Check what was posted to the (fake) catalog | One lineage event per product run, with declared inputs; quality and freshness results | drawing 01 catalog |
-| ING-17 | L2 | Apply migrations twice; start two ingest containers at once | Each migration applies once | fix C6 |
+| ING-17 | L2 | Apply migrations twice; start two `ingest-batch` containers at once | Each migration applies once | fix C6 |
 | ING-18 | L2 | Add a new class to the ontology fixture and regenerate | A new numbered migration adds a table; existing data is untouched | fix C6 |
-| ING-19 | L4 | From the ingest container, try to reach `serving-db`, an agent, the internet | No route | design 7.2 |
+| ING-19 | L4 | From the `ingest-batch` container, try to reach `serving-db`, an agent, the internet | No route | design 7.2 |
 | ING-20 | L2 | Every member of every `walls` value in the record tables | Is a registered wall; the empty set appears only on products whose contract allows it | fix D2 |
 
 ## Test data

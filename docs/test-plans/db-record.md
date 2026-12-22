@@ -52,7 +52,7 @@ All six database plans share cases 01 to 05 (the image and its first start); the
 | DBR-16 | L2 | The "no overlapping periods" check on a per-entity slice with overlapping validity | Reported as a data-check failure | design 3.3 |
 | DBR-17 | L2 | Tick history: insert into a month with no partition yet | A partition exists or is created by the migration; the insert succeeds | design 3.1 |
 | DBR-18 | L4 | From `query-api`, `systems-query`, an Ontop slot, the portal, an agent: connect to `record-db` | No route | design 14 |
-| DBR-19 | L4 | The only containers on the record network | `record-db`, `projection-builder`, `ingest`, `tick-ingest`, the two steward Ontop endpoints | design 7.2 |
+| DBR-19 | L4 | The only containers on the record network | `record-db`, `projection-builder`, `ingest-batch`, `tick-ingest`, the two steward Ontop endpoints | design 7.2 |
 
 ## Test data
 

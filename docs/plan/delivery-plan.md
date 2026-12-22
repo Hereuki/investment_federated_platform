@@ -40,6 +40,10 @@ the steward route, the other systems and the cross-region totals.
 4. Generated files are current: regenerating `generated/` and the rendered cell files changes nothing.
 5. No file that must not be committed is in the branch (assistant tooling files, API keys, `.env` files).
 
+**Push the branch and `main` to `origin` after each green merge.** "Green" means the gate above has passed
+and the branch is merged into `main`. This is the owner's hand-over rule 6 (`docs/design/decisions.md`,
+section 3). A branch whose gate is not green is not merged.
+
 A branch adds its own checks to these. Every branch also writes the test code for the cases of its element's
 test plan; cases that depend on a later branch are marked "expected to fail until <branch>" in the code.
 
@@ -103,8 +107,8 @@ or regenerated after each merge.
   - `docker compose config --quiet` -> no error, no warning about unset variables (CPS-01).
   - `docker compose up --build -d` then `docker compose wait welcome`* -> exit code 0; `docker compose logs
     welcome` shows the five addresses.
-  - `docker compose ps` -> every standing container "healthy"; 10 slots, 8 agent containers, 3 query API
-    instances and 6 database servers per cell (CPS-04).
+  - `docker compose ps` -> every standing container "healthy"; 10 slots, 2 steward Ontop endpoints, 8 agent
+    containers, 3 query API instances and 6 database servers per cell (CPS-04).
   - Compose file checks CPS-02 to CPS-22 pass, including the network table and the call matrix (CPS-08,
     CPS-09).
   - `curl http://localhost:8080/` from the host -> a placeholder page; ports 8081, 8082, 8090, 8091 answer.
@@ -233,14 +237,14 @@ Each branch below ends with a **slice check**: the slice question, as far as the
 
 **12 `feat/record-ingest-ep1`**
 
-- **Delivers**: batch ingestion as the real EP1: generated migrations applied, mapping, validation, entity
-  resolution, tagging with wall sets, the lineage check on derived products, the quarantine, run events.
+- **Delivers**: batch ingestion as the real EP1, in the container `ingest-batch-<cell>`: generated migrations
+  applied, mapping, validation, entity resolution, tagging with wall sets, the lineage check on derived products, the quarantine, run events.
 - **Folders**: `services/ingest/`, `deploy/db/` (record role scripts).
 - **Depends on**: 08, 10, 11. **Parallel with**: 13, 17.
 - **Acceptance checks**: ING-01 to ING-18, ING-20 and DBR-01 to DBR-17 pass.
   **Slice check**: after the one command, the holdings and factor exposures of `M-EU-001` are in `record-db`
   with walls {`M-EU-001`}; the US-resident row was refused (ING-04).
-- **Merge gate**: the standard gate + L2 of ingest.
+- **Merge gate**: the standard gate + L2 of `ingest-batch`.
 
 **13 `feat/serving-registry-api`**
 
@@ -386,8 +390,8 @@ All of these start from S1 and can be built in parallel, except where noted.
   real; all eight demo builds expected live in both cells; each agent's test questions as L4 tests.
 - **Folders**: `agents/research|client|trading|ops/`.
 - **Depends on**: S1. **Parallel with**: 26 to 33.
-- **Acceptance checks**: ARS-01 to ARS-05, ACL-01 to ACL-06, ATR-01 to ATR-03, AOP-01 to AOP-07, ARK-04 to
-  ARK-07 pass with the stub model; JFB-06 (16 builds live).
+- **Acceptance checks**: ARS-01 to ARS-05, ACL-01 to ACL-06, ACL-14, ACL-15, ATR-01 to ATR-03, AOP-01 to
+  AOP-07, ARK-04 to ARK-07 pass with the stub model; JFB-06 (16 builds live).
 - **Merge gate**: the standard gate + L3 + these L4 cases.
 
 **26 `feat/access-query-api-mcp-and-platform-ops`**
@@ -481,7 +485,9 @@ All of these start from S1 and can be built in parallel, except where noted.
 
 - **Delivers**: first a written threat-model review of the cross-region outline (design 7.8); then the
   broker, the cross-region context, aggregate-only sessions, minimum group size and query budget, the
-  aggregate flag on envelopes. The broker joins the default start.
+  aggregate flag on envelopes. `ask-service` hands the request to the broker over the network `xr-<cell>`
+  (design 7.2, and the call-matrix row `ask-service` -> `xregion-broker` in design 14). The broker joins the
+  default start.
 - **Folders**: `docs/` (the review), `services/xregion-broker/`, `services/query-api/`,
   `services/session-service/`, `services/llm-gateway/`, `services/ask-service/`, `portal/`.
 - **Depends on**: 25, 33, and the review being accepted. **Parallel with**: phase E preparation.

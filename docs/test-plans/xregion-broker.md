@@ -4,7 +4,7 @@
 |---|---|
 | Element | `xregion-broker`: the only component with a path to both cells. It relays requests for **totals** between cells (decision Q4) |
 | Folder | `services/xregion-broker/` |
-| Design | sections 2.1, 7.2 (`xr-<cell>`), 7.8, 14; risk 13 |
+| Design | sections 2.1, 7.2 (`xr-<cell>`: the broker, and each cell's `ask-service`, `session-service` and `query-api`), 7.8, 14 (row `ask-service` -> `xregion-broker`); risk 13 |
 | Enforcement | none of its own: the aggregate-only rule is enforced by each cell's own query API (EP3) and gateway (EP4) |
 
 This slice is built late and only after a written threat-model review*. The cases below are the checks that
@@ -45,7 +45,7 @@ review must keep or sharpen.
 | XRB-09 | L4 | The home gateway receives an envelope signed by the other cell without the aggregate flag | Refused | EP4, design 7.8 |
 | XRB-10 | L4 | The home gateway receives a flagged aggregate envelope signed by the other cell's published key | Accepted; route decided as for resident data of both cells (local model) | design 7.8, section 11 item 15 |
 | XRB-11 | L4 | Search the home cell's stores, audit payloads and logs for US marker values after XRB-03 | None: only totals crossed | decision Q4 |
-| XRB-12 | L4 | From the broker, resolve and connect to anything other than each cell's session service and query API | No route | design 7.2 |
+| XRB-12 | L4 | From the broker, resolve and connect to anything that is not a member of `xr-eu` or `xr-us` (the members are each cell's `ask-service`, session service and query API) | No route | design 7.2 |
 | XRB-13 | L4 | Stop the broker; ask a single-cell question; ask a cross-region question | Single-cell works; cross-region is refused with a reason | design 2.1 |
 | XRB-14 | L1 | Health endpoints; any unknown path | 200; 404 | conventions |
 

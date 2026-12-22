@@ -1,0 +1,220 @@
+"""What stands behind a route (api/llm-gateway.md, section 7).
+
+    output = await backend.call(run, request)
+
+Every backend gets the run (read-only) and the exact request the gateway built
+(app.transcript.Run.request) and returns a ModelOutput. A backend that cannot answer raises
+IfpError with the code of section 7: the step fails, the run ends, and nothing is sent to
+another route.
+
+Built in this branch (19): `stub` (7.1). Not built yet: `llama` (7.2, branch 28
+feat/access-local-model) and `anthropic` (7.3, branch 29 feat/access-hosted-route-and-fake);
+a step on either is 501 not_implemented and ends the run as failed. Without an API key the
+hosted route is never chosen at all ("not configured").
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+import httpx
+
+from ifp_common.errors import IfpError
+
+from app import schema
+from app.transcript import NOTHING_FOUND, Run
+
+
+@dataclass
+class ModelOutput:
+    """One model call's outcome, as the gateway reads it."""
+
+    kind: str  # final, tool_requests, refused, cut_off
+    stop_reason: str  # end_turn, tool_use, refusal, max_tokens
+    model: str  # the model that answered
+    blocks: list[dict]  # the content blocks, recorded unchanged in the transcript
+    text: str | None = None
+    tool_calls: list[dict] = field(default_factory=list)  # {"id", "name", "input"}
+    refusal_category: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    raw: dict = field(default_factory=dict)  # the response as received (audit payload "response")
+    vendor_status: int | None = None
+    vendor_error_type: str | None = None
+
+
+class Backend:
+    name = "backend"
+
+    async def call(self, run: Run, request: dict) -> ModelOutput:  # pragma: no cover - interface
+        raise NotImplementedError
+
+    async def ready(self) -> bool:
+        return True
+
+    async def aclose(self) -> None:
+        return None
+
+
+# ------------------------------------------------------------------ 7.1 the stub
+
+
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "each", "every", "for", "from", "give", "given", "in", "is",
+    "it", "its", "of", "on", "one", "or", "the", "this", "that", "to", "what", "which", "with", "how", "me",
+    "returns", "return", "s",
+})
+_TOKEN_EDGE = ".,;:!?\"'()[]{}<>"
+_EXAMPLE = re.compile(r"for example ([A-Za-z0-9._-]+)")
+
+
+def _words(text: str) -> set[str]:
+    return {word for word in _WORD.findall(text.lower()) if word not in _STOP}
+
+
+def _tokens(question: str) -> list[str]:
+    """The words of the question as written, without surrounding punctuation."""
+    out = []
+    for raw in question.split():
+        token = raw.strip(_TOKEN_EDGE)
+        if token:
+            out.append(token)
+    return out
+
+
+def _shape(identifier: str) -> str:
+    """The letters before the first dash: FND for FND-GL-0001."""
+    return identifier.split("-", 1)[0]
+
+
+def _candidates(prop: dict, tokens: list[str], used: set[str]) -> str | None:
+    """A value for one string parameter, taken literally from the question: a token that
+    matches the parameter's pattern (or enum), holds a digit (an identifier, not a word), and,
+    when the parameter's description gives an example, has the example's shape (the letters
+    before its first dash). The first such token not yet used."""
+    enum = prop.get("enum")
+    if isinstance(enum, list):
+        for token in tokens:
+            if token in enum and token not in used:
+                return token
+        return None
+    types = prop.get("type") if isinstance(prop.get("type"), list) else [prop.get("type")]
+    if "string" not in types:
+        return None
+    example = _EXAMPLE.search(prop.get("description") or "")
+    for token in tokens:
+        if token in used or not any(ch.isdigit() for ch in token):
+            continue
+        if example is not None and _shape(token) != _shape(example.group(1)):
+            continue
+        if schema.check(token, {key: value for key, value in prop.items() if key in schema.KNOWN}) is None:
+            return token
+    return None
+
+
+def stub_tool_call(run: Run) -> dict | None:
+    """Model mode, step 1 (7.1): the tool whose name and description share the most words
+    with the question (ties: the first in the tool list), with only the parameters whose value
+    appears literally in the question. None when a required parameter cannot be filled."""
+    asked = _words(run.question)
+    best, best_score = None, 0
+    for tool in run.agent.tools:
+        score = len(asked & (_words(tool.name.replace("_", " ")) | _words(tool.description)))
+        if score > best_score:
+            best, best_score = tool, score
+    if best is None:
+        return None
+    properties = best.input_schema.get("properties", {})
+    required = best.input_schema.get("required", [])
+    tokens, used, parameters = _tokens(run.question), set(), {}
+    for name in required:
+        value = _candidates(properties.get(name, {}), tokens, used)
+        if value is None:
+            return None
+        parameters[name] = value
+        used.add(value)
+    if schema.check(parameters, best.input_schema) is not None:
+        return None
+    return {"name": best.name, "input": parameters}
+
+
+def stub_answer(run: Run) -> str:
+    """The stub's answer (7.1): the statement of every fact in the transcript, each followed by
+    its reference, joined by spaces, in transcript order. With no fact, exactly the
+    "nothing found" sentence."""
+    if not run.facts:
+        return NOTHING_FOUND
+    return " ".join(f"{fact.statement} [{fact.ref}]" for fact in run.facts)
+
+
+class StubBackend(Backend):
+    """A deterministic stand-in inside the gateway. No network, no download. It can never
+    invent a value: its answer is made of the envelopes' statements only."""
+
+    name = "stub"
+    model = "stub"
+
+    async def call(self, run: Run, request: dict) -> ModelOutput:
+        asked_before = any(block.get("type") == "tool_use" for round_ in run.rounds for block in round_["blocks"])
+        text = None
+        if run.route.plan_mode == "model" and not asked_before:
+            call = stub_tool_call(run)
+            if call is None:
+                text = NOTHING_FOUND  # 7.1: a required parameter cannot be filled
+            else:
+                tool_id = f"toolu_stub_{run.steps + 1:02d}_01"
+                block = {"type": "tool_use", "id": tool_id, "name": call["name"], "input": call["input"]}
+                return self._output("tool_requests", "tool_use", [block], request,
+                                    tool_calls=[{"id": tool_id, "name": call["name"], "input": call["input"]}])
+        if text is None:
+            text = stub_answer(run)
+        return self._output("final", "end_turn", [{"type": "text", "text": text}], request, text=text)
+
+    def _output(self, kind: str, stop_reason: str, blocks: list[dict], request: dict, **kw) -> ModelOutput:
+        size_in = len(request["system"]) + sum(len(str(message["content"])) for message in request["messages"])
+        size_out = sum(len(str(block)) for block in blocks)
+        raw = {"type": "message", "role": "assistant", "model": self.model, "content": blocks,
+               "stop_reason": stop_reason}
+        return ModelOutput(kind=kind, stop_reason=stop_reason, model=self.model, blocks=blocks, raw=raw,
+                           input_tokens=max(1, size_in // 4), output_tokens=max(1, size_out // 4), **kw)
+
+
+# ------------------------------------------------------------------ 7.2 and 7.3: later branches
+
+
+class NotBuiltBackend(Backend):
+    """A backend of a later branch. A step on it is 501 not_implemented; nothing is sent."""
+
+    def __init__(self, name: str, model: str, branch: str):
+        self.name = name
+        self.model = model
+        self.branch = branch
+
+    async def call(self, run: Run, request: dict) -> ModelOutput:
+        raise IfpError(501, "not_implemented",
+                       f"The {self.name} route of the gateway is built in a later branch ({self.branch}).")
+
+
+class LlamaPlaceholder(NotBuiltBackend):
+    """LOCAL_ROUTE=llama before branch 28: steps are 501, but /readyz still asks the llama.cpp
+    server's GET /health (6.7), so the ready check says what the contract says."""
+
+    def __init__(self, base_url: str, *, transport: httpx.AsyncBaseTransport | None = None):
+        super().__init__("llama", "Qwen3-4B-Q4_K_M", "28 feat/access-local-model")
+        self._health = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=3.0, follow_redirects=False,
+                                         trust_env=False, transport=transport)
+
+    async def ready(self) -> bool:
+        try:
+            return (await self._health.get("/health")).status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    async def aclose(self) -> None:
+        await self._health.aclose()
+
+
+def hosted_placeholder(model: str) -> NotBuiltBackend:
+    return NotBuiltBackend("anthropic", model, "29 feat/access-hosted-route-and-fake")

@@ -32,7 +32,7 @@
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | ART-01 | L1 | Start a run with fakes for gateway and query API (`model` mode) | Events: status, tool started, tool finished, done. The gateway received only "next step" calls and envelopes | fix A2 |
-| ART-02 | L1 | The same in `guided` mode with the slice question | The runtime picks `factor_exposure_changes` with the mandate and week parameters extracted from the question; then one "write the answer" step | design 5.1 |
+| ART-02 | L1 | The same in `guided` mode with the slice question | The runtime picks `factor_exposure_changes` with its one parameter, the portfolio of the matched test question (`PRT-EU-M001`); the operation has no week parameter: the data supplies the change. Then one "write the answer" step. A test question of the other cell or of another scope is never matched | design 5.1 |
 | ART-03 | L1 | `guided` mode, a question matching no template | An "I cannot answer this from my approved queries" outcome; no tool is called with guessed parameters | design 5.1 |
 | ART-04 | L1 | The gateway asks for a tool that is not in the agent's contract | The runtime does not call it; an error event is emitted | EP3 |
 | ART-05 | L1 | The query API refuses (stale build) | The refusal and its reason are handed to the gateway as the tool result; the run ends with the reason | "never silently empty" |

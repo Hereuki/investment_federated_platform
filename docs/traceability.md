@@ -13,7 +13,7 @@ How to read it:
   `query-api-us`). Design sections refer to `docs/design/design.md`.
 - Test ids refer to the plans in `docs/test-plans/` (for example QRY-15 is in `query-api.md`). "Fix" refers to
   `docs/design/reviews.md`.
-- Data-product names are proposals*: the branch that writes `data-products/` fixes them and corrects this page.
+- Data-product names are those of `data-products/` (21 products; `docs/contracts/demo-world.md`, section 6).
 - **Tailored embeddings = per-agent chunk text over one shared embedding model.** Each agent's projection spec
   says which text is cut into chunks and how; all chunks are embedded by the same model
   (`BAAI/bge-small-en-v1.5`), so a build and a later search always match. A separate embedding model per agent
@@ -24,15 +24,15 @@ How to read it:
 | Slide item | What it is here | Service | Store | Demo data product | Test that proves it |
 |---|---|---|---|---|---|
 | **Layer 1 - Investment data mesh** (federated domain ownership, published as data products) | Five families of synthetic data products, each with a contract, an owner, a wall rule, a residency tag and a generator | `ref-publish`, `seed-data` (generators) | Volumes `global-ref`, `<cell>-landing` | All products of section 2 | DPR-01, DPR-06, DPR-13 (`data-products.md`) |
-| **Layer 2 - Unified catalog of investment data assets** (lineage, quality, freshness, glossary, ownership and data contracts) | A thin catalog service storing open formats, filtered by wall | `catalog-api` | `platform-db`, database `catalog` | Every product's contract; `data-quality-metrics` | CAT-01, CAT-04, CAT-06, CAT-07 (`catalog-api.md`); AOP-04 (`agent-ops.md`) |
-| **Layer 3 - Ingestion and labeling** (batch loader, streaming ingest, map and validate, entity resolution) | Batch ingestion and a tick consumer; every row tagged with walls, residency and both dates; rows that fail go to the quarantine | `ingest-batch`, `tick-replay`, `tick-ingest`, `kafka` | `record-db` (schemas `rec`, `ts`, quarantine), `live-db` | `security-master` (identifier crosswalk), `tick-quotes`, and every other product | ING-01, ING-04, ING-05, ING-09, ING-13 (`ingest.md`); TIN-01, TIN-03 (`tick-ingest.md`) |
+| **Layer 2 - Unified catalog of investment data assets** (lineage, quality, freshness, glossary, ownership and data contracts) | A thin catalog service storing open formats, filtered by wall | `catalog-api` | `platform-db`, database `catalog` | Every product's contract; the quality score and freshness ingestion computes for each product | CAT-01, CAT-04, CAT-06, CAT-07 (`catalog-api.md`); AOP-04 (`agent-ops.md`) |
+| **Layer 3 - Ingestion and labeling** (batch loader, streaming ingest, map and validate, entity resolution) | Batch ingestion and a tick consumer; every row tagged with walls, residency and both dates; rows that fail go to the quarantine | `ingest-batch`, `tick-replay`, `tick-ingest`, `kafka` | `record-db` (schemas `rec`, `ts`, quarantine), `live-db` | `reference.security_master` (entity resolution by platform id), `market.ticks`, and every other product | ING-01, ING-04, ING-05, ING-09, ING-13 (`ingest.md`); TIN-01, TIN-03 (`tick-ingest.md`) |
 | **Layer 4 - Core common investment graphs** (eight named graphs) with the **investment ontology** (eight domains) | Named groups of record tables, not separate stores; a lean ontology with a FIBO link per class; a compiler that derives tables, mappings, API documents and checks | the schema compiler (build time); `ingest-batch` | `record-db`; `ontology/`, `generated/` in the repository | Section 3 lists the products per core graph | OLG-02, OLG-05, OLG-06 (`ontology.md`); CMP-01, CMP-04, CMP-12 (`schema-compiler.md`) |
 | **Layer 5 - Investment knowledge graph** | A **virtual** graph: append-only bitemporal node and edge tables in PostgreSQL, read in ontology terms through Ontop. No graph database (decision D3) | Ontop slots and steward endpoints (translation); `ingest-batch` (writes) | `record-db` | All products, as rows of one graph | ONT-10, ONT-18 (`ontop-supervisor.md`); DBR-06 to DBR-11, DBR-15 (`db-record.md`); QRY-01 (`query-api.md`) |
-| **Layer 6 - Runtime graph projections** (one per agent; tailored embeddings and relationship weighting) with the **projection build service** | One frozen build per agent, wall scope, region and time pair: copied tables, weights, derived edges, per-agent chunk text embedded by the shared model; 8 live builds per cell | `projection-builder`, `registry-api`, `embedding`, `first-builds`, Ontop slots | `serving-db` (one schema and one user per build, pgvector table inside) | Per agent: Research - `issuers`, `supply-chain-links`, `esg-scores`, `research-notes`, `news-items`; Risk - `holdings`, `factor-exposures`, `benchmarks`, `macro-indicators`; Client - `clients`, `mandates`, `regulatory-regimes`; Trading - `orders-and-executions`, `venues`, `tick-quotes`; Ops - `funds`, `data-quality-metrics` | BLD-01, BLD-02, BLD-08, BLD-12, BLD-25 (`projection-builder.md`); DBS-06, DBS-11 (`db-serving.md`); EMB-11 (`embedding-model.md`); JFB-06 (`job-first-builds.md`) |
+| **Layer 6 - Runtime graph projections** (one per agent; tailored embeddings and relationship weighting) with the **projection build service** | One frozen build per agent, wall scope, region and time pair: copied tables, weights, derived edges, per-agent chunk text embedded by the shared model; 8 live builds per cell | `projection-builder`, `registry-api`, `embedding`, `first-builds`, Ontop slots | `serving-db` (one schema and one user per build, pgvector table inside) | Per agent, the main products: Research - `reference.issuers`, `reference.sector_classification`, `reference.officers`, `alternative.supply_chain`, `alternative.esg_scores`, `alternative.macro_linkages`, `internal.deal_events`; Risk - `internal.holdings`, `internal.mandates`, `reference.fund_holdings`, `derived.factor_exposures`, `reference.risk_factors`, `market.factor_returns`; Client - `internal.clients`, `internal.mandates`, `internal.engagements`, `reference.funds`; Trading - `internal.holdings`, `reference.security_master`, `market.eod_prices`, `market.ticks`; Ops - `reference.funds`, `reference.regional_funds`, `reference.fund_holdings` | BLD-01, BLD-02, BLD-08, BLD-12, BLD-25 (`projection-builder.md`); DBS-06, DBS-11 (`db-serving.md`); EMB-11 (`embedding-model.md`); JFB-06 (`job-first-builds.md`) |
 | **Layer 7 - Specialised agents** (Research, Risk, Client, Trading, Ops) reached through the **agent access layer** | Five agents in eight containers per cell (one per agent and wall scope); the only ways in are the query API and the LLM gateway; people come through the portal and the ask service | agent containers, `ask-service`, `session-service`, `opa`, `query-api`, `llm-gateway`, `portal`, `edge` | none of their own (answers are stored once, in `audit-db`) | The test questions of each agent's contract | ARK-03, ARK-04, ARS-03, ACL-03, ATR-03, AOP-03 (the five agent plans); ART-30 to ART-45 (`agent-runtime.md`); WEB-12 (`web-app.md`) |
-| **Promise 1 - Low-latency market data ingestion** | A replayed tick stream through a broker and a consumer. Ordering and time rules are proven; **latency is not** | `tick-replay`, `kafka`, `tick-ingest` | `record-db` schema `ts`; `live-db` | `tick-quotes` | TRP-01, TIN-01, TIN-13, ATR-04. Not proven: speed (`docs/design/left-out.md`) |
-| **Promise 2 - Time-series point-in-time storage** | Append-only series with as-of and known-at on every value; each build pinned to one time pair; a restatement is a new row | `ingest-batch`, `tick-ingest`, `projection-builder`, `query-api` (`series_at`, `latest_value`) | `record-db` schema `ts`; the tick slice in each build; `live-db` | `eod-prices`, `macro-indicators`, `factor-returns`, the restated figure (4.0% then 4.2%) | DBR-15, ING-10, BLD-07, ATR-05, ATR-08, QRY-16, ARK-08 |
-| **Promise 3 - Information barriers between mandates** | Wall tags as sets on every row; four enforcement points; one build, one database user, one Ontop slot and one agent container per wall scope; a count of what is withheld, never its content | EP1 `ingest-batch`; EP2 `projection-builder`; EP3 `session-service`, `opa`, `query-api`, Ontop supervisor; EP4 `llm-gateway`; `oversight-service` | `record-db` (row-level security), `serving-db` (user per build), `live-db` (row-level security) | `mandates`, `holdings`, `clients`, `orders-and-executions`, `research-notes`, `restricted-lists`, `factor-exposures`, `firm-exposure-totals` (the row with two walls); one marker value per wall | ING-05, BLD-02, BLD-04, DBS-17, DBS-18, SES-02, POL-07, ONT-02, QRY-15, LLM-05, ARK-05, ARS-04, ART-45, CPS-10 |
+| **Promise 1 - Low-latency market data ingestion** | A replayed tick stream through a broker and a consumer. Ordering and time rules are proven; **latency is not** | `tick-replay`, `kafka`, `tick-ingest` | `record-db` schema `ts`; `live-db` | `market.ticks` | TRP-01, TIN-01, TIN-13, ATR-04. Not proven: speed (`docs/design/left-out.md`) |
+| **Promise 2 - Time-series point-in-time storage** | Append-only series with as-of and known-at on every value; each build pinned to one time pair; a restatement is a new row | `ingest-batch`, `tick-ingest`, `projection-builder`, `query-api` (`series_at`, `latest_value`) | `record-db` schema `ts`; the tick slice in each build; `live-db` | `market.eod_prices`, `market.macro_series`, `market.factor_returns`; the restated figure (4.0% then 4.2%) in `reference.fund_holdings`; the two dated versions of `derived.factor_exposures` | DBR-15, ING-10, BLD-07, ATR-05, ATR-08, QRY-16, ARK-08 |
+| **Promise 3 - Information barriers between mandates** | Wall tags as sets on every row; four enforcement points; one build, one database user, one Ontop slot and one agent container per wall scope; a count of what is withheld, never its content | EP1 `ingest-batch`; EP2 `projection-builder`; EP3 `session-service`, `opa`, `query-api`, Ontop supervisor; EP4 `llm-gateway`; `oversight-service` | `record-db` (row-level security), `serving-db` (user per build), `live-db` (row-level security) | `internal.mandates`, `internal.holdings`, `internal.clients`, `internal.deal_events` (the restricted list), `derived.factor_exposures`, the walled series of `market.ticks`; one marker value per wall. A row with two walls is not in the demo data: ING-07 uses a fixture | ING-05, BLD-02, BLD-04, DBS-17, DBS-18, SES-02, POL-07, ONT-02, QRY-15, LLM-05, ARK-05, ARS-04, ART-45, CPS-10 |
 | **Promise 4 - Multi-jurisdiction data residency** | Two cells, EU and US: separate databases, networks, keys and audit trails; a residency tag checked by the database; walled or resident data only to the local model in its cell; only totals cross | everything, twice; `xregion-broker` for totals; `llm-gateway` for the model rule | every store, once per cell | Regional packs of each cell; the one row with the wrong residency | ING-04, DBR-08, TIN-06, SES-17, JKI-07, CPS-12, CPS-26, LLM-10, LLM-28, ACL-06, XRB-04, XRB-11 |
 | **Promise 5 - Tamper-evident audit trail** | A chain of events with keyed hashes, one writer, an anchor outside the audit database; work refused when it cannot be recorded; text encrypted per person, erasable by destroying a key | `audit-service`, `audit-anchor`, `admin` (verify) | `audit-db`; volume `<cell>-audit-anchor` | Every question and answer of the demo | AUD-01, AUD-02, AUD-03, AUD-10, AUD-12, AUD-15, DBA-07, ASK-06, QRY-11, LLM-08 |
 | **Promise 6 - Auto-scaling: batch versus real-time** | **Not delivered by this build.** Batch work (ingestion, builds) and real-time work (ticks, queries) run in separate containers with fixed limits; nothing scales in Docker Compose | `projection-builder`, `ingest-batch` (batch) apart from `tick-ingest`, `query-api` (real-time) | separate servers: `record-db`, `serving-db`, `live-db` | - | CPS-13 shows the limits; BLD-17 shows queries are served during a rebuild. Scaling itself is listed as not proven (`docs/design/left-out.md`); it arrives with Kubernetes on-premises |
@@ -40,38 +40,35 @@ How to read it:
 ## 2. The synthetic data products, per data-mesh family
 
 All are invented. "Resident" means the product is generated per cell and may not leave it. The wall rule is
-what ingestion (EP1) applies to each row.
+what ingestion (EP1) applies to each row. The source of this table is `docs/contracts/demo-world.md`,
+section 6.
 
 | Family (drawing 01) | Product | What it holds | Residency | Wall rule |
 |---|---|---|---|---|
-| **Market data** | `eod-prices` | end-of-day prices | global | no wall |
-| | `tick-quotes` | replayed quotes, with awkward cases (late, repeated, unknown, malformed) and one private quote | global; the private quote resident | no wall; the private quote behind a mandate |
-| | `corporate-actions` | splits and dividends | global | no wall |
-| | `macro-indicators` | macro series with the stand-in macro taxonomy | global | no wall |
-| **Reference data** | `security-master` | instruments and the dated ISIN / LEI / FIGI crosswalk (synthetic identifiers) | global | no wall |
-| | `issuers` | issuers and corporate structure | global | no wall |
-| | `officers-and-boards` | officers and board members (people) | global | no wall |
-| | `sector-taxonomy` | stand-in sector hierarchy with dated membership | global | no wall |
-| | `risk-factor-taxonomy` | stand-in risk-factor scheme | global | no wall |
-| | `benchmarks` | benchmarks and constituents | global | no wall |
-| | `venues` | trading venues | global | no wall |
-| | `regulatory-regimes` | stand-in regulatory taxonomy | global | no wall |
-| **Alternative data** | `esg-scores` | scores in a stand-in ESG framework | global | no wall |
-| | `supply-chain-links` | supplier and customer links | global | no wall |
-| | `news-items` | short invented news texts | global | no wall |
-| **Internal data** | `mandates` | mandates, guidelines, investment restrictions | resident | the mandate |
-| | `holdings` | positions per mandate | resident | the mandate |
-| | `clients` | client records (people and organisations) | resident | the mandate |
-| | `orders-and-executions` | orders and fills per mandate | resident | the mandate |
-| | `research-notes` | internal research notes | resident | no wall, or the restricted list for notes on a listed issuer |
-| | `restricted-lists` | which issuer is on which list | resident | the restricted list |
-| | `funds` | funds and their domiciles | resident | no wall, with a named approver |
-| | `engagements` | stewardship engagements with issuers | resident | no wall, with a named approver |
-| **Derived data** | `factor-returns` | returns per stand-in factor | global | no wall |
-| | `factor-exposures` | exposures per mandate, derived from `holdings` | resident | the walls of its inputs |
-| | `firm-exposure-totals` | totals across mandates | resident | the union of the mandates' walls |
-| | `peer-similarity` | peer scores from public inputs | global | no wall |
-| | `data-quality-metrics` | quality and freshness figures per product | resident | no wall, with a named approver |
+| **Reference data** | `reference.issuers` | issuers | global | no wall |
+| | `reference.security_master` | instruments (shares and bonds) and venues | global | no wall |
+| | `reference.sector_classification` | the stand-in sector hierarchy (three levels) with the dated classification of issuers | global | no wall |
+| | `reference.funds` | global funds with their portfolios, benchmarks, jurisdictions and the stand-in regulations | global | no wall |
+| | `reference.fund_holdings` | holdings of the global funds, with the restated figure | global | no wall |
+| | `reference.officers` | persons and their roles (chief executives, board seats) | global | no wall |
+| | `reference.risk_factors` | the stand-in risk-factor scheme | global | no wall |
+| | `reference.regional_funds` | funds and portfolios of the region | resident | no wall |
+| **Market data** | `market.eod_prices` | end-of-day close per instrument | global | no wall |
+| | `market.factor_returns` | daily return per stand-in factor | global | no wall |
+| | `market.macro_series` | monthly value per stand-in macro indicator | global | no wall |
+| | `market.ticks` | the replayed tick stream: five public price series and one walled mark series, with one planted bad tick | resident | per series: no wall, or the mandate |
+| **Alternative data** | `alternative.esg_scores` | ESG assessments of issuers | global | no wall |
+| | `alternative.supply_chain` | supplier links with their revenue share; peer links | global | no wall |
+| | `alternative.macro_linkages` | the stand-in macro indicators and the sensitivities of issuers to them | global | no wall |
+| **Internal data** | `internal.clients` | clients and client contacts (people) | resident | the mandate |
+| | `internal.mandates` | mandates, their portfolios and investment restrictions | resident | the mandate |
+| | `internal.holdings` | positions per mandate | resident | the mandate |
+| | `internal.engagements` | the stand-in ESG topics; stewardship engagements with issuers | resident | no wall, with a named approver |
+| | `internal.deal_events` | deal events about issuers on a restricted list | resident | the restricted list |
+| **Derived data** | `derived.factor_exposures` | factor exposures per mandate portfolio, in two dated versions, derived from `internal.holdings` | resident | the walls of its inputs |
+
+Not in the demo data: orders and executions, research notes, news items, corporate actions, totals across
+mandates, a product of data-quality metrics.
 
 ## 3. The synthetic data products, per core graph
 
@@ -79,31 +76,32 @@ The eight core graphs are named groups of record tables (design 3.1), not separa
 
 | Core graph (drawing 01) | Kind | Fed by | Used most by |
 |---|---|---|---|
-| Security and corporate structure | entity | `security-master`, `issuers`, `corporate-actions`, `venues`, `sector-taxonomy` | Research, Trading |
-| Fund / mandate / benchmark | entity | `funds`, `mandates`, `holdings`, `orders-and-executions`, `benchmarks`, `regulatory-regimes` | Risk, Client, Trading, Ops |
-| People and governance | entity | `officers-and-boards`, `restricted-lists` | Research |
-| Client | entity | `clients`, `mandates` | Client |
-| Risk factor and exposure | analytical | `risk-factor-taxonomy`, `factor-returns`, `factor-exposures`, `firm-exposure-totals` | Risk |
-| ESG and stewardship | analytical | `esg-scores`, `engagements` | Research |
-| Supply chain and peer | analytical | `supply-chain-links`, `peer-similarity` | Research |
-| Macro linkages | analytical | `macro-indicators` | Risk |
+| Security and corporate structure | entity | `reference.issuers`, `reference.security_master`, `reference.sector_classification`, `internal.deal_events` | Research, Trading |
+| Fund / mandate / benchmark | entity | `reference.funds`, `reference.fund_holdings`, `reference.regional_funds`, `internal.mandates`, `internal.holdings` | Risk, Client, Trading, Ops |
+| People and governance | entity | `reference.officers` | Research |
+| Client | entity | `internal.clients`, `internal.mandates` | Client |
+| Risk factor and exposure | analytical | `reference.risk_factors`, `derived.factor_exposures` | Risk |
+| ESG and stewardship | analytical | `alternative.esg_scores`, `internal.engagements` | Research, Client |
+| Supply chain and peer | analytical | `alternative.supply_chain` | Research |
+| Macro linkages | analytical | `alternative.macro_linkages` | Research, Risk |
 
-Outside the eight graphs, by design: series (`eod-prices`, `tick-quotes`) live in the series tables and are
-read by separate operations; documents (`research-notes`, `news-items`) become chunk text and vectors inside
-each build; `data-quality-metrics` feeds the catalog.
+Outside the eight graphs, by design: series (`market.eod_prices`, `market.factor_returns`,
+`market.macro_series`, `market.ticks`) live in the series tables and are read by separate operations; chunk
+text and vectors are made inside each build from entity rows (the demo has no document product); quality
+and freshness figures are computed at ingestion and kept by the catalog.
 
 ## 4. The eight ontology domains
 
-| Ontology domain (drawing 01) | Stand-in content in `ontology/` | Products that use it |
+| Ontology domain (drawing 01) | Folder and stand-in content in `ontology/` | Products that use it |
 |---|---|---|
-| Security and instruments | instrument and issuer classes | `security-master`, `issuers`, `venues`, `corporate-actions` |
-| Sector hierarchy | an invented sector scheme with dated membership | `sector-taxonomy` |
-| ESG framework | an invented framework | `esg-scores`, `engagements` |
-| Risk factor taxonomy | an invented factor scheme | `risk-factor-taxonomy`, `factor-returns`, `factor-exposures` |
-| Client and mandate taxonomy | mandate types, guideline types | `mandates`, `clients`, `funds` |
-| Regulatory | an invented set of regimes | `regulatory-regimes` |
-| Corporate governance taxonomy | roles and bodies | `officers-and-boards` |
-| Macro indicator taxonomy | indicator families | `macro-indicators` |
+| Security and instruments | `instruments/`: issuer, instrument, venue, fund | `reference.issuers`, `reference.security_master`, `reference.funds`, `reference.regional_funds` |
+| Sector hierarchy | `sectors/`, `taxonomies/sector-standin.ttl`: an invented sector scheme of three levels with dated membership | `reference.sector_classification` |
+| ESG framework | `esg/`, `taxonomies/esg-standin.ttl`: assessments, engagements, invented topics in three pillars | `alternative.esg_scores`, `internal.engagements` |
+| Risk factor taxonomy | `risk/`, `taxonomies/riskfactor-standin.ttl`: an invented factor scheme, factor exposures, benchmarks | `reference.risk_factors`, `market.factor_returns`, `derived.factor_exposures`, `reference.funds` (benchmarks) |
+| Client and mandate taxonomy | `clients/`: clients, contacts, mandates, restrictions, portfolios, holdings | `internal.clients`, `internal.mandates`, `internal.holdings`, `reference.fund_holdings`; the portfolios of `reference.funds` and `reference.regional_funds` |
+| Regulatory | `regulatory/`, `taxonomies/regulation-standin.ttl`: jurisdictions and an invented set of rules | `reference.funds` |
+| Corporate governance taxonomy | `governance/`: persons and roles, deal events; employees (marked, not loaded in the demo) | `reference.officers`, `internal.deal_events` |
+| Macro indicator taxonomy | `macro/`, `taxonomies/macro-standin.ttl`: invented indicators | `alternative.macro_linkages`, `market.macro_series` |
 
 ## 5. The four enforcement points, for reference
 

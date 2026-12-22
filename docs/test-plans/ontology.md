@@ -28,8 +28,11 @@ structure as a licensed one (sector schemes, risk-factor models, ESG frameworks)
 ## What it must refuse
 
 - A class with no FIBO link and no marker; a class or relation with no definition.
-- A class that belongs to no core graph and is not marked "reference only".
-- Any licensed taxonomy content: no real sector codes, factor names or framework texts.
+- A class of a domain that belongs to no core graph. There is no "reference only" mark. The
+  platform terms of `ontology/ifp.ttl` (the link node, the build identity, the marks) are not
+  classes of a domain and need no core graph.
+- Any licensed taxonomy content: no real sector codes, factor names or framework texts, and no
+  code that has the form of a real scheme's codes (`docs/contracts/generated-layout.md`, 2.5).
 - A shape that cannot be compiled into a data check.
 
 ## Test cases
@@ -41,12 +44,12 @@ structure as a licensed one (sector schemes, risk-factor models, ESG frameworks)
 | OLG-03 | L1 | Every FIBO link | Points at an identifier of the FIBO namespace with a well-formed address (the link is checked for form, not fetched from the internet) | decision D5 |
 | OLG-04 | L1 | Every class and relation has a definition and a label | Yes | glossary |
 | OLG-05 | L1 | Count the domain folders and the classes per domain | Eight domains, none empty | drawing 01 |
-| OLG-06 | L1 | Every class and relation is in at least one of the eight core graphs, or marked "reference only" | Yes; all eight core graphs have members | drawing 01 |
+| OLG-06 | L1 | Every class and relation of the eight domains is in at least one of the eight core graphs | Yes; all eight core graphs have members; no "reference only" mark exists | drawing 01 |
 | OLG-07 | L1 | Validate the shapes themselves (shapes of shapes) | Valid | SHACL as the one schema |
 | OLG-08 | L1 | Validate a fixture of good records and a fixture of bad records against the shapes | Good pass; each bad record is reported with the shape it breaks | drawing 01 map + validate |
 | OLG-09 | L1 | Every relation's two ends are classes that exist | Yes | consistency |
-| OLG-10 | L1 | Classes marked "describes a person" | At least: client person, officer or board member, employee; none of the instrument classes | decision Q5 |
-| OLG-11 | L1 | Search taxonomy files for a list of real scheme names and code patterns kept in the test | None found: stand-ins only | decision D6 |
+| OLG-10 | L1 | Classes marked "describes a person" | At least: client contact, person (officer or board member), employee (marked in the ontology; no demo product loads it); none of the instrument classes | decision Q5 |
+| OLG-11 | L1 | Search taxonomy files for a list of real scheme names (kept in the test as hashes: a guard, not a copy of a scheme) and for the code forms of real schemes (kept as patterns) | None found: stand-ins only, in names and in the form of the codes | decision D6 |
 | OLG-12 | L1 | Stand-in taxonomies: every membership has a from-date; a member that moves category has two dated rows | Yes | drawing 01 "taxonomy membership is dated" |
 | OLG-13 | L1 | The ontology has no class hierarchy cycle and no relation without a domain and a range | Yes | reasoning-safe subset |
 | OLG-14 | L1 | The build-identity term exists and is used by the compiler | Yes | fix D1 |
@@ -56,12 +59,21 @@ structure as a licensed one (sector schemes, risk-factor models, ESG frameworks)
 ## Test data
 
 - Fixture records, good and bad, per domain.
-- The list of real scheme names and code patterns to search for (kept in the test folder).
+- The list of real scheme names (as hashes) and code patterns to search for (kept in the test
+  folder).
 
 ## How to run
+
+The ontology has no image of its own. Today the L1 checks of the ontology, the data products and the agent folders run in the
+semantics checker:
+
+```
+docker build -f tests/semantics/Dockerfile --target test .
+```
+
+The cases that need the compiler (OLG-14, OLG-15) and the L3 case run when the compiler branch
+exists, in the compiler's `test` target:
 
 ```
 docker build --target test -f compiler/Dockerfile .
 ```
-
-The ontology has no image of its own: its checks run in the compiler's `test` target (ids OLG-..).

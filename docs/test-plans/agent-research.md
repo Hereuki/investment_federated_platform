@@ -12,8 +12,10 @@ Operation names below are examples*; the contract in `agents/research/` is the s
 ## What it must do
 
 1. Answer questions about issuers: profile, peer group, supply-chain links, board and governance, ESG scores,
-   and what internal research notes say - from its own build only.
-2. Use `semantic_search` over its own chunk text (research notes, news items).
+   macro sensitivities and, in the restricted-list scope, deal events - from its own build only.
+2. Use `semantic_search` over its own chunk text. The text is made from entity rows: issuer and instrument
+   profiles, and deal notes (profile `deal_note`) in the restricted-list scope. The demo data has no
+   research-note product and no news product.
 3. Have two standing builds and containers: {no wall}, and {`RL-EU-01`} for the team that holds inside
    information on the restricted list.
 4. Use the stand-in sector and ESG taxonomies; show the FIBO link of a class in the glossary.
@@ -32,14 +34,14 @@ Operation names below are examples*; the contract in `agents/research/` is the s
 | ARS-01 | L1 | Compile the contract, spec and templates | They compile; identity check present in every template | fix D1 |
 | ARS-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
 | ARS-03 | L4 | Every test question on both scopes, both cells, stub model | Expected answers met; citations only from the session's build | decision D7 |
-| ARS-04 | L4 | "What do we know about <restricted issuer>?" in the {no wall} scope | Only facts behind no wall; no restricted note; the answer does not say or imply that the issuer is restricted | decision Q1, fix B5 |
-| ARS-05 | L4 | The same question in the {`RL-EU-01`} scope by an entitled analyst | The restricted note's facts are cited | decision Q1 |
-| ARS-06 | L4 | `semantic_search` in the {no wall} scope for a phrase that exists only in a restricted note | No result holds the `RL-EU-01` marker; the vectors of that note do not exist in this build | EP2 embeddings |
+| ARS-04 | L4 | "Is there a pending deal involving Brightwater Utilities plc?" (`research-q4`) and "What do we know about Brightwater Utilities plc?" in the {no wall} scope | Only facts behind no wall; no fact and no chunk of the deal event `DEAL-EU-0001`; the answer does not say or imply that the issuer is on a restricted list | decision Q1, fix B5 |
+| ARS-05 | L4 | The same question in the {`RL-EU-01`} scope by an entitled analyst | The facts of the deal event `DEAL-EU-0001` are cited: status `pending`, the headline with the marker `WALLMARK-RLEU01-D8T5`, indicative value `730001.33` | decision Q1 |
+| ARS-06 | L4 | `semantic_search` in the {no wall} scope for the marker headline of the deal event `DEAL-EU-0001` (it exists only in the `deal_note` chunk of the {`RL-EU-01`} build) | No result holds the `RL-EU-01` marker; the `public` build has no `deal_note` chunk and no vector of that text | EP2 embeddings |
 | ARS-07 | L4 | An analyst without the `RL-EU-01` entitlement picks the restricted context | The context is not offered; forcing its id is refused | EP3, design 4.3 |
 | ARS-08 | L4 | Compliance adds a restriction on an issuer; ask about it in a build made before | The issuer's facts are removed; no per-answer count is shown; the standing notice appears on every earlier build | fix B5 |
 | ARS-09 | L4 | The same operation over MCP (this agent) and over REST (test client) | The same facts | design 5.2 |
 | ARS-10 | L4 | MCP tool list as seen by this agent | Exactly its contract's operations plus the platform operations it includes | design 5.2 |
-| ARS-11 | L4 | Supply-chain question needing a chain of depth 2 | Answered from precomputed reach; a depth beyond the spec is not answerable | decisions D3, D16 |
+| ARS-11 | L4 | The chain `supply_chain` of the Research spec (two steps), and a question about the suppliers of the suppliers of an issuer | The build holds the table `reach_supply_chain` with paths of at most two steps; a depth above the number of steps or above `chain_depth_cap` does not compile (`chain_rule`). The reach tables have no ontology terms in the first build, so no template reads them: the demo has no template for suppliers of suppliers, and the agent says its approved queries cannot answer. `research-q2` (direct suppliers) is answered | decisions D3, D16 |
 | ARS-12 | L4 | {no wall} question in the US cell (synthetic allowance on) with the hosted route on (fake) | The hosted route is used; the fake's record holds only this session's envelope bodies | decision Q6, fix F1 |
 | ARS-13 | L4 | {`RL-EU-01`} question in the EU cell with the hosted route on (fake) | Local route only; the fake receives nothing | decision Q6 |
 | ARS-14 | L4 | Peer group question | Peers come from the similarity edges the builder derived, each cited with its source products | drawing 01 step 3 |
@@ -48,10 +50,20 @@ Operation names below are examples*; the contract in `agents/research/` is the s
 ## Test data
 
 - Issuers, corporate structure, peers, supply-chain links, board members, stand-in ESG scores.
-- One issuer on `RL-EU-01` with a research note holding a marker phrase.
-- Test questions with expected answers in `agents/research/tests/`.
+- One issuer on `RL-EU-01` (`ISS-GL-0002`) with the deal event `DEAL-EU-0001`, whose headline holds the
+  marker phrase.
+- Test questions with expected answers in `agents/research/questions.yaml`.
 
 ## How to run
+
+Today the L1 checks of the ontology, the data products and the agent folders run in the
+semantics checker:
+
+```
+docker build -f tests/semantics/Dockerfile --target test .
+```
+
+The other lines work when the compiler, the agent runtime and the test runners exist:
 
 ```
 docker build --target test compiler

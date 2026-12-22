@@ -34,10 +34,10 @@ included, because the acceptance of branch 09 is "every printed login".
 | KCK-04 | L2 | `l2.sh` step 4 and `signin_test.py --after-restart` | passes |
 | KCK-05 | L2 | `signin_test.py`: the banner rendered with welcome's own code from the realm file; every printed login signs in; its token lists exactly that person's role, mandates, restricted lists and regions | passes |
 | KCK-06 | L2 | `signin_test.py`: sign-in, refreshed, exchanged and system tokens | passes |
-| KCK-07 | L2 | `signin_test.py`: the EU exchange, then the checks of `tokens.md` 2.5 for the EU and for the US platform | passes. The checks are written in the test; the real verifier `ifp_common.keycloak` comes with branch 17 |
+| KCK-07 | L2 | `signin_test.py`: the EU exchange, then the checks of `tokens.md` 2.5 for the EU and for the US platform; `l2.sh` step 6: the real verifier (`ifp_common.keycloak` in session-service) accepts the exchanged token and refuses the sign-in token with `keycloak_wrong_audience` | passes |
 | KCK-08 | L2 | `signin_test.py` | passes |
 | KCK-09 | L2 | `signin_test.py`: four redirect addresses, among them the US portal's | passes |
-| KCK-10 | L2 | `l2.sh` step 5 and `signin_test.py --many-groups` | passes; "accepted by the session service" expected to fail until 17 `feat/access-session-service` |
+| KCK-10 | L2 | `l2.sh` step 5 and `signin_test.py --many-groups`; "accepted by the session service": `l2.sh` step 6 (`services/session-service/l2/tests/kc_probe.py` against a real session-service of the EU cell) | passes, all of it (branch 17) |
 | KCK-11 | L3 | `stack_test.py --portal` | expected to fail until 22 `feat/portal-django-bff` (with 17). The removal of the group needs the operator's temporary administrator and is the operator check K15 of the contract |
 | KCK-12 | L4 | file half: `test_kck_files.py`; door: B16; host: `l2.sh` step 3 (test port) and `stack.sh` (port 8082 of the platform) | file, door and host halves pass in L1 and L2; `stack.sh` not run in branch 09 |
 | KCK-13 | L4 | `stack.sh` | written, not run in branch 09 (needs the full start) |

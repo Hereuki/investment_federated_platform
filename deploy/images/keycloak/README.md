@@ -83,7 +83,12 @@ start on an empty database while a watcher polls the health probe (KCK-03); ever
 welcome banner prints signs in, the exchange, the refusals (KCK-05 to KCK-09, KCK-18); the
 admin paths from the host on the test port `127.0.0.1:18082` (KCK-12); a restart on the same
 database (KCK-04); a user in 200 groups added through a temporary administrator made with
-Keycloak's `bootstrap-admin` (KCK-10). The cases are in `TESTPLAN.md`.
+Keycloak's `bootstrap-admin` (KCK-10); then a real session service of the EU cell (its
+database, keys, the platform's opa and an audit stand-in, profile `l2`) is asked with real
+sign-ins: rob.risk gets a session for {`M-EU-001`}, gina.global is refused {`M-EU-002`}, a
+sign-in token that was not exchanged is refused, and the 202-group token of KCK-10 is
+accepted (step 6). The tokens pass from the sign-in test to the probe in the environment
+(lines `handoff <name> <token>`, which `l2.sh` never prints). The cases are in `TESTPLAN.md`.
 
 The checks of the running platform (KCK-11 to KCK-17) are `sh deploy/images/keycloak/tests/stack.sh`,
 run after a full start.
@@ -115,7 +120,8 @@ on Keycloak's own network only (the door does not forward `master`).
 - KCK-10: a person in 202 groups (200 test mandates, a role, a region) signs in; the access
   token is 6,899 bytes, the exchanged token 6,919 bytes, the whole token answer 8,761 bytes.
   An `Authorization` header with it stays under 16 KiB. A token of this size does not fit
-  into one browser cookie (about 4 KiB).
+  into one browser cookie (about 4 KiB). The session service accepts it (a header of 6,941
+  bytes) and issues a session token of 1,453 characters (step 6, branch 17).
 - Earlier figures: first start until the test could sign in about 48 seconds; restart
   healthy after about 12 seconds; memory 648 MiB of a 1 GiB limit. In the full start:
   healthy, about 660 MiB of its 1 GiB limit; `master` has 0 users and `ifp` 17 (16 people and

@@ -18,6 +18,12 @@
 #   4. KCK-04  restart on the same database: "Import skipped", no error, same secrets and key.
 #   5. KCK-10  a temporary administrator (the operator procedure of the contract, 9.5) adds a
 #              user in 200 groups; that user signs in; the token sizes are printed.
+#   6. branch 17: a real session-service of the EU cell (profile l2: its database, keys, opa
+#              and an audit stand-in, started in step 1) is asked with real tokens: rob.risk
+#              gets a session for {M-EU-001}; gina.global is refused {M-EU-002}; a token that
+#              was not exchanged is refused; the token of step 5 (202 groups) is accepted (KCK-10).
+#              The tokens go from the sign-in test to the probe in the environment; the lines
+#              that carry them ("handoff ...") are never printed.
 # Exit code 0 when every step holds, 1 otherwise. The project is removed in both cases.
 
 set -u
@@ -77,6 +83,9 @@ say "== 1. KCK-03: the first start on an empty identity-db"
 dc up -d --wait identity-db edge >/dev/null 2>&1 || { bad "KCK-03 identity-db and edge start"; cleanup; exit 1; }
 dc up -d --no-deps kck03-watch >/dev/null 2>&1
 dc up -d --no-deps keycloak >/dev/null 2>&1
+# The session service of step 6 starts now, in the background, with its database and keys.
+dc up -d session-service-eu >/dev/null 2>&1 &
+session_start=$!
 code=$(docker wait "$(dc ps -a -q kck03-watch)")
 dc logs --no-log-prefix kck03-watch
 [ "$code" = "0" ] && ok "KCK-03 the watcher holds" || bad "KCK-03 the watcher (exit $code)"
@@ -148,8 +157,25 @@ fi
 rm -f "$bootstrap_log"
 dc start keycloak >/dev/null 2>&1
 wait_healthy keycloak || bad "KCK-10 Keycloak is not healthy after bootstrap-admin"
-dc run --rm -e TMP_ADMIN_USER -e TMP_ADMIN_PASSWORD test python /opt/ifp/signin_test.py --many-groups \
-  && ok "KCK-10 phase" || bad "KCK-10 phase"
+many_out=$(dc run --rm -e TMP_ADMIN_USER -e TMP_ADMIN_PASSWORD -e KCK_HANDOFF=1 test python /opt/ifp/signin_test.py --many-groups 2>&1); many_code=$?
+printf '%s\n' "$many_out" | grep -v '^handoff '
+[ "$many_code" = "0" ] && ok "KCK-10 phase" || bad "KCK-10 phase"
+KCK10=$(printf '%s\n' "$many_out" | sed -n 's/^handoff kck10 //p' | tr -d '\r')
+
+say "== 6. branch 17: the session service with real tokens (SES-01, SES-02, SES-05, SES-07, KCK-10)"
+wait "$session_start" 2>/dev/null
+wait_healthy session-service-eu && ok "session-service-eu is healthy" || bad "session-service-eu is not healthy"
+tokens_out=$(dc run --rm -e KCK_HANDOFF=1 test python /opt/ifp/signin_test.py --session-tokens 2>&1); tokens_code=$?
+printf '%s\n' "$tokens_out" | grep -v '^handoff '
+[ "$tokens_code" = "0" ] && ok "sign-ins for the session service" || bad "sign-ins for the session service"
+ROB=$(printf '%s\n' "$tokens_out" | sed -n 's/^handoff rob //p' | tr -d '\r')
+GINA=$(printf '%s\n' "$tokens_out" | sed -n 's/^handoff gina //p' | tr -d '\r')
+ROB_SIGNIN=$(printf '%s\n' "$tokens_out" | sed -n 's/^handoff rob-signin //p' | tr -d '\r')
+export ROB GINA ROB_SIGNIN KCK10
+if [ -z "$KCK10" ]; then bad "KCK-10 no exchanged token was handed over by step 5"; fi
+dc run --rm --no-deps -e ROB -e GINA -e ROB_SIGNIN -e KCK10 session-probe \
+  && ok "the session service accepts and refuses the real tokens as the contract says" \
+  || bad "the session service and the real tokens"
 
 say ""
 cleanup

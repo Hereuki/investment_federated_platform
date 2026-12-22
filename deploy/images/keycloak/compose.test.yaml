@@ -17,6 +17,12 @@
 # compose.host-port.yaml adds one for the host half of KCK-12.
 # Keycloak runs hardened as in the platform (read-only root, memory file systems, no
 # capability). All values below are TEST values.
+#
+# Profile l2 also holds a session service of the EU cell (branch 17), as the platform runs it,
+# with its database, its key volume, the platform's opa and a stand-in for audit-service. It
+# fetches the realm's keys from http://keycloak:8080 on id-front, as session-service-eu does.
+# Step 6 of tests/l2.sh hands it the tokens of real sign-ins (session-probe). Its images are
+# named after the project and removed with it.
 
 services:
   identity-db:
@@ -130,8 +136,218 @@ services:
         condition: service_healthy
     profiles: [l2]
 
+  # ---- branch 17: a session service of the EU cell, asked with real tokens (profile l2)
+  python-base:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/python-base
+    build:
+      context: ../../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+    profiles: [l2]
+
+  session-volumes-init:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/volumes-init
+    build: &session-build
+      context: ../../..
+      dockerfile: services/volumes-init/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: session-keys, target: /vol/keys}
+      - {type: volume, source: session-slots, target: /vol/slots}
+      - {type: volume, source: session-build-creds, target: /vol/build-creds}
+      - {type: volume, source: session-landing, target: /vol/landing}
+      - {type: volume, source: session-audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: session-status, target: /vol/status}
+    profiles: [l2]
+
+  session-keys-init:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/keys-init
+    build:
+      <<: *session-build
+      dockerfile: services/keys-init/Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+    network_mode: none
+    volumes:
+      - {type: volume, source: session-keys, target: /keys}
+    depends_on:
+      session-volumes-init: {condition: service_completed_successfully}
+    profiles: [l2]
+
+  platform-db-eu:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      IFP_DB_ROLE: platform
+      POSTGRES_PASSWORD: test-pg-platform
+      IFP_PW_REGISTRY_OWNER: test-registry-owner
+      IFP_PW_REGISTRY_APP: test-registry-app
+      IFP_PW_CATALOG_OWNER: test-catalog-owner
+      IFP_PW_CATALOG_APP: test-catalog-app
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      IFP_PW_ASK_OWNER: test-ask-owner
+      IFP_PW_ASK_APP: test-ask-app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+    volumes:
+      - {type: volume, source: session-db, target: /var/lib/postgresql}
+    networks: [session-back]
+    profiles: [l2]
+
+  opa-eu:
+    build:
+      context: ../../..
+      dockerfile: deploy/images/opa/Dockerfile
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+    networks: [session-back]
+    profiles: [l2]
+
+  audit-service-eu:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/fake-audit
+    build:
+      <<: *session-build
+      dockerfile: services/session-service/l2/Dockerfile
+      target: fake-audit
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: session-keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    mem_limit: 128m
+    networks: [session-back]
+    depends_on:
+      session-keys-init: {condition: service_completed_successfully}
+    profiles: [l2]
+
+  session-service-eu:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/session-service
+    build:
+      <<: *session-build
+      dockerfile: services/session-service/Dockerfile
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+    volumes:
+      - {type: volume, source: session-keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: session-keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+    networks: [id-front, session-back]
+    depends_on:
+      session-keys-init: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+      opa-eu: {condition: service_started}
+      audit-service-eu: {condition: service_started}
+    profiles: [l2]
+
+  # Asks the session service as ask-service would (signs with ask-service's key of the volume).
+  session-probe:
+    image: ${KC_TEST_PROJECT:-ifp-kc-l2}/session-probe
+    build:
+      <<: *session-build
+      dockerfile: services/session-service/l2/Dockerfile
+      target: runner
+    command: ["python", "/app/tests/kc_probe.py"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      SESSION_URL: "http://session-service-eu:8000"
+      TEST_KEYS_DIR: /keys
+    volumes:
+      - {type: volume, source: session-keys, target: /keys, read_only: true}
+    networks: [session-back]
+    depends_on:
+      session-service-eu: {condition: service_healthy}
+    profiles: [l2]
+
 networks:
   id-db:
     internal: true
   id-front:
     internal: true
+  session-back:
+    internal: true
+
+volumes:
+  session-keys: {}
+  session-slots: {}
+  session-build-creds: {}
+  session-landing: {}
+  session-audit-anchor: {}
+  session-status: {}
+  session-db: {}

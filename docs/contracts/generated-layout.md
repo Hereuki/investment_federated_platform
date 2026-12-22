@@ -1385,8 +1385,9 @@ emits `ontop/steward/lenses.json` in Ontop's lens format, one lens per view:
   "relations": [
     {
       "name": ["\"stwl\"", "\"holding\""],
-      "base": ["\"stw\"", "\"holding\""],
+      "baseRelation": ["\"stw\"", "\"holding\""],
       "type": "BasicLens",
+      "columns": { "added": [], "hidden": [] },
       "uniqueConstraints": { "added": [ { "name": "holding_uq", "determinants": ["\"id\""] } ] },
       "nonNullConstraints": { "added": ["\"id\"", "\"source\"", "\"valid_from\"", "\"known_at\""] }
     }

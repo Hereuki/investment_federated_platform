@@ -1,96 +1,134 @@
 # ifp/ontop
 
-Ontop `5.5.0` (the virtual knowledge graph engine) with three additions:
+Ontop `5.5.0` (the virtual knowledge graph engine) behind an in-house supervisor. Contract:
+`docs/contracts/api/ontop-supervisor.md`. Accepted alerts of the dependency:
+`docs/accepted-risks/ontop.md`.
 
-1. The PostgreSQL JDBC driver `42.7.15`, checked against a pinned SHA-256 while the image is
-   built, at `/opt/ontop/jdbc/`, where Ontop looks for drivers.
-2. A small Python supervisor at `/opt/ifp/supervisor/`. It is the process the container runs.
-   Its code is in `services/ontop-supervisor/supervisor/`, its tests in
-   `services/ontop-supervisor/tests/`. Contract: `docs/contracts/api/ontop-supervisor.md`.
-3. The generated Ontop files of `generated/ontop/`, at `/opt/ifp/generated/ontop/`.
+The image holds:
 
-The same image runs as a query slot (`ontop-slot-<nn>-<cell>`) and as the two steward
-endpoints (`ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>`).
+1. The base image `ontop/ontop:5.5.0`, pinned by its fingerprint in the three `FROM` lines.
+2. The PostgreSQL JDBC driver `42.7.15` (SHA-256 checked) at `/opt/ontop/jdbc/`, where Ontop's
+   start script looks for drivers.
+3. CPython 3.13.18 (python-build-standalone `20261215`, SHA-256 checked, amd64 and arm64) with
+   the pinned packages of `libs/ifp_common/requirements.txt` and `ifp_common`; pip is removed.
+4. The supervisor at `/opt/ifp/supervisor/` (source `services/ontop-supervisor/supervisor/`,
+   tests `services/ontop-supervisor/tests/`).
+5. `generated/ontop/` at `/opt/ifp/generated/ontop/` and `generated/policy/data.json` at
+   `/app/generated/policy/data.json` (the registered wall scopes every session token is checked
+   against).
 
-## Skeleton: what the supervisor does now
+One image, three modes (`ONTOP_MODE`): a query slot (`ontop-slot-<nn>-<cell>`, ten per cell) and
+the two steward endpoints (`ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>`).
 
-It starts **no Java process**. It answers on port 8000:
+## What the supervisor does
 
-| Request | Answer |
+It is the only listener of the container (port 8000). It starts, stops and probes the Ontop
+child (Java), which listens on `127.0.0.1:8080` only.
+
+| Path | What |
 |---|---|
-| `GET /healthz` | 200 `{"status": "ok", "service": "...", "cell": "..."}` |
-| `GET /readyz` | 200 `{"status": "ready", "checks": {"assignment": true, "endpoint": true}}`, or 503 `not_ready` (see below) |
-| `POST /v1/sparql` (the query path) | 503 with the standard error body, code `slot_idle` or `slot_not_ready`. The caller's credentials are not looked at yet |
-| any other path, also `GET /v1/status` | 501 `not_implemented`: not built yet |
-| an unknown method | 405 `method_not_allowed` |
-| bytes that are not HTTP | 400, code `validation_failed` |
+| `POST /v1/sparql` | One `SELECT` or `ASK` query, after the admission checks 1 to 11 of the contract (6.1), in that order: the service assertion (audience = own identity), the caller list of the mode, the session token, `build_test` only from the builder, the slot's state, the token's projection, wall scope and region against the assignment, the body's `build_id`, the steward checks, the body's shape. The SPARQL JSON result of Ontop is passed back unchanged, with `X-IFP-Slot-Generation` on a slot |
+| `GET /v1/status` | mode, state, reason, generation, build id, projection, wall scope, region, since, last probe. The assertion only, from a caller of the mode. No password |
+| `GET /healthz` | 200 as soon as the supervisor listens (after `public/keys.json` was read) |
+| `GET /readyz` | checks `assignment` (false in state `assignment_invalid`) and `endpoint` (true in `idle` or `ready`; a steward endpoint is never idle). Docker's probe |
+| anything else | 404 `not_found`, 405 for a wrong method. Ontop's own paths (portal, `/ontop/reformulate`, `/sparql`) are never reachable |
 
-What `/readyz` says, by the state of the container:
+States: `idle` (no assignment, **no Java**), `starting`, `ready` (the identity probe passed),
+`assignment_invalid` (no Java), `failed` (restarted after 1 s, doubling to 30 s).
 
-| State | `/readyz` | A query gets |
-|---|---|---|
-| Slot with no assignment (every slot of the skeleton) | 200, both checks true: an empty slot is a healthy slot | 503 `slot_idle` |
-| Slot whose `assignment.json` cannot be read or is not valid | 503, `assignment: false` | 503 `slot_not_ready` |
-| Slot with a valid assignment | 503, `endpoint: false`: the skeleton starts no Ontop, so it cannot serve the build | 503 `slot_not_ready` |
-| Steward modes | 200 with no checks (`"checks": {}`): no Ontop runs yet, so nothing is claimed | 503 `slot_not_ready` |
+**Re-pointing (slot mode).** The supervisor looks at `SLOT_DIR/assignment.json` every
+`SLOT_POLL_SECONDS` and acts only when `generation` grows; it never reads the temporary name. On a
+new valid generation: no query is admitted from that moment; the child gets SIGTERM (SIGKILL
+after 10 s) and its files are deleted; the files of the new build are written under
+`/tmp/ontop/<generation>/` (mode 0600; `__BUILD_SCHEMA__` replaced by the build id); the child is
+started; the identity probe (`ASK` on `ifp:Build` with the assignment's id, projection, wall
+scope and region) must answer `true`. A file with `state: idle`, or a removed file, stops the
+child. A file that fails a check gives `assignment_invalid` and no child.
 
-The health check of the container asks `/readyz`.
+**Steward modes.** The child is started at start-up with the fixed role (`steward_ro` or
+`steward_allwalls`), the steward mapping and `lenses.json`, and probed with `ASK { ?s ?p ?o }`.
+Before each Java start the supervisor checks, in a few milliseconds, that the role can sign in to
+the record database and that schema `stw` holds its views; while not, the endpoint stays
+`failed` without starting Java.
 
-Every answer carries `X-IFP-Request-Id` (the caller's, or a new one). A request body is read
-and thrown away, up to 1 MiB. Bodies, queries and tokens are never logged. Logs are one JSON
-object per line. The password in an assignment file is never returned or logged.
+**The child.** `/opt/ontop/ontop endpoint --mapping --ontology --properties --port=8080 --lazy
+--disable-portal-page` (`--lenses` in steward modes), environment `ONTOP_JAVA_ARGS="-Xmx<heap>m
+-Dserver.address=127.0.0.1"` and nothing else of the supervisor's (no development mode). Its
+properties: `jdbc.pool.initialSize=1`, `jdbc.pool.maxSize=<ONTOP_POOL_MAX>`,
+`ontop.query.defaultTimeout=<ONTOP_QUERY_TIMEOUT_SECONDS>` (the three names were checked against
+the Ontop 5.5.0 jars). Its output goes to `child.log` next to its files, not to the container
+log; it is deleted with them.
 
-## Later
-
-When a slot is assigned a build, the supervisor will start Ontop with the build's mapping and
-database credentials, pass queries to it, and stop it when the slot is freed. Until then every
-query gets one of the two 503 answers above.
+Logs: one JSON object per line; refusals as `admission_refused` with the code and the caller;
+never the query text, a token or a password.
 
 ## Settings
 
 | Variable | Needed | Meaning |
 |---|---|---|
-| `IFP_SERVICE` | always | The container's identity, for example `ontop-slot-03`. |
-| `IFP_CELL` | always | `eu` or `us`. |
-| `ONTOP_MODE` | always | `slot`, `steward` or `steward-allwalls`. |
-| `SLOT_NO` | mode `slot` | The slot number, `01` to `99`. |
-| `SLOT_DIR` | no | The folder that holds this slot's `assignment.json`. Default `/run/ifp/slot`. |
-| `RECORD_DB_USER` | steward modes | Must be `steward_ro` in mode `steward` and `steward_allwalls` in mode `steward-allwalls`. |
-| `IFP_LOG_LEVEL` | no | `debug`, `info`, `warning`, `error`. Default `info`. |
-| `ONTOP_SUPERVISOR_PORT` | no | The port. Default 8000. Used by the tests. |
+| `IFP_SERVICE`, `IFP_CELL`, `IFP_REGION`, `IFP_KEYS_DIR`, `IFP_LOG_LEVEL` | as every service | `IFP_SERVICE` is `ontop-slot-<SLOT_NO>`, `ontop-steward` or `ontop-steward-allwalls` |
+| `ONTOP_MODE` | always | `slot`, `steward` or `steward-allwalls` |
+| `JAVA_HEAP_MB`, `ONTOP_POOL_MAX` | no | 384, 4 |
+| `ONTOP_QUERY_TIMEOUT_SECONDS`, `ONTOP_START_TIMEOUT_SECONDS`, `ONTOP_PROBE_SECONDS` | no | 20, 120, 30 |
+| `ONTOP_MAX_QUERY_BYTES`, `ONTOP_MAX_RESULT_BYTES` | no | 65536, 8388608 |
+| `SLOT_NO`, `SERVING_DB_HOST` | mode `slot` | `01` to `10`; the only host an assignment may name |
+| `SLOT_DIR`, `SLOT_POLL_SECONDS`, `SERVING_DB_PORT`, `SERVING_DB_NAME` | no | `/run/ifp/slot`, 1, 5432, `serving` |
+| `RECORD_DB_HOST`, `RECORD_DB_USER`, `IFP_PW_STEWARD_RO` or `IFP_PW_STEWARD_ALLWALLS` | steward modes | the user must be `steward_ro` in mode `steward`, `steward_allwalls` in mode `steward-allwalls` |
+| `RECORD_DB_PORT`, `RECORD_DB_NAME` | no | 5432, `record` |
+| `ONTOP_SUPERVISOR_PORT` | no | 8000; tests only |
 
-A missing or wrong setting stops the start with exit code 64 and a plain message. Other
-variables of the topology (database address, pool size) are not read yet.
+A missing or wrong setting stops the start with exit code 64 and a plain message that never
+shows a value. If `public/keys.json` is missing the supervisor waits (event `keys_not_ready`) and
+`/healthz` does not answer yet.
 
 ## How it runs
 
-User 10001, read-only root file system, `/tmp` as tmpfs, all capabilities dropped. It needs no
-network to become healthy. Health check: `python /opt/ifp/supervisor/healthcheck.py`. On
-SIGTERM it stops within a second with exit code 0.
-
-Python is not part of the Ontop image. The build adds CPython 3.13.18 from the
-`python-build-standalone` project (release `20261215`), for amd64 and arm64, each archive
-checked against a pinned SHA-256. The supervisor uses the standard library only.
+User 10001, read-only root file system, `/tmp` in memory (it also covers the volume path the base
+image declares), all capabilities dropped, no new privileges, 1024 MiB, no published port.
+Health check: the contract's bash probe of `/readyz` (`topology.yaml`, `healthchecks.ontop`);
+the image holds no health check script. On SIGTERM the supervisor stops the Java child, then
+exits with code 0.
 
 ## Build and test
 
 From the repository root. Only Docker is needed.
 
 ```
-docker build -f deploy/images/ontop/Dockerfile -t ifp/ontop .
-docker build -f deploy/images/ontop/Dockerfile --target test .
+docker build -f deploy/images/ontop/Dockerfile -t ifp/ontop .           the image
+docker build -f deploy/images/ontop/Dockerfile --target test .          L1: the unit tests (no Java)
+sh deploy/images/ontop/l2/run.sh                                        L2: real Ontop and databases
+powershell -File deploy/images/ontop/l2/run.ps1                         the same on Windows
 ```
 
-The second command runs the tests of `tests/` inside the image. The cases are in
-`TESTPLAN.md`.
+The L2 project (`compose.test.yaml`, name `ifp-t14`, `L2_PROJECT` to change it) builds the image,
+the real `ifp/postgres` serving and record databases, the real `volumes-init` and `keys-init`,
+a fixture loader and the test runner; no port is published, the network is internal, and the
+script removes everything (`down --volumes`) at the end. The cases are in `TESTPLAN.md`.
+
+## Known gaps
+
+- **Steward endpoints wait for the record migrations.** The generated lenses use the form Ontop
+  5.5.0 reads (`baseRelation`, `columns`; fixed in `fix/compiler-steward-lens-format`), and ONT-18
+  tests the generated file as it is. In the stack the steward endpoints stay `failed` until the
+  record migrations are applied (ingest-batch, branch 12). The full CMP-17 check (every declared
+  key holds in the data) stays with branch 31.
+- **arm64.** Built and tested on amd64 only; the arm64 Python archive is pinned by its checksum
+  but was not run*.
 
 ## Measured
 
-- Test stage: 32 tests pass.
-- A slot container (hardened as above, slot folder mounted read-only) was healthy, used
-  18 MiB, and its only process was the supervisor. Measured once.
-- In the full start all 20 slots and the 4 steward endpoints were healthy.
-- Image size: 376 MB; the base image is 312 MB.
-- The arm64 build: not built and not run*. Only its checksum was looked up.
+On the development machine (Windows 11, Docker Desktop), amd64:
+
+- L1: 53 tests pass in about 60 s.
+- L2: 23 tests pass in about 2.5 minutes after the images are built (`run.sh`, from a new
+  project). A slot becomes ready about 8 to 15 s after its assignment file is renamed (Java start
+  and identity probe); a steward endpoint about 30 s after its container starts.
+- ONT-17: after the 50 queries and the rest of the run, the slot's memory peak was 340 MiB
+  (`memory.peak` 356,335,616 bytes) of its 1,024 MiB; not killed, not restarted. Measured once.
+- ONT-16: twelve parallel heavy queries; the database never saw more than 4 connections of the
+  slot.
+- Stop: a slot serving a build stopped with exit code 0.
+- Image size: 432 MB (the base image 312 MB).
+- An idle slot: one process (the supervisor), no Java.
 
 \* Not measured.

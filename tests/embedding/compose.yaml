@@ -1,0 +1,77 @@
+# Embedding checks. NOT part of the platform: "docker compose up" in the repository root never
+# reads this file. It works in any shell, also PowerShell, and needs no internet.
+#
+# It needs a volume that model-fetch has filled. By default that is the volume of the
+# platform, ifp_models, which exists after the platform was started once. The platform does
+# not have to run. Another volume is named with MODELS_VOLUME.
+#
+#   docker compose -f tests/embedding/compose.yaml up --build --abort-on-container-exit --exit-code-from checks
+#   docker compose -f tests/embedding/compose.yaml down
+#
+# The first command prints one line per check and ends with the exit code of the checks
+# (0: every check holds). The second removes the containers and the network. The volume is
+# mounted read-only and is never removed by these commands.
+#
+# The two servers are defined as the Compose files of the platform define embedding-<cell>
+# (deploy/compose/cell-eu.yaml, service embedding-eu): the same image, command, environment,
+# memory limit, read-only volume and health check. The network is internal: it has no route
+# to the internet. No port is published and no folder is mounted.
+#
+# tests/embedding/check.sh shows more (no download in the log, no write to the volume, a
+# start with no network at all); it needs a POSIX shell.
+
+name: ifp-embedding-checks
+
+x-embedding: &embedding
+  image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+  command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
+  restart: "no"
+  mem_limit: "768m"
+  environment:
+    HF_HUB_OFFLINE: "1"
+  networks: [embed]
+  volumes:
+    - {type: volume, source: models, target: /models, read_only: true}
+  healthcheck:
+    test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    interval: "10s"
+    timeout: "5s"
+    retries: 12
+    start_period: "300s"
+    start_interval: "2s"
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+
+services:
+  embedding:
+    <<: *embedding
+
+  # A second server on the same files: stands for the other cell, and for a later start.
+  embedding-2:
+    <<: *embedding
+
+  checks:
+    image: "${CHECKS_IMAGE:-ifp/embedding-checks}"
+    build:
+      context: ../..
+      dockerfile: tests/embedding/Dockerfile
+    environment:
+      EMBEDDING_URL: "http://embedding:8000"
+      EMBEDDING_URL_2: "http://embedding-2:8000"
+    networks: [embed]
+    depends_on:
+      embedding: {condition: service_healthy}
+      embedding-2: {condition: service_healthy}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    restart: "no"
+
+networks:
+  embed:
+    internal: true
+
+volumes:
+  models:
+    external: true
+    name: "${MODELS_VOLUME:-ifp_models}"

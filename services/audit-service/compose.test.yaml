@@ -17,6 +17,13 @@
 # anchor period (2 seconds), the socket folder of PostgreSQL as a volume (the test runner
 # signs in as superuser through it, to tamper and to restore), and the test runner itself.
 #
+# Memory: audit-service and audit-anchor run with their platform limits and without swap
+# (memswap_limit equal to mem_limit), so a test that needs more memory than the limit ends
+# the container here, as it would on a host without swap.
+#
+# Another project name and base image (two runs side by side on one machine):
+#   B10_BASE_IMAGE=<image> docker compose -p <project> -f services/audit-service/compose.test.yaml ...
+#
 # No published port, no bind mount, no fixed subnet, named volumes only.
 
 name: b10-audit
@@ -24,7 +31,7 @@ name: b10-audit
 x-python-build: &python-build
   context: ../..
   additional_contexts:
-    ifp/python-base: docker-image://b10-python-base
+    ifp/python-base: docker-image://${B10_BASE_IMAGE:-b10-python-base}
 
 x-hardening: &hardening
   read_only: true
@@ -64,6 +71,7 @@ x-audit-service: &audit-service
   restart: "no"
   stop_grace_period: "30s"
   mem_limit: "160m"
+  memswap_limit: "160m"
   environment: *audit-env
   networks: [control, audit, anchor]
   volumes:

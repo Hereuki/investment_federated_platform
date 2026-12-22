@@ -11,7 +11,9 @@
 #   1  start         everything is built and turns healthy; two instances of audit-service
 #                    started at the same moment applied each migration file once (AUD-21);
 #                    the health check of the database is healthy (DBA-03)
-#   2  tests         the pytest cases of services/audit-service/tests in the test runner
+#   2  tests         the pytest cases of services/audit-service/tests in the test runner;
+#                    then the memory counters of both instances of audit-service (160 MiB,
+#                    no swap): no kill for lack of memory, and the highest use
 #   3  command line  docker compose exec audit-service python -m app.cli verify / head (AUD-19)
 #   4  slice check   checks/stack.sh against this project: twice where every check holds,
 #                    four times where one cannot hold (it must say FAIL and why)
@@ -27,8 +29,11 @@
 #                    writes the missing row (log line anchor_repaired) and verify says intact
 #
 # Settings (environment variables):
-#   PARTS   which parts to run. Default: "1 2 3 4 5 6 7". Part 1 is always run.
-#   KEEP    1 leaves the project up and the images in place at the end. Default: 0
+#   PARTS       which parts to run. Default: "1 2 3 4 5 6 7". Part 1 is always run.
+#   KEEP        1 leaves the project up and the images in place at the end. Default: 0
+#   PROJECT     the Compose project name. Default: b10-audit
+#   BASE_IMAGE  the name the script gives its base image. Default: b10-python-base
+#               (two runs side by side on one machine need two names each)
 #
 # Exit code 0 when every check holds, 1 otherwise.
 
@@ -42,8 +47,9 @@ export MSYS2_ARG_CONV_EXCL='*'
 
 PARTS=${PARTS:-1 2 3 4 5 6 7}
 KEEP=${KEEP:-0}
-PROJECT=b10-audit
-BASE_IMAGE=b10-python-base
+PROJECT=${PROJECT:-b10-audit}
+BASE_IMAGE=${BASE_IMAGE:-b10-python-base}
+export B10_BASE_IMAGE="$BASE_IMAGE"
 FILE=services/audit-service/compose.test.yaml
 DC="docker compose -p $PROJECT -f $FILE --profile test"
 CRASH=${PROJECT}-crash-step
@@ -104,7 +110,7 @@ else
     exit 1
 fi
 if $DC up -d --build --wait audit-service audit-service-b ask-service session-service >/dev/null 2>&1; then
-    ok "audit-db, audit-anchor (64 MiB, no swap) and two instances of audit-service are healthy"
+    ok "audit-db, audit-anchor (64 MiB, no swap) and two instances of audit-service (160 MiB, no swap) are healthy"
 else
     fail "the project did not turn healthy"
     $DC ps -a
@@ -137,6 +143,19 @@ if wants 2; then
         fail "pytest in the test runner ended with exit code $code: $(last "$out")"
         printf '%s\n' "$out" | tail -n 60
     fi
+    # The tests posted three events of the largest size at once. On a host without swap that
+    # ended the service before requests of that size were worked on one at a time.
+    for one in audit-service audit-service-b; do
+        peak=$($DC exec -T "$one" cat /sys/fs/cgroup/memory.peak 2>/dev/null | tr -d '\r')
+        kills=$($DC exec -T "$one" sed -n 's/^oom_kill //p' /sys/fs/cgroup/memory.events 2>/dev/null | tr -d '\r')
+        swap=$($DC exec -T "$one" cat /sys/fs/cgroup/memory.swap.max 2>/dev/null | tr -d '\r')
+        killed=$(docker inspect --format '{{.State.OOMKilled}}' "${PROJECT}-${one}-1" 2>/dev/null)
+        if [ -n "$peak" ] && [ "$kills" = "0" ] && [ "$killed" = "false" ] && [ "$swap" = "0" ]; then
+            ok "$one after the tests: highest memory use $((peak / 1048576)) MiB of 160, swap allowed $swap, kills for lack of memory 0"
+        else
+            fail "$one after the tests: memory.peak '$peak', oom_kill '$kills', OOMKilled '$killed', memory.swap.max '$swap'"
+        fi
+    done
 fi
 
 # ---------------------------------------------------------------- 3: command line

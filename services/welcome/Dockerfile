@@ -17,8 +17,8 @@ COPY services/welcome/app /app/app
 # the one source file it is made from (order of the table, working contexts).
 COPY deploy/keycloak/realm-ifp.json /app/realm-ifp.json
 COPY deploy/keycloak/demo-users.yaml /app/demo-users.yaml
-# The labels of the working contexts: the policy's named wall scopes.
-COPY policy/wall_scopes.yaml /app/policy/wall_scopes.yaml
+# The labels of the working contexts: the named wall scopes of the rendered policy data.
+COPY generated/policy/data.json /app/generated/policy/data.json
 RUN python -m compileall -q /app/app
 USER 10001:10001
 CMD ["python", "-m", "app"]

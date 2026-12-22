@@ -13,11 +13,10 @@ Two files, both copies in the image:
 The two must name the same people in the same order, with the same job role and cells. If
 they do not, the job stops: the realm file was edited by hand or not rendered again.
 
-The labels of the working contexts come from the policy: the named wall scopes of
-policy/wall_scopes.yaml, which the image holds at /app/policy/wall_scopes.yaml, or the policy
-data generated/policy/data.json rendered from it (see load_labels). They are the labels the
-policy engine and the session service use. A working context that is not a wall scope of the
-policy is refused.
+The labels of the working contexts come from the policy data: the named wall scopes of
+generated/policy/data.json (rendered from policy/wall_scopes.yaml), which the image holds at
+/app/generated/policy/data.json (see load_labels). They are the labels the policy engine and
+the session service use. A working context that is not a wall scope of the policy is refused.
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ import yaml
 
 USERS_FILE = "/app/demo-users.yaml"
 REALM_FILE = "/app/realm-ifp.json"
-SCOPES_FILE = "/app/policy/wall_scopes.yaml"
+SCOPES_FILE = "/app/generated/policy/data.json"
 
 ROLE_PREFIX = "/roles/"
 REGION_PREFIX = "/regions/"
@@ -64,8 +63,8 @@ def load_labels(path: str = SCOPES_FILE) -> dict[str, str]:
     Two forms are read: the policy source policy/wall_scopes.yaml (a list "scopes" of
     {id, label, ...}) and the rendered policy data generated/policy/data.json (a map
     "ifp.wall_scopes" of id -> {label, ...}; docs/contracts/api/jobs.md names this file). The
-    image holds the first until the schema compiler writes the second; both give the same
-    labels. (JSON is read by the YAML parser as well.)
+    image holds the second; both give the same labels. (JSON is read by the YAML parser as
+    well.)
     """
     try:
         with open(path, encoding="utf-8") as handle:

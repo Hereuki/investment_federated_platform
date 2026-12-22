@@ -1,0 +1,161 @@
+# Compose test of session-service: the slice check of plan branch 17.
+# Keycloak with the demo realm, opa with the policy bundle, PostgreSQL (platform-db), a fake
+# audit service, the keys of keys-init, the session service, and the test container.
+# Not part of the platform's Compose project. From the repository root:
+#
+#   docker compose -f services/session-service/compose.test.yaml -p dps-ses run --build --rm tests
+#   docker compose -f services/session-service/compose.test.yaml -p dps-ses down -v --rmi local
+#
+# No published port, no bind mount. All values below are TEST values.
+
+services:
+  volumes-init:
+    build: {context: ../.., dockerfile: services/volumes-init/Dockerfile}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, IFP_KEYS_DIR: /run/ifp/keys,
+                  VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+
+  keys:
+    build: {context: ../.., dockerfile: services/keys-init/Dockerfile}
+    user: "10001:10001"
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys}
+    network_mode: none
+    volumes: [{type: volume, source: keys, target: /keys}]
+    depends_on: {volumes-init: {condition: service_completed_successfully}}
+
+  platform-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment:
+      IFP_DB_ROLE: platform
+      POSTGRES_PASSWORD: test-pg-platform
+      IFP_PW_REGISTRY_OWNER: test-registry-owner
+      IFP_PW_REGISTRY_APP: test-registry-app
+      IFP_PW_CATALOG_OWNER: test-catalog-owner
+      IFP_PW_CATALOG_APP: test-catalog-app
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      IFP_PW_ASK_OWNER: test-ask-owner
+      IFP_PW_ASK_APP: test-ask-app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+
+  identity-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment: {IFP_DB_ROLE: identity, POSTGRES_PASSWORD: test-pg-identity, IFP_PW_KEYCLOAK: test-keycloak}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+
+  keycloak:
+    build: {context: ../.., dockerfile: deploy/images/keycloak/Dockerfile}
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: test-keycloak
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
+    depends_on: {identity-db: {condition: service_healthy}}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q 'HTTP/1.1 200' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    mem_limit: 1024m
+
+  opa:
+    build: {context: ../.., dockerfile: deploy/images/opa/Dockerfile}
+    read_only: true
+    mem_limit: 96m
+
+  fake-audit:
+    build: {context: ../.., dockerfile: services/session-service/Dockerfile, target: itest}
+    command: ["python", "/app/itest/fake_audit.py"]
+    mem_limit: 128m
+
+  session-service:
+    build: {context: ../.., dockerfile: services/session-service/Dockerfile}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      PLATFORM_DB_HOST: platform-db
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      OPA_URL: "http://opa:8181"
+      AUDIT_URL: "http://fake-audit:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      platform-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      opa: {condition: service_started}
+      fake-audit: {condition: service_started}
+    mem_limit: 160m
+
+  tests:
+    build: {context: ../.., dockerfile: services/session-service/Dockerfile, target: itest}
+    user: "10001:10001"
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ask-service
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+    volumes:
+      - {type: volume, source: keys, target: /k/ask/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /k/ask/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: keys, target: /k/agent/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
+      - {type: volume, source: keys, target: /k/query/own, read_only: true, volume: {subpath: private/query-api}}
+      - {type: volume, source: keys, target: /k/oversight/own, read_only: true, volume: {subpath: private/oversight-service}}
+    depends_on:
+      session-service: {condition: service_started}
+      keycloak: {condition: service_healthy}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}

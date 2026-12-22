@@ -13,6 +13,8 @@ USER root
 COPY services/session-service/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/session-service/app /app/app
+COPY services/session-service/migrations /app/migrations
+COPY generated/policy/data.json /app/generated/policy/data.json
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
@@ -25,6 +27,11 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY services/session-service/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider /app/tests
+
+# ---- itest: the compose test (compose.test.yaml): the fake audit service and the slice check.
+FROM test AS itest
+COPY services/session-service/itest /app/itest
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/app/itest"]
 
 # ---- run-time image (the last stage, so it is the default target).
 FROM service

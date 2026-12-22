@@ -1,7 +1,7 @@
 """Settings of session-service: environment variables only.
 
-Names and values: docs/contracts/topology.yaml, service session-service-<cell>.
-A missing or wrong variable stops the start with a plain message.
+Names and values: docs/contracts/topology.yaml, service session-service-<cell>, and
+api/session-service.md, section 3. A missing or wrong variable stops the start.
 """
 
 from pydantic import SecretStr, field_validator
@@ -13,25 +13,18 @@ IFP_SERVICE = "session-service"
 
 
 class Settings(BaseSettings):
-    # PLATFORM_DB_HOST: Host name of this cell's platform database server.
-    platform_db_host: str
-    # DB_NAME: Name of this service's own database on that server.
-    db_name: str
-    # IFP_PW_SESSION_OWNER: Password of the database role session_owner (applies the
-    # migrations).
-    ifp_pw_session_owner: SecretStr
-    # IFP_PW_SESSION_APP: Password of the database role session_app (day-to-day work).
-    ifp_pw_session_app: SecretStr
-    # KEYCLOAK_ISSUER: The issuer written in Keycloak tokens (the address a browser sees).
-    keycloak_issuer: str
-    # KEYCLOAK_INTERNAL_URL: Address of Keycloak inside Docker, used to fetch its public keys.
-    keycloak_internal_url: str
-    # PLATFORM_AUDIENCE: The audience a Keycloak token must carry to be accepted in this cell.
-    platform_audience: str
-    # OPA_URL: Address of this cell's policy engine (opa).
-    opa_url: str
-    # AUDIT_URL: Address of this cell's audit-service.
-    audit_url: str
+    platform_db_host: str  # PLATFORM_DB_HOST
+    platform_db_port: int = 5432  # PLATFORM_DB_PORT
+    db_name: str  # DB_NAME
+    ifp_pw_session_owner: SecretStr  # IFP_PW_SESSION_OWNER (migrations only)
+    ifp_pw_session_app: SecretStr  # IFP_PW_SESSION_APP
+    keycloak_issuer: str  # KEYCLOAK_ISSUER: the expected iss
+    keycloak_internal_url: str  # KEYCLOAK_INTERNAL_URL: where the JWKS is fetched
+    platform_audience: str  # PLATFORM_AUDIENCE: the expected aud
+    opa_url: str  # OPA_URL
+    audit_url: str  # AUDIT_URL
+    session_ttl_seconds: int = 600  # SESSION_TTL_SECONDS
+    keycloak_jwks_cache_seconds: int = 600  # KEYCLOAK_JWKS_CACHE_SECONDS
 
     @field_validator("ifp_service")
     @classmethod

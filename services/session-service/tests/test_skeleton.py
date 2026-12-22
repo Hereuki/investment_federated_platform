@@ -18,13 +18,17 @@ def test_healthz_answers_200(client):
     assert response.json() == {"status": "ok", "service": "session-service", "cell": "eu"}
 
 
-def test_readyz_answers_200(client):
+def test_readyz_names_the_five_checks_and_is_not_ready_alone(client):
     response = client.get("/readyz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ready", "checks": {}}
+    assert response.status_code == 503
+    assert set(response.json()["checks"]) == {"db", "keys", "identity", "policy", "audit"}
 
 
-@pytest.mark.parametrize("method,path", [("GET", "/"), ("GET", "/v1/anything"), ("POST", "/v1/anything")])
+@pytest.mark.parametrize("method,path", [
+    ("GET", "/"), ("GET", "/v1/anything"), ("POST", "/v1/anything"),
+    ("POST", "/v1/steward-sessions"), ("POST", "/v1/system-sessions"), ("POST", "/v1/build-test-sessions"),
+    ("POST", "/v1/xregion-sessions"), ("GET", "/v1/approvals"), ("POST", "/v1/approvals"),
+])
 def test_every_other_path_answers_501_with_the_standard_error_body(client, method, path):
     response = client.request(method, path)
     assert response.status_code == 501

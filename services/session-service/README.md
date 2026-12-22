@@ -1,67 +1,69 @@
 # session-service
 
-**Skeleton: stub.** This folder holds the image `ifp/session-service`. Today it only starts and reports
-healthy. A later branch builds the real thing in this same folder.
+The image `ifp/session-service` (`session-service-<cell>`). Turns a verified Keycloak token into
+the platform's session token for ONE wall scope. Contract: `docs/contracts/api/session-service.md`.
 
-## What it will do
+## Built (demo branch)
 
-- `session-service-<cell>`: Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, keeps approvals and the list of closed sessions.
+| Path | Callers (assertion `iss`) | Also required |
+|---|---|---|
+| `GET /v1/keycloak/jwks` | `ask-service`, `oversight-service` | - |
+| `GET /v1/contexts` | `ask-service` | `Authorization: Bearer <exchanged Keycloak token>` |
+| `POST /v1/sessions` | `ask-service` | `Authorization: Bearer <exchanged Keycloak token>` |
+| `GET /v1/sessions/{sid}/state` | `query-api`, `steward-query`, `systems-query`, `xregion-query`, `llm-gateway` | - |
+| `POST /v1/sessions/{sid}/close` | `ask-service` (agent sessions), `oversight-service`, `projection-builder`, `xregion-broker` (their kinds) | - |
 
-Part of the default start. Source of these lines: `docs/contracts/topology.yaml`.
+`POST /v1/sessions`: Keycloak token check (signature through the realm's JWKS, `iss`, `exp`,
+`aud` contains `PLATFORM_AUDIENCE`, `azp` = `ifp-portal-<cell>`), entitlements from
+`ifp_groups`, this service's own check (scope of this cell, not all-walls, region and every
+wall held, role allows the agent, standing build), then `opa` (`POST /v1/data/ifp/session`),
+then the row in `ses.session` and `session.opened` in one transaction ("write or refuse"),
+then the token signed with `ifp_common.session.sign_session_token`. Refusals of steps 2 to 5
+are audited as `session.refused` (best effort). Migrations (`migrations/`) are applied at start
+as `session_owner` (advisory lock 7203).
 
-## How it runs
-
-Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
-
-Key files: own (assertion.key, session.key) and public. The stub does not read them yet.
-
-## API
-
-Not built yet: every path but the two health paths answers 501. The contract is `docs/contracts/api/session-service.md`.
+The Keycloak check is in `app/keycloak.py`, shaped like `ifp_common.keycloak` of
+`tokens.md`, 8.7, which the shared library does not have yet.
 
 ## Settings
 
-Environment variables only, read through `ifp_common.settings` in `app/config.py`.
-
-| Variable | Kind | Meaning | Value in the topology |
-|---|---|---|---|
-| `IFP_CELL` | text | The cell: `eu`, `us`, or `global` for a service that exists once. | `<cell>` |
-| `IFP_REGION` | text | The region: `EU`, `US`, or `GLOBAL`. Must match `IFP_CELL`. | `<CELL>` |
-| `IFP_SERVICE` | text | The identity of this container. This image accepts only `session-service`. | `session-service` |
-| `IFP_KEYS_DIR` | text, optional | Folder of the key files. Default `/run/ifp/keys`. | `/run/ifp/keys` |
-| `IFP_LOG_LEVEL` | text, optional | `debug`, `info`, `warning` or `error`. Default `info`. | `info` |
-| `PLATFORM_DB_HOST` | text | Host name of this cell's platform database server. | `platform-db-<cell>` |
-| `DB_NAME` | text | Name of this service's own database on that server. | `session` |
-| `IFP_PW_SESSION_OWNER` | secret text | Password of the database role session_owner (applies the migrations). | demo secret (tokens.md, section 7.1) |
-| `IFP_PW_SESSION_APP` | secret text | Password of the database role session_app (day-to-day work). | demo secret (tokens.md, section 7.1) |
-| `KEYCLOAK_ISSUER` | text | The issuer written in Keycloak tokens (the address a browser sees). | `http://localhost:8082/realms/ifp` |
-| `KEYCLOAK_INTERNAL_URL` | text | Address of Keycloak inside Docker, used to fetch its public keys. | `http://keycloak:8080` |
-| `PLATFORM_AUDIENCE` | text | The audience a Keycloak token must carry to be accepted in this cell. | `ifp-platform-<cell>` |
-| `OPA_URL` | text | Address of this cell's policy engine (opa). | `http://opa-<cell>:8181` |
-| `AUDIT_URL` | text | Address of this cell's audit-service. | `http://audit-service-<cell>:8000` |
-
-## What the stub does now
-
-- It reads its settings. A missing or wrong setting stops the start with a plain message.
-- `GET /healthz` answers 200 `{"status": "ok", "service": ..., "cell": ...}`.
-- `GET /readyz` answers 200 `{"status": "ready", "checks": {}}`.
-- Every other path answers 501 with the standard error body, code `not_implemented`.
-- It returns the header `X-IFP-Request-Id` and writes JSON log lines.
-- It needs no network and no key file to become healthy.
+Those of the topology (`IFP_*`, `PLATFORM_DB_HOST`, `DB_NAME`, `IFP_PW_SESSION_OWNER`,
+`IFP_PW_SESSION_APP`, `KEYCLOAK_ISSUER`, `KEYCLOAK_INTERNAL_URL`, `PLATFORM_AUDIENCE`, `OPA_URL`,
+`AUDIT_URL`), plus optional `PLATFORM_DB_PORT` (5432), `SESSION_TTL_SECONDS` (600),
+`KEYCLOAK_JWKS_CACHE_SECONDS` (600). Keys: `own/assertion.key`, `own/session.key`, `public/`.
 
 ## Build and test
 
-Run from the repository root. Only Docker is needed. The base image must exist first
-(`docker compose build` does that; by hand see `deploy/images/python-base/README.md`).
+From the repository root; only Docker is needed.
 
 ```
-docker build -f services/session-service/Dockerfile -t ifp/session-service .
 docker build -f services/session-service/Dockerfile --target test .
+docker compose -f services/session-service/compose.test.yaml -p dps-ses run --build --rm tests
+docker compose -f services/session-service/compose.test.yaml -p dps-ses down -v --rmi local
 ```
 
-The second command runs the unit tests of `tests/` while it builds. The test cases are listed
-in `TESTPLAN.md`.
+The first runs the unit tests (settings, 501 paths, entitlements and contexts). The second is
+the slice check of plan branch 17 against the platform's Keycloak with the demo realm, `opa`
+with the policy bundle, PostgreSQL, a fake audit service and keys made by `keys-init`:
+`rob.risk`'s exchanged token yields a session token for `eu-m001` (walls `M-EU-001`, holder
+`agent-risk-m001`); refused with `not_entitled`: `gina.global` (a risk analyst holding
+`M-EU-001` only) for `eu-m002`, a US scope, `clara.client` for Risk, the all-walls scope;
+refused: wrong caller, missing assertion, missing / forged / not-exchanged Keycloak token,
+walls in the body; 503 and no token when the audit service refuses; state and close.
 
-## Not yet
+`rob.risk` holds both EU mandates (`demo-world.md`, section 4), so he may open `eu-m002`; the
+SES-02 refusal is shown with `gina.global`.
 
-The session API, the Keycloak token check, approvals, migrations of database `session`.
+## Not built in the demo branch
+
+Every path below answers 501 `not_implemented`:
+
+- `POST /v1/steward-sessions`, `POST /v1/system-sessions`, `POST /v1/build-test-sessions`,
+  `POST /v1/xregion-sessions`, and all of `/v1/approvals`.
+
+Also not built: `release.loaded` at start (there is no `generated/release.json`); the
+once-a-minute close of expired sessions (`expired`); `other_cell_contexts` is computed but no
+cross-region path exists; `azp` of registered `sys-*` clients is not accepted; `call.refused`
+for a Keycloak token is written with `caller: null`. Not tested: SES test plan cases beyond
+the slice check (approvals, steward, system, build-test, cross-region, the full assertion
+matrix, opa stopped, Keycloak stopped).

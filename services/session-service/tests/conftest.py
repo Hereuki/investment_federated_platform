@@ -41,11 +41,11 @@ def env(monkeypatch):
 
 @pytest.fixture
 def client(env):
-    """The stub application, started with the environment above."""
+    """The application, started with the environment above. The start-up (migrations) is
+    not run: it needs the database, which the compose test provides."""
     from fastapi.testclient import TestClient
 
     for name in [name for name in sys.modules if name == "app" or name.startswith("app.")]:
         del sys.modules[name]
     main = importlib.import_module("app.main")
-    with TestClient(main.app) as test_client:
-        yield test_client
+    yield TestClient(main.app)

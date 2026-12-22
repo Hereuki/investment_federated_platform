@@ -64,33 +64,62 @@ file therefore needs a reset of the volumes (`docker compose down -v`).
 
 ## Build and test
 
-From the repository root. Only Docker is needed.
+From the repository root. Only Docker is needed (and a POSIX shell for the two scripts:
+Linux, macOS, Git Bash, WSL).
 
 ```
 docker build -f deploy/images/keycloak/Dockerfile -t ifp/keycloak .
 docker build -f deploy/images/keycloak/Dockerfile --target test .
+sh deploy/images/keycloak/tests/l2.sh
 ```
 
-The second command checks that the committed realm file is up to date and runs the unit
-tests of the script.
+The second command (L1) checks that the committed realm file is up to date, runs the unit
+tests of the script and the KCK file checks: the realm against `policy/` (walls, job roles,
+regions, wall scopes) and the Compose files (no Keycloak port published).
 
-The sign-in test starts a real Keycloak, its database and the front door on a closed
-network, with test secrets and no published port:
+The third (L2) starts a real Keycloak, its database and the front door on closed networks,
+with test secrets, as its own Compose project, and removes it at the end. In order: the first
+start on an empty database while a watcher polls the health probe (KCK-03); every login the
+welcome banner prints signs in, the exchange, the refusals (KCK-05 to KCK-09, KCK-18); the
+admin paths from the host on the test port `127.0.0.1:18082` (KCK-12); a restart on the same
+database (KCK-04); a user in 200 groups added through a temporary administrator made with
+Keycloak's `bootstrap-admin` (KCK-10). The cases are in `TESTPLAN.md`.
+
+The checks of the running platform (KCK-11 to KCK-17) are `sh deploy/images/keycloak/tests/stack.sh`,
+run after a full start.
+
+## The temporary administrator
+
+The operator procedure of `docs/contracts/api/keycloak-realm.md`, 9.5, works on 26.8.4 with
+these flags (step 5 of `tests/l2.sh` runs it):
 
 ```
-docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test run --build --rm test
-docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi local
+docker compose stop keycloak
+docker compose run --rm --no-deps -e TMP_ADMIN_USER -e TMP_ADMIN_PASSWORD keycloak \
+    bootstrap-admin user --username:env TMP_ADMIN_USER --password:env TMP_ADMIN_PASSWORD --no-prompt
+docker compose start keycloak
 ```
 
-The cases of both are in `TESTPLAN.md`.
+The account lives in realm `master`; its token comes from
+`http://keycloak:8080/realms/master/protocol/openid-connect/token` with client `admin-cli`,
+on Keycloak's own network only (the door does not forward `master`).
 
 ## Measured
 
-- Unit tests: 33 passed. Sign-in test: 62 checks passed, 0 failed.
-- First start until the test could sign in: about 48 seconds. Restart: healthy after about
-  12 seconds. Memory: 648 MiB of a 1 GiB limit. Each measured once on one machine.
-- In the full start: healthy, about 660 MiB of its 1 GiB limit; `master` has 0 users and
-  `ifp` 17 (16 people and the service account of the sample system).
+- L1: 54 tests pass (33 of the script, 21 KCK file checks).
+- L2 (`tests/l2.sh`, once on one machine): every step holds; the main phase makes 121
+  checks. On an empty database the health probe turned ready about 30 seconds after the
+  watcher started, and never before realm `ifp` answered. Keycloak 26.8.4 opens its ports
+  first and imports the realm afterwards on a worker thread (the log says `started in` before
+  `Realm 'ifp' imported`); the probe waits for the import.
+- KCK-10: a person in 202 groups (200 test mandates, a role, a region) signs in; the access
+  token is 6,899 bytes, the exchanged token 6,919 bytes, the whole token answer 8,761 bytes.
+  An `Authorization` header with it stays under 16 KiB. A token of this size does not fit
+  into one browser cookie (about 4 KiB).
+- Earlier figures: first start until the test could sign in about 48 seconds; restart
+  healthy after about 12 seconds; memory 648 MiB of a 1 GiB limit. In the full start:
+  healthy, about 660 MiB of its 1 GiB limit; `master` has 0 users and `ifp` 17 (16 people and
+  the service account of the sample system).
 - Many sign-ins at once: not measured*.
 
 \* Not measured.

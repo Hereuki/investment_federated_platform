@@ -1,22 +1,54 @@
 # Test plan: ifp/keycloak
 
-Two sets of tests.
+The cases of `docs/test-plans/keycloak-realm.md` (KCK-01 to KCK-18) and the cases of this
+image (A.. and B..). Four sets of tests:
 
-**A. The realm file** - unit tests of `tools/render_realm.py`, in
-`deploy/keycloak/tests/test_render_realm.py`.
-They run while the stage `test` is built:
+| Set | Level | Where | Command (from the repository root) |
+|---|---|---|---|
+| A. The realm file | L1 | `deploy/keycloak/tests/test_render_realm.py` | `docker build -f deploy/images/keycloak/Dockerfile --target test .` |
+| KCK file checks | L1 | `deploy/keycloak/tests/test_kck_files.py` | the same command |
+| B. Sign-in, and the L2 KCK cases | L2 | `tests/signin_test.py`, `tests/l2.sh`, `compose.test.yaml`, `compose.host-port.yaml` | `sh deploy/images/keycloak/tests/l2.sh` |
+| KCK on the running platform | L3, L4 | `tests/stack.sh`, `tests/stack_test.py` | `sh deploy/images/keycloak/tests/stack.sh` (the platform must run) |
 
-```
-docker build -f deploy/images/keycloak/Dockerfile --target test .
-```
-
-**B. Sign-in** - `tests/signin_test.py`, against a real Keycloak behind the real front door,
-started by `compose.test.yaml` (closed network, test secrets, no published port):
+`l2.sh` uses its own project (`KC_TEST_PROJECT`, default `ifp-kc-l2`) and removes it at
+the end. It publishes one port, `127.0.0.1:18082` (`KCK12_HOST_PORT`), for the host half
+of KCK-12. Only the main phase, in any shell:
 
 ```
 docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test run --build --rm test
-docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi local
+docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi all
 ```
+
+Scope of branch 09: the EU cell. The realm is one file for both cells, so the file checks
+cover all of it. No check of US-only behaviour was added; the ones that already existed (B5,
+B8a) stay. KCK-05 and KCK-17 sign in with every printed login, the four US-only people
+included, because the acceptance of branch 09 is "every printed login".
+
+## The KCK cases
+
+| Case | Level | Where | State |
+|---|---|---|---|
+| KCK-01 | L1 | `test_kck_files.py`, `test_kck01_*` | passes |
+| KCK-02 | L1 | `test_kck_files.py`, `test_kck02_*` | passes |
+| KCK-03 | L2 | `l2.sh` step 1 and `signin_test.py --watch-start` (the probe watched twice a second from Keycloak's start on an empty database) | passes |
+| KCK-04 | L2 | `l2.sh` step 4 and `signin_test.py --after-restart` | passes |
+| KCK-05 | L2 | `signin_test.py`: the banner rendered with welcome's own code from the realm file; every printed login signs in; its token lists exactly that person's role, mandates, restricted lists and regions | passes |
+| KCK-06 | L2 | `signin_test.py`: sign-in, refreshed, exchanged and system tokens | passes |
+| KCK-07 | L2 | `signin_test.py`: the EU exchange, then the checks of `tokens.md` 2.5 for the EU and for the US platform | passes. The checks are written in the test; the real verifier `ifp_common.keycloak` comes with branch 17 |
+| KCK-08 | L2 | `signin_test.py` | passes |
+| KCK-09 | L2 | `signin_test.py`: four redirect addresses, among them the US portal's | passes |
+| KCK-10 | L2 | `l2.sh` step 5 and `signin_test.py --many-groups` | passes; "accepted by the session service" expected to fail until 17 `feat/access-session-service` |
+| KCK-11 | L3 | `stack_test.py --portal` | expected to fail until 22 `feat/portal-django-bff` (with 17). The removal of the group needs the operator's temporary administrator and is the operator check K15 of the contract |
+| KCK-12 | L4 | file half: `test_kck_files.py`; door: B16; host: `l2.sh` step 3 (test port) and `stack.sh` (port 8082 of the platform) | file, door and host halves pass in L1 and L2; `stack.sh` not run in branch 09 |
+| KCK-13 | L4 | `stack.sh` | written, not run in branch 09 (needs the full start) |
+| KCK-14 | L4 | `stack.sh` | written, not run in branch 09 |
+| KCK-15 | L4 | `stack.sh` | written, not run in branch 09 |
+| KCK-16 | L4 | `stack_test.py --portal` | expected to fail until 22 `feat/portal-django-bff` |
+| KCK-17 | L4 | `stack.sh`, `stack_test.py --printed-logins` (the banner of the running welcome job on stdin) | written; tried against the L2 project with a rendered banner; not run on the full start in branch 09 |
+| KCK-18 | L2 | file half: `test_kck_files.py`; running: `signin_test.py` (EU cell) | passes |
+
+An expected failure is printed as `xfail` with its branch and does not fail the run. When one
+holds, it is printed as `XPASS`: then the mark is to be removed.
 
 ## A. The realm file
 
@@ -58,6 +90,8 @@ is the test name in plain words.
 
 ## B. Sign-in - what it must do
 
+In `signin_test.py` each check names its B case and, where it has one, its KCK case.
+
 | # | Case |
 |---|---|
 | 1 | The realm's discovery document is served through the door. The issuer is the browser address. The public keys can be fetched. |
@@ -83,13 +117,14 @@ is the test name in plain words.
 | 15 | An authorization code used twice. |
 | 16 | At the door: `/admin`, the master realm, path tricks, `/health` and `/metrics` all give 404. No administrator exists, and the master realm cannot be reached from the host side. |
 | 17 | The built-in clients `account`, `account-console`, `admin-cli` and `security-admin-console` are switched off. |
+| 16b | Behind the door, on Keycloak's own network: no administrator token for `admin` with `admin` or `demo-kc-admin`; the administration API without a token answers 401. |
 
 ## Checked in the running platform
 
 | # | Case | How |
 |---|---|---|
 | 20 | A start without one of the three client secrets exits with code 64 and names the variable. | `docker run --rm ifp/keycloak start` |
-| 21 | On a second start the realm is still there and the import is skipped. | `docker compose up` again, then `docker compose logs keycloak` |
+| 21 | On a second start the realm is still there and the import is skipped. | automatic in `tests/l2.sh`, step 4 (KCK-04); in the platform: `docker compose up` again, then `docker compose logs keycloak` |
 | 22 | In the full start a demo user of each cell signs in through the real front door. | `docker compose -f tests/skeleton/compose.yaml up --build front-door` |
 | 23 | The realm `master` has no user: nobody can administer Keycloak. | `sh tests/skeleton/check.sh`, part 6 (or the command of `tests/README.md`) |
 

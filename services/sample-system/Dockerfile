@@ -16,7 +16,7 @@ COPY services/sample-system/app /app/app
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-server-header"]
+CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
 FROM service AS test

@@ -11,7 +11,7 @@ Part of the default start. Source of these lines: `docs/contracts/topology.yaml`
 
 ## How it runs
 
-Listens on port 8000. Started with `uvicorn app.main:app`. Runs as user 10001 with a read-only root file system.
+Listens on port 8000. Started with `python -m ifp_common.serve app.main:app` (exit code 0 on SIGTERM). Runs as user 10001 with a read-only root file system.
 
 Key files: none. The stub does not read them yet.
 

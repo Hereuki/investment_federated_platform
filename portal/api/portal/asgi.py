@@ -1,4 +1,4 @@
-"""The ASGI entry of the portal: uvicorn portal.asgi:application"""
+"""The ASGI entry of the portal: python -m ifp_common.serve portal.asgi:application --lifespan off"""
 
 import os
 

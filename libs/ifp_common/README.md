@@ -29,8 +29,13 @@ Names that start with `_` are internal.
 | `health.health_router(ready_checks=None, informational=frozenset())` | `GET /healthz`, `GET /readyz` |
 | `app.create_app(settings, ready_checks=None, informational=frozenset())` | `app = create_app(settings, ready_checks={"db": db_ok})` |
 | `stub.create_stub_app(settings)`, `stub.run_stub_job(settings)` | the skeleton stubs |
+| `serve.serve(application, host="0.0.0.0", port=8000, lifespan="auto")` | `CMD ["python", "-m", "ifp_common.serve", "app.main:app"]` - the start of every HTTP service; a stop by SIGTERM ends with exit code 0 after the shutdown code ran |
 
 `informational` names ready checks that are reported but never turn `/readyz` to 503.
+
+A service is not started with the command `uvicorn`: after its clean shutdown Uvicorn sends itself
+the signal again, and the process ends as "killed" (exit code 143). The launcher sets its own
+SIGTERM handler first, so the same stop ends with exit code 0.
 
 ### Keys (`ifp_common.keys`)
 

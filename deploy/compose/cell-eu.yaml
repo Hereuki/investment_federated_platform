@@ -1,0 +1,2568 @@
+# Generated, do not edit. Written by tools/render_compose.py from
+# docs/contracts/topology.yaml. Change topology.yaml, then render again
+# (deploy/README.md says how). A test fails if this file is stale.
+#
+# Cell eu (region EU): cell.template.yaml with the
+# placeholders filled in.
+#
+# Lines marked DEMO hold demo secrets with built-in defaults. They protect
+# synthetic data only. Set the variable in the environment to override one.
+
+services:
+  # [bootstrap] job. Creates the folder layout of this cell's shared volumes (including
+  # keys/private/<identity>, keys/public and slots/slot-<nn>) and gives them to uid/gid 10001.
+  volumes-init-eu:
+    image: ifp/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: volumes-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: "eu-keys", target: /vol/keys, read_only: false}
+      - {type: volume, source: "eu-slots", target: /vol/slots, read_only: false}
+      - {type: volume, source: "eu-build-creds", target: /vol/build-creds, read_only: false}
+      - {type: volume, source: "eu-landing", target: /vol/landing, read_only: false}
+      - {type: volume, source: "eu-audit-anchor", target: /vol/audit-anchor, read_only: false}
+      - {type: volume, source: "eu-status", target: /vol/status, read_only: false}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: "eu"}
+
+  # [bootstrap] job. Generates this cell's key pairs and symmetric keys into the keys volume.
+  # Creates only what is missing; never replaces a key.
+  keys-init-eu:
+    image: ifp/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: keys-init
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: none
+    volumes:
+      - {type: volume, source: "eu-keys", target: /keys, read_only: false}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: "eu"}
+
+  # [portal] service. The portal's own database.
+  portal-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "192m"
+    environment:
+      IFP_DB_ROLE: portal
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_PORTAL:-demo-eu-pg-portal}"  # DEMO
+      IFP_PW_PORTAL_OWNER: "${IFP_EU_PW_PORTAL_OWNER:-demo-eu-portal-owner}"  # DEMO
+      IFP_PW_PORTAL_APP: "${IFP_EU_PW_PORTAL_APP:-demo-eu-portal-app}"  # DEMO
+    networks: ["eu-portal-db"]
+    volumes:
+      - {type: volume, source: "eu-portal-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: portal, ifp.cell: "eu"}
+
+  # [portal] job. Creates or upgrades the portal tables (Django migrate).
+  portal-migrate-eu:
+    image: ifp/portal
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: portal-migrate
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PORTAL_DB_HOST: "portal-db-eu"
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_owner
+      IFP_PW_PORTAL_OWNER: "${IFP_EU_PW_PORTAL_OWNER:-demo-eu-portal-owner}"  # DEMO
+    networks: ["eu-portal-db"]
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: portal, ifp.cell: "eu"}
+
+  # [portal] service. The web application's back end: sign-in, cookie session, the API React calls,
+  # conversation index, feedback; relays the event stream. Holds no session token and no route to
+  # data.
+  portal-eu:
+    image: ifp/portal
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "320m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: portal
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PORTAL_PUBLIC_URL: "http://localhost:8080"
+      PORTAL_DB_HOST: "portal-db-eu"
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_app
+      IFP_PW_PORTAL_APP: "${IFP_EU_PW_PORTAL_APP:-demo-eu-portal-app}"  # DEMO
+      ASK_URL: "http://ask-service-eu:8000"
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      OIDC_CLIENT_ID: "ifp-portal-eu"
+      OIDC_CLIENT_SECRET: "${IFP_KC_SECRET_PORTAL_EU:-demo-portal-eu-secret}"  # DEMO
+      PLATFORM_AUDIENCE: "ifp-platform-eu"
+      SESSION_COOKIE_NAME: "ifp_eu_session"
+      CSRF_COOKIE_NAME: "ifp_eu_csrf"
+      COOKIE_SECURE: "false"
+    networks: ["eu-edge", "eu-id-portal", "eu-portal-db", "eu-front"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-eu: {condition: service_healthy}
+      portal-migrate-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: portal, ifp.cell: "eu"}
+
+  # [access] service. Database server for the access zone's bookkeeping: databases registry,
+  # catalog, session, ask.
+  platform-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_DB_ROLE: platform
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_PLATFORM:-demo-eu-pg-platform}"  # DEMO
+      IFP_PW_REGISTRY_OWNER: "${IFP_EU_PW_REGISTRY_OWNER:-demo-eu-registry-owner}"  # DEMO
+      IFP_PW_REGISTRY_APP: "${IFP_EU_PW_REGISTRY_APP:-demo-eu-registry-app}"  # DEMO
+      IFP_PW_CATALOG_OWNER: "${IFP_EU_PW_CATALOG_OWNER:-demo-eu-catalog-owner}"  # DEMO
+      IFP_PW_CATALOG_APP: "${IFP_EU_PW_CATALOG_APP:-demo-eu-catalog-app}"  # DEMO
+      IFP_PW_SESSION_OWNER: "${IFP_EU_PW_SESSION_OWNER:-demo-eu-session-owner}"  # DEMO
+      IFP_PW_SESSION_APP: "${IFP_EU_PW_SESSION_APP:-demo-eu-session-app}"  # DEMO
+      IFP_PW_ASK_OWNER: "${IFP_EU_PW_ASK_OWNER:-demo-eu-ask-owner}"  # DEMO
+      IFP_PW_ASK_APP: "${IFP_EU_PW_ASK_APP:-demo-eu-ask-app}"  # DEMO
+    networks: ["eu-platform-db"]
+    volumes:
+      - {type: volume, source: "eu-platform-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. Answers 'may this caller do this?' from the baked-in policy bundle. Read-only:
+  # the bundle cannot be changed at run time. No answer means refusal.
+  opa-eu:
+    image: ifp/opa
+    pull_policy: never
+    command: [run, "--server", "--addr", "0.0.0.0:8181", "--bundle", /policy/bundle, "--authorization=basic", "--set", "decision_logs.console=false"]
+    restart: unless-stopped
+    mem_limit: "96m"
+    networks: ["eu-control"]
+    healthcheck:
+      test: [CMD, /opa, eval, "--fail", "r := http.send({\"method\":\"GET\",\"url\":\"http://127.0.0.1:8181/health\",\"raise_error\":false}); r.status_code == 200"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-opa: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. Checks Keycloak tokens, reads entitlements from them, issues the session token
+  # bound to ONE wall scope, keeps approvals and the list of closed sessions.
+  session-service-eu:
+    image: ifp/session-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-eu"
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: "${IFP_EU_PW_SESSION_OWNER:-demo-eu-session-owner}"  # DEMO
+      IFP_PW_SESSION_APP: "${IFP_EU_PW_SESSION_APP:-demo-eu-session-app}"  # DEMO
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: "ifp-platform-eu"
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+    networks: ["eu-control", "eu-id-session", "eu-platform-db", "eu-systems", "eu-xr"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-session-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. Dynamic state only: builds, slots and what is live; the build-request queue;
+  # query-time restrictions (the deny list).
+  registry-api-eu:
+    image: ifp/registry-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: registry-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-eu"
+      DB_NAME: registry
+      IFP_PW_REGISTRY_OWNER: "${IFP_EU_PW_REGISTRY_OWNER:-demo-eu-registry-owner}"  # DEMO
+      IFP_PW_REGISTRY_APP: "${IFP_EU_PW_REGISTRY_APP:-demo-eu-registry-app}"  # DEMO
+      AUDIT_URL: "http://audit-service-eu:8000"
+      REGISTRY_SLOT_COUNT: "10"
+    networks: ["eu-control", "eu-platform-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-registry-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. The thin catalog: data-product contracts, lineage events, quality scores,
+  # freshness, glossary, owners. Entries carry walls and are filtered by the caller's wall scope.
+  catalog-api-eu:
+    image: ifp/catalog-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: catalog-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-eu"
+      DB_NAME: catalog
+      IFP_PW_CATALOG_OWNER: "${IFP_EU_PW_CATALOG_OWNER:-demo-eu-catalog-owner}"  # DEMO
+      IFP_PW_CATALOG_APP: "${IFP_EU_PW_CATALOG_APP:-demo-eu-catalog-app}"  # DEMO
+      AUDIT_URL: "http://audit-service-eu:8000"
+    networks: ["eu-control", "eu-platform-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/catalog-api}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-catalog-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. People's way in. Lists working contexts, proposes the agent, obtains the
+  # session, opens the run at the gateway, starts and watches the agent, checks envelope signatures,
+  # files the answer, closes the session, reopens stored answers. Passes steward and oversight
+  # requests on to oversight-service.
+  ask-service-eu:
+    image: ifp/ask-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: "platform-db-eu"
+      DB_NAME: ask
+      IFP_PW_ASK_OWNER: "${IFP_EU_PW_ASK_OWNER:-demo-eu-ask-owner}"  # DEMO
+      IFP_PW_ASK_APP: "${IFP_EU_PW_ASK_APP:-demo-eu-ask-app}"  # DEMO
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      PLATFORM_AUDIENCE: "ifp-platform-eu"
+      SESSION_URL: "http://session-service-eu:8000"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      OVERSIGHT_URL: "http://oversight-service-eu:8000"
+      EMBEDDING_URL: "http://embedding-eu:8000"
+      AGENT_URL_TEMPLATE: "http://agent-{agent}-{scope}-eu:8000"
+      XREGION_URL: "http://xregion-broker:8000"
+    networks: ["eu-front", "eu-control", "eu-platform-db", "eu-embed", "eu-xr", "eu-agent-research-public", "eu-agent-research-rl01", "eu-agent-risk-m001", "eu-agent-risk-m002", "eu-agent-client-m001", "eu-agent-client-m002", "eu-agent-trading-m001", "eu-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-ask-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. EP3, agents only. One OpenAPI operation and one identical MCP tool per
+  # approved template; checks token, session state and policy, picks the build, probes build
+  # identity, fills the template, applies restrictions, signs the envelope, writes the audit
+  # records.
+  query-api-eu:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: query-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: agents
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      EMBEDDING_URL: "http://embedding-eu:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      LIVE_DB_HOST: "live-db-eu"
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_READER: "${IFP_EU_PW_LIVE_READER:-demo-eu-live-reader}"  # DEMO
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+      XREGION_URL: "http://xregion-broker:8000"
+    networks: ["eu-control", "eu-serving", "eu-serving-db", "eu-embed", "eu-live-db", "eu-xr", "eu-agent-research-public", "eu-agent-research-rl01", "eu-agent-risk-m001", "eu-agent-risk-m002", "eu-agent-client-m001", "eu-agent-client-m002", "eu-agent-trading-m001", "eu-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/query-api}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. EP4, the only way to a language model. Owns the run transcript; accepts only
+  # the registered instructions, the recorded question, platform-built history and signed envelopes
+  # of this session; applies the model routing rule; audits every call. Has a built-in stub model.
+  llm-gateway-eu:
+    image: ifp/llm-gateway
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: llm-gateway
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"
+      LOCAL_LLM_URL: "http://local-llm-eu:8000"
+      LOCAL_PLAN_MODE: guided
+      HOSTED_PLAN_MODE: model
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      HOSTED_BASE_URL: "${IFP_HOSTED_BASE_URL:-https://api.anthropic.com}"
+      HOSTED_MODEL: "${IFP_HOSTED_MODEL:-claude-opus-5-5}"
+      HOSTED_PROXY_URL: "http://llm-egress-eu:8000"
+      CELL_SYNTHETIC_DEMO: "false"
+    networks: ["eu-control", "eu-llm-local", "eu-llm-out", "eu-agent-research-public", "eu-agent-research-rl01", "eu-agent-risk-m001", "eu-agent-risk-m002", "eu-agent-client-m001", "eu-agent-client-m002", "eu-agent-trading-m001", "eu-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/llm-gateway}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-llm-gateway: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. The gateway's only way towards the internet: a forward proxy that allows one
+  # host and port and refuses everything else.
+  llm-egress-eu:
+    image: ifp/llm-egress
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: llm-egress
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      EGRESS_ALLOW: "${IFP_EGRESS_ALLOW:-api.anthropic.com:443}"
+    networks: ["eu-llm-out", "eu-egress"]
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-llm-egress: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [access] service. The local open-source language model (Qwen3-4B, CPU). Answers only the
+  # gateway.
+  # Image pinned by digest. Tag "server" was sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
+  # on 2026-12-22.
+  local-llm-eu:
+    image: "ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"
+    command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning-budget", "0"]
+    restart: unless-stopped
+    mem_limit: "3584m"
+    networks: ["eu-llm-local"]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, curl, "-fsS", "http://127.0.0.1:8000/health"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      model-fetch: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-research-public-eu:
+    image: ifp/agent-research
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-research-public
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: research
+      AGENT_WALL_SCOPE: "eu-public"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-research-public"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-public}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-research: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-research-rl01-eu:
+    image: ifp/agent-research
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-research-rl01
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: research
+      AGENT_WALL_SCOPE: "eu-rl01"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-research-rl01"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-rl01}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-research: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-risk-m001-eu:
+    image: ifp/agent-risk
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-risk-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: risk
+      AGENT_WALL_SCOPE: "eu-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-risk-m001"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-risk: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-risk-m002-eu:
+    image: ifp/agent-risk
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-risk-m002
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: risk
+      AGENT_WALL_SCOPE: "eu-m002"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-risk-m002"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m002}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-risk: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-client-m001-eu:
+    image: ifp/agent-client
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-client-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "eu-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-client-m001"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-client: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-client-m002-eu:
+    image: ifp/agent-client
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-client-m002
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "eu-m002"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-client-m002"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m002}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-client: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-trading-m001-eu:
+    image: ifp/agent-trading
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-trading-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: trading
+      AGENT_WALL_SCOPE: "eu-m001"
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-trading-m001"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-trading-m001}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-trading: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [agent] service. One agent for exactly one wall scope. Drives the run step by step at the
+  # gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
+  agent-ops-public-eu:
+    image: ifp/agent-ops
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-ops-public
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: ops
+      AGENT_WALL_SCOPE: "eu-public"
+      AGENT_SURFACE: mcp
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: ["eu-agent-ops-public"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-ops-public}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-ops: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: agent, ifp.cell: "eu"}
+
+  # [serving] service. Holds the build tables agents read and their vectors: one schema and one
+  # reader role per build.
+  serving-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    command: [postgres, "-c", "max_connections=200"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    shm_size: "256m"
+    environment:
+      IFP_DB_ROLE: serving
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_SERVING:-demo-eu-pg-serving}"  # DEMO
+      IFP_PW_BUILDER: "${IFP_EU_PW_BUILDER:-demo-eu-builder}"  # DEMO
+      IFP_PW_BUILD_VERIFIER: "${IFP_EU_PW_BUILD_VERIFIER:-demo-eu-build-verifier}"  # DEMO
+    networks: ["eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-serving-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-01-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-01
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "01"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-02-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-02
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "02"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-03-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-03
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "03"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-04-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-04
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "04"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-05-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-05
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "05"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-05}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-06-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-06
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "06"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-06}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-07-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-07
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "07"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-07}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-08-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-08
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "08"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-08}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-09-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-09
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "09"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-09}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
+  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
+  # slots run no Java.
+  ontop-slot-10-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-slot-10
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: slot
+      SLOT_NO: "10"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-10}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. Turns text into 384-number vectors with one shared model (bge-small-en-v1.5),
+  # so build and search always match.
+  embedding-eu:
+    image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+    command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    environment:
+      HF_HUB_OFFLINE: "1"
+    networks: ["eu-embed"]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      model-fetch: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] service. EP2. Takes build requests from the registry queue one at a time: select (wall
+  # scope and region first), weight, analyse, embed, publish to a free slot, test, switch.
+  projection-builder-eu:
+    image: ifp/projection-builder
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "768m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: projection-builder
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      RECORD_DB_HOST: "record-db-eu"
+      RECORD_DB_NAME: record
+      IFP_PW_BUILDER_READER: "${IFP_EU_PW_BUILDER_READER:-demo-eu-builder-reader}"  # DEMO
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      IFP_PW_BUILDER: "${IFP_EU_PW_BUILDER:-demo-eu-builder}"  # DEMO
+      IFP_PW_BUILD_VERIFIER: "${IFP_EU_PW_BUILD_VERIFIER:-demo-eu-build-verifier}"  # DEMO
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      EMBEDDING_URL: "http://embedding-eu:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOTS_DIR: /run/ifp/slots
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+      BUILD_ROW_CAP: "50000"
+      IFP_DEMO_DATE: "${IFP_DEMO_DATE:-2026-12-18}"
+      STANDING_REBUILD_AFTER_HOURS: "84"
+    networks: ["eu-record", "eu-serving-db", "eu-serving", "eu-embed", "eu-control"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/projection-builder}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-slots", target: /run/ifp/slots, read_only: false}
+      - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: false}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-projection-builder: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      serving-db-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [serving] job. Queues the eight standing demo builds through the real builder and waits until
+  # each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always
+  # exits 0.
+  first-builds-eu:
+    image: ifp/first-builds
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: first-builds
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+      FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
+    networks: ["eu-control"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/first-builds}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-status", target: /status, read_only: false}
+    depends_on:
+      image-first-builds: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+      ingest-batch-eu: {condition: service_completed_successfully}
+      registry-api-eu: {condition: service_healthy}
+      projection-builder-eu: {condition: service_healthy}
+      embedding-eu: {condition: service_healthy}
+      opa-eu: {condition: service_healthy}
+      catalog-api-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+      session-service-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: serving, ifp.cell: "eu"}
+
+  # [record] service. The system of record: append-only bitemporal node and edge tables, series and
+  # tick history, the quarantine.
+  record-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "512m"
+    shm_size: "256m"
+    environment:
+      IFP_DB_ROLE: record
+      IFP_REGION: "EU"
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_RECORD:-demo-eu-pg-record}"  # DEMO
+      IFP_PW_RECORD_OWNER: "${IFP_EU_PW_RECORD_OWNER:-demo-eu-record-owner}"  # DEMO
+      IFP_PW_INGEST_WRITER: "${IFP_EU_PW_INGEST_WRITER:-demo-eu-ingest-writer}"  # DEMO
+      IFP_PW_TICK_WRITER: "${IFP_EU_PW_TICK_WRITER:-demo-eu-tick-writer}"  # DEMO
+      IFP_PW_BUILDER_READER: "${IFP_EU_PW_BUILDER_READER:-demo-eu-builder-reader}"  # DEMO
+      IFP_PW_STEWARD_RO: "${IFP_EU_PW_STEWARD_RO:-demo-eu-steward-ro}"  # DEMO
+      IFP_PW_STEWARD_ALLWALLS: "${IFP_EU_PW_STEWARD_ALLWALLS:-demo-eu-steward-allwalls}"  # DEMO
+    networks: ["eu-record", "eu-record-steward"]
+    volumes:
+      - {type: volume, source: "eu-record-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: record, ifp.cell: "eu"}
+
+  # [record] job. Generates this cell's synthetic regional data products (fixed seed) into the
+  # landing volume. Skips if already complete.
+  seed-data-eu:
+    image: ifp/seed-data
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "512m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: seed-data
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SEED_SCOPE: cell
+      SEED_OUT_DIR: /landing
+      SEED_VALUE: "20261221"
+    network_mode: none
+    volumes:
+      - {type: volume, source: "eu-landing", target: /landing, read_only: false}
+    depends_on:
+      image-seed-data: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: record, ifp.cell: "eu"}
+
+  # [record] job. EP1. Applies the generated record-table migrations, registers the data products in
+  # the catalog, then maps, validates, resolves and appends tagged rows. Rejects go to the
+  # quarantine. Safe to run again.
+  ingest-batch-eu:
+    image: ifp/ingest
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "768m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ingest-batch
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      RECORD_DB_HOST: "record-db-eu"
+      RECORD_DB_NAME: record
+      IFP_PW_RECORD_OWNER: "${IFP_EU_PW_RECORD_OWNER:-demo-eu-record-owner}"  # DEMO
+      IFP_PW_INGEST_WRITER: "${IFP_EU_PW_INGEST_WRITER:-demo-eu-ingest-writer}"  # DEMO
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      LANDING_DIRS: "/landing/global:/landing/cell"
+    networks: ["eu-record", "eu-control"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ingest-batch}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-landing", target: /landing/cell, read_only: true}
+      - {type: volume, source: global-ref, target: /landing/global, read_only: true}
+    depends_on:
+      image-ingest: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      seed-data-eu: {condition: service_completed_successfully}
+      ref-publish: {condition: service_completed_successfully}
+      catalog-api-eu: {condition: service_healthy}
+      audit-service-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: record, ifp.cell: "eu"}
+
+  # [stream] service. One message broker for the tick replay (single node). Topic
+  # ifp.eu.ticks.v1.
+  kafka-eu:
+    image: "apache/kafka:4.4.0"
+    restart: unless-stopped
+    mem_limit: "512m"
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-eu:9092"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-eu:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "24"
+    networks: ["eu-stream"]
+    volumes:
+      - {type: volume, source: "eu-kafka-data", target: /var/lib/kafka/data, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1"]
+      interval: "10s"
+      timeout: "15s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "eu"}
+
+  # [stream] service. Publishes synthetic ticks in event-time order at a chosen speed.
+  tick-replay-eu:
+    image: ifp/tick-replay
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: tick-replay
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KAFKA_BOOTSTRAP: "kafka-eu:9092"
+      TICK_TOPIC: "ifp.eu.ticks.v1"
+      TICK_RATE_PER_SECOND: "5"
+      SEED_VALUE: "20261221"
+    networks: ["eu-stream"]
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-tick-replay: {condition: service_started}
+      kafka-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "eu"}
+
+  # [stream] service. Latest tick values only, in a small database of its own, under row-level
+  # security.
+  live-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_DB_ROLE: live
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_LIVE:-demo-eu-pg-live}"  # DEMO
+      IFP_PW_LIVE_OWNER: "${IFP_EU_PW_LIVE_OWNER:-demo-eu-live-owner}"  # DEMO
+      IFP_PW_LIVE_WRITER: "${IFP_EU_PW_LIVE_WRITER:-demo-eu-live-writer}"  # DEMO
+      IFP_PW_LIVE_READER: "${IFP_EU_PW_LIVE_READER:-demo-eu-live-reader}"  # DEMO
+    networks: ["eu-live-db"]
+    volumes:
+      - {type: volume, source: "eu-live-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "eu"}
+
+  # [stream] service. EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time),
+  # appends to tick history and updates the latest-value table; one audit event per window.
+  tick-ingest-eu:
+    image: ifp/tick-ingest
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: tick-ingest
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KAFKA_BOOTSTRAP: "kafka-eu:9092"
+      TICK_TOPIC: "ifp.eu.ticks.v1"
+      TICK_GROUP_ID: "tick-ingest-eu"
+      RECORD_DB_HOST: "record-db-eu"
+      RECORD_DB_NAME: record
+      IFP_PW_TICK_WRITER: "${IFP_EU_PW_TICK_WRITER:-demo-eu-tick-writer}"  # DEMO
+      LIVE_DB_HOST: "live-db-eu"
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_OWNER: "${IFP_EU_PW_LIVE_OWNER:-demo-eu-live-owner}"  # DEMO
+      IFP_PW_LIVE_WRITER: "${IFP_EU_PW_LIVE_WRITER:-demo-eu-live-writer}"  # DEMO
+      AUDIT_URL: "http://audit-service-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+    networks: ["eu-stream", "eu-record", "eu-live-db", "eu-control"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/tick-ingest}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-tick-ingest: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      kafka-eu: {condition: service_healthy}
+      record-db-eu: {condition: service_healthy}
+      live-db-eu: {condition: service_healthy}
+      ingest-batch-eu: {condition: service_completed_successfully}
+      audit-service-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "eu"}
+
+  # [steward] service. The query API image in steward mode: free-form read-only SPARQL for stewards
+  # and compliance. The only caller of the steward Ontop endpoints; not on any agent network.
+  steward-query-eu:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: steward-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: steward
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      STEWARD_ONTOP_URL: "http://ontop-steward-eu:8000"
+      STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-eu:8000"
+    networks: ["eu-control", "eu-steward"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/steward-query}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
+
+  # [steward] service. Ontop over views of the record tables, signed in as steward_ro: sees only
+  # rows behind no wall.
+  ontop-steward-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-steward
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: steward
+      RECORD_DB_HOST: "record-db-eu"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_ro
+      IFP_PW_STEWARD_RO: "${IFP_EU_PW_STEWARD_RO:-demo-eu-steward-ro}"  # DEMO
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-steward", "eu-record-steward"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      ingest-batch-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
+
+  # [steward] service. Ontop over views of the record tables, signed in as steward_allwalls: sees
+  # every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls
+  # claim.
+  ontop-steward-allwalls-eu:
+    image: ifp/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "1024m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: ontop-steward-allwalls
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ONTOP_MODE: steward-allwalls
+      RECORD_DB_HOST: "record-db-eu"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_allwalls
+      IFP_PW_STEWARD_ALLWALLS: "${IFP_EU_PW_STEWARD_ALLWALLS:-demo-eu-steward-allwalls}"  # DEMO
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+    networks: ["eu-steward", "eu-record-steward"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, /opt/ifp/supervisor/healthcheck.py]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-ontop: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      record-db-eu: {condition: service_healthy}
+      ingest-batch-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
+
+  # [steward] service. Steward and oversight actions: two-person approvals, all-walls steward
+  # sessions, adding or removing a restriction, steward console queries, audit reference look-up,
+  # erasure requests. Keeps no data of its own.
+  oversight-service-eu:
+    image: ifp/oversight-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: oversight-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      PLATFORM_AUDIENCE: "ifp-platform-eu"
+      SESSION_URL: "http://session-service-eu:8000"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      STEWARD_QUERY_URL: "http://steward-query-eu:8000"
+    networks: ["eu-control"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-oversight-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
+
+  # [systems] service. The query API image in systems mode: the door for other registered internal
+  # systems. Serves only the 'no wall' scope.
+  systems-query-eu:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: systems-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: systems
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+    networks: ["eu-control", "eu-systems", "eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "eu"}
+
+  # [systems] service. The separate door for other internal systems, on 127.0.0.1. Forwards three
+  # path groups and nothing else.
+  api-door-eu:
+    image: ifp/api-door
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      DOOR_PORT: "8090"
+      DOOR_KEYCLOAK: "keycloak:8080"
+      DOOR_SESSION: "session-service-eu:8000"
+      DOOR_QUERY: "systems-query-eu:8000"
+    networks: ["eu-systems-door", "eu-systems", "eu-systems-client", "eu-id-systems"]
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:8090/healthz"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-api-door: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "eu"}
+
+  # [systems] service. A tiny registered system (sample-dashboard). Every 60 seconds it signs in
+  # with its client credentials, obtains a system session and calls its two operations through the
+  # door.
+  sample-system-eu:
+    image: ifp/sample-system
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "64m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: sys-sample-dashboard
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      DOOR_URL: "http://api-door-eu:8090"
+      SYSTEM_CLIENT_ID: sys-sample-dashboard
+      SYSTEM_CLIENT_SECRET: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD:-demo-sample-dashboard-secret}"  # DEMO
+      SAMPLE_INTERVAL_SECONDS: "60"
+    networks: ["eu-systems-client"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-sample-system: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      api-door-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "eu"}
+
+  # [audit] service. The audit trail: hash-chained events, encrypted payloads, per-person keys.
+  audit-db-eu:
+    image: ifp/postgres
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: "192m"
+    environment:
+      IFP_DB_ROLE: audit
+      POSTGRES_PASSWORD: "${IFP_EU_PW_PG_AUDIT:-demo-eu-pg-audit}"  # DEMO
+      IFP_PW_AUDIT_OWNER: "${IFP_EU_PW_AUDIT_OWNER:-demo-eu-audit-owner}"  # DEMO
+      IFP_PW_AUDIT_WRITER: "${IFP_EU_PW_AUDIT_WRITER:-demo-eu-audit-writer}"  # DEMO
+    networks: ["eu-audit"]
+    volumes:
+      - {type: volume, source: "eu-audit-db-data", target: /var/lib/postgresql, read_only: false}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-postgres: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "eu"}
+
+  # [audit] service. Keeps the latest chain hashes outside the audit service's reach: accepts one
+  # anchor line at a time from audit-service and appends it to its own volume. Never rewrites.
+  audit-anchor-eu:
+    image: ifp/audit-anchor
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "32m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: audit-anchor
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      ANCHOR_FILE: /anchor/anchor.log
+    networks: ["eu-anchor"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-audit-anchor", target: /anchor, read_only: false}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-audit-anchor: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "eu"}
+
+  # [audit] service. The single writer of the audit trail: chains events by keyed hash, stores
+  # prompts and answers encrypted per person, hands each anchor to audit-anchor, serves receipts and
+  # (to their owner) stored answers.
+  audit-service-eu:
+    image: ifp/audit-service
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: audit-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AUDIT_DB_HOST: "audit-db-eu"
+      AUDIT_DB_NAME: audit
+      IFP_PW_AUDIT_OWNER: "${IFP_EU_PW_AUDIT_OWNER:-demo-eu-audit-owner}"  # DEMO
+      IFP_PW_AUDIT_WRITER: "${IFP_EU_PW_AUDIT_WRITER:-demo-eu-audit-writer}"  # DEMO
+      ANCHOR_URL: "http://audit-anchor-eu:8000"
+      AUDIT_ANCHOR_EVERY_EVENTS: "100"
+      AUDIT_ANCHOR_EVERY_SECONDS: "60"
+    networks: ["eu-control", "eu-audit", "eu-anchor"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/audit-service}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-audit-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      audit-db-eu: {condition: service_healthy}
+      audit-anchor-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "eu"}
+
+  # [xregion] service. The query API image in xregion mode: answers the cross-region broker with
+  # aggregate-only envelopes (totals over groups of a minimum size).
+  xregion-query-eu:
+    image: ifp/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "160m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: xregion-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: xregion
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SERVING_DB_HOST: "serving-db-eu"
+      SERVING_DB_NAME: serving
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+    networks: ["eu-xr", "eu-control", "eu-serving", "eu-serving-db"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/xregion-query}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "eu-build-creds", target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: xregion, ifp.cell: "eu"}
+
+  # [test] service, profile test. Stands in for the hosted model API so the real hosted code path is
+  # tested without a key. Reachable as host name fake-anthropic on this cell's egress network.
+  fake-anthropic-eu:
+    image: ifp/fake-anthropic
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "96m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: fake-anthropic
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks:
+      eu-egress: {aliases: [fake-anthropic]}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-fake-anthropic: {condition: service_started}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: test, ifp.cell: "eu"}
+
+  # [test] service, profile test. A deliberately hostile agent image. It takes the place of agent-
+  # client-m001-eu (stop that one first), holds that agent's key, and tries to carry facts
+  # between sessions, send free text to the model and reach forbidden addresses.
+  agent-hostile-eu:
+    image: ifp/agent-hostile
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: "128m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: agent-client-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: "eu-m001"
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks:
+      eu-agent-client-m001: {aliases: ["agent-client-m001-eu"]}
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, python, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=3).status==200 else 1)"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 12
+      start_period: "30s"
+      start_interval: "2s"
+    depends_on:
+      image-agent-hostile: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: test, ifp.cell: "eu"}
+
+  # [test] job, profile test. Barrier tests. Acts as an unregistered caller (identity wall-tests,
+  # which no service accepts) on the control and front networks and expects a refusal on every
+  # forbidden path.
+  wall-tests-eu:
+    image: ifp/wall-tests
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: wall-tests
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks: ["eu-control", "eu-front"]
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/wall-tests}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-wall-tests: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: test, ifp.cell: "eu"}
+
+  # [test] job, profile test. Generated requests against the systems door's OpenAPI documents.
+  # Shares the network namespace of api-door-eu, so it uses http://localhost:8090 like
+  # an outside system.
+  contract-tests-eu:
+    image: ifp/contract-tests
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: "512m"
+    environment:
+      IFP_CELL: "eu"
+      IFP_REGION: "EU"
+      IFP_SERVICE: sys-sample-dashboard
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    network_mode: "service:api-door-eu"
+    volumes:
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
+      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-contract-tests: {condition: service_started}
+      api-door-eu: {condition: service_healthy}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: test, ifp.cell: "eu"}
+
+networks:
+  # The browser side reaches the portal and nothing else.
+  eu-edge:
+    internal: true
+    ipam: {config: [{subnet: "10.78.1.0/24"}]}
+
+  # The portal's token traffic with Keycloak.
+  eu-id-portal:
+    internal: true
+    ipam: {config: [{subnet: "10.78.2.0/24"}]}
+
+  # The session service fetches Keycloak's public keys. The portal is not a member.
+  eu-id-session:
+    internal: true
+    ipam: {config: [{subnet: "10.78.3.0/24"}]}
+
+  # Registered systems get their Keycloak token through the systems door.
+  eu-id-systems:
+    internal: true
+    ipam: {config: [{subnet: "10.78.4.0/24"}]}
+
+  # The portal's own data.
+  eu-portal-db:
+    internal: true
+    ipam: {config: [{subnet: "10.78.5.0/24"}]}
+
+  # The only platform address the portal can reach.
+  eu-front:
+    internal: true
+    ipam: {config: [{subnet: "10.78.6.0/24"}]}
+
+  # Platform services talking to each other. Agents and the portal are not members. Who may call
+  # whom on it is fixed by allowed_calls and enforced by each callee.
+  eu-control:
+    internal: true
+    ipam: {config: [{subnet: "10.78.7.0/24"}]}
+
+  # Bookkeeping data; each service reaches only its own database.
+  eu-platform-db:
+    internal: true
+    ipam: {config: [{subnet: "10.78.8.0/24"}]}
+
+  # The shared embedding model.
+  eu-embed:
+    internal: true
+    ipam: {config: [{subnet: "10.78.9.0/24"}]}
+
+  # SPARQL to the slots. Each slot's supervisor still checks the caller and the session.
+  eu-serving:
+    internal: true
+    ipam: {config: [{subnet: "10.78.10.0/24"}]}
+
+  # Build tables.
+  eu-serving-db:
+    internal: true
+    ipam: {config: [{subnet: "10.78.11.0/24"}]}
+
+  # The record tables. The query API instances and the slots are not members.
+  eu-record:
+    internal: true
+    ipam: {config: [{subnet: "10.78.12.0/24"}]}
+
+  # The steward Ontop endpoints read the record tables in place.
+  eu-record-steward:
+    internal: true
+    ipam: {config: [{subnet: "10.78.13.0/24"}]}
+
+  # The steward route. steward-query is the only caller.
+  eu-steward:
+    internal: true
+    ipam: {config: [{subnet: "10.78.14.0/24"}]}
+
+  # Only the single writer touches audit storage.
+  eu-audit:
+    internal: true
+    ipam: {config: [{subnet: "10.78.15.0/24"}]}
+
+  # Anchor lines from the audit service to the anchor keeper.
+  eu-anchor:
+    internal: true
+    ipam: {config: [{subnet: "10.78.16.0/24"}]}
+
+  # The tick path.
+  eu-stream:
+    internal: true
+    ipam: {config: [{subnet: "10.78.17.0/24"}]}
+
+  # Latest tick values. tick-ingest is not on the serving networks.
+  eu-live-db:
+    internal: true
+    ipam: {config: [{subnet: "10.78.18.0/24"}]}
+
+  # The local model answers only the gateway.
+  eu-llm-local:
+    internal: true
+    ipam: {config: [{subnet: "10.78.19.0/24"}]}
+
+  # The gateway's only way towards the internet.
+  eu-llm-out:
+    internal: true
+    ipam: {config: [{subnet: "10.78.20.0/24"}]}
+
+  # The one route out of the cell, behind the allow-list of llm-egress.
+  eu-egress:
+    internal: false
+    ipam: {config: [{subnet: "10.78.21.0/24"}]}
+
+  # What the systems door may reach inside the cell.
+  eu-systems:
+    internal: true
+    ipam: {config: [{subnet: "10.78.22.0/24"}]}
+
+  # The sample system reaches the door and nothing else.
+  eu-systems-client:
+    internal: true
+    ipam: {config: [{subnet: "10.78.23.0/24"}]}
+
+  # Lets the systems door publish its host port on 127.0.0.1.
+  eu-systems-door:
+    internal: false
+    ipam: {config: [{subnet: "10.78.24.0/24"}]}
+
+  # The one path between cells, aggregate-only.
+  eu-xr:
+    internal: true
+    ipam: {config: [{subnet: "10.78.25.0/24"}]}
+
+  # One untrusted agent container and the three services it talks to.
+  eu-agent-research-public:
+    internal: true
+    ipam: {config: [{subnet: "10.78.31.0/24"}]}
+
+  # As above.
+  eu-agent-research-rl01:
+    internal: true
+    ipam: {config: [{subnet: "10.78.32.0/24"}]}
+
+  # As above.
+  eu-agent-risk-m001:
+    internal: true
+    ipam: {config: [{subnet: "10.78.33.0/24"}]}
+
+  # As above.
+  eu-agent-risk-m002:
+    internal: true
+    ipam: {config: [{subnet: "10.78.34.0/24"}]}
+
+  # As above. agent-hostile joins only in profile test.
+  eu-agent-client-m001:
+    internal: true
+    ipam: {config: [{subnet: "10.78.35.0/24"}]}
+
+  # As above.
+  eu-agent-client-m002:
+    internal: true
+    ipam: {config: [{subnet: "10.78.36.0/24"}]}
+
+  # As above.
+  eu-agent-trading-m001:
+    internal: true
+    ipam: {config: [{subnet: "10.78.37.0/24"}]}
+
+  # As above.
+  eu-agent-ops-public:
+    internal: true
+    ipam: {config: [{subnet: "10.78.38.0/24"}]}
+
+volumes:
+  # Writer: portal-db-eu. Holds: portal database files
+  eu-portal-db-data: {}
+
+  # Writer: platform-db-eu. Holds: registry, catalog, session, ask databases
+  eu-platform-db-data: {}
+
+  # Writer: serving-db-eu. Holds: build schemas and vectors
+  eu-serving-db-data: {}
+
+  # Writer: record-db-eu. Holds: record tables, series and tick history, quarantine
+  eu-record-db-data: {}
+
+  # Writer: live-db-eu. Holds: latest tick values
+  eu-live-db-data: {}
+
+  # Writer: audit-db-eu. Holds: the audit trail
+  eu-audit-db-data: {}
+
+  # Writer: kafka-eu. Holds: the tick topic log
+  eu-kafka-data: {}
+
+  # Writer: keys-init-eu. Holds: private/<identity>/ and public/ (layout in tokens.md, section
+  # 1.4)
+  eu-keys: {}
+
+  # Writer: projection-builder-eu. Holds: slot-<nn>/assignment.json (tokens.md, section 6)
+  eu-slots: {}
+
+  # Writer: projection-builder-eu. Holds: <build_id>.json per live build (tokens.md, section 6)
+  eu-build-creds: {}
+
+  # Writer: seed-data-eu. Holds: this cell's synthetic regional data products as landing files
+  eu-landing: {}
+
+  # Writer: audit-anchor-eu. Holds: anchor.log, one line per anchored chain hash
+  eu-audit-anchor: {}
+
+  # Writer: first-builds-eu. Holds: first-builds.json: agent, scope, state per standing build;
+  # no business content
+  eu-status: {}

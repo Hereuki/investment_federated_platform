@@ -1,0 +1,18 @@
+# The whole platform as ONE Compose project.
+#
+#   docker compose up --build
+#
+# This file is written by hand and stays this small. The three files it loads are
+# generated from docs/contracts/topology.yaml by tools/render_compose.py; nobody
+# edits them. deploy/README.md says how they are made and how images are built.
+#
+# The three files are listed under one "path" so that Compose merges them into
+# one model: services in one file wait for services and join networks in another.
+
+name: ifp
+
+include:
+  - path:
+      - deploy/compose/global.yaml
+      - deploy/compose/cell-eu.yaml
+      - deploy/compose/cell-us.yaml

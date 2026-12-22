@@ -1,0 +1,64 @@
+{
+  "contract_version": "1.0.0",
+  "family": "internal",
+  "lineage_inputs": [],
+  "objects": {
+    "clients": {
+      "file": "clients.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "client_type": "client_type",
+            "name": "name"
+          },
+          "id": "{client_id}",
+          "table": "rec.client"
+        }
+      ]
+    },
+    "contacts": {
+      "file": "contacts.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "job_title": "job_title",
+            "name": "name"
+          },
+          "id": "{contact_id}",
+          "table": "rec.client_contact"
+        },
+        {
+          "dst_id": "{client_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.client"
+          },
+          "src_id": "{contact_id}",
+          "table": "rec.rel_contact_for"
+        }
+      ]
+    }
+  },
+  "product": "internal.clients",
+  "records_availability": true,
+  "residency": {
+    "column": "domicile_region",
+    "kind": "column"
+  },
+  "synthetic": true,
+  "walls": {
+    "column": "mandate_id",
+    "kind": "column",
+    "wall_key": "mandate"
+  }
+}

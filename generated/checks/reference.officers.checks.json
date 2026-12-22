@@ -1,0 +1,118 @@
+{
+  "checks": [
+    {
+      "column": "name",
+      "id": "persons.name.required",
+      "kind": "required",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "persons.name.type",
+      "kind": "datatype",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "column": "person_id",
+      "id": "persons.person_id.required",
+      "kind": "required",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "person_id"
+      ],
+      "id": "persons.primary_key.unique",
+      "kind": "unique",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "persons.published_at.required",
+      "kind": "required",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "persons.valid_from.required",
+      "kind": "required",
+      "object": "persons",
+      "severity": "reject"
+    },
+    {
+      "column": "governance_body",
+      "id": "roles.governance_body.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "governance_body",
+      "datatype": "xsd:string",
+      "id": "roles.governance_body.type",
+      "kind": "datatype",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "roles.issuer_id.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "person_id",
+      "id": "roles.person_id.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "person_id",
+        "issuer_id"
+      ],
+      "id": "roles.primary_key.unique",
+      "kind": "unique",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "roles.published_at.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "role_title",
+      "id": "roles.role_title.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "role_title",
+      "datatype": "xsd:string",
+      "id": "roles.role_title.type",
+      "kind": "datatype",
+      "object": "roles",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "roles.valid_from.required",
+      "kind": "required",
+      "object": "roles",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.officers"
+}

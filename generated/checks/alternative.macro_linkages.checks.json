@@ -1,0 +1,142 @@
+{
+  "checks": [
+    {
+      "column": "code",
+      "id": "indicators.code.pattern",
+      "kind": "pattern",
+      "object": "indicators",
+      "pattern": "^[0-9]{4}$",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "indicators.code.required",
+      "kind": "required",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "datatype": "xsd:string",
+      "id": "indicators.code.type",
+      "kind": "datatype",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "indicator_id",
+      "id": "indicators.indicator_id.required",
+      "kind": "required",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "indicators.name.required",
+      "kind": "required",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "indicators.name.type",
+      "kind": "datatype",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "indicator_id"
+      ],
+      "id": "indicators.primary_key.unique",
+      "kind": "unique",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "indicators.published_at.required",
+      "kind": "required",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "unit",
+      "datatype": "xsd:string",
+      "id": "indicators.unit.type",
+      "kind": "datatype",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "indicators.valid_from.required",
+      "kind": "required",
+      "object": "indicators",
+      "severity": "reject"
+    },
+    {
+      "column": "indicator_id",
+      "id": "sensitivities.indicator_id.required",
+      "kind": "required",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "sensitivities.issuer_id.required",
+      "kind": "required",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "issuer_id",
+        "indicator_id"
+      ],
+      "id": "sensitivities.primary_key.unique",
+      "kind": "unique",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "sensitivities.published_at.required",
+      "kind": "required",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "column": "sensitivity_beta",
+      "id": "sensitivities.sensitivity_beta.required",
+      "kind": "required",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "column": "sensitivity_beta",
+      "id": "sensitivities.sensitivity_beta.scale",
+      "kind": "scale",
+      "object": "sensitivities",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "sensitivity_beta",
+      "datatype": "xsd:decimal",
+      "id": "sensitivities.sensitivity_beta.type",
+      "kind": "datatype",
+      "object": "sensitivities",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "sensitivities.valid_from.required",
+      "kind": "required",
+      "object": "sensitivities",
+      "severity": "reject"
+    }
+  ],
+  "product": "alternative.macro_linkages"
+}

@@ -1,0 +1,61 @@
+{
+  "aggregate": false,
+  "contract": "risk",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "portfolio_overview",
+  "parameters": [
+    {
+      "class": "portfolio",
+      "encoder": "entity",
+      "name": "portfolio",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "nav_amount",
+        "scale": 2,
+        "type": "decimal",
+        "var": "nav_amount"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "var": "currency"
+      },
+      {
+        "name": "benchmark",
+        "type": "entity",
+        "var": "benchmark"
+      },
+      {
+        "name": "benchmark_name",
+        "type": "string",
+        "var": "benchmark_name"
+      }
+    ],
+    "limit": 10,
+    "statement": "{portfolio_name} has a value of {nav_amount} {currency} and is measured against {benchmark_name}.",
+    "subject": {
+      "class": "ifp:Portfolio",
+      "label": "{portfolio_name}",
+      "var": "portfolio"
+    }
+  },
+  "source_sha256": "sha256:ee7208ce7ada968ce9154963a9dc5c7d089bd2601ced81607b97a26660884659",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?portfolio ?portfolio_name ?nav_amount ?currency ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name ; ifp:navAmount ?nav_amount ; ifp:currency ?currency ; ifp:benchmarkedAgainst ?benchmark .\n  ?benchmark a ifp:Benchmark ; ifp:name ?benchmark_name .\n  BIND ({{portfolio}} AS ?portfolio)\n  ?portfolio ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?portfolio ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?benchmark\nLIMIT 11",
+  "version": "1.0.0"
+}

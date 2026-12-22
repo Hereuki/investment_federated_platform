@@ -1,0 +1,47 @@
+{
+  "contract_version": "1.0.0",
+  "family": "internal",
+  "lineage_inputs": [],
+  "objects": {
+    "deal_events": {
+      "file": "deal_events.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "deal_status": "deal_status",
+            "headline": "headline",
+            "indicative_value": "indicative_value"
+          },
+          "id": "{deal_id}",
+          "table": "rec.deal_event"
+        },
+        {
+          "dst_id": "{issuer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{deal_id}",
+          "table": "rec.rel_targets"
+        }
+      ]
+    }
+  },
+  "product": "internal.deal_events",
+  "records_availability": true,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "column": "restricted_list_id",
+    "kind": "column",
+    "wall_key": "restricted_list"
+  }
+}

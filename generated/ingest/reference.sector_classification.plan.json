@@ -1,0 +1,81 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "issuer_sectors": {
+      "file": "issuer_sectors.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": "valid_to"
+      },
+      "writes": [
+        {
+          "dst_id": "{sector_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.sector_node"
+          },
+          "src_id": "{issuer_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "table": "rec.rel_classified_as"
+        }
+      ]
+    },
+    "sector_hierarchy": {
+      "file": "sector_hierarchy.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "dst_id": "{parent_sector_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.sector_node"
+          },
+          "src_id": "{sector_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.sector_node"
+          },
+          "table": "rec.rel_part_of_sector"
+        }
+      ]
+    },
+    "sector_nodes": {
+      "file": "sector_nodes.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "code": "code",
+            "hierarchy_level": "hierarchy_level",
+            "name": "name"
+          },
+          "id": "{sector_id}",
+          "table": "rec.sector_node"
+        }
+      ]
+    }
+  },
+  "product": "reference.sector_classification",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

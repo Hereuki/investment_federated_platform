@@ -1,0 +1,66 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "funds": {
+      "file": "funds.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "name",
+            "registration_number": "registration_number"
+          },
+          "id": "{fund_id}",
+          "table": "rec.fund"
+        },
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "portfolio_name"
+          },
+          "id": "{portfolio_id}",
+          "table": "rec.portfolio"
+        },
+        {
+          "dst_id": "{portfolio_id}",
+          "src_id": "{fund_id}",
+          "table": "rec.rel_has_portfolio"
+        },
+        {
+          "dst_id": "{domicile_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.jurisdiction"
+          },
+          "src_id": "{fund_id}",
+          "table": "rec.rel_domiciled_in"
+        },
+        {
+          "dst_id": "{regulation_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.regulation"
+          },
+          "src_id": "{fund_id}",
+          "table": "rec.rel_governed_by"
+        }
+      ]
+    }
+  },
+  "product": "reference.regional_funds",
+  "records_availability": true,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "checks": [
+    {
+      "column": "indicator_id",
+      "id": "observations.indicator_id.required",
+      "kind": "required",
+      "object": "observations",
+      "severity": "reject"
+    },
+    {
+      "column": "period_end",
+      "id": "observations.period_end.required",
+      "kind": "required",
+      "object": "observations",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "indicator_id",
+        "period_end"
+      ],
+      "id": "observations.primary_key.unique",
+      "kind": "unique",
+      "object": "observations",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "observations.published_at.required",
+      "kind": "required",
+      "object": "observations",
+      "severity": "reject"
+    },
+    {
+      "column": "unit",
+      "id": "observations.unit.required",
+      "kind": "required",
+      "object": "observations",
+      "severity": "reject"
+    },
+    {
+      "column": "value",
+      "id": "observations.value.required",
+      "kind": "required",
+      "object": "observations",
+      "severity": "reject"
+    }
+  ],
+  "product": "market.macro_series"
+}

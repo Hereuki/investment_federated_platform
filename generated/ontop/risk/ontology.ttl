@@ -1,0 +1,55 @@
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<https://ifp.example/ontology> a owl:Ontology .
+
+ifp:Benchmark a owl:Class .
+ifp:Build a owl:Class .
+ifp:FactorExposure a owl:Class .
+ifp:Fund a owl:Class .
+ifp:Holding a owl:Class .
+ifp:Instrument a owl:Class .
+ifp:Issuer a owl:Class .
+ifp:Link a owl:Class .
+ifp:MacroIndicator a owl:Class .
+ifp:Mandate a owl:Class .
+ifp:Portfolio a owl:Class .
+ifp:RiskFactor a owl:Class .
+ifp:benchmarkedAgainst a owl:ObjectProperty ; rdfs:domain ifp:Portfolio ; rdfs:range ifp:Benchmark .
+ifp:exposureOf a owl:ObjectProperty ; rdfs:domain ifp:FactorExposure ; rdfs:range ifp:Portfolio .
+ifp:hasMandatePortfolio a owl:ObjectProperty ; rdfs:domain ifp:Mandate ; rdfs:range ifp:Portfolio .
+ifp:hasPortfolio a owl:ObjectProperty ; rdfs:domain ifp:Fund ; rdfs:range ifp:Portfolio .
+ifp:heldIn a owl:ObjectProperty ; rdfs:domain ifp:Holding ; rdfs:range ifp:Portfolio .
+ifp:holdsInstrument a owl:ObjectProperty ; rdfs:domain ifp:Holding ; rdfs:range ifp:Instrument .
+ifp:issuedBy a owl:ObjectProperty ; rdfs:domain ifp:Instrument ; rdfs:range ifp:Issuer .
+ifp:linkFrom a owl:ObjectProperty .
+ifp:linkRelation a owl:ObjectProperty .
+ifp:linkTo a owl:ObjectProperty .
+ifp:sensitiveTo a owl:ObjectProperty ; rdfs:domain ifp:Issuer ; rdfs:range ifp:MacroIndicator .
+ifp:toFactor a owl:ObjectProperty ; rdfs:domain ifp:FactorExposure ; rdfs:range ifp:RiskFactor .
+ifp:buildId a owl:DatatypeProperty .
+ifp:buildProjection a owl:DatatypeProperty .
+ifp:buildRegion a owl:DatatypeProperty .
+ifp:buildWallScope a owl:DatatypeProperty .
+ifp:code a owl:DatatypeProperty .
+ifp:countryCode a owl:DatatypeProperty .
+ifp:currency a owl:DatatypeProperty .
+ifp:exposureValue a owl:DatatypeProperty .
+ifp:instrumentType a owl:DatatypeProperty .
+ifp:isin a owl:DatatypeProperty .
+ifp:lei a owl:DatatypeProperty .
+ifp:name a owl:DatatypeProperty .
+ifp:navAmount a owl:DatatypeProperty .
+ifp:previousExposureValue a owl:DatatypeProperty .
+ifp:quantity a owl:DatatypeProperty .
+ifp:recKnownAt a owl:DatatypeProperty .
+ifp:recSource a owl:DatatypeProperty .
+ifp:recValidFrom a owl:DatatypeProperty .
+ifp:recValidTo a owl:DatatypeProperty .
+ifp:registrationNumber a owl:DatatypeProperty .
+ifp:sensitivityBeta a owl:DatatypeProperty .
+ifp:unit a owl:DatatypeProperty .
+ifp:weeklyChange a owl:DatatypeProperty .
+ifp:weight a owl:DatatypeProperty .
+ifp:weightPct a owl:DatatypeProperty .

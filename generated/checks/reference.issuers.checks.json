@@ -1,0 +1,82 @@
+{
+  "checks": [
+    {
+      "column": "country_code",
+      "id": "issuers.country_code.pattern",
+      "kind": "pattern",
+      "object": "issuers",
+      "pattern": "^[A-Z]{2}$",
+      "severity": "reject"
+    },
+    {
+      "column": "country_code",
+      "datatype": "xsd:string",
+      "id": "issuers.country_code.type",
+      "kind": "datatype",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "issuers.issuer_id.required",
+      "kind": "required",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "lei",
+      "id": "issuers.lei.pattern",
+      "kind": "pattern",
+      "object": "issuers",
+      "pattern": "^[A-Z0-9]{18}[0-9]{2}$",
+      "severity": "reject"
+    },
+    {
+      "column": "lei",
+      "datatype": "xsd:string",
+      "id": "issuers.lei.type",
+      "kind": "datatype",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "issuers.name.required",
+      "kind": "required",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "issuers.name.type",
+      "kind": "datatype",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "issuer_id"
+      ],
+      "id": "issuers.primary_key.unique",
+      "kind": "unique",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "issuers.published_at.required",
+      "kind": "required",
+      "object": "issuers",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "issuers.valid_from.required",
+      "kind": "required",
+      "object": "issuers",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.issuers"
+}

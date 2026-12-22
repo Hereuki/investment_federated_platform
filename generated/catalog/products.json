@@ -1,0 +1,3214 @@
+{
+  "owners": [
+    {
+      "kind": "data-domain",
+      "name": "alternative-data",
+      "owner": "alternative-data"
+    },
+    {
+      "kind": "data-domain",
+      "name": "internal-data",
+      "owner": "internal-data"
+    },
+    {
+      "kind": "data-domain",
+      "name": "market-data",
+      "owner": "market-data"
+    },
+    {
+      "kind": "data-domain",
+      "name": "reference-data",
+      "owner": "reference-data"
+    },
+    {
+      "kind": "data-domain",
+      "name": "risk-data",
+      "owner": "risk-data"
+    }
+  ],
+  "products": [
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "alternative-data"
+          }
+        ],
+        "dataProduct": "alternative.esg_scores",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "One ESG assessment per issuer in the invented stand-in ESG framework."
+        },
+        "domain": "alternative",
+        "id": "alternative.esg_scores",
+        "kind": "DataContract",
+        "name": "ESG scores",
+        "schema": [
+          {
+            "description": "One row per ESG assessment.",
+            "name": "assessments",
+            "physicalName": "assessments.jsonl",
+            "properties": [
+              {
+                "description": "Id of the assessment.",
+                "logicalType": "string",
+                "name": "assessment_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The issuer the assessment is about.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "required": true
+              },
+              {
+                "description": "Overall score, 0 to 100.",
+                "logicalType": "number",
+                "name": "total_score",
+                "required": true
+              },
+              {
+                "description": "Score for environmental matters, 0 to 100.",
+                "logicalType": "number",
+                "name": "environment_score",
+                "required": false
+              },
+              {
+                "description": "Score for social matters, 0 to 100.",
+                "logicalType": "number",
+                "name": "social_score",
+                "required": false
+              },
+              {
+                "description": "Score for governance matters, 0 to 100.",
+                "logicalType": "number",
+                "name": "governance_score",
+                "required": false
+              },
+              {
+                "description": "The day the assessment was made.",
+                "logicalType": "date",
+                "name": "assessed_on",
+                "quality": [
+                  {
+                    "description": "A date in the future lowers the quality score; the row is kept.",
+                    "dimension": "timeliness",
+                    "engine": "ifp",
+                    "implementation": "not_future",
+                    "severity": "score",
+                    "type": "custom"
+                  }
+                ],
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty assessment_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "esg_stewardship"
+      ],
+      "family": "alternative",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "ESG scores",
+      "owner": "alternative-data",
+      "product": "alternative.esg_scores",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "alternative-data"
+          }
+        ],
+        "dataProduct": "alternative.macro_linkages",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The stand-in macro indicators and how strongly each issuer moves with one of them."
+        },
+        "domain": "alternative",
+        "id": "alternative.macro_linkages",
+        "kind": "DataContract",
+        "name": "Macro linkages",
+        "schema": [
+          {
+            "description": "One row per macro indicator of the stand-in list.",
+            "name": "indicators",
+            "physicalName": "indicators.jsonl",
+            "properties": [
+              {
+                "description": "Id of the macro indicator.",
+                "logicalType": "string",
+                "name": "indicator_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Code of the indicator in the stand-in list.",
+                "logicalType": "string",
+                "name": "code",
+                "required": true
+              },
+              {
+                "description": "Name of the indicator.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Unit of the indicator's values: pct or index.",
+                "logicalType": "string",
+                "name": "unit",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty indicator_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per issuer and macro indicator.",
+            "name": "sensitivities",
+            "physicalName": "sensitivities.jsonl",
+            "properties": [
+              {
+                "description": "The issuer.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The macro indicator.",
+                "logicalType": "string",
+                "name": "indicator_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "How strongly the issuer moves with the indicator.",
+                "logicalType": "number",
+                "name": "sensitivity_beta",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty issuer_id or indicator_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "macro_linkages"
+      ],
+      "family": "alternative",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Macro linkages",
+      "owner": "alternative-data",
+      "product": "alternative.macro_linkages",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "alternative-data"
+          }
+        ],
+        "dataProduct": "alternative.supply_chain",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "Who supplies whom, with the revenue share, and which issuers are peers."
+        },
+        "domain": "alternative",
+        "id": "alternative.supply_chain",
+        "kind": "DataContract",
+        "name": "Supply chain and peers",
+        "schema": [
+          {
+            "description": "One row per supplier and customer.",
+            "name": "supplier_links",
+            "physicalName": "supplier_links.jsonl",
+            "properties": [
+              {
+                "description": "The issuer that sells.",
+                "logicalType": "string",
+                "name": "supplier_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The issuer that buys.",
+                "logicalType": "string",
+                "name": "customer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Share of the supplier's revenue from this customer, in percent.",
+                "logicalType": "number",
+                "name": "revenue_share_pct",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty supplier_id or customer_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per issuer and peer. A pair of peers has two rows, one each way.",
+            "name": "peer_links",
+            "physicalName": "peer_links.jsonl",
+            "properties": [
+              {
+                "description": "The issuer.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "A peer of the issuer.",
+                "logicalType": "string",
+                "name": "peer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty issuer_id or peer_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "supply_chain_peer"
+      ],
+      "family": "alternative",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Supply chain and peers",
+      "owner": "alternative-data",
+      "product": "alternative.supply_chain",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "risk-data"
+          }
+        ],
+        "dataProduct": "derived.factor_exposures",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Each row sits behind the wall of the mandate whose holdings it is derived from.",
+          "purpose": "How strongly each mandate portfolio moves with each stand-in risk factor, and how that changed in a week."
+        },
+        "domain": "derived",
+        "id": "derived.factor_exposures",
+        "kind": "DataContract",
+        "name": "Factor exposures",
+        "schema": [
+          {
+            "description": "One row per portfolio, risk factor and date.",
+            "name": "exposures",
+            "physicalName": "exposures.jsonl",
+            "properties": [
+              {
+                "description": "Id of the factor exposure.",
+                "logicalType": "string",
+                "name": "exposure_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "The risk factor.",
+                "logicalType": "string",
+                "name": "factor_id",
+                "required": true
+              },
+              {
+                "description": "Size of the exposure on the date of the row.",
+                "logicalType": "number",
+                "name": "exposure_value",
+                "required": true
+              },
+              {
+                "description": "Size of the exposure one week before; empty when the source has no earlier value.",
+                "logicalType": "number",
+                "name": "previous_exposure_value",
+                "required": false
+              },
+              {
+                "description": "exposure_value minus previous_exposure_value; empty when there is no earlier value.",
+                "logicalType": "number",
+                "name": "weekly_change",
+                "required": false
+              },
+              {
+                "description": "First day the row is true: the date the exposure was computed for.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Moment the exposure was computed and made available.",
+                "logicalType": "timestamp",
+                "name": "computed_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty exposure_id or valid_from",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "risk_factor_exposure"
+      ],
+      "family": "derived",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [
+        "internal.holdings",
+        "internal.mandates",
+        "market.factor_returns",
+        "reference.security_master"
+      ],
+      "name": "Factor exposures",
+      "owner": "risk-data",
+      "product": "derived.factor_exposures",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "mandate_id",
+        "kind": "column",
+        "wall_key": "mandate"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "internal-data"
+          }
+        ],
+        "dataProduct": "internal.clients",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall.",
+          "purpose": "The clients behind the mandates and the firm's contact person at each."
+        },
+        "domain": "internal",
+        "id": "internal.clients",
+        "kind": "DataContract",
+        "name": "Clients",
+        "schema": [
+          {
+            "description": "One row per client.",
+            "name": "clients",
+            "physicalName": "clients.jsonl",
+            "properties": [
+              {
+                "description": "Id of the client.",
+                "logicalType": "string",
+                "name": "client_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The residency of the row: the region the client is domiciled in.",
+                "logicalType": "string",
+                "name": "domicile_region",
+                "required": true
+              },
+              {
+                "description": "Name of the client (invented).",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "pension_fund, family_office, endowment or foundation.",
+                "logicalType": "string",
+                "name": "client_type",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty client_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per contact person at a client.",
+            "name": "contacts",
+            "physicalName": "contacts.jsonl",
+            "properties": [
+              {
+                "description": "Id of the contact.",
+                "logicalType": "string",
+                "name": "contact_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The client the person is the contact for.",
+                "logicalType": "string",
+                "name": "client_id",
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The residency of the row: the region the client is domiciled in.",
+                "logicalType": "string",
+                "name": "domicile_region",
+                "required": true
+              },
+              {
+                "description": "Name of the person (invented).",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Job title of the person.",
+                "logicalType": "string",
+                "name": "job_title",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty contact_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "client"
+      ],
+      "family": "internal",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Clients",
+      "owner": "internal-data",
+      "product": "internal.clients",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "column": "domicile_region",
+        "kind": "column"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "mandate_id",
+        "kind": "column",
+        "wall_key": "mandate"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "internal-data"
+          }
+        ],
+        "dataProduct": "internal.deal_events",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Each row sits behind its restricted list's wall.",
+          "purpose": "Possible corporate deals known to the research team: inside information behind a restricted list."
+        },
+        "domain": "internal",
+        "id": "internal.deal_events",
+        "kind": "DataContract",
+        "name": "Deal events",
+        "schema": [
+          {
+            "description": "One row per deal event.",
+            "name": "deal_events",
+            "physicalName": "deal_events.jsonl",
+            "properties": [
+              {
+                "description": "Id of the deal event.",
+                "logicalType": "string",
+                "name": "deal_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the restricted list it is on.",
+                "logicalType": "string",
+                "name": "restricted_list_id",
+                "required": true
+              },
+              {
+                "description": "The issuer the deal concerns.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "required": true
+              },
+              {
+                "description": "One line that says what the deal event is.",
+                "logicalType": "string",
+                "name": "headline",
+                "required": true
+              },
+              {
+                "description": "pending, completed or withdrawn.",
+                "logicalType": "string",
+                "name": "deal_status",
+                "required": true
+              },
+              {
+                "description": "Rough size of the deal, in thousands of its currency.",
+                "logicalType": "number",
+                "name": "indicative_value",
+                "required": false
+              },
+              {
+                "description": "Currency of the indicative value.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty deal_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "security_corporate"
+      ],
+      "family": "internal",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Deal events",
+      "owner": "internal-data",
+      "product": "internal.deal_events",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "restricted_list_id",
+        "kind": "column",
+        "wall_key": "restricted_list"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "internal-data"
+          }
+        ],
+        "dataProduct": "internal.engagements",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Behind no wall, by a named approval. The source does not state when a row became available.",
+          "purpose": "The dialogues the firm holds with issuers as an investor, and the stand-in hierarchy of the topics they are about."
+        },
+        "domain": "internal",
+        "id": "internal.engagements",
+        "kind": "DataContract",
+        "name": "Stewardship engagements",
+        "schema": [
+          {
+            "description": "One row per node of the stand-in hierarchy of environmental, social and governance topics.",
+            "name": "esg_topics",
+            "physicalName": "esg_topics.jsonl",
+            "properties": [
+              {
+                "description": "Id of the topic node.",
+                "logicalType": "string",
+                "name": "topic_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Code of the node in the stand-in scheme.",
+                "logicalType": "string",
+                "name": "code",
+                "required": true
+              },
+              {
+                "description": "Label of the node.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Level of the node: 1 or 2.",
+                "logicalType": "integer",
+                "name": "hierarchy_level",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty topic_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per node below level 1: the node and its parent.",
+            "name": "esg_topic_hierarchy",
+            "physicalName": "esg_topic_hierarchy.jsonl",
+            "properties": [
+              {
+                "description": "The node.",
+                "logicalType": "string",
+                "name": "topic_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The node one level up.",
+                "logicalType": "string",
+                "name": "parent_topic_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty topic_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per engagement.",
+            "name": "engagements",
+            "physicalName": "engagements.jsonl",
+            "properties": [
+              {
+                "description": "Id of the engagement.",
+                "logicalType": "string",
+                "name": "engagement_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The issuer the engagement is held with.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "required": true
+              },
+              {
+                "description": "The topic the engagement is about: a node of level 2.",
+                "logicalType": "string",
+                "name": "topic_id",
+                "required": true
+              },
+              {
+                "description": "A short text saying what the engagement is about.",
+                "logicalType": "string",
+                "name": "summary",
+                "required": true
+              },
+              {
+                "description": "open or closed.",
+                "logicalType": "string",
+                "name": "engagement_status",
+                "required": true
+              },
+              {
+                "description": "The day the engagement started.",
+                "logicalType": "date",
+                "name": "engagement_date",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty engagement_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "esg_stewardship"
+      ],
+      "family": "internal",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Stewardship engagements",
+      "owner": "internal-data",
+      "product": "internal.engagements",
+      "public_approved_by": "compliance-demo-approval-0003",
+      "quality_target": "0.980",
+      "records_availability": false,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "internal-data"
+          }
+        ],
+        "dataProduct": "internal.holdings",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall.",
+          "purpose": "Positions held in each client mandate's portfolio."
+        },
+        "domain": "internal",
+        "id": "internal.holdings",
+        "kind": "DataContract",
+        "name": "Mandate holdings",
+        "schema": [
+          {
+            "description": "One row per portfolio and instrument and reporting date.",
+            "name": "holdings",
+            "physicalName": "holdings.jsonl",
+            "properties": [
+              {
+                "description": "Id of the holding.",
+                "logicalType": "string",
+                "name": "holding_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The portfolio that holds the instrument.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "The instrument held.",
+                "logicalType": "string",
+                "name": "instrument_id",
+                "required": true
+              },
+              {
+                "description": "Units held.",
+                "logicalType": "number",
+                "name": "quantity",
+                "required": true
+              },
+              {
+                "description": "Share of the portfolio's value, in percent.",
+                "logicalType": "number",
+                "name": "weight_pct",
+                "required": true
+              },
+              {
+                "description": "The reporting date.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty holding_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "fund_mandate_benchmark"
+      ],
+      "family": "internal",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Mandate holdings",
+      "owner": "internal-data",
+      "product": "internal.holdings",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "mandate_id",
+        "kind": "column",
+        "wall_key": "mandate"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "internal-data"
+          }
+        ],
+        "dataProduct": "internal.mandates",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region. Each row sits behind its mandate's wall.",
+          "purpose": "The client mandates with their portfolios and investment restrictions."
+        },
+        "domain": "internal",
+        "id": "internal.mandates",
+        "kind": "DataContract",
+        "name": "Mandates",
+        "schema": [
+          {
+            "description": "One row per mandate, with its one portfolio.",
+            "name": "mandates",
+            "physicalName": "mandates.jsonl",
+            "properties": [
+              {
+                "description": "Id of the mandate.",
+                "logicalType": "string",
+                "name": "mandate_entity_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "Name of the mandate.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "What the mandate is meant to achieve, in the client's words.",
+                "logicalType": "string",
+                "name": "objective",
+                "required": false
+              },
+              {
+                "description": "Currency of the mandate and of its portfolio.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": true
+              },
+              {
+                "description": "The client that gave the mandate.",
+                "logicalType": "string",
+                "name": "client_id",
+                "required": true
+              },
+              {
+                "description": "Id of the mandate's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "Name of the mandate's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_name",
+                "required": true
+              },
+              {
+                "description": "Total value of the portfolio, in its currency.",
+                "logicalType": "number",
+                "name": "nav_amount",
+                "required": false
+              },
+              {
+                "description": "The benchmark the portfolio is measured against.",
+                "logicalType": "string",
+                "name": "benchmark_id",
+                "required": true
+              },
+              {
+                "description": "The regulation the mandate must follow.",
+                "logicalType": "string",
+                "name": "regulation_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty mandate_entity_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per investment restriction of a mandate.",
+            "name": "restrictions",
+            "physicalName": "restrictions.jsonl",
+            "properties": [
+              {
+                "description": "Id of the restriction.",
+                "logicalType": "string",
+                "name": "restriction_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The mandate the restriction applies to.",
+                "logicalType": "string",
+                "name": "mandate_entity_id",
+                "required": true
+              },
+              {
+                "description": "The wording of the restriction.",
+                "logicalType": "string",
+                "name": "restriction_text",
+                "required": true
+              },
+              {
+                "description": "sector_exclusion or issuer_limit.",
+                "logicalType": "string",
+                "name": "restriction_type",
+                "required": true
+              },
+              {
+                "description": "The highest share of the portfolio's value allowed, in percent.",
+                "logicalType": "number",
+                "name": "limit_pct",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty restriction_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per restriction that forbids a sector: the sector node it forbids.",
+            "name": "restriction_sectors",
+            "physicalName": "restriction_sectors.jsonl",
+            "properties": [
+              {
+                "description": "The restriction.",
+                "logicalType": "string",
+                "name": "restriction_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The wall of the row: the id of the mandate it belongs to.",
+                "logicalType": "string",
+                "name": "mandate_id",
+                "required": true
+              },
+              {
+                "description": "The sector node that may not be bought.",
+                "logicalType": "string",
+                "name": "sector_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty restriction_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "client",
+        "fund_mandate_benchmark"
+      ],
+      "family": "internal",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Mandates",
+      "owner": "internal-data",
+      "product": "internal.mandates",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "mandate_id",
+        "kind": "column",
+        "wall_key": "mandate"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "market-data"
+          }
+        ],
+        "dataProduct": "market.eod_prices",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The closing price of every instrument on each of the last 30 trading days."
+        },
+        "domain": "market",
+        "id": "market.eod_prices",
+        "kind": "DataContract",
+        "name": "End-of-day prices",
+        "schema": [
+          {
+            "description": "One row per instrument and trading day.",
+            "name": "prices",
+            "physicalName": "prices.jsonl",
+            "properties": [
+              {
+                "description": "The instrument.",
+                "logicalType": "string",
+                "name": "instrument_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The trading day.",
+                "logicalType": "date",
+                "name": "price_date",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Closing price.",
+                "logicalType": "number",
+                "name": "close",
+                "required": true
+              },
+              {
+                "description": "Currency of the price.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty instrument_id or price_date",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [],
+      "family": "market",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "End-of-day prices",
+      "owner": "market-data",
+      "product": "market.eod_prices",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "market-data"
+          }
+        ],
+        "dataProduct": "market.factor_returns",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The daily return of every stand-in risk factor on each of the last 30 trading days."
+        },
+        "domain": "market",
+        "id": "market.factor_returns",
+        "kind": "DataContract",
+        "name": "Factor returns",
+        "schema": [
+          {
+            "description": "One row per risk factor and trading day.",
+            "name": "returns",
+            "physicalName": "returns.jsonl",
+            "properties": [
+              {
+                "description": "The risk factor.",
+                "logicalType": "string",
+                "name": "factor_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The trading day.",
+                "logicalType": "date",
+                "name": "return_date",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Return of the factor on that day, in percent.",
+                "logicalType": "number",
+                "name": "return_pct",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty factor_id or return_date",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [],
+      "family": "market",
+      "freshness_target_seconds": 86400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Factor returns",
+      "owner": "market-data",
+      "product": "market.factor_returns",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "market-data"
+          }
+        ],
+        "dataProduct": "market.macro_series",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "Monthly values of every stand-in macro indicator for twelve months."
+        },
+        "domain": "market",
+        "id": "market.macro_series",
+        "kind": "DataContract",
+        "name": "Macro series",
+        "schema": [
+          {
+            "description": "One row per macro indicator and month.",
+            "name": "observations",
+            "physicalName": "observations.jsonl",
+            "properties": [
+              {
+                "description": "The macro indicator.",
+                "logicalType": "string",
+                "name": "indicator_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Last day of the month the value is for.",
+                "logicalType": "date",
+                "name": "period_end",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Value of the indicator for that month.",
+                "logicalType": "number",
+                "name": "value",
+                "required": true
+              },
+              {
+                "description": "Unit of the value: pct or index.",
+                "logicalType": "string",
+                "name": "unit",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty indicator_id or period_end",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 31
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [],
+      "family": "market",
+      "freshness_target_seconds": 2678400,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Macro series",
+      "owner": "market-data",
+      "product": "market.macro_series",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "market-data"
+          }
+        ],
+        "dataProduct": "market.ticks",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell that receives it. A stream: there is no landing file.",
+          "purpose": "Live values from the tick stream: five public price series and one mandate's mark series per cell."
+        },
+        "domain": "market",
+        "id": "market.ticks",
+        "kind": "DataContract",
+        "name": "Ticks",
+        "schema": [
+          {
+            "description": "One message per tick. The format is docs/contracts/api/stream.md, section 4.",
+            "name": "ticks",
+            "physicalName": "ifp.{cell}.ticks.v1",
+            "physicalType": "topic",
+            "properties": [
+              {
+                "description": "Version of the message format: 1.",
+                "logicalType": "integer",
+                "name": "schema_version",
+                "required": true
+              },
+              {
+                "description": "Id of the series.",
+                "logicalType": "string",
+                "name": "series_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Class of the subject: Instrument or Portfolio.",
+                "logicalType": "string",
+                "name": "subject_class",
+                "required": true
+              },
+              {
+                "description": "Id of the subject.",
+                "logicalType": "string",
+                "name": "subject_id",
+                "required": true
+              },
+              {
+                "description": "trade_price or mandate_mark.",
+                "logicalType": "string",
+                "name": "kind",
+                "required": true
+              },
+              {
+                "description": "Event time.",
+                "logicalType": "timestamp",
+                "name": "ts",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Sequence number of the source; never goes back.",
+                "logicalType": "integer",
+                "name": "seq",
+                "primaryKey": true,
+                "primaryKeyPosition": 3,
+                "required": true
+              },
+              {
+                "description": "The value, written as text.",
+                "logicalType": "number",
+                "name": "value",
+                "required": true
+              },
+              {
+                "description": "Currency code, or null. The field is in every message; only its value may be null (required: false means just that).",
+                "logicalType": "string",
+                "name": "unit",
+                "required": false
+              },
+              {
+                "description": "The walls the tick sits behind, as stated by the producer; empty = behind no wall.",
+                "items": {
+                  "logicalType": "string"
+                },
+                "logicalType": "array",
+                "name": "walls",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty series_id or ts or seq",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "s",
+            "value": 1
+          },
+          {
+            "property": "latency",
+            "unit": "s",
+            "value": 60
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [],
+      "family": "market",
+      "freshness_target_seconds": 60,
+      "ingest_mode": "stream",
+      "lineage_inputs": [],
+      "name": "Ticks",
+      "owner": "market-data",
+      "product": "market.ticks",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": false,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "column": "walls",
+        "kind": "rows"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.fund_holdings",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "Positions the global funds report each quarter, with restatements."
+        },
+        "domain": "reference",
+        "id": "reference.fund_holdings",
+        "kind": "DataContract",
+        "name": "Fund holdings",
+        "schema": [
+          {
+            "description": "One row per portfolio, instrument, reporting date and statement of it.",
+            "name": "holdings",
+            "physicalName": "holdings.jsonl",
+            "properties": [
+              {
+                "description": "Id of the holding.",
+                "logicalType": "string",
+                "name": "holding_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The portfolio that holds the instrument.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "The instrument held.",
+                "logicalType": "string",
+                "name": "instrument_id",
+                "required": true
+              },
+              {
+                "description": "Units held.",
+                "logicalType": "number",
+                "name": "quantity",
+                "required": true
+              },
+              {
+                "description": "Share of the portfolio's value, in percent.",
+                "logicalType": "number",
+                "name": "weight_pct",
+                "required": true
+              },
+              {
+                "description": "The reporting date.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Moment the fund made this statement available.",
+                "logicalType": "timestamp",
+                "name": "reported_at",
+                "primaryKey": true,
+                "primaryKeyPosition": 3,
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty holding_id or valid_from or reported_at",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "fund_mandate_benchmark"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Fund holdings",
+      "owner": "reference-data",
+      "product": "reference.fund_holdings",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.funds",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The global funds with their portfolios, benchmarks, jurisdictions and regulations."
+        },
+        "domain": "reference",
+        "id": "reference.funds",
+        "kind": "DataContract",
+        "name": "Global funds",
+        "schema": [
+          {
+            "description": "One row per jurisdiction.",
+            "name": "jurisdictions",
+            "physicalName": "jurisdictions.jsonl",
+            "properties": [
+              {
+                "description": "Id of the jurisdiction.",
+                "logicalType": "string",
+                "name": "jurisdiction_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the jurisdiction.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Country code, two letters.",
+                "logicalType": "string",
+                "name": "country_code",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty jurisdiction_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per regulation of the stand-in regulation list.",
+            "name": "regulations",
+            "physicalName": "regulations.jsonl",
+            "properties": [
+              {
+                "description": "Id of the regulation.",
+                "logicalType": "string",
+                "name": "regulation_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Code of the regulation in the stand-in list.",
+                "logicalType": "string",
+                "name": "code",
+                "required": true
+              },
+              {
+                "description": "Name of the regulation.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty regulation_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per benchmark.",
+            "name": "benchmarks",
+            "physicalName": "benchmarks.jsonl",
+            "properties": [
+              {
+                "description": "Id of the benchmark.",
+                "logicalType": "string",
+                "name": "benchmark_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the benchmark.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Currency of the benchmark.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty benchmark_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per fund, with its one portfolio.",
+            "name": "funds",
+            "physicalName": "funds.jsonl",
+            "properties": [
+              {
+                "description": "Id of the fund.",
+                "logicalType": "string",
+                "name": "fund_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the fund.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Registration number of the fund.",
+                "logicalType": "string",
+                "name": "registration_number",
+                "required": false
+              },
+              {
+                "description": "Currency of the fund and of its portfolio.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": true
+              },
+              {
+                "description": "Id of the fund's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "Name of the fund's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_name",
+                "required": true
+              },
+              {
+                "description": "The jurisdiction the fund is domiciled in.",
+                "logicalType": "string",
+                "name": "domicile_id",
+                "required": true
+              },
+              {
+                "description": "The regulation that governs the fund.",
+                "logicalType": "string",
+                "name": "regulation_id",
+                "required": true
+              },
+              {
+                "description": "The benchmark the portfolio is measured against.",
+                "logicalType": "string",
+                "name": "benchmark_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty fund_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "fund_mandate_benchmark"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Global funds",
+      "owner": "reference-data",
+      "product": "reference.funds",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.issuers",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The companies that issue the instruments of the demo world."
+        },
+        "domain": "reference",
+        "id": "reference.issuers",
+        "kind": "DataContract",
+        "name": "Issuers",
+        "schema": [
+          {
+            "description": "One row per issuer.",
+            "name": "issuers",
+            "physicalName": "issuers.jsonl",
+            "properties": [
+              {
+                "description": "Id of the issuer.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Legal name.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Country of the issuer, two letters.",
+                "logicalType": "string",
+                "name": "country_code",
+                "required": false
+              },
+              {
+                "description": "Invented legal entity identifier.",
+                "logicalType": "string",
+                "name": "lei",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty issuer_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "security_corporate"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Issuers",
+      "owner": "reference-data",
+      "product": "reference.issuers",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.officers",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The people who hold a role at an issuer, and their roles."
+        },
+        "domain": "reference",
+        "id": "reference.officers",
+        "kind": "DataContract",
+        "name": "Officers and board members",
+        "schema": [
+          {
+            "description": "One row per person.",
+            "name": "persons",
+            "physicalName": "persons.jsonl",
+            "properties": [
+              {
+                "description": "Id of the person.",
+                "logicalType": "string",
+                "name": "person_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the person (invented).",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty person_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per person and issuer: the role held.",
+            "name": "roles",
+            "physicalName": "roles.jsonl",
+            "properties": [
+              {
+                "description": "The person.",
+                "logicalType": "string",
+                "name": "person_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The issuer the role is held at.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "Title of the role.",
+                "logicalType": "string",
+                "name": "role_title",
+                "required": true
+              },
+              {
+                "description": "board or executive.",
+                "logicalType": "string",
+                "name": "governance_body",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty person_id or issuer_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "people_governance"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Officers and board members",
+      "owner": "reference-data",
+      "product": "reference.officers",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.regional_funds",
+        "description": {
+          "limitations": "Synthetic demo data. Resident in the cell's region.",
+          "purpose": "The funds registered in the cell's region, each with its one portfolio."
+        },
+        "domain": "reference",
+        "id": "reference.regional_funds",
+        "kind": "DataContract",
+        "name": "Regional funds",
+        "schema": [
+          {
+            "description": "One row per regional fund, with its one portfolio.",
+            "name": "funds",
+            "physicalName": "funds.jsonl",
+            "properties": [
+              {
+                "description": "Id of the fund.",
+                "logicalType": "string",
+                "name": "fund_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the fund.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Registration number of the fund in its region.",
+                "logicalType": "string",
+                "name": "registration_number",
+                "required": false
+              },
+              {
+                "description": "Currency of the fund and of its portfolio.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": true
+              },
+              {
+                "description": "Id of the fund's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_id",
+                "required": true
+              },
+              {
+                "description": "Name of the fund's portfolio.",
+                "logicalType": "string",
+                "name": "portfolio_name",
+                "required": true
+              },
+              {
+                "description": "The jurisdiction the fund is domiciled in.",
+                "logicalType": "string",
+                "name": "domicile_id",
+                "required": true
+              },
+              {
+                "description": "The regulation that governs the fund.",
+                "logicalType": "string",
+                "name": "regulation_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty fund_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "fund_mandate_benchmark"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Regional funds",
+      "owner": "reference-data",
+      "product": "reference.regional_funds",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "cell"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.risk_factors",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The eight invented stand-in risk factors."
+        },
+        "domain": "reference",
+        "id": "reference.risk_factors",
+        "kind": "DataContract",
+        "name": "Risk factors",
+        "schema": [
+          {
+            "description": "One row per risk factor.",
+            "name": "risk_factors",
+            "physicalName": "risk_factors.jsonl",
+            "properties": [
+              {
+                "description": "Id of the risk factor.",
+                "logicalType": "string",
+                "name": "factor_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Code of the factor in the stand-in scheme.",
+                "logicalType": "string",
+                "name": "code",
+                "required": true
+              },
+              {
+                "description": "Name of the factor.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty factor_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "risk_factor_exposure"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Risk factors",
+      "owner": "reference-data",
+      "product": "reference.risk_factors",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.sector_classification",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The invented stand-in sector hierarchy and the dated sector of each issuer."
+        },
+        "domain": "reference",
+        "id": "reference.sector_classification",
+        "kind": "DataContract",
+        "name": "Sector classification",
+        "schema": [
+          {
+            "description": "One row per node of the stand-in sector hierarchy.",
+            "name": "sector_nodes",
+            "physicalName": "sector_nodes.jsonl",
+            "properties": [
+              {
+                "description": "Id of the sector node.",
+                "logicalType": "string",
+                "name": "sector_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Code of the node in the stand-in scheme.",
+                "logicalType": "string",
+                "name": "code",
+                "required": true
+              },
+              {
+                "description": "Label of the node.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Level of the node: 1, 2 or 3.",
+                "logicalType": "integer",
+                "name": "hierarchy_level",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty sector_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per node below level 1: the node and its parent.",
+            "name": "sector_hierarchy",
+            "physicalName": "sector_hierarchy.jsonl",
+            "properties": [
+              {
+                "description": "The node.",
+                "logicalType": "string",
+                "name": "sector_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The node one level up.",
+                "logicalType": "string",
+                "name": "parent_sector_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty sector_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per issuer, sector node and period: dated membership.",
+            "name": "issuer_sectors",
+            "physicalName": "issuer_sectors.jsonl",
+            "properties": [
+              {
+                "description": "The issuer.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "The sector node the issuer belongs to.",
+                "logicalType": "string",
+                "name": "sector_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 2,
+                "required": true
+              },
+              {
+                "description": "First day of the membership.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "primaryKey": true,
+                "primaryKeyPosition": 3,
+                "required": true
+              },
+              {
+                "description": "First day the row is no longer true; empty while it still holds.",
+                "logicalType": "date",
+                "name": "valid_to",
+                "required": false
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty issuer_id or sector_id or valid_from",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "security_corporate"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Sector classification",
+      "owner": "reference-data",
+      "product": "reference.sector_classification",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    },
+    {
+      "contract": {
+        "apiVersion": "v3.2.0",
+        "customProperties": [
+          {
+            "property": "ifpOwner",
+            "value": "reference-data"
+          }
+        ],
+        "dataProduct": "reference.security_master",
+        "description": {
+          "limitations": "Synthetic demo data.",
+          "purpose": "The instruments (shares and bonds) and the venues they are listed on."
+        },
+        "domain": "reference",
+        "id": "reference.security_master",
+        "kind": "DataContract",
+        "name": "Security master",
+        "schema": [
+          {
+            "description": "One row per venue.",
+            "name": "venues",
+            "physicalName": "venues.jsonl",
+            "properties": [
+              {
+                "description": "Id of the venue.",
+                "logicalType": "string",
+                "name": "venue_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the venue.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "Country of the venue, two letters.",
+                "logicalType": "string",
+                "name": "country_code",
+                "required": false
+              },
+              {
+                "description": "Invented market code, four characters.",
+                "logicalType": "string",
+                "name": "mic",
+                "required": false
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty venue_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          },
+          {
+            "description": "One row per instrument.",
+            "name": "instruments",
+            "physicalName": "instruments.jsonl",
+            "properties": [
+              {
+                "description": "Id of the instrument.",
+                "logicalType": "string",
+                "name": "instrument_id",
+                "primaryKey": true,
+                "primaryKeyPosition": 1,
+                "required": true
+              },
+              {
+                "description": "Name of the instrument.",
+                "logicalType": "string",
+                "name": "name",
+                "required": true
+              },
+              {
+                "description": "equity or bond.",
+                "logicalType": "string",
+                "name": "instrument_type",
+                "required": true
+              },
+              {
+                "description": "Currency the instrument is quoted in.",
+                "logicalType": "string",
+                "name": "currency",
+                "required": false
+              },
+              {
+                "description": "Invented securities identifier.",
+                "logicalType": "string",
+                "name": "isin",
+                "required": false
+              },
+              {
+                "description": "The issuer of the instrument.",
+                "logicalType": "string",
+                "name": "issuer_id",
+                "required": true
+              },
+              {
+                "description": "The venue the instrument is listed on.",
+                "logicalType": "string",
+                "name": "venue_id",
+                "required": true
+              },
+              {
+                "description": "First day the row is true.",
+                "logicalType": "date",
+                "name": "valid_from",
+                "required": true
+              },
+              {
+                "description": "Moment the source made the row available.",
+                "logicalType": "timestamp",
+                "name": "published_at",
+                "required": true
+              }
+            ],
+            "quality": [
+              {
+                "description": "no empty instrument_id",
+                "metric": "nullValues",
+                "mustBe": 0
+              }
+            ]
+          }
+        ],
+        "slaProperties": [
+          {
+            "property": "frequency",
+            "unit": "d",
+            "value": 7
+          },
+          {
+            "property": "latency",
+            "unit": "h",
+            "value": 24
+          }
+        ],
+        "status": "active",
+        "version": "1.0.0"
+      },
+      "contract_version": "1.0.0",
+      "core_graphs": [
+        "security_corporate"
+      ],
+      "family": "reference",
+      "freshness_target_seconds": 604800,
+      "ingest_mode": "batch",
+      "lineage_inputs": [],
+      "name": "Security master",
+      "owner": "reference-data",
+      "product": "reference.security_master",
+      "public_approved_by": null,
+      "quality_target": "0.980",
+      "records_availability": true,
+      "residency": {
+        "kind": "global"
+      },
+      "synthetic": true,
+      "wall_rule": {
+        "kind": "none"
+      }
+    }
+  ]
+}

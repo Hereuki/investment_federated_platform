@@ -1,0 +1,46 @@
+{
+  "contract_version": "1.0.0",
+  "family": "alternative",
+  "lineage_inputs": [],
+  "objects": {
+    "assessments": {
+      "file": "assessments.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "assessment_date": "assessed_on",
+            "environment_score": "environment_score",
+            "governance_score": "governance_score",
+            "social_score": "social_score",
+            "total_score": "total_score"
+          },
+          "id": "{assessment_id}",
+          "table": "rec.esg_assessment"
+        },
+        {
+          "dst_id": "{issuer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{assessment_id}",
+          "table": "rec.rel_assesses"
+        }
+      ]
+    }
+  },
+  "product": "alternative.esg_scores",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

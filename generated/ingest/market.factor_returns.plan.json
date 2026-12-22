@@ -1,0 +1,43 @@
+{
+  "contract_version": "1.0.0",
+  "family": "market",
+  "lineage_inputs": [],
+  "objects": {
+    "returns": {
+      "file": "returns.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "return_date",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "kind": "factor_return",
+          "series_id": "FACRET-{factor_id}",
+          "subject": {
+            "class": "ifp:RiskFactor",
+            "id": "{factor_id}",
+            "resolve": {
+              "mode": "must_exist",
+              "table": "rec.risk_factor"
+            },
+            "table": "rec.risk_factor"
+          },
+          "table": "ts.series_value",
+          "ts": "return_date",
+          "unit": "pct",
+          "value": "return_pct"
+        }
+      ]
+    }
+  },
+  "product": "market.factor_returns",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

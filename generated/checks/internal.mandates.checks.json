@@ -1,0 +1,309 @@
+{
+  "checks": [
+    {
+      "column": "benchmark_id",
+      "id": "mandates.benchmark_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "client_id",
+      "id": "mandates.client_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "id": "mandates.currency.pattern",
+      "kind": "pattern",
+      "object": "mandates",
+      "pattern": "^[A-Z]{3}$",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "id": "mandates.currency.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "datatype": "xsd:string",
+      "id": "mandates.currency.type",
+      "kind": "datatype",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_entity_id",
+      "id": "mandates.mandate_entity_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "mandates.mandate_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "mandates.name.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "mandates.name.type",
+      "kind": "datatype",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "nav_amount",
+      "id": "mandates.nav_amount.range",
+      "kind": "range",
+      "min": "0",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "nav_amount",
+      "id": "mandates.nav_amount.scale",
+      "kind": "scale",
+      "object": "mandates",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "nav_amount",
+      "datatype": "xsd:decimal",
+      "id": "mandates.nav_amount.type",
+      "kind": "datatype",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "objective",
+      "datatype": "xsd:string",
+      "id": "mandates.objective.type",
+      "kind": "datatype",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_id",
+      "id": "mandates.portfolio_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_name",
+      "id": "mandates.portfolio_name.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_name",
+      "datatype": "xsd:string",
+      "id": "mandates.portfolio_name.type",
+      "kind": "datatype",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "mandate_entity_id"
+      ],
+      "id": "mandates.primary_key.unique",
+      "kind": "unique",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "regulation_id",
+      "id": "mandates.regulation_id.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "mandates.reported_at.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "mandates.valid_from.required",
+      "kind": "required",
+      "object": "mandates",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "restriction_sectors.mandate_id.required",
+      "kind": "required",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "restriction_id"
+      ],
+      "id": "restriction_sectors.primary_key.unique",
+      "kind": "unique",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "restriction_sectors.reported_at.required",
+      "kind": "required",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_id",
+      "id": "restriction_sectors.restriction_id.required",
+      "kind": "required",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "sector_id",
+      "id": "restriction_sectors.sector_id.required",
+      "kind": "required",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "restriction_sectors.valid_from.required",
+      "kind": "required",
+      "object": "restriction_sectors",
+      "severity": "reject"
+    },
+    {
+      "column": "limit_pct",
+      "id": "restrictions.limit_pct.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "limit_pct",
+      "id": "restrictions.limit_pct.scale",
+      "kind": "scale",
+      "object": "restrictions",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "limit_pct",
+      "datatype": "xsd:decimal",
+      "id": "restrictions.limit_pct.type",
+      "kind": "datatype",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_entity_id",
+      "id": "restrictions.mandate_entity_id.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "restrictions.mandate_id.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "restriction_id"
+      ],
+      "id": "restrictions.primary_key.unique",
+      "kind": "unique",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "restrictions.reported_at.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_id",
+      "id": "restrictions.restriction_id.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_text",
+      "id": "restrictions.restriction_text.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_text",
+      "datatype": "xsd:string",
+      "id": "restrictions.restriction_text.type",
+      "kind": "datatype",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_type",
+      "id": "restrictions.restriction_type.in",
+      "kind": "in",
+      "object": "restrictions",
+      "severity": "reject",
+      "values": [
+        "sector_exclusion",
+        "issuer_limit"
+      ]
+    },
+    {
+      "column": "restriction_type",
+      "id": "restrictions.restriction_type.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "restriction_type",
+      "datatype": "xsd:string",
+      "id": "restrictions.restriction_type.type",
+      "kind": "datatype",
+      "object": "restrictions",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "restrictions.valid_from.required",
+      "kind": "required",
+      "object": "restrictions",
+      "severity": "reject"
+    }
+  ],
+  "product": "internal.mandates"
+}

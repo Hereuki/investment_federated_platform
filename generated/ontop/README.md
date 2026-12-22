@@ -1,22 +1,16 @@
 # generated/ontop
 
-Placeholder. Nothing is generated yet.
-
-The compiler will write the Ontop mappings here:
+Written by the schema compiler (`compiler/README.md`). Do not edit by hand.
 
 ```
-generated/ontop/<contract>/mapping.obda     the Ontop mapping of one contract
-generated/ontop/<contract>/ontology.ttl     the class hierarchy Ontop loads
-generated/ontop/steward/mapping.obda        the steward mapping over the stw views
-generated/ontop/steward/lenses.json         the steward lenses
-generated/ontop/steward/ontology.ttl
+generated/ontop/risk/mapping.obda     the Ontop mapping of the Risk contract (native .obda format)
+generated/ontop/risk/ontology.ttl     the classes and properties Ontop loads (Turtle)
 ```
 
-`<contract>` is each agent contract (`research`, `risk`, `client`, `trading`, `ops`) and each
-system contract (`sys-sample-dashboard`).
+In the mapping, `"__BUILD_SCHEMA__"` stands for the schema of the build (`b_<32 hex>`); the
+slot's supervisor replaces it when a build is assigned. The mapping reads the build tables
+`build_identity`, `n_<class>` and `e_<relation>` (data-model.md, 3.3). The steward mapping and
+the other contracts are not built in the demo branch.
 
 The image `ifp/ontop` copies this folder to `/opt/ifp/generated/ontop/` when it is built.
-The files are committed. Do not edit them by hand once they exist: change the sources and
-run the compiler.
-
 The format is fixed in `docs/contracts/generated-layout.md`, section 7.3.

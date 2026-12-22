@@ -1,0 +1,73 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "instruments": {
+      "file": "instruments.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "instrument_type": "instrument_type",
+            "isin": "isin",
+            "name": "name"
+          },
+          "id": "{instrument_id}",
+          "table": "rec.instrument"
+        },
+        {
+          "dst_id": "{issuer_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "src_id": "{instrument_id}",
+          "table": "rec.rel_issued_by"
+        },
+        {
+          "dst_id": "{venue_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.venue"
+          },
+          "src_id": "{instrument_id}",
+          "table": "rec.rel_listed_on"
+        }
+      ]
+    },
+    "venues": {
+      "file": "venues.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "country_code": "country_code",
+            "mic": "mic",
+            "name": "name"
+          },
+          "id": "{venue_id}",
+          "table": "rec.venue"
+        }
+      ]
+    }
+  },
+  "product": "reference.security_master",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

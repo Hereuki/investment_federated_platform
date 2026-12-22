@@ -1,0 +1,83 @@
+{
+  "agent": "risk",
+  "caller": {
+    "agent": "risk",
+    "kind": "agent"
+  },
+  "contract": "risk",
+  "description": "Holdings, factor exposures, benchmarks and macro links of a mandate.",
+  "display_name": "Risk agent",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": 6,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "factor_exposure_changes",
+      "summary": "Factor exposures of one portfolio with their change over the last week."
+    },
+    {
+      "aggregate": false,
+      "name": "fund_holding_weight",
+      "summary": "Weight of one instrument in one fund's portfolio."
+    },
+    {
+      "aggregate": true,
+      "name": "holding_totals",
+      "summary": "Number of holdings of the mandate portfolio, by weight band."
+    },
+    {
+      "aggregate": false,
+      "name": "portfolio_factor_exposures",
+      "summary": "Factor exposures of one portfolio."
+    },
+    {
+      "aggregate": false,
+      "name": "portfolio_overview",
+      "summary": "Value, currency and benchmark of one portfolio."
+    }
+  ],
+  "owner": "risk-team",
+  "platform_operations": [
+    "catalog_lookup",
+    "request_build",
+    "semantic_search",
+    "series_at"
+  ],
+  "projection": "risk",
+  "purpose": "risk_oversight",
+  "surface": "rest",
+  "terms": {
+    "classes": [
+      "ifp:Benchmark",
+      "ifp:FactorExposure",
+      "ifp:Fund",
+      "ifp:Holding",
+      "ifp:Instrument",
+      "ifp:Issuer",
+      "ifp:MacroIndicator",
+      "ifp:Mandate",
+      "ifp:Portfolio",
+      "ifp:RiskFactor"
+    ],
+    "properties": {
+      "ifp:Mandate": [
+        "ifp:name"
+      ]
+    },
+    "relations": [
+      "ifp:benchmarkedAgainst",
+      "ifp:exposureOf",
+      "ifp:hasMandatePortfolio",
+      "ifp:hasPortfolio",
+      "ifp:heldIn",
+      "ifp:holdsInstrument",
+      "ifp:issuedBy",
+      "ifp:sensitiveTo",
+      "ifp:toFactor"
+    ]
+  },
+  "version": "1.0.0"
+}

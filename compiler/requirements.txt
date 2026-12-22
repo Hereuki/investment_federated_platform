@@ -1,0 +1,4 @@
+# Packages of the compiler image, each pinned (installed with --no-deps, then pip check).
+rdflib==7.1.4
+pyparsing==3.2.3
+PyYAML==6.0.5

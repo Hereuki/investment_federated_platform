@@ -1,0 +1,61 @@
+{
+  "contract_version": "1.0.0",
+  "family": "alternative",
+  "lineage_inputs": [],
+  "objects": {
+    "indicators": {
+      "file": "indicators.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "code": "code",
+            "name": "name",
+            "unit": "unit"
+          },
+          "id": "{indicator_id}",
+          "table": "rec.macro_indicator"
+        }
+      ]
+    },
+    "sensitivities": {
+      "file": "sensitivities.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "sensitivity_beta": "sensitivity_beta"
+          },
+          "dst_id": "{indicator_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.macro_indicator"
+          },
+          "src_id": "{issuer_id}",
+          "src_resolve": {
+            "mode": "must_exist",
+            "table": "rec.issuer"
+          },
+          "table": "rec.rel_sensitive_to"
+        }
+      ]
+    }
+  },
+  "product": "alternative.macro_linkages",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

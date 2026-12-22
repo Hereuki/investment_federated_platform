@@ -1,0 +1,43 @@
+{
+  "contract_version": "1.0.0",
+  "family": "market",
+  "lineage_inputs": [],
+  "objects": {
+    "observations": {
+      "file": "observations.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "period_end",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "kind": "macro_value",
+          "series_id": "MACRO-{indicator_id}",
+          "subject": {
+            "class": "ifp:MacroIndicator",
+            "id": "{indicator_id}",
+            "resolve": {
+              "mode": "must_exist",
+              "table": "rec.macro_indicator"
+            },
+            "table": "rec.macro_indicator"
+          },
+          "table": "ts.series_value",
+          "ts": "period_end",
+          "unit": "{unit}",
+          "value": "value"
+        }
+      ]
+    }
+  },
+  "product": "market.macro_series",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

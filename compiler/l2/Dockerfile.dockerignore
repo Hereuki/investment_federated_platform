@@ -1,0 +1,7 @@
+*
+
+!generated/db/record/
+!compiler/l2/tests/
+
+**/__pycache__/
+**/*.pyc

@@ -10,9 +10,34 @@
 #   Add "--keep-revisions" after "pin-models" to keep the pinned commits and only read the
 #   sizes and checksums again.
 
+#   Write generated/ again after a change of the sources (docs/contracts/generated-layout.md,
+#   section 8). The one place a repository folder is mounted into a container:
+#     docker compose -f tools/compose.tools.yaml run --rm compiler build
+#   Other commands: validate, check, "explain generated/<path>". On Linux, set IFP_UID and IFP_GID
+#   to your own ids so that the written files belong to you.
+
 name: ifp-tools
 
 services:
+  compiler:
+    build:
+      context: ..
+      dockerfile: compiler/Dockerfile
+      target: tool
+    image: ifp/compiler
+    user: "${IFP_UID:-10001}:${IFP_GID:-10001}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    network_mode: none
+    working_dir: /repo
+    command: ["check", "--root", "/repo"]
+    volumes:
+      - {type: bind, source: .., target: /repo}
+
+
   pin-models:
     build:
       context: ..

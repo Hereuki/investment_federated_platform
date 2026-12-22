@@ -1,0 +1,12 @@
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:IssuerShape a sh:NodeShape ;
+    sh:targetClass ifp:Issuer ;
+    sh:property [ sh:path ifp:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+ifp:InstrumentShape a sh:NodeShape ;
+    sh:targetClass ifp:Instrument ;
+    sh:property [ sh:path ifp:name ;     sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:issuedBy ; sh:class ifp:Issuer ] .

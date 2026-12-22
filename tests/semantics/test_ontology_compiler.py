@@ -1,8 +1,8 @@
 """Ontology: what the compiler needs from it.
 
 Test cases OLG-14 and OLG-15 of docs/test-plans/ontology.md. Their second
-halves need the schema compiler, which a later branch (08) writes. Those
-parts are skipped here with that reason; the compiler's own test image runs
+halves need the schema compiler (compiler/, branch 08). Those parts are
+skipped here with that pointer; the compiler's own test image runs
 them (docs/test-plans/ontology.md, "How to run").
 """
 
@@ -14,7 +14,8 @@ from semlib import IFP
 
 semlib.require_folder("ontology")
 
-NEEDS_COMPILER = "expected to fail until branch 08: needs the schema compiler (compiler/), which is not written yet"
+NEEDS_COMPILER = ("runs in the schema compiler's test image, not here: docker build --target test -f compiler/Dockerfile . "
+                  "(compiler/tests/test_templates.py and test_outputs.py)")
 
 
 def test_olg14_the_build_identity_term_exists():

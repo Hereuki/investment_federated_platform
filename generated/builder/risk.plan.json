@@ -1,0 +1,473 @@
+{
+  "chains": [
+    {
+      "combine": "product",
+      "depth": 3,
+      "name": "portfolio_issuer",
+      "steps": [
+        {
+          "edge": "e_held_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_holds_instrument",
+          "reverse": false
+        },
+        {
+          "edge": "e_issued_by",
+          "reverse": false
+        }
+      ],
+      "table": "reach_portfolio_issuer"
+    },
+    {
+      "combine": "product",
+      "depth": 4,
+      "name": "portfolio_macro",
+      "steps": [
+        {
+          "edge": "e_held_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_holds_instrument",
+          "reverse": false
+        },
+        {
+          "edge": "e_issued_by",
+          "reverse": false
+        },
+        {
+          "edge": "e_sensitive_to",
+          "reverse": false
+        }
+      ],
+      "table": "reach_portfolio_macro"
+    },
+    {
+      "combine": "min",
+      "depth": 2,
+      "name": "mandate_benchmark",
+      "steps": [
+        {
+          "edge": "e_has_mandate_portfolio",
+          "reverse": false
+        },
+        {
+          "edge": "e_benchmarked_against",
+          "reverse": false
+        }
+      ],
+      "table": "reach_mandate_benchmark"
+    }
+  ],
+  "chunks": [
+    {
+      "profile": "holding_summary",
+      "refs": [
+        [
+          {
+            "edge": "e_held_in",
+            "reverse": false
+          }
+        ],
+        [
+          {
+            "edge": "e_holds_instrument",
+            "reverse": false
+          }
+        ],
+        [
+          {
+            "edge": "e_holds_instrument",
+            "reverse": false
+          },
+          {
+            "edge": "e_issued_by",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_holding",
+      "text": "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}."
+    },
+    {
+      "profile": "instrument_profile",
+      "refs": [
+        [
+          {
+            "edge": "e_issued_by",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_instrument",
+      "text": "{name} is an instrument of type {instrumentType}."
+    },
+    {
+      "profile": "portfolio_summary",
+      "refs": [],
+      "subject": "n_portfolio",
+      "text": "{name} is a portfolio valued in {currency}."
+    },
+    {
+      "profile": "fund_summary",
+      "refs": [
+        [
+          {
+            "edge": "e_has_portfolio",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_fund",
+      "text": "{name} is a fund. Its portfolio is {hasPortfolio.name}."
+    }
+  ],
+  "derived_edges": [
+    {
+      "algorithm": "jaccard",
+      "between": "n_portfolio",
+      "name": "similar_portfolio",
+      "table": "d_similar_portfolio",
+      "top_k": 5,
+      "via": "reach_portfolio_issuer"
+    }
+  ],
+  "edges": [
+    {
+      "build_table": "e_held_in",
+      "from": "n_holding",
+      "record_table": "rec.rel_held_in",
+      "relation": "ifp:heldIn",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_holds_instrument",
+      "from": "n_holding",
+      "record_table": "rec.rel_holds_instrument",
+      "relation": "ifp:holdsInstrument",
+      "to": "n_instrument",
+      "weight": {
+        "column": "weight_pct",
+        "kind": "attribute",
+        "scale": "0.01",
+        "table": "n_holding"
+      }
+    },
+    {
+      "build_table": "e_issued_by",
+      "from": "n_instrument",
+      "record_table": "rec.rel_issued_by",
+      "relation": "ifp:issuedBy",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_has_portfolio",
+      "from": "n_fund",
+      "record_table": "rec.rel_has_portfolio",
+      "relation": "ifp:hasPortfolio",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_has_mandate_portfolio",
+      "from": "n_mandate",
+      "record_table": "rec.rel_has_mandate_portfolio",
+      "relation": "ifp:hasMandatePortfolio",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_exposure_of",
+      "from": "n_factor_exposure",
+      "record_table": "rec.rel_exposure_of",
+      "relation": "ifp:exposureOf",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_to_factor",
+      "from": "n_factor_exposure",
+      "record_table": "rec.rel_to_factor",
+      "relation": "ifp:toFactor",
+      "to": "n_risk_factor",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_benchmarked_against",
+      "from": "n_portfolio",
+      "record_table": "rec.rel_benchmarked_against",
+      "relation": "ifp:benchmarkedAgainst",
+      "to": "n_benchmark",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "attributes": [
+        {
+          "name": "sensitivity_beta",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "build_table": "e_sensitive_to",
+      "from": "n_issuer",
+      "record_table": "rec.rel_sensitive_to",
+      "relation": "ifp:sensitiveTo",
+      "to": "n_macro_indicator",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    }
+  ],
+  "extraction": {
+    "enabled": false
+  },
+  "nodes": [
+    {
+      "build_table": "n_portfolio",
+      "class": "ifp:Portfolio",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "nav_amount",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.portfolio"
+    },
+    {
+      "build_table": "n_holding",
+      "class": "ifp:Holding",
+      "columns": [
+        {
+          "name": "quantity",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "weight_pct",
+          "scale": 1,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.holding"
+    },
+    {
+      "build_table": "n_instrument",
+      "class": "ifp:Instrument",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "instrument_type",
+          "type": "text"
+        },
+        {
+          "name": "isin",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.instrument"
+    },
+    {
+      "build_table": "n_issuer",
+      "class": "ifp:Issuer",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "lei",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.issuer"
+    },
+    {
+      "build_table": "n_fund",
+      "class": "ifp:Fund",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "registration_number",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.fund"
+    },
+    {
+      "build_table": "n_mandate",
+      "class": "ifp:Mandate",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.mandate"
+    },
+    {
+      "build_table": "n_risk_factor",
+      "class": "ifp:RiskFactor",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.risk_factor"
+    },
+    {
+      "build_table": "n_factor_exposure",
+      "class": "ifp:FactorExposure",
+      "columns": [
+        {
+          "name": "exposure_value",
+          "scale": 2,
+          "type": "numeric"
+        },
+        {
+          "name": "previous_exposure_value",
+          "scale": 2,
+          "type": "numeric"
+        },
+        {
+          "name": "weekly_change",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.factor_exposure"
+    },
+    {
+      "build_table": "n_benchmark",
+      "class": "ifp:Benchmark",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.benchmark"
+    },
+    {
+      "build_table": "n_macro_indicator",
+      "class": "ifp:MacroIndicator",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "unit",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.macro_indicator"
+    }
+  ],
+  "projection": "risk",
+  "row_cap": 20000,
+  "scores": [
+    {
+      "edges": [
+        "e_issued_by",
+        "e_holds_instrument"
+      ],
+      "metric": "pagerank",
+      "nodes": [
+        "n_issuer"
+      ]
+    }
+  ],
+  "series": [
+    {
+      "kind": "factor_return",
+      "subject_table": "n_risk_factor",
+      "window_days": 30
+    },
+    {
+      "kind": "macro_value",
+      "subject_table": "n_macro_indicator",
+      "window_days": 365
+    }
+  ],
+  "sources": [
+    "alternative.macro_linkages",
+    "derived.factor_exposures",
+    "internal.holdings",
+    "internal.mandates",
+    "market.factor_returns",
+    "market.macro_series",
+    "reference.fund_holdings",
+    "reference.funds",
+    "reference.issuers",
+    "reference.regional_funds",
+    "reference.risk_factors",
+    "reference.security_master"
+  ],
+  "version": "1.0.0"
+}

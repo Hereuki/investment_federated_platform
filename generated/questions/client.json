@@ -1,0 +1,360 @@
+{
+  "agent": "client",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q1",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q1-m002",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-002?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q1-m002-other",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-001?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q2",
+      "question": "Who is the client behind mandate M-{CELL}-001 and who is our contact?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q2",
+      "question": "Who is the client behind mandate M-{CELL}-001 and who is our contact?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q2-m002",
+      "question": "Who is the client behind mandate M-{CELL}-002 and who is our contact?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q2-m002",
+      "question": "Who is the client behind mandate M-{CELL}-002 and who is our contact?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q3",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q3",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-m002",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-m002",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-other",
+      "question": "Which regulation governs mandate M-{CELL}-002 and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q4",
+      "question": "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q4",
+      "question": "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q4-m002",
+      "question": "What is the portfolio of mandate M-{CELL}-002 worth and what is it measured against?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "stewardship_engagements",
+        "parameters": {
+          "status": "open"
+        }
+      },
+      "id": "client-q5",
+      "question": "Which stewardship engagements with issuers are open?",
+      "scopes": [
+        "m001",
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

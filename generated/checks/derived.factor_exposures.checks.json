@@ -1,0 +1,139 @@
+{
+  "checks": [
+    {
+      "column": "computed_at",
+      "id": "exposures.computed_at.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "exposure_id",
+      "id": "exposures.exposure_id.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "exposure_value",
+      "id": "exposures.exposure_value.range",
+      "kind": "range",
+      "max": "10",
+      "min": "-10",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "exposure_value",
+      "id": "exposures.exposure_value.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "exposure_value",
+      "id": "exposures.exposure_value.scale",
+      "kind": "scale",
+      "object": "exposures",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "exposure_value",
+      "datatype": "xsd:decimal",
+      "id": "exposures.exposure_value.type",
+      "kind": "datatype",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "factor_id",
+      "id": "exposures.factor_id.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "mandate_id",
+      "id": "exposures.mandate_id.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_id",
+      "id": "exposures.portfolio_id.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "previous_exposure_value",
+      "id": "exposures.previous_exposure_value.range",
+      "kind": "range",
+      "max": "10",
+      "min": "-10",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "previous_exposure_value",
+      "id": "exposures.previous_exposure_value.scale",
+      "kind": "scale",
+      "object": "exposures",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "previous_exposure_value",
+      "datatype": "xsd:decimal",
+      "id": "exposures.previous_exposure_value.type",
+      "kind": "datatype",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "exposure_id",
+        "valid_from"
+      ],
+      "id": "exposures.primary_key.unique",
+      "kind": "unique",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "exposures.valid_from.required",
+      "kind": "required",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "weekly_change",
+      "id": "exposures.weekly_change.range",
+      "kind": "range",
+      "max": "20",
+      "min": "-20",
+      "object": "exposures",
+      "severity": "reject"
+    },
+    {
+      "column": "weekly_change",
+      "id": "exposures.weekly_change.scale",
+      "kind": "scale",
+      "object": "exposures",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "weekly_change",
+      "datatype": "xsd:decimal",
+      "id": "exposures.weekly_change.type",
+      "kind": "datatype",
+      "object": "exposures",
+      "severity": "reject"
+    }
+  ],
+  "product": "derived.factor_exposures"
+}

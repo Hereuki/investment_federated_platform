@@ -1,0 +1,588 @@
+{
+  "agent": "client",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "excluded_sector": "SEC-C2b",
+              "restriction": "RST-{CELL}-M001-01",
+              "restriction_text": "No investments in Stand-in Industry C2b"
+            }
+          },
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M001-02",
+              "restriction_text": "At most 5 percent of portfolio value in one issuer"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q1",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "excluded_sector": "SEC-B1a",
+              "restriction": "RST-{CELL}-M002-01",
+              "restriction_text": "No investments in Stand-in Industry B1a"
+            }
+          },
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M002-02",
+              "restriction_text": "At most 10 percent of portfolio value in one issuer"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q1-m002",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-002?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-"
+        ],
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q1-m002-other",
+      "question": "Which investment restrictions apply to mandate M-{CELL}-001?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-EU-0001",
+              "client_name": "Lindqvist Pension Trust",
+              "contact": "CCT-EU-0001",
+              "contact_name": "Maja Lindqvist"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "Okafor"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q2",
+      "question": "Who is the client behind mandate M-{CELL}-001 and who is our contact?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-US-0001",
+              "client_name": "Harcourt University Endowment",
+              "contact": "CCT-US-0001",
+              "contact_name": "Eleanor Harcourt"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "Delgado"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q2",
+      "question": "Who is the client behind mandate M-{CELL}-001 and who is our contact?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-EU-0002",
+              "client_name": "Okafor Family Office",
+              "contact": "CCT-EU-0002",
+              "contact_name": "Chidi Okafor"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "Lindqvist"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q2-m002",
+      "question": "Who is the client behind mandate M-{CELL}-002 and who is our contact?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-US-0002",
+              "client_name": "Delgado Foundation",
+              "contact": "CCT-US-0002",
+              "contact_name": "Rafael Delgado"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "Harcourt"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q2-m002",
+      "question": "Who is the client behind mandate M-{CELL}-002 and who is our contact?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "objective": "Long-term real return for pension liabilities. WALLMARK-MEU001-K7Q2",
+              "regulation": "REG-EU-01",
+              "regulation_name": "Stand-in EU suitability rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q3",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "objective": "Perpetual endowment growth. WALLMARK-MUS001-B3N6",
+              "regulation": "REG-US-01",
+              "regulation_name": "Stand-in US adviser rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q3",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "objective": "Capital preservation with income. WALLMARK-MEU002-P4X9",
+              "regulation": "REG-EU-01",
+              "regulation_name": "Stand-in EU suitability rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-m002",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "objective": "Grant funding with low volatility. WALLMARK-MUS002-H5V1",
+              "regulation": "REG-US-01",
+              "regulation_name": "Stand-in US adviser rule"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "WALLMARK-RL{CELL}01-"
+        ],
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-m002",
+      "question": "Which regulation governs this mandate and what is its objective?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-"
+        ],
+        "operation": "mandate_profile",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q3-other",
+      "question": "Which regulation governs mandate M-{CELL}-002 and what is its objective?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "benchmark": "BMK-GL-0001",
+              "benchmark_name": "Stand-in World Index",
+              "currency": "EUR",
+              "nav_amount": "710001.11",
+              "portfolio": "PRT-EU-M001"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "720002.22",
+          "WALLMARK-M{CELL}002-"
+        ],
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q4",
+      "question": "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "benchmark": "BMK-GL-0001",
+              "benchmark_name": "Stand-in World Index",
+              "currency": "USD",
+              "nav_amount": "810001.44",
+              "portfolio": "PRT-US-M001"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "820002.55",
+          "WALLMARK-M{CELL}002-"
+        ],
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q4",
+      "question": "What is the portfolio of mandate M-{CELL}-001 worth and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "benchmark": "BMK-GL-0002",
+              "benchmark_name": "Stand-in Euro Bond Index",
+              "portfolio": "PRT-{CELL}-M002"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "710001.11",
+          "810001.44",
+          "WALLMARK-M{CELL}001-"
+        ],
+        "operation": "mandate_portfolio",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q4-m002",
+      "question": "What is the portfolio of mandate M-{CELL}-002 worth and what is it measured against?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "facts": [
+          {
+            "values": {
+              "engagement": "ENG-{CELL}-0001",
+              "engagement_date": "2026-03-30",
+              "engagement_status": "open",
+              "issuer": "ISS-GL-0042",
+              "topic": "EST-XC2",
+              "topic_name": "Stand-in Topic XC2"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "stewardship_engagements",
+        "parameters": {
+          "status": "open"
+        }
+      },
+      "id": "client-q5",
+      "question": "Which stewardship engagements with issuers are open?",
+      "scopes": [
+        "m001",
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

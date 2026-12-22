@@ -1,0 +1,57 @@
+{
+  "aggregate": false,
+  "contract": "risk",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "fund_holding_weight",
+  "parameters": [
+    {
+      "class": "fund",
+      "encoder": "entity",
+      "name": "fund",
+      "required": true
+    },
+    {
+      "class": "instrument",
+      "encoder": "entity",
+      "name": "instrument",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "fund",
+        "type": "entity",
+        "var": "fund"
+      },
+      {
+        "name": "instrument",
+        "type": "entity",
+        "var": "instrument"
+      },
+      {
+        "name": "weight_pct",
+        "scale": 1,
+        "type": "decimal",
+        "var": "weight_pct"
+      }
+    ],
+    "limit": 100,
+    "statement": "{fund_name} holds {instrument_name} at a weight of {weight_pct}%.",
+    "subject": {
+      "class": "ifp:Holding",
+      "label": "{fund_name} / {instrument_name}",
+      "var": "holding"
+    }
+  },
+  "source_sha256": "sha256:d91ac781779fe0f2aab5b1f51708578c0d14aff900e7d55b7f3a78e10b62edda",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument {{instrument}} ; ifp:weightPct ?weight_pct .\n  {{instrument}} ifp:name ?instrument_name .\n  BIND ({{fund}} AS ?fund)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?holding\nLIMIT 101",
+  "version": "1.0.0"
+}

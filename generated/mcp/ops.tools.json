@@ -1,0 +1,192 @@
+{
+  "contract": "ops",
+  "tools": [
+    {
+      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "data_product",
+              "quality",
+              "freshness",
+              "lineage",
+              "glossary_term",
+              "quality_below_target"
+            ],
+            "type": "string"
+          },
+          "product": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "term": {
+            "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "catalog_lookup"
+    },
+    {
+      "description": "The holdings of one fund. Returns every holding of the given fund's portfolio with its quantity and its weight (percent of portfolio value), as of the view's time pair, the largest weight first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fund": {
+            "description": "Fund id, for example FND-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund"
+        ],
+        "type": "object"
+      },
+      "name": "fund_holdings"
+    },
+    {
+      "description": "Domicile, portfolio, registration number and benchmark of one fund. Returns the jurisdiction the given fund is domiciled in and its portfolio, as of the view's time pair, with the fund's registration number and the benchmark of the portfolio when they are known.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fund": {
+            "description": "Fund id, for example FND-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund"
+        ],
+        "type": "object"
+      },
+      "name": "fund_profile"
+    },
+    {
+      "description": "The regulations that govern one fund. Returns each regulation the given fund is governed by, as of the view's time pair. Regulations are invented stand-ins.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fund": {
+            "description": "Fund id, for example FND-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund"
+        ],
+        "type": "object"
+      },
+      "name": "fund_regulation"
+    },
+    {
+      "description": "The funds domiciled in one jurisdiction. Returns every fund in this view whose domicile is the given jurisdiction, as of the view's time pair.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "jurisdiction": {
+            "description": "Jurisdiction id, for example JUR-IE",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction"
+        ],
+        "type": "object"
+      },
+      "name": "funds_by_domicile"
+    },
+    {
+      "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "known_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "known_at"
+        ],
+        "type": "object"
+      },
+      "name": "request_build"
+    },
+    {
+      "description": "Search the build's text chunks by meaning. Returns the chunks of the view nearest in meaning to the text, nearest first; each fact names the entities the chunk is about.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 5,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "A chunk profile of the projection, or null for all",
+            "enum": [
+              "fund_summary",
+              "regulation_summary",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject_class": {
+            "description": "An ontology class of the contract, or null for all",
+            "enum": [
+              "ifp:Benchmark",
+              "ifp:Fund",
+              "ifp:Holding",
+              "ifp:Instrument",
+              "ifp:Jurisdiction",
+              "ifp:Portfolio",
+              "ifp:Regulation",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "semantic_search"
+    }
+  ],
+  "version": "1.0.0"
+}

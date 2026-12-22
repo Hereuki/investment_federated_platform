@@ -1,0 +1,402 @@
+{
+  "chains": [
+    {
+      "combine": "product",
+      "depth": 2,
+      "name": "supply_chain",
+      "steps": [
+        {
+          "edge": "e_supplies_to",
+          "reverse": true
+        },
+        {
+          "edge": "e_supplies_to",
+          "reverse": true
+        }
+      ],
+      "table": "reach_supply_chain"
+    },
+    {
+      "combine": "min",
+      "depth": 3,
+      "name": "issuer_sector",
+      "steps": [
+        {
+          "edge": "e_classified_as",
+          "reverse": false
+        },
+        {
+          "edge": "e_part_of_sector",
+          "reverse": false
+        },
+        {
+          "edge": "e_part_of_sector",
+          "reverse": false
+        }
+      ],
+      "table": "reach_issuer_sector"
+    }
+  ],
+  "chunks": [
+    {
+      "profile": "issuer_profile",
+      "refs": [
+        [
+          {
+            "edge": "e_classified_as",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_issuer",
+      "text": "{name} is an issuer. Its sector node is {classifiedAs.name}."
+    },
+    {
+      "profile": "instrument_profile",
+      "refs": [
+        [
+          {
+            "edge": "e_issued_by",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_instrument",
+      "text": "{name} is an instrument of type {instrumentType}."
+    },
+    {
+      "profile": "deal_note",
+      "refs": [
+        [
+          {
+            "edge": "e_targets",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_deal_event",
+      "text": "{headline} Status: {dealStatus}."
+    }
+  ],
+  "derived_edges": [
+    {
+      "algorithm": "jaccard",
+      "between": "n_issuer",
+      "name": "similar_issuer",
+      "table": "d_similar_issuer",
+      "top_k": 5,
+      "via": "reach_issuer_sector"
+    }
+  ],
+  "edges": [
+    {
+      "build_table": "e_issued_by",
+      "from": "n_instrument",
+      "record_table": "rec.rel_issued_by",
+      "relation": "ifp:issuedBy",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_classified_as",
+      "from": "n_issuer",
+      "record_table": "rec.rel_classified_as",
+      "relation": "ifp:classifiedAs",
+      "to": "n_sector_node",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_part_of_sector",
+      "from": "n_sector_node",
+      "record_table": "rec.rel_part_of_sector",
+      "relation": "ifp:partOfSector",
+      "to": "n_sector_node",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_peer_of",
+      "from": "n_issuer",
+      "record_table": "rec.rel_peer_of",
+      "relation": "ifp:peerOf",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "attributes": [
+        {
+          "name": "revenue_share_pct",
+          "scale": 1,
+          "type": "numeric"
+        }
+      ],
+      "build_table": "e_supplies_to",
+      "from": "n_issuer",
+      "record_table": "rec.rel_supplies_to",
+      "relation": "ifp:suppliesTo",
+      "to": "n_issuer",
+      "weight": {
+        "column": "revenue_share_pct",
+        "kind": "attribute",
+        "scale": "0.01",
+        "table": "e_supplies_to"
+      }
+    },
+    {
+      "attributes": [
+        {
+          "name": "sensitivity_beta",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "build_table": "e_sensitive_to",
+      "from": "n_issuer",
+      "record_table": "rec.rel_sensitive_to",
+      "relation": "ifp:sensitiveTo",
+      "to": "n_macro_indicator",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "attributes": [
+        {
+          "name": "governance_body",
+          "type": "text"
+        },
+        {
+          "name": "role_title",
+          "type": "text"
+        }
+      ],
+      "build_table": "e_holds_role_at",
+      "from": "n_person",
+      "record_table": "rec.rel_holds_role_at",
+      "relation": "ifp:holdsRoleAt",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_assesses",
+      "from": "n_esg_assessment",
+      "record_table": "rec.rel_assesses",
+      "relation": "ifp:assesses",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_targets",
+      "from": "n_deal_event",
+      "record_table": "rec.rel_targets",
+      "relation": "ifp:targets",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    }
+  ],
+  "extraction": {
+    "enabled": false
+  },
+  "nodes": [
+    {
+      "build_table": "n_issuer",
+      "class": "ifp:Issuer",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "lei",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.issuer"
+    },
+    {
+      "build_table": "n_instrument",
+      "class": "ifp:Instrument",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "instrument_type",
+          "type": "text"
+        },
+        {
+          "name": "isin",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.instrument"
+    },
+    {
+      "build_table": "n_sector_node",
+      "class": "ifp:SectorNode",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "hierarchy_level",
+          "type": "bigint"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.sector_node"
+    },
+    {
+      "build_table": "n_person",
+      "class": "ifp:Person",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.person"
+    },
+    {
+      "build_table": "n_esg_assessment",
+      "class": "ifp:EsgAssessment",
+      "columns": [
+        {
+          "name": "assessment_date",
+          "type": "date"
+        },
+        {
+          "name": "environment_score",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "governance_score",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "social_score",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "total_score",
+          "scale": 0,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.esg_assessment"
+    },
+    {
+      "build_table": "n_macro_indicator",
+      "class": "ifp:MacroIndicator",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "unit",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.macro_indicator"
+    },
+    {
+      "build_table": "n_deal_event",
+      "class": "ifp:DealEvent",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "deal_status",
+          "type": "text"
+        },
+        {
+          "name": "headline",
+          "type": "text"
+        },
+        {
+          "name": "indicative_value",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.deal_event"
+    }
+  ],
+  "projection": "research",
+  "row_cap": 12000,
+  "scores": [
+    {
+      "edges": [
+        "e_supplies_to",
+        "e_peer_of"
+      ],
+      "metric": "pagerank",
+      "nodes": [
+        "n_issuer"
+      ]
+    }
+  ],
+  "series": [
+    {
+      "kind": "eod_close",
+      "subject_table": "n_instrument",
+      "window_days": 30
+    }
+  ],
+  "sources": [
+    "alternative.esg_scores",
+    "alternative.macro_linkages",
+    "alternative.supply_chain",
+    "internal.deal_events",
+    "market.eod_prices",
+    "reference.issuers",
+    "reference.officers",
+    "reference.sector_classification",
+    "reference.security_master"
+  ],
+  "version": "1.0.0"
+}

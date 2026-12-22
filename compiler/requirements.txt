@@ -1,0 +1,15 @@
+# Packages of the compiler image, each an exact version. Installed with --no-deps on top of
+# ifp/python-base, then "pip check". The same versions as the semantics checker.
+
+# --- used directly
+rdflib==7.6.0
+pyshacl==0.40.2
+PyYAML==6.0.5
+
+# --- pulled in by the packages above
+html5rdf==1.2.1
+owlrl==7.6.2
+packaging==26.4
+prettytable==3.19.0
+pyparsing==3.3.4
+wcwidth==0.9.6

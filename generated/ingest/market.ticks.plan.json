@@ -1,0 +1,51 @@
+{
+  "contract_version": "1.0.0",
+  "family": "market",
+  "lineage_inputs": [],
+  "objects": {
+    "ticks": {
+      "file": "ifp.{cell}.ticks.v1",
+      "time": {
+        "known_at": null,
+        "valid_from": "ts",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "kind": "trade_price",
+          "series_id": "{series_id}",
+          "subject": {
+            "id": "{subject_id}",
+            "table": "rec.instrument"
+          },
+          "table": "ts.tick",
+          "ts": "ts",
+          "unit": "{unit}",
+          "value": "value"
+        },
+        {
+          "kind": "mandate_mark",
+          "series_id": "{series_id}",
+          "subject": {
+            "id": "{subject_id}",
+            "table": "rec.portfolio"
+          },
+          "table": "ts.tick",
+          "ts": "ts",
+          "unit": "{unit}",
+          "value": "value"
+        }
+      ]
+    }
+  },
+  "product": "market.ticks",
+  "records_availability": false,
+  "residency": {
+    "kind": "cell"
+  },
+  "synthetic": true,
+  "walls": {
+    "column": "walls",
+    "kind": "rows"
+  }
+}

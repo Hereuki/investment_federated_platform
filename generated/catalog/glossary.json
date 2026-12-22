@@ -1,0 +1,1797 @@
+{
+  "terms": [
+    {
+      "definition": "A market index that a portfolio is measured against.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/IND/MarketIndices/BasketIndices/ReferenceIndex",
+      "kind": "class",
+      "label": "Benchmark",
+      "other_names": [
+        "market index",
+        "reference index"
+      ],
+      "term": "ifp:Benchmark"
+    },
+    {
+      "definition": "An organisation that has given the firm money to manage, such as a pension trust or a foundation.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/ProductsAndServices/ProductsAndServices/Client",
+      "kind": "class",
+      "label": "Client",
+      "other_names": [
+        "client organisation"
+      ],
+      "term": "ifp:Client"
+    },
+    {
+      "definition": "The person at a client whom the firm talks to.",
+      "describes_person": true,
+      "domain": "clients",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Contact",
+      "kind": "class",
+      "label": "Client contact",
+      "other_names": [
+        "contact",
+        "contact person"
+      ],
+      "term": "ifp:ClientContact"
+    },
+    {
+      "definition": "A possible or agreed corporate deal that concerns an issuer, such as an offer to buy it. While it is not public it is inside information and sits behind a restricted list.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Deal event",
+      "other_names": [
+        "deal",
+        "pending deal"
+      ],
+      "term": "ifp:DealEvent"
+    },
+    {
+      "definition": "A natural person who works for the firm, for example the analyst who leads an engagement.",
+      "describes_person": true,
+      "domain": "governance",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/Organizations/FormalOrganizations/Employee",
+      "kind": "class",
+      "label": "Employee",
+      "other_names": [
+        "staff member"
+      ],
+      "term": "ifp:Employee"
+    },
+    {
+      "definition": "A dialogue the firm holds with an issuer, as an investor, to change how the issuer acts on an ESG matter.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Engagement",
+      "other_names": [
+        "stewardship engagement"
+      ],
+      "term": "ifp:Engagement"
+    },
+    {
+      "definition": "A scored view of how well one issuer handles environmental, social and governance matters, made on one date.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Ratings/Rating",
+      "kind": "class",
+      "label": "ESG assessment",
+      "other_names": [
+        "ESG rating",
+        "ESG score"
+      ],
+      "term": "ifp:EsgAssessment"
+    },
+    {
+      "definition": "One node of the ESG framework: a pillar, or a topic inside a pillar. The framework is an invented stand-in.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "ESG topic",
+      "other_names": [
+        "ESG pillar"
+      ],
+      "term": "ifp:EsgTopic"
+    },
+    {
+      "definition": "How strongly one portfolio moves with one risk factor.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Factor exposure",
+      "other_names": [
+        "exposure",
+        "factor loading"
+      ],
+      "term": "ifp:FactorExposure"
+    },
+    {
+      "definition": "A pool of money from many investors that is invested as one portfolio under a set of rules.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/SEC/Securities/Pools/CollectiveInvestmentVehicle",
+      "kind": "class",
+      "label": "Fund",
+      "other_names": [
+        "investment fund"
+      ],
+      "term": "ifp:Fund"
+    },
+    {
+      "definition": "The amount of one instrument held in one portfolio, as reported for one date.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Holding",
+      "kind": "class",
+      "label": "Holding",
+      "other_names": [
+        "position"
+      ],
+      "term": "ifp:Holding"
+    },
+    {
+      "definition": "A financial instrument that can be held or traded, such as a share or a bond.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/FinancialInstrument",
+      "kind": "class",
+      "label": "Instrument",
+      "other_names": [
+        "financial instrument",
+        "security"
+      ],
+      "term": "ifp:Instrument"
+    },
+    {
+      "definition": "A company or other legal entity that issues instruments such as shares or bonds.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer",
+      "kind": "class",
+      "label": "Issuer",
+      "other_names": [
+        "company",
+        "issuing company"
+      ],
+      "term": "ifp:Issuer"
+    },
+    {
+      "definition": "A country or territory with its own law, in which a fund can be established.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Jurisdiction",
+      "other_names": [
+        "country of domicile",
+        "legal home"
+      ],
+      "term": "ifp:Jurisdiction"
+    },
+    {
+      "definition": "A regular measure of the economy as a whole, such as a rate of price rises or an interest rate. The indicators held here are invented stand-ins.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/IND/EconomicIndicators/EconomicIndicators/EconomicIndicator",
+      "kind": "class",
+      "label": "Macro indicator",
+      "other_names": [
+        "economic indicator",
+        "macro series"
+      ],
+      "term": "ifp:MacroIndicator"
+    },
+    {
+      "definition": "A client's assignment to the firm to manage money toward a stated objective and within stated restrictions. Each mandate is a wall.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Mandate",
+      "other_names": [
+        "client mandate",
+        "investment mandate"
+      ],
+      "term": "ifp:Mandate"
+    },
+    {
+      "definition": "A rule a client has set for a mandate, such as a sector that may not be bought or a cap on one issuer.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Mandate restriction",
+      "other_names": [
+        "investment guideline",
+        "investment restriction"
+      ],
+      "term": "ifp:MandateRestriction"
+    },
+    {
+      "definition": "A natural person who holds a role at an issuer, as an officer or as a member of its board.",
+      "describes_person": true,
+      "domain": "governance",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/AgentsAndPeople/People/Person",
+      "kind": "class",
+      "label": "Person",
+      "other_names": [
+        "board member",
+        "director",
+        "officer"
+      ],
+      "term": "ifp:Person"
+    },
+    {
+      "definition": "The set of holdings managed as one unit for a fund or a mandate.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/OwnershipAndControl/Ownership/Portfolio",
+      "kind": "class",
+      "label": "Portfolio",
+      "other_names": [],
+      "term": "ifp:Portfolio"
+    },
+    {
+      "definition": "A set of rules, made under a law, that a fund or a mandate must follow. The regulations held here are invented stand-ins.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/Law/LegalCapacity/Regulation",
+      "kind": "class",
+      "label": "Regulation",
+      "other_names": [
+        "regulatory regime"
+      ],
+      "term": "ifp:Regulation"
+    },
+    {
+      "definition": "A common driver of risk and return that many instruments share, such as cheapness or recent price trend. The set of factors is an invented stand-in.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "class",
+      "label": "Risk factor",
+      "other_names": [
+        "factor",
+        "style factor"
+      ],
+      "term": "ifp:RiskFactor"
+    },
+    {
+      "definition": "One node of the sector hierarchy: a sector, a group inside a sector, or an industry inside a group. The hierarchy is an invented stand-in.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/ClassificationSchemes/IndustrySectorClassifier",
+      "kind": "class",
+      "label": "Sector node",
+      "other_names": [
+        "industry",
+        "sector"
+      ],
+      "term": "ifp:SectorNode"
+    },
+    {
+      "definition": "A place where instruments are listed and traded.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/Markets/Exchange",
+      "kind": "class",
+      "label": "Venue",
+      "other_names": [
+        "exchange",
+        "trading venue"
+      ],
+      "term": "ifp:Venue"
+    },
+    {
+      "definition": "The ESG assessment is about the issuer.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "assesses",
+      "other_names": [
+        "assessment of"
+      ],
+      "term": "ifp:assesses"
+    },
+    {
+      "definition": "The day an ESG assessment was made.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "assessment date",
+      "other_names": [
+        "assessed on"
+      ],
+      "term": "ifp:assessmentDate"
+    },
+    {
+      "definition": "The portfolio's result is measured against the benchmark.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "benchmarked against",
+      "other_names": [
+        "measured against"
+      ],
+      "term": "ifp:benchmarkedAgainst"
+    },
+    {
+      "definition": "The issuer belongs to the sector node. This membership is dated: when an issuer moves to another node, the old link gets an end date and a new link starts.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "classified as",
+      "other_names": [
+        "sector membership",
+        "sector of"
+      ],
+      "term": "ifp:classifiedAs"
+    },
+    {
+      "definition": "The kind of client: pension_fund, family_office, endowment or foundation.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "client type",
+      "other_names": [],
+      "term": "ifp:clientType"
+    },
+    {
+      "definition": "The short code of a node in its classification scheme.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "code",
+      "other_names": [],
+      "term": "ifp:code"
+    },
+    {
+      "definition": "The engagement is about the ESG topic.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "concerns topic",
+      "other_names": [
+        "engagement topic"
+      ],
+      "term": "ifp:concernsTopic"
+    },
+    {
+      "definition": "The person is the firm's contact at the client.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "contact for",
+      "other_names": [
+        "contact of"
+      ],
+      "term": "ifp:contactFor"
+    },
+    {
+      "definition": "The two-letter ISO 3166 code of a country: where an issuer is incorporated, where a venue operates, or the country of a jurisdiction.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "country code",
+      "other_names": [
+        "country"
+      ],
+      "term": "ifp:countryCode"
+    },
+    {
+      "definition": "The three-letter code of the currency an amount or price is stated in.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "currency",
+      "other_names": [],
+      "term": "ifp:currency"
+    },
+    {
+      "definition": "Where a deal event stands: pending, completed or withdrawn.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "deal status",
+      "other_names": [],
+      "term": "ifp:dealStatus"
+    },
+    {
+      "definition": "The fund is legally established in the jurisdiction.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "domiciled in",
+      "other_names": [
+        "domicile"
+      ],
+      "term": "ifp:domiciledIn"
+    },
+    {
+      "definition": "The day an engagement started.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "engagement date",
+      "other_names": [],
+      "term": "ifp:engagementDate"
+    },
+    {
+      "definition": "Where an engagement stands: open or closed.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "engagement status",
+      "other_names": [],
+      "term": "ifp:engagementStatus"
+    },
+    {
+      "definition": "The engagement is held with the issuer.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "engages with",
+      "other_names": [
+        "engagement with"
+      ],
+      "term": "ifp:engagesWith"
+    },
+    {
+      "definition": "The score for environmental matters, from 0 to 100.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "environment score",
+      "other_names": [],
+      "term": "ifp:environmentScore"
+    },
+    {
+      "definition": "The restriction forbids investments in the sector node and in everything under it.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "excludes sector",
+      "other_names": [
+        "excluded sector"
+      ],
+      "term": "ifp:excludesSector"
+    },
+    {
+      "definition": "The factor exposure belongs to the portfolio.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "exposure of",
+      "other_names": [
+        "exposed portfolio"
+      ],
+      "term": "ifp:exposureOf"
+    },
+    {
+      "definition": "The size of a factor exposure, a unit-free number of the stand-in factor model. A positive number means the portfolio moves with the factor, a negative number against it. Zero means no exposure.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "exposure value",
+      "other_names": [
+        "exposure size"
+      ],
+      "term": "ifp:exposureValue"
+    },
+    {
+      "definition": "The mandate was given to the firm by the client.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "given by",
+      "other_names": [
+        "client behind",
+        "client of"
+      ],
+      "term": "ifp:givenBy"
+    },
+    {
+      "definition": "The body the role belongs to: board (the board of directors) or executive (the management).",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "attribute",
+      "label": "governance body",
+      "other_names": [],
+      "term": "ifp:governanceBody"
+    },
+    {
+      "definition": "The score for governance matters, from 0 to 100.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "governance score",
+      "other_names": [],
+      "term": "ifp:governanceScore"
+    },
+    {
+      "definition": "The fund must follow the regulation.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "governed by",
+      "other_names": [
+        "governing regulation"
+      ],
+      "term": "ifp:governedBy"
+    },
+    {
+      "definition": "The mandate's money is invested in the portfolio.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "has mandate portfolio",
+      "other_names": [
+        "mandate portfolio"
+      ],
+      "term": "ifp:hasMandatePortfolio"
+    },
+    {
+      "definition": "The fund's money is invested in the portfolio.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "has portfolio",
+      "other_names": [
+        "fund portfolio"
+      ],
+      "term": "ifp:hasPortfolio"
+    },
+    {
+      "definition": "One line that says what a deal event is.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "headline",
+      "other_names": [],
+      "term": "ifp:headline"
+    },
+    {
+      "definition": "The holding is part of the portfolio.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "held in",
+      "other_names": [
+        "holding portfolio"
+      ],
+      "term": "ifp:heldIn"
+    },
+    {
+      "definition": "How deep a node sits in its hierarchy. The top level is 1.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "hierarchy level",
+      "other_names": [],
+      "term": "ifp:hierarchyLevel"
+    },
+    {
+      "definition": "The holding is a holding of the instrument.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "holds instrument",
+      "other_names": [
+        "held instrument"
+      ],
+      "term": "ifp:holdsInstrument"
+    },
+    {
+      "definition": "The person holds a role at the issuer. There is one link per person and issuer.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "holds role at",
+      "other_names": [
+        "officer of",
+        "role at"
+      ],
+      "term": "ifp:holdsRoleAt"
+    },
+    {
+      "definition": "The rough size of a deal, in thousands of the deal's currency.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "indicative value",
+      "other_names": [
+        "deal value"
+      ],
+      "term": "ifp:indicativeValue"
+    },
+    {
+      "definition": "The kind of instrument: equity (a share) or bond.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "instrument type",
+      "other_names": [],
+      "term": "ifp:instrumentType"
+    },
+    {
+      "definition": "The twelve-character international number of an instrument (ISO 6166). The values held here are invented.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "ISIN",
+      "other_names": [
+        "international securities identification number"
+      ],
+      "term": "ifp:isin"
+    },
+    {
+      "definition": "The instrument was issued by the issuer.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "issued by",
+      "other_names": [
+        "issuer of"
+      ],
+      "term": "ifp:issuedBy"
+    },
+    {
+      "definition": "The title of the job a person holds.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "job title",
+      "other_names": [],
+      "term": "ifp:jobTitle"
+    },
+    {
+      "definition": "The engagement is led by the employee.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "led by",
+      "other_names": [
+        "engagement lead"
+      ],
+      "term": "ifp:ledBy"
+    },
+    {
+      "definition": "The twenty-character code of a legal entity (ISO 17442). The values held here are invented.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "LEI",
+      "other_names": [
+        "legal entity identifier"
+      ],
+      "term": "ifp:lei"
+    },
+    {
+      "definition": "The highest share of the portfolio's value a restriction allows, in percent.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "limit (percent)",
+      "other_names": [
+        "issuer limit"
+      ],
+      "term": "ifp:limitPct"
+    },
+    {
+      "definition": "The instrument is admitted to trading on the venue.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "listed on",
+      "other_names": [
+        "listing"
+      ],
+      "term": "ifp:listedOn"
+    },
+    {
+      "definition": "The four-character code of a venue (ISO 10383). The values held here are invented.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "MIC",
+      "other_names": [
+        "market identifier code"
+      ],
+      "term": "ifp:mic"
+    },
+    {
+      "definition": "The name a thing is known by.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "name",
+      "other_names": [],
+      "term": "ifp:name"
+    },
+    {
+      "definition": "The total value of a portfolio, in the portfolio's currency.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "net asset value",
+      "other_names": [
+        "NAV",
+        "portfolio value",
+        "value of the portfolio"
+      ],
+      "term": "ifp:navAmount"
+    },
+    {
+      "definition": "What a mandate is meant to achieve, in the client's words.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "objective",
+      "other_names": [
+        "investment objective",
+        "mandate objective"
+      ],
+      "term": "ifp:objective"
+    },
+    {
+      "definition": "The sector node sits directly under the broader node, one level up.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "part of sector",
+      "other_names": [
+        "parent sector"
+      ],
+      "term": "ifp:partOfSector"
+    },
+    {
+      "definition": "The ESG topic sits directly under the broader node, one level up: a topic under its pillar.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "part of topic",
+      "other_names": [
+        "parent pillar"
+      ],
+      "term": "ifp:partOfTopic"
+    },
+    {
+      "definition": "The second issuer is a peer of the first: a comparable company in the same line of business. Read from the first issuer, its peers are the issuers this link points to.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "peer of",
+      "other_names": [
+        "comparable company",
+        "peer"
+      ],
+      "term": "ifp:peerOf"
+    },
+    {
+      "definition": "The size of the same factor exposure one week earlier. Empty when no earlier value exists.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "previous exposure value",
+      "other_names": [],
+      "term": "ifp:previousExposureValue"
+    },
+    {
+      "definition": "How many units of the instrument a holding has: shares, or the face amount of a bond.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "quantity",
+      "other_names": [
+        "number of units"
+      ],
+      "term": "ifp:quantity"
+    },
+    {
+      "definition": "The number under which a fund is registered in its jurisdiction.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "registration number",
+      "other_names": [],
+      "term": "ifp:registrationNumber"
+    },
+    {
+      "definition": "The wording of a mandate restriction.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "restriction text",
+      "other_names": [],
+      "term": "ifp:restrictionText"
+    },
+    {
+      "definition": "The kind of restriction: sector_exclusion (a sector may not be bought) or issuer_limit (a cap on one issuer).",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "restriction type",
+      "other_names": [],
+      "term": "ifp:restrictionType"
+    },
+    {
+      "definition": "The restriction applies to the mandate.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "restricts",
+      "other_names": [
+        "restriction of"
+      ],
+      "term": "ifp:restricts"
+    },
+    {
+      "definition": "The share of the supplier's revenue that comes from this customer, in percent.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "attribute",
+      "label": "revenue share (percent)",
+      "other_names": [
+        "revenue share"
+      ],
+      "term": "ifp:revenueSharePct"
+    },
+    {
+      "definition": "The title of the role, for example Chief Executive Officer or Chair of the Board. When a person holds two roles at one issuer, both are written in this one title.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "attribute",
+      "label": "role title",
+      "other_names": [
+        "role"
+      ],
+      "term": "ifp:roleTitle"
+    },
+    {
+      "definition": "The issuer's business moves with the macro indicator.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "sensitive to",
+      "other_names": [
+        "macro link",
+        "macro sensitivity"
+      ],
+      "term": "ifp:sensitiveTo"
+    },
+    {
+      "definition": "How strongly the issuer moves with the indicator. A positive number means it moves the same way, a negative number the opposite way.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "attribute",
+      "label": "sensitivity",
+      "other_names": [],
+      "term": "ifp:sensitivityBeta"
+    },
+    {
+      "definition": "The score for social matters, from 0 to 100.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "social score",
+      "other_names": [],
+      "term": "ifp:socialScore"
+    },
+    {
+      "definition": "The mandate must follow the regulation.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "subject to",
+      "other_names": [
+        "mandate regulation"
+      ],
+      "term": "ifp:subjectTo"
+    },
+    {
+      "definition": "A short text saying what an engagement is about.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "summary",
+      "other_names": [],
+      "term": "ifp:summary"
+    },
+    {
+      "definition": "The first issuer sells goods or services to the second issuer. Read from the second issuer, the first is one of its suppliers.",
+      "describes_person": false,
+      "domain": "instruments",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "supplies to",
+      "other_names": [
+        "supplier",
+        "supplier of",
+        "supply link"
+      ],
+      "term": "ifp:suppliesTo"
+    },
+    {
+      "definition": "The deal event concerns the issuer: the issuer is the one to be bought, merged or otherwise affected.",
+      "describes_person": false,
+      "domain": "governance",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "targets",
+      "other_names": [
+        "deal target",
+        "target of"
+      ],
+      "term": "ifp:targets"
+    },
+    {
+      "definition": "The factor exposure is an exposure to the risk factor.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "relation",
+      "label": "to factor",
+      "other_names": [
+        "exposure factor"
+      ],
+      "term": "ifp:toFactor"
+    },
+    {
+      "definition": "The overall ESG score of an assessment, from 0 (worst) to 100 (best).",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "total score",
+      "other_names": [
+        "ESG total score"
+      ],
+      "term": "ifp:totalScore"
+    },
+    {
+      "definition": "The unit a macro indicator's values are stated in, for example pct or index.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "unit",
+      "other_names": [
+        "unit of measure"
+      ],
+      "term": "ifp:unit"
+    },
+    {
+      "definition": "The exposure value minus the exposure value one week earlier. Empty when no earlier value exists.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "weekly change",
+      "other_names": [
+        "change over the week"
+      ],
+      "term": "ifp:weeklyChange"
+    },
+    {
+      "definition": "The share of the portfolio's value that a holding makes up, in percent.",
+      "describes_person": false,
+      "domain": "clients",
+      "fibo_iri": null,
+      "kind": "property",
+      "label": "weight (percent)",
+      "other_names": [
+        "holding weight",
+        "position weight",
+        "weight"
+      ],
+      "term": "ifp:weightPct"
+    },
+    {
+      "definition": "The invented pillar for environmental matters: what an issuer does to the natural world.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Pillar XA",
+      "other_names": [],
+      "term": "tax:esg-standin/XA"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XA: gases an issuer releases into the air.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XA1",
+      "other_names": [],
+      "term": "tax:esg-standin/XA1"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XA: how much water and raw material an issuer uses.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XA2",
+      "other_names": [],
+      "term": "tax:esg-standin/XA2"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XA: waste an issuer leaves behind.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XA3",
+      "other_names": [],
+      "term": "tax:esg-standin/XA3"
+    },
+    {
+      "definition": "The invented pillar for social matters: how an issuer treats people.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Pillar XB",
+      "other_names": [],
+      "term": "tax:esg-standin/XB"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XB: safety and fair treatment of an issuer's own workers.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XB1",
+      "other_names": [],
+      "term": "tax:esg-standin/XB1"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XB: working conditions at an issuer's suppliers.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XB2",
+      "other_names": [],
+      "term": "tax:esg-standin/XB2"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XB: safety of an issuer's products for the people who use them.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XB3",
+      "other_names": [],
+      "term": "tax:esg-standin/XB3"
+    },
+    {
+      "definition": "The invented pillar for governance matters: how an issuer is led and controlled.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Pillar XC",
+      "other_names": [],
+      "term": "tax:esg-standin/XC"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XC: who sits on an issuer's board and how independent they are.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XC1",
+      "other_names": [],
+      "term": "tax:esg-standin/XC1"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XC: how an issuer pays its leaders.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XC2",
+      "other_names": [],
+      "term": "tax:esg-standin/XC2"
+    },
+    {
+      "definition": "An invented topic inside Stand-in Pillar XC: honest conduct, such as no bribes.",
+      "describes_person": false,
+      "domain": "esg",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Topic XC3",
+      "other_names": [],
+      "term": "tax:esg-standin/XC3"
+    },
+    {
+      "definition": "An invented indicator: the interest rate set by a central bank, in percent.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Policy Rate",
+      "other_names": [],
+      "term": "tax:macro-standin/0001"
+    },
+    {
+      "definition": "An invented indicator: how fast prices for goods and services rise over a year, in percent.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Price Rise Rate",
+      "other_names": [],
+      "term": "tax:macro-standin/0002"
+    },
+    {
+      "definition": "An invented indicator: how fast the economy's output grows over a year, in percent.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Output Growth",
+      "other_names": [],
+      "term": "tax:macro-standin/0003"
+    },
+    {
+      "definition": "An invented indicator: the share of people who look for work and have none, in percent.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Jobless Rate",
+      "other_names": [],
+      "term": "tax:macro-standin/0004"
+    },
+    {
+      "definition": "An invented indicator: the price level of energy, as an index.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Energy Price Index",
+      "other_names": [],
+      "term": "tax:macro-standin/0005"
+    },
+    {
+      "definition": "An invented indicator: the value of a currency against a basket of others, as an index.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Currency Index",
+      "other_names": [],
+      "term": "tax:macro-standin/0006"
+    },
+    {
+      "definition": "An invented indicator: the extra interest companies pay over governments to borrow, in percent.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Credit Spread",
+      "other_names": [],
+      "term": "tax:macro-standin/0007"
+    },
+    {
+      "definition": "An invented indicator: how hopeful companies say they are about the months ahead, as an index.",
+      "describes_person": false,
+      "domain": "macro",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Business Confidence Index",
+      "other_names": [],
+      "term": "tax:macro-standin/0008"
+    },
+    {
+      "definition": "An invented EU rule: what is bought for a client must suit that client.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in EU suitability rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/EU-01"
+    },
+    {
+      "definition": "An invented EU rule for funds that are sold to the general public.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in EU retail fund rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/EU-02"
+    },
+    {
+      "definition": "An invented rule for funds that are sold in more than one country.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in cross-border fund rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/GL-01"
+    },
+    {
+      "definition": "An invented rule on what a fund must tell its investors.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in disclosure rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/GL-02"
+    },
+    {
+      "definition": "An invented US rule for firms that manage money for clients.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in US adviser rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/US-01"
+    },
+    {
+      "definition": "An invented US rule for funds that are registered for sale to the public.",
+      "describes_person": false,
+      "domain": "regulatory",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in US registered fund rule",
+      "other_names": [],
+      "term": "tax:regulation-standin/US-02"
+    },
+    {
+      "definition": "The invented factor for income earned by holding: instruments that pay more while they are held than others.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Carry Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/CARRY"
+    },
+    {
+      "definition": "The invented factor for fast-growing issuers: sales and profits that rise quicker than others.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Growth Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/GROWTH"
+    },
+    {
+      "definition": "The invented factor for calm prices: instruments whose price swings less than others.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Low Volatility Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/LOWVOL"
+    },
+    {
+      "definition": "The invented factor for recent price trend: instruments whose price has risen more than others lately.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Momentum Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/MOMENTUM"
+    },
+    {
+      "definition": "The invented factor for sound finances: issuers with steady profits and little debt.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Quality Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/QUALITY"
+    },
+    {
+      "definition": "The invented factor for issuer size: instruments of large issuers against those of small ones.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Size Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/SIZE"
+    },
+    {
+      "definition": "The invented factor for time to repayment: instruments that pay back late against those that pay back soon.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Term Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/TERM"
+    },
+    {
+      "definition": "The invented factor for cheapness: instruments whose price is low compared with what the issuer earns or owns.",
+      "describes_person": false,
+      "domain": "risk",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Value Factor",
+      "other_names": [],
+      "term": "tax:riskfactor-standin/VALUE"
+    },
+    {
+      "definition": "An invented sector of the stand-in sector hierarchy. It stands for no real sector.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Sector A",
+      "other_names": [],
+      "term": "tax:sector-standin/A"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group A1",
+      "other_names": [],
+      "term": "tax:sector-standin/A1"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A1a",
+      "other_names": [],
+      "term": "tax:sector-standin/A1a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A1b",
+      "other_names": [],
+      "term": "tax:sector-standin/A1b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group A2",
+      "other_names": [],
+      "term": "tax:sector-standin/A2"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A2a",
+      "other_names": [],
+      "term": "tax:sector-standin/A2a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A2b",
+      "other_names": [],
+      "term": "tax:sector-standin/A2b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector A. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group A3",
+      "other_names": [],
+      "term": "tax:sector-standin/A3"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A3a",
+      "other_names": [],
+      "term": "tax:sector-standin/A3a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group A3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry A3b",
+      "other_names": [],
+      "term": "tax:sector-standin/A3b"
+    },
+    {
+      "definition": "An invented sector of the stand-in sector hierarchy. It stands for no real sector.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Sector B",
+      "other_names": [],
+      "term": "tax:sector-standin/B"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group B1",
+      "other_names": [],
+      "term": "tax:sector-standin/B1"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B1a",
+      "other_names": [],
+      "term": "tax:sector-standin/B1a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B1b",
+      "other_names": [],
+      "term": "tax:sector-standin/B1b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group B2",
+      "other_names": [],
+      "term": "tax:sector-standin/B2"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B2a",
+      "other_names": [],
+      "term": "tax:sector-standin/B2a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B2b",
+      "other_names": [],
+      "term": "tax:sector-standin/B2b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector B. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group B3",
+      "other_names": [],
+      "term": "tax:sector-standin/B3"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B3a",
+      "other_names": [],
+      "term": "tax:sector-standin/B3a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group B3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry B3b",
+      "other_names": [],
+      "term": "tax:sector-standin/B3b"
+    },
+    {
+      "definition": "An invented sector of the stand-in sector hierarchy. It stands for no real sector.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Sector C",
+      "other_names": [],
+      "term": "tax:sector-standin/C"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group C1",
+      "other_names": [],
+      "term": "tax:sector-standin/C1"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C1a",
+      "other_names": [],
+      "term": "tax:sector-standin/C1a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C1b",
+      "other_names": [],
+      "term": "tax:sector-standin/C1b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group C2",
+      "other_names": [],
+      "term": "tax:sector-standin/C2"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C2a",
+      "other_names": [],
+      "term": "tax:sector-standin/C2a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C2b",
+      "other_names": [],
+      "term": "tax:sector-standin/C2b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector C. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group C3",
+      "other_names": [],
+      "term": "tax:sector-standin/C3"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C3a",
+      "other_names": [],
+      "term": "tax:sector-standin/C3a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group C3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry C3b",
+      "other_names": [],
+      "term": "tax:sector-standin/C3b"
+    },
+    {
+      "definition": "An invented sector of the stand-in sector hierarchy. It stands for no real sector.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Sector D",
+      "other_names": [],
+      "term": "tax:sector-standin/D"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group D1",
+      "other_names": [],
+      "term": "tax:sector-standin/D1"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D1a",
+      "other_names": [],
+      "term": "tax:sector-standin/D1a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D1. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D1b",
+      "other_names": [],
+      "term": "tax:sector-standin/D1b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group D2",
+      "other_names": [],
+      "term": "tax:sector-standin/D2"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D2a",
+      "other_names": [],
+      "term": "tax:sector-standin/D2a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D2. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D2b",
+      "other_names": [],
+      "term": "tax:sector-standin/D2b"
+    },
+    {
+      "definition": "An invented group of the stand-in sector hierarchy, inside Stand-in Sector D. It stands for no real industry group.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Group D3",
+      "other_names": [],
+      "term": "tax:sector-standin/D3"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D3a",
+      "other_names": [],
+      "term": "tax:sector-standin/D3a"
+    },
+    {
+      "definition": "An invented industry of the stand-in sector hierarchy, inside Stand-in Group D3. It stands for no real industry.",
+      "describes_person": false,
+      "domain": "sectors",
+      "fibo_iri": null,
+      "kind": "concept",
+      "label": "Stand-in Industry D3b",
+      "other_names": [],
+      "term": "tax:sector-standin/D3b"
+    }
+  ]
+}

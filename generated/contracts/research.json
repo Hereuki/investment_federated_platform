@@ -1,0 +1,91 @@
+{
+  "agent": "research",
+  "caller": {
+    "agent": "research",
+    "kind": "agent"
+  },
+  "contract": "research",
+  "description": "Issuers with their peers, suppliers, officers, ESG scores and deal events.",
+  "display_name": "Research agent",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": 6,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "issuer_deal_events",
+      "summary": "Deal events that target one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_esg",
+      "summary": "ESG scores of one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_instruments",
+      "summary": "Instruments one issuer has issued."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_macro_sensitivities",
+      "summary": "Macro indicators one issuer moves with."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_officers",
+      "summary": "Board members and officers of one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_peers",
+      "summary": "Peers of one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_profile",
+      "summary": "Sector node and country of one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_suppliers",
+      "summary": "Suppliers of one issuer."
+    }
+  ],
+  "owner": "research-team",
+  "platform_operations": [
+    "catalog_lookup",
+    "request_build",
+    "semantic_search",
+    "series_at"
+  ],
+  "projection": "research",
+  "purpose": "investment_research",
+  "surface": "mcp",
+  "terms": {
+    "classes": [
+      "ifp:DealEvent",
+      "ifp:EsgAssessment",
+      "ifp:Instrument",
+      "ifp:Issuer",
+      "ifp:MacroIndicator",
+      "ifp:Person",
+      "ifp:SectorNode"
+    ],
+    "properties": {},
+    "relations": [
+      "ifp:assesses",
+      "ifp:classifiedAs",
+      "ifp:holdsRoleAt",
+      "ifp:issuedBy",
+      "ifp:partOfSector",
+      "ifp:peerOf",
+      "ifp:sensitiveTo",
+      "ifp:suppliesTo",
+      "ifp:targets"
+    ]
+  },
+  "version": "1.0.0"
+}

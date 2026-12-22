@@ -1,0 +1,1269 @@
+{
+  "components": {
+    "schemas": {
+      "BuildRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "audit_ref": {
+            "pattern": "^evt_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "build_id": {
+            "pattern": "^b_[0-9a-f]{32}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "projection": {
+            "type": "string"
+          },
+          "refusal_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "pattern": "^req_[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "claimed",
+              "done",
+              "failed",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "time_pair": {
+            "additionalProperties": false,
+            "properties": {
+              "as_of": {
+                "format": "date",
+                "type": "string"
+              },
+              "known_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string"
+              },
+              "mode": {
+                "const": "fixed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "as_of",
+              "known_at"
+            ],
+            "type": "object"
+          },
+          "wall_scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "status",
+          "projection",
+          "wall_scope",
+          "time_pair",
+          "build_id",
+          "refusal_code",
+          "audit_ref"
+        ],
+        "type": "object"
+      },
+      "Envelope": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "audit_ref": {
+                "pattern": "^evt_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "build": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "build_id": {
+                        "pattern": "^b_[0-9a-f]{32}$",
+                        "type": "string"
+                      },
+                      "built_at": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                        "type": "string"
+                      },
+                      "manifest_ref": {
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "projection": {
+                        "type": "string"
+                      },
+                      "resident": {
+                        "type": "boolean"
+                      },
+                      "synthetic": {
+                        "type": "boolean"
+                      },
+                      "wall_scope": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "build_id",
+                      "manifest_ref",
+                      "projection",
+                      "wall_scope",
+                      "synthetic",
+                      "resident",
+                      "built_at"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "cell": {
+                "enum": [
+                  "eu",
+                  "us"
+                ],
+                "type": "string"
+              },
+              "envelope_id": {
+                "pattern": "^env_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "facts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fact_id": {
+                      "pattern": "^env_[0-9a-f]{32}:[1-9][0-9]*$",
+                      "type": "string"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "provenance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "data_product": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "freshness_ok": {
+                          "type": "boolean"
+                        },
+                        "known_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "owner": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "quality_score": {
+                          "pattern": "^[01]\\.[0-9]{3}$",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "synthetic": {
+                          "type": "boolean"
+                        },
+                        "valid_from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "valid_to": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "data_product",
+                        "owner",
+                        "valid_from",
+                        "valid_to",
+                        "known_at",
+                        "quality_score",
+                        "freshness_ok",
+                        "synthetic"
+                      ],
+                      "type": "object"
+                    },
+                    "statement": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "class": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "class",
+                        "id",
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "values": {
+                      "additionalProperties": {
+                        "type": [
+                          "string",
+                          "integer",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "fact_id",
+                    "statement",
+                    "subject",
+                    "values",
+                    "provenance",
+                    "live"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "issued_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "graph",
+                  "search",
+                  "series",
+                  "live",
+                  "catalog",
+                  "aggregate"
+                ],
+                "type": "string"
+              },
+              "operation": {
+                "additionalProperties": false,
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "enum": [
+                      "rest",
+                      "mcp"
+                    ],
+                    "type": "string"
+                  },
+                  "template_version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contract",
+                  "name",
+                  "template_version",
+                  "surface"
+                ],
+                "type": "object"
+              },
+              "origin": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "audit_ref": {
+                        "type": "string"
+                      },
+                      "cell": {
+                        "type": "string"
+                      },
+                      "envelope_id": {
+                        "type": "string"
+                      },
+                      "kid": {
+                        "type": "string"
+                      },
+                      "region": {
+                        "type": "string"
+                      },
+                      "signer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "cell",
+                      "region",
+                      "envelope_id",
+                      "signer",
+                      "kid",
+                      "audit_ref"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "region": {
+                "enum": [
+                  "EU",
+                  "US"
+                ],
+                "type": "string"
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "session_id": {
+                "type": "string"
+              },
+              "signer": {
+                "enum": [
+                  "query-api",
+                  "steward-query",
+                  "systems-query",
+                  "xregion-query"
+                ],
+                "type": "string"
+              },
+              "time_pair": {
+                "additionalProperties": false,
+                "properties": {
+                  "as_of": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "known_at": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "latest",
+                      "fixed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "as_of",
+                  "known_at"
+                ],
+                "type": "object"
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "versions": {
+                "additionalProperties": false,
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "ontology": {
+                    "type": "string"
+                  },
+                  "policy": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "release": {
+                    "pattern": "^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "contract",
+                  "ontology",
+                  "mapping",
+                  "policy",
+                  "release"
+                ],
+                "type": "object"
+              },
+              "withheld": {
+                "additionalProperties": false,
+                "properties": {
+                  "items_outside_view": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "standing_restriction_notice": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "items_outside_view",
+                  "standing_restriction_notice"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "envelope_id",
+              "kind",
+              "cell",
+              "region",
+              "signer",
+              "issued_at",
+              "session_id",
+              "run_id",
+              "audit_ref",
+              "operation",
+              "build",
+              "time_pair",
+              "versions",
+              "facts",
+              "withheld",
+              "truncated",
+              "origin"
+            ],
+            "type": "object"
+          },
+          "sig": {
+            "additionalProperties": false,
+            "properties": {
+              "alg": {
+                "const": "EdDSA",
+                "type": "string"
+              },
+              "kid": {
+                "type": "string"
+              },
+              "value": {
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "alg",
+              "kid",
+              "value"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "body",
+          "sig"
+        ],
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "audit_ref": {
+                "pattern": "^evt_[0-9a-f]{32}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "audit_ref"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "assertion": {
+        "description": "The calling service's assertion (tokens.md, 1)",
+        "in": "header",
+        "name": "X-IFP-Assertion",
+        "type": "apiKey"
+      },
+      "session": {
+        "bearerFormat": "JWT",
+        "description": "The session token (tokens.md, 3)",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "IFP query API - contract research",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/research/catalog_lookup": {
+      "post": {
+        "description": "Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+        "operationId": "catalog_lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "data_product",
+                      "quality",
+                      "freshness",
+                      "lineage",
+                      "glossary_term",
+                      "quality_below_target"
+                    ],
+                    "type": "string"
+                  },
+                  "product": {
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "term": {
+                    "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Facts about data products."
+      }
+    },
+    "/v1/research/issuer_deal_events": {
+      "post": {
+        "description": "Returns the deal events in this view whose target is the given issuer, with their status (pending, completed or withdrawn), headline and, when known, indicative value. Deal events sit behind a restricted list; a view without that list holds none.",
+        "operationId": "issuer_deal_events",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Id of the target issuer, for example ISS-GL-0002",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Deal events that target one issuer."
+      }
+    },
+    "/v1/research/issuer_esg": {
+      "post": {
+        "description": "Returns the ESG assessment of the given issuer in force at the view's time pair: the total score from 0 to 100 and, when known, the three part scores. The scores follow an invented stand-in framework.",
+        "operationId": "issuer_esg",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "ESG scores of one issuer."
+      }
+    },
+    "/v1/research/issuer_instruments": {
+      "post": {
+        "description": "Returns the shares and bonds the given issuer has issued, with their type and currency. The closing prices of an instrument are in the series EOD-<instrument id>.",
+        "operationId": "issuer_instruments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Instruments one issuer has issued."
+      }
+    },
+    "/v1/research/issuer_macro_sensitivities": {
+      "post": {
+        "description": "Returns the stand-in macro indicators the given issuer is sensitive to, as of the view's time pair. A positive sensitivity means the issuer moves the same way as the indicator, a negative one the opposite way; the strongest link comes first.",
+        "operationId": "issuer_macro_sensitivities",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Macro indicators one issuer moves with."
+      }
+    },
+    "/v1/research/issuer_officers": {
+      "post": {
+        "description": "Returns the people who hold a role at the given issuer, with the title of the role and, when known, the body it belongs to (board or executive), as of the view's time pair.",
+        "operationId": "issuer_officers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Board members and officers of one issuer."
+      }
+    },
+    "/v1/research/issuer_peers": {
+      "post": {
+        "description": "Returns the issuers recorded as peers of the given issuer: comparable companies in the same line of business, as of the view's time pair.",
+        "operationId": "issuer_peers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Peers of one issuer."
+      }
+    },
+    "/v1/research/issuer_profile": {
+      "post": {
+        "description": "Returns the node of the stand-in sector hierarchy the given issuer is classified in, as of the view's time pair, and the issuer's country code when one is known.",
+        "operationId": "issuer_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Sector node and country of one issuer."
+      }
+    },
+    "/v1/research/issuer_suppliers": {
+      "post": {
+        "description": "Returns the issuers that supply the given issuer, as of the view's time pair. The revenue share is the part of the supplier's revenue that comes from this customer, in percent; the largest share comes first. A supplier link without a revenue share is not returned.",
+        "operationId": "issuer_suppliers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Id of the issuer that is supplied, for example ISS-GL-0042",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Suppliers of one issuer."
+      }
+    },
+    "/v1/research/request_build": {
+      "post": {
+        "description": "Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
+        "operationId": "request_build",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "as_of": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "known_at": {
+                    "format": "date-time",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "as_of",
+                  "known_at"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRequest"
+                }
+              }
+            },
+            "description": "The build is live."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRequest"
+                }
+              }
+            },
+            "description": "The build is not live yet."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Ask for a build for an earlier date."
+      }
+    },
+    "/v1/research/semantic_search": {
+      "post": {
+        "description": "Returns the chunks of the view nearest in meaning to the text, nearest first; each fact names the entities the chunk is about.",
+        "operationId": "semantic_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "limit": {
+                    "default": 5,
+                    "maximum": 20,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "profile": {
+                    "description": "A chunk profile of the projection, or null for all",
+                    "enum": [
+                      "deal_note",
+                      "instrument_profile",
+                      "issuer_profile",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "subject_class": {
+                    "description": "An ontology class of the contract, or null for all",
+                    "enum": [
+                      "ifp:DealEvent",
+                      "ifp:EsgAssessment",
+                      "ifp:Instrument",
+                      "ifp:Issuer",
+                      "ifp:MacroIndicator",
+                      "ifp:Person",
+                      "ifp:SectorNode",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Search the build's text chunks by meaning."
+      }
+    },
+    "/v1/research/series_at": {
+      "post": {
+        "description": "Returns the points of one series of the view, newest first, within the optional dates.",
+        "operationId": "series_at",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "limit": {
+                    "default": 30,
+                    "maximum": 500,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "series": {
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  },
+                  "to": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "series"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Points of a series, as the build holds them."
+      }
+    }
+  },
+  "security": [
+    {
+      "assertion": [],
+      "session": []
+    }
+  ]
+}

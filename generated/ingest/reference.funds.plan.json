@@ -1,0 +1,129 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "benchmarks": {
+      "file": "benchmarks.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "name"
+          },
+          "id": "{benchmark_id}",
+          "table": "rec.benchmark"
+        }
+      ]
+    },
+    "funds": {
+      "file": "funds.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "name",
+            "registration_number": "registration_number"
+          },
+          "id": "{fund_id}",
+          "table": "rec.fund"
+        },
+        {
+          "columns": {
+            "currency": "currency",
+            "name": "portfolio_name"
+          },
+          "id": "{portfolio_id}",
+          "table": "rec.portfolio"
+        },
+        {
+          "dst_id": "{portfolio_id}",
+          "src_id": "{fund_id}",
+          "table": "rec.rel_has_portfolio"
+        },
+        {
+          "dst_id": "{domicile_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.jurisdiction"
+          },
+          "src_id": "{fund_id}",
+          "table": "rec.rel_domiciled_in"
+        },
+        {
+          "dst_id": "{regulation_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.regulation"
+          },
+          "src_id": "{fund_id}",
+          "table": "rec.rel_governed_by"
+        },
+        {
+          "dst_id": "{benchmark_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.benchmark"
+          },
+          "src_id": "{portfolio_id}",
+          "table": "rec.rel_benchmarked_against"
+        }
+      ]
+    },
+    "jurisdictions": {
+      "file": "jurisdictions.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "country_code": "country_code",
+            "name": "name"
+          },
+          "id": "{jurisdiction_id}",
+          "table": "rec.jurisdiction"
+        }
+      ]
+    },
+    "regulations": {
+      "file": "regulations.jsonl",
+      "time": {
+        "known_at": "published_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "code": "code",
+            "name": "name"
+          },
+          "id": "{regulation_id}",
+          "table": "rec.regulation"
+        }
+      ]
+    }
+  },
+  "product": "reference.funds",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

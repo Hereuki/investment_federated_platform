@@ -1,0 +1,19 @@
+# What the compiler image may see: the source folders, the committed generated/ and the compiler.
+# A folder that does not exist yet (policy/ before branch 07) is simply not there.
+
+*
+
+!ontology/
+!data-products/
+!agents/
+!systems/
+!policy/
+!generated/
+!compiler/
+compiler/l2/
+
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+**/.env
+**/.env.*

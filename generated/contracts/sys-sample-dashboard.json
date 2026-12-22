@@ -1,0 +1,53 @@
+{
+  "agent": null,
+  "caller": {
+    "kind": "system",
+    "system": "sample-dashboard"
+  },
+  "contract": "sys-sample-dashboard",
+  "description": null,
+  "display_name": "Sample dashboard",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": null,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "fund_regulation",
+      "summary": "The regulations that govern one fund."
+    },
+    {
+      "aggregate": false,
+      "name": "funds_by_domicile",
+      "summary": "The funds domiciled in one jurisdiction."
+    }
+  ],
+  "owner": "platform",
+  "platform_operations": [],
+  "projection": "ops",
+  "purpose": "system_integration",
+  "surface": "rest",
+  "terms": {
+    "classes": [
+      "ifp:Benchmark",
+      "ifp:Fund",
+      "ifp:Holding",
+      "ifp:Instrument",
+      "ifp:Jurisdiction",
+      "ifp:Portfolio",
+      "ifp:Regulation"
+    ],
+    "properties": {},
+    "relations": [
+      "ifp:benchmarkedAgainst",
+      "ifp:domiciledIn",
+      "ifp:governedBy",
+      "ifp:hasPortfolio",
+      "ifp:heldIn",
+      "ifp:holdsInstrument"
+    ]
+  },
+  "version": "1.0.0"
+}

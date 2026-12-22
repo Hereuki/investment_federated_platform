@@ -1,0 +1,62 @@
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://ifp.example/ontology> a owl:Ontology ;
+    owl:versionInfo "1.0.0" .
+
+ifp:Benchmark a owl:Class .
+ifp:Build a owl:Class .
+ifp:Client a owl:Class .
+ifp:ClientContact a owl:Class .
+ifp:Engagement a owl:Class .
+ifp:EsgTopic a owl:Class .
+ifp:Issuer a owl:Class .
+ifp:Link a owl:Class .
+ifp:Mandate a owl:Class .
+ifp:MandateRestriction a owl:Class .
+ifp:Portfolio a owl:Class .
+ifp:Regulation a owl:Class .
+ifp:SectorNode a owl:Class .
+
+ifp:benchmarkedAgainst a owl:ObjectProperty ; rdfs:domain ifp:Portfolio ; rdfs:range ifp:Benchmark .
+ifp:classifiedAs a owl:ObjectProperty ; rdfs:domain ifp:Issuer ; rdfs:range ifp:SectorNode .
+ifp:concernsTopic a owl:ObjectProperty ; rdfs:domain ifp:Engagement ; rdfs:range ifp:EsgTopic .
+ifp:contactFor a owl:ObjectProperty ; rdfs:domain ifp:ClientContact ; rdfs:range ifp:Client .
+ifp:engagesWith a owl:ObjectProperty ; rdfs:domain ifp:Engagement ; rdfs:range ifp:Issuer .
+ifp:excludesSector a owl:ObjectProperty ; rdfs:domain ifp:MandateRestriction ; rdfs:range ifp:SectorNode .
+ifp:givenBy a owl:ObjectProperty ; rdfs:domain ifp:Mandate ; rdfs:range ifp:Client .
+ifp:hasMandatePortfolio a owl:ObjectProperty ; rdfs:domain ifp:Mandate ; rdfs:range ifp:Portfolio .
+ifp:partOfSector a owl:ObjectProperty ; rdfs:domain ifp:SectorNode ; rdfs:range ifp:SectorNode .
+ifp:restricts a owl:ObjectProperty ; rdfs:domain ifp:MandateRestriction ; rdfs:range ifp:Mandate .
+ifp:subjectTo a owl:ObjectProperty ; rdfs:domain ifp:Mandate ; rdfs:range ifp:Regulation .
+ifp:linkFrom a owl:ObjectProperty ; rdfs:domain ifp:Link .
+ifp:linkRelation a owl:ObjectProperty ; rdfs:domain ifp:Link .
+ifp:linkTo a owl:ObjectProperty ; rdfs:domain ifp:Link .
+
+ifp:buildId a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:buildProjection a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:buildRegion a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:buildWallScope a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:clientType a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:code a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:countryCode a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:currency a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:engagementDate a owl:DatatypeProperty ; rdfs:range xsd:date .
+ifp:engagementStatus a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:hierarchyLevel a owl:DatatypeProperty ; rdfs:range xsd:integer .
+ifp:jobTitle a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:lei a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:limitPct a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ifp:name a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:navAmount a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ifp:objective a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:recKnownAt a owl:DatatypeProperty ; rdfs:range xsd:dateTime .
+ifp:recSource a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:recValidFrom a owl:DatatypeProperty ; rdfs:range xsd:date .
+ifp:recValidTo a owl:DatatypeProperty ; rdfs:range xsd:date .
+ifp:restrictionText a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:restrictionType a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:summary a owl:DatatypeProperty ; rdfs:range xsd:string .
+ifp:weight a owl:DatatypeProperty ; rdfs:range xsd:double .

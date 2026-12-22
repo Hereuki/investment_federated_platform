@@ -1,0 +1,55 @@
+{
+  "aggregate": false,
+  "contract": "trading",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "instrument_listing",
+  "parameters": [
+    {
+      "class": "instrument",
+      "encoder": "entity",
+      "name": "instrument",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "instrument",
+        "type": "entity",
+        "var": "instrument"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "var": "currency"
+      },
+      {
+        "name": "venue",
+        "type": "entity",
+        "var": "venue"
+      },
+      {
+        "name": "venue_name",
+        "type": "string",
+        "var": "venue_name"
+      }
+    ],
+    "limit": 20,
+    "statement": "{instrument_name} is listed on {venue_name}.",
+    "subject": {
+      "class": "ifp:Instrument",
+      "label": "{instrument_name}",
+      "var": "instrument"
+    }
+  },
+  "source_sha256": "sha256:5fc907d02c84e5e343336ef5ee14a039860fee46e0819df65cda4840b578cbdc",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?instrument ?instrument_name ?currency ?venue ?venue_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{instrument}} a ifp:Instrument ; ifp:name ?instrument_name ; ifp:listedOn ?venue .\n  ?venue a ifp:Venue ; ifp:name ?venue_name .\n  ?link a ifp:Link ; ifp:linkRelation ifp:listedOn ; ifp:linkFrom {{instrument}} ; ifp:linkTo ?venue .\n  OPTIONAL { {{instrument}} ifp:currency ?currency }\n  BIND ({{instrument}} AS ?instrument)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?venue\nLIMIT 21",
+  "version": "1.0.0"
+}

@@ -1,0 +1,67 @@
+{
+  "concept_class": "ifp:MacroIndicator",
+  "concepts": [
+    {
+      "broader": null,
+      "code": "0001",
+      "id": "MAC-0001",
+      "label": "Stand-in Policy Rate",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0002",
+      "id": "MAC-0002",
+      "label": "Stand-in Price Rise Rate",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0003",
+      "id": "MAC-0003",
+      "label": "Stand-in Output Growth",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0004",
+      "id": "MAC-0004",
+      "label": "Stand-in Jobless Rate",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0005",
+      "id": "MAC-0005",
+      "label": "Stand-in Energy Price Index",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0006",
+      "id": "MAC-0006",
+      "label": "Stand-in Currency Index",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0007",
+      "id": "MAC-0007",
+      "label": "Stand-in Credit Spread",
+      "level": 1
+    },
+    {
+      "broader": null,
+      "code": "0008",
+      "id": "MAC-0008",
+      "label": "Stand-in Business Confidence Index",
+      "level": 1
+    }
+  ],
+  "id_prefix": "MAC-",
+  "label": "Stand-in macro indicator list",
+  "levels": 1,
+  "scheme": "macro-standin",
+  "stand_in_for": "a licensed macro indicator taxonomy",
+  "synthetic": true
+}

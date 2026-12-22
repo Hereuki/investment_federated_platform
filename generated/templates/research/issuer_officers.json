@@ -1,0 +1,60 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_officers",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "officer",
+        "type": "entity",
+        "var": "officer"
+      },
+      {
+        "name": "officer_name",
+        "type": "string",
+        "var": "officer_name"
+      },
+      {
+        "name": "role_title",
+        "type": "string",
+        "var": "role_title"
+      },
+      {
+        "name": "governance_body",
+        "type": "string",
+        "var": "governance_body"
+      }
+    ],
+    "limit": 50,
+    "statement": "{officer_name} holds the role {role_title} at {issuer_name}.",
+    "subject": {
+      "class": "ifp:Person",
+      "label": "{officer_name}",
+      "var": "officer"
+    }
+  },
+  "source_sha256": "sha256:c7171f9221406c99c6d627b98287a35a9dd4af34529c1fd8bea0914e0e12b0bf",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?officer ?officer_name ?role_title ?governance_body ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?officer a ifp:Person ; ifp:name ?officer_name ; ifp:holdsRoleAt {{issuer}} .\n  ?link a ifp:Link ; ifp:linkRelation ifp:holdsRoleAt ; ifp:linkFrom ?officer ; ifp:linkTo {{issuer}} ; ifp:roleTitle ?role_title .\n  OPTIONAL { ?link ifp:governanceBody ?governance_body }\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?officer\nLIMIT 51",
+  "version": "1.0.0"
+}

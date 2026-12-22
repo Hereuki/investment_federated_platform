@@ -1,0 +1,435 @@
+{
+  "chains": [
+    {
+      "combine": "min",
+      "depth": 3,
+      "name": "mandate_excluded_issuer",
+      "steps": [
+        {
+          "edge": "e_restricts",
+          "reverse": true
+        },
+        {
+          "edge": "e_excludes_sector",
+          "reverse": false
+        },
+        {
+          "edge": "e_classified_as",
+          "reverse": true
+        }
+      ],
+      "table": "reach_mandate_excluded_issuer"
+    },
+    {
+      "combine": "min",
+      "depth": 2,
+      "name": "mandate_contact",
+      "steps": [
+        {
+          "edge": "e_given_by",
+          "reverse": false
+        },
+        {
+          "edge": "e_contact_for",
+          "reverse": true
+        }
+      ],
+      "table": "reach_mandate_contact"
+    }
+  ],
+  "chunks": [
+    {
+      "profile": "mandate_summary",
+      "refs": [
+        [
+          {
+            "edge": "e_given_by",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_mandate",
+      "text": "{name} is a mandate given by {givenBy.name}. Objective: {objective}"
+    },
+    {
+      "profile": "restriction_text",
+      "refs": [
+        [
+          {
+            "edge": "e_restricts",
+            "reverse": false
+          }
+        ],
+        [
+          {
+            "edge": "e_excludes_sector",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_mandate_restriction",
+      "text": "Restriction of {restricts.name}: {restrictionText}"
+    },
+    {
+      "profile": "engagement_note",
+      "refs": [
+        [
+          {
+            "edge": "e_engages_with",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_engagement",
+      "text": "Stewardship engagement, status {engagementStatus}: {summary}"
+    }
+  ],
+  "derived_edges": [],
+  "edges": [
+    {
+      "build_table": "e_contact_for",
+      "from": "n_client_contact",
+      "record_table": "rec.rel_contact_for",
+      "relation": "ifp:contactFor",
+      "to": "n_client",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_given_by",
+      "from": "n_mandate",
+      "record_table": "rec.rel_given_by",
+      "relation": "ifp:givenBy",
+      "to": "n_client",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_has_mandate_portfolio",
+      "from": "n_mandate",
+      "record_table": "rec.rel_has_mandate_portfolio",
+      "relation": "ifp:hasMandatePortfolio",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_subject_to",
+      "from": "n_mandate",
+      "record_table": "rec.rel_subject_to",
+      "relation": "ifp:subjectTo",
+      "to": "n_regulation",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_restricts",
+      "from": "n_mandate_restriction",
+      "record_table": "rec.rel_restricts",
+      "relation": "ifp:restricts",
+      "to": "n_mandate",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_excludes_sector",
+      "from": "n_mandate_restriction",
+      "record_table": "rec.rel_excludes_sector",
+      "relation": "ifp:excludesSector",
+      "to": "n_sector_node",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_benchmarked_against",
+      "from": "n_portfolio",
+      "record_table": "rec.rel_benchmarked_against",
+      "relation": "ifp:benchmarkedAgainst",
+      "to": "n_benchmark",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_engages_with",
+      "from": "n_engagement",
+      "record_table": "rec.rel_engages_with",
+      "relation": "ifp:engagesWith",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_concerns_topic",
+      "from": "n_engagement",
+      "record_table": "rec.rel_concerns_topic",
+      "relation": "ifp:concernsTopic",
+      "to": "n_esg_topic",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_classified_as",
+      "from": "n_issuer",
+      "record_table": "rec.rel_classified_as",
+      "relation": "ifp:classifiedAs",
+      "to": "n_sector_node",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_part_of_sector",
+      "from": "n_sector_node",
+      "record_table": "rec.rel_part_of_sector",
+      "relation": "ifp:partOfSector",
+      "to": "n_sector_node",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    }
+  ],
+  "extraction": {
+    "enabled": false
+  },
+  "nodes": [
+    {
+      "build_table": "n_client",
+      "class": "ifp:Client",
+      "columns": [
+        {
+          "name": "client_type",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.client"
+    },
+    {
+      "build_table": "n_client_contact",
+      "class": "ifp:ClientContact",
+      "columns": [
+        {
+          "name": "job_title",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.client_contact"
+    },
+    {
+      "build_table": "n_mandate",
+      "class": "ifp:Mandate",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "objective",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.mandate"
+    },
+    {
+      "build_table": "n_mandate_restriction",
+      "class": "ifp:MandateRestriction",
+      "columns": [
+        {
+          "name": "limit_pct",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "restriction_text",
+          "type": "text"
+        },
+        {
+          "name": "restriction_type",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.mandate_restriction"
+    },
+    {
+      "build_table": "n_portfolio",
+      "class": "ifp:Portfolio",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "nav_amount",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.portfolio"
+    },
+    {
+      "build_table": "n_regulation",
+      "class": "ifp:Regulation",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.regulation"
+    },
+    {
+      "build_table": "n_sector_node",
+      "class": "ifp:SectorNode",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "hierarchy_level",
+          "type": "bigint"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.sector_node"
+    },
+    {
+      "build_table": "n_benchmark",
+      "class": "ifp:Benchmark",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.benchmark"
+    },
+    {
+      "build_table": "n_engagement",
+      "class": "ifp:Engagement",
+      "columns": [
+        {
+          "name": "engagement_date",
+          "type": "date"
+        },
+        {
+          "name": "engagement_status",
+          "type": "text"
+        },
+        {
+          "name": "summary",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.engagement"
+    },
+    {
+      "build_table": "n_issuer",
+      "class": "ifp:Issuer",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "lei",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.issuer"
+    },
+    {
+      "build_table": "n_esg_topic",
+      "class": "ifp:EsgTopic",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "hierarchy_level",
+          "type": "bigint"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.esg_topic"
+    }
+  ],
+  "projection": "client",
+  "row_cap": 5000,
+  "scores": [
+    {
+      "edges": [
+        "e_engages_with"
+      ],
+      "metric": "degree",
+      "nodes": [
+        "n_issuer"
+      ]
+    }
+  ],
+  "series": [],
+  "sources": [
+    "internal.clients",
+    "internal.engagements",
+    "internal.mandates",
+    "reference.funds",
+    "reference.issuers",
+    "reference.regional_funds",
+    "reference.sector_classification"
+  ],
+  "version": "1.0.0"
+}

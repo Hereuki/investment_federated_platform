@@ -1,0 +1,42 @@
+{
+  "contract": "sys-sample-dashboard",
+  "tools": [
+    {
+      "description": "The regulations that govern one fund. Returns each regulation the given fund is governed by, as of the view's time pair. Regulations are invented stand-ins.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fund": {
+            "description": "Fund id, for example FND-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fund"
+        ],
+        "type": "object"
+      },
+      "name": "fund_regulation"
+    },
+    {
+      "description": "The funds domiciled in one jurisdiction. Returns every fund in this view whose domicile is the given jurisdiction, as of the view's time pair.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "jurisdiction": {
+            "description": "Jurisdiction id, for example JUR-IE",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction"
+        ],
+        "type": "object"
+      },
+      "name": "funds_by_domicile"
+    }
+  ],
+  "version": "1.0.0"
+}

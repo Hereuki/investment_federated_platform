@@ -1,0 +1,206 @@
+{
+  "checks": [
+    {
+      "column": "engagement_date",
+      "datatype": "xsd:date",
+      "id": "engagements.engagement_date.type",
+      "kind": "datatype",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "engagement_id",
+      "id": "engagements.engagement_id.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "engagement_status",
+      "id": "engagements.engagement_status.in",
+      "kind": "in",
+      "object": "engagements",
+      "severity": "reject",
+      "values": [
+        "open",
+        "closed"
+      ]
+    },
+    {
+      "column": "engagement_status",
+      "id": "engagements.engagement_status.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "engagement_status",
+      "datatype": "xsd:string",
+      "id": "engagements.engagement_status.type",
+      "kind": "datatype",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "engagements.issuer_id.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "engagement_id"
+      ],
+      "id": "engagements.primary_key.unique",
+      "kind": "unique",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "summary",
+      "id": "engagements.summary.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "summary",
+      "datatype": "xsd:string",
+      "id": "engagements.summary.type",
+      "kind": "datatype",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "topic_id",
+      "id": "engagements.topic_id.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "engagements.valid_from.required",
+      "kind": "required",
+      "object": "engagements",
+      "severity": "reject"
+    },
+    {
+      "column": "parent_topic_id",
+      "id": "esg_topic_hierarchy.parent_topic_id.required",
+      "kind": "required",
+      "object": "esg_topic_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "topic_id"
+      ],
+      "id": "esg_topic_hierarchy.primary_key.unique",
+      "kind": "unique",
+      "object": "esg_topic_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "topic_id",
+      "id": "esg_topic_hierarchy.topic_id.required",
+      "kind": "required",
+      "object": "esg_topic_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "esg_topic_hierarchy.valid_from.required",
+      "kind": "required",
+      "object": "esg_topic_hierarchy",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "esg_topics.code.pattern",
+      "kind": "pattern",
+      "object": "esg_topics",
+      "pattern": "^X[A-C][1-9]?$",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "id": "esg_topics.code.required",
+      "kind": "required",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "code",
+      "datatype": "xsd:string",
+      "id": "esg_topics.code.type",
+      "kind": "datatype",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "id": "esg_topics.hierarchy_level.range",
+      "kind": "range",
+      "max": "2",
+      "min": "1",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "id": "esg_topics.hierarchy_level.required",
+      "kind": "required",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "hierarchy_level",
+      "datatype": "xsd:integer",
+      "id": "esg_topics.hierarchy_level.type",
+      "kind": "datatype",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "id": "esg_topics.name.required",
+      "kind": "required",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "name",
+      "datatype": "xsd:string",
+      "id": "esg_topics.name.type",
+      "kind": "datatype",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "topic_id"
+      ],
+      "id": "esg_topics.primary_key.unique",
+      "kind": "unique",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "topic_id",
+      "id": "esg_topics.topic_id.required",
+      "kind": "required",
+      "object": "esg_topics",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "esg_topics.valid_from.required",
+      "kind": "required",
+      "object": "esg_topics",
+      "severity": "reject"
+    }
+  ],
+  "product": "internal.engagements"
+}

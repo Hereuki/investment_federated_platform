@@ -1,0 +1,95 @@
+{
+  "concept_class": "ifp:EsgTopic",
+  "concepts": [
+    {
+      "broader": null,
+      "code": "XA",
+      "id": "EST-XA",
+      "label": "Stand-in Pillar XA",
+      "level": 1
+    },
+    {
+      "broader": "XA",
+      "code": "XA1",
+      "id": "EST-XA1",
+      "label": "Stand-in Topic XA1",
+      "level": 2
+    },
+    {
+      "broader": "XA",
+      "code": "XA2",
+      "id": "EST-XA2",
+      "label": "Stand-in Topic XA2",
+      "level": 2
+    },
+    {
+      "broader": "XA",
+      "code": "XA3",
+      "id": "EST-XA3",
+      "label": "Stand-in Topic XA3",
+      "level": 2
+    },
+    {
+      "broader": null,
+      "code": "XB",
+      "id": "EST-XB",
+      "label": "Stand-in Pillar XB",
+      "level": 1
+    },
+    {
+      "broader": "XB",
+      "code": "XB1",
+      "id": "EST-XB1",
+      "label": "Stand-in Topic XB1",
+      "level": 2
+    },
+    {
+      "broader": "XB",
+      "code": "XB2",
+      "id": "EST-XB2",
+      "label": "Stand-in Topic XB2",
+      "level": 2
+    },
+    {
+      "broader": "XB",
+      "code": "XB3",
+      "id": "EST-XB3",
+      "label": "Stand-in Topic XB3",
+      "level": 2
+    },
+    {
+      "broader": null,
+      "code": "XC",
+      "id": "EST-XC",
+      "label": "Stand-in Pillar XC",
+      "level": 1
+    },
+    {
+      "broader": "XC",
+      "code": "XC1",
+      "id": "EST-XC1",
+      "label": "Stand-in Topic XC1",
+      "level": 2
+    },
+    {
+      "broader": "XC",
+      "code": "XC2",
+      "id": "EST-XC2",
+      "label": "Stand-in Topic XC2",
+      "level": 2
+    },
+    {
+      "broader": "XC",
+      "code": "XC3",
+      "id": "EST-XC3",
+      "label": "Stand-in Topic XC3",
+      "level": 2
+    }
+  ],
+  "id_prefix": "EST-",
+  "label": "Stand-in ESG framework",
+  "levels": 2,
+  "scheme": "esg-standin",
+  "stand_in_for": "SASB",
+  "synthetic": true
+}

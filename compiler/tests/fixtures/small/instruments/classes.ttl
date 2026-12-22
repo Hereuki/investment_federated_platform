@@ -1,0 +1,44 @@
+# A small fixture ontology: two classes and one relation (schema-compiler test plan, "Test data").
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:Issuer a owl:Class ;
+    rdfs:label "Issuer" ;
+    skos:definition "An organisation that issues instruments." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:noFiboEquivalent true .
+
+ifp:Instrument a owl:Class ;
+    rdfs:label "Instrument" ;
+    skos:definition "A financial instrument." ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" ;
+    ifp:noFiboEquivalent true .
+
+ifp:issuedBy a owl:ObjectProperty ;
+    rdfs:label "issued by" ;
+    skos:definition "The instrument was issued by the issuer." ;
+    rdfs:domain ifp:Instrument ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:name a owl:DatatypeProperty ;
+    rdfs:label "name" ;
+    skos:definition "The name." ;
+    rdfs:range xsd:string ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .
+
+ifp:weightPct a owl:DatatypeProperty ;
+    rdfs:label "weight" ;
+    skos:definition "A weight in percent." ;
+    rdfs:range xsd:decimal ;
+    ifp:scale 1 ;
+    ifp:domain "instruments" ;
+    ifp:coreGraph "security_corporate" .

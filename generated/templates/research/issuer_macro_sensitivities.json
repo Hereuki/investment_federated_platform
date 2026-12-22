@@ -1,0 +1,56 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_macro_sensitivities",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "indicator",
+        "type": "entity",
+        "var": "indicator"
+      },
+      {
+        "name": "indicator_name",
+        "type": "string",
+        "var": "indicator_name"
+      },
+      {
+        "name": "sensitivity_beta",
+        "scale": 2,
+        "type": "decimal",
+        "var": "sensitivity_beta"
+      }
+    ],
+    "limit": 50,
+    "statement": "{issuer_name} moves with {indicator_name} with a sensitivity of {sensitivity_beta}.",
+    "subject": {
+      "class": "ifp:MacroIndicator",
+      "label": "{indicator_name}",
+      "var": "indicator"
+    }
+  },
+  "source_sha256": "sha256:c975dab8eba68a1aec6c2b1bf4c5cfbda0a94ae343335119bd6adf21ce751c72",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?indicator ?indicator_name ?sensitivity_beta ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name ; ifp:sensitiveTo ?indicator .\n  ?indicator a ifp:MacroIndicator ; ifp:name ?indicator_name .\n  ?link a ifp:Link ; ifp:linkRelation ifp:sensitiveTo ; ifp:linkFrom {{issuer}} ; ifp:linkTo ?indicator ; ifp:sensitivityBeta ?sensitivity_beta .\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(ABS(?sensitivity_beta)) ?indicator\nLIMIT 51",
+  "version": "1.0.0"
+}

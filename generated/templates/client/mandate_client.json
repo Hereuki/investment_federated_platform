@@ -1,0 +1,60 @@
+{
+  "aggregate": false,
+  "contract": "client",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "mandate_client",
+  "parameters": [
+    {
+      "class": "mandate",
+      "encoder": "entity",
+      "name": "mandate",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "mandate",
+        "type": "entity",
+        "var": "mandate"
+      },
+      {
+        "name": "client",
+        "type": "entity",
+        "var": "client"
+      },
+      {
+        "name": "client_name",
+        "type": "string",
+        "var": "client_name"
+      },
+      {
+        "name": "contact",
+        "type": "entity",
+        "var": "contact"
+      },
+      {
+        "name": "contact_name",
+        "type": "string",
+        "var": "contact_name"
+      }
+    ],
+    "limit": 20,
+    "statement": "{mandate_name} was given by the client {client_name}; the contact there is {contact_name}.",
+    "subject": {
+      "class": "ifp:Client",
+      "label": "{client_name}",
+      "var": "client"
+    }
+  },
+  "source_sha256": "sha256:1824955510e2930e55765c405e76ea2209f6fb50f0e7131b2858335fb7a1ff24",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?mandate ?mandate_name ?client ?client_name ?contact ?contact_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{mandate}} a ifp:Mandate ; ifp:name ?mandate_name ; ifp:givenBy ?client .\n  ?client a ifp:Client ; ifp:name ?client_name .\n  ?contact a ifp:ClientContact ; ifp:contactFor ?client ; ifp:name ?contact_name .\n  BIND ({{mandate}} AS ?mandate)\n  ?client ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?client ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?client ?contact\nLIMIT 21",
+  "version": "1.0.0"
+}

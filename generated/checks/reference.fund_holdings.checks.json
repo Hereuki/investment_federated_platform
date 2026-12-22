@@ -1,0 +1,114 @@
+{
+  "checks": [
+    {
+      "column": "holding_id",
+      "id": "holdings.holding_id.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "instrument_id",
+      "id": "holdings.instrument_id.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "portfolio_id",
+      "id": "holdings.portfolio_id.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "holding_id",
+        "valid_from",
+        "reported_at"
+      ],
+      "id": "holdings.primary_key.unique",
+      "kind": "unique",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "quantity",
+      "id": "holdings.quantity.range",
+      "kind": "range",
+      "min": "0",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "quantity",
+      "id": "holdings.quantity.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "quantity",
+      "id": "holdings.quantity.scale",
+      "kind": "scale",
+      "object": "holdings",
+      "scale": 0,
+      "severity": "reject"
+    },
+    {
+      "column": "quantity",
+      "datatype": "xsd:decimal",
+      "id": "holdings.quantity.type",
+      "kind": "datatype",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "holdings.reported_at.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "holdings.valid_from.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "weight_pct",
+      "id": "holdings.weight_pct.range",
+      "kind": "range",
+      "max": "100",
+      "min": "0",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "weight_pct",
+      "id": "holdings.weight_pct.required",
+      "kind": "required",
+      "object": "holdings",
+      "severity": "reject"
+    },
+    {
+      "column": "weight_pct",
+      "id": "holdings.weight_pct.scale",
+      "kind": "scale",
+      "object": "holdings",
+      "scale": 1,
+      "severity": "reject"
+    },
+    {
+      "column": "weight_pct",
+      "datatype": "xsd:decimal",
+      "id": "holdings.weight_pct.type",
+      "kind": "datatype",
+      "object": "holdings",
+      "severity": "reject"
+    }
+  ],
+  "product": "reference.fund_holdings"
+}

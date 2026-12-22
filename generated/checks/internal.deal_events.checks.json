@@ -1,0 +1,131 @@
+{
+  "checks": [
+    {
+      "column": "currency",
+      "id": "deal_events.currency.pattern",
+      "kind": "pattern",
+      "object": "deal_events",
+      "pattern": "^[A-Z]{3}$",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "datatype": "xsd:string",
+      "id": "deal_events.currency.type",
+      "kind": "datatype",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "deal_id",
+      "id": "deal_events.deal_id.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "deal_status",
+      "id": "deal_events.deal_status.in",
+      "kind": "in",
+      "object": "deal_events",
+      "severity": "reject",
+      "values": [
+        "pending",
+        "completed",
+        "withdrawn"
+      ]
+    },
+    {
+      "column": "deal_status",
+      "id": "deal_events.deal_status.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "deal_status",
+      "datatype": "xsd:string",
+      "id": "deal_events.deal_status.type",
+      "kind": "datatype",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "headline",
+      "id": "deal_events.headline.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "headline",
+      "datatype": "xsd:string",
+      "id": "deal_events.headline.type",
+      "kind": "datatype",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "indicative_value",
+      "id": "deal_events.indicative_value.range",
+      "kind": "range",
+      "min": "0",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "indicative_value",
+      "id": "deal_events.indicative_value.scale",
+      "kind": "scale",
+      "object": "deal_events",
+      "scale": 2,
+      "severity": "reject"
+    },
+    {
+      "column": "indicative_value",
+      "datatype": "xsd:decimal",
+      "id": "deal_events.indicative_value.type",
+      "kind": "datatype",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "issuer_id",
+      "id": "deal_events.issuer_id.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "deal_id"
+      ],
+      "id": "deal_events.primary_key.unique",
+      "kind": "unique",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "reported_at",
+      "id": "deal_events.reported_at.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "restricted_list_id",
+      "id": "deal_events.restricted_list_id.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    },
+    {
+      "column": "valid_from",
+      "id": "deal_events.valid_from.required",
+      "kind": "required",
+      "object": "deal_events",
+      "severity": "reject"
+    }
+  ],
+  "product": "internal.deal_events"
+}

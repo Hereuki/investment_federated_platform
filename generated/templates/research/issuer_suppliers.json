@@ -1,0 +1,56 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_suppliers",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "supplier",
+        "type": "entity",
+        "var": "supplier"
+      },
+      {
+        "name": "supplier_name",
+        "type": "string",
+        "var": "supplier_name"
+      },
+      {
+        "name": "revenue_share_pct",
+        "scale": 1,
+        "type": "decimal",
+        "var": "revenue_share_pct"
+      }
+    ],
+    "limit": 50,
+    "statement": "{supplier_name} supplies {issuer_name}; {revenue_share_pct} percent of the supplier's revenue comes from this customer.",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{supplier_name}",
+      "var": "supplier"
+    }
+  },
+  "source_sha256": "sha256:5aafb821d8ca99934ce38a32a0e98e7df3db2ee357e0044de1006a4a8cbe3a13",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?supplier ?supplier_name ?revenue_share_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?supplier a ifp:Issuer ; ifp:name ?supplier_name ; ifp:suppliesTo {{issuer}} .\n  ?link a ifp:Link ; ifp:linkRelation ifp:suppliesTo ; ifp:linkFrom ?supplier ; ifp:linkTo {{issuer}} ; ifp:revenueSharePct ?revenue_share_pct .\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(?revenue_share_pct) ?supplier\nLIMIT 51",
+  "version": "1.0.0"
+}

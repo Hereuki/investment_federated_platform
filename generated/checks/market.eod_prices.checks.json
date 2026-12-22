@@ -1,0 +1,50 @@
+{
+  "checks": [
+    {
+      "column": "close",
+      "id": "prices.close.required",
+      "kind": "required",
+      "object": "prices",
+      "severity": "reject"
+    },
+    {
+      "column": "currency",
+      "id": "prices.currency.required",
+      "kind": "required",
+      "object": "prices",
+      "severity": "reject"
+    },
+    {
+      "column": "instrument_id",
+      "id": "prices.instrument_id.required",
+      "kind": "required",
+      "object": "prices",
+      "severity": "reject"
+    },
+    {
+      "column": "price_date",
+      "id": "prices.price_date.required",
+      "kind": "required",
+      "object": "prices",
+      "severity": "reject"
+    },
+    {
+      "columns": [
+        "instrument_id",
+        "price_date"
+      ],
+      "id": "prices.primary_key.unique",
+      "kind": "unique",
+      "object": "prices",
+      "severity": "reject"
+    },
+    {
+      "column": "published_at",
+      "id": "prices.published_at.required",
+      "kind": "required",
+      "object": "prices",
+      "severity": "reject"
+    }
+  ],
+  "product": "market.eod_prices"
+}

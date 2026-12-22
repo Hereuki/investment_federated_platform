@@ -1,0 +1,68 @@
+{
+  "aggregate": false,
+  "contract": "risk",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "factor_exposure_changes",
+  "parameters": [
+    {
+      "class": "portfolio",
+      "encoder": "entity",
+      "name": "portfolio",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "factor",
+        "type": "entity",
+        "var": "factor"
+      },
+      {
+        "name": "factor_name",
+        "type": "string",
+        "var": "factor_name"
+      },
+      {
+        "name": "exposure_value",
+        "scale": 2,
+        "type": "decimal",
+        "var": "exposure_value"
+      },
+      {
+        "name": "previous_value",
+        "scale": 2,
+        "type": "decimal",
+        "var": "previous_value"
+      },
+      {
+        "name": "weekly_change",
+        "scale": 2,
+        "type": "decimal",
+        "var": "weekly_change"
+      }
+    ],
+    "limit": 100,
+    "statement": "The exposure of {portfolio_name} to the factor {factor_name} changed by {weekly_change} over the week, from {previous_value} to {exposure_value}.",
+    "subject": {
+      "class": "ifp:FactorExposure",
+      "label": "{portfolio_name} / {factor_name}",
+      "var": "exposure"
+    }
+  },
+  "source_sha256": "sha256:00134628e7e678b2cf63e4e9dcd7822282de2a3e99e9721f314f30179d454d1c",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?exposure ?portfolio ?portfolio_name ?factor ?factor_name ?exposure_value ?previous_value ?weekly_change ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name .\n  ?exposure a ifp:FactorExposure ; ifp:exposureOf {{portfolio}} ; ifp:toFactor ?factor ; ifp:exposureValue ?exposure_value ; ifp:previousExposureValue ?previous_value ; ifp:weeklyChange ?weekly_change .\n  ?factor a ifp:RiskFactor ; ifp:name ?factor_name .\n  BIND ({{portfolio}} AS ?portfolio)\n  ?exposure ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?exposure ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(ABS(?weekly_change)) ?factor\nLIMIT 101",
+  "version": "1.0.0"
+}

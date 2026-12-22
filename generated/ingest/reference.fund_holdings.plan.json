@@ -1,0 +1,52 @@
+{
+  "contract_version": "1.0.0",
+  "family": "reference",
+  "lineage_inputs": [],
+  "objects": {
+    "holdings": {
+      "file": "holdings.jsonl",
+      "time": {
+        "known_at": "reported_at",
+        "valid_from": "valid_from",
+        "valid_to": null
+      },
+      "writes": [
+        {
+          "columns": {
+            "quantity": "quantity",
+            "weight_pct": "weight_pct"
+          },
+          "id": "{holding_id}",
+          "table": "rec.holding"
+        },
+        {
+          "dst_id": "{portfolio_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.portfolio"
+          },
+          "src_id": "{holding_id}",
+          "table": "rec.rel_held_in"
+        },
+        {
+          "dst_id": "{instrument_id}",
+          "resolve": {
+            "mode": "must_exist",
+            "table": "rec.instrument"
+          },
+          "src_id": "{holding_id}",
+          "table": "rec.rel_holds_instrument"
+        }
+      ]
+    }
+  },
+  "product": "reference.fund_holdings",
+  "records_availability": true,
+  "residency": {
+    "kind": "global"
+  },
+  "synthetic": true,
+  "walls": {
+    "kind": "none"
+  }
+}

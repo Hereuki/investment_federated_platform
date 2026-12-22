@@ -1,0 +1,24 @@
+{
+  "compiler_version": "1.0.0",
+  "contract_versions": {
+    "client": "1.0.0",
+    "ops": "1.0.0",
+    "research": "1.0.0",
+    "risk": "1.0.0",
+    "sys-sample-dashboard": "1.0.0",
+    "trading": "1.0.0"
+  },
+  "files": {},
+  "instructions": {},
+  "ontology_version": "1.0.0",
+  "parts": {
+    "checks": "sha256:44ef4cd7ae79f7e0fd35421a8ce7b3952911cdc3cf3b3b54b18e4201ab6c088e",
+    "contracts": "sha256:624c6d1d0f1408840eb0339c282e6f6d02c093bb53958e5246f5345f77e072d8",
+    "mappings": "sha256:5b62a391f1f5e74e81ea1d3dc9a32d1820e74d269cf741bac5b77029c9a7467e",
+    "ontology": "sha256:44681796aae60c19dd6c2ac6f7f2173403fd3b0874cff85da88c1f82fa14818a",
+    "policy": "sha256:efac8d68886c49f1d383b1e34017d9f0cad6838eb787b1e176995fcfe501e412",
+    "record_migrations": "sha256:424e5592f42328570914aa733fd683cb2f468dce1aff3328ace1a6924149e768",
+    "templates": "sha256:6e1fdd24c958fc2a53984cb0bdd758d019834f8498c05aa7bbc27d04e08071a6"
+  },
+  "release": "sha256:c603868b3a7b25c6f2e484a6cfb18b1d308cee5d62edf3f39247df5115a8adc5"
+}

@@ -66,7 +66,7 @@ Files the image holds, copied at build time to fixed places:
 | `/app/generated/mcp/<agent>.tools.json` | `generated/mcp/` |
 | `/app/generated/openapi/<agent>.openapi.json` | `generated/openapi/` |
 | `/app/generated/instructions/<agent>.md` | `generated/instructions/` (for the team's reference; the gateway uses its own registered copy) |
-| `/app/generated/questions/<agent>.json` | `generated/questions/` |
+| `/app/generated/questions/<agent>.json` | `generated/questions/<agent>.json`, the routing form: question, operation and parameters, no expected values (`generated-layout.md`, 4.5). The test form `<agent>.tests.json` is never copied into an agent image |
 
 ## 4. Credentials and what is checked in them
 

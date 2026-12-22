@@ -23,7 +23,7 @@ Terms used here:
 | Item | Value (from `topology.yaml`) |
 |---|---|
 | Container | `ask-service-<cell>` |
-| Image | `ifp/ask-service` (`services/ask-service/`); holds the generated contracts with their OpenAPI documents, `questions/`, `policy/data.json`, `release.json` |
+| Image | `ifp/ask-service` (`services/ask-service/`); holds the generated contracts with their OpenAPI documents, the routing forms `questions/<agent>.json` (they hold no expected values; `generated-layout.md`, 4.5), `policy/data.json`, `release.json` |
 | Networks | `<cell>-front`, `<cell>-control`, `<cell>-platform-db`, `<cell>-embed`, `<cell>-xr`, the eight agent networks |
 | Keys | own private folder (`assertion.key`, `question-hash.key`) and the public folder |
 | Memory limit | 256 MiB |
@@ -161,7 +161,9 @@ The suggested questions of the agents the person may use in that context: the en
 `questions/<agent>.json` with use `suggestion` that hold for this scope and this cell: the
 scope's slug is in the entry's `scopes` and the cell is in its `cells`
 (`generated-layout.md`, 4.5). An entry of the other cell is skipped. `{cell}` and `{CELL}` in
-the question are filled. The `id` is the entry's id, the same in both cells.
+the question are filled. The `id` is the entry's id, the same in both cells. The file is the
+routing form: it holds the question, the operation and the parameters, and no expected value,
+so this service cannot store, log or send one.
 
 ```json
 { "items": [ { "id": "risk-q1", "agent": "risk",

@@ -28,7 +28,7 @@ a question, and it never copies a row from outside the scope it was asked for.
 | Item | Value |
 |---|---|
 | Container | `projection-builder-<cell>`, one per cell, one build at a time |
-| Image | `ifp/projection-builder` (`services/projection-builder/`); holds `generated/builder/`, `generated/questions/`, `generated/contracts/`, `generated/policy/data.json`, `generated/release.json`, and `generated/templates/` (`generated-layout.md`, 7.1) |
+| Image | `ifp/projection-builder` (`services/projection-builder/`); holds `generated/builder/`, the test forms `generated/questions/<agent>.tests.json`, `generated/contracts/`, `generated/policy/data.json`, `generated/release.json`, and `generated/templates/` (`generated-layout.md`, 7.1) |
 | Networks | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` |
 | Volumes | `<cell>-slots` at `/run/ifp/slots` (read-write); `<cell>-build-creds` at `/run/ifp/build-creds` (read-write) |
 | Keys | `private/projection-builder/assertion.key`; the public folder |
@@ -160,14 +160,32 @@ mapping: no template reads them (`generated-layout.md`, 4.3).
 
 ### Step 4 - embed
 
-For every `chunks` profile of the plan: fill the text pattern for each subject row, give the
-chunk the subject's tag columns, set `refs` to the entities the chunk references (the subject
-and every entity at the end of a path of the plan's `refs`, followed over the build's edge
-tables; each as `<class in snake_case>/<id>`, sorted, without duplicates), call the embedding
-server (`POST {EMBEDDING_URL}/embed`,
-`BUILDER_EMBED_BATCH` texts per call, `api/embedding.md`) and store text and vector in `chunk`.
+For every `chunks` profile of the plan and each subject row of its node table:
+
+1. **Text.** Fill the text pattern (`generated-layout.md`, 4.3). A placeholder whose relation
+   has no target in the build gives an empty text; one with several targets gives their values
+   in the order of the targets' ids, joined by `, `. A decimal is written with
+   `ifp_common.decimals.fixed` and the `scale` the plan gives for the column.
+2. **Id and tags.** `chunk_id` is `<profile>:<class in snake_case>/<subject id>`. The chunk gets
+   the subject's tag columns.
+3. **References.** Set `refs` to every entity the chunk references:
+   - the subject;
+   - every entity on a path of the plan's `refs`, at each step of the path and not only at its
+     end, followed over the build's edge tables;
+   - every node of the build, of any class, whose `name` stands in the filled text as whole
+     words: the character before the name and the character after it is not a letter or a
+     digit. Names shorter than 4 characters are not searched.
+
+   Each entry is `<class in snake_case>/<id>`; the list is sorted and has no duplicates.
+4. **Vector.** Call the embedding server (`POST {EMBEDDING_URL}/embed`, `BUILDER_EMBED_BATCH`
+   texts per call, `api/embedding.md`) and store text and vector in `chunk`.
+
 A vector that does not have 384 numbers fails the build (`embedding_dimension_mismatch`). Then
 create the index `USING hnsw (embedding vector_cosine_ops)`.
+
+The search by name in step 3 is a net under the team's `refs`: a spec that forgets an entry
+does not leak a name that the build knows. It does not see an entity that is named by another
+word or that is not in the build (`demo-world.md`, 7.7).
 
 `extraction.enabled` is false in every plan of this build; nothing is extracted by a model.
 
@@ -223,23 +241,29 @@ Structural tests:
 | S7 | through the slot, build-test session | the identity probe (`generated/templates/_platform/identity_probe.json`, SPARQL form) with the build's own values | `true` |
 | S8 | through the slot, build-test session | the same probe with another build id | `false` |
 
-Question tests (standing builds): every question of `generated/questions/<agent>.json` (the
-agent whose contract has this projection) with `publish_test` in `use`, `time: latest`, the
-build's scope slug in `scopes` and this cell (`IFP_CELL`) in `cells`. An entry of the other cell
-is skipped, not failed. `{cell}` and `{CELL}` are filled first.
+Question tests (standing builds): every question of the test form
+`generated/questions/<agent>.tests.json` (the agent whose contract has this projection;
+`generated-layout.md`, 4.5) with `time: latest`, the build's scope slug in `scopes` and this
+cell (`IFP_CELL`) in `cells`. An entry of the other cell is skipped, not failed. `{cell}` and
+`{CELL}` are filled first. Only this image holds the test forms. An expected value is never
+written to a log, an audit payload or a database, and never leaves this service.
 
 1. fill the compiled template `generated/templates/<contract>/<expect.operation>.json` with
    `expect.parameters` and the four identity values, exactly as the query API does;
 2. run it through the slot (`POST /v1/sparql`, with `build_id`);
 3. the test passes if: for every entry of `expect.facts`, some result row holds all its
    `values`, contains every text of its `contains` in the named column, and has every value of
-   its `provenance` in the `?_prov_` columns; the number of rows equals `fact_count` when given;
-   and no string of `must_not_contain` occurs anywhere in the raw result.
+   its `provenance` in the `?_prov_` columns (`data_product` in `?_prov_source`, `valid_from`
+   in `?_prov_valid_from`, `valid_to` in `?_prov_valid_to`, `known_at` in `?_prov_known_at`);
+   the number of rows equals `fact_count` when given; and no string of `must_not_contain`
+   occurs anywhere in the raw result.
 
 Values are compared by the rules of `generated-layout.md`, 4.5, on the template's column names:
 an `entity` column by the id at the end of the returned address, a `decimal` column as a
-number, `integer` and `boolean` by value, every other column as exact text. The routine is
-`ifp_common.questions.matches(entry, rows, template)`, shared with the tests of the query API.
+number, `integer` and `boolean` by value, a `dateTime` as a moment (the slot returns
+`2026-12-18T06:00:00+00:00` where the contract writes `...Z`), every other column as exact
+text. The routine is `ifp_common.questions.matches(entry, rows, template)` (`tokens.md`, 8.12),
+shared with the tests of the query API.
 
 The build-test session: asked from `session-service` once per build with
 `POST /v1/build-test-sessions` (assertion only; body
@@ -431,8 +455,11 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 | 33 | question tests in the US cell with entries marked `cells: [eu]` and `cells: [us]` | only the US entries and the entries without `cells` are run; the build publishes |
 | 34 | comparison: a slot returns the address of `FND-GL-0001` and the weight `4.50`; the entry expects `fund: FND-GL-0001`, `weight_pct: "4.5"`; an entry with `contains` and with `provenance` | pass; a wrong id, a wrong number, a missing text or another `valid_from` fails |
 | 35 | a contract with `terms.properties` `ifp:Mandate: [ifp:name]` | `n_mandate` has the column `name` and no column `objective`; the marker text of the mandate is nowhere in the build |
-| 36 | chunk references: a chunk of a holding with `refs` to the instrument's issuer | `chunk.refs` holds the holding, the portfolio, the instrument and the issuer |
+| 36 | chunk references: a chunk of a holding with `refs` to the instrument's issuer; the same profile with a text that has no `{holdsInstrument.name}` placeholder | `chunk.refs` holds the holding, the portfolio, the instrument and the issuer; without the placeholder it still holds the instrument, because the instrument is a step of the `refs` path |
 | 37 | an edge with a weight from a relation attribute (`suppliesTo.revenueSharePct`, scale `0.01`) | `weight` is `0.35` for the planted link of `35.0` percent |
+| 38 | chunk references by name: a profile without `refs` whose text holds the name of an issuer of the build ("Dialogue with Halcyon Robotics AG on executive pay."); a text that holds only a part of a name | `chunk.refs` holds `issuer/ISS-GL-0042`; a part of a name adds nothing |
+| 39 | chunk text: a placeholder with no target; one with two targets; a decimal of scale 1 stored as `4.50` | an empty text in its place; both values in id order joined by `, `; `4.5`. `chunk_id` is `<profile>:<class>/<id>` |
+| 40 | the image and the logs | the image holds `questions/<agent>.tests.json` for the five agents and no routing form; a failed question test writes its id to the log and to `build.failed`, and no expected or returned value |
 
 ## Choices made here
 
@@ -458,6 +485,8 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 - Edges with a missing end are left out, not failed.
 - After the semantics alignment: question tests skip entries of the other cell and compare
   entities by id and decimals as numbers; a build copies only the properties its contract has;
-  a chunk records the entities it references.
+  a chunk records the entities it references: its subject, every entity on a `refs` path and
+  every entity of the build whose name stands in its text. The expected values of the question
+  tests are held by this image only.
 - A replaced build keeps its credential file while it is the `previous` build, so a rollback
   needs no new password.

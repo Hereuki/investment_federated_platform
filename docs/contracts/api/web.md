@@ -229,6 +229,10 @@ Right: Evidence, with five tabs.
 
 Dates are shown as `D Mon YYYY` and times in UTC with the letters "UTC".
 
+A fact of a total names no entity and no record (`tokens.md`, 4.4): its `subject.id` and its
+source fields are null. The Facts tab shows "-" for source data product, owner, dates and
+quality score of such a fact; the Graph tab draws no node for it.
+
 **An old turn** is read with `GET /api/v1/turns/{turn_id}` and drawn by `content_state`:
 
 | `content_state` | Shown |

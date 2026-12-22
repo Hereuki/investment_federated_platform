@@ -425,7 +425,7 @@ wall scope; and, signed in as the new `r_<hex>`, that every other build schema r
 | `d_<name>` | derived-edge step in the spec (for example `d_similar_issuer`) | `src_id text`, `dst_id text`, `score double precision NOT NULL`, `method text NOT NULL`, `walls text[]` (the union of the walls of its inputs), `residency text` | PRIMARY KEY (`src_id`, `dst_id`); FOREIGN KEYs to the node tables |
 | `score` | build | `metric text`, `node_class text`, `node_id text`, `value double precision NOT NULL`, `rank integer`, `walls text[]` | PRIMARY KEY (`metric`, `node_class`, `node_id`) |
 | `reach_<chain>` | named relation chain in the spec | `src_id text`, `dst_id text`, `depth integer NOT NULL` (1 .. the chain's depth), `path_weight double precision NOT NULL`, `walls text[]` (union along the path) | PRIMARY KEY (`src_id`, `dst_id`) |
-| `chunk` | build | `chunk_id text`, `subject_class text NOT NULL`, `subject_id text NOT NULL`, `profile text NOT NULL` (the spec's chunk profile), `text text NOT NULL`, `embedding vector(384) NOT NULL`, `walls text[]`, `residency text`, `source text`, `valid_from date`, `known_at timestamptz` | PRIMARY KEY (`chunk_id`); index `USING hnsw (embedding vector_cosine_ops)` |
+| `chunk` | build | `chunk_id text`, `subject_class text NOT NULL`, `subject_id text NOT NULL`, `refs text[] NOT NULL` (every entity the chunk references, each as `<class in snake_case>/<id>`, sorted, the subject included; `generated-layout.md`, 4.3), `profile text NOT NULL` (the spec's chunk profile), `text text NOT NULL`, `embedding vector(384) NOT NULL`, `walls text[]`, `residency text`, `source text`, `valid_from date`, `known_at timestamptz` | PRIMARY KEY (`chunk_id`); index `USING hnsw (embedding vector_cosine_ops)` |
 | `tick_slice` | build | `series_id text`, `subject_class text`, `subject_id text`, `kind text`, `ts timestamptz`, `value numeric(20,8)`, `unit text`, `walls text[]`, `residency text`, `known_at timestamptz`, `source text` | PRIMARY KEY (`series_id`, `ts`) |
 | `source_stamp` | build | `data_product text`, `owner text NOT NULL`, `quality_score numeric(4,3)` (NULL when the product has no score yet), `freshness_target_seconds integer NOT NULL`, `last_loaded_at timestamptz` (NULL when nothing was loaded yet), `freshness_ok boolean NOT NULL` (false while `last_loaded_at` is NULL), `synthetic boolean NOT NULL`, `records_availability boolean NOT NULL` | PRIMARY KEY (`data_product`) |
 | `build_identity` | build - exactly one row | `one_row boolean DEFAULT true CHECK (one_row)`, `build_id text NOT NULL`, `projection text NOT NULL`, `wall_scope text NOT NULL`, `region text NOT NULL`, `as_of date NOT NULL`, `known_at timestamptz NOT NULL`, `cutoff timestamptz NOT NULL`, `synthetic boolean NOT NULL`, `resident boolean NOT NULL`, `manifest_sha256 text NOT NULL` | PRIMARY KEY (`one_row`) |
@@ -436,6 +436,14 @@ Notes:
 
 - `n_` and `e_` rows are the rows selected by the rule of 2.8, one per entity or pair, so plain
   primary and foreign keys hold and Ontop reads them from the database by itself.
+- An `n_` table has only the property columns the projection's contract has for the class
+  (`terms.properties`, `generated-layout.md`, 4.2). An `e_` table has one column per attribute
+  of the relation.
+- A `numeric` column of a decimal property or attribute has no declared scale. The scale of the
+  ontology is checked at ingestion and applied when a value is written into an envelope
+  (`generated-layout.md`, 2.4).
+- `d_<name>`, `score` and `reach_<chain>` have no ontology terms in the first build: no
+  template reads them.
 - `build_identity` is mapped to the ontology term `ifp:Build`; every template joins it (see
   `generated-layout.md`), and the query API probes it on every request.
 - `synthetic` is true only if every row of `source_stamp` is synthetic. `resident` is true if any
@@ -663,7 +671,8 @@ caller's wall scope with the same rule, `walls <@ scope`.
 `last_loaded_at timestamptz`, `last_known_at timestamptz`.
 
 `cat.glossary_term`: `term text` PRIMARY KEY (for example `ifp:Issuer`), `kind text`
-(`class`, `relation`, `property`, `concept`), `label text NOT NULL`, `definition text NOT NULL`,
+(`class`, `relation`, `property`, `attribute`, `concept`), `label text NOT NULL`,
+`other_names text[] NOT NULL DEFAULT '{}'`, `definition text NOT NULL`,
 `domain text NOT NULL` (one of the eight ontology domains), `fibo_iri text` (NULL = explicit "no
 equivalent"), `describes_person boolean NOT NULL`.
 

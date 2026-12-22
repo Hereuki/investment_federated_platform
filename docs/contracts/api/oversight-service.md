@@ -117,7 +117,7 @@ Example: `GET /v1/steward/glossary?q=issuer&limit=5` answers
 ```json
 { "items": [ { "term": "ifp:Issuer", "kind": "class", "label": "Issuer",
                "definition": "A legal entity that issues securities.", "domain": "instruments",
-               "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/FinancialServicesEntities/Issuer",
+               "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/FinancialInstruments/Issuer",
                "describes_person": false } ],
   "next_cursor": null }
 ```

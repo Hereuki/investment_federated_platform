@@ -507,6 +507,13 @@ Three rules every reader of an envelope follows:
 | `provenance` | object | `data_product`, `owner`, `valid_from`, `valid_to` (null = still valid), `known_at`, `quality_score` (string, 0-1, or null when the data product has no quality score yet), `freshness_ok` (boolean), `synthetic` (boolean) |
 | `live` | boolean | true only for a latest tick value |
 
+Two kinds of fact leave parts of this empty. A fact of an aggregate operation (a total,
+`generated-layout.md`, 4.4) names no entity and no record: `subject.class` and `subject.id` are
+null, `subject.label` names the group, and in `provenance` the fields `data_product`, `owner`,
+`valid_from`, `valid_to`, `known_at` and `quality_score` are null, while `freshness_ok` and
+`synthetic` describe the whole build. A row of a steward query has a subject of three nulls
+(`api/query-api.md`, section 8).
+
 ### 4.5 Complete example
 
 ```json

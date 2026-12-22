@@ -67,7 +67,7 @@ The eight folders are the eight ontology domains. A term lives in exactly one of
 | Relation name | camelCase verb phrase, direction from subject to object: `ifp:issuedBy`, `ifp:holdsInstrument` |
 | Property name | camelCase noun: `ifp:weightPct`, `ifp:legalName` |
 | Entity id | text, 1-64 characters from `A-Z a-z 0-9 . _ -` |
-| Label and definition | every term has `rdfs:label` and `skos:definition`, in English |
+| Label and definition | every term has `rdfs:label` and `skos:definition`, in English. Other names of a term are `skos:altLabel`. These three are the glossary: there is no glossary file. A label or other name leads to exactly one term |
 
 Every class must carry (the compiler fails without them):
 
@@ -78,9 +78,32 @@ Every class must carry (the compiler fails without them):
 | **the FIBO link**: `ifp:fiboEquivalent <FIBO address>` **or** `ifp:noFiboEquivalent true` | exactly one of the two |
 | `ifp:describesPerson true` | only on classes whose instances describe a natural person; drives per-person encryption in the audit store |
 
-Relations: `a owl:ObjectProperty` with exactly one `rdfs:domain` and one `rdfs:range`. A relation
-may carry attributes, each declared as
-`ifp:attribute [ ifp:name "revenueSharePct" ; ifp:datatype xsd:decimal ]`.
+Relations: `a owl:ObjectProperty` with exactly one `rdfs:domain` and one `rdfs:range`. When the
+same link is needed from two classes, two relations are written (`ifp:hasPortfolio` from a
+fund, `ifp:hasMandatePortfolio` from a mandate). A relation may carry attributes, each declared
+as
+`ifp:attribute [ ifp:name "revenueSharePct" ; ifp:datatype xsd:decimal ; ifp:scale 1 ]`.
+Inside this declaration `ifp:name` is the key that names the attribute; everywhere else
+`ifp:name` is the value property "name". Rules for attributes:
+
+- An attribute name is camelCase, unique among the attributes of all relations, and different
+  from every property name (`attribute_name_clash`).
+- An attribute becomes the column `<name in snake_case>` of the relation's tables. A template
+  reads it as `ifp:<name>` on the relation's link node (4.4, 7.3).
+- An attribute has at most one value per link. Its declaration may also hold
+  `sh:minInclusive`, `sh:maxInclusive` and `sh:in`; the compiler turns them into `range` and
+  `in` checks (7.7). Its `rdfs:label`, `skos:altLabel` and `skos:definition` are written inside
+  the declaration too.
+
+Value properties: `a owl:DatatypeProperty` with one `rdfs:range`, declared once, in the folder
+of the domain that owns it. A property may be used by classes of other domains; which classes
+use it is said by their shapes. Relations and value properties carry `ifp:domain` and at least
+one `ifp:coreGraph` like a class, and no FIBO link. There is no "reference only" mark: every
+class and relation of the eight domains is in at least one core graph.
+
+Every property and every attribute of type `xsd:decimal` carries `ifp:scale <n>` (0 to 8): the
+number of decimals of its values (2.4). Without it the ontology does not compile
+(`missing_scale`).
 
 Shapes: one `sh:NodeShape` per class, named `ifp:<Class>Shape`, with `sh:targetClass`.
 A property shape for a value has `sh:path`, `sh:datatype`, `sh:maxCount 1` (always), and may have
@@ -96,7 +119,14 @@ declare them):
 |---|---|
 | `ifp:Build`, `ifp:buildId`, `ifp:buildProjection`, `ifp:buildWallScope`, `ifp:buildRegion` | the one-row build identity |
 | `ifp:recSource`, `ifp:recValidFrom`, `ifp:recValidTo`, `ifp:recKnownAt` | provenance of any entity: its data product and time columns |
-| `ifp:Link`, `ifp:linkRelation`, `ifp:linkFrom`, `ifp:linkTo`, `ifp:weight` | a link node, through which a relation's weight and attributes are read |
+| `ifp:Link`, `ifp:linkRelation`, `ifp:linkFrom`, `ifp:linkTo`, `ifp:weight` | a link node, through which a relation's weight, attributes and provenance are read |
+| `ifp:DataProduct` | the class of a data product: the subject class of catalog facts (`api/query-api.md`, 6.5) |
+| `ifp:OntologyDomain`, `ifp:CoreGraph`, their sixteen named individuals (one per domain, one per core graph) and `ifp:graphKind` (`entity` or `analytical`) | the lists the annotations `ifp:domain` and `ifp:coreGraph` take their values from |
+| the marks (annotation properties): `ifp:domain`, `ifp:coreGraph`, `ifp:fiboEquivalent`, `ifp:noFiboEquivalent`, `ifp:describesPerson`, `ifp:attribute`, `ifp:datatype`, `ifp:scale`, `ifp:standInFor`, `ifp:synthetic`, `ifp:conceptClass`, `ifp:idPrefix`, `ifp:levels`, `ifp:level`, `ifp:graphKind` | what this section and 2.5 use to mark terms and schemes |
+
+A term declared in `ifp.ttl` is a platform term. The compiler makes no record table, no build
+table and no glossary entry for it, and asks it for no domain, core graph or FIBO link. Only
+`ifp:Build`, the provenance terms and `ifp:Link` are mapped (7.3).
 
 ### 2.3 Example (`ontology/instruments/`)
 
@@ -121,7 +151,7 @@ ifp:Venue a owl:Class ;
     skos:definition "A place where instruments are listed and traded." ;
     ifp:domain "instruments" ;
     ifp:coreGraph "security_corporate" ;
-    ifp:noFiboEquivalent true .
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FBC/FunctionalEntities/Markets/Exchange> .
 
 ifp:listedOn a owl:ObjectProperty ;
     rdfs:label "listed on" ;
@@ -147,7 +177,11 @@ ifp:InstrumentShape a sh:NodeShape ;
     sh:property [ sh:path ifp:listedOn ;       sh:class ifp:Venue ] .
 ```
 
-Each FIBO address must be checked against the published FIBO release when the class is written.
+Each FIBO address must be checked against the published FIBO release when the class is written:
+it must be a class of that release and not deprecated. A class without an equivalent (for
+example `ifp:Mandate`) carries `ifp:noFiboEquivalent true`. There is no third state "not verified":
+a class whose link cannot be verified carries `ifp:noFiboEquivalent true` until it can. The
+verified links of ontology 1.0.0 are listed in `ontology/README.md`.
 
 ### 2.4 Types
 
@@ -163,10 +197,28 @@ Each FIBO address must be checked against the published FIBO release when the cl
 Names: class `FactorExposure` -> tables `rec.factor_exposure`, `n_factor_exposure`; relation
 `issuedBy` -> `rec.rel_issued_by`, `e_issued_by`; property `weightPct` -> column `weight_pct`.
 
+**The written form of a decimal** (fixed here, and nowhere else). A decimal value has a fixed
+number of decimals: the `ifp:scale` of its property or attribute. It is written with exactly
+that many decimals in landing files, in envelopes, in statements and in expected facts:
+
+| Scale | Written | Properties and attributes of ontology 1.0.0 |
+|---|---|---|
+| 0 | `"62"`, `"457"`, `"5"` (no point) | `quantity`, `totalScore`, `environmentScore`, `socialScore`, `governanceScore`, `limitPct` |
+| 1 | `"4.5"`, `"4.0"`, `"35.0"` | `weightPct`; attribute `revenueSharePct` |
+| 2 | `"0.42"`, `"0.00"`, `"-0.12"`, `"710001.11"` | `navAmount`, `indicativeValue`, `exposureValue`, `previousExposureValue`, `weeklyChange`; attribute `sensitivityBeta` |
+
+A negative value has a leading `-`. There is no `+`, no exponent and no thousands separator.
+The record and build columns stay `numeric` without a declared scale. Ingestion rejects a value
+with more decimals than the scale (check kind `scale`, 7.7). The query API writes every decimal
+of a graph template with the scale named in the compiled template (7.5), whatever form the slot
+returned; the routine is `ifp_common.decimals.fixed(value, scale)`. Series and live values
+(`numeric(20,8)`) are not graph values; their form is fixed in `api/query-api.md`, 6.2.
+
 ### 2.5 Stand-in taxonomies (`ontology/taxonomies/<scheme>.ttl`)
 
-No taxonomy licence is held. The repository holds only invented schemes with the same structure
-as the licensed ones. Format: SKOS in Turtle.
+No taxonomy licence is held. The repository holds only invented schemes. Nothing of a licensed
+or other real scheme is copied: not its names, not its codes, not the form of its codes, not
+its number of levels or of nodes per level. Format: SKOS in Turtle.
 
 ```turtle
 @prefix ifp:  <https://ifp.example/ontology#> .
@@ -175,27 +227,53 @@ as the licensed ones. Format: SKOS in Turtle.
 
 tax:sector-standin a skos:ConceptScheme ;
     skos:prefLabel "Stand-in sector hierarchy" ;
-    ifp:standInFor "GICS" ;                 # the licensed scheme whose STRUCTURE this copies
+    ifp:standInFor "GICS / ICB" ;           # the kind of scheme this replaces; nothing of it is copied
     ifp:synthetic true ;
     ifp:conceptClass ifp:SectorNode ;       # concepts become entities of this class
-    ifp:levels 4 .
+    ifp:idPrefix "SEC-" ;                   # entity id of a concept = this prefix + its notation
+    ifp:levels 3 .
 
-tax:sector-standin/10 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "10" ; ifp:level 1 ;
+tax:sector-standin\/A a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A" ; ifp:level 1 ;
     skos:prefLabel "Stand-in Sector A" .
 
-tax:sector-standin/1010 a skos:Concept ;
-    skos:inScheme tax:sector-standin ; skos:notation "1010" ; ifp:level 2 ;
+tax:sector-standin\/A1 a skos:Concept ;
+    skos:inScheme tax:sector-standin ; skos:notation "A1" ; ifp:level 2 ;
     skos:prefLabel "Stand-in Group A1" ;
-    skos:broader tax:sector-standin/10 .
+    skos:broader tax:sector-standin\/A .
 ```
 
-Rules: every scheme has `ifp:standInFor`, `ifp:synthetic true` and `ifp:conceptClass`; names and
-codes are invented; no text of a licensed scheme may appear. Schemes of the first build:
-`sector-standin` (for GICS / ICB), `esg-standin` (SASB), `riskfactor-standin` (Barra),
-`regulation-standin`, `macro-standin`. Concepts reach the record tables through a reference data
-product like any other row. Membership of an entity in a concept is a dated relation
-(for example `ifp:classifiedAs`), because it changes over time.
+Rules:
+
+- Every scheme has `ifp:standInFor`, `ifp:synthetic true`, `ifp:conceptClass`, `ifp:idPrefix`
+  and `ifp:levels`. Names and codes are invented. No text of a real scheme may appear, and no
+  code may have the form of a real scheme's code.
+- The address of a concept is `tax:<scheme>/<notation>`. In a Turtle short name the `/` is
+  escaped, as above; the address itself is `https://ifp.example/taxonomy/sector-standin/A1`.
+- A concept becomes an entity of the scheme's concept class with the id
+  `<idPrefix><notation>` (`SEC-A1`), `code` = the notation, `name` = the label and, in a scheme
+  with levels, `hierarchyLevel` = the level. `skos:broader` becomes the scheme's part-of
+  relation.
+
+Schemes of the first build:
+
+| Scheme | `ifp:standInFor` | Concept class | Id prefix | Levels (nodes) | Code form | Part-of relation |
+|---|---|---|---|---|---|---|
+| `sector-standin` | GICS / ICB | `ifp:SectorNode` | `SEC-` | 3 (4, 12, 24) | a letter; a letter and a digit; a letter, a digit and a small letter: `A`, `A1`, `A1a` | `ifp:partOfSector` |
+| `esg-standin` | SASB | `ifp:EsgTopic` | `EST-` | 2 (3, 9) | `EN`, `SO` or `GV`, alone or with one digit: `EN`, `EN1` | `ifp:partOfTopic` |
+| `riskfactor-standin` | Barra | `ifp:RiskFactor` | `FAC-` | 1 (8) | one word in capitals: `VALUE` | - |
+| `regulation-standin` | as the ontology states it | `ifp:Regulation` | `REG-` | 1 (6) | region and number: `GL-01`, `EU-02` | - |
+| `macro-standin` | as the ontology states it | `ifp:MacroIndicator` | `MAC-` | 1 (8) | four digits, running: `0001` | - |
+
+The shape patterns that hold the code forms: `SectorNode.code` `^[A-Z]([1-9][a-z]?)?$`;
+`EsgTopic.code` `^(EN|SO|GV)[1-9]?$`. The full lists are in `demo-world.md`, 7.1 and 7.8.
+
+Concepts reach the record tables through a data product like any other row. In the demo:
+sector nodes through `reference.sector_classification`, risk factors through
+`reference.risk_factors`, regulations through `reference.funds`, macro indicators through
+`alternative.macro_linkages`, ESG topics through `internal.engagements`. Membership of an
+entity in a concept is a dated relation (for example `ifp:classifiedAs`), because it changes
+over time. The compiler also writes each scheme as a flat list for the generators (7.12).
 
 ---
 
@@ -252,6 +330,21 @@ customProperties:
   - { property: ifpOwner, value: internal-data }
 ```
 
+Three points the ODCS form does not show by itself:
+
+- **A check that only lowers the quality score** is an ODCS custom quality rule on the
+  property:
+  `quality: [ { type: custom, engine: ifp, implementation: not_future, severity: score, dimension: timeliness } ]`.
+  `engine` is always `ifp`; `implementation` is a check kind of 7.7 (in the first build only
+  `not_future` is written this way; the other kinds come from the shapes, from `required` and
+  from the primary key); `severity` is `score` or `reject`.
+- **`required: true` means "never null".** A field that is in every row or message but may be
+  null (the `unit` of a tick) is written `required: false`, and its description says that it
+  is always present.
+- **Versions.** An object that holds several dated versions of one entity (fund holdings,
+  factor exposures) has a primary key of the id column and the `valid_from` column, and also
+  the availability column when a version can be restated.
+
 ### 3.3 `mapping.yaml`
 
 Maps each schema object of the contract to ontology terms. `{column}` inserts a source column.
@@ -281,8 +374,28 @@ objects:
     series: []                        # for series products, see below
 ```
 
-`resolve`: `must_exist` (the target entity must already be in the record tables or in the same
-batch; otherwise the row is rejected as `unresolved_entity`) or `none`.
+`resolve` may be written on both ends of a relation (`from` and `to`) and on the `subject` of a
+series. `must_exist`: the entity must already be in the record tables, or be accepted earlier
+in the same file, or be written by the same row; otherwise the row is rejected as
+`unresolved_entity`. `none`: no check; this is also the meaning of a missing key. Every end
+that the same row does not write should say `must_exist`: a link from or to an entity nobody
+loads is otherwise not noticed. The load order follows from `must_exist` on either end
+(`api/ingest.md`, A7).
+
+A relation with attributes names the source column of each attribute:
+
+```yaml
+    relations:
+      - relation: ifp:suppliesTo
+        from: { class: ifp:Issuer, id: "{supplier_id}", resolve: must_exist }
+        to:   { class: ifp:Issuer, id: "{customer_id}", resolve: must_exist }
+        attributes:
+          revenueSharePct: revenue_share_pct     # relation attribute: source column
+```
+
+A relation whose `from` or `to` id is built from a null or empty source column writes no link
+row; that is not an error. A link that must exist is enforced by the data contract (the column
+is `required: true`).
 
 A series product fills `series` instead of `entities`:
 
@@ -295,6 +408,11 @@ A series product fills `series` instead of `entities`:
         value: close
         unit: "{currency}"
 ```
+
+In a series object `time.valid_from` names the same column as `ts`. One object may hold more
+than one kind of series (the tick stream holds prices and marks): then each `series` entry
+carries `when: { column: kind, equals: trade_price }`, and a row is written by the first entry
+whose `when` holds. An entry without `when` takes every row.
 
 ### 3.4 `product.yaml`
 
@@ -313,7 +431,13 @@ public_approved_by: null              # needed when family is internal and walls
 freshness_target_seconds: 86400
 quality_target: "0.980"
 ingest: { mode: batch }               # batch | stream
+row_budget: 120                       # record rows per cell after the first load; null for a stream
 ```
+
+`freshness_target_seconds` is the contract's `frequency` (a batch product) or `latency` (a
+stream product) of `slaProperties`, in seconds. `row_budget` is the number of `demo-world.md`,
+section 6; the generators and the tests read it, and it is not copied into the catalog lists
+(7.11).
 
 **Residency tag** - one of:
 
@@ -355,7 +479,9 @@ def generate(cell: str | None, region: str | None, seed: int, out_dir: pathlib.P
 ```
 
 Generators may import only the standard library and the helper package `seedlib` in
-`data-products/_lib/`. They read the planted cases and row budgets of `demo-world.md`.
+`data-products/_lib/`. They read the planted cases and row budgets of `demo-world.md`. The
+stand-in lists come from `generated/taxonomies/<scheme>.json` (7.12); `seedlib` may hold a copy
+of them as long as a test proves the copy equal to `ontology/taxonomies/`.
 
 ### 3.6 Landing files
 
@@ -385,11 +511,11 @@ What `ref-publish` (global products) and `seed-data-<cell>` (the cell's products
 One line of `holdings.jsonl`:
 
 ```json
-{"holding_id":"HLD-PRT-EU-M001-INS-GL-0001","mandate_id":"M-EU-001","portfolio_id":"PRT-EU-M001","instrument_id":"INS-GL-0001","quantity":12500,"weight_pct":"3.1","valid_from":"2026-09-30","reported_at":"2026-09-30T18:00:00Z"}
+{"holding_id":"HLD-PRT-EU-M001-INS-GL-0001","mandate_id":"M-EU-001","portfolio_id":"PRT-EU-M001","instrument_id":"INS-GL-0001","quantity":457,"weight_pct":"3.1","valid_from":"2026-09-30","reported_at":"2026-09-30T18:00:00Z"}
 ```
 
-Decimal values are written as strings (so no precision is lost); whole numbers may be JSON
-numbers. Landing roots: `/landing/global` (volume `global-ref`) and
+Decimal values are written as strings (so no precision is lost), in the form of 2.4; a value of
+a decimal column with scale 0 and a whole number may be JSON numbers. Landing roots: `/landing/global` (volume `global-ref`) and
 `/landing/cell` (volume `<cell>-landing`).
 
 ---
@@ -424,12 +550,15 @@ projection: risk
 surface: rest                         # rest | mcp - which surface this agent uses
 purpose: risk_oversight               # one id from policy/purposes.yaml
 terms:
-  classes: [ifp:Portfolio, ifp:Holding, ifp:Instrument, ifp:Issuer, ifp:Fund,
-            ifp:RiskFactor, ifp:FactorExposure, ifp:Benchmark]
+  classes: [ifp:Portfolio, ifp:Holding, ifp:Instrument, ifp:Issuer, ifp:Fund, ifp:Mandate,
+            ifp:RiskFactor, ifp:FactorExposure, ifp:Benchmark, ifp:MacroIndicator]
   relations: [ifp:heldIn, ifp:holdsInstrument, ifp:issuedBy, ifp:hasPortfolio,
-              ifp:exposureOf, ifp:toFactor, ifp:benchmarkedAgainst]
-  properties: {}                      # class -> list of properties; a class not listed = all its properties
-operations: [fund_holding_weight, holding_totals, portfolio_factor_exposures, portfolio_overview]
+              ifp:hasMandatePortfolio, ifp:exposureOf, ifp:toFactor, ifp:benchmarkedAgainst,
+              ifp:sensitiveTo]
+  properties:                         # class -> the only properties of it this contract has
+    ifp:Mandate: [ifp:name]           # a class not listed here = all its properties
+operations: [factor_exposure_changes, fund_holding_weight, holding_totals,
+             portfolio_factor_exposures, portfolio_overview]
 platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
 guarantees:
   max_build_age_hours: 168            # a staler build is refused, not served
@@ -438,6 +567,22 @@ guarantees:
 
 `platform_operations` may list `semantic_search`, `series_at`, `latest_value`, `catalog_lookup`,
 `request_build`.
+
+**What `terms` limits.** `classes` and `relations` are the only ones a template of this contract
+may name, the only ones its projection may list, and the only ones its Ontop mapping holds.
+`properties` narrows a class further. Its form is `ifp:<Class>: [ifp:<property>, ...]`; `{}`
+means no class is narrowed. For a class listed there, only the listed properties exist for
+this contract, and that limits two things alike:
+
+- what a template may read (`term_outside_contract`);
+- what a build copies: the build table of the class has only those property columns, the
+  mapping holds only them, and a chunk text or weight source of the projection may use only
+  them.
+
+A class that is not listed keeps all its properties. Relation attributes and the platform
+terms are never narrowed. A system contract has no `terms`; it reads the builds of an agent's
+projection as that agent's contract shaped them. Example: the Risk and Trading contracts list
+`ifp:Mandate: [ifp:name]`, so their builds do not hold a mandate's `objective`.
 
 ### 4.3 `projection.yaml` - the projection spec
 
@@ -453,9 +598,11 @@ nodes:
   - { class: ifp:Instrument }
   - { class: ifp:Issuer }
   - { class: ifp:Fund }
+  - { class: ifp:Mandate }
   - { class: ifp:RiskFactor }
   - { class: ifp:FactorExposure }
   - { class: ifp:Benchmark }
+  - { class: ifp:MacroIndicator }
 edges:
   - { relation: ifp:heldIn,          weight: { kind: constant, value: "1.0" } }
   - { relation: ifp:holdsInstrument, weight: { kind: attribute, source: "Holding.weightPct", scale: "0.01" } }
@@ -464,7 +611,7 @@ chains:                               # relation chains and their depths (set pe
   - name: portfolio_issuer
     path: ["^ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy"]   # ^ = against the direction
     depth: 3                          # number of steps precomputed; table reach_portfolio_issuer
-    combine: product                  # how weights combine along the path: product | min | sum
+    combine: product                  # how weights combine along the path: product | min | max | sum
 derived_edges:
   - name: similar_portfolio           # table d_similar_portfolio
     algorithm: jaccard                # jaccard | cosine | shared_neighbours
@@ -478,14 +625,48 @@ chunks:
   - profile: holding_summary          # per-agent chunk text over the one shared embedding model
     subject: ifp:Holding
     text: "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}."
+    refs: [["ifp:holdsInstrument", "ifp:issuedBy"]]   # more entities this text is about (below)
 series:
-  - { kind: eod_close, subjects: ifp:Instrument, window_days: 30 }
+  - { kind: factor_return, subjects: ifp:RiskFactor, window_days: 30 }
+  - { kind: macro_value, subjects: ifp:MacroIndicator, window_days: 365 }
 extraction:
   enabled: false                      # relationship extraction by a model: designed, switched off
 ```
 
 The wall scope, region and time pair are NOT in the spec: the builder applies them first, from
 the build request.
+
+Rules the compiler checks (the example is cut short: it does not list every edge):
+
+- `nodes` and `edges` name only classes and relations of the projection's own contract. Both
+  ends of every edge are nodes. A build copies, for each node, only the properties the
+  contract has for that class (4.2).
+- **Weight.** `kind: constant` with a `value`, or `kind: attribute` with a `source` and a
+  `scale`. A `source` is `"<Class>.<property>"`, a decimal or integer property of the class at
+  one end of the edge (`"Holding.weightPct"`), or `"<relation>.<attribute>"`, an attribute of
+  the edge's own relation (`"suppliesTo.revenueSharePct"`, with `scale: "0.01"`). The weight is
+  the value times `scale`.
+- **Chains.** A `path` connects: each step starts at the class the step before ended at.
+  `depth` is at least 1, at most the number of steps of the path, and at most
+  `caps.chain_depth_cap` (section 5). `combine` is `product`, `min`, `max` or `sum`. A break of
+  one of these is `chain_rule`.
+- **Derived tables have no ontology terms.** `reach_<chain>`, `d_<name>` and `score` are not
+  mapped in the first build, so no template reads them. They serve the builder's own steps (a
+  derived edge reads a chain) and later releases. A template that needs a chain walks its
+  relations step by step, with a fixed number of steps.
+- **Chunk text.** A `text` takes values from the subject's own properties (`{weightPct}`) and
+  from entities one relation away (`{heldIn.name}`; a relation read against its direction is
+  written `{^contactFor.name}`). Nothing farther (`chunk_rule`).
+- **Referenced entities of a chunk.** Every chunk records the entities it is about: its
+  subject, every entity a `{relation.property}` placeholder reads, and every entity reached by
+  a path of the optional key `refs`. `refs` is a list of paths; a path is a list of relations
+  that are edges of the projection, `^` for against the direction, starting at the subject.
+  The query API removes a chunk when any of these entities is restricted
+  (`api/query-api.md`, 4.2). A team lists in `refs` every entity the text names in words but
+  does not read through a placeholder: for a holding the issuer of its instrument; for an
+  instrument its issuer; for an engagement or a deal the issuer its summary or headline names.
+  With that, chunks about holdings, engagements and assessments are allowed. A text that names
+  an entity it has no link to cannot be covered: a known limit (`demo-world.md`, 7.7).
 
 ### 4.4 Query templates
 
@@ -511,7 +692,20 @@ Rules for the `.rq` file:
 
 - `SELECT` (or `ASK`) only. No property paths of unknown length (`*`, `+`, `?`). No `SERVICE`.
 - A typed blank is a variable named `?_p_<parameter>`. It is the ONLY way to pass a value in.
-- Only terms listed in the contract.
+- Only terms listed in the contract, and for a class narrowed by `terms.properties` only the
+  listed properties (4.2).
+- Prefixes: a template declares `ifp:` and may declare `xsd:`; no other prefix. The compiler
+  adds the `xsd:` declaration to the compiled text when the template has none, because the
+  encoders below write `^^xsd:...`.
+- **Link nodes.** The attributes, the weight and the provenance of a relation are read on its
+  link node:
+  `?link a ifp:Link ; ifp:linkRelation ifp:suppliesTo ; ifp:linkFrom ?supplier ; ifp:linkTo ?customer ; ifp:revenueSharePct ?share .`
+  The relation must be in the contract.
+- A sub-query is allowed. The subject variable and the `provenance_of` variable must be visible
+  in the outermost `WHERE` group (projected by the sub-query); the compiler puts its two
+  insertions there.
+- Rows are ordered: a template has an `ORDER BY`, so that a cut at `limit` is the same every
+  time. Expressions such as `DESC(ABS(?x))` are allowed.
 - Teams do not write the build-identity check or the provenance pattern: the compiler inserts
   both (section 7.5).
 
@@ -541,6 +735,19 @@ result:
 aggregate: false                      # true = totals over groups; usable across regions
 ```
 
+Rules for the `.yaml` file:
+
+- `result.subject.var` and `provenance_of` name variables the `SELECT` returns. `provenance_of`
+  is bound to an entity or to a link node (`?link`); for a link node the fact's provenance is
+  that of the relation row.
+- A column of type `entity` holds an entity; the query API returns its id. Every entity
+  parameter that the facts are about is also returned as an entity column, so that the
+  restriction rule can see it.
+- A column of type `decimal` takes its scale (2.4) from the property or attribute its variable
+  is bound to in the query (`?holding ifp:weightPct ?weight_pct` gives scale 1). A decimal
+  column that is computed, or bound to more than one property, states it:
+  `{ name: total, var: total, type: decimal, scale: 2 }`. Otherwise `missing_scale`.
+
 Parameter types and their encoders (the compiler names the encoder; the query API runs it):
 
 | `type` | Accepts | Written into the SPARQL as | Refused when |
@@ -564,7 +771,46 @@ that may cross regions):
   below `caps.xregion_min_group_size` and never returns the column's records themselves.
 - Every parameter has type `enum` or `boolean`. A free value (an id, a number, a date) would let
   a caller narrow a group to one record, or subtract two totals to find one.
-- The compiler refuses a template that breaks either rule (`aggregate_rule`, section 8).
+- **A total names no entity and no record.** `result.subject` has only a `label` (no `var`, no
+  `class`); no column has type `entity`; there is no `provenance_of`; the `SELECT` returns no
+  entity. The compiler inserts the build-identity check and no provenance pattern. In the
+  envelope the fact's `subject` is `{ "class": null, "id": null, "label": <the filled label> }`.
+  Its `provenance` has `data_product`, `owner`, `valid_from`, `valid_to`, `known_at` and
+  `quality_score` null; `freshness_ok` is true only if every source of the build is fresh;
+  `synthetic` is the build's stamp (`tokens.md`, 4.4).
+- The compiler refuses a template that breaks any of these rules (`aggregate_rule`, section 8).
+
+The aggregate of the demo, `templates/holding_totals.rq`:
+
+```sparql
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
+WHERE {
+  ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
+  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
+  BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
+}
+GROUP BY ?weight_band
+ORDER BY ?weight_band
+```
+
+and the result part of `templates/holding_totals.yaml`:
+
+```yaml
+parameters: []
+result:
+  subject: { label: "Weight band {weight_band}" }
+  columns:
+    - { name: weight_band,   var: weight_band,   type: string }
+    - { name: holding_count, var: holding_count, type: integer }
+    - { name: group_size,    var: group_size,    type: integer }
+  statement: "The mandate portfolio has {holding_count} holdings in the weight band {weight_band}."
+  limit: 10
+aggregate: true
+```
+
+A build of a mandate scope holds exactly one mandate, so the template names none. The fact that
+crosses to the other cell holds a band, two counts and nothing else.
 
 ### 4.5 `questions.yaml` - test questions with expected answers
 
@@ -583,13 +829,75 @@ questions:
       operation: fund_holding_weight
       parameters: { fund: FND-GL-0001, instrument: INS-GL-0003 }
       facts:
-        - values: { weight_pct: "4.5" }
+        - values: { fund: FND-GL-0001, weight_pct: "4.5" }
+          provenance: { data_product: reference.fund_holdings, valid_from: "2026-09-30" }
       fact_count: 1
       must_not_contain: ["WALLMARK-M{CELL}002-"]   # checked only in scope m001
+  - id: risk-q3
+    question: "What is the value of the M-EU-001 portfolio and what is it measured against?"
+    scopes: [m001]
+    cells: [eu]                       # holds in the EU cell only; a second entry risk-q3 has cells: [us]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: portfolio_overview
+      parameters: { portfolio: PRT-EU-M001 }
+      facts:
+        - values: { nav_amount: "710001.11", currency: EUR, benchmark: BMK-GL-0001 }
+      fact_count: 1
+  - id: client-q3
+    question: "Which regulation governs this mandate and what is its objective?"
+    scopes: [m001]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: mandate_profile
+      parameters: { mandate: MND-EU-001 }
+      facts:
+        - values: { regulation: REG-EU-01 }
+          contains: { objective: "WALLMARK-MEU001-K7Q2" }
+      fact_count: 1
 ```
 
-`expect.facts` lists values every answer must contain; `fact_count` (optional) the exact number
-of facts; `must_not_contain` strings that may appear nowhere in the envelopes.
+(The third entry belongs to `agents/client/questions.yaml`; it is shown here for the key
+`contains`.)
+
+| Key | Meaning |
+|---|---|
+| `id` | unique among the entries that hold in one cell: two entries may share an id only if their `cells` do not overlap. The ids of `demo-world.md`, section 8, are used as they are in both cells; there are no ids with a cell suffix |
+| `scopes` | the wall scope slugs the entry holds for |
+| `cells` | optional: `[eu]` or `[us]`; left out = both cells. Wherever the running cell is not in the list the entry is skipped: by the builder (publish tests), by `ask-service` (suggestions and routing examples) and by the agent runtime (guided mode) |
+| `time` | `latest`; no other value in the first build |
+| `use` | any of `publish_test`, `routing`, `suggestion`. `publish_test` is allowed only when `expect.operation` is a template of the contract: platform operations do not go through the builder's test |
+| `expect.operation`, `expect.parameters` | exactly one operation per entry. A question that needs two operations is two entries with the same question text and the ids `<id>` and `<id>b`; both may carry `routing`, only the first carries `suggestion`. The `__other_region` form of an operation is never named |
+| `expect.facts[].values` | column name to expected value: some result row must hold all of them |
+| `expect.facts[].contains` | column name to text: in the same row the value of that string column must contain the text |
+| `expect.facts[].provenance` | any of `data_product`, `valid_from`, `valid_to`, `known_at`: the same row's provenance must equal them |
+| `expect.fact_count` | optional: the exact number of facts. Left out when part of the answer is generated |
+| `expect.must_not_contain` | strings that may appear nowhere in the result |
+
+An entry with `publish_test` must expect something: at least one fact or a `fact_count`.
+
+**How expected values are compared** (by the builder's publish tests and by every other test
+that uses these entries):
+
+| Column type | Expected value is written as | Compared |
+|---|---|---|
+| `entity` | the entity id: `FND-GL-0001` | with the id at the end of the returned address |
+| `decimal` | a string in the form of 2.4: `"4.5"` | as numbers, so `"4.5"` equals `4.50`. The written form is tested at the query API, not here |
+| `integer`, `boolean` | the value | by value |
+| `string`, `enum`, `date`, `dateTime` | the text | exactly, character by character |
+
+**What an entry cannot say** is tested at level L3 by the stack tests, from `demo-world.md`:
+the range of a value and `live` (`trading-q3`); the number of items outside the view
+(`research-q4` in scope `public`); a fixed time pair (case P1); totals from the other cell
+(`risk-x1`).
+
+The compiled form `generated/questions/<agent>.json` is `{ "agent": ..., "questions": [ ... ] }`
+with the same keys. Every compiled entry carries `cells` (both cells when the source left it
+out); entries are sorted by `id`, then by their first cell. `{cell}` and `{CELL}` are kept; the
+reader fills them.
 
 ### 4.6 `instructions.md` and `agent.yaml`
 
@@ -717,6 +1025,7 @@ setting (`eu`: false, `us`: true).
 
 ```yaml
 build_row_cap: 50000
+chain_depth_cap: 4                        # largest depth of a relation chain in a projection spec
 slots_per_cell: 10
 requested_builds_per_person_per_day: 3
 requested_build_ttl_hours: 24
@@ -726,7 +1035,8 @@ xregion_sessions_per_person_per_day: 20   # cross-region sessions one person may
 xregion_queries_per_session: 3            # totals one cross-region session may ask for
 ```
 
-These eight numbers have one source: this file. Services read them from
+These nine numbers have one source: this file. A team sets the depth of each chain itself, up
+to `chain_depth_cap` (the deepest chain of the first build has depth 4). Services read them from
 `generated/policy/data.json` (`caps`), never from a setting of their own.
 
 ---
@@ -799,7 +1109,7 @@ generated/
   ingest/<product>.plan.json                compiled mapping and tag rules (7.6)
   checks/<product>.checks.json              data checks (7.7)
   catalog/products.json  glossary.json      what ingestion registers in the catalog (7.11)
-  taxonomies/<scheme>.json                  flat concept lists for the generators
+  taxonomies/<scheme>.json                  flat concept lists for the generators (7.12)
   policy/bundle/                            the OPA bundle (7.8)
   policy/data.json                          the same policy data for Python services
 ```
@@ -904,10 +1214,34 @@ target      id:holding/{src_id} ifp:holdsInstrument id:instrument/{dst_id} .
 source      SELECT src_id, dst_id FROM "__BUILD_SCHEMA__"."e_holds_instrument"
 
 mappingId   e_holds_instrument_link
-target      id:link/holds_instrument/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:holdsInstrument ; ifp:linkFrom id:holding/{src_id} ; ifp:linkTo id:instrument/{dst_id} ; ifp:weight {weight}^^xsd:double .
-source      SELECT src_id, dst_id, weight FROM "__BUILD_SCHEMA__"."e_holds_instrument"
+target      id:link/holds_instrument/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:holdsInstrument ; ifp:linkFrom id:holding/{src_id} ; ifp:linkTo id:instrument/{dst_id} ; ifp:weight {weight}^^xsd:double ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
+source      SELECT src_id, dst_id, weight, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."e_holds_instrument"
+
+mappingId   e_holds_instrument_link_valid_to
+target      id:link/holds_instrument/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
+source      SELECT src_id, dst_id, valid_to FROM "__BUILD_SCHEMA__"."e_holds_instrument" WHERE valid_to IS NOT NULL
 ]]
 ```
+
+What a per-contract mapping holds:
+
+- One node mapping per class of the contract, with the columns of the properties the contract
+  has for that class (4.2) and the provenance terms. A NULL column gives no triple.
+- For every relation of the contract: the plain triple, and the **link node**. The link node
+  has the address `id:link/<relation in snake_case>/<src id>/<dst id>` and carries
+  `ifp:linkRelation`, `ifp:linkFrom`, `ifp:linkTo`, `ifp:weight`, the four provenance terms
+  (`ifp:recSource`, `ifp:recValidFrom`, `ifp:recKnownAt`, and `ifp:recValidTo` where it is
+  set) from the tag columns of the relation's row, and one term `ifp:<attributeName>` per
+  attribute of the relation, from the attribute's column. In the research mapping:
+
+  ```
+  mappingId   e_supplies_to_link_revenue_share_pct
+  target      id:link/supplies_to/{src_id}/{dst_id} ifp:revenueSharePct {revenue_share_pct}^^xsd:decimal .
+  source      SELECT src_id, dst_id, revenue_share_pct FROM "__BUILD_SCHEMA__"."e_supplies_to" WHERE revenue_share_pct IS NOT NULL
+  ```
+
+- `reach_<chain>`, `d_<name>`, `score`, `chunk` and `tick_slice` are not mapped: they have no
+  ontology terms. The platform operations read `chunk` and `tick_slice` in SQL.
 
 Build tables are real tables with real keys, so the per-contract mappings need **no lenses**.
 
@@ -1015,11 +1349,16 @@ replacing a final `__other_region` with `/other-region`. No operation name may i
 
 1. checked the SPARQL (it parses; only contract terms; no forbidden constructs; every
    `?_p_<name>` is a declared parameter and every declared parameter is used);
-2. replaced each `?_p_<name>` by a slot `{{name}}` and named its encoder;
+2. replaced each `?_p_<name>` by a slot `{{name}}` and named its encoder; added the `xsd:`
+   prefix declaration when the template has none;
 3. **inserted the build-identity check** (the four `{{_...}}` slots, filled by the query API from
    the session token and the registry, never from the request). A template without it cannot be
    produced;
-4. inserted the provenance pattern for `provenance_of`.
+4. inserted the provenance pattern for `provenance_of` (an entity or a link node). Both
+   insertions go into the outermost `WHERE` group. A template with `aggregate: true` gets the
+   identity check and no provenance pattern: its SPARQL has no `?_prov_` variable and its
+   compiled `result.subject` is `{ "var": null, "class": null, "label": ... }`;
+5. written the `scale` of every column of type `decimal` (2.4, 4.4).
 
 ```json
 {
@@ -1034,13 +1373,13 @@ replacing a final `__other_region` with `/other-region`. No operation name may i
     { "name": "instrument", "encoder": "entity", "class": "instrument", "required": true }
   ],
   "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nSELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument {{instrument}} ; ifp:weightPct ?weight_pct .\n  {{instrument}} ifp:name ?instrument_name .\n  BIND ({{fund}} AS ?fund)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nLIMIT 101",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument {{instrument}} ; ifp:weightPct ?weight_pct .\n  {{instrument}} ifp:name ?instrument_name .\n  BIND ({{fund}} AS ?fund)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nLIMIT 101",
   "result": {
     "subject": { "var": "holding", "class": "ifp:Holding", "label": "{fund_name} / {instrument_name}" },
     "columns": [
       { "name": "fund", "var": "fund", "type": "entity" },
       { "name": "instrument", "var": "instrument", "type": "entity" },
-      { "name": "weight_pct", "var": "weight_pct", "type": "decimal" }
+      { "name": "weight_pct", "var": "weight_pct", "type": "decimal", "scale": 1 }
     ],
     "statement": "{fund_name} holds {instrument_name} at a weight of {weight_pct}%.",
     "limit": 100
@@ -1123,11 +1462,26 @@ products), and the weighting, chain, derived-edge, score, chunk and series steps
                        "between": "n_portfolio", "via": "reach_portfolio_issuer", "top_k": 5 } ],
   "scores": [ { "metric": "pagerank", "nodes": ["n_issuer"], "edges": ["e_issued_by", "e_holds_instrument"] } ],
   "chunks": [ { "profile": "holding_summary", "subject": "n_holding",
-                "text": "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}." } ],
-  "series": [ { "kind": "eod_close", "subject_table": "n_instrument", "window_days": 30 } ],
+                "text": "{heldIn.name} holds {holdsInstrument.name}: weight {weightPct} percent, quantity {quantity}.",
+                "refs": [ [ { "edge": "e_held_in", "reverse": false } ],
+                          [ { "edge": "e_holds_instrument", "reverse": false } ],
+                          [ { "edge": "e_holds_instrument", "reverse": false }, { "edge": "e_issued_by", "reverse": false } ] ] } ],
+  "series": [ { "kind": "factor_return", "subject_table": "n_risk_factor", "window_days": 30 },
+              { "kind": "macro_value", "subject_table": "n_macro_indicator", "window_days": 365 } ],
   "extraction": { "enabled": false }
 }
 ```
+
+More rules for the plan:
+
+- A node's `columns` are the properties the contract has for the class (4.2), no others.
+- An edge whose relation has attributes lists them:
+  `"attributes": [ { "name": "revenue_share_pct", "type": "numeric" } ]` (left out when there are
+  none). A weight read from an attribute is
+  `{ "kind": "attribute", "table": "e_supplies_to", "column": "revenue_share_pct", "scale": "0.01" }`.
+- A chunk's `refs` holds every path whose end entities the chunk references: one path per
+  `{relation.property}` placeholder of the text and one per path of the spec's `refs`. The
+  subject itself is always referenced and is not listed.
 
 Rules for `sources`:
 
@@ -1166,6 +1520,12 @@ Rules for `sources`:
 }
 ```
 
+In a relation write, `resolve` is the rule of the `to` end. A write may also hold `src_resolve`
+(the same shape, for the `from` end; written only when the mapping says `must_exist`) and
+`columns` (attribute column to source column, as in an entity write). A series write holds
+`table` (`ts.series_value` or `ts.tick`), `series_id`, `subject` (`table`, `id`, `resolve`),
+`kind`, `ts`, `value`, `unit` and, when the mapping has one, `when`.
+
 ### 7.7 Data checks (`generated/checks/<product>.checks.json`)
 
 Derived from the shapes of the mapped classes and from the contract. `severity: reject` sends the
@@ -1179,12 +1539,29 @@ row to the quarantine (`shape_violation`); `severity: score` only lowers the qua
     { "id": "holdings.holding_id.required", "object": "holdings", "kind": "required", "column": "holding_id", "severity": "reject" },
     { "id": "holdings.weight_pct.range", "object": "holdings", "kind": "range", "column": "weight_pct", "min": "0", "max": "100", "severity": "reject" },
     { "id": "holdings.quantity.type", "object": "holdings", "kind": "datatype", "column": "quantity", "datatype": "xsd:decimal", "severity": "reject" },
+    { "id": "holdings.weight_pct.scale", "object": "holdings", "kind": "scale", "column": "weight_pct", "scale": 1, "severity": "reject" },
     { "id": "holdings.reported_at.not_future", "object": "holdings", "kind": "not_future", "column": "reported_at", "severity": "score" }
   ]
 }
 ```
 
-Check kinds: `required`, `datatype`, `pattern`, `range`, `in`, `unique`, `not_future`.
+Check kinds:
+
+| Kind | A row passes when | Comes from |
+|---|---|---|
+| `required` | the column is present and not null | `required: true` in the data contract; `sh:minCount 1` in the shape |
+| `datatype` | the value has the type | `sh:datatype` of the property; `ifp:datatype` of an attribute |
+| `scale` | a decimal value has at most `scale` decimals | `ifp:scale` of the property or attribute (2.4) |
+| `pattern` | the text matches | `sh:pattern` |
+| `range` | the value is between `min` and `max` (either may be missing) | `sh:minInclusive`, `sh:maxInclusive` of the property or attribute |
+| `in` | the value is one of the list | `sh:in` of the property or attribute |
+| `unique` | no other row of the file has the same primary key | the primary key of the data contract |
+| `not_future` | a date is not later than the UTC day on which the batch started; a timestamp is not later than the batch's start | a custom quality rule of the data contract (3.2) |
+
+`severity` is `reject` for every check that comes from a shape, an attribute or the primary
+key; a custom quality rule states its own. There is no check kind for "at least one link": a
+link that must exist is enforced by `required` on the column that holds the other end's id,
+together with `resolve: must_exist` in the mapping (3.3).
 
 ### 7.8 Policy bundle (`generated/policy/bundle/`)
 
@@ -1203,11 +1580,11 @@ generated/policy/bundle/
 ```json
 {
   "ifp": {
-    "caps": { "build_row_cap": 50000, "requested_build_ttl_hours": 24, "requested_builds_per_person_per_day": 3,
+    "caps": { "build_row_cap": 50000, "chain_depth_cap": 4, "requested_build_ttl_hours": 24, "requested_builds_per_person_per_day": 3,
               "session_ttl_seconds": 600, "slots_per_cell": 10, "xregion_min_group_size": 5,
               "xregion_queries_per_session": 3, "xregion_sessions_per_person_per_day": 20 },
     "contracts": {
-      "risk": { "caller": { "agent": "risk", "kind": "agent" }, "operations": ["fund_holding_weight", "holding_totals", "portfolio_factor_exposures", "portfolio_overview"],
+      "risk": { "caller": { "agent": "risk", "kind": "agent" }, "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals", "portfolio_factor_exposures", "portfolio_overview"],
                 "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
                 "projection": "risk", "purpose": "risk_oversight", "surface": "rest" }
     },
@@ -1222,12 +1599,12 @@ generated/policy/bundle/
 ```
 
 The example is cut short: each map shows one entry. The real file holds every contract, purpose,
-role, wall scope and wall, the complete `caps` (all eight numbers, as shown), every rule of
+role, wall scope and wall, the complete `caps` (all nine numbers, as shown), every rule of
 `model_routing` with its `routes`, and the full `standing_builds` list. Keys under `ifp`:
 
 | Key | From | Shape |
 |---|---|---|
-| `caps` | `policy/caps.yaml` | the eight numbers |
+| `caps` | `policy/caps.yaml` | the nine numbers |
 | `contracts` | every `contract.yaml` | per contract: `caller`, `operations` (names), `platform_operations`, `projection`, `purpose`, `surface`. Everything else about a contract is in `contracts/<contract>.json` (7.10) |
 | `model_routing` | `policy/model_routing.yaml` | `routes`, `rules`, `prefer`, `on_none`, unchanged |
 | `purposes` | `policy/purposes.yaml` | per purpose: `agent` or `session_kind` |
@@ -1291,6 +1668,8 @@ template, so that a service needs no other file to describe an agent. Readers: `
   "guarantees": { "max_build_age_hours": 168, "min_quality_score": "0.900" },
   "max_steps": 6,
   "operations": [
+    { "aggregate": false, "name": "factor_exposure_changes",
+      "summary": "Factor exposures of one portfolio with their change over the last week." },
     { "aggregate": false, "name": "fund_holding_weight",
       "summary": "Weight of one instrument in one fund's portfolio." },
     { "aggregate": true, "name": "holding_totals",
@@ -1298,7 +1677,7 @@ template, so that a service needs no other file to describe an agent. Readers: `
     { "aggregate": false, "name": "portfolio_factor_exposures",
       "summary": "Factor exposures of one portfolio." },
     { "aggregate": false, "name": "portfolio_overview",
-      "summary": "Size, benchmark and largest holdings of one portfolio." }
+      "summary": "Value, currency and benchmark of one portfolio." }
   ],
   "owner": "risk-team",
   "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
@@ -1307,10 +1686,10 @@ template, so that a service needs no other file to describe an agent. Readers: `
   "surface": "rest",
   "terms": {
     "classes": ["ifp:Benchmark", "ifp:FactorExposure", "ifp:Fund", "ifp:Holding", "ifp:Instrument",
-                "ifp:Issuer", "ifp:Portfolio", "ifp:RiskFactor"],
-    "properties": {},
-    "relations": ["ifp:benchmarkedAgainst", "ifp:exposureOf", "ifp:hasPortfolio", "ifp:heldIn",
-                  "ifp:holdsInstrument", "ifp:issuedBy", "ifp:toFactor"]
+                "ifp:Issuer", "ifp:MacroIndicator", "ifp:Mandate", "ifp:Portfolio", "ifp:RiskFactor"],
+    "properties": { "ifp:Mandate": ["ifp:name"] },
+    "relations": ["ifp:benchmarkedAgainst", "ifp:exposureOf", "ifp:hasMandatePortfolio", "ifp:hasPortfolio",
+                  "ifp:heldIn", "ifp:holdsInstrument", "ifp:issuedBy", "ifp:sensitiveTo", "ifp:toFactor"]
   },
   "version": "1.0.0"
 }
@@ -1333,7 +1712,7 @@ template, so that a service needs no other file to describe an agent. Readers: `
 | `guarantees.max_build_age_hours` | integer | `contract.yaml` | the value services call `max_age_hours` when they show it |
 | `guarantees.min_quality_score` | string | `contract.yaml` | |
 | `max_steps` | integer or null | `agent.yaml` | model steps per run; null for a system contract |
-| `terms` | object | `contract.yaml` | `classes`, `relations` (sorted), `properties` |
+| `terms` | object | `contract.yaml` | `classes`, `relations` (sorted), `properties` (class to sorted list; `{}` when no class is narrowed). For a system contract: the `terms` of the projection's own contract |
 
 The cross-region form of an aggregate operation (7.4) is not a separate entry: it exists for
 exactly the operations with `aggregate: true`. In the demo that is `holding_totals`
@@ -1358,7 +1737,7 @@ keys the registration needs:
   "products": [
     { "product": "internal.holdings", "family": "internal", "name": "Holdings of internal mandates",
       "owner": "internal-data", "contract_version": "1.0.0",
-      "contract": { "apiVersion": "v3.0.2", "kind": "DataContract", "id": "internal.holdings" },
+      "contract": { "apiVersion": "v3.2.0", "kind": "DataContract", "id": "internal.holdings" },
       "residency": { "kind": "cell" }, "synthetic": true, "records_availability": true,
       "wall_rule": { "column": "mandate_id", "kind": "column", "wall_key": "mandate" },
       "core_graphs": ["fund_mandate_benchmark"], "lineage_inputs": [],
@@ -1378,9 +1757,47 @@ keys the registration needs:
 | `products[].ingest_mode` | `batch` or `stream` |
 
 `glossary.json` - the body of `PUT /v1/glossary`: `{ "terms": [ ... ] }`, one entry per class,
-relation, property and taxonomy concept, with the fields `term`, `kind` (`class`, `relation`,
-`property`, `concept`), `label`, `definition`, `domain`, `fibo_iri` (string or null) and
-`describes_person` (boolean), sorted by `term`.
+relation, value property, relation attribute and taxonomy concept, with the fields `term`,
+`kind` (`class`, `relation`, `property`, `attribute`, `concept`), `label`, `other_names` (array
+of strings: the `skos:altLabel` values, sorted; may be empty), `definition`, `domain`,
+`fibo_iri` (string or null) and `describes_person` (boolean), sorted by `term`.
+
+| Kind | `term` | `domain` | `fibo_iri`, `describes_person` |
+|---|---|---|---|
+| `class` | `ifp:Issuer` | its `ifp:domain` | its FIBO link or null; its person mark |
+| `relation`, `property` | `ifp:issuedBy`, `ifp:weightPct` | its `ifp:domain` | null; false |
+| `attribute` | `ifp:revenueSharePct` (label and definition from the attribute's declaration) | the domain of its relation | null; false |
+| `concept` | the concept's address with the prefix: `tax:sector-standin/A1`; label = its `skos:prefLabel` | the domain of the scheme's concept class | null; false |
+
+Platform terms of `ifp.ttl` (2.2), the marks, the domains, the core graphs and the schemes
+themselves are not glossary entries.
+
+### 7.12 Taxonomy lists (`generated/taxonomies/<scheme>.json`)
+
+One file per scheme of `ontology/taxonomies/`, read by the generators (`ifp/seed-data`).
+`<scheme>` is the scheme's local name.
+
+```json
+{
+  "concept_class": "ifp:SectorNode",
+  "concepts": [
+    { "broader": null, "code": "A", "id": "SEC-A", "label": "Stand-in Sector A", "level": 1 },
+    { "broader": "A", "code": "A1", "id": "SEC-A1", "label": "Stand-in Group A1", "level": 2 },
+    { "broader": "A1", "code": "A1a", "id": "SEC-A1a", "label": "Stand-in Industry A1a", "level": 3 }
+  ],
+  "id_prefix": "SEC-",
+  "label": "Stand-in sector hierarchy",
+  "levels": 3,
+  "scheme": "sector-standin",
+  "stand_in_for": "GICS / ICB",
+  "synthetic": true
+}
+```
+
+`concepts` holds every concept of the scheme, sorted by `code` (the example is cut short: the
+real file has 40). `code` is the `skos:notation`; `id` is `id_prefix` + `code`; `label` is the
+`skos:prefLabel`; `broader` is the code of the `skos:broader` concept, or null; `level` is
+`ifp:level` (1 for every concept of a scheme with one level).
 
 ---
 
@@ -1412,9 +1829,9 @@ What `validate` enforces (the contract gate), each with its error code:
 | Code | Rule |
 |---|---|
 | `missing_fibo_link` | every class has `ifp:fiboEquivalent` or `ifp:noFiboEquivalent true`, not both |
-| `missing_annotation` | every class has a domain equal to its folder, at least one core graph, a label and a definition |
+| `missing_annotation` | every class has a domain equal to its folder, at least one core graph, a label and a definition; every relation and property a domain, a core graph, a label and a definition. Terms of `ifp.ttl` are exempt (2.2) |
 | `unknown_term` | a contract, mapping, projection or template uses only terms the ontology has |
-| `term_outside_contract` | a template uses only terms of its contract |
+| `term_outside_contract` | a template and a projection use only terms of the contract, and of a class narrowed by `terms.properties` only the listed properties (4.2) |
 | `forbidden_sparql` | no path of unknown length, no update, no `SERVICE`, `SELECT` or `ASK` only |
 | `parameter_mismatch` | declared parameters and `?_p_` variables are the same set |
 | `weaker_wall_rule` | section 3.4, rule 1 |
@@ -1425,9 +1842,14 @@ What `validate` enforces (the contract gate), each with its error code:
 | `unknown_operation` | a test question or a system contract names only existing operations; a system contract only operations of the projection's own contract |
 | `unknown_scope` | standing builds, test questions and registrations name only existing scopes and agents |
 | `breaking_ontology_change` | section 7.2 |
-| `taxonomy_not_stand_in` | every taxonomy scheme has `ifp:standInFor` and `ifp:synthetic true` |
-| `aggregate_rule` | a template with `aggregate: true` has a `group_size` integer column and only `enum` or `boolean` parameters; no operation name ends in `__other_region` (4.4, 7.4) |
+| `taxonomy_not_stand_in` | every taxonomy scheme has `ifp:standInFor`, `ifp:synthetic true`, `ifp:conceptClass`, `ifp:idPrefix` and `ifp:levels` (2.5) |
+| `aggregate_rule` | a template with `aggregate: true` has a `group_size` integer column, only `enum` or `boolean` parameters, a subject with a label only, no `entity` column and no `provenance_of`; no operation name ends in `__other_region` (4.4, 7.4) |
 | `stream_source_in_plan` | no projection names a data product whose `ingest.mode` is `stream` (7.6) |
+| `missing_scale` | every `xsd:decimal` property and attribute has `ifp:scale` 0 to 8; every decimal column of a template has a scale (2.4, 4.4) |
+| `attribute_name_clash` | attribute names are unique and differ from every property name (2.2) |
+| `chain_rule` | a chain's path connects; its depth is 1 to the number of its steps and at most `caps.chain_depth_cap`; `combine` is `product`, `min`, `max` or `sum` (4.3) |
+| `chunk_rule` | a chunk text reads only its subject and entities one relation away; a `refs` path uses only edges of the projection and starts at the subject (4.3) |
+| `question_rule` | `questions.yaml`: an id used twice in one cell; an unknown cell; `publish_test` on a platform operation or with nothing expected; an expected column the template does not return (4.5) |
 
 ---
 
@@ -1459,3 +1881,24 @@ What `validate` enforces (the contract gate), each with its error code:
   only `enum` or `boolean` parameters; no plan lists a stream product; the eight caps live only
   in `policy/caps.yaml`; a compiled template may carry `translated_sql`, the reserved fall-back
   to Ontop at run time.
+- After the semantics alignment (`CHANGES-AFTER-SEMANTICS.md`):
+  - stand-in schemes copy nothing of a real scheme, also not the form of its codes; a scheme
+    states its entity id prefix; the compiler writes each scheme as a flat list (7.12);
+  - a decimal has a fixed scale, stated in the ontology (`ifp:scale`) and written in one form
+    everywhere (2.4);
+  - a link node carries the relation's attributes (`ifp:<attributeName>`) and its provenance;
+    `provenance_of` may name a link node; a total (aggregate) names no entity and has no
+    record provenance;
+  - `terms.properties` limits what a template reads and what a build copies;
+  - a chunk records the entities it references, so the restriction rule can remove it;
+  - a mapping may state `attributes`, `resolve` on both ends and `when` on a series entry; a
+    product states its `row_budget`; `not_future` is a custom quality rule of the data
+    contract; `scale` is a new check kind;
+  - `questions.yaml` has the keys `cells`, `contains` and `provenance`, one operation per
+    entry, and fixed comparison rules;
+  - there are nine caps: `chain_depth_cap` (4) is new; `combine` is one of `product`, `min`,
+    `max`, `sum`;
+  - the Risk contract has five operations; `factor_exposure_changes` answers the slice
+    question;
+  - the glossary has the kind `attribute` and the field `other_names`; platform terms of
+    `ifp.ttl` get no table and no glossary entry.

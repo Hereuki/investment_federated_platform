@@ -116,7 +116,8 @@ Made by `ingest-batch` from the plans, before a product's first row is read, and
 
 ### A7. Load order
 
-Product X depends on product Y if a write of X has `resolve.table` = a class table that Y
+Product X depends on product Y if a write of X has `resolve.table` or `src_resolve.table` (the
+`to` end and the `from` end of a relation, `generated-layout.md`, 7.6) = a class table that Y
 writes (and X is not Y), or Y is in X's `lineage_inputs`. Products are loaded in dependency
 order, ties by product id. Inside one product, objects are ordered the same way. A cycle is a
 defect of the generated files: exit code 2.
@@ -157,13 +158,18 @@ the id of the failed check or rule, `payload` = the line as it arrived).
 | 1 | Parse | the line is one JSON object | `shape_violation` (`json`) |
 | 2 | **Wall tag** | from the plan's `walls` rule. `none`: `{}`. `constant`: that set. `column`: the one wall named in the column; the value must be a registered wall of this cell of the kind `wall_key` names. `rows`: the array in the column, each a registered wall. The result is sorted and without duplicates. **There is no default**: a rule that yields no value is a rejection, never "no wall" | empty or missing value: `missing_wall_tag`; unregistered wall, or wrong kind: `unknown_wall` |
 | 3 | **Residency tag** | from the plan's `residency` rule. `global`: `GLOBAL`. `cell`: this cell's region. `column`: the value of the column, which must be `GLOBAL` or this cell's region | `wrong_residency` |
-| 4 | Shape | every check of `generated/checks/<product>.checks.json` for this object with `severity: reject` (`required`, `datatype`, `pattern`, `range`, `in`, `unique` within the file, `not_future`) | `shape_violation` (the check id) |
+| 4 | Shape | every check of `generated/checks/<product>.checks.json` for this object with `severity: reject` (`required`, `datatype`, `scale`, `pattern`, `range`, `in`, `unique` within the file, `not_future`; `generated-layout.md`, 7.7) | `shape_violation` (the check id) |
 | 5 | Time | `valid_from` is a date; `valid_to`, if given, is later than `valid_from`; `known_at` is a timestamp not later than now | `bad_time` |
-| 6 | **Entity resolution** | for every write with `resolve` (`mode: must_exist`): the id exists in the named class table (any version, not retracted), or is accepted earlier in this same file | `unresolved_entity` (the table name) |
+| 6 | **Entity resolution** | for every write with `resolve` or `src_resolve` (`mode: must_exist`), so for either end of a relation: the id exists in the named class table (any version, not retracted), or is accepted earlier in this same file, or is written by this same line | `unresolved_entity` (the table name) |
 | 7 | Duplicate | a row with the same key (`id`, `valid_from`, `known_at`; for a relation `src_id`, `dst_id`, `valid_from`, `known_at`) already exists. Same content: the line is skipped and counted as `rows_duplicate`, not as a rejection. Other content: rejected | `conflicting_duplicate` |
 | 8 | Append | insert the row's writes with the tag columns | see "second barrier" |
 
 Checks with `severity: score` never reject; they only count toward the quality score (A10).
+
+Stage 5 compares `known_at` with the clock. The demo data is known up to
+`2026-12-18T18:00:00Z`, so the demo loads only when the clock is at or after that moment
+(`demo-world.md`, section 1). A relation write whose `src_id` or `dst_id` is empty is left out
+without an error; the other writes of the line are kept (`generated-layout.md`, 3.3).
 
 Tag columns of every appended row (`data-model.md`, 2.3):
 
@@ -257,7 +263,7 @@ error; products with `ingest.mode: stream` have no landing folder.
 
 ### B1. Purpose
 
-Both jobs run the data-product generators (`data-products/<product>/generator.py`) and write
+Both jobs run the data-product generators (`data-products/<family>/<product>/generator.py`) and write
 landing files. They produce the synthetic world of `demo-world.md`, the same bytes on every
 machine. They reach no network and no database.
 
@@ -379,7 +385,8 @@ cell's start with a clear message in this job's log.
   `missing_wall_tag` (the reason list has no code of its own for it).
 - An identical row that arrives again is skipped silently; only a row with the same key and
   other content is a `conflicting_duplicate`.
-- Load order is computed from the plans (resolution targets and lineage inputs).
+- Load order is computed from the plans (resolution targets of both ends of a relation, and
+  lineage inputs).
 - The quality score is per product and run: accepted rows passing all score-level checks over
   accepted rows.
 - For a product without availability dates, `known_at` is the batch's start.

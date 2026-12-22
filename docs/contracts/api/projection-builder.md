@@ -128,7 +128,10 @@ the bound `known_at <= :known_at`. `:cutoff` (the registry's `cutoff`, the manif
    (`data-model.md`, 3.3), each business table with
    `CONSTRAINT walls_in_scope CHECK (walls <@ ARRAY[<the claim's walls>]::text[])`.
 4. For every node and edge of the plan, select from its record table with the point-in-time rule
-   (`data-model.md`, 2.8) and copy the rows with their tag columns into the build table.
+   (`data-model.md`, 2.8) and copy the rows with their tag columns into the build table. A node
+   table gets only the columns the plan lists: the properties the contract has for the class
+   (`generated-layout.md`, 4.2). A property the contract does not have is not copied. An edge
+   table gets the relation's attribute columns.
 5. An edge whose source or target node was not selected is left out (counted in the log).
 6. For every entry of the plan's `series`: copy the series values of the selected subjects for
    the window into `tick_slice`, with the series form of the same rule.
@@ -136,7 +139,9 @@ the bound `known_at <= :known_at`. `:cutoff` (the registry's `cutoff`, the manif
 ### Step 2 - weight
 
 For every edge with a `weight` rule in the plan, set the `weight` column
-(`kind: attribute`: the named column times `scale`; no rule: 1).
+(`kind: attribute`: the named column times `scale`, where the column is a property column of
+the node table at one end of the edge, or an attribute column of the edge table itself;
+`kind: constant`: the value; no rule: 1).
 
 ### Step 3 - augment and analyse
 
@@ -145,16 +150,21 @@ fixed iteration counts):
 
 | Plan entry | Result table | Rule |
 |---|---|---|
-| `chains` | `reach_<chain>` | follow the steps up to `depth`; `path_weight` combines edge weights as `combine` says (`product`, `sum`, `max` or `min`); `walls` = union along the path |
+| `chains` | `reach_<chain>` | follow the steps up to `depth` (the compiler holds `depth` to at most `caps.chain_depth_cap` and to the number of steps of the path); `path_weight` combines edge weights as `combine` says (`product`, `min`, `max` or `sum`); `walls` = union along the path |
 | `derived_edges` | `d_<name>` | `jaccard`, `cosine` or `shared_neighbours` between the nodes of `between`, over the neighbours given by `via`; the `top_k` best per node; `method` = the algorithm; `walls` = union of the walls of the rows used |
 | `scores` | `score` | `pagerank` (damping 0.85, 50 iterations), `degree`, or `community` (label propagation in id order, 20 rounds); `rank` 1 = highest value |
 
 Every derived row passes the same `walls_in_scope` check, so it cannot carry a wall from outside.
+These three kinds of table have no ontology terms in the first build and are not in the Ontop
+mapping: no template reads them (`generated-layout.md`, 4.3).
 
 ### Step 4 - embed
 
 For every `chunks` profile of the plan: fill the text pattern for each subject row, give the
-chunk the subject's tag columns, call the embedding server (`POST {EMBEDDING_URL}/embed`,
+chunk the subject's tag columns, set `refs` to the entities the chunk references (the subject
+and every entity at the end of a path of the plan's `refs`, followed over the build's edge
+tables; each as `<class in snake_case>/<id>`, sorted, without duplicates), call the embedding
+server (`POST {EMBEDDING_URL}/embed`,
 `BUILDER_EMBED_BATCH` texts per call, `api/embedding.md`) and store text and vector in `chunk`.
 A vector that does not have 384 numbers fails the build (`embedding_dimension_mismatch`). Then
 create the index `USING hnsw (embedding vector_cosine_ops)`.
@@ -214,16 +224,22 @@ Structural tests:
 | S8 | through the slot, build-test session | the same probe with another build id | `false` |
 
 Question tests (standing builds): every question of `generated/questions/<agent>.json` (the
-agent whose contract has this projection) with `publish_test` in `use`, `time: latest`, and the
-build's scope slug in `scopes`:
+agent whose contract has this projection) with `publish_test` in `use`, `time: latest`, the
+build's scope slug in `scopes` and this cell (`IFP_CELL`) in `cells`. An entry of the other cell
+is skipped, not failed. `{cell}` and `{CELL}` are filled first.
 
 1. fill the compiled template `generated/templates/<contract>/<expect.operation>.json` with
    `expect.parameters` and the four identity values, exactly as the query API does;
 2. run it through the slot (`POST /v1/sparql`, with `build_id`);
 3. the test passes if: for every entry of `expect.facts`, some result row holds all its
-   `values` (compared as strings on the template's column names); the number of rows equals
-   `fact_count` when given; and no string of `must_not_contain` (with `{cell}`/`{CELL}` filled)
-   occurs anywhere in the raw result.
+   `values`, contains every text of its `contains` in the named column, and has every value of
+   its `provenance` in the `?_prov_` columns; the number of rows equals `fact_count` when given;
+   and no string of `must_not_contain` occurs anywhere in the raw result.
+
+Values are compared by the rules of `generated-layout.md`, 4.5, on the template's column names:
+an `entity` column by the id at the end of the returned address, a `decimal` column as a
+number, `integer` and `boolean` by value, every other column as exact text. The routine is
+`ifp_common.questions.matches(entry, rows, template)`, shared with the tests of the query API.
 
 The build-test session: asked from `session-service` once per build with
 `POST /v1/build-test-sessions` (assertion only; body
@@ -412,6 +428,11 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 | 30 | standing build with the clock set one year ahead and `IFP_DEMO_DATE=2026-12-18` | `as_of` is `2026-12-18`; the series tables are not empty; the question tests pass. With `IFP_DEMO_DATE` empty: `as_of` is the clock's date and each series window still ends at its newest point |
 | 31 | a registered source without a quality score | the build is made; `source_stamp.quality_score` is NULL; facts from it carry `quality_score: null` |
 | 32 | `expire --build` on a live requested build | the slot is idle when the command returns; `build.retired` reason `expired` |
+| 33 | question tests in the US cell with entries marked `cells: [eu]` and `cells: [us]` | only the US entries and the entries without `cells` are run; the build publishes |
+| 34 | comparison: a slot returns the address of `FND-GL-0001` and the weight `4.50`; the entry expects `fund: FND-GL-0001`, `weight_pct: "4.5"`; an entry with `contains` and with `provenance` | pass; a wrong id, a wrong number, a missing text or another `valid_from` fails |
+| 35 | a contract with `terms.properties` `ifp:Mandate: [ifp:name]` | `n_mandate` has the column `name` and no column `objective`; the marker text of the mandate is nowhere in the build |
+| 36 | chunk references: a chunk of a holding with `refs` to the instrument's issuer | `chunk.refs` holds the holding, the portfolio, the instrument and the issuer |
+| 37 | an edge with a weight from a relation attribute (`suppliesTo.revenueSharePct`, scale `0.01`) | `weight` is `0.35` for the planted link of `35.0` percent |
 
 ## Choices made here
 
@@ -435,5 +456,8 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 - Analysis parameters (PageRank damping 0.85, 50 iterations; label propagation, 20 rounds) are
   fixed so that builds are repeatable.
 - Edges with a missing end are left out, not failed.
+- After the semantics alignment: question tests skip entries of the other cell and compare
+  entities by id and decimals as numbers; a build copies only the properties its contract has;
+  a chunk records the entities it references.
 - A replaced build keeps its credential file while it is the `previous` build, so a rollback
   needs no new password.

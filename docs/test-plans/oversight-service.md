@@ -48,7 +48,10 @@
 
 ## Test data
 
-- A PostgreSQL with `IFP_DB_ROLE` of the platform server, database `oversight`.
+- A PostgreSQL with `IFP_DB_ROLE` of the platform server, database `oversight`. **Open point:** the contract
+  gives this service no database and no database network (`docs/contracts/topology.md`: "Keeps no data of its
+  own"; approvals are kept by `session-service`). This item and OVS-16 are to be settled against the contract
+  when the branch of this service starts.
 - Demo persons: one steward, two compliance officers, one risk analyst.
 - A fake session service for L1 that reports "same person", "no role", "sign-in too old".
 

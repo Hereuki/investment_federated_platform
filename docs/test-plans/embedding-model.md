@@ -31,7 +31,7 @@ fields) over this one shared model. A model per agent is left out (`docs/design/
 | EMB-02 | L3 | Embed one sentence | 384 numbers | brief, models |
 | EMB-03 | L3 | Embed the same sentence twice; in a batch and alone | The same vector each time (within a tiny tolerance) | build and search must match |
 | EMB-04 | L3 | Embed two near-identical sentences and one unrelated | The near-identical pair is closer than the unrelated one | sanity |
-| EMB-05 | L3 | Embed a text longer than the model's limit | A clear error or documented truncation - the builder's chunker never sends one | design 2.6 |
+| EMB-05 | L3 | Embed a text longer than the model's limit | The text is cut at 512 tokens and a vector comes back (`truncate: true` is always sent; `docs/contracts/api/embedding.md`). With `truncate: false` the answer is 422 `Validation`, a caller error that is never retried - the builder's chunker never sends one | design 2.6 |
 | EMB-06 | L3 | Build a `chunk` table with these vectors; search with a query embedded the same way | The expected chunk is first | drawing 01 step 4 |
 | EMB-07 | L3 | The manifest of a build | Names this model; a search against a build whose manifest names another model is refused | fix E3 |
 | EMB-08 | L4 | From an agent, the portal, `llm-gateway`, the other cell: connect to `embedding-eu` | No route | design 5.3, 7.2 |

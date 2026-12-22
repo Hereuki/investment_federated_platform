@@ -44,7 +44,7 @@ Cases 01 to 05 are the shared image cases (see [db-record.md](db-record.md)).
 | DBS-11 | L2 | Vector search in `chunk` of A as `r_A`; the same query text against B as `r_A` | Results from A only; B refused | EP2 embeddings |
 | DBS-12 | L2 | Read the identity row and the manifest as `r_A` | One identity row; the manifest fields are present | fix D1, E3 |
 | DBS-13 | L2 | Drop build B (as the builder's retire step) | Schema, vectors and user are gone; A is untouched | design 3.1 |
-| DBS-14 | L2 | Open 8 slots x 4 connections + 3 query API instances' connections + the builder's | Below 200; no "too many connections" | fix C2 |
+| DBS-14 | L2 | Open 8 slots x 4 connections + the connections of the 3 query API instances on the serving database network (`query-api`, `systems-query`, `xregion-query`) + the builder's | Below 200; no "too many connections" | fix C2 |
 | DBS-15 | L2 | As `r_A`: read table statistics of schema B | Row-count estimates may be visible: accepted and written down; no row content is | accepted weak point |
 | DBS-16 | L4 | From `tick-ingest`, the portal, an agent, `ask-service`: connect to `serving-db` | No route | fix C3, design 14 |
 | DBS-17 | L4 | In the running stack: every build's reader tries every other build's schema | All refused | risk 1 |

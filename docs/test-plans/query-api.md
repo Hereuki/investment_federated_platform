@@ -1,8 +1,8 @@
-# Test plan - query-api (three instances)
+# Test plan - query-api (four instances)
 
 | | |
 |---|---|
-| Element | One image, three instances per cell: `query-api-<cell>` (agents), `steward-query-<cell>` (steward route), `systems-query-<cell>` (other internal systems) |
+| Element | One image, four instances per cell: `query-api-<cell>` (agents), `steward-query-<cell>` (steward route), `systems-query-<cell>` (other internal systems), `xregion-query-<cell>` (answers the cross-region broker with totals only; its cases are in [xregion-broker.md](xregion-broker.md)) |
 | Folder | `services/query-api/` |
 | Design | sections 2.3, 3.2, 3.3, 4.2 (steps 10-13), 4.5, 5.2, 7.2, 14 |
 | Enforcement | **EP3** - the only way to data |
@@ -70,7 +70,7 @@
 | QRY-27 | L4 | Generated requests against every OpenAPI document (`contract-tests`) | No response breaks its schema; every error has the standard error body; no 5xx | conventions: errors |
 | QRY-28 | L1 | `catalog_lookup` with a {`M-EU-001`} session | Entries describing `M-EU-002` or `RL-EU-01` data are absent | fix B3 |
 | QRY-29 | L2 | The per-contract fallback switch "stored SQL" is on for the slice template | The same facts as through Ontop | decision D14 |
-| QRY-30 | L4 | Search the three instances' logs for marker values and questions | None found | conventions: logs |
+| QRY-30 | L4 | Search the four instances' logs for marker values and questions | None found | conventions: logs |
 | QRY-31 | L1 | Start the service | `release.loaded` carries the fingerprint of the baked contracts, mappings and policy data | fix E2 |
 
 ## Test data

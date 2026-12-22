@@ -108,7 +108,7 @@ or regenerated after each merge.
   - `docker compose up --build -d` then `docker compose wait welcome`* -> exit code 0; `docker compose logs
     welcome` shows the five addresses.
   - `docker compose ps` -> every standing container "healthy"; 10 slots, 2 steward Ontop endpoints, 8 agent
-    containers, 3 query API instances and 6 database servers per cell (CPS-04).
+    containers, 4 query API instances and 6 database servers per cell (CPS-04).
   - Compose file checks CPS-02 to CPS-22 pass, including the network table and the call matrix (CPS-08,
     CPS-09).
   - `curl http://localhost:8080/` from the host -> a placeholder page; ports 8081, 8082, 8090, 8091 answer.
@@ -485,7 +485,7 @@ All of these start from S1 and can be built in parallel, except where noted.
 
 - **Delivers**: first a written threat-model review of the cross-region outline (design 7.8); then the
   broker, the cross-region context, aggregate-only sessions, minimum group size and query budget, the
-  aggregate flag on envelopes. `ask-service` hands the request to the broker over the network `xr-<cell>`
+  aggregate flag on envelopes. `ask-service` hands the request to the broker over the network `<cell>-xr`
   (design 7.2, and the call-matrix row `ask-service` -> `xregion-broker` in design 14). The broker joins the
   default start.
 - **Folders**: `docs/` (the review), `services/xregion-broker/`, `services/query-api/`,
@@ -581,8 +581,8 @@ is widened, and the real models come after the stub has carried the first answer
 
 | # | Risk | What we do about it |
 |---|---|---|
-| 1 | **The skeleton is harder than it looks**: about 100 containers*, about 60 networks* with explicit address ranges, health checks for images with no shell, start order with one-shot jobs. If it is wrong, every later branch suffers | It is the first branch and has its own test plan (`compose-files.md`). The network table and call matrix are tested against the files from day one |
-| 2 | **The machine is too small.** The target is about 48 GB of memory limits and a 32 GB minimum; nothing is measured yet* | Limits on every service; `preflight` warning; `LOCAL_ROUTE=stub` for weak machines; measure after branches 01, 16 and 28, not only at the end |
+| 1 | **The skeleton is harder than it looks**: 121 containers (102 standing, 19 jobs) and 72 networks with explicit address ranges, health checks for images with no shell, start order with one-shot jobs. If it is wrong, every later branch suffers | It is the first branch and has its own test plan (`compose-files.md`). The network table and call matrix are tested against the files from day one |
+| 2 | **The machine is too small.** The memory limits of the default start add up to exactly 49,152 MiB (48 GiB) and the minimum is 32 GB; the idle skeleton was measured at about 9.2 GiB, the real services are not measured yet* | Limits on every service; `preflight` warning; `LOCAL_ROUTE=stub` for weak machines; measure after branches 01, 16 and 28, not only at the end |
 | 3 | **The Ontop supervisor is our own and untested***: stopping and starting Java in place, the admission check, memory under load | Branch 14 comes early in the slice; ONT-06 to ONT-17 at L2; the fallback "translate at build time" is kept alive (QRY-29) |
 | 4 | **The small local model cannot plan tool calls** or is too slow on a processor* | The `guided` plan mode; the stub carries all barrier tests; branch 28 records time and pass rate; the owner sets the pass mark |
 | 5 | **The token chain is new.** A mistake is a wall breach | Formats written once (branch 02), implemented once (branch 03), with the refusal cases as unit tests before any service uses them; the hostile agent |

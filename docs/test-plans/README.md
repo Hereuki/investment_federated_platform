@@ -163,7 +163,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 | ask-service | [ask-service.md](ask-service.md) | ASK |
 | session-service | [session-service.md](session-service.md) | SES |
 | registry-api | [registry-api.md](registry-api.md) | REG |
-| query-api (three instances) | [query-api.md](query-api.md) | QRY |
+| query-api (four instances) | [query-api.md](query-api.md) | QRY |
 | llm-gateway | [llm-gateway.md](llm-gateway.md) | LLM |
 | catalog-api | [catalog-api.md](catalog-api.md) | CAT |
 | audit-service | [audit-service.md](audit-service.md) | AUD |

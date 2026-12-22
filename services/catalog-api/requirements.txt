@@ -3,4 +3,13 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# A registered contract must be an ODCS 3.2 document (CAT-02): the schema in app/odcs/ is
+# checked with jsonschema, the same version the semantics checker uses (tests/semantics).
+jsonschema==4.26.0
+
+# --- pulled in by jsonschema
+attrs==26.1.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==2026.9.1

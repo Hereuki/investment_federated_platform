@@ -102,13 +102,13 @@
     "openapi/risk.openapi.json": "sha256:28a9c56209a65c999383a0471475da8f254ff074cb6ae2c611ea9c7d686f5442",
     "openapi/sys-sample-dashboard.openapi.json": "sha256:b0033a5f3dab9684e8fc8b62c098cf8878b7be1818ddd10052600d63de09883d",
     "openapi/trading.openapi.json": "sha256:147f6e7ed9f862fa15b8f5730fde0ae80135277d4e26cd4fa3d077ec74344eaf",
-    "policy/bundle/.manifest": "sha256:61a0433eb42af369a62815147ac4127fa05a2014220bf04b097f81bab0c3e222",
+    "policy/bundle/.manifest": "sha256:f0d2ab58ee90d7308bb9c669f7765fefbf447d2c8505ca364032cd12644de079",
     "policy/bundle/data.json": "sha256:c035622470fdfa46e5c7204642ffac7671ba07fc3099bfb4af1bc923ebb966be",
-    "policy/bundle/ifp/build.rego": "sha256:46f299b7d43f4417194c732c443f8dc1ebd2c32687fd7af4ee588f8b6f7533e7",
-    "policy/bundle/ifp/model.rego": "sha256:df27a5557e5b19e846a462645a0b098b82c73607f0dd9cba8f973c01d36a1243",
-    "policy/bundle/ifp/query.rego": "sha256:a66729d47ed007617d141f76785ca86a6752e65bfce5152a8edfbd700acd632c",
-    "policy/bundle/ifp/session.rego": "sha256:eb22a0da5de625e782ba928edfa234dc1f614a7838073b7e98cd1f7e6cbbe5e3",
-    "policy/bundle/system/authz.rego": "sha256:07ff5a89aa216938186d7d77d83b741fe7f4a948429265cd6f3a424d84bcf79f",
+    "policy/bundle/ifp/build.rego": "sha256:73b5c1753af402ad6dc7c74f23186b3446f090a926dcfcd5ead95943849d4b57",
+    "policy/bundle/ifp/model.rego": "sha256:69876d6f2986d1b87acdc286b6b90aa6e2dca8ab78012ef657e1c95636b78c66",
+    "policy/bundle/ifp/query.rego": "sha256:4f943ed3d699fd288dd1c7f38be071508a12092d6af21d435fa0beab83b07039",
+    "policy/bundle/ifp/session.rego": "sha256:e9fadafdb23d15ae39493e49dbc03f2e51bd0764858338de7c6ede8a1686ebe1",
+    "policy/bundle/system/authz.rego": "sha256:0ed3c063cd450c045e168eac9a4956aa7aec9262ba490d92ae6bcdef6ca3d556",
     "policy/data.json": "sha256:c035622470fdfa46e5c7204642ffac7671ba07fc3099bfb4af1bc923ebb966be",
     "questions/client.json": "sha256:645f63acc9fe00230e9a2f86a60590f49127cf4ee5d32ddab5bbb85202d2baa5",
     "questions/client.tests.json": "sha256:62860289bbcc1d6abddd90a60f604133547362f74d6c1d02452570230c12f460",
@@ -168,9 +168,9 @@
     "contracts": "sha256:2c945113d019e4611434fd90a2c5951acab3d916fe4c0f85fa494b82330dd1a4",
     "mappings": "sha256:cc3f09a3e3bd4f5f239514ed59aaca8be90f48318cb0f8696ee173f5e4659eb5",
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
-    "policy": "sha256:f15adb3de709eb710f51f8208835ed7270050ce490c6cb8298b99bf9de915529",
+    "policy": "sha256:44350bf069782fae0ec3abd4c9b458b312c3204386788f77f8427a578a7e31ca",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
     "templates": "sha256:d66689e9ce5065b261aee0b6f64d7c5f4d65474a7e3a40175385fea7d3cadbf9"
   },
-  "release": "sha256:21a4883d3f8061d6d0f4ac16df666c64fec69f36946652dae4f89e241c573ef4"
+  "release": "sha256:15ce48a1b1ccbca848430582eaf00fab5e5f3ead11d076772826648cfa58eeb0"
 }

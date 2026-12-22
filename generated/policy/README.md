@@ -7,7 +7,7 @@ services. The layout is fixed in `docs/contracts/generated-layout.md`, section 7
 generated/policy/
   data.json                 the policy data (the same bytes as bundle/data.json)
   bundle/
-    .manifest               revision (the "policy" part of release.json) and roots ("ifp", "system")
+    .manifest               revision (the policy fingerprint) and roots ("ifp", "system")
     data.json               policy data under the key "ifp"
     ifp/session.rego        may this person open this session?
     ifp/query.rego          may this query run?
@@ -16,34 +16,27 @@ generated/policy/
     system/authz.rego       who may use OPA's own HTTP interface
 ```
 
-Written by the schema compiler (`compiler/`): do not edit here; change the sources and compile
-again (`compiler/README.md`). The files stay committed, so the image builds without running the
+Written by the schema compiler (`compiler/`), which calls the policy's own renderer,
+`policy/render_bundle.py`: do not edit here; change `policy/` (or a contract) and compile again
+(`compiler/README.md`). The files stay committed, so the image builds without running the
 compiler.
 
-## Where the content comes from today
-
-`data.json` is the real policy data: the walls, wall scopes, standing builds, role table,
-purposes, model routing and the nine caps of `generated-layout.md`, section 5, and every contract.
-
-Branch 07 (`feat/policy-opa-bundle`) writes the sources, `policy/`. Until it is merged the
-compiler reads its bootstrap copy, `compiler/bootstrap/policy/`, which holds the YAML exactly as
-section 5 writes it and the deny-all rules of the skeleton. So the decisions are still the
-skeleton's:
-
-| Decision path | Value until branch 07 |
-|---|---|
-| `ifp/session/allow` | `false` |
-| `ifp/query/allow` | `false` |
-| `ifp/build/allow` | `false` |
-| `ifp/model/routes` | `[]` (no route) |
-
-`system/authz.rego` is already the real rule: OPA's interface answers health checks and
-decisions under `data.ifp`, and refuses every write to policy or data.
+- `data.json`: the walls, wall scopes, standing builds, role table, purposes, model routing and
+  the nine caps of `policy/`, and every contract of `agents/` and `systems/`. Sorted keys, a
+  two-space indent, ASCII only, a final newline.
+- The rules are `policy/rego/<name>.rego`, copied unchanged (not the `_test.rego` files).
+- The revision in `.manifest` is `"sha256:"` + the SHA-256 of the sorted lines
+  `"policy/<path> <file sha256>\n"` over every file here except `.manifest`. It is the `policy`
+  part of `generated/release.json`; the compiler refuses to write a release where they differ.
 
 ## Tests
 
-The tests are with the image: `deploy/images/opa/tests/`. Run them with
+The rules and the rendered bundle are tested with the image:
 
 ```
 docker build -f deploy/images/opa/Dockerfile --target test .
 ```
+
+That stage also checks that these files equal a fresh render of `policy/`. The compiler's own
+check (`docker build --target test -f compiler/Dockerfile .`) does the same as part of
+"generated/ is current".

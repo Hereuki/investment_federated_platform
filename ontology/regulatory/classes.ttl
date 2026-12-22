@@ -1,0 +1,35 @@
+# Domain: regulatory.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+# This domain has no relation and no property of its own. Relations that end
+# at its classes live with their subject class (ifp:domiciledIn, ifp:governedBy
+# in instruments; ifp:subjectTo in clients). Its classes use the shared
+# properties ifp:name, ifp:countryCode and ifp:code.
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+# FIBO link: FIBO itself has no jurisdiction class any more. It uses the class
+# Jurisdiction of the OMG Commons library
+# (https://www.omg.org/spec/Commons/RegulatoryAgencies/Jurisdiction), which is
+# outside the FIBO namespace. So this class carries the "no equivalent" mark.
+ifp:Jurisdiction a owl:Class ;
+    rdfs:label "Jurisdiction" ;
+    skos:altLabel "country of domicile", "legal home" ;
+    skos:definition "A country or territory with its own law, in which a fund can be established." ;
+    ifp:domain "regulatory" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:noFiboEquivalent true .
+
+ifp:Regulation a owl:Class ;
+    rdfs:label "Regulation" ;
+    skos:altLabel "rule", "regulatory regime" ;
+    skos:definition "A set of rules, made under a law, that a fund or a mandate must follow. The regulations held here are invented stand-ins." ;
+    ifp:domain "regulatory" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/Law/LegalCapacity/Regulation> .

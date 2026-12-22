@@ -1,0 +1,36 @@
+# Shapes of the domain: ESG.
+
+@prefix ifp: <https://ifp.example/ontology#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ifp:EsgAssessmentShape a sh:NodeShape ;
+    sh:targetClass ifp:EsgAssessment ;
+    sh:property [ sh:path ifp:totalScore ;       sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:environmentScore ; sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:socialScore ;      sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:governanceScore ;  sh:datatype xsd:decimal ; sh:maxCount 1 ;
+                  sh:minInclusive 0 ; sh:maxInclusive 100 ] ;
+    sh:property [ sh:path ifp:assessmentDate ;   sh:datatype xsd:date ;    sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:assesses ;         sh:class ifp:Issuer ] .
+
+ifp:EsgTopicShape a sh:NodeShape ;
+    sh:targetClass ifp:EsgTopic ;
+    sh:property [ sh:path ifp:name ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:code ;           sh:datatype xsd:string ;  sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:pattern "^[ESG][1-9]?$" ] ;
+    sh:property [ sh:path ifp:hierarchyLevel ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:minInclusive 1 ; sh:maxInclusive 2 ] .
+
+ifp:EngagementShape a sh:NodeShape ;
+    sh:targetClass ifp:Engagement ;
+    sh:property [ sh:path ifp:summary ;          sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:engagementStatus ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( "open" "closed" ) ] ;
+    sh:property [ sh:path ifp:engagementDate ;   sh:datatype xsd:date ;   sh:maxCount 1 ] ;
+    sh:property [ sh:path ifp:engagesWith ;      sh:class ifp:Issuer ] ;
+    sh:property [ sh:path ifp:concernsTopic ;    sh:class ifp:EsgTopic ] ;
+    sh:property [ sh:path ifp:ledBy ;            sh:class ifp:Employee ] .

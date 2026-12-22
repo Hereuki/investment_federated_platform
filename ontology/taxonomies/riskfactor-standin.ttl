@@ -1,0 +1,60 @@
+# Stand-in risk-factor scheme.
+#
+# Invented. It takes the place of a licensed risk-factor model, for which no
+# licence is held. It has one level: 8 factors. The factor ideas are common
+# textbook ones; no name, code, definition or number of a licensed model
+# appears here.
+#
+# The entity of a factor is id:risk_factor/FAC-<code>.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix tax:  <https://ifp.example/taxonomy/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+tax:riskfactor-standin a skos:ConceptScheme ;
+    skos:prefLabel "Stand-in risk-factor scheme" ;
+    skos:definition "An invented set of eight risk factors used to describe what drives a portfolio's risk." ;
+    ifp:standInFor "Barra" ;
+    ifp:synthetic true ;
+    ifp:conceptClass ifp:RiskFactor ;
+    ifp:levels 1 .
+
+tax:riskfactor-standin\/VALUE a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "VALUE" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Value Factor" ;
+    skos:definition "The invented factor for cheapness: instruments whose price is low compared with what the issuer earns or owns." .
+
+tax:riskfactor-standin\/MOMENTUM a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "MOMENTUM" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Momentum Factor" ;
+    skos:definition "The invented factor for recent price trend: instruments whose price has risen more than others lately." .
+
+tax:riskfactor-standin\/SIZE a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "SIZE" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Size Factor" ;
+    skos:definition "The invented factor for issuer size: instruments of large issuers against those of small ones." .
+
+tax:riskfactor-standin\/QUALITY a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "QUALITY" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Quality Factor" ;
+    skos:definition "The invented factor for sound finances: issuers with steady profits and little debt." .
+
+tax:riskfactor-standin\/LOWVOL a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "LOWVOL" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Low Volatility Factor" ;
+    skos:definition "The invented factor for calm prices: instruments whose price swings less than others." .
+
+tax:riskfactor-standin\/GROWTH a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "GROWTH" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Growth Factor" ;
+    skos:definition "The invented factor for fast-growing issuers: sales and profits that rise quicker than others." .
+
+tax:riskfactor-standin\/YIELD a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "YIELD" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Yield Factor" ;
+    skos:definition "The invented factor for income: instruments that pay out much cash compared with their price." .
+
+tax:riskfactor-standin\/LIQUIDITY a skos:Concept ;
+    skos:inScheme tax:riskfactor-standin ; skos:notation "LIQUIDITY" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Liquidity Factor" ;
+    skos:definition "The invented factor for ease of trading: instruments that change hands often and in size." .

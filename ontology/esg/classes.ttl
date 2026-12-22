@@ -1,0 +1,137 @@
+# Domain: ESG (environmental, social and governance).
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:EsgAssessment a owl:Class ;
+    rdfs:label "ESG assessment" ;
+    skos:altLabel "ESG score", "ESG rating" ;
+    skos:definition "A scored view of how well one issuer handles environmental, social and governance matters, made on one date." ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/FND/Arrangements/Ratings/Rating> .
+
+ifp:EsgTopic a owl:Class ;
+    rdfs:label "ESG topic" ;
+    skos:altLabel "ESG pillar" ;
+    skos:definition "One node of the ESG framework: a pillar, or a topic inside a pillar. The framework is an invented stand-in." ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" ;
+    ifp:noFiboEquivalent true .
+
+ifp:Engagement a owl:Class ;
+    rdfs:label "Engagement" ;
+    skos:altLabel "stewardship engagement" ;
+    skos:definition "A dialogue the firm holds with an issuer, as an investor, to change how the issuer acts on an ESG matter." ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" ;
+    ifp:noFiboEquivalent true .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:assesses a owl:ObjectProperty ;
+    rdfs:label "assesses" ;
+    skos:altLabel "assessment of" ;
+    skos:definition "The ESG assessment is about the issuer." ;
+    rdfs:domain ifp:EsgAssessment ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:engagesWith a owl:ObjectProperty ;
+    rdfs:label "engages with" ;
+    skos:altLabel "engagement with" ;
+    skos:definition "The engagement is held with the issuer." ;
+    rdfs:domain ifp:Engagement ;
+    rdfs:range ifp:Issuer ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:concernsTopic a owl:ObjectProperty ;
+    rdfs:label "concerns topic" ;
+    skos:altLabel "engagement topic" ;
+    skos:definition "The engagement is about the ESG topic." ;
+    rdfs:domain ifp:Engagement ;
+    rdfs:range ifp:EsgTopic ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:ledBy a owl:ObjectProperty ;
+    rdfs:label "led by" ;
+    skos:altLabel "engagement lead" ;
+    skos:definition "The engagement is led by the employee." ;
+    rdfs:domain ifp:Engagement ;
+    rdfs:range ifp:Employee ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship", "people_governance" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:totalScore a owl:DatatypeProperty ;
+    rdfs:label "total score" ;
+    skos:altLabel "ESG total score" ;
+    skos:definition "The overall ESG score of an assessment, from 0 (worst) to 100 (best)." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:environmentScore a owl:DatatypeProperty ;
+    rdfs:label "environment score" ;
+    skos:definition "The score for environmental matters, from 0 to 100." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:socialScore a owl:DatatypeProperty ;
+    rdfs:label "social score" ;
+    skos:definition "The score for social matters, from 0 to 100." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:governanceScore a owl:DatatypeProperty ;
+    rdfs:label "governance score" ;
+    skos:definition "The score for governance matters, from 0 to 100." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:assessmentDate a owl:DatatypeProperty ;
+    rdfs:label "assessment date" ;
+    skos:altLabel "assessed on" ;
+    skos:definition "The day an ESG assessment was made." ;
+    rdfs:range xsd:date ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:summary a owl:DatatypeProperty ;
+    rdfs:label "summary" ;
+    skos:definition "A short text saying what an engagement is about." ;
+    rdfs:range xsd:string ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:engagementStatus a owl:DatatypeProperty ;
+    rdfs:label "engagement status" ;
+    skos:definition "Where an engagement stands: open or closed." ;
+    rdfs:range xsd:string ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .
+
+ifp:engagementDate a owl:DatatypeProperty ;
+    rdfs:label "engagement date" ;
+    skos:definition "The day an engagement started." ;
+    rdfs:range xsd:date ;
+    ifp:domain "esg" ;
+    ifp:coreGraph "esg_stewardship" .

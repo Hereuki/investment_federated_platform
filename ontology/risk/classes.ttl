@@ -1,0 +1,69 @@
+# Domain: risk factors.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---------------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------------
+
+ifp:RiskFactor a owl:Class ;
+    rdfs:label "Risk factor" ;
+    skos:altLabel "factor", "style factor" ;
+    skos:definition "A common driver of risk and return that many instruments share, such as cheapness or recent price trend. The set of factors is an invented stand-in." ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" ;
+    ifp:noFiboEquivalent true .
+
+ifp:FactorExposure a owl:Class ;
+    rdfs:label "Factor exposure" ;
+    skos:altLabel "factor loading", "exposure" ;
+    skos:definition "How strongly one portfolio moves with one risk factor." ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" ;
+    ifp:noFiboEquivalent true .
+
+ifp:Benchmark a owl:Class ;
+    rdfs:label "Benchmark" ;
+    skos:altLabel "index", "reference index" ;
+    skos:definition "A market index that a portfolio is measured against." ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "fund_mandate_benchmark" ;
+    ifp:fiboEquivalent <https://spec.edmcouncil.org/fibo/ontology/IND/MarketIndices/BasketIndices/ReferenceIndex> .
+
+# ---------------------------------------------------------------------------
+# Relations
+# ---------------------------------------------------------------------------
+
+ifp:exposureOf a owl:ObjectProperty ;
+    rdfs:label "exposure of" ;
+    skos:altLabel "exposed portfolio" ;
+    skos:definition "The factor exposure belongs to the portfolio." ;
+    rdfs:domain ifp:FactorExposure ;
+    rdfs:range ifp:Portfolio ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" .
+
+ifp:toFactor a owl:ObjectProperty ;
+    rdfs:label "to factor" ;
+    skos:altLabel "exposure factor" ;
+    skos:definition "The factor exposure is an exposure to the risk factor." ;
+    rdfs:domain ifp:FactorExposure ;
+    rdfs:range ifp:RiskFactor ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" .
+
+# ---------------------------------------------------------------------------
+# Properties
+# ---------------------------------------------------------------------------
+
+ifp:exposureValue a owl:DatatypeProperty ;
+    rdfs:label "exposure value" ;
+    skos:altLabel "exposure size" ;
+    skos:definition "The size of a factor exposure. A positive number means the portfolio moves with the factor, a negative number against it. Zero means no exposure." ;
+    rdfs:range xsd:decimal ;
+    ifp:domain "risk" ;
+    ifp:coreGraph "risk_factor_exposure" .

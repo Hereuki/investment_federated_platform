@@ -1,0 +1,279 @@
+# The investment ontology - header.
+#
+# This file holds the prefixes, the version, the annotation properties and the
+# platform terms. The business terms live in the eight domain folders next to
+# this file. Every term in this file is a platform term: teams do not declare
+# it and the rules for domain terms (domain, core graph) do not apply to it.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Prefixes used in the other files of this folder:
+#   id:   <https://ifp.example/id/>         entity addresses, id:<class in snake_case>/<id>
+#   tax:  <https://ifp.example/taxonomy/>   taxonomy concepts, tax:<scheme>/<notation>
+#   sh:   <http://www.w3.org/ns/shacl#>     shapes
+
+<https://ifp.example/ontology> a owl:Ontology ;
+    rdfs:label "Investment ontology" ;
+    skos:definition "The shared vocabulary of the platform: classes, relations, properties and shapes, in eight domains. It is lean and written for this platform. Every class links to its FIBO equivalent or says that there is none. All taxonomy content is invented." ;
+    owl:versionInfo "1.0.0" .
+
+# ---------------------------------------------------------------------------
+# Annotation properties
+# ---------------------------------------------------------------------------
+
+ifp:domain a owl:AnnotationProperty ;
+    rdfs:label "ontology domain" ;
+    skos:definition "The ontology domain a term belongs to. The value is the name of the folder the term is written in." .
+
+ifp:coreGraph a owl:AnnotationProperty ;
+    rdfs:label "core graph" ;
+    skos:definition "A core graph a term belongs to. The value is the short name of one of the eight core graphs. A term may belong to more than one." .
+
+ifp:fiboEquivalent a owl:AnnotationProperty ;
+    rdfs:label "FIBO equivalent" ;
+    skos:definition "The address of the class in the public Financial Industry Business Ontology (FIBO) that means the same as this class." .
+
+ifp:noFiboEquivalent a owl:AnnotationProperty ;
+    rdfs:label "no FIBO equivalent" ;
+    skos:definition "Says, with the value true, that FIBO has no class that means the same as this class. A class has either this mark or a FIBO equivalent, never both." .
+
+ifp:describesPerson a owl:AnnotationProperty ;
+    rdfs:label "describes a person" ;
+    skos:definition "Says, with the value true, that every entity of this class describes a natural person. The audit store encrypts stored text about such an entity with a key of its own." .
+
+ifp:attribute a owl:AnnotationProperty ;
+    rdfs:label "relation attribute" ;
+    skos:definition "Declares a value carried by a relation, such as the revenue share of a supply link. The declaration gives the name of the value and its type." .
+
+ifp:datatype a owl:AnnotationProperty ;
+    rdfs:label "attribute type" ;
+    skos:definition "The type of a relation attribute, one of the six types the platform supports." .
+
+ifp:standInFor a owl:AnnotationProperty ;
+    rdfs:label "stands in for" ;
+    skos:definition "Names the kind of licensed scheme an invented taxonomy takes the place of. No content of that scheme is held." .
+
+ifp:synthetic a owl:AnnotationProperty ;
+    rdfs:label "synthetic" ;
+    skos:definition "Says, with the value true, that a taxonomy is invented." .
+
+ifp:conceptClass a owl:AnnotationProperty ;
+    rdfs:label "concept class" ;
+    skos:definition "The class whose entities the concepts of a taxonomy become." .
+
+ifp:levels a owl:AnnotationProperty ;
+    rdfs:label "number of levels" ;
+    skos:definition "How many levels a taxonomy has." .
+
+ifp:level a owl:AnnotationProperty ;
+    rdfs:label "level" ;
+    skos:definition "The level of a concept in its taxonomy. The top level is 1." .
+
+ifp:graphKind a owl:AnnotationProperty ;
+    rdfs:label "kind of core graph" ;
+    skos:definition "Whether a core graph is an entity graph (things and how they are tied) or an analytical graph (measures and links used for analysis)." .
+
+# Note: inside an ifp:attribute declaration, ifp:name gives the attribute's
+# name. The same term is the data property "name" of the instruments domain.
+
+# ---------------------------------------------------------------------------
+# The eight ontology domains
+# ---------------------------------------------------------------------------
+
+ifp:OntologyDomain a owl:Class ;
+    rdfs:label "Ontology domain" ;
+    skos:definition "One of the eight subject areas of the ontology. Each is a folder, and every business term lives in exactly one of them." ;
+    ifp:noFiboEquivalent true .
+
+ifp:OntologyDomain-instruments a ifp:OntologyDomain ;
+    skos:notation "instruments" ;
+    rdfs:label "Securities and instruments" ;
+    skos:definition "Issuers, the instruments they issue, the venues where instruments trade, and funds." .
+
+ifp:OntologyDomain-sectors a ifp:OntologyDomain ;
+    skos:notation "sectors" ;
+    rdfs:label "Sector classification" ;
+    skos:definition "The sector hierarchy used to group issuers by line of business." .
+
+ifp:OntologyDomain-esg a ifp:OntologyDomain ;
+    skos:notation "esg" ;
+    rdfs:label "ESG" ;
+    skos:definition "Environmental, social and governance assessments of issuers, the topics they cover, and stewardship engagements." .
+
+ifp:OntologyDomain-risk a ifp:OntologyDomain ;
+    skos:notation "risk" ;
+    rdfs:label "Risk factors" ;
+    skos:definition "Risk factors, the exposure of portfolios to them, and benchmarks." .
+
+ifp:OntologyDomain-clients a ifp:OntologyDomain ;
+    skos:notation "clients" ;
+    rdfs:label "Clients and mandates" ;
+    skos:definition "Clients, their contacts, their mandates, and the portfolios, holdings and restrictions of those mandates." .
+
+ifp:OntologyDomain-regulatory a ifp:OntologyDomain ;
+    skos:notation "regulatory" ;
+    rdfs:label "Regulatory" ;
+    skos:definition "Jurisdictions and the regulations that govern funds and mandates." .
+
+ifp:OntologyDomain-governance a ifp:OntologyDomain ;
+    skos:notation "governance" ;
+    rdfs:label "Corporate governance" ;
+    skos:definition "People who lead issuers, the roles they hold, staff of the firm, and deal events that concern issuers." .
+
+ifp:OntologyDomain-macro a ifp:OntologyDomain ;
+    skos:notation "macro" ;
+    rdfs:label "Macro indicators" ;
+    skos:definition "Economy-wide indicators and what is sensitive to them." .
+
+# ---------------------------------------------------------------------------
+# The eight core graphs
+# ---------------------------------------------------------------------------
+
+ifp:CoreGraph a owl:Class ;
+    rdfs:label "Core graph" ;
+    skos:definition "One of eight named parts of the knowledge graph. A core graph is a group of classes and relations, not a separate store." ;
+    ifp:noFiboEquivalent true .
+
+ifp:CoreGraph-security_corporate a ifp:CoreGraph ;
+    skos:notation "security_corporate" ;
+    rdfs:label "Security and corporate structure" ;
+    skos:definition "Issuers, their instruments, venues, sectors and deal events." ;
+    ifp:graphKind "entity" .
+
+ifp:CoreGraph-fund_mandate_benchmark a ifp:CoreGraph ;
+    skos:notation "fund_mandate_benchmark" ;
+    rdfs:label "Fund, mandate and benchmark" ;
+    skos:definition "Funds and mandates, their portfolios and holdings, benchmarks, and the jurisdictions and regulations that apply." ;
+    ifp:graphKind "entity" .
+
+ifp:CoreGraph-people_governance a ifp:CoreGraph ;
+    skos:notation "people_governance" ;
+    rdfs:label "People and governance" ;
+    skos:definition "People and the roles they hold at issuers or in the firm." ;
+    ifp:graphKind "entity" .
+
+ifp:CoreGraph-client a ifp:CoreGraph ;
+    skos:notation "client" ;
+    rdfs:label "Client" ;
+    skos:definition "Clients, their contacts, and what they asked for in their mandates." ;
+    ifp:graphKind "entity" .
+
+ifp:CoreGraph-risk_factor_exposure a ifp:CoreGraph ;
+    skos:notation "risk_factor_exposure" ;
+    rdfs:label "Risk factor and exposure" ;
+    skos:definition "Risk factors and how strongly each portfolio is exposed to them." ;
+    ifp:graphKind "analytical" .
+
+ifp:CoreGraph-esg_stewardship a ifp:CoreGraph ;
+    skos:notation "esg_stewardship" ;
+    rdfs:label "ESG and stewardship" ;
+    skos:definition "ESG assessments of issuers and the firm's engagements with them." ;
+    ifp:graphKind "analytical" .
+
+ifp:CoreGraph-supply_chain_peer a ifp:CoreGraph ;
+    skos:notation "supply_chain_peer" ;
+    rdfs:label "Supply chain and peer" ;
+    skos:definition "Which issuer supplies which, and which issuers are peers." ;
+    ifp:graphKind "analytical" .
+
+ifp:CoreGraph-macro_linkages a ifp:CoreGraph ;
+    skos:notation "macro_linkages" ;
+    rdfs:label "Macro linkages" ;
+    skos:definition "Macro indicators and the issuers that are sensitive to them." ;
+    ifp:graphKind "analytical" .
+
+# ---------------------------------------------------------------------------
+# Platform terms: the build identity
+# ---------------------------------------------------------------------------
+
+ifp:Build a owl:Class ;
+    rdfs:label "Build" ;
+    skos:definition "The identity of one build: a prepared copy of one agent's cut of the graph for one wall scope, one region and one pair of times. Every build holds exactly one such entity, and every query checks it." ;
+    ifp:noFiboEquivalent true .
+
+ifp:buildId a owl:DatatypeProperty ;
+    rdfs:label "build id" ;
+    skos:definition "The id of the build." ;
+    rdfs:domain ifp:Build ;
+    rdfs:range xsd:string .
+
+ifp:buildProjection a owl:DatatypeProperty ;
+    rdfs:label "build projection" ;
+    skos:definition "The projection the build was made from, for example risk." ;
+    rdfs:domain ifp:Build ;
+    rdfs:range xsd:string .
+
+ifp:buildWallScope a owl:DatatypeProperty ;
+    rdfs:label "build wall scope" ;
+    skos:definition "The wall scope the build was made for, for example eu-m001." ;
+    rdfs:domain ifp:Build ;
+    rdfs:range xsd:string .
+
+ifp:buildRegion a owl:DatatypeProperty ;
+    rdfs:label "build region" ;
+    skos:definition "The region the build belongs to: EU or US." ;
+    rdfs:domain ifp:Build ;
+    rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Platform terms: provenance of any entity
+# ---------------------------------------------------------------------------
+
+ifp:recSource a owl:DatatypeProperty ;
+    rdfs:label "source data product" ;
+    skos:altLabel "data product", "source" ;
+    skos:definition "The data product an entity's row came from, for example internal.holdings." ;
+    rdfs:range xsd:string .
+
+ifp:recValidFrom a owl:DatatypeProperty ;
+    rdfs:label "valid from" ;
+    skos:definition "The first day the row is true in the world." ;
+    rdfs:range xsd:date .
+
+ifp:recValidTo a owl:DatatypeProperty ;
+    rdfs:label "valid to" ;
+    skos:definition "The first day the row is no longer true. Absent while the row is still true." ;
+    rdfs:range xsd:date .
+
+ifp:recKnownAt a owl:DatatypeProperty ;
+    rdfs:label "known at" ;
+    skos:definition "The moment the source made the row available." ;
+    rdfs:range xsd:dateTime .
+
+# ---------------------------------------------------------------------------
+# Platform terms: the link node
+# ---------------------------------------------------------------------------
+
+ifp:Link a owl:Class ;
+    rdfs:label "Link" ;
+    skos:definition "One link of a relation, written as a node of its own, so that the link's weight and attributes can be read." ;
+    ifp:noFiboEquivalent true .
+
+ifp:linkRelation a owl:ObjectProperty ;
+    rdfs:label "link relation" ;
+    skos:definition "The relation this link is a link of." ;
+    rdfs:domain ifp:Link ;
+    rdfs:range rdf:Property .
+
+ifp:linkFrom a owl:ObjectProperty ;
+    rdfs:label "link from" ;
+    skos:definition "The entity the link starts at." ;
+    rdfs:domain ifp:Link ;
+    rdfs:range owl:Thing .
+
+ifp:linkTo a owl:ObjectProperty ;
+    rdfs:label "link to" ;
+    skos:definition "The entity the link ends at." ;
+    rdfs:domain ifp:Link ;
+    rdfs:range owl:Thing .
+
+ifp:weight a owl:DatatypeProperty ;
+    rdfs:label "link weight" ;
+    skos:definition "How much a link counts in one agent's view of the graph. It is set when a build is made." ;
+    rdfs:domain ifp:Link ;
+    rdfs:range xsd:double .

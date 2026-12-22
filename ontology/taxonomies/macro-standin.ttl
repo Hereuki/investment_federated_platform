@@ -1,0 +1,60 @@
+# Stand-in macro indicator list.
+#
+# Invented. It takes the place of a licensed macro indicator taxonomy, for
+# which no licence is held. It has one level: 8 indicators. The ideas are
+# common textbook ones; no name, code or number of a licensed source appears
+# here.
+#
+# The entity of an indicator is id:macro_indicator/MAC-<code>.
+
+@prefix ifp:  <https://ifp.example/ontology#> .
+@prefix tax:  <https://ifp.example/taxonomy/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+tax:macro-standin a skos:ConceptScheme ;
+    skos:prefLabel "Stand-in macro indicator list" ;
+    skos:definition "An invented list of eight economy-wide indicators used to describe what issuers are sensitive to." ;
+    ifp:standInFor "a licensed macro indicator taxonomy" ;
+    ifp:synthetic true ;
+    ifp:conceptClass ifp:MacroIndicator ;
+    ifp:levels 1 .
+
+tax:macro-standin\/0001 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0001" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Policy Rate" ;
+    skos:definition "An invented indicator: the interest rate set by a central bank, in percent." .
+
+tax:macro-standin\/0002 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0002" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Price Rise Rate" ;
+    skos:definition "An invented indicator: how fast prices for goods and services rise over a year, in percent." .
+
+tax:macro-standin\/0003 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0003" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Output Growth" ;
+    skos:definition "An invented indicator: how fast the economy's output grows over a year, in percent." .
+
+tax:macro-standin\/0004 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0004" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Jobless Rate" ;
+    skos:definition "An invented indicator: the share of people who look for work and have none, in percent." .
+
+tax:macro-standin\/0005 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0005" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Energy Price Index" ;
+    skos:definition "An invented indicator: the price level of energy, as an index." .
+
+tax:macro-standin\/0006 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0006" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Currency Index" ;
+    skos:definition "An invented indicator: the value of a currency against a basket of others, as an index." .
+
+tax:macro-standin\/0007 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0007" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Credit Spread" ;
+    skos:definition "An invented indicator: the extra interest companies pay over governments to borrow, in percent." .
+
+tax:macro-standin\/0008 a skos:Concept ;
+    skos:inScheme tax:macro-standin ; skos:notation "0008" ; ifp:level 1 ;
+    skos:prefLabel "Stand-in Business Confidence Index" ;
+    skos:definition "An invented indicator: how hopeful companies say they are about the months ahead, as an index." .

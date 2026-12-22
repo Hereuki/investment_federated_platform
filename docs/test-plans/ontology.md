@@ -31,8 +31,10 @@ structure as a licensed one (sector schemes, risk-factor models, ESG frameworks)
 - A class of a domain that belongs to no core graph. There is no "reference only" mark. The
   platform terms of `ontology/ifp.ttl` (the link node, the build identity, the marks) are not
   classes of a domain and need no core graph.
-- Any licensed taxonomy content: no real sector codes, factor names or framework texts, and no
-  code that has the form of a real scheme's codes (`docs/contracts/generated-layout.md`, 2.5).
+- Any licensed taxonomy content: no real sector codes, no framework texts, no list of labels
+  that is the list of a real scheme (a single ordinary word such as "momentum" is allowed), and
+  no codes that have the form of a real scheme's codes
+  (`docs/contracts/generated-layout.md`, 2.5).
 - A shape that cannot be compiled into a data check.
 
 ## Test cases
@@ -49,7 +51,7 @@ structure as a licensed one (sector schemes, risk-factor models, ESG frameworks)
 | OLG-08 | L1 | Validate a fixture of good records and a fixture of bad records against the shapes | Good pass; each bad record is reported with the shape it breaks | drawing 01 map + validate |
 | OLG-09 | L1 | Every relation's two ends are classes that exist | Yes | consistency |
 | OLG-10 | L1 | Classes marked "describes a person" | At least: client contact, person (officer or board member), employee (marked in the ontology; no demo product loads it); none of the instrument classes | decision Q5 |
-| OLG-11 | L1 | Search taxonomy files for a list of real scheme names (kept in the test as hashes: a guard, not a copy of a scheme) and for the code forms of real schemes (kept as patterns) | None found: stand-ins only, in names and in the form of the codes | decision D6 |
+| OLG-11 | L1 | Search taxonomy files for a list of real scheme names (kept in the test as hashes: a guard, not a copy of a scheme) and for the code forms of real schemes (kept as patterns, one list per scheme: sector, ESG and risk-factor stand-in, `generated-layout.md`, 2.5) | None found: stand-ins only, in names, in the list of labels and in the form of the codes | decision D6 |
 | OLG-12 | L1 | Stand-in taxonomies: every membership has a from-date; a member that moves category has two dated rows | Yes | drawing 01 "taxonomy membership is dated" |
 | OLG-13 | L1 | The ontology has no class hierarchy cycle and no relation without a domain and a range | Yes | reasoning-safe subset |
 | OLG-14 | L1 | The build-identity term exists and is used by the compiler | Yes | fix D1 |

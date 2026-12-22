@@ -1,0 +1,1575 @@
+{
+  "relations": [
+    {
+      "base": [
+        "\"stw\"",
+        "\"benchmark\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"benchmark\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "benchmark_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"client\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"client\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "client_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"client_contact\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"client_contact\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "client_contact_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"deal_event\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"deal_event\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"deal_status\"",
+          "\"headline\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "deal_event_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"employee\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"employee\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "employee_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"engagement\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"engagement\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"engagement_status\"",
+          "\"summary\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "engagement_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"esg_assessment\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"esg_assessment\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"assessment_date\"",
+          "\"total_score\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "esg_assessment_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"esg_topic\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"esg_topic\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"code\"",
+          "\"hierarchy_level\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "esg_topic_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"factor_exposure\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"factor_exposure\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"exposure_value\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "factor_exposure_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"fund\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"fund\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "fund_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"holding\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"holding\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "holding_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"instrument\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"instrument\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"instrument_type\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "instrument_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"issuer\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"issuer\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "issuer_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"jurisdiction\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"jurisdiction\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"country_code\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "jurisdiction_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"macro_indicator\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"macro_indicator\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"code\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "macro_indicator_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"mandate\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"mandate\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "mandate_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"mandate_restriction\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"mandate_restriction\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"restriction_text\"",
+          "\"restriction_type\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "mandate_restriction_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"person\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"person\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "person_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"portfolio\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"portfolio\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"currency\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "portfolio_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"regulation\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"regulation\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"code\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "regulation_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_assesses\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_assesses\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_assesses_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_benchmarked_against\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_benchmarked_against\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_benchmarked_against_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_classified_as\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_classified_as\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_classified_as_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_concerns_topic\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_concerns_topic\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_concerns_topic_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_contact_for\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_contact_for\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_contact_for_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_domiciled_in\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_domiciled_in\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_domiciled_in_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_engages_with\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_engages_with\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_engages_with_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_excludes_sector\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_excludes_sector\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_excludes_sector_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_exposure_of\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_exposure_of\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_exposure_of_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_given_by\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_given_by\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_given_by_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_governed_by\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_governed_by\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_governed_by_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_has_mandate_portfolio\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_has_mandate_portfolio\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_has_mandate_portfolio_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_has_portfolio\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_has_portfolio\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_has_portfolio_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_held_in\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_held_in\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_held_in_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_holds_instrument\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_holds_instrument\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_holds_instrument_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_holds_role_at\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_holds_role_at\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_holds_role_at_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_issued_by\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_issued_by\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_issued_by_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_led_by\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_led_by\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_led_by_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_listed_on\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_listed_on\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_listed_on_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_part_of_sector\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_part_of_sector\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_part_of_sector_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_part_of_topic\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_part_of_topic\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_part_of_topic_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_peer_of\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_peer_of\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_peer_of_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_restricts\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_restricts\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_restricts_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_sensitive_to\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_sensitive_to\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_sensitive_to_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_subject_to\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_subject_to\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_subject_to_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_supplies_to\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_supplies_to\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_supplies_to_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_targets\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_targets\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_targets_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"rel_to_factor\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"rel_to_factor\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"src_id\"",
+          "\"dst_id\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"src_id\"",
+              "\"dst_id\""
+            ],
+            "name": "rel_to_factor_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"risk_factor\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"risk_factor\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"code\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "risk_factor_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"sector_node\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"sector_node\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"code\"",
+          "\"hierarchy_level\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "sector_node_uq"
+          }
+        ]
+      }
+    },
+    {
+      "base": [
+        "\"stw\"",
+        "\"venue\""
+      ],
+      "name": [
+        "\"stwl\"",
+        "\"venue\""
+      ],
+      "nonNullConstraints": {
+        "added": [
+          "\"id\"",
+          "\"name\"",
+          "\"source\"",
+          "\"valid_from\"",
+          "\"known_at\""
+        ]
+      },
+      "type": "BasicLens",
+      "uniqueConstraints": {
+        "added": [
+          {
+            "determinants": [
+              "\"id\""
+            ],
+            "name": "venue_uq"
+          }
+        ]
+      }
+    }
+  ]
+}

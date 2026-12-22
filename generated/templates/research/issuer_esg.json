@@ -1,0 +1,74 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_esg",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "assessment",
+        "type": "entity",
+        "var": "assessment"
+      },
+      {
+        "name": "total_score",
+        "scale": 0,
+        "type": "decimal",
+        "var": "total_score"
+      },
+      {
+        "name": "environment_score",
+        "scale": 0,
+        "type": "decimal",
+        "var": "environment_score"
+      },
+      {
+        "name": "social_score",
+        "scale": 0,
+        "type": "decimal",
+        "var": "social_score"
+      },
+      {
+        "name": "governance_score",
+        "scale": 0,
+        "type": "decimal",
+        "var": "governance_score"
+      },
+      {
+        "name": "assessment_date",
+        "type": "date",
+        "var": "assessment_date"
+      }
+    ],
+    "limit": 10,
+    "statement": "{issuer_name} has a total ESG score of {total_score}, assessed on {assessment_date}.",
+    "subject": {
+      "class": "ifp:EsgAssessment",
+      "label": "ESG assessment of {issuer_name}",
+      "var": "assessment"
+    }
+  },
+  "source_sha256": "sha256:113ff55905e28f5aac8aee09b2001e25eb8e5a1512af0a69f80b876d42846300",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?assessment ?issuer ?issuer_name ?total_score ?environment_score ?social_score ?governance_score ?assessment_date ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?assessment a ifp:EsgAssessment ; ifp:assesses {{issuer}} ; ifp:totalScore ?total_score ; ifp:assessmentDate ?assessment_date .\n  OPTIONAL { ?assessment ifp:environmentScore ?environment_score }\n  OPTIONAL { ?assessment ifp:socialScore ?social_score }\n  OPTIONAL { ?assessment ifp:governanceScore ?governance_score }\n  BIND ({{issuer}} AS ?issuer)\n  ?assessment ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?assessment ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(?assessment_date) ?assessment\nLIMIT 11",
+  "version": "1.0.0"
+}

@@ -1,0 +1,50 @@
+{
+  "aggregate": false,
+  "contract": "research",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "issuer_peers",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "peer",
+        "type": "entity",
+        "var": "peer"
+      },
+      {
+        "name": "peer_name",
+        "type": "string",
+        "var": "peer_name"
+      }
+    ],
+    "limit": 50,
+    "statement": "{peer_name} is a peer of {issuer_name}.",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{peer_name}",
+      "var": "peer"
+    }
+  },
+  "source_sha256": "sha256:9d70845878ce57cbfb0de3ee681c1b3c3ef0ad852abc9f4d87ffd9d90d27be30",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?peer ?peer_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name ; ifp:peerOf ?peer .\n  ?peer a ifp:Issuer ; ifp:name ?peer_name .\n  ?link a ifp:Link ; ifp:linkRelation ifp:peerOf ; ifp:linkFrom {{issuer}} ; ifp:linkTo ?peer .\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?peer\nLIMIT 51",
+  "version": "1.0.0"
+}

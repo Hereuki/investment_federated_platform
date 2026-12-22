@@ -1,0 +1,71 @@
+{
+  "aggregate": false,
+  "contract": "client",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "mandate_portfolio",
+  "parameters": [
+    {
+      "class": "mandate",
+      "encoder": "entity",
+      "name": "mandate",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "mandate",
+        "type": "entity",
+        "var": "mandate"
+      },
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "portfolio_name",
+        "type": "string",
+        "var": "portfolio_name"
+      },
+      {
+        "name": "nav_amount",
+        "scale": 2,
+        "type": "decimal",
+        "var": "nav_amount"
+      },
+      {
+        "name": "currency",
+        "type": "string",
+        "var": "currency"
+      },
+      {
+        "name": "benchmark",
+        "type": "entity",
+        "var": "benchmark"
+      },
+      {
+        "name": "benchmark_name",
+        "type": "string",
+        "var": "benchmark_name"
+      }
+    ],
+    "limit": 10,
+    "statement": "The portfolio of {mandate_name} has a value of {nav_amount} {currency} and is measured against {benchmark_name}.",
+    "subject": {
+      "class": "ifp:Portfolio",
+      "label": "{portfolio_name}",
+      "var": "portfolio"
+    }
+  },
+  "source_sha256": "sha256:67f5fe9f6fa6b203752c088d8ddfa5bc1d844d7cd14ebbb225c3583e26080980",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?portfolio ?mandate ?mandate_name ?portfolio_name ?nav_amount ?currency ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{mandate}} a ifp:Mandate ; ifp:name ?mandate_name ; ifp:hasMandatePortfolio ?portfolio .\n  ?portfolio a ifp:Portfolio ; ifp:name ?portfolio_name ; ifp:navAmount ?nav_amount ; ifp:currency ?currency ; ifp:benchmarkedAgainst ?benchmark .\n  ?benchmark a ifp:Benchmark ; ifp:name ?benchmark_name .\n  BIND ({{mandate}} AS ?mandate)\n  ?portfolio ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?portfolio ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?portfolio ?benchmark\nLIMIT 11",
+  "version": "1.0.0"
+}

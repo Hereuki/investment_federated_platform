@@ -1,0 +1,63 @@
+{
+  "aggregate": false,
+  "contract": "trading",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "portfolio_position",
+  "parameters": [
+    {
+      "class": "portfolio",
+      "encoder": "entity",
+      "name": "portfolio",
+      "required": true
+    },
+    {
+      "class": "instrument",
+      "encoder": "entity",
+      "name": "instrument",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "instrument",
+        "type": "entity",
+        "var": "instrument"
+      },
+      {
+        "name": "quantity",
+        "scale": 0,
+        "type": "decimal",
+        "var": "quantity"
+      },
+      {
+        "name": "weight_pct",
+        "scale": 1,
+        "type": "decimal",
+        "var": "weight_pct"
+      }
+    ],
+    "limit": 10,
+    "statement": "{portfolio_name} holds {quantity} of {instrument_name}, a weight of {weight_pct}%.",
+    "subject": {
+      "class": "ifp:Holding",
+      "label": "{portfolio_name} / {instrument_name}",
+      "var": "holding"
+    }
+  },
+  "source_sha256": "sha256:554be493755dd4268e1f6e1682131f126829e3f221e2ba17346b9e1313bf3dad",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?holding ?portfolio ?portfolio_name ?instrument ?instrument_name ?quantity ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name .\n  {{instrument}} a ifp:Instrument ; ifp:name ?instrument_name .\n  ?holding a ifp:Holding ; ifp:heldIn {{portfolio}} ; ifp:holdsInstrument {{instrument}} ; ifp:quantity ?quantity ; ifp:weightPct ?weight_pct .\n  BIND ({{portfolio}} AS ?portfolio)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?holding\nLIMIT 11",
+  "version": "1.0.0"
+}

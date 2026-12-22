@@ -1,0 +1,310 @@
+{
+  "contract": "research",
+  "tools": [
+    {
+      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "data_product",
+              "quality",
+              "freshness",
+              "lineage",
+              "glossary_term",
+              "quality_below_target"
+            ],
+            "type": "string"
+          },
+          "product": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "term": {
+            "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "catalog_lookup"
+    },
+    {
+      "description": "Deal events that target one issuer. Returns the deal events in this view whose target is the given issuer, with their status (pending, completed or withdrawn), headline and, when known, indicative value. Deal events sit behind a restricted list; a view without that list holds none.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Id of the target issuer, for example ISS-GL-0002",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_deal_events"
+    },
+    {
+      "description": "ESG scores of one issuer. Returns the ESG assessment of the given issuer in force at the view's time pair: the total score from 0 to 100 and, when known, the three part scores. The scores follow an invented stand-in framework.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_esg"
+    },
+    {
+      "description": "Instruments one issuer has issued. Returns the shares and bonds the given issuer has issued, with their type and currency. The closing prices of an instrument are in the series EOD-<instrument id>.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_instruments"
+    },
+    {
+      "description": "Macro indicators one issuer moves with. Returns the stand-in macro indicators the given issuer is sensitive to, as of the view's time pair. A positive sensitivity means the issuer moves the same way as the indicator, a negative one the opposite way; the strongest link comes first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_macro_sensitivities"
+    },
+    {
+      "description": "Board members and officers of one issuer. Returns the people who hold a role at the given issuer, with the title of the role and, when known, the body it belongs to (board or executive), as of the view's time pair.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_officers"
+    },
+    {
+      "description": "Peers of one issuer. Returns the issuers recorded as peers of the given issuer: comparable companies in the same line of business, as of the view's time pair.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_peers"
+    },
+    {
+      "description": "Sector node and country of one issuer. Returns the node of the stand-in sector hierarchy the given issuer is classified in, as of the view's time pair, and the issuer's country code when one is known.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Issuer id, for example ISS-GL-0001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_profile"
+    },
+    {
+      "description": "Suppliers of one issuer. Returns the issuers that supply the given issuer, as of the view's time pair. The revenue share is the part of the supplier's revenue that comes from this customer, in percent; the largest share comes first. A supplier link without a revenue share is not returned.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "description": "Id of the issuer that is supplied, for example ISS-GL-0042",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer"
+        ],
+        "type": "object"
+      },
+      "name": "issuer_suppliers"
+    },
+    {
+      "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "known_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "known_at"
+        ],
+        "type": "object"
+      },
+      "name": "request_build"
+    },
+    {
+      "description": "Search the build's text chunks by meaning. Returns the chunks of the view nearest in meaning to the text, nearest first; each fact names the entities the chunk is about.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 5,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "A chunk profile of the projection, or null for all",
+            "enum": [
+              "deal_note",
+              "instrument_profile",
+              "issuer_profile",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject_class": {
+            "description": "An ontology class of the contract, or null for all",
+            "enum": [
+              "ifp:DealEvent",
+              "ifp:EsgAssessment",
+              "ifp:Instrument",
+              "ifp:Issuer",
+              "ifp:MacroIndicator",
+              "ifp:Person",
+              "ifp:SectorNode",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "semantic_search"
+    },
+    {
+      "description": "Points of a series, as the build holds them. Returns the points of one series of the view, newest first, within the optional dates.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "default": 30,
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "series": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "type": "object"
+      },
+      "name": "series_at"
+    }
+  ],
+  "version": "1.0.0"
+}

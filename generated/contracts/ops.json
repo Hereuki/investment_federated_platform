@@ -1,0 +1,67 @@
+{
+  "agent": "ops",
+  "caller": {
+    "agent": "ops",
+    "kind": "agent"
+  },
+  "contract": "ops",
+  "description": "Funds, their domiciles, regulations and holdings, and the state of data products.",
+  "display_name": "Ops agent",
+  "guarantees": {
+    "max_build_age_hours": 168,
+    "min_quality_score": "0.900"
+  },
+  "max_steps": 6,
+  "operations": [
+    {
+      "aggregate": false,
+      "name": "fund_holdings",
+      "summary": "The holdings of one fund."
+    },
+    {
+      "aggregate": false,
+      "name": "fund_profile",
+      "summary": "Domicile, portfolio, registration number and benchmark of one fund."
+    },
+    {
+      "aggregate": false,
+      "name": "fund_regulation",
+      "summary": "The regulations that govern one fund."
+    },
+    {
+      "aggregate": false,
+      "name": "funds_by_domicile",
+      "summary": "The funds domiciled in one jurisdiction."
+    }
+  ],
+  "owner": "ops-team",
+  "platform_operations": [
+    "catalog_lookup",
+    "request_build",
+    "semantic_search"
+  ],
+  "projection": "ops",
+  "purpose": "operations",
+  "surface": "mcp",
+  "terms": {
+    "classes": [
+      "ifp:Benchmark",
+      "ifp:Fund",
+      "ifp:Holding",
+      "ifp:Instrument",
+      "ifp:Jurisdiction",
+      "ifp:Portfolio",
+      "ifp:Regulation"
+    ],
+    "properties": {},
+    "relations": [
+      "ifp:benchmarkedAgainst",
+      "ifp:domiciledIn",
+      "ifp:governedBy",
+      "ifp:hasPortfolio",
+      "ifp:heldIn",
+      "ifp:holdsInstrument"
+    ]
+  },
+  "version": "1.0.0"
+}

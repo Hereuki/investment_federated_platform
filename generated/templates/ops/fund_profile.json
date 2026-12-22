@@ -1,0 +1,75 @@
+{
+  "aggregate": false,
+  "contract": "ops",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "fund_profile",
+  "parameters": [
+    {
+      "class": "fund",
+      "encoder": "entity",
+      "name": "fund",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "fund",
+        "type": "entity",
+        "var": "fund"
+      },
+      {
+        "name": "fund_name",
+        "type": "string",
+        "var": "fund_name"
+      },
+      {
+        "name": "registration_number",
+        "type": "string",
+        "var": "registration_number"
+      },
+      {
+        "name": "jurisdiction",
+        "type": "entity",
+        "var": "jurisdiction"
+      },
+      {
+        "name": "jurisdiction_name",
+        "type": "string",
+        "var": "jurisdiction_name"
+      },
+      {
+        "name": "portfolio",
+        "type": "entity",
+        "var": "portfolio"
+      },
+      {
+        "name": "benchmark",
+        "type": "entity",
+        "var": "benchmark"
+      },
+      {
+        "name": "benchmark_name",
+        "type": "string",
+        "var": "benchmark_name"
+      }
+    ],
+    "limit": 10,
+    "statement": "{fund_name} is domiciled in {jurisdiction_name}; its portfolio is {portfolio_name}.",
+    "subject": {
+      "class": "ifp:Fund",
+      "label": "{fund_name}",
+      "var": "fund"
+    }
+  },
+  "source_sha256": "sha256:16fe9dbf1a15aebc08066b2032892c9b4058a58eb87d79a45cb4b0d64a55e799",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?fund ?fund_name ?registration_number ?jurisdiction ?jurisdiction_name ?portfolio ?portfolio_name ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:domiciledIn ?jurisdiction ; ifp:hasPortfolio ?portfolio .\n  ?jurisdiction a ifp:Jurisdiction ; ifp:name ?jurisdiction_name .\n  ?portfolio a ifp:Portfolio ; ifp:name ?portfolio_name .\n  OPTIONAL { {{fund}} ifp:registrationNumber ?registration_number }\n  OPTIONAL { ?portfolio ifp:benchmarkedAgainst ?benchmark .\n    ?benchmark ifp:name ?benchmark_name }\n  BIND ({{fund}} AS ?fund)\n  ?fund ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?fund ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?portfolio ?benchmark\nLIMIT 11",
+  "version": "1.0.0"
+}

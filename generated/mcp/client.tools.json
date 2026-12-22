@@ -1,0 +1,218 @@
+{
+  "contract": "client",
+  "tools": [
+    {
+      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "data_product",
+              "quality",
+              "freshness",
+              "lineage",
+              "glossary_term",
+              "quality_below_target"
+            ],
+            "type": "string"
+          },
+          "product": {
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "term": {
+            "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "catalog_lookup"
+    },
+    {
+      "description": "The client behind one mandate and the contact at that client. Returns the client that gave the mandate and each contact person at that client, as of the view's time pair. A contact is a person. A client without a contact gives no fact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mandate": {
+            "description": "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mandate"
+        ],
+        "type": "object"
+      },
+      "name": "mandate_client"
+    },
+    {
+      "description": "The portfolio of one mandate, with its value and benchmark. Returns the portfolio of the given mandate, its net asset value, the currency it is counted in and the benchmark it is measured against, as of the view's time pair. A portfolio without a stated value or without a benchmark gives no fact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mandate": {
+            "description": "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mandate"
+        ],
+        "type": "object"
+      },
+      "name": "mandate_portfolio"
+    },
+    {
+      "description": "Objective of one mandate and the regulation it is subject to. Returns the stated objective of the given mandate and each regulation the mandate is subject to, as of the view's time pair. Regulations are invented stand-ins. A mandate without a stated objective gives no fact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mandate": {
+            "description": "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mandate"
+        ],
+        "type": "object"
+      },
+      "name": "mandate_profile"
+    },
+    {
+      "description": "Investment restrictions of one mandate. Returns every investment restriction of the given mandate, as of the view's time pair: its text, its type (sector_exclusion or issuer_limit), the limit in percent when it has one, and the excluded node of the stand-in sector hierarchy when it has one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mandate": {
+            "description": "Mandate id: MND-<EU or US>-<mandate number>, for example MND-EU-001 for mandate M-EU-001",
+            "pattern": "^[A-Za-z0-9._-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mandate"
+        ],
+        "type": "object"
+      },
+      "name": "mandate_restrictions"
+    },
+    {
+      "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "known_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "known_at"
+        ],
+        "type": "object"
+      },
+      "name": "request_build"
+    },
+    {
+      "description": "Search the build's text chunks by meaning. Returns the chunks of the view nearest in meaning to the text, nearest first; each fact names the entities the chunk is about.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 5,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "A chunk profile of the projection, or null for all",
+            "enum": [
+              "engagement_note",
+              "mandate_summary",
+              "restriction_text",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject_class": {
+            "description": "An ontology class of the contract, or null for all",
+            "enum": [
+              "ifp:Benchmark",
+              "ifp:Client",
+              "ifp:ClientContact",
+              "ifp:Engagement",
+              "ifp:EsgTopic",
+              "ifp:Issuer",
+              "ifp:Mandate",
+              "ifp:MandateRestriction",
+              "ifp:Portfolio",
+              "ifp:Regulation",
+              "ifp:SectorNode",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "semantic_search"
+    },
+    {
+      "description": "Stewardship engagements with issuers, by status. Returns the firm's stewardship engagements with issuers that have the given status (open or closed), as of the view's time pair, each with the issuer and a short summary. Engagements sit behind no wall, so every view of this agent holds the same ones.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Status of the engagements to list: open or closed",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "name": "stewardship_engagements"
+    }
+  ],
+  "version": "1.0.0"
+}

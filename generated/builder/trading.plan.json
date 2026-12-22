@@ -1,0 +1,270 @@
+{
+  "chains": [
+    {
+      "combine": "product",
+      "depth": 3,
+      "name": "portfolio_venue",
+      "steps": [
+        {
+          "edge": "e_held_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_holds_instrument",
+          "reverse": false
+        },
+        {
+          "edge": "e_listed_on",
+          "reverse": false
+        }
+      ],
+      "table": "reach_portfolio_venue"
+    },
+    {
+      "combine": "product",
+      "depth": 3,
+      "name": "portfolio_issuer",
+      "steps": [
+        {
+          "edge": "e_held_in",
+          "reverse": true
+        },
+        {
+          "edge": "e_holds_instrument",
+          "reverse": false
+        },
+        {
+          "edge": "e_issued_by",
+          "reverse": false
+        }
+      ],
+      "table": "reach_portfolio_issuer"
+    }
+  ],
+  "chunks": [
+    {
+      "profile": "instrument_profile",
+      "refs": [
+        [
+          {
+            "edge": "e_issued_by",
+            "reverse": false
+          }
+        ]
+      ],
+      "subject": "n_instrument",
+      "text": "{name} is an instrument of type {instrumentType}."
+    },
+    {
+      "profile": "portfolio_summary",
+      "refs": [],
+      "subject": "n_portfolio",
+      "text": "{name} is a portfolio valued in {currency}."
+    }
+  ],
+  "derived_edges": [],
+  "edges": [
+    {
+      "build_table": "e_issued_by",
+      "from": "n_instrument",
+      "record_table": "rec.rel_issued_by",
+      "relation": "ifp:issuedBy",
+      "to": "n_issuer",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_listed_on",
+      "from": "n_instrument",
+      "record_table": "rec.rel_listed_on",
+      "relation": "ifp:listedOn",
+      "to": "n_venue",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_held_in",
+      "from": "n_holding",
+      "record_table": "rec.rel_held_in",
+      "relation": "ifp:heldIn",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    },
+    {
+      "build_table": "e_holds_instrument",
+      "from": "n_holding",
+      "record_table": "rec.rel_holds_instrument",
+      "relation": "ifp:holdsInstrument",
+      "to": "n_instrument",
+      "weight": {
+        "column": "weight_pct",
+        "kind": "attribute",
+        "scale": "0.01",
+        "table": "n_holding"
+      }
+    },
+    {
+      "build_table": "e_has_mandate_portfolio",
+      "from": "n_mandate",
+      "record_table": "rec.rel_has_mandate_portfolio",
+      "relation": "ifp:hasMandatePortfolio",
+      "to": "n_portfolio",
+      "weight": {
+        "kind": "constant",
+        "value": "1.0"
+      }
+    }
+  ],
+  "extraction": {
+    "enabled": false
+  },
+  "nodes": [
+    {
+      "build_table": "n_instrument",
+      "class": "ifp:Instrument",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "instrument_type",
+          "type": "text"
+        },
+        {
+          "name": "isin",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.instrument"
+    },
+    {
+      "build_table": "n_issuer",
+      "class": "ifp:Issuer",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "lei",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.issuer"
+    },
+    {
+      "build_table": "n_venue",
+      "class": "ifp:Venue",
+      "columns": [
+        {
+          "name": "country_code",
+          "type": "text"
+        },
+        {
+          "name": "mic",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.venue"
+    },
+    {
+      "build_table": "n_portfolio",
+      "class": "ifp:Portfolio",
+      "columns": [
+        {
+          "name": "currency",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "nav_amount",
+          "scale": 2,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.portfolio"
+    },
+    {
+      "build_table": "n_holding",
+      "class": "ifp:Holding",
+      "columns": [
+        {
+          "name": "quantity",
+          "scale": 0,
+          "type": "numeric"
+        },
+        {
+          "name": "weight_pct",
+          "scale": 1,
+          "type": "numeric"
+        }
+      ],
+      "record_table": "rec.holding"
+    },
+    {
+      "build_table": "n_mandate",
+      "class": "ifp:Mandate",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text"
+        }
+      ],
+      "record_table": "rec.mandate"
+    }
+  ],
+  "projection": "trading",
+  "row_cap": 10000,
+  "scores": [
+    {
+      "edges": [
+        "e_listed_on"
+      ],
+      "metric": "degree",
+      "nodes": [
+        "n_venue"
+      ]
+    }
+  ],
+  "series": [
+    {
+      "kind": "eod_close",
+      "subject_table": "n_instrument",
+      "window_days": 30
+    }
+  ],
+  "sources": [
+    "internal.holdings",
+    "internal.mandates",
+    "market.eod_prices",
+    "reference.fund_holdings",
+    "reference.funds",
+    "reference.issuers",
+    "reference.regional_funds",
+    "reference.security_master"
+  ],
+  "version": "1.0.0"
+}

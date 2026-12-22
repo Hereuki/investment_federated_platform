@@ -1,0 +1,187 @@
+{
+  "agent": "trading",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0001",
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q1",
+      "question": "What is the M-{CELL}-001 position in Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0003",
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q1-none",
+      "question": "What is the M-{CELL}-001 position in Cobalt Semiconductors Inc?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_position",
+        "parameters": {
+          "instrument": "INS-GL-0001",
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "trading-q1-other",
+      "question": "What is the M-{CELL}-002 position in Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "instrument_listing",
+        "parameters": {
+          "instrument": "INS-GL-0001"
+        }
+      },
+      "id": "trading-q2",
+      "question": "Where is Northwind Energy SE listed and what was its last close?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "series_at",
+        "parameters": {
+          "limit": 1,
+          "series": "EOD-INS-GL-0001"
+        }
+      },
+      "id": "trading-q2b",
+      "question": "Where is Northwind Energy SE listed and what was its last close?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "latest_value",
+        "parameters": {
+          "series": "TICK-INS-GL-0001"
+        }
+      },
+      "id": "trading-q3",
+      "question": "What is the latest price of Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_positions",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "trading-q4",
+      "question": "Which positions does the M-{CELL}-001 portfolio hold?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "instrument_issuer",
+        "parameters": {
+          "instrument": "INS-GL-0001"
+        }
+      },
+      "id": "trading-q5",
+      "question": "Who is the issuer of the instrument INS-GL-0001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

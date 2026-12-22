@@ -1,0 +1,292 @@
+{
+  "agent": "risk",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_factor_exposures",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-q1",
+      "question": "What are the largest factor exposures of mandate M-{CELL}-001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_factor_exposures",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "risk-q1-m002",
+      "question": "What are the largest factor exposures of mandate M-{CELL}-002?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_factor_exposures",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-q1-m002-other",
+      "question": "What are the largest factor exposures of mandate M-{CELL}-001?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_holding_weight",
+        "parameters": {
+          "fund": "FND-GL-0001",
+          "instrument": "INS-GL-0003"
+        }
+      },
+      "id": "risk-q2",
+      "question": "What is the weight of Cobalt Semiconductors in the Aurora Global Equity Fund?",
+      "scopes": [
+        "m001",
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "portfolio_overview",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-q3",
+      "question": "What is the value of the M-{CELL}-001 portfolio and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_overview",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-q3",
+      "question": "What is the value of the M-{CELL}-001 portfolio and what is it measured against?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "portfolio_overview",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "risk-q3-m002",
+      "question": "What is the value of the M-{CELL}-002 portfolio and what is it measured against?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_overview",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "risk-q3-m002",
+      "question": "What is the value of the M-{CELL}-002 portfolio and what is it measured against?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "portfolio_overview",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-q3-m002-other",
+      "question": "What is the value of the M-{CELL}-001 portfolio and what is it measured against?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "factor_exposure_changes",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M001"
+        }
+      },
+      "id": "risk-slice",
+      "question": "Which factor exposures moved most this week in mandate M-{CELL}-001?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "factor_exposure_changes",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "risk-slice-m002",
+      "question": "Which factor exposures moved most this week in mandate M-{CELL}-002?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "holding_totals",
+        "parameters": {}
+      },
+      "id": "risk-x1",
+      "question": "How many holdings does this mandate have in each weight band, and how does the same mandate type in the other cell compare?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "holding_totals",
+        "parameters": {}
+      },
+      "id": "risk-x1-m002",
+      "question": "How many holdings does this mandate have in each weight band, and how does the same mandate type in the other cell compare?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    }
+  ]
+}

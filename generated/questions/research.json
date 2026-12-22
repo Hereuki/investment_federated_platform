@@ -1,0 +1,302 @@
+{
+  "agent": "research",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_peers",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q1",
+      "question": "Who are the peers of Northwind Energy SE?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_suppliers",
+        "parameters": {
+          "issuer": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q2",
+      "question": "Which suppliers does Halcyon Robotics AG depend on?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_officers",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q3",
+      "question": "Who chairs the board of Northwind Energy SE, and what is its ESG score?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_esg",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q3b",
+      "question": "Who chairs the board of Northwind Energy SE, and what is its ESG score?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q4",
+      "question": "Is there a pending deal involving Brightwater Utilities plc?",
+      "scopes": [
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0003"
+        }
+      },
+      "id": "research-q4",
+      "question": "Is there a pending deal involving Cobalt Semiconductors Inc?",
+      "scopes": [
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q4-public",
+      "question": "Is there a pending deal involving Brightwater Utilities plc?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0003"
+        }
+      },
+      "id": "research-q4-public",
+      "question": "Is there a pending deal involving Cobalt Semiconductors Inc?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_profile",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q5",
+      "question": "Which sector is Northwind Energy SE classified in?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_instruments",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q6",
+      "question": "Which instruments has Northwind Energy SE issued?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_macro_sensitivities",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q7",
+      "question": "Which macro indicators does Northwind Energy SE move with?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "series_at",
+        "parameters": {
+          "limit": 1,
+          "series": "EOD-INS-GL-0003"
+        }
+      },
+      "id": "research-q8",
+      "question": "What was the last closing price of the Cobalt Semiconductors Inc ordinary shares?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "catalog_lookup",
+        "parameters": {
+          "kind": "glossary_term",
+          "product": null,
+          "term": "ifp:Issuer"
+        }
+      },
+      "id": "research-q9",
+      "question": "What does the term issuer mean in the glossary?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
+    }
+  ]
+}

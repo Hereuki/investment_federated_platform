@@ -1,0 +1,50 @@
+{
+  "aggregate": false,
+  "contract": "sys-sample-dashboard",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "fund_regulation",
+  "parameters": [
+    {
+      "class": "fund",
+      "encoder": "entity",
+      "name": "fund",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "fund",
+        "type": "entity",
+        "var": "fund"
+      },
+      {
+        "name": "regulation",
+        "type": "entity",
+        "var": "regulation"
+      },
+      {
+        "name": "regulation_name",
+        "type": "string",
+        "var": "regulation_name"
+      }
+    ],
+    "limit": 20,
+    "statement": "{fund_name} is governed by {regulation_name}.",
+    "subject": {
+      "class": "ifp:Fund",
+      "label": "{fund_name}",
+      "var": "fund"
+    }
+  },
+  "source_sha256": "sha256:4a02c677caa246fa518bff35442e38f5b7e6a634c7c63aec456ba91a5297f3bb",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?fund ?fund_name ?regulation ?regulation_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:governedBy ?regulation .\n  ?regulation a ifp:Regulation ; ifp:name ?regulation_name .\n  BIND ({{fund}} AS ?fund)\n  ?fund ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?fund ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?regulation\nLIMIT 21",
+  "version": "1.0.0"
+}

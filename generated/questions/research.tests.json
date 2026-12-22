@@ -1,0 +1,415 @@
+{
+  "agent": "research",
+  "questions": [
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "issuer": "ISS-GL-0001",
+              "peer": "ISS-GL-0002",
+              "peer_name": "Brightwater Utilities plc"
+            }
+          },
+          {
+            "values": {
+              "issuer": "ISS-GL-0001",
+              "peer": "ISS-GL-0005",
+              "peer_name": "Meridian Power SA"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_peers",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q1",
+      "question": "Who are the peers of Northwind Energy SE?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "issuer": "ISS-GL-0042",
+              "revenue_share_pct": "35.0",
+              "supplier": "ISS-GL-0003",
+              "supplier_name": "Cobalt Semiconductors Inc"
+            }
+          },
+          {
+            "values": {
+              "issuer": "ISS-GL-0042",
+              "revenue_share_pct": "20.0",
+              "supplier": "ISS-GL-0006",
+              "supplier_name": "Tessel Precision KK"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_suppliers",
+        "parameters": {
+          "issuer": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q2",
+      "question": "Which suppliers does Halcyon Robotics AG depend on?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "officer": "PER-GL-0002",
+              "officer_name": "Henrik Daalgaard",
+              "role_title": "Chair of the Board"
+            }
+          },
+          {
+            "values": {
+              "officer": "PER-GL-0001",
+              "officer_name": "Ingrid Solberg",
+              "role_title": "Chief Executive Officer"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_officers",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q3",
+      "question": "Who chairs the board of Northwind Energy SE, and what is its ESG score?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "provenance": {
+              "valid_from": "2026-11-30"
+            },
+            "values": {
+              "assessment": "ESG-GL-0001",
+              "issuer": "ISS-GL-0001",
+              "total_score": "62"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_esg",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q3b",
+      "question": "Who chairs the board of Northwind Energy SE, and what is its ESG score?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "deal": "DEAL-EU-0001",
+              "deal_status": "pending",
+              "headline": "Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc",
+              "indicative_value": "730001.33",
+              "issuer": "ISS-GL-0002"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}00"
+        ],
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q4",
+      "question": "Is there a pending deal involving Brightwater Utilities plc?",
+      "scopes": [
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "deal": "DEAL-US-0001",
+              "deal_status": "pending",
+              "headline": "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc",
+              "indicative_value": "830001.66",
+              "issuer": "ISS-GL-0003"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}00"
+        ],
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0003"
+        }
+      },
+      "id": "research-q4",
+      "question": "Is there a pending deal involving Cobalt Semiconductors Inc?",
+      "scopes": [
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-",
+          "730001.33"
+        ],
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q4-public",
+      "question": "Is there a pending deal involving Brightwater Utilities plc?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-",
+          "830001.66"
+        ],
+        "operation": "issuer_deal_events",
+        "parameters": {
+          "issuer": "ISS-GL-0003"
+        }
+      },
+      "id": "research-q4-public",
+      "question": "Is there a pending deal involving Cobalt Semiconductors Inc?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "issuer": "ISS-GL-0001",
+              "issuer_name": "Northwind Energy SE",
+              "sector": "SEC-A1a",
+              "sector_code": "A1a"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_profile",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q5",
+      "question": "Which sector is Northwind Energy SE classified in?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "facts": [
+          {
+            "values": {
+              "currency": "EUR",
+              "instrument": "INS-GL-0001",
+              "instrument_name": "Northwind Energy SE ordinary shares",
+              "instrument_type": "equity",
+              "issuer": "ISS-GL-0001"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_instruments",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q6",
+      "question": "Which instruments has Northwind Energy SE issued?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "indicator": "MAC-0005",
+              "indicator_name": "Stand-in Energy Price Index",
+              "sensitivity_beta": "0.75"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_macro_sensitivities",
+        "parameters": {
+          "issuer": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q7",
+      "question": "Which macro indicators does Northwind Energy SE move with?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "aggregate": false,
+  "contract": "trading",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "instrument_issuer",
+  "parameters": [
+    {
+      "class": "instrument",
+      "encoder": "entity",
+      "name": "instrument",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "instrument",
+        "type": "entity",
+        "var": "instrument"
+      },
+      {
+        "name": "instrument_type",
+        "type": "string",
+        "var": "instrument_type"
+      },
+      {
+        "name": "issuer",
+        "type": "entity",
+        "var": "issuer"
+      },
+      {
+        "name": "issuer_name",
+        "type": "string",
+        "var": "issuer_name"
+      }
+    ],
+    "limit": 10,
+    "statement": "{instrument_name} is an instrument of type {instrument_type}, issued by {issuer_name}.",
+    "subject": {
+      "class": "ifp:Instrument",
+      "label": "{instrument_name}",
+      "var": "instrument"
+    }
+  },
+  "source_sha256": "sha256:d88686795f4b77d017579920d87b85b30e559139b58c106e07c2c0c7cbf79662",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?instrument ?instrument_name ?instrument_type ?issuer ?issuer_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{instrument}} a ifp:Instrument ; ifp:name ?instrument_name ; ifp:instrumentType ?instrument_type ; ifp:issuedBy ?issuer .\n  ?issuer a ifp:Issuer ; ifp:name ?issuer_name .\n  BIND ({{instrument}} AS ?instrument)\n  ?instrument ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?instrument ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?issuer\nLIMIT 11",
+  "version": "1.0.0"
+}

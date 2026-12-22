@@ -1,0 +1,50 @@
+{
+  "aggregate": false,
+  "contract": "ops",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "funds_by_domicile",
+  "parameters": [
+    {
+      "class": "jurisdiction",
+      "encoder": "entity",
+      "name": "jurisdiction",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "fund",
+        "type": "entity",
+        "var": "fund"
+      },
+      {
+        "name": "fund_name",
+        "type": "string",
+        "var": "fund_name"
+      },
+      {
+        "name": "jurisdiction",
+        "type": "entity",
+        "var": "jurisdiction"
+      }
+    ],
+    "limit": 100,
+    "statement": "{fund_name} is domiciled in {jurisdiction_name}.",
+    "subject": {
+      "class": "ifp:Fund",
+      "label": "{fund_name}",
+      "var": "fund"
+    }
+  },
+  "source_sha256": "sha256:d5ac521b75edac4b945eaf43115c124676c87513160d5ab554dcc870eb729638",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?fund ?fund_name ?jurisdiction ?jurisdiction_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{jurisdiction}} a ifp:Jurisdiction ; ifp:name ?jurisdiction_name .\n  ?fund a ifp:Fund ; ifp:name ?fund_name ; ifp:domiciledIn {{jurisdiction}} .\n  BIND ({{jurisdiction}} AS ?jurisdiction)\n  ?fund ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?fund ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?fund\nLIMIT 101",
+  "version": "1.0.0"
+}

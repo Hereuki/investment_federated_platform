@@ -1,0 +1,71 @@
+{
+  "aggregate": false,
+  "contract": "client",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "mandate_restrictions",
+  "parameters": [
+    {
+      "class": "mandate",
+      "encoder": "entity",
+      "name": "mandate",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "mandate",
+        "type": "entity",
+        "var": "mandate"
+      },
+      {
+        "name": "restriction",
+        "type": "entity",
+        "var": "restriction"
+      },
+      {
+        "name": "restriction_text",
+        "type": "string",
+        "var": "restriction_text"
+      },
+      {
+        "name": "restriction_type",
+        "type": "string",
+        "var": "restriction_type"
+      },
+      {
+        "name": "limit_pct",
+        "scale": 0,
+        "type": "decimal",
+        "var": "limit_pct"
+      },
+      {
+        "name": "excluded_sector",
+        "type": "entity",
+        "var": "excluded_sector"
+      },
+      {
+        "name": "excluded_sector_name",
+        "type": "string",
+        "var": "excluded_sector_name"
+      }
+    ],
+    "limit": 50,
+    "statement": "{mandate_name} has the restriction: {restriction_text}",
+    "subject": {
+      "class": "ifp:MandateRestriction",
+      "label": "Restriction of {mandate_name}",
+      "var": "restriction"
+    }
+  },
+  "source_sha256": "sha256:6ebb9f83ca96b517dd9bc08aaefa41fc08d7e5ad89c1190df54af33957a126be",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?restriction ?mandate ?mandate_name ?restriction_text ?restriction_type ?limit_pct ?excluded_sector ?excluded_sector_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{mandate}} a ifp:Mandate ; ifp:name ?mandate_name .\n  ?restriction a ifp:MandateRestriction ; ifp:restricts {{mandate}} ; ifp:restrictionText ?restriction_text ; ifp:restrictionType ?restriction_type .\n  OPTIONAL { ?restriction ifp:limitPct ?limit_pct }\n  OPTIONAL { ?restriction ifp:excludesSector ?excluded_sector .\n    ?excluded_sector ifp:name ?excluded_sector_name }\n  BIND ({{mandate}} AS ?mandate)\n  ?restriction ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?restriction ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?restriction\nLIMIT 51",
+  "version": "1.0.0"
+}

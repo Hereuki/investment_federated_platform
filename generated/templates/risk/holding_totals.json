@@ -1,0 +1,47 @@
+{
+  "aggregate": true,
+  "contract": "risk",
+  "identity_check": true,
+  "kind": "graph",
+  "operation": "holding_totals",
+  "parameters": [],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "weight_band",
+        "type": "enum",
+        "values": [
+          "large",
+          "other"
+        ],
+        "var": "weight_band"
+      },
+      {
+        "name": "holding_count",
+        "type": "integer",
+        "var": "holding_count"
+      },
+      {
+        "name": "group_size",
+        "type": "integer",
+        "var": "group_size"
+      }
+    ],
+    "limit": 10,
+    "statement": "The mandate portfolio has {holding_count} holdings in the weight band {weight_band}.",
+    "subject": {
+      "class": null,
+      "label": "Weight band {weight_band}",
+      "var": null
+    }
+  },
+  "source_sha256": "sha256:a5619fb79c99de6323f70f6050bfc67352a33640924a96de0e4b491bf4381288",
+  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .\n  BIND (IF(?weight_pct >= 3.0, \"large\", \"other\") AS ?weight_band)\n}\nGROUP BY ?weight_band\nORDER BY ?weight_band\nLIMIT 11",
+  "version": "1.0.0"
+}

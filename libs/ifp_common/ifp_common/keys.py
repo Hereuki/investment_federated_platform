@@ -11,6 +11,10 @@ mounts two folders of it, read-only:
 
 <keys_dir> is /run/ifp/keys, or the value of IFP_KEYS_DIR.
 
+xregion-broker (IFP_CELL=global) holds one such pair of folders per cell, at
+<keys_dir>/eu/ and <keys_dir>/us/ (api/xregion-broker.md, 5.1): cell_keys_dir() and
+load_keysets().
+
 What is refused (a wrong file is never used):
 - a file that is not a plain file (a link, a folder), or that is too large;
 - a private file that its group or others may read or write (keys-init writes mode 0400);
@@ -85,6 +89,14 @@ class KeyFileError(IfpError):
 def keys_dir_from_env() -> str:
     """IFP_KEYS_DIR, or /run/ifp/keys when it is not set."""
     return (os.environ.get("IFP_KEYS_DIR") or "").strip() or DEFAULT_KEYS_DIR
+
+
+def cell_keys_dir(cell: str, keys_dir: str | None = None) -> str:
+    """The keys folder of one cell as xregion-broker mounts it: <keys_dir>/<cell>, which
+    holds own/ and public/ (api/xregion-broker.md, 5.1)."""
+    if cell not in CELLS:
+        raise ValueError("a cell with keys is eu or us")
+    return os.path.join(keys_dir or keys_dir_from_env(), cell)
 
 
 def parse_kid(kid: object) -> tuple[str, str, str] | None:
@@ -308,19 +320,22 @@ class KeySet:
         self._last_index_read = _monotonic()
 
     @classmethod
-    def load(cls, keys_dir: str | None = None) -> "KeySet":
+    def load(cls, keys_dir: str | None = None, *, cell: str | None = None) -> "KeySet":
         """Read public/keys.json. Stops with KeyFileError if it is missing or wrong, or if it
-        belongs to another cell than IFP_CELL."""
+        belongs to another cell than `cell` (default: IFP_CELL, when that is eu or us)."""
+        if cell is not None and cell not in CELLS:
+            raise ValueError("a cell with keys is eu or us")
         folder = keys_dir or keys_dir_from_env()
         index_path = os.path.join(folder, "public", "keys.json")
         data, _ = _read_plain_file(index_path, private=False, max_bytes=MAX_INDEX_BYTES)
-        cell, entries = _parse_index(data, index_path)
-        own_cell = (os.environ.get("IFP_CELL") or "").strip()
-        if own_cell in CELLS and own_cell != cell:
+        index_cell, entries = _parse_index(data, index_path)
+        expected = cell or (os.environ.get("IFP_CELL") or "").strip()
+        if expected in CELLS and expected != index_cell:
             raise KeyFileError(
-                f"{index_path} holds the keys of cell {cell}, but this service runs in cell {own_cell}."
+                f"{index_path} holds the keys of cell {index_cell}, but the keys of cell {expected} "
+                "are expected here."
             )
-        return cls(folder, cell, entries)
+        return cls(folder, index_cell, entries)
 
     @property
     def cell(self) -> str:
@@ -390,3 +405,9 @@ class KeySet:
         if found is None:
             raise IfpError(401, "key_unknown", "The key that signed this is not known here.")
         return found[1]
+
+
+def load_keysets(keys_dir: str | None = None) -> dict[str, KeySet]:
+    """The public keys of both cells, for xregion-broker: {"eu": KeySet, "us": KeySet}, read
+    from <keys_dir>/eu/public and <keys_dir>/us/public. Each index must name its own cell."""
+    return {cell: KeySet.load(cell_keys_dir(cell, keys_dir), cell=cell) for cell in CELLS}

@@ -537,3 +537,61 @@ def test_the_client_signs_as_this_service_when_no_signer_is_given(volume, be):
     caller = verify_assertion(seen[0], "GET", "/v1/catalog", volume.keyset(), audience="query-api", cell="eu")
     assert caller.identity == "ask-service"
     assert secrets.compare_digest(caller.identity, "ask-service")
+
+
+# ---------------------------------------------------------------- calls to and from xregion-broker
+
+
+def test_a_call_to_the_broker_names_the_global_cell_and_the_broker_names_the_cell_it_calls(
+        two_cells, be, be_broker):
+    """api/xregion-broker.md, 5.1: the claim "cell" is the called service's cell, the key id
+    carries the cell of the key."""
+    from ifp_common import keys
+
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["x-ifp-assertion"])
+        return httpx.Response(200, json={})
+
+    transport = httpx.MockTransport(handler)
+
+    # query-api of the US cell calls the broker
+    be(two_cells.volumes["us"], "query-api")
+    client = ServiceClient("xregion-broker", "http://xregion-broker:8000", cell="global", transport=transport)
+    asyncio.run(client.request("POST", "/v1/aggregate"))
+    be_broker(two_cells)
+    caller = verify_assertion(seen[0], "POST", "/v1/aggregate", keys.load_keysets())
+    assert (caller.identity, caller.cell) == ("query-api", "us")
+
+    # the broker calls a service of each cell, with that cell's key
+    for cell, other in (("eu", "us"), ("us", "eu")):
+        client = ServiceClient("xregion-query", f"http://xregion-query-{cell}:8000", cell=cell, transport=transport)
+        asyncio.run(client.request("POST", "/v1/risk/holding_totals"))
+        held = keys.KeySet.load(two_cells.volumes[cell].mount("verifier-only"), cell=cell)
+        caller = verify_assertion(seen[-1], "POST", "/v1/risk/holding_totals", held, audience="xregion-query",
+                                  cell=cell)
+        assert (caller.identity, caller.cell) == ("xregion-broker", cell)
+        asyncio.run(client.request("POST", "/v1/risk/holding_totals"))
+        elsewhere = keys.KeySet.load(two_cells.volumes[other].mount("verifier-only"), cell=other)
+        with pytest.raises(IfpError) as error:
+            verify_assertion(seen[-1], "POST", "/v1/risk/holding_totals", elsewhere, audience="xregion-query",
+                             cell=other)
+        assert error.value.code == "wrong_cell"
+
+    # the broker must say which cell it calls: it has no key otherwise
+    sent = len(seen)
+    for cell in (None, "global"):
+        client = ServiceClient("session-service", "http://session-service-eu:8000", cell=cell, transport=transport)
+        with pytest.raises(ValueError):
+            asyncio.run(client.request("GET", "/v1/a"))
+    # a service of a cell cannot name the other cell, and nobody can name a cell that is none
+    be(two_cells.volumes["eu"], "ask-service")
+    client = ServiceClient("session-service", "http://session-service-us:8000", cell="us", transport=transport)
+    with pytest.raises(ValueError):
+        asyncio.run(client.request("GET", "/v1/a"))
+    assert len(seen) == sent  # nothing went out
+    with pytest.raises(ValueError):
+        ServiceClient("session-service", "http://session-service-eu:8000", cell="mars")
+    assert service_client("xregion-broker", "http://xregion-broker:8000", cell="global").cell == "global"
+    assert service_client("session-service", "http://session-service-eu:8000").cell is None

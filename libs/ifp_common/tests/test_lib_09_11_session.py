@@ -553,3 +553,31 @@ def test_only_session_service_s_key_folder_can_sign(session_volume, be, scopes, 
         sign_session_token(session_claims(), scopes=scopes)
     assert "session.key" in str(error.value)
 
+
+def test_the_broker_checks_a_home_session_token_with_the_keys_of_the_caller_s_cell(two_cells, be, be_broker,
+                                                                                   frozen_now):
+    """api/xregion-broker.md, 5.3, checks 2 to 5: the broker has no cell of its own. It takes
+    the cell from the caller's checked assertion (Caller.cell) and verifies the session token
+    with that cell's session key, as that cell, for the audience "query-api"."""
+    from ifp_common import keys
+
+    tokens = {}
+    for cell, region in (("eu", "EU"), ("us", "US")):
+        be(two_cells.volumes[cell], "session-service")
+        tokens[cell] = sign_session_token(session_claims(
+            region=region, wall_scope=f"{cell}-m001", walls=[f"M-{region}-001"]))
+
+    be_broker(two_cells)
+    keysets = keys.load_keysets()
+    for cell, other in (("eu", "us"), ("us", "eu")):
+        caller = Caller("query-api", "a" * 32, cell=cell)  # what verify_assertion returned
+        claims = verify_session_token(tokens[cell], "query-api", keysets[caller.cell], caller, cell=caller.cell)
+        assert claims.cell == cell and claims.kind == "agent" and "query-api" in claims.aud
+        # the other cell's token offered by this cell's query-api: check 4
+        with pytest.raises(IfpError) as error:
+            verify_session_token(tokens[other], "query-api", keysets[caller.cell], caller, cell=caller.cell)
+        assert (error.value.status, error.value.code) == (403, "wrong_cell")
+    # The broker's own cell is no cell of a session token: nothing passes by default.
+    with pytest.raises(IfpError) as error:
+        verify_session_token(tokens["eu"], "query-api", keysets["eu"])
+    assert (error.value.status, error.value.code) == (403, "wrong_cell")

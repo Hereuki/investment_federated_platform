@@ -13,6 +13,12 @@ returned as it answered, whatever the status: the caller decides. pass_on() turn
 answer into an IfpError with the same status and body, for the rule "a service passes on an
 error from a service it called unchanged".
 
+The cell of the called service is this service's own cell. The two exceptions name it
+(api/xregion-broker.md, 5.1):
+
+    service_client("xregion-broker", url, cell="global")      a cell service calls the broker
+    service_client("session-service", url_us, cell="us")      the broker calls a cell
+
 Not built yet: stream() for Server-Sent Events.
 """
 
@@ -21,8 +27,10 @@ from __future__ import annotations
 import httpx
 
 from ifp_common import request_id as request_id_module
+from ifp_common.assertion import CLAIM_CELLS
 from ifp_common.assertion import HEADER as ASSERTION_HEADER
 from ifp_common.assertion import AssertionSigner
+from ifp_common.keys import CELLS as KEY_CELLS
 from ifp_common.errors import IfpError
 
 APPROVAL_HEADER = "X-IFP-Approval"
@@ -49,12 +57,16 @@ class ServiceClient:
         base_url: str,
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        cell: str | None = None,
         signer: AssertionSigner | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
         if not isinstance(audience, str) or not audience:
             raise ValueError("the audience is the identity of the called service")
+        if cell is not None and cell not in CLAIM_CELLS:
+            raise ValueError("the cell of the called service is eu, us or global")
         self.audience = audience
+        self.cell = cell
         self._signer = signer
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
@@ -70,8 +82,10 @@ class ServiceClient:
 
     def _assertion(self, method: str, path: str) -> str:
         if self._signer is None:
-            self._signer = AssertionSigner.from_env()
-        return self._signer.make(self.audience, method, path)
+            # A cell service signs with its one key. The broker (IFP_CELL=global) signs with
+            # the key of the cell it calls, so it must have named that cell.
+            self._signer = AssertionSigner.from_env(cell=self.cell if self.cell in KEY_CELLS else None)
+        return self._signer.make(self.audience, method, path, cell=self.cell)
 
     async def request(
         self,
@@ -126,7 +140,11 @@ class ServiceClient:
         await self._client.aclose()
 
 
-def service_client(audience: str, base_url: str, *, timeout: float = DEFAULT_TIMEOUT_SECONDS) -> ServiceClient:
+def service_client(audience: str, base_url: str, *, timeout: float = DEFAULT_TIMEOUT_SECONDS,
+                   cell: str | None = None) -> ServiceClient:
     """A client for one other service. `audience` is its identity without the cell suffix
-    ("session-service"); `base_url` its address ("http://session-service-eu:8000")."""
-    return ServiceClient(audience, base_url, timeout=timeout)
+    ("session-service"); `base_url` its address ("http://session-service-eu:8000").
+
+    `cell` is the cell of the called service, when it is not this service's own:
+    "global" for xregion-broker; "eu" or "us" when xregion-broker calls a cell."""
+    return ServiceClient(audience, base_url, timeout=timeout, cell=cell)

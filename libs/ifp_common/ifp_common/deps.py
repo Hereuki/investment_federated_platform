@@ -12,6 +12,8 @@ What the dependencies read from the application (set these at start):
 
     app.state.settings         the service's settings (create_app sets it): identity and cell
     app.state.keyset           KeySet.load()  - loaded at first use if it is not set
+    app.state.keysets          xregion-broker only (IFP_CELL=global): keys.load_keysets(),
+                               the key sets of both cells - loaded at first use if not set
     app.state.wall_scopes      the registered wall scopes every session token is checked
                                against. Not set: the policy data of the image
                                (walls.default_scopes()); if the image holds none, every
@@ -41,6 +43,7 @@ from fastapi import Request
 from ifp_common import _jws
 from ifp_common import assertion as assertion_module
 from ifp_common import session as session_module
+from ifp_common import keys as keys_module
 from ifp_common.assertion import Caller
 from ifp_common.errors import IfpError
 from ifp_common.keys import KeySet
@@ -60,6 +63,17 @@ def keyset_of(app) -> KeySet:
         keyset = KeySet.load(getattr(settings, "ifp_keys_dir", None))
         app.state.keyset = keyset
     return keyset
+
+
+def keysets_of(app) -> dict[str, KeySet]:
+    """The key sets of both cells, for a service of the global cell (xregion-broker):
+    app.state.keysets, loaded at first use from <keys_dir>/eu and <keys_dir>/us."""
+    keysets = getattr(app.state, "keysets", None)
+    if keysets is None:
+        settings = getattr(app.state, "settings", None)
+        keysets = keys_module.load_keysets(getattr(settings, "ifp_keys_dir", None))
+        app.state.keysets = keysets
+    return keysets
 
 
 def _identity_and_cell(app) -> tuple[str | None, str | None]:
@@ -138,9 +152,10 @@ async def caller_of(request: Request) -> Caller:
         if repeated:
             raise IfpError(401, "assertion_invalid", assertion_module.INVALID_MESSAGE)
         try:
+            # A service of the global cell takes the keys of either cell; the key id says which.
+            held = keysets_of(request.app) if cell == assertion_module.GLOBAL_CELL else keyset_of(request.app)
             caller = assertion_module.verify_assertion(
-                token, request.method, request_path(request), keyset_of(request.app),
-                audience=identity, cell=cell,
+                token, request.method, request_path(request), held, audience=identity, cell=cell,
             )
         except ValueError:  # a method or path that no assertion can name
             raise IfpError(401, "assertion_invalid", assertion_module.INVALID_MESSAGE) from None

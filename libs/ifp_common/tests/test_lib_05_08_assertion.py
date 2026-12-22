@@ -85,7 +85,8 @@ def test_an_assertion_made_with_pyjwt_is_accepted(volume, frozen_now):
         volume.keys[("agent-risk-m001", "assertion")], algorithm="EdDSA",
         headers={"typ": "ifp-sa+jwt", "kid": "eu.agent-risk-m001.assertion"},
     )
-    assert accepted(token, volume.keyset()) == Caller("agent-risk-m001", "0123456789abcdef0123456789abcdef")
+    assert accepted(token, volume.keyset()) == Caller("agent-risk-m001", "0123456789abcdef0123456789abcdef",
+                                                      cell="eu")
 
 
 def test_the_path_of_an_assertion_has_no_query_string(volume):
@@ -569,3 +570,174 @@ def test_a_refusal_message_holds_no_token_content(volume, frozen_now):
         accepted(hand_made(volume, aud="llm-gateway"), volume.keyset())
     assert "llm-gateway" not in error.value.message and "agent-risk" not in error.value.message
     assert error.value.audit_ref is None
+
+
+# ---------------------------------------------------------------- xregion-broker: two cells in one assertion
+#
+# api/xregion-broker.md, 5.1, and its test case X10. The key id names the cell of the key
+# (the caller's cell); the claim "cell" names the cell of the called service.
+
+LEGS = "/v1/legs"
+
+
+def broker_accepts(token, keysets, method="POST", path=LEGS, **kw) -> Caller:
+    return verify_assertion(token, method, path, keysets, audience="xregion-broker", cell="global", **kw)
+
+
+def broker_refuses(token, keysets, method="POST", path=LEGS, **kw) -> tuple[int, str]:
+    with pytest.raises(IfpError) as error:
+        broker_accepts(token, keysets, method, path, **kw)
+    return error.value.status, error.value.code
+
+
+def to_broker(cells, key_cell="eu", identity="ask-service", *, key=None, kid=None, **claims) -> str:
+    """An assertion to the broker built by hand, as the contract defines it: signed with the
+    key of `key_cell` (the caller's cell), the claim "cell" is "global" unless given."""
+    full = {"iss": identity, "aud": "xregion-broker", "cell": "global", "iat": T0, "exp": T0 + 60,
+            "jti": __import__("secrets").token_hex(16), "mth": "POST", "pth": LEGS}
+    full.update(claims)
+    return _jws.encode("ifp-sa+jwt", kid or f"{key_cell}.{identity}.assertion", full,
+                       key or cells.key(key_cell, identity))
+
+
+def test_a_cell_service_makes_the_assertion_the_broker_wants(two_cells, be, be_broker, frozen_now):
+    from ifp_common import keys
+
+    for cell in ("eu", "us"):
+        be(two_cells.volumes[cell], "ask-service")
+        token = make_assertion("xregion-broker", "POST", LEGS, cell="global")
+        assert jwt.get_unverified_header(token)["kid"] == f"{cell}.ask-service.assertion"  # the caller's cell
+        claims = jwt.decode(token, options={"verify_signature": False})
+        assert claims["cell"] == "global" and claims["aud"] == "xregion-broker" and claims["iss"] == "ask-service"
+
+        be_broker(two_cells)
+        caller = verify_assertion(token, "POST", LEGS, keys.load_keysets())  # audience and cell from the environment
+        assert caller == Caller("ask-service", claims["jti"], cell=cell)  # the broker learns the caller's cell
+
+    # A hand-built one, exactly as the contract writes it, is accepted too.
+    assert broker_accepts(to_broker(two_cells, "us", "query-api"), keys.load_keysets()).cell == "us"
+
+
+def test_x10_what_the_broker_refuses(two_cells, be_broker, frozen_now):
+    from ifp_common import keys
+
+    be_broker(two_cells)
+    keysets = keys.load_keysets()
+    stranger = ed25519.Ed25519PrivateKey.generate()
+
+    # signed with a key of neither cell
+    assert broker_refuses(to_broker(two_cells, key=stranger), keysets) == (401, "assertion_invalid")
+    assert broker_refuses(to_broker(two_cells, identity="intruder", key=stranger), keysets) == (
+        401, "assertion_invalid")
+    # the US key of a service under its EU key id, and the other way round
+    assert broker_refuses(to_broker(two_cells, "eu", key=two_cells.key("us", "ask-service")), keysets) == (
+        401, "assertion_invalid")
+    assert broker_refuses(to_broker(two_cells, "us", key=two_cells.key("eu", "ask-service")), keysets) == (
+        401, "assertion_invalid")
+    # a key id that names no cell with keys
+    for kid in ("global.ask-service.assertion", "xx.ask-service.assertion", "ask-service.assertion"):
+        assert broker_refuses(to_broker(two_cells, kid=kid), keysets) == (401, "assertion_invalid")
+
+    # "cell" is not "global": an assertion made out for a cell is not for the broker
+    for claimed in ("eu", "us", "GLOBAL", ""):
+        assert broker_refuses(to_broker(two_cells, cell=claimed), keysets) == (403, "wrong_cell"), claimed
+    be_ordinary = AssertionSigner("ask-service", "eu", two_cells.key("eu", "ask-service"))
+    assert broker_refuses(be_ordinary.make("xregion-broker", "POST", LEGS), keysets) == (403, "wrong_cell")
+
+    # addressed to another service
+    assert broker_refuses(to_broker(two_cells, aud="session-service"), keysets) == (401, "assertion_wrong_audience")
+
+    # used twice; and there is ONE store of one-time ids for both cells
+    once = to_broker(two_cells)
+    assert broker_accepts(once, keysets).identity == "ask-service"
+    assert broker_refuses(once, keysets) == (401, "assertion_replayed")
+    assert broker_accepts(to_broker(two_cells, "eu", jti="b" * 32), keysets).cell == "eu"
+    assert broker_refuses(to_broker(two_cells, "us", jti="b" * 32), keysets) == (401, "assertion_replayed")
+
+    # the other checks are the ordinary ones
+    assert broker_refuses(to_broker(two_cells), keysets, method="GET") == (401, "assertion_invalid")
+    assert broker_refuses(to_broker(two_cells, exp=T0 + 61), keysets) == (401, "assertion_expired")
+    assert broker_refuses(None, keysets) == (401, "assertion_missing")
+    # key sets that do not hold the named cell, or hold it under the wrong name
+    assert broker_refuses(to_broker(two_cells, "us"), {"eu": keysets["eu"]}) == (401, "assertion_invalid")
+    assert broker_refuses(to_broker(two_cells, "us"), {"us": keysets["eu"], "eu": keysets["us"]}) == (
+        401, "assertion_invalid")
+
+
+def test_a_service_of_a_cell_does_not_take_what_is_made_out_for_the_broker(two_cells, frozen_now):
+    """The rule for everyone but the broker is unchanged: the claim names this cell and the
+    key is a key of this cell, even when the service is handed the keys of both cells."""
+    from ifp_common import keys
+
+    eu_keys = keys.KeySet.load(two_cells.volumes["eu"].mount("verifier-only"), cell="eu")
+    us_keys = keys.KeySet.load(two_cells.volumes["us"].mount("verifier-only"), cell="us")
+    both = {"eu": eu_keys, "us": us_keys}
+
+    def refused_in_eu(token, held) -> tuple[int, str]:
+        with pytest.raises(IfpError) as error:
+            verify_assertion(token, "POST", LEGS, held, audience="xregion-broker", cell="eu")
+        return error.value.status, error.value.code
+
+    for_broker = to_broker(two_cells, "eu")
+    assert refused_in_eu(for_broker, eu_keys) == (403, "wrong_cell")
+    assert refused_in_eu(for_broker, both) == (403, "wrong_cell")
+    # a US key with the claim "eu": a good signature, but not a key of this cell
+    us_made = to_broker(two_cells, "us", cell="eu")
+    assert refused_in_eu(us_made, eu_keys) == (403, "wrong_cell")
+    assert refused_in_eu(us_made, both) == (403, "wrong_cell")
+    # the ordinary case still works with both key sets in hand
+    assert verify_assertion(to_broker(two_cells, "eu", cell="eu"), "POST", LEGS, both,
+                            audience="xregion-broker", cell="eu").cell == "eu"
+    with pytest.raises(ValueError):
+        verify_assertion(for_broker, "POST", LEGS, eu_keys, audience="xregion-broker", cell="mars")
+
+
+def test_the_broker_signs_with_the_key_of_the_cell_it_calls(two_cells, be_broker, frozen_now):
+    from ifp_common import keys
+
+    be_broker(two_cells)
+    path = "/v1/xregion-sessions"
+    for cell, other in (("eu", "us"), ("us", "eu")):
+        token = make_assertion("session-service", "POST", path, cell=cell)
+        assert jwt.get_unverified_header(token)["kid"] == f"{cell}.xregion-broker.assertion"
+        claims = jwt.decode(token, two_cells.key(cell, "xregion-broker").public_key(), algorithms=["EdDSA"],
+                            options={"verify_exp": False, "verify_aud": False, "verify_iat": False})
+        assert claims["iss"] == "xregion-broker" and claims["cell"] == cell and claims["aud"] == "session-service"
+
+        # session-service of that cell accepts it as an ordinary assertion ...
+        held = keys.KeySet.load(two_cells.volumes[cell].mount("verifier-only"), cell=cell)
+        caller = verify_assertion(token, "POST", path, held, audience="session-service", cell=cell)
+        assert caller == Caller("xregion-broker", claims["jti"], cell=cell)
+        # ... and the other cell does not
+        elsewhere = keys.KeySet.load(two_cells.volumes[other].mount("verifier-only"), cell=other)
+        again = make_assertion("session-service", "POST", path, cell=cell)
+        with pytest.raises(IfpError) as error:
+            verify_assertion(again, "POST", path, elsewhere, audience="session-service", cell=other)
+        assert (error.value.status, error.value.code) == (403, "wrong_cell")
+
+    # The broker has no key of its own cell: it must say which cell it calls.
+    for cell in (None, "global", "mars"):
+        with pytest.raises(ValueError):
+            make_assertion("session-service", "POST", path, cell=cell)
+    with pytest.raises(ValueError):
+        AssertionSigner.from_env()
+    assert AssertionSigner.from_env(cell="us").kid == "us.xregion-broker.assertion"
+    assert AssertionSigner.from_env(two_cells.broker_keys_dir, cell="eu").kid == "eu.xregion-broker.assertion"
+
+
+def test_a_service_of_one_cell_cannot_address_the_other_cell(two_cells, be, frozen_now):
+    be(two_cells.volumes["eu"], "ask-service")
+    for cell in ("us", "mars", "GLOBAL", ""):
+        with pytest.raises(ValueError):
+            make_assertion("session-service", "POST", "/v1/sessions", cell=cell)
+    with pytest.raises(ValueError):
+        AssertionSigner.from_env(cell="us")
+    one = AssertionSigner.from_env()
+    with pytest.raises(ValueError):
+        one.make("session-service", "POST", "/v1/sessions", cell="us")
+    # its own cell, named or not, is the ordinary assertion
+    for token in (make_assertion("session-service", "POST", "/v1/sessions", cell="eu"),
+                  make_assertion("session-service", "POST", "/v1/sessions"),
+                  one.make("session-service", "POST", "/v1/sessions", cell="eu")):
+        assert jwt.decode(token, options={"verify_signature": False})["cell"] == "eu"
+        assert jwt.get_unverified_header(token)["kid"] == "eu.ask-service.assertion"

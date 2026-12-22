@@ -350,6 +350,54 @@ def test_wall_tests_gets_nowhere_with_someone_else_s_session(client, session_vol
         assert code(client.request(method, path, headers=call)) == (403, "caller_not_allowed"), path
 
 
+# ---------------------------------------------------------------- xregion-broker: callers of both cells
+
+
+def test_the_broker_takes_callers_of_both_cells_and_knows_which(two_cells, be_broker, log_lines):
+    """api/xregion-broker.md, 5.1 and test case X10, through the real dependency. The key
+    sets of both cells are loaded at first use from <keys_dir>/<cell>/public."""
+    be_broker(two_cells)
+    app = create_app(settings.load(BaseSettings))
+    path = "/v1/legs"
+
+    @app.post(path)
+    async def legs(caller: Caller = fastapi.Depends(require_caller("ask-service"))):
+        return {"caller": caller.identity, "cell": caller.cell}
+
+    def signer(cell, identity="ask-service") -> AssertionSigner:
+        return AssertionSigner(identity, cell, two_cells.key(cell, identity))
+
+    def call(test_client, token):
+        return test_client.post(path, headers={"X-IFP-Assertion": token})
+
+    with TestClient(app) as test_client:
+        for cell in ("eu", "us"):
+            response = call(test_client, signer(cell).make("xregion-broker", "POST", path, cell="global"))
+            assert response.status_code == 200 and response.json() == {"caller": "ask-service", "cell": cell}
+        assert sorted(app.state.keysets) == ["eu", "us"]
+
+        log_lines()
+        # X10: "cell" not "global"; "aud" wrong; replayed; a caller that is not on the list
+        assert code(call(test_client, signer("eu").make("xregion-broker", "POST", path))) == (403, "wrong_cell")
+        assert code(call(test_client, signer("us").make("session-service", "POST", path, cell="global"))) == (
+            401, "assertion_wrong_audience")
+        once = signer("us").make("xregion-broker", "POST", path, cell="global")
+        assert call(test_client, once).status_code == 200
+        assert code(call(test_client, once)) == (401, "assertion_replayed")
+        assert code(call(test_client, signer("eu", "query-api").make("xregion-broker", "POST", path,
+                                                                    cell="global"))) == (403, "caller_not_allowed")
+        # X10: signed with a key of neither cell
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        stranger = AssertionSigner("ask-service", "eu", Ed25519PrivateKey.generate())
+        assert code(call(test_client, stranger.make("xregion-broker", "POST", path, cell="global"))) == (
+            401, "assertion_invalid")
+        assert code(test_client.post(path)) == (401, "assertion_missing")
+        refused = [line["detail"]["code"] for line in log_lines() if line["event"] == "assertion_refused"]
+        assert refused == ["wrong_cell", "assertion_wrong_audience", "assertion_replayed", "caller_not_allowed",
+                           "assertion_invalid", "assertion_missing"]
+
+
 # ---------------------------------------------------------------- check_open
 
 

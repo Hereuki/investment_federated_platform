@@ -9,6 +9,16 @@ Callee side:   verify_assertion(token, method, path, keyset)   checks 1 to 7 of 
                check_allowed(caller, allowed)                   check 8
                require_caller("ask-service", "agent-*")         both, as a FastAPI dependency
 
+Two cells are named in an assertion, and they differ in the calls to and from
+xregion-broker (api/xregion-broker.md, 5.1):
+
+    the key id (header "kid")   names the cell of the KEY that signed: the caller's cell
+    the claim "cell"            names the cell of the CALLED service: eu, us or global
+
+    a cell service to a service of its cell    kid eu.ask-service.assertion       cell "eu"
+    a cell service to xregion-broker           kid eu.ask-service.assertion       cell "global"
+    xregion-broker to a service of a cell      kid us.xregion-broker.assertion    cell "us"
+
 This module does not load FastAPI; require_caller() loads it when it is called.
 """
 
@@ -18,6 +28,7 @@ import os
 import re
 import secrets
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -32,6 +43,8 @@ LIFETIME_SECONDS = 60
 LEEWAY_SECONDS = 5
 REPLAY_KEEP_SECONDS = 70
 MAX_ASSERTION_CHARS = 2048
+GLOBAL_CELL = "global"  # IFP_CELL of the services that exist once (xregion-broker)
+CLAIM_CELLS = keys.CELLS + (GLOBAL_CELL,)  # what the claim "cell" may say
 
 _CLAIMS = frozenset({"iss", "aud", "cell", "iat", "exp", "jti", "mth", "pth"})
 _JTI = re.compile(r"^[0-9a-f]{32}$")
@@ -52,6 +65,7 @@ class Caller:
 
     identity: str  # iss
     jti: str
+    cell: str | None = None  # the cell of the key that signed: the caller's cell
 
 
 def _own(name: str) -> str:
@@ -73,7 +87,12 @@ def _check_request_line(method: str, path: str) -> tuple[str, str]:
 
 
 class AssertionSigner:
-    """Makes assertions in the name of one identity. A service has one for its whole life."""
+    """Makes assertions in the name of one identity with one key. A service has one for its
+    whole life; xregion-broker has one per cell.
+
+    `cell` is the cell of the key: it goes into the key id. make() writes the same cell
+    into the claim "cell" unless it is told the called service's cell.
+    """
 
     def __init__(self, identity: str, cell: str, key: Ed25519PrivateKey):
         self.kid = keys.make_kid(cell, identity, "assertion")
@@ -84,20 +103,39 @@ class AssertionSigner:
         self._key = key
 
     @classmethod
-    def from_env(cls, keys_dir: str | None = None) -> "AssertionSigner":
-        """The signer of this service: IFP_SERVICE, IFP_CELL and <keys_dir>/own/assertion.key."""
-        return cls(_own("IFP_SERVICE"), _own("IFP_CELL"), keys.own_private_key("assertion", keys_dir))
+    def from_env(cls, keys_dir: str | None = None, *, cell: str | None = None) -> "AssertionSigner":
+        """The signer of this service: IFP_SERVICE, IFP_CELL and <keys_dir>/own/assertion.key.
 
-    def make(self, audience: str, method: str, path: str) -> str:
-        """A new assertion for one request to `audience` (an identity, without cell suffix)."""
+        A service whose IFP_CELL is "global" (xregion-broker) has one key per cell and names
+        the one it wants with `cell`: the key is <keys_dir>/<cell>/own/assertion.key.
+        """
+        own_cell = _own("IFP_CELL")
+        if own_cell == GLOBAL_CELL:
+            if cell not in keys.CELLS:
+                raise ValueError("a service of the global cell names the cell whose key it signs with: eu or us")
+            return cls(_own("IFP_SERVICE"), cell, keys.own_private_key("assertion", keys.cell_keys_dir(cell, keys_dir)))
+        if cell is not None and cell != own_cell:
+            raise ValueError("a service of a cell has one key: the key of its own cell")
+        return cls(_own("IFP_SERVICE"), own_cell, keys.own_private_key("assertion", keys_dir))
+
+    def make(self, audience: str, method: str, path: str, *, cell: str | None = None) -> str:
+        """A new assertion for one request to `audience` (an identity, without cell suffix).
+
+        `cell` is the cell of the called service (the claim "cell"): the cell of the key by
+        default, "global" for a call to xregion-broker. Nothing else is possible: a service
+        of one cell never calls the other cell.
+        """
         method, path = _check_request_line(method, path)
         if not isinstance(audience, str) or not audience:
             raise ValueError("the audience is the identity of the called service")
+        called_cell = self.cell if cell is None else cell
+        if called_cell not in (self.cell, GLOBAL_CELL):
+            raise ValueError('the called cell is the cell of the signing key, or "global"')
         now = _jws.now_seconds()
         claims = {
             "iss": self.identity,
             "aud": audience,
-            "cell": self.cell,
+            "cell": called_cell,
             "iat": now,
             "exp": now + LIFETIME_SECONDS,
             "jti": secrets.token_hex(16),
@@ -107,16 +145,23 @@ class AssertionSigner:
         return _jws.encode(TYP, self.kid, claims, self._key)
 
 
-def make_assertion(audience: str, method: str, path: str, *, cell: str | None = None) -> str:
-    """A new assertion signed with own/assertion.key; iss = IFP_SERVICE.
+def make_assertion(audience: str, method: str, path: str, *, cell: str | None = None,
+                   keys_dir: str | None = None) -> str:
+    """A new assertion signed with this service's assertion key; iss = IFP_SERVICE.
 
-    `cell` is the cell of the called service and defaults to IFP_CELL. Only xregion-broker
-    passes it: it has one key per cell and signs with the key of the cell it calls, so the
-    key folder it reads must be that cell's.
+    `cell` is the cell of the called service and defaults to IFP_CELL.
+
+    - A service of a cell signs with <keys_dir>/own/assertion.key. It passes cell="global"
+      when it calls xregion-broker, and nothing otherwise.
+    - xregion-broker (IFP_CELL=global) always passes the called cell: it has one key per
+      cell and signs with <keys_dir>/<cell>/own/assertion.key.
     """
-    own_cell = cell or _own("IFP_CELL")
-    signer = AssertionSigner(_own("IFP_SERVICE"), own_cell, keys.own_private_key("assertion"))
-    return signer.make(audience, method, path)
+    own_cell = _own("IFP_CELL")
+    if own_cell == GLOBAL_CELL:
+        if cell not in keys.CELLS:
+            raise ValueError("a service of the global cell names the cell it calls: eu or us")
+        return AssertionSigner.from_env(keys_dir, cell=cell).make(audience, method, path)
+    return AssertionSigner.from_env(keys_dir).make(audience, method, path, cell=cell)
 
 
 # ------------------------------------------------------------------ callee side
@@ -164,7 +209,7 @@ def verify_assertion(
     token: str | None,
     method: str,
     path: str,
-    keyset: KeySet,
+    keyset: KeySet | Mapping[str, KeySet],
     *,
     audience: str | None = None,
     cell: str | None = None,
@@ -175,9 +220,16 @@ def verify_assertion(
     `audience` is the verifier's own identity (default IFP_SERVICE), `cell` its cell (default
     IFP_CELL). `replay` is the cache of one-time ids (default: the cache of this process).
     Raises IfpError with the code of the first check that fails.
+
+    `keyset` is the key set of the verifier's cell. A service of a cell accepts only keys of
+    its own cell. xregion-broker (cell "global") gives the key sets of both cells,
+    {"eu": KeySet, "us": KeySet} (ifp_common.keys.load_keysets): the key id says which one
+    is used, and Caller.cell says which cell the caller belongs to.
     """
     own_identity = audience or _own("IFP_SERVICE")
     own_cell = cell or _own("IFP_CELL")
+    if own_cell not in CLAIM_CELLS:
+        raise ValueError("a cell is eu, us or global")
     method, path = _check_request_line(method, path)
 
     # 1: present
@@ -195,7 +247,11 @@ def verify_assertion(
     kid = keys.parse_kid(header["kid"])
     if kid is None or kid[2] != "assertion":
         raise _refuse(401, "assertion_invalid", INVALID_MESSAGE)
-    if kid[0] != keyset.cell:
+    if isinstance(keyset, Mapping):
+        keyset = keyset.get(kid[0])
+        if not isinstance(keyset, KeySet) or keyset.cell != kid[0]:
+            raise _refuse(401, "assertion_invalid", INVALID_MESSAGE)  # no keys of that cell are held
+    elif kid[0] != keyset.cell:
         # A key of the other cell. Its public key is not held here, so the signature cannot
         # be checked; the credential is refused as what it says it is (README, "choices").
         raise _refuse(403, "wrong_cell", CELL_MESSAGE)
@@ -229,8 +285,9 @@ def verify_assertion(
     if claims["aud"] != own_identity:
         raise _refuse(401, "assertion_wrong_audience", AUDIENCE_MESSAGE)
 
-    # 5: this cell
-    if claims["cell"] != own_cell or keyset.cell != own_cell:
+    # 5: made out for this cell. A service of a cell also takes only keys of its own cell;
+    # the global cell has no keys of its own and takes the keys of either cell.
+    if claims["cell"] != own_cell or (own_cell != GLOBAL_CELL and keyset.cell != own_cell):
         raise _refuse(403, "wrong_cell", CELL_MESSAGE)
 
     # 6: this method and path
@@ -243,7 +300,7 @@ def verify_assertion(
     if not cache.first_use(claims["jti"], now, keep_until):
         raise _refuse(401, "assertion_replayed", REPLAYED_MESSAGE)
 
-    return Caller(identity=claims["iss"], jti=claims["jti"])
+    return Caller(identity=claims["iss"], jti=claims["jti"], cell=keyset.cell)
 
 
 def is_allowed(identity: str, allowed: tuple[str, ...] | list[str]) -> bool:

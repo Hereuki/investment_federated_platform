@@ -275,6 +275,40 @@ def test_the_index_of_another_cell_is_refused(tmp_path):
     with pytest.raises(KeyFileError) as stopped:  # IFP_CELL is eu in these tests
         us.keyset()
     assert "cell us" in str(stopped.value) and "cell eu" in str(stopped.value)
+    # the cell can be named instead of taken from IFP_CELL
+    assert KeySet.load(us.mount("verifier-only"), cell="us").cell == "us"
+    with pytest.raises(ValueError):
+        KeySet.load(us.mount("verifier-only"), cell="global")
+
+
+def test_the_broker_loads_the_key_sets_of_both_cells(two_cells, be_broker):
+    """xregion-broker mounts <keys_dir>/<cell>/own and <keys_dir>/<cell>/public for both
+    cells (api/xregion-broker.md, 5.1)."""
+    be_broker(two_cells)
+    keysets = keys.load_keysets()
+    assert sorted(keysets) == ["eu", "us"] and keysets["eu"].cell == "eu" and keysets["us"].cell == "us"
+    assert "ask-service" in keysets["us"].identities("assertion")
+    assert keys.load_keysets(two_cells.broker_keys_dir)["us"].cell == "us"
+    assert keys.cell_keys_dir("us").endswith("/broker-keys/us")
+    with pytest.raises(ValueError):
+        keys.cell_keys_dir("global")
+    # its own key of one cell
+    key = keys.load_private_key("assertion", keys.cell_keys_dir("us"))
+    keysets["us"].public_key("us.xregion-broker.assertion").verify(key.sign(b"x"), b"x")
+    with pytest.raises(Exception):
+        keysets["eu"].public_key("eu.xregion-broker.assertion").verify(key.sign(b"x"), b"x")
+
+
+def test_the_broker_refuses_a_cell_folder_that_holds_the_other_cell_s_index(two_cells, be_broker, tmp_path):
+    """The folder named eu must hold the EU index: swapped mounts stop the start."""
+    swapped = tmp_path / "swapped"
+    for cell, other in (("eu", "us"), ("us", "eu")):
+        os.makedirs(swapped / cell)
+        os.symlink(os.path.join(two_cells.broker_keys_dir, other, "public"), swapped / cell / "public")
+    be_broker(two_cells)
+    with pytest.raises(KeyFileError) as stopped:
+        keys.load_keysets(str(swapped))
+    assert "cell us" in str(stopped.value) and "cell eu" in str(stopped.value)
 
 
 @pytest.mark.parametrize("entry", [

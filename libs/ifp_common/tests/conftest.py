@@ -173,6 +173,48 @@ def be(monkeypatch):
     return become
 
 
+class TwoCells:
+    """The key volumes of both cells, and the keys folder of xregion-broker: it mounts, per
+    cell, its own private folder and the public folder (api/xregion-broker.md, 5.1)."""
+
+    def __init__(self, root):
+        self.root = str(root)
+        self.volumes = {cell: KeyVolume(os.path.join(self.root, f"{cell}-keys"), cell) for cell in ("eu", "us")}
+        for vol in self.volumes.values():
+            for identity in ("ask-service", "query-api", "session-service", "xregion-broker", "wall-tests"):
+                vol.add(identity, "assertion", index=False)
+            vol.add("session-service", "session", index=False)
+            vol.write_index()
+        self.broker_keys_dir = os.path.join(self.root, "broker-keys")
+        for cell, vol in self.volumes.items():
+            os.makedirs(os.path.join(self.broker_keys_dir, cell))
+            os.symlink(os.path.join(vol.root, "private", "xregion-broker"),
+                       os.path.join(self.broker_keys_dir, cell, "own"))
+            os.symlink(os.path.join(vol.root, "public"), os.path.join(self.broker_keys_dir, cell, "public"))
+
+    def key(self, cell: str, identity: str, use: str = "assertion") -> Ed25519PrivateKey:
+        return self.volumes[cell].keys[(identity, use)]
+
+
+@pytest.fixture
+def two_cells(tmp_path):
+    return TwoCells(tmp_path / "cells")
+
+
+@pytest.fixture
+def be_broker(monkeypatch):
+    """Returns a function that makes this process be xregion-broker: the global cell and the
+    keys folder with one sub-folder per cell."""
+
+    def become(cells: TwoCells) -> None:
+        monkeypatch.setenv("IFP_SERVICE", "xregion-broker")
+        monkeypatch.setenv("IFP_CELL", "global")
+        monkeypatch.setenv("IFP_REGION", "GLOBAL")
+        monkeypatch.setenv("IFP_KEYS_DIR", cells.broker_keys_dir)
+
+    return become
+
+
 @pytest.fixture(autouse=True)
 def fresh_replay_cache(monkeypatch):
     """Each test has its own memory of one-time ids, as each process has."""

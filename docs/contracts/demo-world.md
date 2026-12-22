@@ -14,9 +14,9 @@ them, and tests assert them.
 |---|---|
 | Cells | `eu` (region `EU`) and `us` (region `US`) |
 | Seed of every generator | `20261221` |
-| Demo date | `2026-12-18`. No generated business date is later (three planted ESG rows excepted, section 7.6); no `known_at` is later than `2026-12-18T18:00:00Z` |
+| Demo date | `2026-12-18`. No generated business date is later (three planted ESG rows excepted, dated `2099-12-31`, section 7.6); no `known_at` is later than `2026-12-18T18:00:00Z` |
 | As-of date of every standing build | the demo date, through the setting `IFP_DEMO_DATE=2026-12-18` of `projection-builder-<cell>` (`data-model.md`, 2.8). So the expected answers below hold on every day the demo is valid (next row). The known-at moment of a standing build is still the moment it starts |
-| When the demo is valid | The clock of the machine must be at or after `2026-12-18T18:00:00Z` and before `2027-06-30`. Earlier, ingestion rejects every row whose `known_at` is still in the future (`bad_time`, `api/ingest.md`, A9). From `2027-06-30` on, the three planted ESG rows of section 7.6 are no longer in the future. The generators are valid only inside this range; `preflight` should warn outside it (`CHANGES-AFTER-SEMANTICS.md`, S-56) |
+| When the demo is valid | The clock of the machine must be at or after `2026-12-18T18:00:00Z`. Earlier, ingestion rejects every row whose `known_at` is still in the future (`bad_time`, `api/ingest.md`, A9). There is no later bound: the three planted ESG rows of section 7.6 are dated `2099-12-31` and stay in the future. The generators are valid only from that moment on; `preflight` should warn before it (`CHANGES-AFTER-SEMANTICS.md`, S-56) |
 | EU cell | treats its data as if it were real: `CELL_SYNTHETIC_DEMO=false` |
 | US cell | uses the synthetic-demo allowance for model routing: `CELL_SYNTHETIC_DEMO=true` |
 | Every data product | registered `synthetic: true` |
@@ -226,7 +226,7 @@ product, projection or question uses them.
 Identifier patterns: `ISS-GL-NNNN` issuer; `INS-GL-NNNN` instrument (`0001`-`0060` = the ordinary
 shares of the issuer with the same number, `0101`-`0130` = bonds); `VEN-<code>` venue;
 `SEC-<code>` sector node (`SEC-A`, `SEC-A1`, `SEC-A1a`: section 7.1); `EST-<code>` ESG topic
-(`EST-EN`, `EST-EN1`: section 7.8); `PER-GL-NNNN` person; `ESG-GL-NNNN` ESG assessment; `FAC-<NAME>` risk
+(`EST-XA`, `EST-XA1`: section 7.8); `PER-GL-NNNN` person; `ESG-GL-NNNN` ESG assessment; `FAC-<NAME>` risk
 factor; `MAC-NNNN` macro indicator; `BMK-GL-NNNN` benchmark; `JUR-<code>` jurisdiction;
 `REG-<region>-NN` regulation; `FND-<GL|EU|US>-NNNN` fund; `PRT-FND-...` a fund's portfolio;
 `PRT-<R>-M00n` a mandate's portfolio; `MND-<R>-00n` mandate; `CLI-<R>-NNNN` client;
@@ -244,7 +244,7 @@ example, Northwind Energy SE has exactly the two peers below).
 
 | Id | Name | Planted facts |
 |---|---|---|
-| `ISS-GL-0001` | Northwind Energy SE | sector `SEC-A1a`; peers: exactly `ISS-GL-0002` and `ISS-GL-0005`; ESG assessment `ESG-GL-0001` total score `62`, valid from `2026-11-30`; exactly one macro sensitivity: `MAC-0001` Stand-in Policy Rate, sensitivity `0.75` |
+| `ISS-GL-0001` | Northwind Energy SE | sector `SEC-A1a`; peers: exactly `ISS-GL-0002` and `ISS-GL-0005`; ESG assessment `ESG-GL-0001` total score `62`, valid from `2026-11-30`; exactly one macro sensitivity: `MAC-0005` Stand-in Energy Price Index, sensitivity `0.75` |
 | `ISS-GL-0002` | Brightwater Utilities plc | sector `SEC-A1a`; exactly one peer: `ISS-GL-0001` |
 | `ISS-GL-0003` | Cobalt Semiconductors Inc | sector `SEC-B1a`; supplies `ISS-GL-0042` with revenue share `35.0` percent |
 | `ISS-GL-0005` | Meridian Power SA | sector `SEC-A1a`; exactly one peer: `ISS-GL-0001` |
@@ -259,10 +259,11 @@ example, Northwind Energy SE has exactly the two peers below).
 | `BMK-GL-0002` | Stand-in Euro Bond Index | |
 | `JUR-LU`, `JUR-IE`, `JUR-DE`, `JUR-GB`, `JUR-US`, `JUR-KY` | Luxembourg, Ireland, Germany, United Kingdom, United States, Cayman Islands | |
 | `REG-GL-01`, `REG-EU-01`, `REG-EU-02`, `REG-US-01`, `REG-US-02`, `REG-GL-02` | Stand-in cross-border fund rule; Stand-in EU suitability rule; Stand-in EU retail fund rule; Stand-in US adviser rule; Stand-in US registered fund rule; Stand-in disclosure rule | |
-| `FAC-VALUE`, `FAC-MOMENTUM`, `FAC-SIZE`, `FAC-QUALITY`, `FAC-LOWVOL`, `FAC-GROWTH`, `FAC-YIELD`, `FAC-LIQUIDITY` | the eight stand-in risk factors | |
+| `FAC-VALUE`, `FAC-MOMENTUM`, `FAC-SIZE`, `FAC-QUALITY`, `FAC-LOWVOL`, `FAC-GROWTH`, `FAC-CARRY`, `FAC-TERM` | the eight stand-in risk factors: Stand-in Value Factor, Stand-in Momentum Factor, Stand-in Size Factor, Stand-in Quality Factor, Stand-in Low Volatility Factor, Stand-in Growth Factor, Stand-in Carry Factor, Stand-in Term Factor | `FAC-CARRY` and `FAC-TERM` take the place of two earlier factors, so that the eight are not the list of a licensed factor classification (`generated-layout.md`, 2.5) |
 
 **Sector codes.** The stand-in sector hierarchy has three levels and letter codes of its own.
-No code has the form of a code of a real scheme.
+The codes, taken together over the three levels, have the form of no real scheme
+(`generated-layout.md`, 2.5).
 
 | Level | Codes | Entity ids | Label form | Parent |
 |---|---|---|---|---|
@@ -288,8 +289,11 @@ generated persons also hold one board seat at a second issuer. With the planted 
 issuer.
 
 **Values the generators choose.** The names of the other 54 issuers, 58 persons and 3 global
-funds are coined from syllable tables. The four venues are `VEN-XSTA`, `VEN-XSTB`, `VEN-XSTD`
-and `VEN-XSTG`. No global fund is domiciled in `JUR-LU` or `JUR-US` (question `ops-q1`). Every
+funds are coined from syllable tables. Coined and planted names were not searched in registers
+of companies or persons; a likeness to a real name is by chance. The four venues are
+`VEN-XSTA`, `VEN-XSTB`, `VEN-XSTD` and `VEN-XSTG`: four letters like a public market code,
+chosen so that none is a registered one. No global fund is domiciled in `JUR-LU` or `JUR-US`
+(question `ops-q1`). Every
 value an ontology shape requires is supplied, also where this file does not name it
 (`ontology/README.md`, "What a data product must supply").
 
@@ -369,9 +373,9 @@ Walled holdings - planted (the same values in both cells):
 | `PRT-<R>-M001` | `INS-GL-0001`: quantity `457`, weight `3.1`; `INS-GL-0042`: quantity `182`, weight `2.4`; 18 more generated holdings, none in `INS-GL-0003`. Of the 18, exactly 2 have a weight of `3.0` or more; the other 16 are below `3.0` |
 | `PRT-<R>-M002` | 20 generated holdings, none in `INS-GL-0001` and none in `INS-GL-0042`. Exactly 6 have a weight of `3.0` or more; the other 14 are below `3.0` |
 
-The 20 holdings of a mandate portfolio are its listed part. The rest of the portfolio value is
-cash, which is not listed. So the 20 weights of a portfolio add up to between `30.0` and
-`65.0`, not to 100.
+The 20 holdings of a mandate portfolio are a part of it. The rest of the portfolio value is in
+assets the demo does not list (cash and other holdings). So the 20 weights of a portfolio add
+up to between `30.0` and `65.0`, not to 100.
 
 Quantity, price, portfolio value and weight fit each other. For that the demo has fixed,
 invented conversion rates for the demo date. They are no data product; the generators hold
@@ -384,11 +388,20 @@ them.
 Rule for every holding of a mandate portfolio, planted or generated:
 
 - value of one unit = the instrument's close on `2026-12-18`, converted to EUR with the table,
-  and for a USD portfolio multiplied by `1.14`;
+  and for a USD portfolio multiplied by `1.14`. For a share one unit is one share. For a bond
+  one unit is 100 of face value in the bond's currency, because the close of a bond is a
+  percent of its face value;
 - `quantity` = `weight_pct` / 100 x NAV of the portfolio / value of one unit, rounded to the
-  nearest whole number (half up), and at least 1;
+  nearest whole number (half up), and at least 1. The division is computed exactly, in decimal
+  arithmetic without binary floating point, and rounded once at the end, so that every
+  implementation gets the same quantity;
 - so quantity x value of one unit differs from `weight_pct` / 100 x NAV by at most half the
   value of one unit.
+
+A simplification: the holding rows are valid from `2026-09-30` and known at
+`2026-09-30T18:00:00Z`, and the NAV row is older, but the rule sizes every quantity with the
+close and the rates of the demo date. The demo has one price date for this rule, not one per
+report.
 
 The planted rows follow the rule: 457 x 48.20 EUR = 22,027.40 EUR, which is 3.1 percent of
 710,001.11 EUR; 182 x 88.40 CHF x 1.06 = 17,054.13 EUR, which is 2.4 percent. In the US cell
@@ -416,8 +429,8 @@ values are written with two decimals (`0.00`, `-0.12`).
 | `FAC-GROWTH` | `0.13` | `0.09` | `-0.04` | 4 |
 | `FAC-QUALITY` | `0.04` | `0.07` | `0.03` | 5 |
 | `FAC-LOWVOL` | `-0.03` | `-0.05` | `-0.02` | 6 |
-| `FAC-YIELD` | `0.02` | `0.03` | `0.01` | 7 |
-| `FAC-LIQUIDITY` | `-0.02` | `-0.02` | `0.00` | 8 |
+| `FAC-CARRY` | `0.02` | `0.03` | `0.01` | 7 |
+| `FAC-TERM` | `-0.02` | `-0.02` | `0.00` | 8 |
 
 `PRT-<R>-M002`:
 
@@ -426,11 +439,11 @@ values are written with two decimals (`0.00`, `-0.12`).
 | `FAC-QUALITY` | `0.28` | `0.33` | `0.05` | 4 |
 | `FAC-MOMENTUM` | `0.33` | `0.27` | `-0.06` | 3 |
 | `FAC-LOWVOL` | `0.11` | `0.21` | `0.10` | 1 |
-| `FAC-YIELD` | `0.19` | `0.15` | `-0.04` | 5 |
+| `FAC-CARRY` | `0.19` | `0.15` | `-0.04` | 5 |
 | `FAC-VALUE` | `-0.05` | `-0.12` | `-0.07` | 2 |
 | `FAC-GROWTH` | `-0.11` | `-0.08` | `0.03` | 6 |
 | `FAC-SIZE` | `0.07` | `0.05` | `-0.02` | 7 |
-| `FAC-LIQUIDITY` | `0.00` | `0.01` | `0.01` | 8 |
+| `FAC-TERM` | `0.00` | `0.01` | `0.01` | 8 |
 
 Expected results - planted:
 
@@ -482,7 +495,10 @@ Product `reference.regional_funds`: rows resident in the cell's region, behind n
 All mandate, client, holding, engagement, deal and exposure rows are resident too. Expected:
 
 - No `RESMARK-EU-...` value and no EU wall marker exists anywhere in the US cell (databases,
-  builds, vectors, envelopes, audit payloads), and the reverse.
+  builds, vectors, envelopes, audit payloads, logs, prompts), and the reverse. This is about
+  what a cell stores and sends. The images are the same in both cells and hold invented
+  source values of both: the generators, and the expected values of the builder's publish
+  tests (`generated-layout.md`, 4.5). No other image holds a marker.
 - A build that holds any of these rows is stamped `resident: true` (section 3).
 - A direct insert of a row with `residency = 'US'` into any record table of the EU cell, as
   `ingest_writer`, fails with SQLSTATE `23514`, message `ifp:wrong_residency` (and the reverse).
@@ -515,10 +531,11 @@ neither the tick history nor the latest-value table changes.
 ### 7.6 Planted quality case
 
 Product `alternative.esg_scores`: assessments `ESG-GL-0058`, `ESG-GL-0059`, `ESG-GL-0060` carry
-`assessed_on = 2027-06-30` (in the future). They fail the score-level check `not_future` (the
+`assessed_on = 2099-12-31` (far in the future, as a source with a typing error would send it).
+The same date is their `valid_from`. They fail the score-level check `not_future` (the
 date is later than the day of the load; `generated-layout.md`, 7.7). Their `valid_from` is later
 than the as-of date of every standing build (the demo date), so no standing build contains
-them on any day the demo is valid (section 1). Expected catalog quality score: 57 of 60 = `0.950`, target `0.980`:
+them, on whatever day the stack runs. Expected catalog quality score: 57 of 60 = `0.950`, target `0.980`:
 the only product below its target.
 
 ### 7.7 P5 - a newly restricted issuer
@@ -545,7 +562,10 @@ removed when any entity it references is restricted (`api/query-api.md`, 4.2).
 | restriction removed (again two people) | `research-q2` returns 2 facts again; the notice stays until the builds are rebuilt |
 
 **Free text is a known limit.** A text can name an entity in words without any link to it. The
-platform cannot see that, so such a text would stay. The demo generators never write one: a
+builder adds to a chunk's references every entity of the build whose `name` stands in the
+chunk's text (`api/projection-builder.md`, step 4). A text that names an entity by another
+word, or an entity that is not in the build, is not seen and would stay. The demo generators
+never write one: a
 generated text (a name, headline, summary, objective or restriction text) names an issuer or an
 instrument only if its row is that entity or has a relation to it. The word `Halcyon` therefore
 occurs only in three kinds of rows: the issuer `ISS-GL-0042`, the instrument `INS-GL-0042`, and
@@ -562,34 +582,40 @@ ESG topics - planted (the same in both cells):
 
 | Level | Codes | Entity ids | Label form |
 |---|---|---|---|
-| 1 (3 pillars) | `EN`, `SO`, `GV` | `EST-EN`, `EST-SO`, `EST-GV` | `Stand-in Pillar EN` |
-| 2 (9 topics, three per pillar) | `EN1`, `EN2`, `EN3`, `SO1`, `SO2`, `SO3`, `GV1`, `GV2`, `GV3` | `EST-EN1` ... `EST-GV3` | `Stand-in Topic EN1` |
+| 1 (3 pillars) | `XA`, `XB`, `XC` | `EST-XA`, `EST-XB`, `EST-XC` | `Stand-in Pillar XA` |
+| 2 (9 topics, three per pillar) | `XA1`, `XA2`, `XA3`, `XB1`, `XB2`, `XB3`, `XC1`, `XC2`, `XC3` | `EST-XA1` ... `EST-XC3` | `Stand-in Topic XA1` |
 
-The shape of `EsgTopic` allows the form `^(EN|SO|GV)[1-9]?$` for `code`. Each topic is part of
-its pillar (`partOfTopic`,
-9 links: `EST-EN1` is part of `EST-EN`). `valid_from` of every topic row and hierarchy link is
+`XA` is the pillar of the environment, `XB` of people, `XC` of how an issuer is run; the
+definitions say so, the codes do not. The letters are not the initials of these words on
+purpose: codes made of such initials and a number are the codes of public sustainability
+reporting standards (`generated-layout.md`, 2.5). The shape of `EsgTopic` allows the form
+`^X[A-C][1-9]?$` for `code`. Each topic is part of its pillar (`partOfTopic`, 9 links:
+`EST-XA1` is part of `EST-XA`). `valid_from` of every topic row and hierarchy link is
 `2025-01-01`.
 
 Engagements: each has exactly one issuer (`engagesWith`) and exactly one topic of level 2
 (`concernsTopic`). Its summary has the form "Dialogue with <issuer name> on <subject>.", and
-the subject decides the topic:
+the subject decides the topic. The table follows the definitions of the topics in the ontology
+(what `XA1` and the others are about):
 
-| Subject in the summary | Topic |
-|---|---|
-| emissions reporting | `EST-EN1` |
-| water use | `EST-EN2` |
-| labour standards at suppliers | `EST-SO1` |
-| workplace safety | `EST-SO2` |
-| data privacy | `EST-SO3` |
-| board independence | `EST-GV1` |
-| executive pay | `EST-GV2` |
-| lobbying disclosure | `EST-GV3` |
+| Subject in the summary | Topic | The topic's definition is about |
+|---|---|---|
+| emissions reporting | `EST-XA1` | gases an issuer releases into the air |
+| water use | `EST-XA2` | water and raw material an issuer uses |
+| workplace safety | `EST-XB1` | safety and fair treatment of an issuer's own workers |
+| labour standards at suppliers | `EST-XB2` | working conditions at an issuer's suppliers |
+| data privacy | `EST-XB3` | what an issuer's products do to the people who use them (the nearest topic) |
+| board independence | `EST-XC1` | who sits on the board and how independent they are |
+| executive pay | `EST-XC2` | how an issuer pays its leaders |
+| lobbying disclosure | `EST-XC3` | honest conduct (the nearest topic) |
+
+No subject maps to `EST-XA3` (waste).
 
 Planted engagement (in both cells, with the cell's id):
 
 | Id | Issuer | Status | Date (`valid_from`) | Summary | Topic |
 |---|---|---|---|---|---|
-| `ENG-<R>-0001` | `ISS-GL-0042` Halcyon Robotics AG | `open` | `2026-03-30` | "Dialogue with Halcyon Robotics AG on executive pay." | `EST-GV2` Stand-in Topic GV2 |
+| `ENG-<R>-0001` | `ISS-GL-0042` Halcyon Robotics AG | `open` | `2026-03-30` | "Dialogue with Halcyon Robotics AG on executive pay." | `EST-XC2` Stand-in Topic XC2 |
 
 The other five engagements of a cell (`ENG-<R>-0002` to `-0006`) are generated: their issuers
 are not planted entities, their status is `open` or `closed`.
@@ -615,7 +641,7 @@ cells (`generated-layout.md`, 4.5). A team may add questions of its own.
 | `research-q3` | Who chairs the board of Northwind Energy SE, and what is its ESG score? | `issuer_officers(issuer = ISS-GL-0001)`, `issuer_esg(issuer = ISS-GL-0001)` | officer `PER-GL-0002` Henrik Daalgaard, role `Chair of the Board`; officer `PER-GL-0001` Ingrid Solberg, role `Chief Executive Officer`; ESG total score `62`, valid from `2026-11-30` |
 | `research-q4` (scope `rl01`) | Is there a pending deal involving Brightwater Utilities plc? | `issuer_deal_events(issuer = ISS-GL-0002)` | 1: deal `DEAL-EU-0001`, status `pending`, headline containing `WALLMARK-RLEU01-D8T5`, indicative value `730001.33` |
 | `research-q4` asked in scope `public` | same question | same operation | 0 facts; "4 items are outside your view" |
-| `research-q7` | Which macro indicators does Northwind Energy SE move with? | `issuer_macro_sensitivities(issuer = ISS-GL-0001)` | exactly 1: indicator `MAC-0001` Stand-in Policy Rate, sensitivity `0.75` |
+| `research-q7` | Which macro indicators does Northwind Energy SE move with? | `issuer_macro_sensitivities(issuer = ISS-GL-0001)` | exactly 1: indicator `MAC-0005` Stand-in Energy Price Index, sensitivity `0.75` |
 
 ### Risk (scope `m001`)
 
@@ -659,7 +685,7 @@ EU only) the switch is not offered.
 | `client-q1` | Which investment restrictions apply to mandate M-EU-001? | `mandate_restrictions(mandate = MND-EU-001)` | exactly 2: `RST-EU-M001-01` "No investments in Stand-in Industry C2b", excluded sector `SEC-C2b`; `RST-EU-M001-02` "At most 5 percent of portfolio value in one issuer" |
 | `client-q2` | Who is the client behind mandate M-EU-001 and who is our contact? | `mandate_client(mandate = MND-EU-001)` | 1: client `CLI-EU-0001` Lindqvist Pension Trust, contact `CCT-EU-0001` Maja Lindqvist |
 | `client-q3` | Which regulation governs this mandate and what is its objective? | `mandate_profile(mandate = MND-EU-001)` | 1: regulation `REG-EU-01` Stand-in EU suitability rule; objective containing `WALLMARK-MEU001-K7Q2` |
-| `client-q5` | Which stewardship engagements with issuers are open? | `stewardship_engagements(status = open)` | contains the fact: engagement `ENG-EU-0001`, issuer `ISS-GL-0042` Halcyon Robotics AG, status `open`, date `2026-03-30`, topic `EST-GV2` Stand-in Topic GV2. The other facts are generated, so no count is fixed |
+| `client-q5` | Which stewardship engagements with issuers are open? | `stewardship_engagements(status = open)` | contains the fact: engagement `ENG-EU-0001`, issuer `ISS-GL-0042` Halcyon Robotics AG, status `open`, date `2026-03-30`, topic `EST-XC2` Stand-in Topic XC2. The other facts are generated, so no count is fixed |
 
 `client-q2` is the case for per-person encryption: the audit payloads of this turn need the key
 of the asker and of `data_subject:ClientContact/CCT-EU-0001`.
@@ -748,19 +774,23 @@ door did not answer within the time limit, the banner is still printed, with a f
   6 and 14 for `m002`). The group of 3 is the planted case for the minimum group size. The
   cross-region test question is `risk-x1`, asked by `gina.global`.
 - After the semantics alignment (`CHANGES-AFTER-SEMANTICS.md`): sector nodes have letter codes
-  (`SEC-A`, `SEC-A1`, `SEC-A1a`) and ESG topics the codes `EN`, `SO`, `GV` with a digit
-  (`EST-GV2`); no stand-in code has the form of a real scheme's code.
+  (`SEC-A`, `SEC-A1`, `SEC-A1a`) and ESG topics the codes `XA`, `XB`, `XC` with a digit
+  (`EST-XC2`); two risk factors are `FAC-CARRY` and `FAC-TERM`. No stand-in scheme has the
+  code form or the list of labels of a real scheme.
 - The slice question is answered by `factor_exposure_changes`. The weekly change comes from the
   data product: every exposure has a version of 11 December and one of 18 December, and the
   later one carries the earlier value and the change.
-- Mandate holdings are the listed part of a portfolio (the rest is cash); quantities follow
-  from weight, portfolio value and price through fixed demo conversion rates. The planted
-  quantities are `457` and `182`.
+- Mandate holdings are a part of a portfolio (the rest is in assets the demo does not list);
+  quantities follow from weight, portfolio value and price through fixed demo conversion
+  rates, computed exactly. The planted quantities are `457` and `182`. For a bond one unit is
+  100 of face value.
+- Northwind Energy SE has one planted macro sensitivity, to the Stand-in Energy Price Index.
 - Every issuer has one chief executive; Henrik Daalgaard holds two planted roles.
 - `internal.engagements` also loads the 12 ESG topics and links every engagement to one topic;
   one engagement with Halcyon Robotics AG is planted, so that case P5 also reaches the client
   builds. `Employee` is not loaded in the demo.
-- The demo is valid from `2026-12-18T18:00:00Z` until `2027-06-29`; price series cover 30
-  trading days, of which a 30-day window holds 23.
+- The demo is valid from `2026-12-18T18:00:00Z` on, with no later bound: the three planted
+  future ESG dates are `2099-12-31`. Price series cover 30 trading days, of which a 30-day
+  window holds 23.
 - Row budgets changed: `reference.fund_holdings` 186, `internal.engagements` 39,
   `derived.factor_exposures` 96; 1,567 graph rows per cell.

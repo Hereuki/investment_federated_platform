@@ -10,8 +10,8 @@ It downloads the two models into the volume `models`, once:
 
 | What | From | To |
 |---|---|---|
-| The language model, one file of 2.5 GB | `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf` | `/models/llm/Qwen3-4B-Q4_K_M.gguf` |
-| The embedding model, 8 files, 134 MB together | `BAAI/bge-small-en-v1.5` | `/models/embedding/bge-small-en-v1.5/` |
+| The language model, one file of 2.5 GB, licence Apache-2.0 | `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf` | `/models/llm/Qwen3-4B-Q4_K_M.gguf` |
+| The embedding model, 8 files, 134 MB together, licence MIT | `BAAI/bge-small-en-v1.5` | `/models/embedding/bge-small-en-v1.5/` |
 
 Then it writes `/models/checksums.json` (every file with its repository, commit, size and
 SHA-256) and, last, `/models/.complete`. On a later start it sees `.complete` and does
@@ -27,6 +27,41 @@ SHA-256 of the bytes. The address of a file is
 `<MODEL_FETCH_BASE_URL>/<repo>/resolve/<commit>/<file>`.
 
 A model or file that is not in `pins.json` is refused before any request is made.
+
+### Licences
+
+Every model in `pins.json` also names its licence (`"licence": "Apache-2.0"`). A model
+without one is refused, and so the image does not build. The job prints one log line per
+pinned model at every start, before anything else:
+
+```
+{"event": "model_pinned", "detail": {"repo": "Qwen/Qwen3-4B-GGUF", "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b", "licence": "Apache-2.0", "files": 1, "megabytes": 2497}}
+{"event": "model_pinned", "detail": {"repo": "BAAI/bge-small-en-v1.5", "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a", "licence": "MIT", "files": 8, "megabytes": 134}}
+```
+
+(Shortened: a real line also has `time`, `service`, `cell`, `level` and `ids`.)
+
+`THIRD-PARTY-MODELS.md` in the repository root lists the models, their sizes and licences,
+and says how each licence was checked. A unit test fails when that page and `pins.json`
+disagree.
+
+The field `licence` is not in the contract (`docs/contracts/api/jobs.md`, section 4, shows
+`pins.json` without it). `checksums.json` in the volume is as the contract says and has no
+licence field.
+
+### Download hosts
+
+A request goes only to these hosts:
+
+- the host of `MODEL_FETCH_BASE_URL` (`huggingface.co`);
+- a name that ends with `.huggingface.co` or `.hf.co`. The model site answers the request
+  for a large file with a redirect to one of its own file hosts (`us.aws.cdn.hf.co` on
+  2026-12-22).
+
+A redirect to any other host is not followed: no connection to that host is opened, the job
+ends with code 1 and names the host. A redirect from `https` to an address without `https`
+is refused too. The list is `DOWNLOAD_HOSTS` in `app/fetch.py`. What is installed never
+depends on the host: every file must have its pinned size and SHA-256.
 
 ### How a file is fetched
 
@@ -75,8 +110,11 @@ on port 443 on the first start. It uses the standard library only.
 The six `MODEL_*` settings of the table are optional too: their defaults are the values of
 the topology.
 
-Log events: `already_complete`, `download_started`, `download_progress` (file and percent,
-about every 10 seconds while a large file comes in), `file_downloaded`, `download_done`.
+Log events: `model_pinned` (one per pinned model: repository, commit, licence),
+`already_complete`, `download_started`, `download_progress` (file and percent, about every
+10 seconds while a large file comes in), `download_continued` (file and percent: the model
+site agreed to send only the rest of a partial file), `file_downloaded`, `file_kept`,
+`download_done`.
 Every request carries the user agent `ifp-model-fetch` and no token or cookie.
 
 It tries a failing request `MODEL_FETCH_RETRIES` times, waiting 1, 2, 4, 8 ... seconds in
@@ -89,7 +127,7 @@ that the volume can be written and has room for what is still missing.
 | Code | When | Message on stderr |
 |---|---|---|
 | 0 | The models are in place (downloaded now, or already complete). | |
-| 1 | A file could not be downloaded. Also: a setting is missing or wrong, or names a model that is not pinned. | ``could not download <file> from <host>. Check the internet connection or the proxy settings, then run `docker compose up` again; finished files are kept.`` |
+| 1 | A file could not be downloaded. Also: a setting is missing or wrong, or names a model that is not pinned; a redirect to a host that is not a download host. | ``could not download <file> from <host>. Check the internet connection or the proxy settings, then run `docker compose up` again; finished files are kept.`` |
 | 2 | A file did not match its pinned checksum or size. | `<file> does not match its pinned checksum. Nothing was installed.` |
 | 3 | The volume is not mounted, cannot be written or has too little free space. Checked before the download. | a plain line that names the folder and the space needed |
 
@@ -111,6 +149,12 @@ Review `pins.new.json`, then move it over `services/model-fetch/pins.json`. Add
 checksums again. Rebuild the image and run its test stage. On the next start the changed
 pins are seen (`.complete` no longer matches) and the missing files are fetched.
 
+The licence is written by a person: `"licence"` in `pins.json`, after reading the model
+page. The tool keeps it. It also reads the licence the model site states for the repository
+at the commit and stops when that is not the one in `pins.json`. For a new model, write the
+repository, the file list and the licence into `pins.json` first, then run the tool. After
+a change, bring `THIRD-PARTY-MODELS.md` up to date; the test stage fails until it agrees.
+
 ## Build and test
 
 From the repository root. Only Docker is needed. The base image must exist first.
@@ -123,20 +167,55 @@ docker build -f services/model-fetch/Dockerfile --target test .
 The second command runs the unit tests of `tests/` against a small model server on
 `127.0.0.1` inside the build. The tests use no internet. The cases are in `TESTPLAN.md`.
 
+### Checks against the real model site
+
+```
+sh services/model-fetch/checks/real.sh
+```
+
+Needs Docker, a POSIX shell (Linux, macOS, Git Bash, WSL), the internet and about 3 GB of
+disk for Docker. The platform does not have to run and is not touched: the script builds its
+own images and uses its own volume and network, all named `mfcheck-...` (`PREFIX` changes
+that), and removes them at the end. It runs the job as the Compose files run it (user 10001,
+read-only root, no capabilities, 256 MiB).
+
+| Part | What it shows |
+|---|---|
+| 1 no internet | empty volume, `--network none`: exit code 1, the plain message, no file left |
+| 2 wrong checksum | an image with one changed SHA-256 in its `pins.json`: exit code 2, the message, the file is not installed, no `.part`, no `.complete` |
+| 3 first run | all 9 files arrive from the real site; the time is printed; every file is read again by other code and compared with the pins |
+| 4 second run | with `--network none`: exit code 0, `already_complete`, no file changed |
+| 5 interrupted | the large file is cut back to a `.part` file; the job is started, killed in the middle and started again: it continues the file with a `Range` request and the checksum is right |
+
+`PARTS="1 2"` runs only the first two parts (no large download). `KEEP_VOLUME=1` keeps the
+volume `mfcheck-models`, for `tests/embedding/check.sh`. Part 5 downloads `CUT_MB` (600) MB
+a second time. The header of the script lists every setting.
+
+Without a POSIX shell, parts 3 and 4 are what the platform itself does: start it twice and
+read `docker compose logs model-fetch` (`TESTPLAN.md`, cases 40 and 41).
+
 ## Measured
 
-On one machine and one internet line.
+On one machine and one internet line. Docker Desktop on Windows 11, 12 processors.
 
-- Test stage: 53 tests pass.
-- In the full start the job fetched all 9 pinned files (2 631 MB) from the real site; every
-  pinned size and SHA-256 matched. It took 6 minutes 23 seconds. This depends on the line.
-- The second start logged `already_complete` and downloaded nothing.
-- The pinned embedding server started on the 8 embedding files with no network, and the
-  pinned language model server loaded the large file: both became healthy in the full start.
+- Test stage: 77 tests pass.
+- `checks/real.sh`, all five parts: every line held. While it ran, another full copy of the
+  platform was running on the same machine (load average about 40 on 12 processors).
+  - First run: 9 files, 2 631 318 423 bytes, in 686 seconds (11 minutes 26 seconds; about
+    3.8 MB a second). The model site sent the two large files on to `us.aws.cdn.hf.co`.
+  - Second run with no network: exit code 0 after 13 seconds, and after 5 seconds in a
+    later run when the machine was less busy (the time includes creating and starting the
+    container), `already_complete`, 11 files unchanged.
+  - No network on an empty volume: exit code 1 after five tries (they take 15 seconds).
+  - Interrupted: killed at 77 percent of the large file; the `.part` file had grown by
+    41 MB and was kept; the next start continued at 77 percent and ended with code 0 after
+    157 seconds; all 9 files matched the pins.
+- In an earlier full start of the platform (before the licence field) the job took 6 minutes
+  23 seconds for the same files. The time depends on the line and on the load.
+- The pinned embedding server started on the 8 embedding files with no network
+  (`tests/embedding/`). The pinned language model server loaded the large file in an earlier
+  full start; not repeated with this build*.
 - The pin tool, run with `--keep-revisions`, printed a file equal to `pins.json`.
-- An earlier build of this job (other file names, the same download code) was killed at 14
-  percent of the large file and started again: it kept the finished files and continued the
-  large one from where it stopped. Not repeated with this build*.
 - Behind a web proxy: not tried*.
 
 \* Not measured with this build.

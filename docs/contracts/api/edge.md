@@ -24,9 +24,15 @@ Copied from `topology.yaml`.
 | Networks | `public` (the host ports), `id-front` (Keycloak), `eu-edge` (`portal-eu`), `us-edge` (`portal-us`), `edge-dev` (`web-dev`, profile `dev`), `welcome` (the `welcome` job) |
 | Host ports | `127.0.0.1:8080:8080`, `127.0.0.1:8081:8081`, `127.0.0.1:8082:8082`. Plain HTTP. Never `0.0.0.0` |
 | Waits for | nothing. It resolves upstream names at request time |
-| Health check | `caddy_edge`: `wget -q --spider http://127.0.0.1:8080/healthz` |
-| Memory limit | 64 MiB |
-| File system | read-only root; Caddy's data and config folders on a memory file system |
+| Health check | `caddy_edge`: `wget -q --spider http://127.0.0.1:8080/healthz` (BusyBox `wget` of the image; it sends `GET`) |
+| Memory limit | 64 MiB (measured: 15 MiB idle, peak 22) |
+| User | uid 10001, set in the image |
+| File system | read-only root; `/tmp` is a memory file system, and the image sets `XDG_DATA_HOME=/tmp/caddy/data` and `XDG_CONFIG_HOME=/tmp/caddy/config`, so Caddy's data and config folders are on it |
+| Rights | all Linux capabilities dropped; `no-new-privileges`. The ports are above 1024, so Caddy needs no capability; the image holds a copy of the `caddy` binary without its file capability, because a binary with a file capability does not start under `no-new-privileges` |
+| Stop | Caddy is process 1 (no init process); on SIGTERM it finishes requests in flight and exits with code 0 (measured) |
+
+File system, rights and user are fields of the image's entry in `topology.yaml` (`hardening`);
+the renderer reads them there.
 
 Who may call it (`allowed_calls`):
 
@@ -47,7 +53,7 @@ it shares no network with any other container.
 | `EDGE_PORTAL_EU` | `portal-eu:8000` | upstream of `/api/*` on port 8080 |
 | `EDGE_PORTAL_US` | `portal-us:8000` | upstream of `/api/*` on port 8081 |
 | `EDGE_KEYCLOAK` | `keycloak:8080` | upstream of the sign-in paths on port 8082 |
-| `EDGE_WEB_DEV` | empty | profile `dev` only: when set (`web-dev:5173`), pages on 8080 and 8081 come from the React development server instead of the built files |
+| `EDGE_WEB_DEV` | empty | profile `dev` only: when set (`web-dev:5173`), pages on 8080 and 8081 come from the React development server instead of the built files. `topology.yaml` lists it in the env of `edge` as `${IFP_WEB_DEV:-}` |
 
 The listening ports are fixed (8080, 8081, 8082) and are not settings.
 
@@ -132,6 +138,7 @@ Body: the platform's error shape (`README.md`, 4.4), `Content-Type: application/
 | 413 | `payload_too_large` | body over 1 MiB | "The request is too large." |
 | 502 | `portal_unavailable` | the portal cannot be reached | "The portal is starting or cannot be reached. Try again in a moment." |
 | 502 | `identity_unavailable` | Keycloak cannot be reached (port 8082) | "Sign-in is starting or cannot be reached. Try again in a moment." |
+| any other status Caddy makes itself | `internal_error` | an error of `edge` that no row above names (a defect) | "An internal error occurred." |
 
 `audit_ref` is always `null`: `edge` writes no audit event. Example:
 

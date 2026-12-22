@@ -32,12 +32,12 @@ Copied from `topology.yaml`.
 | Item | `portal-<cell>` | `portal-migrate-<cell>` (job) |
 |---|---|---|
 | Image | `ifp/portal` (`portal/api/Dockerfile`, `FROM ifp/python-base`) | the same image |
-| Command | `uvicorn portal.asgi:application --host 0.0.0.0 --port 8000` | `python manage.py migrate --noinput` |
+| Command | none in `topology.yaml`: the image starts `python -m portal`, which reads `IFP_SERVICE`. `portal`: Uvicorn with `portal.asgi:application` on `0.0.0.0:8000` | `IFP_SERVICE=portal-migrate`: the Django migration (`migrate --noinput`), then exit 0 |
 | Networks | `<cell>-edge`, `<cell>-id-portal`, `<cell>-portal-db`, `<cell>-front` | `<cell>-portal-db` |
 | Keys | own: yes (`/run/ifp/keys/own`), public: **no** | none |
 | Waits for | `portal-db-<cell>` healthy, `portal-migrate-<cell>` completed, `keys-init-<cell>` completed | `portal-db-<cell>` healthy |
 | Memory limit | 320 MiB | 256 MiB |
-| Health check | `python` (`GET http://127.0.0.1:8000/healthz`) | none |
+| Health check | `in_house` (`GET http://127.0.0.1:8000/healthz`) | none |
 | Host port | none. Reached through `edge`: `http://localhost:8080` (EU), `http://localhost:8081` (US) | - |
 
 Key files the portal reads from `/run/ifp/keys/own` (`tokens.md`, 1.4): `assertion.key` (signs
@@ -983,8 +983,11 @@ Database `portal` on `portal-db-<cell>`; tables and columns in `data-model.md`, 
 for at least 60 seconds before they give up: `portal-db` can be marked healthy a moment before
 the roles `portal_owner` and `portal_app` can sign in (`README.md`, section 3).
 `portal-migrate-<cell>` creates and upgrades them (Django migrations in `portal/api/<app>/migrations/`,
-committed) as role `portal_owner`; `portal-<cell>` works as `portal_app`. The portal applies no
-migration itself. `portal-migrate` has no key files: the settings module must load without them
+committed) as role `portal_owner`; `portal-<cell>` works as `portal_app`. After the migration
+the job grants `portal_app` what it needs on the tables just made (USAGE on the schema; SELECT,
+INSERT, UPDATE, DELETE on the tables; USAGE and SELECT on the sequences): Django creates the
+tables as `portal_owner`, and nothing else would give the working role access. The portal
+applies no migration itself. `portal-migrate` has no key files: the settings module must load without them
 when the command is `migrate`.
 
 Files: none. The root file system is read-only.

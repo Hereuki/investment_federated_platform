@@ -27,8 +27,12 @@ Terms used here:
 | Command | `run --server --addr 0.0.0.0:8181 --bundle /policy/bundle --authorization=basic --set decision_logs.console=false` |
 | Port | 8181 (the one exception to "port 8000": a third-party program) |
 | Network | `<cell>-control` only |
-| Memory limit | 96 MiB |
-| Volumes, settings | none. The file system is read-only |
+| Memory limit | 96 MiB (measured: 13 MiB with the skeleton's bundle) |
+| Volumes, settings | none |
+| User, file system, rights | uid 1000, set in the image; read-only root with no memory file system (OPA writes no file); all Linux capabilities dropped; `no-new-privileges` (`topology.yaml`, the image's entry; tried on the running stack) |
+| Health check | `/opa eval --fail 'r := http.send({"method":"GET","url":"http://127.0.0.1:8181/health","raise_error":false}); r.status_code == 200'` (`topology.yaml`, `healthchecks.opa`). The image has no shell and no HTTP client, so OPA's own binary asks. The query has **two steps on purpose**: `--fail` gives exit code 1 only when the query has no result, and a query that is one comparison has the result `false` when nothing listens (exit code 0, measured). In two steps the failed comparison leaves no result: exit code 1 against a dead port, 0 against a live one (both measured) |
+| Log output | `attach: false` in `topology.yaml`: a foreground `docker compose up` does not show this container's lines. OPA writes two lines for every request, also for its own health check, and the fixed command line cannot switch them off. `docker compose logs opa-<cell>` shows them |
+| Stop | exits with code 0 on SIGTERM (measured) |
 
 OPA has no `/healthz` or `/readyz`. Its health path is `GET /health` (200 with `{}`), and
 `GET /health?bundles` answers 200 only once the bundle is loaded.

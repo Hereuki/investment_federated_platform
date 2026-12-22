@@ -40,7 +40,8 @@ One image, three modes (`ONTOP_MODE`):
 | Slot volume | `<cell>-slots`, sub-path `slot-<nn>`, at `/run/ifp/slot`, read-only |
 | Memory limit | 1024 MiB; Java heap 384 MiB |
 | Waits for | slots: `volumes-init-<cell>`, `keys-init-<cell>` completed. Steward modes: also `record-db-<cell>` healthy and `ingest-batch-<cell>` completed |
-| Health check | `["CMD","python","/opt/ifp/supervisor/healthcheck.py"]` (section 7) |
+| Health check | `ontop` in `topology.yaml`: `bash` opens `127.0.0.1:8000`, sends `GET /readyz` and wants ` 200 ` in the first line (section 7) |
+| Stop | on SIGTERM the supervisor stops its Java child first, then exits with code 0, within 30 seconds |
 | Entry point | `python -m supervisor` (replaces the base image's entry point) |
 
 Who may call it (`topology.yaml`, `allowed_calls`), always with assertion + session token:
@@ -275,17 +276,32 @@ as soon as the supervisor listens. `GET /readyz`: checks `assignment` (false in 
 `assignment_invalid`) and `endpoint` (true in state `idle` or `ready`):
 200 `{"status": "ready", "checks": {"assignment": true, "endpoint": true}}`, else 503.
 
-## 7. Health check script
+## 7. Health check
 
-`/opt/ifp/supervisor/healthcheck.py` asks `http://127.0.0.1:8000/readyz` (3-second limit) and
-exits 0 on status 200, 1 otherwise. So:
+Docker's probe is a `bash` one-liner with built-ins only (`topology.yaml`,
+`conventions.healthchecks.ontop`): it asks `http://127.0.0.1:8000/readyz` and exits 0 on status
+200, 1 otherwise; Docker's time limit of 5 seconds ends a probe that gets no answer. The image
+holds no health check script of its own: a Python program started every few seconds in each of
+the 24 Ontop containers was a large part of the idle load (measured: 0.77 processor-seconds a
+probe against 0.21 for bash, both including the cost of `docker exec`). So:
 
 | State | Docker health |
 |---|---|
 | `idle` | healthy (an empty slot is healthy as soon as its supervisor listens) |
 | `ready` | healthy; the probe query ran through Ontop and the database within the last `ONTOP_PROBE_SECONDS` |
-| `starting` | unhealthy until the probe passes (Compose's start period covers a normal start) |
-| `assignment_invalid`, `failed` | unhealthy |
+| `starting` | the probe fails until the supervisor's own probe query passes. At container start this is inside Compose's start period (300 seconds) and does not count. After a re-pointing, Docker marks the container unhealthy only after 4 failed probes in a row, 30 seconds apart; a normal re-pointing is done long before that |
+| `assignment_invalid`, `failed` | unhealthy (after 4 failed probes in a row) |
+
+Nothing reads Docker's health state of a slot at run time: the builder and the registry ask
+`GET /v1/status`. Docker's state is for the person who looks at `docker compose ps`.
+
+**State of the skeleton** (until branch 14 builds the supervisor). The supervisor is a stub
+without a Java child: `/healthz` and `/readyz` answer `GET` and `HEAD`; an idle slot reports
+both checks `true`, as this contract says; the two steward modes answer `/readyz` with 200 and
+`"checks": {}`, because they have no endpoint to report on; `POST /v1/sparql` answers 503
+`slot_idle` or `slot_not_ready` before it looks at the assertion; `GET /v1/status` and unknown
+paths answer 501 `not_implemented`. Branch 14 replaces all of this with sections 6.1 to 6.3 as
+written. The image still holds `/opt/ifp/supervisor/healthcheck.py`; branch 14 removes it.
 
 ## 8. Calls it makes, data, start-up, failure behaviour
 

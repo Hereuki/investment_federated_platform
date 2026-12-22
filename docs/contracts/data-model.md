@@ -37,7 +37,23 @@ Rules that hold everywhere:
    (`deploy/db/<IFP_DB_ROLE>/*.sql`, run once as the superuser `postgres`) create that server's
    roles, databases, empty schemas and extensions. On `serving-db` they also install the three
    role-managing functions of section 3.2. Passwords come from `IFP_PW_<ROLE>` (see `tokens.md`,
-   section 7).
+   section 7); the scripts read them from the environment, never from a command line, so no
+   password shows in the container's process list.
+
+   How the image `ifp/postgres` starts (built: `deploy/images/postgres/`):
+
+   - It starts as root, gives the data folder to the user `postgres` and continues as that
+     user. For that it keeps five capabilities and no other (`topology.md`, section 5.6).
+   - When the first-start scripts have finished, it writes the marker
+     `ifp-first-start.done` (holding the value of `IFP_DB_ROLE`) at the top of the data volume.
+   - "Healthy" means "the first start has finished": the image's `pg_isready` answers "not
+     ready" until the marker exists, then asks the real tool over TCP. A service that waits
+     for a healthy database therefore never connects before its role exists.
+   - It refuses to start, with one plain line, and exit code 64 when `IFP_DB_ROLE` is not one
+     of the known values or a variable the first start needs is empty (for a `record` server
+     also when `IFP_REGION` is not `EU` or `US`); 65 when the data folder exists but the first
+     start never finished; 66 when the data was made for another `IFP_DB_ROLE`. For 65 and 66
+     the way out is to remove that volume.
 2. **Each service owns its tables.** It applies its own numbered SQL migrations at start
    (`ifp_common.migrate.apply_migrations`, under an advisory lock) signed in as its `*_owner`
    role, then works as its `*_app` (or writer) role. Migrations live in
@@ -391,7 +407,9 @@ Ontop reads these views through the generated steward mapping and lenses.
 | `r_<32 hex>` | LOGIN, CONNECTION LIMIT 8 | the build's Ontop slot and the query API instance | USAGE on its own schema, SELECT on its tables; `search_path` = its schema; `default_transaction_read_only = on`; `statement_timeout = '30s'` |
 
 Server settings: `max_connections = 200`, shared memory 256 MB (Compose `shm_size`).
-Extension `vector` is created in database `serving` at first start.
+Extension `vector` is created in database `serving` at first start, in schema `public`. A
+reader role's `search_path` is its own schema only, so SQL that runs as a reader names the
+distance operator with its schema: `OPERATOR(public.<=>)`.
 
 ### 3.2 Functions (schema `ctl`, installed at first start)
 

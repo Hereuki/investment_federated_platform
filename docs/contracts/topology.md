@@ -78,28 +78,36 @@ model servers (`local-llm`, `embedding`) are started on port 8000 too. The excep
 | `api-door-<cell>` | 8090 (EU), 8091 (US) |
 
 **What every in-house container has in common.** In-house means: built in this repository from
-`ifp/python-base`.
+`ifp/python-base` (directly, or through `ifp/agent-runtime`), and `ifp/ontop`, which runs the
+in-house supervisor (`topology.yaml`, `conventions.in_house_base` and the image entries).
 
 | Item | Value |
 |---|---|
 | Port | 8000 |
-| `GET /healthz` | 200 when the process has finished its own start-up (keys read, its own migrations applied). Docker's health check calls this |
+| `GET /healthz` | 200 when the process has finished its own start-up (keys read, its own migrations applied). Docker's health check asks this (section 5.5) |
 | `GET /readyz` | 200 when the service and everything it needs can serve a request; otherwise 503 |
-| User | `10001:10001`, never root (the two `volumes-init` jobs are the exception) |
+| User | `10001:10001`, never root (the two `volumes-init` jobs are the exception: section 5.6) |
 | File system | read-only root; `/tmp` is a memory file system |
-| Rights | all Linux capabilities dropped; `no-new-privileges` |
-| Restart | `unless-stopped`; jobs: `no` |
+| Rights | all Linux capabilities dropped; `no-new-privileges`; an init process as process 1 |
+| Restart | `unless-stopped`; jobs: `no`. This holds for every container, in-house or not |
+| Stop | exits with code 0 within 30 seconds of SIGTERM (`README.md`, section 3, "Stop") |
 | Logs | Docker `json-file`, at most 3 files of 10 MB |
 | Common variables | `IFP_CELL` (`eu`, `us`, or `global`), `IFP_REGION` (`EU`, `US`, or `GLOBAL`), `IFP_SERVICE` (the service name without the cell suffix; this is the identity in its service assertions), `IFP_KEYS_DIR=/run/ifp/keys`, `IFP_LOG_LEVEL=info` |
 | First database connection | retried for at least 60 seconds (first after 1 second, doubling up to 10 seconds) before the process gives up; this holds for jobs too |
 | Keys | its own private keys read-only at `/run/ifp/keys/own`, the cell's public keys read-only at `/run/ifp/keys/public` (`tokens.md`, section 1.4) |
 
-**Images.** Versions are pinned in `topology.yaml` under `images`.
+**Images.** Versions are pinned in `topology.yaml` under `images`. Every built image has an
+entry there with its folder (`dockerfile`) and the image it starts from (`from`): by its exact
+name, or by one of the two rules `ifp/agent-<agent>` and `ifp/<service>`. Nothing is read from
+comments.
 
 | Image | Built from | Used by |
 |---|---|---|
-| `ifp/python-base` | `python:3.13-slim` | base of every in-house service; holds `libs/ifp_common` |
+| `ifp/python-base` | `python:3.13-slim` | base of every in-house service; holds `libs/ifp_common` and `bash` |
 | `ifp/<service>` | `ifp/python-base` | one in-house service; `services/<service>/Dockerfile` |
+| `ifp/volumes-init` | `ifp/python-base` | the two `volumes-init` jobs; `services/volumes-init/Dockerfile`; the one image that runs as root |
+| `ifp/fake-anthropic`, `ifp/agent-hostile`, `ifp/wall-tests`, `ifp/contract-tests`, `ifp/e2e` | `ifp/python-base` | the test containers; `tests/fake-anthropic/`, `tests/hostile-agent/`, `tests/wall/`, `tests/contract/`, `tests/e2e/` |
+| `ifp/web-dev` | `node:26-alpine` | `web-dev` (profile `dev`); `portal/web/Dockerfile` |
 | `ifp/portal` | `ifp/python-base` | `portal-<cell>`, `portal-migrate-<cell>` |
 | `ifp/agent-runtime`, `ifp/agent-<agent>` | `ifp/python-base`, then the runtime | the agent containers |
 | `ifp/postgres` | `pgvector/pgvector:1.0.0-pg18` | every database server; `IFP_DB_ROLE` picks the first-start scripts (`data-model.md`, section 1) |
@@ -108,7 +116,7 @@ model servers (`local-llm`, `embedding`) are started on port 8000 too. The excep
 | `ifp/keycloak` | `quay.io/keycloak/keycloak:26.8.4` | `keycloak`; holds the realm file |
 | `ifp/edge`, `ifp/api-door` | `caddy:2.11` (the React files are built with `node:26-alpine`) | the doors |
 | `apache/kafka:4.4.0` | used as it is | `kafka-<cell>` |
-| `ghcr.io/ggml-org/llama.cpp:server` | used as it is, pinned by digest | `local-llm-<cell>` |
+| `ghcr.io/ggml-org/llama.cpp:server` | used as it is, pinned by digest (the digest and the day it was resolved are fields of its entry) | `local-llm-<cell>` |
 | `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10` | used as it is | `embedding-<cell>` |
 
 **How the base images are built first.** Compose builds images side by side and does not order
@@ -117,11 +125,18 @@ that image in a registry and fail. So:
 
 - `python-base` and `agent-runtime` are Compose services of their own (jobs of the global part).
   Each has a `build` section; its container runs `true` and exits with code 0.
-- Every service whose image starts `FROM ifp/python-base` declares
+- Every image that starts `FROM ifp/python-base` declares
   `build.additional_contexts: {"ifp/python-base": "service:python-base"}`. The five agent
-  images and the hostile test agent declare
-  `build.additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}`. Compose then
-  builds the named service first and hands its image to the build under that name.
+  images declare `build.additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}`
+  as well. Compose then builds the named service first and hands its image to the build under
+  that name. An image that starts from no built image (`ifp/postgres`, the doors, ...)
+  declares none. The hostile test agent starts from `ifp/python-base` today; when its branch
+  builds it on the agent runtime, it changes `from` in the image's entry.
+- Every other built image is built by one build-only Compose service, `image-<name>` (scale 0:
+  it never gets a container). A service that runs a built image names the image with
+  `pull_policy: never` and waits for its builder, so that starting one service alone builds
+  its image first (`topology.yaml`, `conventions.image_builders`). The builders are not
+  containers and are not counted.
 - This needs Docker Compose 2.22 or newer. `preflight` runs inside a container and cannot see
   the Compose version; an older Compose stops at build time with its own error, before any
   container starts. The repository's `README.md` names the minimum version.
@@ -156,7 +171,7 @@ cell table exists twice. "Health check" names an entry of `conventions.healthche
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `identity-db` | service | `ifp/postgres` | 256 | postgres | `id-db` | Keycloak's database. |
+| `identity-db` | service | `ifp/postgres` | 192 | postgres | `id-db` | Keycloak's database. |
 | `keycloak` | service | `ifp/keycloak` | 1024 | keycloak | `id-db`, `id-front`, `eu-id-portal`, `eu-id-session`, `eu-id-systems`, `us-id-portal`, `us-id-session`, `us-id-systems` | Signs people in; holds demo users, job roles and entitlements; signs in registered systems. Realm ifp is imported at first start. |
 
 **Zone `edge`.** The front door. The only container that publishes the portal and sign-in ports on the host.
@@ -169,7 +184,7 @@ cell table exists twice. "Health check" names an entry of `conventions.healthche
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `xregion-broker` | service | `ifp/xregion-broker` | 128 | python | `eu-xr`, `us-xr` | The only component with a path to both cells. Relays aggregate-only requests for cross-region questions. Holds nothing on disk. |
+| `xregion-broker` | service | `ifp/xregion-broker` | 128 | in_house | `eu-xr`, `us-xr` | The only component with a path to both cells. Relays aggregate-only requests for cross-region questions. Holds nothing on disk. |
 
 ### 2.2 Cell part (exists once per cell)
 
@@ -186,7 +201,7 @@ cell table exists twice. "Health check" names an entry of `conventions.healthche
 |---|---|---|---|---|---|---|
 | `portal-db-<cell>` | service | `ifp/postgres` | 192 | postgres | `<cell>-portal-db` | The portal's own database. |
 | `portal-migrate-<cell>` | job | `ifp/portal` | 256 | - | `<cell>-portal-db` | Creates or upgrades the portal tables (Django migrate). |
-| `portal-<cell>` | service | `ifp/portal` | 320 | python | `<cell>-edge`, `<cell>-id-portal`, `<cell>-portal-db`, `<cell>-front` | The web application's back end: sign-in, cookie session, the API React calls, conversation index, feedback; relays the event stream. Holds no session token and no route to data. |
+| `portal-<cell>` | service | `ifp/portal` | 320 | in_house | `<cell>-edge`, `<cell>-id-portal`, `<cell>-portal-db`, `<cell>-front` | The web application's back end: sign-in, cookie session, the API React calls, conversation index, feedback; relays the event stream. Holds no session token and no route to data. |
 
 **Zone `access`.** The platform services a question passes through: policy (OPA), sessions, the registry of builds, the catalog, the ask service, the query API for agents, and the gateway to the language models.
 
@@ -194,20 +209,20 @@ cell table exists twice. "Health check" names an entry of `conventions.healthche
 |---|---|---|---|---|---|---|
 | `platform-db-<cell>` | service | `ifp/postgres` | 256 | postgres | `<cell>-platform-db` | Database server for the access zone's bookkeeping: databases registry, catalog, session, ask. |
 | `opa-<cell>` | service | `ifp/opa` | 96 | opa | `<cell>-control` | Answers 'may this caller do this?' from the baked-in policy bundle. Read-only: the bundle cannot be changed at run time. No answer means refusal. |
-| `session-service-<cell>` | service | `ifp/session-service` | 160 | python | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db`, `<cell>-systems`, `<cell>-xr` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, keeps approvals and the list of closed sessions. |
-| `registry-api-<cell>` | service | `ifp/registry-api` | 160 | python | `<cell>-control`, `<cell>-platform-db` | Dynamic state only: builds, slots and what is live; the build-request queue; query-time restrictions (the deny list). |
-| `catalog-api-<cell>` | service | `ifp/catalog-api` | 160 | python | `<cell>-control`, `<cell>-platform-db` | The thin catalog: data-product contracts, lineage events, quality scores, freshness, glossary, owners. Entries carry walls and are filtered by the caller's wall scope. |
-| `ask-service-<cell>` | service | `ifp/ask-service` | 256 | python | `<cell>-front`, `<cell>-control`, `<cell>-platform-db`, `<cell>-embed`, `<cell>-xr`, the 8 agent networks | People's way in. Lists working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent, checks envelope signatures, files the answer, closes the session, reopens stored answers. Passes steward and oversight requests on to oversight-service. |
-| `query-api-<cell>` | service | `ifp/query-api` | 256 | python | `<cell>-control`, `<cell>-serving`, `<cell>-serving-db`, `<cell>-embed`, `<cell>-live-db`, `<cell>-xr`, the 8 agent networks | EP3, agents only. One OpenAPI operation and one identical MCP tool per approved template; checks token, session state and policy, picks the build, probes build identity, fills the template, applies restrictions, signs the envelope, writes the audit records. |
-| `llm-gateway-<cell>` | service | `ifp/llm-gateway` | 256 | python | `<cell>-control`, `<cell>-llm-local`, `<cell>-llm-out`, the 8 agent networks | EP4, the only way to a language model. Owns the run transcript; accepts only the registered instructions, the recorded question, platform-built history and signed envelopes of this session; applies the model routing rule; audits every call. Has a built-in stub model. |
-| `llm-egress-<cell>` | service | `ifp/llm-egress` | 64 | python | `<cell>-llm-out`, `<cell>-egress` | The gateway's only way towards the internet: a forward proxy that allows one host and port and refuses everything else. |
+| `session-service-<cell>` | service | `ifp/session-service` | 160 | in_house | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db`, `<cell>-systems`, `<cell>-xr` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, keeps approvals and the list of closed sessions. |
+| `registry-api-<cell>` | service | `ifp/registry-api` | 160 | in_house | `<cell>-control`, `<cell>-platform-db` | Dynamic state only: builds, slots and what is live; the build-request queue; query-time restrictions (the deny list). |
+| `catalog-api-<cell>` | service | `ifp/catalog-api` | 160 | in_house | `<cell>-control`, `<cell>-platform-db` | The thin catalog: data-product contracts, lineage events, quality scores, freshness, glossary, owners. Entries carry walls and are filtered by the caller's wall scope. |
+| `ask-service-<cell>` | service | `ifp/ask-service` | 256 | in_house | `<cell>-front`, `<cell>-control`, `<cell>-platform-db`, `<cell>-embed`, `<cell>-xr`, the 8 agent networks | People's way in. Lists working contexts, proposes the agent, obtains the session, opens the run at the gateway, starts and watches the agent, checks envelope signatures, files the answer, closes the session, reopens stored answers. Passes steward and oversight requests on to oversight-service. |
+| `query-api-<cell>` | service | `ifp/query-api` | 256 | in_house | `<cell>-control`, `<cell>-serving`, `<cell>-serving-db`, `<cell>-embed`, `<cell>-live-db`, `<cell>-xr`, the 8 agent networks | EP3, agents only. One OpenAPI operation and one identical MCP tool per approved template; checks token, session state and policy, picks the build, probes build identity, fills the template, applies restrictions, signs the envelope, writes the audit records. |
+| `llm-gateway-<cell>` | service | `ifp/llm-gateway` | 256 | in_house | `<cell>-control`, `<cell>-llm-local`, `<cell>-llm-out`, the 8 agent networks | EP4, the only way to a language model. Owns the run transcript; accepts only the registered instructions, the recorded question, platform-built history and signed envelopes of this session; applies the model routing rule; audits every call. Has a built-in stub model. |
+| `llm-egress-<cell>` | service | `ifp/llm-egress` | 64 | in_house | `<cell>-llm-out`, `<cell>-egress` | The gateway's only way towards the internet: a forward proxy that allows one host and port and refuses everything else. |
 | `local-llm-<cell>` | service | `ghcr.io/ggml-org/llama.cpp:server` | 3584 | llama | `<cell>-llm-local` | The local open-source language model (Qwen3-4B, CPU). Answers only the gateway. |
 
 **Zone `agent`.** The five agents, one container per agent and wall scope: eight per cell. An agent container is untrusted. Each sits alone on its own network with the three services it talks to, so no agent can reach another agent, a database, a slot or the internet.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `agent-<agent>-<scope>-<cell>` | service x 8 | `ifp/agent-<agent>` | 128 each | python | `<cell>-agent-<agent>-<scope>` | One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway. |
+| `agent-<agent>-<scope>-<cell>` | service x 8 | `ifp/agent-<agent>` | 128 each | in_house | `<cell>-agent-<agent>-<scope>` | One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway. |
 
 The eight agent containers of a cell, and the network each one sits on:
 
@@ -229,7 +244,7 @@ The eight agent containers of a cell, and the network each one sits on:
 | `serving-db-<cell>` | service | `ifp/postgres` | 768 | postgres | `<cell>-serving-db` | Holds the build tables agents read and their vectors: one schema and one reader role per build. |
 | `ontop-slot-<nn>-<cell>` | service x 10 | `ifp/ontop` | 1024 each | ontop | `<cell>-serving`, `<cell>-serving-db` | One translator per live build (SPARQL in, SQL out). The supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Idle slots run no Java. |
 | `embedding-<cell>` | service | `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10` | 768 | tei | `<cell>-embed` | Turns text into 384-number vectors with one shared model (bge-small-en-v1.5), so build and search always match. |
-| `projection-builder-<cell>` | service | `ifp/projection-builder` | 768 | python | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | EP2. Takes build requests from the registry queue one at a time: select (wall scope and region first), weight, analyse, embed, publish to a free slot, test, switch. |
+| `projection-builder-<cell>` | service | `ifp/projection-builder` | 768 | in_house | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | EP2. Takes build requests from the registry queue one at a time: select (wall scope and region first), weight, analyse, embed, publish to a free slot, test, switch. |
 | `first-builds-<cell>` | job | `ifp/first-builds` | 64 | - | `<cell>-control` | Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0. |
 
 The ten slots are `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>`. Eight serve the standing
@@ -250,40 +265,40 @@ assignment file (`tokens.md`, section 6).
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
 | `kafka-<cell>` | service | `apache/kafka:4.4.0` | 512 | kafka | `<cell>-stream` | One message broker for the tick replay (single node). Topic `ifp.<cell>.ticks.v1`. |
-| `tick-replay-<cell>` | service | `ifp/tick-replay` | 64 | python | `<cell>-stream` | Publishes synthetic ticks in event-time order at a chosen speed. |
+| `tick-replay-<cell>` | service | `ifp/tick-replay` | 64 | in_house | `<cell>-stream` | Publishes synthetic ticks in event-time order at a chosen speed. |
 | `live-db-<cell>` | service | `ifp/postgres` | 128 | postgres | `<cell>-live-db` | Latest tick values only, in a small database of its own, under row-level security. |
-| `tick-ingest-<cell>` | service | `ifp/tick-ingest` | 128 | python | `<cell>-stream`, `<cell>-record`, `<cell>-live-db`, `<cell>-control` | EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time), appends to tick history and updates the latest-value table; one audit event per window. |
+| `tick-ingest-<cell>` | service | `ifp/tick-ingest` | 128 | in_house | `<cell>-stream`, `<cell>-record`, `<cell>-live-db`, `<cell>-control` | EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time), appends to tick history and updates the latest-value table; one audit event per window. |
 
 **Zone `steward`.** The steward route: free-form, read-only queries for data stewards and compliance officers over the record tables in place, and the service behind the steward and oversight screens. Nothing here is on an agent network.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `steward-query-<cell>` | service | `ifp/query-api` | 160 | python | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only SPARQL for stewards and compliance. The only caller of the steward Ontop endpoints; not on any agent network. |
+| `steward-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only SPARQL for stewards and compliance. The only caller of the steward Ontop endpoints; not on any agent network. |
 | `ontop-steward-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall. |
 | `ontop-steward-allwalls-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim. |
-| `oversight-service-<cell>` | service | `ifp/oversight-service` | 128 | python | `<cell>-control` | Steward and oversight actions: two-person approvals, all-walls steward sessions, adding or removing a restriction, steward console queries, audit reference look-up, erasure requests. Keeps no data of its own. |
+| `oversight-service-<cell>` | service | `ifp/oversight-service` | 128 | in_house | `<cell>-control` | Steward and oversight actions: two-person approvals, all-walls steward sessions, adding or removing a restriction, steward console queries, audit reference look-up, erasure requests. Keeps no data of its own. |
 
 **Zone `systems`.** The way in for other internal systems (dashboards, notebooks, applications): a separate door on the host, a separate query API instance, and one sample system.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `systems-query-<cell>` | service | `ifp/query-api` | 160 | python | `<cell>-control`, `<cell>-systems`, `<cell>-serving`, `<cell>-serving-db` | The query API image in systems mode: the door for other registered internal systems. Serves only the 'no wall' scope. |
+| `systems-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-systems`, `<cell>-serving`, `<cell>-serving-db` | The query API image in systems mode: the door for other registered internal systems. Serves only the 'no wall' scope. |
 | `api-door-<cell>` | service | `ifp/api-door` | 64 | caddy_door | `<cell>-systems-door`, `<cell>-systems`, `<cell>-systems-client`, `<cell>-id-systems` | The separate door for other internal systems, on 127.0.0.1. Forwards three path groups and nothing else. Publishes `127.0.0.1:<systems_port>:<systems_port>`. |
-| `sample-system-<cell>` | service | `ifp/sample-system` | 64 | python | `<cell>-systems-client` | A tiny registered system (sample-dashboard). Every 60 seconds it signs in with its client credentials, obtains a system session and calls its two operations through the door. |
+| `sample-system-<cell>` | service | `ifp/sample-system` | 64 | in_house | `<cell>-systems-client` | A tiny registered system (sample-dashboard). Every 60 seconds it signs in with its client credentials, obtains a system session and calls its two operations through the door. |
 
 **Zone `audit`.** The tamper-evident audit trail: one writer, its database, and the keeper of the anchor file.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
 | `audit-db-<cell>` | service | `ifp/postgres` | 192 | postgres | `<cell>-audit` | The audit trail: hash-chained events, encrypted payloads, per-person keys. |
-| `audit-anchor-<cell>` | service | `ifp/audit-anchor` | 32 | python | `<cell>-anchor` | Keeps the latest chain hashes outside the audit service's reach: accepts one anchor line at a time from audit-service and appends it to its own volume. Never rewrites. |
-| `audit-service-<cell>` | service | `ifp/audit-service` | 160 | python | `<cell>-control`, `<cell>-audit`, `<cell>-anchor` | The single writer of the audit trail: chains events by keyed hash, stores prompts and answers encrypted per person, hands each anchor to audit-anchor, serves receipts and (to their owner) stored answers. |
+| `audit-anchor-<cell>` | service | `ifp/audit-anchor` | 64 | in_house | `<cell>-anchor` | Keeps the latest chain hashes outside the audit service's reach: accepts one anchor line at a time from audit-service and appends it to its own volume. Never rewrites. |
+| `audit-service-<cell>` | service | `ifp/audit-service` | 160 | in_house | `<cell>-control`, `<cell>-audit`, `<cell>-anchor` | The single writer of the audit trail: chains events by keyed hash, stores prompts and answers encrypted per person, hands each anchor to audit-anchor, serves receipts and (to their owner) stored answers. |
 
 **Zone `xregion`.** The cell's side of cross-region totals: a fourth instance of the query API image that answers only the broker, and only with totals over groups of a minimum size.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `xregion-query-<cell>` | service | `ifp/query-api` | 160 | python | `<cell>-xr`, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db` | The query API image in xregion mode: answers the cross-region broker with aggregate-only envelopes (totals over groups of a minimum size). |
+| `xregion-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-xr`, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db` | The query API image in xregion mode: answers the cross-region broker with aggregate-only envelopes (totals over groups of a minimum size). |
 
 ### 2.3 Services that start only with a profile
 
@@ -484,7 +499,7 @@ placeholder (`agent-...`, `ontop-slot-<nn>-...`) every instance has the same edg
 | `fake-anthropic-<cell>` | nothing |
 | `agent-hostile-<cell>` | `keys-init-<cell>` (completed) |
 | `wall-tests-<cell>` | `keys-init-<cell>` (completed) |
-| `contract-tests-<cell>` | `api-door-<cell>` (healthy) |
+| `contract-tests-<cell>` | `api-door-<cell>` (healthy), `keys-init-<cell>` (completed) |
 
 ### 5.3 The same order as waves
 
@@ -541,27 +556,77 @@ block the whole start. The rest is each service's own duty:
 10. **`python-base` and `agent-runtime` are jobs without work.** They exist so that Compose
    builds the two base images first (section 1, "How the base images are built first").
 
-### 5.5 Health check timing
+### 5.5 Health checks: probes and timing
 
-Every health check runs every 10 seconds with a time limit of 5 seconds, and a container is
-marked unhealthy after 12 failures in a row. Failures during the start period are not counted.
-The start period is 30 seconds, except for the slow starters below. During the start period the
-check runs every 2 seconds (`start_interval`, Docker Engine 25 or newer), so a container that is
-ready early is noticed at once.
+**Timing.** While a container starts, its check runs every 2 seconds (`start_interval`) and a
+failure does not count. That lasts until the first success, at most for the start period: 120
+seconds, 300 for the slow starters below. From then on the check runs every 30 seconds, with a
+time limit of 5 seconds, and a container is marked unhealthy after 4 failures in a row (two
+minutes). All of this needs Docker Engine 25 or newer.
 
-| Health check | Start period | Time limit | Why |
-|---|---|---|---|
-| `keycloak` | 300 s | 5 s | imports the realm at the first start |
-| `llama` | 300 s | 5 s | loads a model file of several gigabytes |
-| `kafka` | 300 s | 15 s | the check itself starts a Java tool |
-| `ontop` | 300 s | 5 s | twelve supervisors start side by side in each cell |
-| `tei` | 300 s | 5 s | loads the embedding model |
-| all others | 30 s | 5 s | |
+How Docker does it was measured (Engine 29): `start_interval` is used only inside the start
+period and only until the first success; a container that becomes ready after its start period
+is noticed at the next regular check, up to 30 seconds late. So the start period is long, which
+costs nothing, and the interval is long, which saves processor time.
 
-The checks of `keycloak` and `tei` call `bash` by name and use only bash built-ins (`/dev/tcp`,
-`read`, `case`), because neither image has `curl` or `wget` and `/bin/sh` may be a shell without
-`/dev/tcp`. A skeleton test starts the stack and fails unless every standing container reaches
-`healthy` (`tests/skeleton`, case "all healthy").
+| Health check | Start period | Why |
+|---|---|---|
+| `keycloak` | 300 s | imports the realm at the first start |
+| `llama` | 300 s | loads a model file of several gigabytes |
+| `kafka` | 300 s | a Java program that starts while a hundred other containers start (kept as it was; not measured again) |
+| `ontop` | 300 s | twelve supervisors start side by side in each cell |
+| `tei` | 300 s | loads the embedding model |
+| all others | 120 s | |
+
+**Probes.** A probe runs in every standing container for as long as the stack runs, so it must
+cost next to nothing, and it must be able to fail. No probe starts a Python or a Java program.
+
+| Health check | Used by | Probe |
+|---|---|---|
+| `in_house` | every image built from `ifp/python-base` | `bash`: open `127.0.0.1:8000`, send `GET /healthz`, want ` 200 ` in the first line |
+| `ontop` | slots and steward endpoints | the same against `/readyz` (`api/ontop-supervisor.md`, section 7) |
+| `keycloak` | `keycloak` | the same against port 9000, `/health/ready` |
+| `tei` | `embedding-<cell>` | the same against `/health` |
+| `kafka` | `kafka-<cell>` | `bash`: send a Kafka ApiVersions request (14 bytes) to port 9092 and want the same correlation id back |
+| `postgres` | every database | `pg_isready` over TCP |
+| `opa` | `opa-<cell>` | `opa eval --fail` with a query in two steps (request, then comparison), so that a dead OPA gives exit code 1 |
+| `caddy_edge`, `caddy_door` | the doors | `wget --spider` on the door's own `/healthz` |
+| `llama` | `local-llm-<cell>` | `curl -fsS` on `/health` |
+
+The bash probes call `bash` by name and use only built-ins (`/dev/tcp`, `read`, `case`; the
+Kafka probe also `head`, `tail`, `od`, `tr`), because `/bin/sh` may be a shell without
+`/dev/tcp`. `bash` is in `python:3.13-slim`, in `ontop/ontop`, in the Keycloak image, in the
+embedding image and in `apache/kafka`.
+
+Measured cost of one probe (processor time of the whole `docker exec`, inside a container):
+bash 0.12 s, which is the cost of `docker exec` alone (0.11 s); the Python one-liner the
+contract had before 0.76 s; Kafka's own command-line tool about 4.6 s, inside the broker's
+memory limit, which it filled. A skeleton test starts the stack and fails unless every standing
+container reaches `healthy` (`tests/skeleton`, case "all healthy").
+
+### 5.6 Hardening
+
+In-house containers get `conventions.in_house_defaults` of `topology.yaml`. Every other image
+gets what its entry under `images` says (`hardening`). Each line below was tried twice: in
+throw-away containers with new volumes (a first start and a second start), and on the whole
+stack (a start on kept volumes, all 102 standing containers healthy). The last column says
+what was not done and why.
+
+| Image | User | Read-only root | Memory file systems | Capabilities | No new privileges | Not done, and why |
+|---|---|---|---|---|---|---|
+| in-house (`ifp/python-base` and what starts from it, `ifp/ontop`) | 10001 | yes | `/tmp` | none | yes | |
+| `ifp/volumes-init` | root | yes | `/tmp` | CHOWN, DAC_OVERRIDE, FOWNER | yes | runs as root: it creates folders in new volumes and gives them to uid 10001 |
+| `ifp/edge`, `ifp/api-door` | 10001 (set in the image) | yes | `/tmp` (Caddy's data and config folders are under it) | none | yes | no init process: Caddy is process 1 and handles signals itself |
+| `ifp/postgres` | starts as root, changes to `postgres` | yes | `/tmp`, `/var/run/postgresql` | CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID | yes | the image's start script needs these five to hand the data folder to `postgres` and to change user; with fewer, the first or the second start fails |
+| `ifp/keycloak` | 1000 (the image's) | yes | `/tmp`, `/opt/keycloak/data/transaction-logs` | none | yes | |
+| `ifp/opa` | 1000 (set in the image) | yes | none needed | none | yes | |
+| `apache/kafka` | 1000 (the image's) | **no** | - | none | yes | at every start the image writes its configuration into `/opt/kafka/config`, and Kafka writes its own log files into `/opt/kafka/logs`; on a memory file system those logs would grow inside the 512 MiB limit |
+| `ghcr.io/ggml-org/llama.cpp` | 10001 (the image's is root) | yes | `/tmp` | none | yes | |
+| `ghcr.io/huggingface/text-embeddings-inference` | 10001 (the image's is root) | yes | `/tmp` | none | yes | |
+| `ifp/web-dev` (profile `dev`) | the image's | no | - | default | no | a developer tool; not tried |
+
+Every container, hardened or not: a memory limit, log rotation, no host port except the doors,
+named volumes only, no Docker socket.
 
 ## 6. Allowed calls
 
@@ -723,10 +788,10 @@ Profile services are not counted either.
 
 | Part | Zone | Standing containers | Memory (MiB) |
 |---|---|---|---|
-| global | identity | 2 | 1,280 |
+| global | identity | 2 | 1,216 |
 | global | edge | 1 | 64 |
 | global | xregion | 1 | 128 |
-| global | **total** | 4 | **1,472** |
+| global | **total** | 4 | **1,408** |
 | one cell | portal | 2 | 512 |
 | one cell | access | 10 | 5,248 |
 | one cell | agent | 8 | 1,024 |
@@ -735,9 +800,9 @@ Profile services are not counted either.
 | one cell | stream | 4 | 832 |
 | one cell | steward | 4 | 2,336 |
 | one cell | systems | 3 | 288 |
-| one cell | audit | 3 | 384 |
+| one cell | audit | 3 | 416 |
 | one cell | xregion | 1 | 160 |
-| one cell | **total** | 49 | **23,840** |
+| one cell | **total** | 49 | **23,872** |
 | **default start** | global + 2 cells | 102 | **49,152** |
 
 Containers in the default start: 4 standing and 7 jobs in the global part, 49 standing and 6
@@ -746,6 +811,18 @@ jobs per cell: 121 in all.
 The large items, per cell: the ten slots (1,024 MiB each; an idle slot runs no Java and uses
 far less than its limit), the local language model (3,584 MiB), the two steward endpoints
 (1,024 MiB each), the embedding model, the builder and the serving database (768 MiB each).
+
+Two limits were changed after the skeleton ran, and the total stayed the same.
+`audit-anchor-<cell>` has 64 MiB instead of 32: at 32 MiB, on a host without swap, the health
+check together with one `docker exec` got it killed for lack of memory (measured; with the bash
+probe it peaks at 24 MiB, a FastAPI service of the same kind at 42). `identity-db` has 192 MiB
+instead of 256: it holds Keycloak's 17 demo users and peaked at 44 MiB.
+
+Measured on the idle skeleton, for the next change of a limit: `kafka-<cell>` reached its
+512 MiB limit while the old health check ran (it started a Java program inside the container
+every 10 seconds); `local-llm-<cell>` uses 2,340 of 3,584 MiB with the model loaded and no
+request; `embedding-<cell>` 330 MiB idle and 640 MiB under load, of 768; `keycloak` 570 of
+1,024; a database server 25 to 45 MiB.
 
 `preflight` reads how much memory and disk Docker really has and prints a plain warning when
 there is less than 32 GB of memory or 30 GB of free disk. It never stops the start.
@@ -811,8 +888,18 @@ owns the task: `docker compose exec <service> python -m app.cli <command>`.
 - `python-base` and `agent-runtime` are Compose jobs whose only purpose is build order; they are
   counted as jobs in the container count.
 - The running stack has no Keycloak administrator (`api/keycloak-realm.md`, 9.5).
-- Health checks: PostgreSQL over TCP; `keycloak` and `tei` through `bash`; a start period of
-  300 seconds for the slow starters (section 5.5).
+- Health checks: PostgreSQL over TCP; every HTTP probe but the doors' and the local model's
+  through `bash`; every 30 seconds after the start phase; a start period of 300 seconds for
+  the slow starters (section 5.5).
+- Hardening is stated per image in `topology.yaml` and was tried on the running stack; Kafka
+  keeps a writable root (section 5.6).
+- Every container gets 30 seconds to stop by itself; in-house services exit with code 0.
+- `opa-<cell>` is kept out of the output of a foreground `docker compose up` (`attach: false`):
+  it logs two lines for every request, also for its own health check.
+- `networks: []` means no network at all; `port`, `routes` and `notes` in `topology.yaml` are
+  for the reader only.
+- The fixed subnets `10.77`, `10.78` and `10.79` must be free in Docker; a start on a machine
+  where another network uses them stops with Docker's own error.
 - Memory limits: a slot 1,024 MiB (Java heap 384 MB), the local model 3,584 MiB with a context
   of 4,096 tokens, so that the default start stays under 48 GiB.
 - Test containers share a door's network instead of joining cell networks.

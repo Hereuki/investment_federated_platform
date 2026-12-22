@@ -109,7 +109,7 @@ Rules for `realm-ifp.json`:
 | `offlineSessionIdleTimeout` | not used | no client may ask for `offline_access` |
 | `eventsEnabled` | `true`, `eventsExpiration` `604800` | Keycloak's own sign-in log, kept 7 days. It is NOT part of the platform's audit trail |
 | `adminEventsEnabled` | `true` | recorded in Keycloak only (forwarding into the audit chain is left out of this build) |
-| Required action `VERIFY_PROFILE` | `enabled: false` | demo users have no e-mail; without this Keycloak would show an "update your account" page at first sign-in |
+| Required action `VERIFY_PROFILE` | `enabled: false` | demo users have no e-mail; without this Keycloak would show an "update your account" page at first sign-in. It is the only entry of the realm file's `requiredActions` list; no demo user has a required action |
 | User profile | attribute `email` not required | same reason |
 
 Built-in clients of the realm that are switched off (`enabled: false`): `account`,
@@ -308,8 +308,28 @@ users:
     restricted_lists: []
 ```
 
-One entry per user, in the order of `demo-world.md`, section 4. The renderer turns each entry
-into a Keycloak user:
+One entry per user, in the order of `demo-world.md`, section 4.
+
+The file holds more than the realm needs, because the welcome banner is made from it too and
+the renderer checks it against the demo world. These keys are part of the file; Keycloak never
+sees them:
+
+| Key | Where | Meaning |
+|---|---|---|
+| `version`, `realm` | top | `1`, `ifp` |
+| `job_roles`, `regions`, `walls` | top | the seven job roles, the two regions, the six walls with kind and cell (`demo-world.md`, section 2); the renderer refuses a user that names anything else |
+| `wall_scopes` | top | every wall scope with `id`, `cell`, `slug`, `walls`, `label` (the text the banner and the portal show) and `steward_only` |
+| `role_agents` | top | which agents a job role may use; the first is the default |
+| `standing_builds` | top | the eight standing builds of a cell as `{agent, scope}` |
+| `working_contexts` | per user | the wall scope ids the banner prints for the user, in order. It must be what the rule of `demo-world.md`, section 4 gives from the four keys above; the renderer checks that and stops if it is not |
+| `note` | per user | free text for the reader |
+
+`wall_scopes`, `role_agents` and `standing_builds` repeat what the policy data will hold
+(`generated-layout.md`, 7.8). Until branch 07 writes the real `generated/policy/data.json`,
+this file is where `welcome` and the `first-builds` stub read them. From then on a test of
+branch 07 compares the two, and the three keys stay here only for the banner.
+
+The renderer turns each entry into a Keycloak user:
 
 | User field in the realm file | Value |
 |---|---|

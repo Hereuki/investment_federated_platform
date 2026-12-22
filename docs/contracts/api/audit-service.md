@@ -635,8 +635,11 @@ Run with `docker compose exec audit-service-<cell> python -m app.cli <command>`.
 
 Keeps chain hashes where `audit-service` cannot rewrite them. Container `audit-anchor-<cell>`,
 image `ifp/audit-anchor` (`services/audit-anchor/`), network `<cell>-anchor`, volume
-`<cell>-audit-anchor` at `/anchor`, public keys only, 32 MiB. Setting: `ANCHOR_FILE`
-(default `/anchor/anchor.log`). Only caller: `audit-service` (assertion, audience `audit-anchor`).
+`<cell>-audit-anchor` at `/anchor`, public keys only, 64 MiB. Setting: `ANCHOR_FILE`
+(default `/anchor/anchor.log`). The limit was 32 MiB; on a host without swap that was not
+enough for the process, a health check and one `docker exec` at the same moment (measured:
+killed at 32 and at 40 MiB with the earlier Python health check; with the bash check the
+container peaks at 24 MiB, a FastAPI service of this kind at 42). Only caller: `audit-service` (assertion, audience `audit-anchor`).
 It writes no audit event and has no database.
 
 | Method and path | Request | Response | Errors |

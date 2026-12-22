@@ -90,9 +90,9 @@ No real secret is in this repository.
 
 | | Minimum | Measured on the build machine |
 |---|---|---|
-| Memory for Docker | 32 GB | The memory limits of all containers add up to 48 GB. The idle skeleton used 12.0 GB. The real services will use more*. |
+| Memory for Docker | 32 GB | The memory limits of all containers add up to exactly 48 GiB (49,152 MiB). The idle skeleton used 12.0 GB in the first measurement and 9.1 to 9.4 GiB in the later ones (the sum over the 102 containers that `docker stats` shows). The real services will use more*. |
 | Free disk for Docker | 30 GB | About 5.5 GB of images (shared layers counted once) and 3.6 GB of volumes, of which 2.6 GB are the models. The build cache comes on top*. |
-| Processors | not stated | 12 were there. The idle skeleton kept 4 to 7 of them busy (five samples). The likely cause is the health checks: about 80 containers each start a small Python every 10 seconds*. |
+| Processors | not stated | 12 were there. The idle skeleton now keeps 0.2 to 1.4 of them busy (17 samples, mean about 0.7; other work ran on the machine at the same time). Before the health checks were changed it kept 1.6 to 10.5 busy (7 samples, mean 6.6): about 80 containers each started a small Python every 10 seconds. The checks are now one line of shell every 30 seconds (`deploy/README.md`, section 6.1). |
 | Internet | first start only | 2.6 GB of models, and the base images if they are not on the machine yet. |
 
 The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk,
@@ -107,7 +107,9 @@ Measured on Windows 11 with Docker Desktop (Linux containers, 12 processors,
 | First start, from the command to the end of the welcome text (images built, models downloaded) | 7 minutes 26 seconds in one run, 14 minutes 52 seconds in another |
 | Of that, the model download | 6 minutes 16 seconds and 13 minutes 9 seconds; this depends on the internet line |
 | Second start, from the command to the end of the welcome text | 2 minutes 17 seconds |
-| `docker compose down` | 55 seconds |
+| Second start with `docker compose up --build -d`, until the command returns (the welcome job is started then) | 2 minutes 43 seconds with the first health checks, nothing else running on the machine. With the present ones 3 minutes 4 seconds, and 5 minutes 1 second in a run that also made every container anew; other work ran on the machine during both. A comparison under equal conditions was not made* |
+| `docker compose stop` | 46 seconds; every container had ended before its grace period of 30 seconds was over (no exit code 137) |
+| `docker compose down` | 55 seconds in one run, 73 seconds in another; 28 seconds after a `stop` |
 
 Not measured*: a machine with exactly 32 GB, a machine without swap, macOS, Linux without
 Docker Desktop, the download of the base images.
@@ -155,9 +157,14 @@ Everything runs in containers. Commands run in the folder of this file.
 ## Known limits of the skeleton
 
 - No question is answered. Every in-house path but the health paths answers 501.
-- `audit-anchor-<cell>` has a memory limit of 32 MiB. It fits, with little room. On a
-  machine where Docker has no swap it can be stopped for lack of memory*. See
-  `services/audit-anchor/README.md`.
+- On `docker compose stop` the in-house containers end with exit code 143, not 0. They stop
+  cleanly and in time; the code comes from the way the web server hands the signal back. The
+  fix belongs to the shared package (`docs/contracts/CHANGES-AFTER-REVIEW.md`, section 4.5).
+- `kafka-<cell>` has a writable root file system; every other standing container has a
+  read-only one (`deploy/README.md`, section 6.2).
+- A first start with new volumes was not repeated after the containers were hardened*. The
+  databases, Kafka and Keycloak were tried with new volumes one by one, the whole stack with
+  kept volumes.
 - The fixed network ranges `10.77.x`, `10.78.x` and `10.79.x` must be free in Docker.
 
 \* Not measured.

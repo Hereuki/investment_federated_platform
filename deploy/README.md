@@ -44,7 +44,11 @@ defined in another file.
 
 ## 3. Render and check the Compose files
 
-The renderer is `tools/render_compose.py`. It reads `docs/contracts/topology.yaml`.
+The renderer is `tools/render_compose.py`. It reads `docs/contracts/topology.yaml` and nothing
+else: it holds no table of its own. Image folders, base images, health probes and their timing,
+hardening, restart policy, stop grace period, labels, the digest of a pinned image and the demo
+secret defaults are all fields of the contract. A test fails when a name of an image, a digest
+or a demo default appears in the renderer.
 
 **The container way (no Python on the host, no folder mounted).** Files go into the image with
 `COPY` and come out with `docker build --output`.
@@ -71,14 +75,18 @@ Both ways write the same bytes. Line endings are LF on every host.
 
 The renderer stops with a plain message when `topology.yaml` cannot be rendered. Examples: an
 unknown key in a service, a `${NAME}` with no known demo default, a memory budget that does not
-add up, an image that must be pinned by digest and has no digest.
+add up, an image that must be pinned by digest and has no digest, an image whose entry does
+not say its hardening.
 
 The tests are in `tests/compose/`. They read `topology.yaml` with their own code, not with the
 renderer, and compare it with the committed files. They check: nothing is stale; every service
 is there with the right image, networks, volumes, limits, health check, start-up order and
 profile; only the five door ports are published, on `127.0.0.1`; no bind mount and no Docker
 socket; every service has a memory limit and log rotation; internal networks are internal; no
-network joins the two cells; the default start stays at or under 48 GiB of memory limits.
+network joins the two cells; the limits of the default start add up to exactly 49,152 MiB
+(48 GiB); every container carries the hardening its image entry names, and no container is
+left without an entry; no health probe starts Python or Java; the OPA probe can fail; every
+container has the stop grace period and the restart policy of the contract.
 
 After a change to the Compose files, also run `docker compose config` once per profile:
 
@@ -94,7 +102,8 @@ Rules for every Dockerfile:
 
 1. The build context is the repository root. Paths in `COPY` start there.
 2. An in-house Python image starts with the line `FROM ifp/python-base`. An agent image starts
-   with `FROM ifp/agent-runtime`.
+   with `FROM ifp/agent-runtime`. The entry of the image under `images.built` in `topology.yaml`
+   says the same in its field `from`, and names the Dockerfile in its field `dockerfile`.
 3. The last stage is the image that runs. A stage named `test` runs the unit tests.
    `docker compose up --build` builds the last stage. Run the tests with
    `docker build -f <Dockerfile> --target test .`
@@ -107,8 +116,9 @@ The two base images are built by two jobs of the topology, `python-base` and
 `agent-runtime`. Each builds its image, runs `true` and exits 0.
 
 Every other image built here has one Compose service that builds it and never runs. Its
-name is `image-` plus the image name without `ifp/`: `image-postgres`, `image-query-api`.
-All builders are in `global.yaml`.
+name is `image-` plus the image name without `ifp/`: `image-postgres`, `image-query-api`
+(`conventions.image_builders` in `topology.yaml`: prefix `image-`, scale 0). All builders are
+in `global.yaml`: 35 in the default start, 41 with both profiles.
 
 ```yaml
 image-session-service:
@@ -150,9 +160,10 @@ and not a registry. The line `additional_contexts: ifp/python-base: service:pyth
 does that (`docs/contracts/topology.yaml`, `images.build_bases`). Compose hands the build of
 `python-base` to the other build as a named input, and builds the base first. The same is done with `ifp/agent-runtime` for the agent images.
 
-Only the builders of images that start from a built image get such an input, as the contract
-says. The builders of `ifp/postgres`, `ifp/keycloak`, `ifp/opa`, `ifp/ontop`, `ifp/edge`,
-`ifp/api-door` and `ifp/web-dev` get none: their Dockerfiles do not use the base image.
+Only the builders of images that start from a built image get such an input: the renderer
+follows the field `from` of the image's entry. The builders of `ifp/postgres`, `ifp/keycloak`,
+`ifp/opa`, `ifp/ontop`, `ifp/edge`, `ifp/api-door` and `ifp/web-dev` get none: their entries
+name a third-party image in `from`.
 
 ### 4.3 Hazard (b): one image, many services
 
@@ -216,44 +227,104 @@ Configured as `topology.yaml` says. What was tried with the rendered service def
 | `keycloak` | the full start | healthy; about 660 MiB of the 1 GiB limit |
 | `kafka-<cell>` | the full start | healthy; 350 to 370 MiB of the 512 MiB limit |
 | Health checks of `keycloak`, `opa-<cell>`, `edge`, the databases | run against the base images (Keycloak in dev mode, OPA without the bundle) | all reported healthy |
+| The full start with the probes, limits and hardening of sections 6.1 and 6.2 (kept volumes) | memory in use and highest value seen, from the container's own counters, a few minutes after the start, idle | `keycloak` 585 and 589 of 1,024 MiB; `kafka-<cell>` 334 to 336 and 340 to 346 of 512 (no swap used; before, with Kafka's own tool as the probe, the highest value was the limit); `local-llm-<cell>` 2,334 and 2,337 of 3,584; `embedding-<cell>` 324 and 328 of 768; `identity-db` 41 and 45 of 192; `audit-anchor-<cell>` 16 and 21 of 64 |
 
 The llama.cpp image is pinned by digest. Tag `server` was
 `sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10` on 2026-12-22 (the
-multi-platform index). The digest is in `IMAGE_DIGESTS` in `tools/render_compose.py`. To move
-to a newer build: `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:server`, change
-the entry, render again.
+multi-platform index). The digest is in `docs/contracts/topology.yaml`, in the image's entry
+under `images.third_party` (`pin: digest`, `digest`, `digest_resolved`). To move to a newer
+build: `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:server`, change the two
+fields, render again. The other third-party images are pinned by version tag.
 
-## 7. Choices made here
+### 6.1 Health checks
 
-`topology.yaml` does not settle these. The renderer does, in one place each
-(the constants at the top of `tools/render_compose.py`).
+The probes and their timing are in `topology.yaml` (`conventions.healthchecks`,
+`healthcheck_timing`, `healthcheck_timing_overrides`); `docs/contracts/topology.md`, section
+5.5, explains them. In short:
 
-| Topic | Choice | Why |
+- Every in-house container, the Ontop containers, Keycloak, Kafka and the embedding server
+  are probed with one line of `bash` that uses built-ins (`/dev/tcp`). The databases use
+  `pg_isready`, the two Caddy images `wget`, the model server `curl`, OPA its own `opa eval`.
+  No probe starts Python or Java (a test checks this). Measured cost of one probe, as processor
+  time of the whole `docker exec`: 0.12 s for bash against 0.76 s for the Python one-liner used
+  before, and about 7.3 s for Kafka's own command-line tool. The cost of the `opa eval` probe
+  was not measured*.
+- Timing: every 2 s during the start period (120 s; 300 s for Keycloak, Kafka, the model
+  server, the embedding server and the Ontop containers) until the first success, then every
+  30 s; time-out 5 s; 4 failures in a row mean unhealthy. A container that becomes ready only
+  after its start period is noticed up to 30 s late.
+- Measured on the idle stack, 12 processors: before, the sum over the 102 containers was 158 to
+  1,047 % of one processor (7 samples, mean 657 %). After: 22 to 141 % (17 samples, mean about
+  66 %), while other work ran on the same machine.
+
+### 6.2 Hardening
+
+What each container gets is a field of the contract: `conventions.in_house_defaults` for the
+in-house images, and `hardening` in the entry of every other image under `images`. The table
+is in `docs/contracts/topology.md`, section 5.6. Seen with `docker inspect` on the started
+stack: all 102 standing containers drop all capabilities and set `no-new-privileges`; all have
+a read-only root file system except `kafka-eu` and `kafka-us`; the databases get five
+capabilities back (the start script of the image changes user and hands the data folder
+over); the model server and the embedding server run as user 10001; no container restarted
+and none was stopped for lack of memory.
+
+Each line of that table was tried in throw-away containers with new volumes (first and second
+start) and on the whole stack with kept volumes. Not tried: the whole stack with new volumes,
+and `ifp/web-dev` (profile `dev`), which is not hardened.
+
+### 6.3 Stop
+
+Every container has `stop_grace_period: 30s`. `docker compose stop` took 46 seconds for the
+121 containers. Exit codes seen: 67 times 0 and 54 times 143 (the 51 in-house containers that
+run Uvicorn, the two Kafka brokers and Keycloak); none was killed (137). The contract asks
+for exit code 0 after a clean stop; the in-house part is a to-do for the common library
+(`docs/contracts/CHANGES-AFTER-REVIEW.md`, section 4.5). Before the grace period was set,
+Keycloak and the two model servers ended with 137.
+
+## 7. Choices that are now in the contract
+
+Until the review after the skeleton the renderer settled a number of things itself, in
+constants at the top of `tools/render_compose.py`. They are fields of `topology.yaml` now, and
+`docs/contracts/topology.md` explains them. Where to look:
+
+| Topic | Where in `topology.yaml` | What it says |
 |---|---|---|
-| Image builders | 35 extra Compose services `image-*` at scale 0 (41 with all profiles); they are not in `topology.yaml` | section 4 |
+| Image builders | `conventions.image_builders` | 35 extra Compose services `image-*` at scale 0 (41 with both profiles); section 4 |
+| Dockerfile and base of every built image | `images.built`, fields `dockerfile` and `from` | the builder gets the base as a named input when `from` is a built image |
+| Hardening | `conventions.in_house_defaults`; `hardening` in every other image entry | section 6.2 |
+| `volumes-init` jobs | `hardening` of `ifp/volumes-init` | user `0:0`, all capabilities dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER` added: the least a root job needs to create folders and hand them to uid 10001, also on a second run |
+| Restart policy | `conventions.restart` | `unless-stopped` for every service, third-party ones too; `no` for jobs |
+| Stop | `conventions.stop` | grace period 30 s; a clean stop ends with exit code 0 |
+| Health check `opa` | `conventions.healthchecks.opa` | the query has two steps, `r := http.send(...); r.status_code == 200`. `opa eval --fail` exits 1 only when the query has no result; a one-comparison query has the result `false` when OPA is down, so it exits 0 and can never fail (measured) |
+| `attach: false` on `opa-<cell>` | the service field `attach` | a plain `docker compose up` does not show OPA's log lines; `docker compose logs opa-<cell>` does. OPA writes two lines for every request, also for its own health check |
+| `EDGE_WEB_DEV` on `edge` | the `env` of `edge` | `${IFP_WEB_DEV:-}`: empty in the default start, set for profile `dev` |
+| Labels | `conventions.labels` | `ifp.kind` (`service`, `job`, `image`), `ifp.zone`, `ifp.cell` on every service; for example `docker ps --filter label=ifp.kind=job` |
+| Demo defaults | `conventions.demo_secret_defaults` | database passwords by the naming rule of `tokens.md` 7.1; the others listed; a new `${NAME}` without a rule stops the renderer |
+| Digest of a pinned image | `images.third_party`, fields `pin`, `digest`, `digest_resolved` | section 6 |
+
+What the renderer still decides is how a contract field is written in Compose, and nothing
+that a reader of the contract would have to know:
+
+| Topic | Form | Why |
+|---|---|---|
 | Extra `depends_on` edge | every service that runs a built image waits for its builder (`service_started`) | starting one service builds its image; no other edge is added |
-| No network listed | `network_mode: none` | otherwise Compose would attach the container to a default network |
+| No network listed (`networks: []`) | `network_mode: none` | otherwise Compose would attach the container to a default network |
 | Volume mounts | long form, `type: volume`, sub-path by `volume.subpath` | a reader sees only its own part of a shared volume |
 | `keys: {own, public}` | sub-path `private/<IFP_SERVICE>` at `/run/ifp/keys/own`, sub-path `public` at `/run/ifp/keys/public`, both read-only | as the header of `topology.yaml` says |
-| `ifp/ontop` | gets the in-house defaults and the common variables, although it starts from `ontop/ontop` | it runs the in-house supervisor and reads files owned by uid 10001 |
-| `ifp/edge`, `ifp/api-door` | read-only root, `/tmp` in memory, all capabilities dropped, `no-new-privileges`; user as the image sets it (10001); no init process and no common variables | `docs/contracts/api/edge.md`, section 2, asks for a read-only root. They are the only containers with a host port. `topology.yaml` has no field for it |
-| `volumes-init` jobs | user `0:0`, all capabilities dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER` added | the least a root job needs to create folders and hand them to uid 10001, also on a second run |
-| Restart policy of third-party services | `unless-stopped`, as for in-house services | a database should come back after a crash too |
-| Health check `opa` | the query is written as two steps: `r := http.send(...); r.status_code == 200` | `opa eval --fail` exits 1 only when the query has no result. The one-comparison query of the contract has the result `false` when OPA is down, so it exits 0 and can never fail (measured: exit 0 with nothing listening; the two-step form exits 1) |
-| `attach: false` on `opa-<cell>` | a plain `docker compose up` does not show OPA's log lines; `docker compose logs opa-<cell>` does | OPA writes two lines for every request, also for its own health check: 24 lines a minute, which would push the welcome text off the screen. Its command line is fixed by the contract |
-| `EDGE_WEB_DEV` on `edge` | set to `${IFP_WEB_DEV:-}` although `topology.yaml` does not list it | `docs/contracts/api/edge.md`, sections 3 and 10, need it for profile `dev`; empty in the default start |
 | Commands | written as a list of words | no second round of shell splitting |
-| Labels | `ifp.kind` (`service`, `job`, `image`), `ifp.zone`, `ifp.cell` on every service | lets you filter, for example `docker ps --filter label=ifp.kind=job` |
-| Demo defaults | database passwords by the naming rule of `tokens.md` 7.1; the four other secrets from a small table | a new `${NAME}` without a rule stops the renderer |
 
 ## 8. Known limits
 
-- `audit-anchor-<cell>` has the 32 MiB limit of `topology.yaml`. Its stub is written to fit
-  (16 MiB when idle; see `services/audit-anchor/README.md`). The room left is small: with no
-  swap in Docker, a `docker exec` at the same moment as a health check can get it stopped
-  for lack of memory. Docker Desktop has swap by default.
+- `audit-anchor-<cell>` has a limit of 64 MiB now (it was 32; `identity-db` gave 64 MiB, so
+  the total is unchanged). On the started stack it used 16 MiB and peaked at 21. In a
+  throw-away container without swap it stayed up at 32, 48 and 64 MiB with the new probe.
+  `services/audit-anchor/README.md` and the comments of that stub still describe the 32 MiB
+  limit and the old probe; they are corrected with the audit branch.
+- `kafka-<cell>` keeps a writable root file system (the image writes its configuration and
+  its log files under `/opt/kafka` at every start).
+- The in-house containers end with exit code 143 on `docker compose stop`, not 0 (section 6.3).
 - The fixed subnets `10.77.x`, `10.78.x`, `10.79.x` must be free in Docker on the machine.
-- `contract-tests-<cell>` mounts sub-paths of the keys volume but waits only for the door. It
-  is a profile `test` job that runs against a started stack, where the sub-paths exist.
+- The profiles `test` and `dev` were checked with `docker compose config` only; their containers
+  were not started in this work.
 - Measured figures of the full start (build time, time until the welcome text, memory, disk)
   are in the `README.md` of the repository root.

@@ -51,6 +51,7 @@ CREATE UNIQUE INDEX build_request_one_claimed
 CREATE INDEX build_request_queue ON reg.build_request (requested_at, request_id) WHERE status = 'queued';
 CREATE INDEX build_request_by_person ON reg.build_request (requested_by, requested_at) WHERE kind = 'requested';
 CREATE INDEX build_request_newest ON reg.build_request (requested_at DESC, request_id DESC);
+CREATE INDEX build_request_by_pair ON reg.build_request (projection, wall_scope, kind);
 
 CREATE TABLE reg.build (
     build_id            text PRIMARY KEY CHECK (build_id ~ '^b_[0-9a-f]{32}$'),

@@ -638,13 +638,13 @@ def test_a_restriction_is_added_with_the_approval_of_two_people_and_audited_befo
     _, audit, database, keys = parts
     made = rows(add_restriction=restriction_row())
     seen = []
-    record = audit.event
+    record = audit.event_receipt
 
-    async def event(event_type, **kw):
+    async def event_receipt(event_type, **kw):
         seen.append(database.transactions[-1]["outcome"])  # the state of the transaction when the event is written
         return await record(event_type, **kw)
 
-    audit.event = event
+    audit.event_receipt = event_receipt
     response = _add(call, keys.approval(apr="apr_" + "5" * 32))
     assert response.status_code == 201, response.text
     assert seen == ["open"] and database.transactions == [{"read_only": False, "outcome": "committed"}]
@@ -878,6 +878,100 @@ def test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named(c
     at_the_cap = _publish(call, _manifest(row_counts={"n_holding": 30000, "e_holds_instrument": 20000}))
     assert at_the_cap.status_code == 200, at_the_cap.text
     assert len(made["switch"].calls) == 1 and len(audit.of_type("build.switched")) == 1
+
+
+# ------------------------------------------------------------------ the same change, the same event
+
+
+def _keys(audit, event_type):
+    return [event["idempotency_key"] for event in audit.of_type(event_type)]
+
+
+def test_a_switch_that_is_repeated_after_a_lost_audit_answer_stores_one_event(call, parts, rows, at_0841):
+    """audit-service stored the event but its answer came too late: 503, the switch is rolled
+    back. The builder repeats the publish: the same idempotency key goes out, audit-service
+    answers with the event it has, and the trail holds one build.switched for one switch."""
+    _, audit, database, _ = parts
+    testing = build_row(status="testing", manifest_sha256=None, published_at=None, live_at=None)
+    rows(lock_build_for_publish=testing, switch=(build_row(), {"build_id": "b_" + "1" * 32, "slot_no": 2}))
+    audit.lose_answer = True
+    lost = _publish(call, _manifest())
+    assert (lost.status_code, error_code(lost)) == (503, "audit_unavailable")
+    assert database.transactions == [{"read_only": False, "outcome": "rolled_back"}]
+    audit.lose_answer = False
+    again = _publish(call, _manifest())
+    assert again.status_code == 200, again.text
+    switched = audit.of_type("build.switched")
+    assert len(switched) == 1 and again.json()["audit_ref"] == switched[0]["event_id"]
+    assert database.transactions[-1] == {"read_only": False, "outcome": "committed"}
+
+
+def test_the_key_of_a_switch_event_tells_one_switch_from_another(call, parts, rows, at_0841):
+    """Equal for the same switch tried twice; different when the build was given a slot anew
+    (a second rollback of the same build), when it replaces another build, and for a rollback."""
+    _, audit, _, _ = parts
+    testing = build_row(status="testing", manifest_sha256=None, published_at=None, live_at=None)
+    old = {"build_id": "b_" + "1" * 32, "slot_no": 2}
+    cases = [
+        (testing, old, {}),
+        (testing, old, {}),                                                  # the same switch again
+        (dict(testing, slot_generation=19), old, {}),                        # reserved anew
+        (testing, {"build_id": "b_" + "2" * 32, "slot_no": 2}, {}),          # replaces another build
+        (build_row(status="previous", manifest_sha256=manifest_sha256(_manifest())), old, {"rollback": True}),
+    ]
+    for locked, replaced, more in cases:
+        audit._first.clear()  # every call is stored, so that every key can be read
+        rows(lock_build_for_publish=locked, switch=(build_row(), replaced))
+        assert _publish(call, _manifest(), **more).status_code == 200
+    keys = _keys(audit, "build.switched")
+    assert len(keys) == 5 and all(len(key) == 32 and int(key, 16) >= 0 for key in keys)
+    assert keys[0] == keys[1] and len(set(keys)) == 4
+
+
+def test_a_restriction_change_and_a_standing_request_send_the_same_key_when_repeated(call, parts, rows):
+    """Each of the three is tried while audit-service stores the event and its answer is lost
+    (503, rolled back), and then again: the repeat is answered with the event of the first
+    try. Three changes, three events."""
+    _, audit, database, keys = parts
+    rows(add_restriction=restriction_row(), remove_restriction=restriction_row(),
+         queue_request=(request_row(), False))
+    token = keys.approval(apr="apr_" + "5" * 32)
+    remove = {"X-IFP-Approval": keys.approval(kind="restriction_remove", target={"restriction_id": RESTRICTION},
+                                              apr="apr_" + "6" * 32)}
+
+    def three_changes():
+        return [_add(call, token),
+                call.request("oversight-service", "DELETE", f"/v1/restrictions/{RESTRICTION}", headers=remove),
+                call.request("first-builds", "POST", "/v1/build-requests", json=STANDING)]
+
+    audit.lose_answer = True
+    assert [answer.status_code for answer in three_changes()] == [503, 503, 503]
+    assert {record["outcome"] for record in database.transactions} == {"rolled_back"}
+    stored = {event["event_type"]: event["event_id"] for event in audit.events}
+    assert sorted(stored) == ["build.requested", "restriction.added", "restriction.removed"]
+    audit.lose_answer = False
+    added, removed, queued = three_changes()
+    assert [added.status_code, removed.status_code, queued.status_code] == [201, 200, 201]
+    assert len(audit.events) == 3  # nothing was stored a second time
+    assert added.json()["audit_ref"] == stored["restriction.added"]
+    assert removed.json()["audit_ref"] == stored["restriction.removed"]
+    assert queued.json()["audit_ref"] == stored["build.requested"]
+    # another approval is another change: another key, another event
+    assert _add(call, keys.approval(apr="apr_" + "7" * 32)).status_code == 201
+    assert len(set(_keys(audit, "restriction.added"))) == 2
+
+
+def test_an_id_derived_from_a_change_is_the_same_for_the_same_change_and_looks_like_any_id():
+    from ifp_common import ids
+
+    first = repo.derived_id("rst", "restriction", "apr_" + "5" * 32)
+    assert first == repo.derived_id("rst", "restriction", "apr_" + "5" * 32) and ids.is_id(first, "rst")
+    assert first != repo.derived_id("rst", "restriction", "apr_" + "6" * 32)
+    requests = {repo.derived_id("req", "build_request", projection, scope, "standing", str(n))
+                for projection in ("risk", "client") for scope in ("eu-m001", "eu-m002") for n in range(3)}
+    assert len(requests) == 12 and all(ids.is_id(request, "req") for request in requests)
+    # the parts are kept apart: ("ab", "c") is not ("a", "bc")
+    assert repo.derived_id("req", "ab", "c") != repo.derived_id("req", "a", "bc")
 
 
 def _audited_changes(keys):

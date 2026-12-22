@@ -16,6 +16,7 @@ import json
 import os
 import secrets
 import time
+import types
 
 import jwt
 import pytest
@@ -120,19 +121,36 @@ class KeyVolume:
 
 
 class FakeAudit:
-    """Stands in for ifp_common.audit.AuditClient: records events; fails when told to."""
+    """Stands in for ifp_common.audit.AuditClient: records events; fails when told to.
+
+    Like audit-service, it answers a repeated idempotency key with the event it stored the
+    first time and stores nothing. `lose_answer`: it stores the event and then fails, as when
+    audit-service answered too late for the client.
+    """
 
     def __init__(self):
         self.events: list[dict] = []
         self.fail = False
+        self.lose_answer = False
         self.closed = False
+        self._first: dict[str, str] = {}  # idempotency key -> the id of the event stored for it
+
+    async def event_receipt(self, event_type: str, *, idempotency_key: str | None = None, **kw):
+        unavailable = IfpError(503, "audit_unavailable", "The audit trail cannot be written, so nothing may be done.")
+        if self.fail:
+            raise unavailable
+        if idempotency_key in self._first:
+            return types.SimpleNamespace(event_id=self._first[idempotency_key])
+        event_id = "evt_" + secrets.token_hex(16)
+        self.events.append({"event_type": event_type, "event_id": event_id, "idempotency_key": idempotency_key, **kw})
+        if idempotency_key is not None:
+            self._first[idempotency_key] = event_id
+        if self.lose_answer:
+            raise unavailable
+        return types.SimpleNamespace(event_id=event_id)
 
     async def event(self, event_type: str, **kw) -> str:
-        if self.fail:
-            raise IfpError(503, "audit_unavailable", "The audit trail cannot be written, so nothing may be done.")
-        event_id = "evt_" + secrets.token_hex(16)
-        self.events.append({"event_type": event_type, "event_id": event_id, **kw})
-        return event_id
+        return (await self.event_receipt(event_type, **kw)).event_id
 
     async def release_loaded(self, release: dict) -> str:
         return await self.event("release.loaded", fields={"release": release["release"]})

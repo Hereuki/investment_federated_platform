@@ -219,3 +219,118 @@ def test_steps_that_are_not_audited_here_work_without_the_audit_service():
     assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
     assert reg.builder("POST", f"/v1/builds/{build_id}/retire", json={}).status_code == 200
     assert reg.queue_requested("risk", "eu-m001").status_code == 201
+
+
+# ------------------------------------------------------------------ the same change, the same event
+
+
+def _repeat_add():
+    entities = [{"class": "ifp:Issuer", "id": "ISS-GL-0099"}]
+    token = reg.approval("restriction_add", {"entities": entities})  # the caller holds one approval
+    return lambda: add(entities, token=token)
+
+
+def _repeat_remove():
+    restriction_id = _restriction()
+    token = reg.approval("restriction_remove", {"restriction_id": restriction_id})
+    return lambda: remove(restriction_id, token=token)
+
+
+def _repeat_switch():
+    _, testing = _switch_ready()
+    manifest = reg.manifest_of(testing)  # the builder repeats its publish with the manifest it has
+    return lambda: reg.publish(testing["build_id"], manifest)
+
+
+# name -> (prepare() -> the call to make, and to repeat exactly; the event type)
+REPEATS = {
+    "add a restriction": (_repeat_add, "restriction.added"),
+    "remove a restriction": (_repeat_remove, "restriction.removed"),
+    "queue a standing build": (lambda: (lambda: reg.queue_standing("client", "eu-m002")), "build.requested"),
+    "switch": (_repeat_switch, "build.switched"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(REPEATS))
+def test_a_change_repeated_after_its_event_was_stored_and_the_answer_lost_has_one_event(name):
+    """audit-service stores the event, and its answers do not arrive (or arrive too late): the
+    change is rolled back and the caller gets 503. The trail now holds an event for a change
+    that was not made. The caller repeats the call: the registry sends the same idempotency
+    key, audit-service answers with the event it has, and the change is made. One change, one
+    event, and the event names the row that exists."""
+    prepare, event_type = REPEATS[name]
+    change = prepare()
+    before, events = reg.dump(), reg.audit_events()
+    reg.audit_mode("answers_lost", [event_type])
+    lost = change()
+    assert (lost.status_code, reg.code(lost)) == (503, "audit_unavailable"), lost.text
+    assert reg.dump() == before and open_transactions() == 0
+    stored = reg.audit_events()[len(events):]
+    assert [event["event_type"] for event in stored] == [event_type]  # stored once, by the two tries of the client
+    again_lost = change()
+    assert (again_lost.status_code, reg.code(again_lost)) == (503, "audit_unavailable")
+    assert reg.audit_events()[len(events):] == stored and reg.dump() == before
+
+    reg.audit_mode("ok")
+    made = change()
+    assert made.status_code in (200, 201), made.text
+    assert reg.audit_events()[len(events):] == stored  # no second event
+    answer = made.json()
+    assert answer["audit_ref"] == stored[0]["event_id"]
+    fields, ids = stored[0]["fields"], stored[0]["ids"]
+    if name == "add a restriction":
+        assert reg.sql("SELECT restriction_id, add_approval_id FROM reg.restriction WHERE reason_code IS NOT NULL "
+                       "ORDER BY added_at DESC LIMIT 1") == [
+            {"restriction_id": fields["restriction_id"], "add_approval_id": fields["approval_id"]}]
+        assert answer["restriction_id"] == fields["restriction_id"]
+    elif name == "remove a restriction":
+        assert reg.sql("SELECT restriction_id FROM reg.restriction WHERE remove_approval_id = %s",
+                       (fields["approval_id"],)) == [{"restriction_id": fields["restriction_id"]}]
+    elif name == "queue a standing build":
+        assert reg.sql("SELECT request_id FROM reg.build_request WHERE projection = 'client' "
+                       "AND wall_scope = 'eu-m002'") == [{"request_id": fields["request_id"]}]
+        assert answer["request_id"] == fields["request_id"] and answer["existing"] is False
+    else:
+        assert reg.sql("SELECT build_id FROM reg.build WHERE status = 'live'") == [{"build_id": ids["build_id"]}]
+        assert answer["replaced"]["build_id"] == fields["previous_build_id"]
+
+
+def test_the_next_request_for_the_same_standing_build_is_another_request_with_another_event():
+    """The id of a standing request is derived from what is asked and from how many requests
+    for the same build came before: equal for a repeat of a call that was rolled back, new
+    for every request that follows one that was made."""
+    seen = []
+    for _ in range(3):
+        queued = reg.queue_standing("risk", "eu-m001", reason="age", by="projection-builder")
+        assert queued.status_code == 201, queued.text
+        seen.append(queued.json())
+        claimed = reg.claim().json()
+        assert reg.builder("POST", f"/v1/builds/{claimed['build_id']}/fail",
+                           json={"failure_code": "source_unavailable", "step": "select"}).status_code == 200
+    other = reg.queue_standing("risk", "eu-m002").json()
+    ids = [request["request_id"] for request in seen] + [other["request_id"]]
+    assert len(set(ids)) == 4 and all(request_id.startswith("req_") and len(request_id) == 36 for request_id in ids)
+    events = reg.audit_events("build.requested")
+    assert [event["fields"]["request_id"] for event in events] == ids
+    assert len({event["idempotency_key"] for event in events}) == 4
+
+
+def test_two_rollbacks_of_the_same_build_are_two_switches_with_two_events():
+    """The key of a switch event holds the generation of the slot the build was given: the
+    same build made live again later, with the same manifest, is another switch."""
+    first = reg.make_live("risk", "eu-m001")
+    second = reg.make_live("risk", "eu-m001", reason="age")
+    old, new = first["build"]["build_id"], second["build"]["build_id"]
+    for build_id, manifest, slot_no in ((old, first["manifest"], 1), (new, second["manifest"], 2),
+                                        (old, first["manifest"], 1)):
+        assert reg.builder("POST", f"/v1/slots/{slot_no}/release", json={}).status_code == 200
+        assert reg.reserve(build_id).status_code == 200
+        back = reg.publish(build_id, manifest, rollback=True)
+        assert back.status_code == 200, back.text
+    switched = reg.audit_events("build.switched")
+    assert [event["ids"]["build_id"] for event in switched] == [old, new, old, new, old]
+    assert [event["fields"]["rollback"] for event in switched] == [False, False, True, True, True]
+    assert len({event["idempotency_key"] for event in switched}) == 5
+    assert len({event["event_id"] for event in switched}) == 5
+
+

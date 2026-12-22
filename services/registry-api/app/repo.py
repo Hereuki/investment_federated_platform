@@ -29,6 +29,8 @@ import datetime
 import psycopg
 from psycopg.types.json import Jsonb
 
+import hashlib
+
 from ifp_common import ids
 from ifp_common.errors import NOT_FOUND_MESSAGE, IfpError
 from ifp_common.walls import WallScope
@@ -66,6 +68,15 @@ def conflict(code: str, message: str) -> IfpError:
 
 BUILD_STATE_MESSAGE = "The build is not in a state that allows this step."
 SLOT_STATE_MESSAGE = "The slot is not in a state that allows this step."
+
+
+def derived_id(prefix: str, *parts: str) -> str:
+    """An id that is the same when the same change is tried again: prefix + 32 hex of the
+    SHA-256 over the parts. Used where the registry writes the audit event of a new row
+    (a restriction, a request by a service): a call that is repeated after its transaction
+    was rolled back makes the same row, so its event is the same event (app.api.audited)."""
+    digest = hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+    return f"{prefix}_{digest[:32]}"
 
 
 async def _one(conn, query: str, params=()) -> dict | None:
@@ -302,7 +313,18 @@ async def queue_request(conn, *, projection: str, wall_scope: str, kind: str, ti
         if await _idle_slots(conn) < 2:
             raise IfpError(503, "no_free_slot", "No slot is free for a view for an earlier date. Try again later.")
 
-    request_id = ids.new_id("req")
+    if kind == "standing":
+        # The registry writes the audit event of this row (5.6). The id is derived from what is
+        # asked for and from how many requests for the same build came before (rows are never
+        # deleted), so a repeat of a call whose transaction was rolled back makes the same id.
+        earlier = await _one(
+            conn,
+            "SELECT count(*) AS n FROM reg.build_request WHERE projection = %s AND wall_scope = %s AND kind = %s",
+            (projection, wall_scope, kind),
+        )
+        request_id = derived_id("req", "build_request", projection, wall_scope, kind, str(earlier["n"]))
+    else:
+        request_id = ids.new_id("req")
     made = await _one(
         conn,
         "INSERT INTO reg.build_request (request_id, projection, wall_scope, time_mode, as_of, known_at, kind, "
@@ -655,7 +677,9 @@ async def add_restriction(conn, *, entities: list[dict], reason_code: str, appro
                           approved_by: str, now: datetime.datetime) -> dict:
     await _lock_restrictions(conn)
     await _approval_unused(conn, approval_id)
-    restriction_id = ids.new_id("rst")
+    # One approval adds one restriction, so the id is derived from the approval: a call that is
+    # repeated after its transaction was rolled back makes the same row and the same event.
+    restriction_id = derived_id("rst", "restriction", approval_id)
     await conn.execute(
         "INSERT INTO reg.restriction (restriction_id, entities, reason_code, added_at, added_by, add_approved_by, "
         "add_approval_id) VALUES (%s, %s, %s, %s, %s, %s, %s)",

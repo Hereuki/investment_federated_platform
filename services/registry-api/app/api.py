@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import re
 import sys
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ from ifp_common.app import create_app
 from ifp_common.assertion import NOT_ALLOWED_MESSAGE, Caller, require_caller
 from ifp_common.audit import AuditClient
 from ifp_common.deps import keyset_of, request_path
+from ifp_common.envelope import canonical_json
 from ifp_common.errors import VALIDATION_FAILED_MESSAGE, IfpError
 from ifp_common.logging import log_event
 from ifp_common.session import verify_approval_token
@@ -179,6 +181,24 @@ async def refuse_caller(request: Request, caller: Caller) -> IfpError:
     except IfpError:
         pass  # refused either way
     return error
+
+
+async def audited(rt: Runtime, event_type: str, *, ids: dict, fields: dict, same: dict | None = None) -> str:
+    """Write the audit event of a state change, as the last step inside its transaction, and
+    return the event's id. If it cannot be written this raises 503 audit_unavailable and the
+    transaction is rolled back.
+
+    The idempotency key of the event is derived from the change itself: the event type, its
+    ids and fields, and `same` (what tells two changes with equal fields apart). A call that
+    is repeated after its transaction was rolled back - because audit-service answered too
+    late, or this process died before the commit - sends the same key, and audit-service
+    returns the event it stored the first time instead of storing a second one
+    (api/audit-service.md, 5.1: a repeated key within AUDIT_IDEMPOTENCY_SECONDS).
+    """
+    content = {"event_type": event_type, "ids": ids, "fields": fields, "same": same or {}}
+    key = hashlib.sha256(canonical_json(content)).hexdigest()[:32]
+    receipt = await rt.audit.event_receipt(event_type, ids=ids, fields=fields, idempotency_key=key)
+    return receipt.event_id
 
 
 async def serving(request: Request) -> None:
@@ -383,8 +403,8 @@ async def add_restriction(body: RestrictionBody, request: Request,
         )
         # Written before the commit; if it cannot be written the block rolls back. The event
         # holds a count and never an entity.
-        audit_ref = await rt.audit.event(
-            "restriction.added", ids={"actor": "person:" + claims["requested_by"]},
+        audit_ref = await audited(
+            rt, "restriction.added", ids={"actor": "person:" + claims["requested_by"]},
             fields={"restriction_id": row["restriction_id"], "approval_id": claims["apr"],
                     "requested_by": claims["requested_by"], "approved_by": claims["approved_by"],
                     "reason_code": body.reason_code, "entity_count": len(entities)},
@@ -404,8 +424,8 @@ async def remove_restriction(restriction_id: str, request: Request,
             conn, restriction_id=restriction_id, approval_id=claims["apr"],
             requested_by=claims["requested_by"], approved_by=claims["approved_by"], now=clock.now(),
         )
-        audit_ref = await rt.audit.event(
-            "restriction.removed", ids={"actor": "person:" + claims["requested_by"]},
+        audit_ref = await audited(
+            rt, "restriction.removed", ids={"actor": "person:" + claims["requested_by"]},
             fields={"restriction_id": row["restriction_id"], "approval_id": claims["apr"],
                     "requested_by": claims["requested_by"], "approved_by": claims["approved_by"]},
         )
@@ -438,8 +458,8 @@ async def queue_build(body: BuildRequestBody, request: Request,
         if not existing and body.kind == "standing":
             # A request by a service is audited here (a person's request by query-api): one
             # event per new row, before the commit.
-            audit_ref = await rt.audit.event(
-                "build.requested", ids={"actor": row["requested_by"], "wall_scope": row["wall_scope"]},
+            audit_ref = await audited(
+                rt, "build.requested", ids={"actor": row["requested_by"], "wall_scope": row["wall_scope"]},
                 fields={"request_id": row["request_id"], "projection": row["projection"],
                         "time_mode": row["time_mode"], "reason": row["reason"], "kind": row["kind"]},
             )
@@ -556,11 +576,14 @@ async def publish(build_id: str, body: PublishBody, request: Request,
                                row_cap=rt.policy.build_row_cap)
         live, replaced = await repo.switch(conn, build, body.manifest, body.manifest_sha256, facts,
                                            ttl_hours=rt.policy.requested_build_ttl_hours, now=now)
-        audit_ref = await rt.audit.event(
-            "build.switched", ids={"build_id": live["build_id"], "wall_scope": live["wall_scope"]},
+        # `same`: a build is switched once per reservation of a slot, so the manifest and the
+        # slot's generation tell this switch from every other switch of the same build.
+        audit_ref = await audited(
+            rt, "build.switched", ids={"build_id": live["build_id"], "wall_scope": live["wall_scope"]},
             fields={"projection": live["projection"], "kind": live["kind"], "time_mode": live["time_mode"],
                     "slot_no": live["slot_no"],
                     "previous_build_id": replaced["build_id"] if replaced else None, "rollback": body.rollback},
+            same={"manifest_sha256": body.manifest_sha256, "slot_generation": build["slot_generation"]},
         )
     return {"build": views.build_view(live), "replaced": replaced, "audit_ref": audit_ref}
 

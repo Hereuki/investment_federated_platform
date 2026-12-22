@@ -15,6 +15,9 @@ They take no credential: this container exists only inside the throw-away test p
         refuse          answer 403 event_type_not_allowed, store nothing
         hang            do not answer for 30 seconds (the client gives up after 5)
         store_then_503  store the event, then answer 503: the answer was lost on the way
+                        (a repeat with the same key is given the first answer, 201)
+        answers_lost    store the event (once), and answer 503 to it and to every repeat: the
+                        writer gives up although the event is in the trail
         hold            do not answer until POST /_test/release; then store and answer 201
       "event_types": the mode is for these types only; other events are stored as usual.
       "times": after this many events the mode is "ok" again.
@@ -48,7 +51,7 @@ ALLOWED = {
                      "restriction.removed"},
 }
 BODY_KEYS = {"event_type", "outcome", "reason_code", "pair_of", "ids", "fields", "payloads", "idempotency_key"}
-MODES = ("ok", "unavailable", "refuse", "hang", "store_then_503", "hold")
+MODES = ("ok", "unavailable", "refuse", "hang", "store_then_503", "answers_lost", "hold")
 _CODE = re.compile(r"^[a-z][a-z0-9_]*$")
 _KEY = re.compile(r"^[0-9a-f]{32}$")
 _EVENT_TYPE = re.compile(r"^[a-z][a-z_]*(\.[a-z][a-z_]*)+$")
@@ -151,10 +154,13 @@ async def append(request: Request, caller: Caller = Depends(caller_of)) -> JSONR
         raise _refuse(422, "validation_failed") from None
     event = _check(body, caller)
     state.received += 1
+    mode = state.mode_for(event["event_type"])
+    if mode == "answers_lost":
+        _store(event, caller)  # a repeat appends nothing
+        raise _refuse(503, "audit_unavailable")
     first = state.answers.get((caller.identity, event["idempotency_key"]))
     if first is not None:
         return JSONResponse(status_code=201, content=first)  # a repeat: the first answer, nothing appended
-    mode = state.mode_for(event["event_type"])
     if mode == "unavailable":
         raise _refuse(503, "audit_unavailable")
     if mode == "refuse":

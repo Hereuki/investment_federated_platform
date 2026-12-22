@@ -231,8 +231,8 @@ def test_reg_18_prepare_a_switch_that_waits_for_its_audit_event():
     # what everybody else sees at this moment
     rows = {row["build_id"]: row["status"] for row in reg.sql("SELECT build_id, status FROM reg.build")}
     assert rows == {old["build"]["build_id"]: "live", testing["build_id"]: "testing"}
-    save("kill", {"old": old["build"]["build_id"], "testing": testing, "dump": comparable(reg.dump()),
-                  "events": len(reg.audit_events("build.switched"))})
+    save("kill", {"old": old["build"]["build_id"], "testing": testing, "manifest": manifest,
+                  "dump": comparable(reg.dump()), "events": len(reg.audit_events("build.switched"))})
 
 
 @pytest.mark.kill_check
@@ -265,12 +265,17 @@ def test_reg_18_after_the_restart_the_service_serves_the_old_build_and_the_switc
     wait_for(lambda: ready(reg.REGISTRY), 90, "the restarted instance did not become ready")
     assert comparable(reg.dump()) == state["dump"]
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == state["old"]
-    before = len(reg.audit_events("build.switched"))
     testing = state["testing"]
-    published = reg.publish(testing["build_id"], reg.manifest_of(testing))
+    # The builder repeats the publish it never got an answer for, with the manifest it has.
+    # Whether or not the audit stand-in stored the event of the first try, the trail holds
+    # exactly one build.switched for this switch afterwards: the repeat carries the same key.
+    published = reg.publish(testing["build_id"], state["manifest"])
     assert published.status_code == 200, published.text
     assert published.json()["replaced"]["build_id"] == state["old"]
-    assert len(reg.audit_events("build.switched")) == before + 1
+    of_this_switch = [event for event in reg.audit_events("build.switched")
+                      if event["ids"]["build_id"] == testing["build_id"]]
+    assert len(of_this_switch) == 1 and of_this_switch[0]["event_id"] == published.json()["audit_ref"]
+    assert len(reg.audit_events("build.switched")) == state["events"] + 1
     rows = {row["build_id"]: row["status"] for row in reg.sql("SELECT build_id, status FROM reg.build")}
     assert rows == {state["old"]: "previous", testing["build_id"]: "live"}  # fully new
     for base in (reg.REGISTRY, reg.TWIN):

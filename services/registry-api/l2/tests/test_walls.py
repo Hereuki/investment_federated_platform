@@ -131,6 +131,20 @@ def test_two_scopes_in_one_call_get_neither(builds):
 
 def test_a_build_request_of_another_scope_does_not_exist_for_a_session():
     request = reg.queue_requested("risk", "eu-m002").json()
+    # a caller that acts for a session gets no request without saying the session's wall scope
+    for identity in ("ask-service", "query-api"):
+        for base in (reg.REGISTRY, reg.TWIN):
+            answer = reg.call(identity, "GET", f"/v1/build-requests/{request['request_id']}", base=base)
+            assert (answer.status_code, reg.code(answer)) == (422, "validation_failed"), identity
+            assert "eu-m002" not in answer.text and reg.PERSON_A not in answer.text
+        other = reg.call(identity, "GET", f"/v1/build-requests/{request['request_id']}",
+                         params={"wall_scope": "eu-m001"})
+        assert (other.status_code, reg.code(other)) == (404, "not_found")
+        unknown = reg.call(identity, "GET", "/v1/build-requests/req_" + "0" * 32, params={"wall_scope": "eu-m001"})
+        assert other.json() == unknown.json()  # "of another wall" looks like "does not exist"
+    # the builder and first-builds act for no session (5.7)
+    for identity in ("projection-builder", "first-builds"):
+        assert reg.call(identity, "GET", f"/v1/build-requests/{request['request_id']}").status_code == 200
     for scope, status in (("eu-m002", 200), ("eu-all", 200), ("eu-m001", 404), ("eu-public", 404), ("eu-rl01", 404)):
         answer = reg.call("ask-service", "GET", f"/v1/build-requests/{request['request_id']}",
                           params={"wall_scope": scope})

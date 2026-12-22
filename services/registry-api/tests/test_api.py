@@ -110,7 +110,7 @@ ROUTES = [
     ("restrictions_change", "DELETE", f"/v1/restrictions/{RESTRICTION}", None, None),
     ("queue", "POST", "/v1/build-requests", None, STANDING),
     ("requests_read", "GET", "/v1/build-requests", {"projection": "risk", "wall_scope": "eu-m001"}, None),
-    ("requests_read", "GET", f"/v1/build-requests/{REQUEST}", None, None),
+    ("requests_read", "GET", f"/v1/build-requests/{REQUEST}", {"wall_scope": "eu-m001"}, None),
     ("builder", "POST", "/v1/build-requests/claim", None, {}),
     ("builder", "POST", f"/v1/build-requests/{REQUEST}/refuse", None, {"refusal_code": "standing_builds_only"}),
     ("builder", "POST", f"/v1/builds/{BUILD}/reserve-slot", None, {}),
@@ -395,6 +395,29 @@ def test_a_caller_that_acts_for_a_session_must_say_its_wall_scope(call, parts):
             response = call.request(identity, "GET", "/v1/build-requests", params=params)
             assert (response.status_code, error_code(response)) == (422, "validation_failed")
     assert parts[2].transactions == []
+
+
+def test_one_build_request_is_read_for_a_session_only_with_its_wall_scope(call, parts, rows):
+    """5.7, one request: ask-service and query-api act for a session. Without the wall scope
+    they get nothing - not even a look at the database - so a queue entry of another wall
+    cannot be read by leaving the parameter out."""
+    made = rows(get_request=request_row(wall_scope="eu-m002", kind="requested", time_mode="fixed",
+                                        requested_by="person:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"))
+    for identity in api.MUST_GIVE_PROJECTION_AND_SCOPE:
+        response = call.request(identity, "GET", f"/v1/build-requests/{REQUEST}")
+        assert (response.status_code, error_code(response)) == (422, "validation_failed"), identity
+        assert "eu-m002" not in response.text and "person:" not in response.text
+    assert made["get_request"].calls == [] and parts[2].transactions == []
+    # with the scope of another wall the request does not exist; with its own it is returned
+    for identity in api.MUST_GIVE_PROJECTION_AND_SCOPE:
+        other = call.request(identity, "GET", f"/v1/build-requests/{REQUEST}", params={"wall_scope": "eu-m001"})
+        assert (other.status_code, error_code(other)) == (404, "not_found")
+        own = call.request(identity, "GET", f"/v1/build-requests/{REQUEST}", params={"wall_scope": "eu-m002"})
+        assert own.status_code == 200 and own.json()["wall_scope"] == "eu-m002"
+    # the two callers that act for no session (5.7) read a request by its id alone
+    for identity in ("first-builds", "projection-builder"):
+        assert call.request(identity, "GET", f"/v1/build-requests/{REQUEST}").status_code == 200
+    assert set(api.CALLERS["requests_read"]) == {"first-builds", "projection-builder", "ask-service", "query-api"}
 
 
 @pytest.mark.parametrize("scope", [

@@ -494,9 +494,12 @@ async def claim(request: Request, body: Empty | None = None,
 @v1.get("/build-requests/{request_id}")
 async def get_request(request_id: str, request: Request,
                       caller: Caller = Depends(require_caller(*CALLERS["requests_read"]))) -> dict:
-    """5.7: one build request. With wall_scope, a request outside that scope does not exist."""
+    """5.7: one build request. A caller that acts for a session must say its wall scope, and
+    a request outside that scope does not exist for it."""
     rt = runtime_of(request)
     values = query(request, ("wall_scope",))
+    if caller.identity in MUST_GIVE_PROJECTION_AND_SCOPE and "wall_scope" not in values:
+        raise invalid()
     scope = known_scope(rt.policy, values["wall_scope"]) if "wall_scope" in values else None
     if not _REQUEST_ID.fullmatch(request_id):
         raise repo.not_found()

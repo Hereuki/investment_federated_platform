@@ -1,14 +1,22 @@
-# Sign-in test of ifp/keycloak: a throw-away PostgreSQL, Keycloak, the front door
-# and one test container. Not part of the platform's Compose project.
+# Sign-in test of ifp/keycloak (level L2): a throw-away PostgreSQL, Keycloak, the front door
+# and the test containers. Not part of the platform's Compose project.
 #
-# From the repository root (use any free project name):
+# All of it, in order, with the restart and the temporary administrator (KCK-03 to KCK-10,
+# KCK-12, KCK-18), from the repository root with a POSIX shell (Git Bash works):
+#
+#   sh deploy/images/keycloak/tests/l2.sh
+#
+# Only the main phase (KCK-05 to KCK-09, KCK-18), any shell, any free project name:
 #
 #   docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test run --build --rm test
-#   docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi local
+#   docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-kc-test down -v --rmi all
 #
-# The test container shares the network of the front door, so it reaches Keycloak
-# the way a browser does: http://localhost:8082. No host port is published.
-# All values below are TEST values.
+# The test containers share the network of the front door, so they reach Keycloak the way a
+# browser does (http://localhost:8082), and Keycloak's own network the way the portal does
+# (http://keycloak:8080, management port 9000). No host port is published here;
+# compose.host-port.yaml adds one for the host half of KCK-12.
+# Keycloak runs hardened as in the platform (read-only root, memory file systems, no
+# capability). All values below are TEST values.
 
 services:
   identity-db:
@@ -32,6 +40,10 @@ services:
       context: ../../..
       dockerfile: deploy/images/keycloak/Dockerfile
     command: ["start", "--import-realm"]
+    read_only: true
+    tmpfs: [/tmp, "/opt/keycloak/data/transaction-logs:uid=1000,gid=0"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
       KC_DB: postgres
       KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
@@ -84,12 +96,14 @@ services:
     networks: [id-front]
 
   test:
+    image: ${KC_TEST_IMAGE:-ifp-kc-test/signin-test}
     build:
       context: ../../..
       dockerfile: deploy/images/keycloak/Dockerfile
       target: signin-test
     network_mode: "service:edge"
-    environment:
+    read_only: true
+    environment: &test-env
       IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
       IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
       IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
@@ -98,6 +112,23 @@ services:
         condition: service_healthy
       edge:
         condition: service_healthy
+
+  # KCK-03: started together with Keycloak on an empty database (tests/l2.sh). It does not
+  # wait for Keycloak: it watches the health probe and the realm until the probe is ready.
+  kck03-watch:
+    image: ${KC_TEST_IMAGE:-ifp-kc-test/signin-test}
+    build:
+      context: ../../..
+      dockerfile: deploy/images/keycloak/Dockerfile
+      target: signin-test
+    command: ["python", "/opt/ifp/signin_test.py", "--watch-start"]
+    network_mode: "service:edge"
+    read_only: true
+    environment: *test-env
+    depends_on:
+      edge:
+        condition: service_healthy
+    profiles: [l2]
 
 networks:
   id-db:

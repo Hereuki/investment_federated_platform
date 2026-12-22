@@ -58,11 +58,13 @@
 ## How to run
 
 ```
-docker compose build keycloak
-docker compose -f deploy/images/keycloak/compose.test.yaml -p ifp-test-keycloak run --rm test
+docker build -f deploy/images/keycloak/Dockerfile --target test .     # L1: KCK-01, KCK-02, files of KCK-12, KCK-18
+sh deploy/images/keycloak/tests/l2.sh                                  # L2: KCK-03 to KCK-10, KCK-18, host half of KCK-12
+sh deploy/images/keycloak/tests/stack.sh                               # L3/L4 on the running platform: KCK-11 to KCK-17
 ```
 
-KCK-01 and KCK-02 are checks of files and run with no Keycloak at all.
+KCK-01 and KCK-02 are checks of files and run with no Keycloak at all. Which case is where,
+and which ones are expected to fail until a later branch: `deploy/images/keycloak/TESTPLAN.md`.
 
 **Known gap, on purpose:** changes made by a Keycloak administrator are not in the audit chain in this build
 (`docs/design/left-out.md`).

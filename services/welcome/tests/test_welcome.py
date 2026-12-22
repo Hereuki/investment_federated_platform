@@ -493,3 +493,70 @@ def test_29_the_job_needs_no_key_and_reads_none():
             source += open(os.path.join("/app/app", name), encoding="utf-8").read()
     assert "os.environ" not in source  # settings come through the settings class only
     assert source.count("ANTHROPIC_API_KEY") == 1  # only the hint in the banner text
+
+
+# ---- the logins come from the realm file Keycloak imports (branch 09)
+
+
+def _realm():
+    with open(users.REALM_FILE, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _write(tmp_path, realm):
+    path = tmp_path / "realm-ifp.json"
+    path.write_text(json.dumps(realm), encoding="utf-8")
+    return str(path)
+
+
+def test_37_the_logins_are_read_from_the_realm_file_keycloak_imports(tmp_path):
+    realm = _realm()
+    # Every printed login is a user of the realm file, with the password of its credential,
+    # and the role and cells of its groups.
+    by_name = {entry["username"]: entry for entry in realm["users"]}
+    for person in users.load_users():
+        entry = by_name[person.username]
+        assert [c["value"] for c in entry["credentials"] if c["type"] == "password"] == [person.password]
+        assert person.password == "demo-" + person.username
+        roles = [g.split("/")[2] for g in entry["groups"] if g.startswith("/roles/")]
+        assert (roles[0] if roles else None) == person.role
+        assert tuple(g.split("/")[2] for g in entry["groups"] if g.startswith("/regions/")) == person.regions
+    # The password printed is the one in the realm file, not one computed from the name.
+    realm["users"][0]["credentials"][0]["value"] = "demo-changed-in-the-realm"
+    people = users.load_users(users.USERS_FILE, users.SCOPES_FILE, _write(tmp_path, realm))
+    assert people[0].password == "demo-changed-in-the-realm"
+
+
+def test_38_a_realm_file_that_disagrees_with_the_users_file_is_refused(tmp_path):
+    def changed(change):
+        realm = _realm()
+        change(realm)
+        return _write(tmp_path, realm)
+
+    cases = [
+        lambda r: r["users"].pop(),                                              # a person missing
+        lambda r: r["users"].reverse(),                                          # another order
+        lambda r: r["users"][0]["groups"].remove("/regions/EU"),                 # other cells
+        lambda r: r["users"][0]["groups"].__setitem__(0, "/roles/trader"),       # other job role
+        lambda r: r["users"][0]["groups"].append("/roles/trader"),               # two job roles
+        lambda r: r["users"][0].__setitem__("credentials", []),                  # no password
+        lambda r: r["users"][0].__setitem__("enabled", False),                   # cannot sign in
+        lambda r: r.__setitem__("users", []),                                    # no users
+    ]
+    for change in cases:
+        with pytest.raises(users.UsersFileError):
+            users.load_users(users.USERS_FILE, users.SCOPES_FILE, changed(change))
+    for content in ("not json", "[]"):
+        path = tmp_path / "broken.json"
+        path.write_text(content, encoding="utf-8")
+        with pytest.raises(users.UsersFileError):
+            users.load_users(users.USERS_FILE, users.SCOPES_FILE, str(path))
+    with pytest.raises(users.UsersFileError):
+        users.load_users(users.USERS_FILE, users.SCOPES_FILE, str(tmp_path / "missing.json"))
+
+
+def test_39_the_job_with_a_broken_realm_file_prints_no_banner(door, tmp_path):
+    out = io.StringIO()
+    with pytest.raises(users.UsersFileError):
+        run(settings(door), realm_file=_write(tmp_path, {"users": []}), out=out)
+    assert out.getvalue() == ""

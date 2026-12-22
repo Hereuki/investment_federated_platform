@@ -41,6 +41,9 @@ test name in plain words.
 | 34 | Every working context of the users file is a wall scope of the policy. |
 | 35 | A missing or broken wall scopes file is refused. |
 | 36 | The rendered policy data gives the same labels. |
+| 37 | The logins are read from the realm file Keycloak imports. |
+| 38 | A realm file that disagrees with the users file is refused. |
+| 39 | The job with a broken realm file prints no banner. |
 
 ## Checked in the running platform
 
@@ -48,6 +51,7 @@ test name in plain words.
 |---|---|---|
 | 30 | At the end of a full start the banner is printed with the addresses and the 16 demo logins, and the job exits 0. | `docker compose up --build`, then `docker compose logs welcome` and `docker compose ps -a welcome` |
 | 31 | A printed login of each cell signs in on the real sign-in page. | `docker compose -f tests/skeleton/compose.yaml up --build front-door` |
+| 32 | Every printed login signs in and its token carries exactly the groups of that person (KCK-05 with the banner rendered by this code; KCK-17 with the banner of the running platform). | `sh deploy/images/keycloak/tests/l2.sh`; `sh deploy/images/keycloak/tests/stack.sh` |
 
 ## Not tested
 

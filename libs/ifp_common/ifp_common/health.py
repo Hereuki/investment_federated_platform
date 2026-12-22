@@ -6,6 +6,9 @@ GET /readyz   200 {"status": "ready", "checks": {"<name>": true}}
               503 {"status": "not_ready", "checks": {"<name>": false}}
               What the service needs is reachable. For callers and for the welcome job.
 
+A check named as informational is reported in "checks" like the others, but it never
+changes "status" or the status code.
+
 Neither path needs a credential and neither reveals anything but these fields.
 Both also answer HEAD, with the status of GET and no body.
 """
@@ -34,11 +37,19 @@ async def _run_check(name: str, check: ReadyCheck) -> bool:
         return False
 
 
-def health_router(ready_checks: dict[str, ReadyCheck] | None = None) -> fastapi.APIRouter:
+def health_router(
+    ready_checks: dict[str, ReadyCheck] | None = None,
+    informational: frozenset[str] = frozenset(),
+) -> fastapi.APIRouter:
     """A router with GET (and HEAD) /healthz and /readyz. Each ready check is an async callable
     that returns True or False. A check that raises, or takes more than 3 seconds, is False.
+    A check named in `informational` is reported in "checks" but never changes the status.
     """
     checks = dict(ready_checks or {})
+    for_information = frozenset(informational)
+    unknown = for_information - set(checks)
+    if unknown:
+        raise ValueError("informational names a check that is not in ready_checks: " + ", ".join(sorted(unknown)))
     router = fastapi.APIRouter()
 
     @router.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
@@ -54,7 +65,7 @@ def health_router(ready_checks: dict[str, ReadyCheck] | None = None) -> fastapi.
         names = list(checks)
         results = await asyncio.gather(*(_run_check(name, checks[name]) for name in names))
         outcome = dict(zip(names, results))
-        ready = all(outcome.values())
+        ready = all(result for name, result in outcome.items() if name not in for_information)
         return JSONResponse(
             status_code=200 if ready else 503,
             content={"status": "ready" if ready else "not_ready", "checks": outcome},

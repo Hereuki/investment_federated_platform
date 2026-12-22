@@ -1,0 +1,54 @@
+# The database tests of libs/ifp_common: test plan cases LIB-18, LIB-19 and LIB-20 against a
+# real PostgreSQL. A throw-away Compose project: its own name, no fixed subnet, no published
+# port, no bind mount. Run from the repository root:
+#
+#   docker compose -p libtest -f libs/ifp_common/compose.test.yaml up --build \
+#       --abort-on-container-exit --exit-code-from tests
+#   docker compose -p libtest -f libs/ifp_common/compose.test.yaml down --volumes --rmi local
+#
+# "tests" is the test stage of the base image (so the unit tests run once more while it is
+# built); its command runs tests/test_migrate_db.py only.
+#
+# The password below is for this throw-away database only. It protects nothing: the
+# database has no published port and is deleted by "down --volumes".
+
+name: libtest
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: libtest
+      POSTGRES_USER: libtest_owner
+      POSTGRES_PASSWORD: throw-away-libtest
+    volumes:
+      - {type: volume, source: db-data, target: /var/lib/postgresql}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U libtest_owner -d libtest"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [libtest]
+
+  tests:
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+      target: test
+    environment:
+      LIBTEST_DB_HOST: db
+      LIBTEST_DB_PORT: "5432"
+      LIBTEST_DB_NAME: libtest
+      LIBTEST_DB_USER: libtest_owner
+      LIBTEST_DB_PASSWORD: throw-away-libtest
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rs",
+              "/opt/ifp/tests/ifp_common/test_migrate_db.py"]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [libtest]
+
+networks:
+  libtest: {}
+
+volumes:
+  db-data: {}

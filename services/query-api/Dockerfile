@@ -13,6 +13,12 @@ USER root
 COPY services/query-api/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY services/query-api/app /app/app
+# What the image holds (api/query-api.md, section 2): compiled contracts and templates, the
+# release fingerprint, and the policy data every session token is checked against.
+COPY generated/contracts /app/generated/contracts
+COPY generated/templates /app/generated/templates
+COPY generated/release.json /app/generated/release.json
+COPY generated/policy/data.json /app/generated/policy/data.json
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
@@ -25,6 +31,12 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY services/query-api/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider /app/tests
+
+# ---- itest: the compose test (compose.test.yaml): fakes of registry-api and audit-service,
+# the fixture writer and the slice check of plan branch 18.
+FROM test AS itest
+COPY services/query-api/itest /app/itest
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/app/itest"]
 
 # ---- run-time image (the last stage, so it is the default target).
 FROM service

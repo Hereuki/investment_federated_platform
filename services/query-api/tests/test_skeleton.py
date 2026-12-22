@@ -21,7 +21,10 @@ def test_healthz_answers_200_with_the_identity_of_the_mode(start, mode):
     assert response.json() == {"status": "ok", "service": ENV_OF_MODE[mode]["IFP_SERVICE"], "cell": "eu"}
 
 
-@pytest.mark.parametrize("mode", MODES)
+STUB_MODES = [mode for mode in MODES if mode != "agents"]
+
+
+@pytest.mark.parametrize("mode", STUB_MODES)
 def test_readyz_answers_200(start, mode):
     response = start(mode).get("/readyz")
     assert response.status_code == 200
@@ -33,6 +36,8 @@ def test_readyz_answers_200(start, mode):
     "method,path", [("GET", "/"), ("POST", "/v1/operations/anything"), ("POST", "/mcp"), ("GET", "/openapi/x.json")]
 )
 def test_every_other_path_answers_501_with_the_standard_error_body(start, mode, method, path):
+    if mode == "agents" and path.startswith("/v1/"):
+        pytest.skip("agents mode serves POST /v1/<contract>/<operation> (test_agents.py)")
     response = start(mode).request(method, path)
     assert response.status_code == 501
     assert response.json() == {

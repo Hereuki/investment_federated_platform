@@ -1,0 +1,280 @@
+# Compose test of the query API: the slice check of plan branch 18 (L3 in small).
+# Real: Keycloak with the demo realm, opa with the policy bundle, PostgreSQL, the keys of
+# keys-init, session-service, an Ontop slot (real Ontop 5.5.0) on a fixture build, and the query
+# API. Fakes (itest/): registry-api, audit-service. A test container signs in as the demo risk
+# analyst, plays ask-service to open and close sessions, and calls as the Risk agent of eu-m001.
+# Not part of the platform's Compose project. From the repository root:
+#
+#   docker compose -f services/query-api/compose.test.yaml -p dq-query run --build --rm tests
+#   docker compose -f services/query-api/compose.test.yaml -p dq-query down -v --rmi local
+#
+# No published port, no bind mount. All values below are TEST values.
+
+x-base: &base
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-keys-public: &keys-public {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+
+x-ontop-health: &ontop-health
+  test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 5s
+  timeout: 5s
+  retries: 4
+  start_period: 60s
+
+services:
+  python-base:
+    build: {context: ../.., dockerfile: deploy/images/python-base/Dockerfile}
+    command: ["true"]
+    network_mode: none
+
+  volumes-init:
+    build: {context: ../.., dockerfile: services/volumes-init/Dockerfile, <<: *base}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, IFP_KEYS_DIR: /run/ifp/keys,
+                  VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+
+  keys:
+    build: {context: ../.., dockerfile: services/keys-init/Dockerfile, <<: *base}
+    user: "10001:10001"
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys}
+    network_mode: none
+    volumes: [{type: volume, source: keys, target: /keys}]
+    depends_on: {volumes-init: {condition: service_completed_successfully}}
+
+  # What the builder would write: the slot's assignment and the build's credential file.
+  fixture:
+    build: {context: ../.., dockerfile: services/query-api/Dockerfile, target: itest, <<: *base}
+    command: ["python", "-m", "itest.setup_fixture"]
+    user: "10001:10001"
+    network_mode: none
+    volumes:
+      - {type: volume, source: slots, target: /run/ifp/slots}
+      - {type: volume, source: build-creds, target: /run/ifp/build-creds}
+    depends_on: {volumes-init: {condition: service_completed_successfully}}
+
+  platform-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment:
+      IFP_DB_ROLE: platform
+      POSTGRES_PASSWORD: test-pg-platform
+      IFP_PW_REGISTRY_OWNER: test-registry-owner
+      IFP_PW_REGISTRY_APP: test-registry-app
+      IFP_PW_CATALOG_OWNER: test-catalog-owner
+      IFP_PW_CATALOG_APP: test-catalog-app
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      IFP_PW_ASK_OWNER: test-ask-owner
+      IFP_PW_ASK_APP: test-ask-app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+
+  identity-db:
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+    environment: {IFP_DB_ROLE: identity, POSTGRES_PASSWORD: test-pg-identity, IFP_PW_KEYCLOAK: test-keycloak}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+
+  keycloak:
+    build: {context: ../.., dockerfile: deploy/images/keycloak/Dockerfile}
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: test-keycloak
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: test-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: test-sample-dashboard-secret
+    depends_on: {identity-db: {condition: service_healthy}}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q 'HTTP/1.1 200' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    mem_limit: 1024m
+
+  opa:
+    build: {context: ../.., dockerfile: deploy/images/opa/Dockerfile}
+    read_only: true
+    mem_limit: 96m
+
+  fake-audit:
+    build: {context: ../.., dockerfile: services/query-api/Dockerfile, target: itest, <<: *base}
+    command: ["python", "-m", "ifp_common.serve", "itest.fake_audit:app"]
+    user: "10001:10001"
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: audit-service, IFP_KEYS_DIR: /run/ifp/keys}
+    volumes: [*keys-public]
+    depends_on: {keys: {condition: service_completed_successfully}}
+    mem_limit: 160m
+
+  fake-registry:
+    build: {context: ../.., dockerfile: services/query-api/Dockerfile, target: itest, <<: *base}
+    command: ["python", "-m", "ifp_common.serve", "itest.fake_registry:app"]
+    user: "10001:10001"
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: registry-api, IFP_KEYS_DIR: /run/ifp/keys}
+    volumes: [*keys-public]
+    depends_on: {keys: {condition: service_completed_successfully}}
+    mem_limit: 128m
+
+  session-service:
+    build: {context: ../.., dockerfile: services/session-service/Dockerfile, <<: *base}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: session-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      PLATFORM_DB_HOST: platform-db
+      DB_NAME: session
+      IFP_PW_SESSION_OWNER: test-session-owner
+      IFP_PW_SESSION_APP: test-session-app
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      OPA_URL: "http://opa:8181"
+      AUDIT_URL: "http://fake-audit:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/session-service}}
+      - *keys-public
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      platform-db: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      opa: {condition: service_started}
+      fake-audit: {condition: service_started}
+    mem_limit: 160m
+
+  serving-db-eu:
+    build: {context: ../.., dockerfile: services/query-api/itest/db.Dockerfile}
+    environment: {POSTGRES_PASSWORD: test-pg-serving, POSTGRES_DB: serving}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d serving"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    mem_limit: 256m
+
+  ontop-slot-03-eu:
+    build: {context: ../.., dockerfile: deploy/images/ontop/Dockerfile, target: itest-slot}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1024m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ontop-slot-03
+      IFP_KEYS_DIR: /run/ifp/keys
+      ONTOP_MODE: slot
+      SLOT_NO: "03"
+      SLOT_DIR: /run/ifp/slot
+      SERVING_DB_HOST: serving-db-eu
+      SERVING_DB_NAME: serving
+      JAVA_HEAP_MB: "384"
+      ONTOP_POOL_MAX: "4"
+      ONTOP_PROBE_SECONDS: "10"
+    volumes:
+      - *keys-public
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
+    healthcheck: *ontop-health
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      fixture: {condition: service_completed_successfully}
+      serving-db-eu: {condition: service_healthy}
+
+  query-api:
+    build: {context: ../.., dockerfile: services/query-api/Dockerfile, <<: *base}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: query-api
+      IFP_KEYS_DIR: /run/ifp/keys
+      QUERY_API_MODE: agents
+      SESSION_URL: "http://session-service:8000"
+      OPA_URL: "http://opa:8181"
+      REGISTRY_URL: "http://fake-registry:8000"
+      AUDIT_URL: "http://fake-audit:8000"
+      CATALOG_URL: "http://catalog-api:8000"
+      EMBEDDING_URL: "http://embedding:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SERVING_DB_HOST: serving-db-eu
+      SERVING_DB_NAME: serving
+      LIVE_DB_HOST: live-db
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_READER: test-live-reader
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+      XREGION_URL: "http://xregion-broker:8000"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/query-api}}
+      - *keys-public
+      - {type: volume, source: build-creds, target: /run/ifp/build-creds, read_only: true}
+    depends_on:
+      keys: {condition: service_completed_successfully}
+      fixture: {condition: service_completed_successfully}
+    mem_limit: 256m
+
+  tests:
+    build: {context: ../.., dockerfile: services/query-api/Dockerfile, target: itest, <<: *base}
+    user: "10001:10001"
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ask-service
+      IFP_KC_SECRET_PORTAL_EU: test-portal-eu-secret
+    volumes:
+      - {type: volume, source: keys, target: /k/ask/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /k/ask/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: keys, target: /k/agent/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
+    depends_on:
+      query-api: {condition: service_started}
+      session-service: {condition: service_started}
+      fake-registry: {condition: service_started}
+      ontop-slot-03-eu: {condition: service_started}
+      keycloak: {condition: service_healthy}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}

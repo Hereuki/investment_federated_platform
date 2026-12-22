@@ -1,8 +1,8 @@
-"""query-api: skeleton stub, in any of its four modes (see app/config.py).
+"""query-api, in any of its four modes (see app/config.py).
 
-It reads its settings, answers GET /healthz and GET /readyz with 200, and answers every
-other path with 501 not_implemented. The real service replaces create_stub_app() by
-ifp_common.app.create_app() and adds the routes of its mode.
+Mode agents (query-api-<cell>) serves the REST surface of the graph templates at demo depth
+(app/agents.py). The other three modes are still the skeleton stub: GET /healthz and
+GET /readyz answer 200, every other path 501 not_implemented.
 """
 
 from ifp_common.stub import create_stub_app
@@ -10,4 +10,9 @@ from ifp_common.stub import create_stub_app
 from app.config import load_settings
 
 settings = load_settings()
-app = create_stub_app(settings)
+if settings.query_api_mode == "agents":
+    from app.agents import create
+
+    app = create(settings)
+else:
+    app = create_stub_app(settings)

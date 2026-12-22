@@ -74,6 +74,8 @@ class AgentsSettings(QuerySettings):
     build_creds_dir: str
     # XREGION_URL: Address of the cross-region broker .
     xregion_url: str
+    # QUERY_TIMEOUT_SECONDS: time limit of one operation (api/query-api.md, section 3).
+    query_timeout_seconds: int = 20
 
 
 class StewardSettings(QuerySettings):

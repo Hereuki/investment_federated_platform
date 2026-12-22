@@ -1,0 +1,88 @@
+# What must never appear in generated data (test case DPR-11): things that
+# look real. All data of the demo is invented.
+#
+# The names of licensed schemes and of their owners are in ../../denylist.yaml
+# and are searched as well.
+
+# Forms of real contact details and addresses. Searched in every landing file.
+patterns:
+  - name: an e-mail address
+    regex: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+  - name: a web address
+    regex: '(?i)\b(https?://|www\.)'
+  - name: a telephone number
+    regex: '\+[0-9]{1,3}[ -]?[0-9]{2,4}[ -][0-9]{3,}'
+  - name: a street address
+    regex: '(?i)\b[0-9]{1,5} [a-z]+ (street|road|avenue|strasse|lane)\b'
+
+# Names of real companies, fund houses, indices and trading venues. These are
+# public names. Searched as whole words, in capital or small letters, in every
+# name and text the generators make up. The names the contract itself plants
+# (docs/contracts/demo-world.md, section 7) are the contract's choice and are
+# not made up by a generator; they are searched too, and none is listed here.
+company_names:
+  - Apple
+  - Microsoft
+  - Amazon
+  - Alphabet
+  - Google
+  - Tesla
+  - Nvidia
+  - Intel
+  - Siemens
+  - Volkswagen
+  - Shell
+  - Nestle
+  - Toyota
+  - Samsung
+  - Sony
+  - Unilever
+  - Novartis
+  - Roche
+  - Airbus
+  - Boeing
+  - Exxon
+  - Chevron
+  - Enel
+  - Iberdrola
+  - Orsted
+  - Vestas
+  - Fanuc
+  - Kuka
+  - ASML
+  - TSMC
+  - BlackRock
+  - Vanguard
+  - Fidelity
+  - Amundi
+  - Pimco
+  - Goldman Sachs
+  - JPMorgan
+  - Morgan Stanley
+  - Deutsche Bank
+  - UBS
+  - HSBC
+  - Barclays
+  - BNP Paribas
+  - Allianz
+  - Nasdaq
+  - Euronext
+  - Xetra
+  - Dow Jones
+  - Stoxx
+  - Nikkei
+  - LIBOR
+  - EURIBOR
+
+# Identifiers that have the form of a public ISO identifier must be plainly
+# invented. An ISIN starts with two letters for a country; ZZ is no country.
+# A LEI starts with four characters of the unit that issued it; ZZZZ is none.
+identifier_prefixes:
+  isin: ZZ
+  lei: ZZZZ
+
+# Venue codes of the demo have the form of a market identifier code. The demo
+# codes start with XST. These are the registered codes that start with XST in
+# the public ISO 10383 list, read on 2026-12-22. No venue of the demo may use
+# one of them.
+registered_venue_codes: [XSTC, XSTE, XSTF, XSTM, XSTO, XSTP, XSTU, XSTV, XSTX]

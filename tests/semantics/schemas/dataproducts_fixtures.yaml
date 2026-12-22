@@ -1,0 +1,487 @@
+# The form of each YAML fixture file of the data-product checks, as JSON
+# Schema (draft 2020-12). Key: the path of the file, from tests/semantics/.
+# A fixture with a typing mistake could make a test pass by accident.
+
+fixtures/data-products/demo_world.yaml:
+  type: object
+  additionalProperties: false
+  required:
+    - seed
+    - demo_date
+    - cells
+    - walls
+    - products
+    - no_records_availability
+    - totals
+    - id_patterns
+    - series_patterns
+    - anchors
+    - restatement
+    - markers
+    - mandates
+    - deals
+    - mandate_holdings
+    - exposures
+    - items_outside_public_view
+    - regional_funds
+    - funds_by_domicile
+    - rejects
+    - rows_rejected
+    - quality_case
+    - restricted_later
+    - ticks
+  properties:
+    seed: { type: integer }
+    demo_date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    cells:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      properties: { eu: { const: EU }, us: { const: US } }
+    walls:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: object
+          minProperties: 3
+          maxProperties: 3
+          additionalProperties: { enum: [mandate, restricted_list] }
+    products:
+      type: object
+      minProperties: 21
+      maxProperties: 21
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        required: [family, residency, walls, core_graphs, rows]
+        properties:
+          family: { enum: [market, reference, alternative, internal, derived] }
+          residency: { type: object, required: [kind] }
+          walls: { type: object, required: [kind] }
+          feeds: { type: object, additionalProperties: { type: integer, minimum: 1 } }
+          links: { type: object, additionalProperties: { type: integer, minimum: 1 } }
+          series:
+            type: object
+            additionalProperties: false
+            required: [kind, series, points_each]
+            properties:
+              kind: { type: string }
+              series: { type: integer }
+              points_each: { type: integer }
+          stream: { const: true }
+          inputs: { type: array, items: { type: string } }
+          public_approved_by: { type: string }
+          core_graphs: { type: array, items: { type: string } }
+          rows: { type: [integer, "null"] }
+    no_records_availability: { type: array, items: { type: string } }
+    totals:
+      type: object
+      additionalProperties: false
+      required: [graph_rows_about, series_points_about]
+      properties:
+        graph_rows_about: { type: integer }
+        series_points_about: { type: integer }
+    id_patterns: { type: object, minProperties: 21, additionalProperties: { type: string } }
+    series_patterns: { type: object, minProperties: 5, additionalProperties: { type: string } }
+    anchors:
+      type: object
+      additionalProperties: false
+      required:
+        - issuers
+        - peers_of
+        - suppliers_of
+        - instruments
+        - venue
+        - officers_of
+        - esg
+        - fund
+        - benchmarks
+        - jurisdictions
+        - regulations
+        - risk_factors
+      properties:
+        issuers:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [name, sector]
+            properties: { name: { type: string }, sector: { type: string } }
+        peers_of: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        suppliers_of:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [supplier, revenue_share_pct]
+              properties: { supplier: { type: string }, revenue_share_pct: { type: string } }
+        instruments:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [name, issuer, currency, close]
+            properties:
+              name: { type: string }
+              issuer: { type: string }
+              venue: { type: string }
+              currency: { type: string }
+              close: { type: string }
+        venue:
+          type: object
+          additionalProperties: false
+          required: [id, name]
+          properties: { id: { type: string }, name: { type: string } }
+        officers_of:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [person, name, role]
+              properties: { person: { type: string }, name: { type: string }, role: { type: string } }
+        esg:
+          type: object
+          additionalProperties: false
+          required: [assessment, issuer, total_score, valid_from]
+          properties:
+            assessment: { type: string }
+            issuer: { type: string }
+            total_score: { type: string }
+            valid_from: { type: string }
+        fund:
+          type: object
+          minProperties: 6
+          maxProperties: 6
+          required: [id, name, portfolio, domicile, regulation, benchmark]
+          additionalProperties: { type: string }
+        benchmarks: { type: object, additionalProperties: { type: string } }
+        jurisdictions: { type: object, additionalProperties: { type: string } }
+        regulations: { type: object, additionalProperties: { type: string } }
+        risk_factors: { type: array, minItems: 8, maxItems: 8, items: { type: string } }
+    restatement:
+      type: object
+      additionalProperties: false
+      required: [product, holding, portfolio, instrument, rows, expected]
+      properties:
+        product: { type: string }
+        holding: { type: string }
+        portfolio: { type: string }
+        instrument: { type: string }
+        rows:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [valid_from, known_at, weight_pct, quantity]
+            properties:
+              valid_from: { type: string }
+              known_at: { type: string }
+              weight_pct: { type: string }
+              quantity: { type: integer }
+        expected:
+          type: array
+          minItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [as_of, known_at, weight_pct]
+            properties:
+              as_of: { type: string }
+              known_at: { type: string }
+              weight_pct: { type: [string, "null"] }
+    markers:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: object
+          minProperties: 3
+          maxProperties: 3
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [text, text_at, number, number_at]
+            properties:
+              text: { type: string, pattern: '^WALLMARK-[A-Z0-9]+-[A-Z0-9]{4}$' }
+              number: { type: string, pattern: '^[0-9]{6}\.[0-9]{2}$' }
+              text_at: { $ref: '#/$defs/place' }
+              number_at: { $ref: '#/$defs/place' }
+    mandates:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - wall
+              - mandate
+              - name
+              - objective
+              - portfolio
+              - nav_amount
+              - currency
+              - client
+              - contact
+              - benchmark
+              - regulation
+              - restrictions
+            properties:
+              wall: { type: string }
+              mandate: { type: string }
+              name: { type: string }
+              objective: { type: string }
+              portfolio: { type: string }
+              nav_amount: { type: string }
+              currency: { type: string }
+              client: { $ref: '#/$defs/named' }
+              contact: { $ref: '#/$defs/named' }
+              benchmark: { type: string }
+              regulation: { type: string }
+              restrictions:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [id]
+                  properties:
+                    id: { type: string }
+                    text: { type: string }
+                    excludes: { type: string }
+                    limit_pct: { type: string }
+    deals:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: object
+          additionalProperties: false
+          required: [wall, events]
+          properties:
+            wall: { type: string }
+            events:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, target]
+                properties:
+                  id: { type: string }
+                  target: { type: string }
+                  status: { type: string }
+                  headline: { type: string }
+                  indicative_value: { type: string }
+    mandate_holdings:
+      type: object
+      additionalProperties: false
+      required: [per_portfolio, band_limit, max_weight, portfolios]
+      properties:
+        per_portfolio: { type: integer }
+        band_limit: { type: string }
+        max_weight: { type: string }
+        portfolios:
+          type: object
+          minProperties: 2
+          maxProperties: 2
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [planted, never, large, other]
+            properties:
+              planted:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [instrument, quantity, weight_pct]
+                  properties:
+                    instrument: { type: string }
+                    quantity: { type: integer }
+                    weight_pct: { type: string }
+              never: { type: array, items: { type: string } }
+              large: { type: integer }
+              other: { type: integer }
+    exposures:
+      type: object
+      minProperties: 2
+      maxProperties: 2
+      additionalProperties:
+        type: object
+        minProperties: 8
+        maxProperties: 8
+        additionalProperties: { type: string, pattern: '^-?0\.[0-9]{2}$' }
+    items_outside_public_view: { type: integer }
+    regional_funds:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, marker, domicile, regulation]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              marker: { type: string, pattern: '^RESMARK-(EU|US)-[A-Z0-9]{4}$' }
+              domicile: { type: string }
+              regulation: { type: string }
+    funds_by_domicile:
+      type: object
+      additionalProperties: false
+      required: [eu, us]
+      patternProperties:
+        '^(eu|us)$':
+          type: object
+          additionalProperties: false
+          required: [jurisdiction, funds]
+          properties:
+            jurisdiction: { type: string }
+            funds: { type: array, items: { type: string } }
+    rejects:
+      type: array
+      minItems: 5
+      maxItems: 5
+      items:
+        type: object
+        additionalProperties: false
+        required: [product, object, key, id, values, reason]
+        properties:
+          product: { type: string }
+          object: { type: string }
+          key: { type: string }
+          id: { type: string }
+          values: { type: object, minProperties: 1 }
+          reason:
+            enum: [missing_wall_tag, unknown_wall, wrong_residency, shape_violation, unresolved_entity]
+    rows_rejected: { type: object, additionalProperties: { type: integer } }
+    quality_case:
+      type: object
+      additionalProperties: false
+      required: [product, assessments, assessed_on, check, score, target]
+      properties:
+        product: { type: string }
+        assessments: { type: array, minItems: 3, maxItems: 3, items: { type: string } }
+        assessed_on: { type: string }
+        check: { type: string }
+        score: { type: string }
+        target: { type: string }
+    restricted_later:
+      type: object
+      additionalProperties: false
+      required: [issuer, instrument]
+      properties: { issuer: { type: string }, instrument: { type: string } }
+    ticks:
+      type: object
+      additionalProperties: false
+      required:
+        - per_second
+        - price_series
+        - price_band
+        - mark_series
+        - mark_wall
+        - mark_band
+        - bad_tick_number
+        - bad_tick_value
+        - northwind_range
+      properties:
+        per_second: { type: integer }
+        price_series: { type: array, minItems: 5, maxItems: 5, items: { type: string } }
+        price_band: { type: string }
+        mark_series: { type: string }
+        mark_wall: { type: string }
+        mark_band: { type: string }
+        bad_tick_number: { type: integer }
+        bad_tick_value: { type: string }
+        northwind_range: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
+  $defs:
+    place:
+      type: object
+      additionalProperties: false
+      required: [product, object, key, id, column]
+      properties:
+        product: { type: string }
+        object: { type: string }
+        key: { type: string }
+        id: { type: string }
+        column: { type: string }
+    named:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+
+fixtures/data-products/bad_products.yaml:
+  type: object
+  additionalProperties: false
+  required: [cases]
+  properties:
+    cases:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [case, base, expect]
+        properties:
+          case: { type: string, minLength: 1 }
+          base: { type: string, pattern: '^(market|reference|alternative|internal|derived)\.[a-z_]+$' }
+          drop: { type: array, minItems: 1, items: { type: string } }
+          set: { type: object, minProperties: 1 }
+          expect:
+            type: array
+            uniqueItems: true
+            items:
+              enum:
+                - no_wall_rule
+                - no_residency
+                - no_owner
+                - no_synthetic_flag
+                - derived_without_inputs
+                - unknown_input
+                - weaker_wall_rule
+                - missing_public_approval
+
+fixtures/data-products/real_patterns.yaml:
+  type: object
+  additionalProperties: false
+  required: [patterns, company_names, identifier_prefixes, registered_venue_codes]
+  properties:
+    patterns:
+      type: array
+      minItems: 1
+      items:
+        type: object
+        additionalProperties: false
+        required: [name, regex]
+        properties: { name: { type: string, minLength: 1 }, regex: { type: string, minLength: 1 } }
+    company_names: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 2 } }
+    identifier_prefixes:
+      type: object
+      additionalProperties: false
+      required: [isin, lei]
+      properties: { isin: { const: ZZ }, lei: { const: ZZZZ } }
+    registered_venue_codes: { type: array, uniqueItems: true, items: { type: string, pattern: '^XST[A-Z]$' } }

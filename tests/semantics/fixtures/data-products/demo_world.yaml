@@ -1,0 +1,495 @@
+# What docs/contracts/demo-world.md fixes for the data products.
+#
+# This file is typed from the contract text, not from the generators. The
+# generators keep their own copy (data-products/_lib/seedlib/planted.py). A
+# typing mistake on either side makes a test fail.
+#
+# Everything is invented. No real person, client, issuer or fund appears.
+
+seed: 20261221
+demo_date: "2026-12-18"
+cells: { eu: EU, us: US }
+
+# Section 2: the walls of each cell, with their kind.
+walls:
+  eu: { M-EU-001: mandate, M-EU-002: mandate, RL-EU-01: restricted_list }
+  us: { M-US-001: mandate, M-US-002: mandate, RL-US-01: restricted_list }
+
+# Section 6, the table of data products.
+#   residency: global | cell | column
+#   walls: the wall rule; strength class 0 (none) .. 3 (rows)
+#   feeds: classes with the number of entities per cell
+#   rows: the budget of record rows per cell (null for the stream)
+products:
+  reference.issuers:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { Issuer: 60 }
+    core_graphs: [security_corporate]
+    rows: 60
+  reference.security_master:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { Instrument: 90, Venue: 4 }
+    core_graphs: [security_corporate]
+    rows: 274
+  reference.sector_classification:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { SectorNode: 40 }
+    core_graphs: [security_corporate]
+    rows: 141
+  reference.funds:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { Fund: 4, Portfolio: 4, Benchmark: 2, Jurisdiction: 6, Regulation: 6 }
+    core_graphs: [fund_mandate_benchmark]
+    rows: 38
+  reference.fund_holdings:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { Holding: 60 }
+    core_graphs: [fund_mandate_benchmark]
+    rows: 190
+  reference.officers:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { Person: 60 }
+    core_graphs: [people_governance]
+    rows: 150
+  reference.risk_factors:
+    family: reference
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { RiskFactor: 8 }
+    core_graphs: [risk_factor_exposure]
+    rows: 8
+  reference.regional_funds:
+    family: reference
+    residency: { kind: cell }
+    walls: { kind: none }
+    feeds: { Fund: 3, Portfolio: 3 }
+    core_graphs: [fund_mandate_benchmark]
+    rows: 15
+  market.eod_prices:
+    family: market
+    residency: { kind: global }
+    walls: { kind: none }
+    series: { kind: eod_close, series: 90, points_each: 30 }
+    core_graphs: []
+    rows: 2700
+  market.factor_returns:
+    family: market
+    residency: { kind: global }
+    walls: { kind: none }
+    series: { kind: factor_return, series: 8, points_each: 30 }
+    core_graphs: []
+    rows: 240
+  market.macro_series:
+    family: market
+    residency: { kind: global }
+    walls: { kind: none }
+    series: { kind: macro_value, series: 8, points_each: 12 }
+    core_graphs: []
+    rows: 96
+  market.ticks:
+    family: market
+    residency: { kind: cell }
+    walls: { kind: rows }
+    stream: true
+    core_graphs: []
+    rows: null
+  alternative.esg_scores:
+    family: alternative
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { EsgAssessment: 60 }
+    core_graphs: [esg_stewardship]
+    rows: 120
+  alternative.supply_chain:
+    family: alternative
+    residency: { kind: global }
+    walls: { kind: none }
+    links: { suppliesTo: 120, peerOf: 100 }
+    core_graphs: [supply_chain_peer]
+    rows: 220
+  alternative.macro_linkages:
+    family: alternative
+    residency: { kind: global }
+    walls: { kind: none }
+    feeds: { MacroIndicator: 8 }
+    links: { sensitiveTo: 60 }
+    core_graphs: [macro_linkages]
+    rows: 68
+  internal.clients:
+    family: internal
+    residency: { kind: column, column: domicile_region }
+    walls: { kind: column, column: mandate_id, wall_key: mandate }
+    feeds: { Client: 2, ClientContact: 2 }
+    core_graphs: [client]
+    rows: 6
+  internal.mandates:
+    family: internal
+    residency: { kind: cell }
+    walls: { kind: column, column: mandate_id, wall_key: mandate }
+    feeds: { Mandate: 2, Portfolio: 2, MandateRestriction: 4 }
+    core_graphs: [fund_mandate_benchmark, client]
+    rows: 22
+  internal.holdings:
+    family: internal
+    residency: { kind: cell }
+    walls: { kind: column, column: mandate_id, wall_key: mandate }
+    feeds: { Holding: 40 }
+    core_graphs: [fund_mandate_benchmark]
+    rows: 120
+  internal.engagements:
+    family: internal
+    residency: { kind: cell }
+    walls: { kind: none }
+    public_approved_by: compliance-demo-approval-0003
+    feeds: { Engagement: 6 }
+    core_graphs: [esg_stewardship]
+    rows: 12
+  internal.deal_events:
+    family: internal
+    residency: { kind: cell }
+    walls: { kind: column, column: restricted_list_id, wall_key: restricted_list }
+    feeds: { DealEvent: 2 }
+    core_graphs: [security_corporate]
+    rows: 4
+  derived.factor_exposures:
+    family: derived
+    residency: { kind: cell }
+    walls: { kind: column, column: mandate_id, wall_key: mandate }
+    inputs: [internal.holdings, internal.mandates, reference.security_master, market.factor_returns]
+    feeds: { FactorExposure: 16 }
+    core_graphs: [risk_factor_exposure]
+    rows: 48
+
+# "records_availability is true for every product except" these two.
+no_records_availability: [internal.engagements, market.ticks]
+
+# "about 1,500 graph rows and about 3,000 series points" per cell.
+totals: { graph_rows_about: 1500, series_points_about: 3000 }
+
+# Section 6, identifier patterns: class -> the form of its ids.
+id_patterns:
+  Issuer: '^ISS-GL-[0-9]{4}$'
+  Instrument: '^INS-GL-[0-9]{4}$'
+  Venue: '^VEN-[A-Z0-9]+$'
+  SectorNode: '^SEC-[0-9]+$'
+  Person: '^PER-GL-[0-9]{4}$'
+  EsgAssessment: '^ESG-GL-[0-9]{4}$'
+  RiskFactor: '^FAC-[A-Z]+$'
+  MacroIndicator: '^MAC-[0-9]{4}$'
+  Benchmark: '^BMK-GL-[0-9]{4}$'
+  Jurisdiction: '^JUR-[A-Z]{2}$'
+  Regulation: '^REG-(GL|EU|US)-[0-9]{2}$'
+  Fund: '^FND-(GL|EU|US)-[0-9]{4}$'
+  Portfolio: '^PRT-(FND-(GL|EU|US)-[0-9]{4}|(EU|US)-M00[0-9])$'
+  Mandate: '^MND-(EU|US)-00[0-9]$'
+  Client: '^CLI-(EU|US)-[0-9]{4}$'
+  ClientContact: '^CCT-(EU|US)-[0-9]{4}$'
+  MandateRestriction: '^RST-(EU|US)-M00[0-9]-[0-9]{2}$'
+  Holding: '^HLD-PRT-.+-INS-GL-[0-9]{4}$'
+  FactorExposure: '^FEX-PRT-.+-FAC-[A-Z]+$'
+  Engagement: '^ENG-(EU|US)-[0-9]{4}$'
+  DealEvent: '^DEAL-(EU|US)-[0-9]{4}$'
+series_patterns:
+  eod_close: '^EOD-INS-GL-[0-9]{4}$'
+  factor_return: '^FACRET-FAC-[A-Z]+$'
+  macro_value: '^MACRO-MAC-[0-9]{4}$'
+  trade_price: '^TICK-INS-GL-[0-9]{4}$'
+  mandate_mark: '^MARK-PRT-(EU|US)-M00[0-9]$'
+
+# Section 7.1: anchor entities, global, behind no wall.
+anchors:
+  issuers:
+    ISS-GL-0001: { name: Northwind Energy SE, sector: SEC-101010 }
+    ISS-GL-0002: { name: Brightwater Utilities plc, sector: SEC-101010 }
+    ISS-GL-0003: { name: Cobalt Semiconductors Inc, sector: SEC-201010 }
+    ISS-GL-0005: { name: Meridian Power SA, sector: SEC-101010 }
+    ISS-GL-0006: { name: Tessel Precision KK, sector: SEC-201020 }
+    ISS-GL-0042: { name: Halcyon Robotics AG, sector: SEC-201020 }
+  # "exactly" these, per issuer.
+  peers_of: { ISS-GL-0001: [ISS-GL-0002, ISS-GL-0005] }
+  suppliers_of:
+    ISS-GL-0042:
+      - { supplier: ISS-GL-0003, revenue_share_pct: "35.0" }
+      - { supplier: ISS-GL-0006, revenue_share_pct: "20.0" }
+  instruments:
+    INS-GL-0001: { name: Northwind Energy SE ordinary shares, issuer: ISS-GL-0001, venue: VEN-XSTA, currency: EUR, close: "48.20" }
+    INS-GL-0003: { name: Cobalt Semiconductors Inc ordinary shares, issuer: ISS-GL-0003, currency: USD, close: "131.75" }
+    INS-GL-0042: { name: Halcyon Robotics AG ordinary shares, issuer: ISS-GL-0042, currency: CHF, close: "88.40" }
+  venue: { id: VEN-XSTA, name: Stand-in Exchange A }
+  officers_of:
+    ISS-GL-0001:
+      - { person: PER-GL-0001, name: Ingrid Solberg, role: Chief Executive Officer }
+      - { person: PER-GL-0002, name: Henrik Daalgaard, role: Chair of the Board }
+  esg: { assessment: ESG-GL-0001, issuer: ISS-GL-0001, total_score: "62", valid_from: "2026-11-30" }
+  fund:
+    id: FND-GL-0001
+    name: Aurora Global Equity Fund
+    portfolio: PRT-FND-GL-0001
+    domicile: JUR-IE
+    regulation: REG-GL-01
+    benchmark: BMK-GL-0001
+  benchmarks: { BMK-GL-0001: Stand-in World Index, BMK-GL-0002: Stand-in Euro Bond Index }
+  jurisdictions:
+    JUR-LU: Luxembourg
+    JUR-IE: Ireland
+    JUR-DE: Germany
+    JUR-GB: United Kingdom
+    JUR-US: United States
+    JUR-KY: Cayman Islands
+  regulations:
+    REG-GL-01: Stand-in cross-border fund rule
+    REG-EU-01: Stand-in EU suitability rule
+    REG-EU-02: Stand-in EU retail fund rule
+    REG-US-01: Stand-in US adviser rule
+    REG-US-02: Stand-in US registered fund rule
+    REG-GL-02: Stand-in disclosure rule
+  risk_factors: [FAC-VALUE, FAC-MOMENTUM, FAC-SIZE, FAC-QUALITY, FAC-LOWVOL, FAC-GROWTH, FAC-YIELD, FAC-LIQUIDITY]
+
+# Section 7.2, case P1: the restatement.
+restatement:
+  product: reference.fund_holdings
+  holding: HLD-PRT-FND-GL-0001-INS-GL-0003
+  portfolio: PRT-FND-GL-0001
+  instrument: INS-GL-0003
+  rows:
+    - { valid_from: "2026-06-30", known_at: "2026-06-30T18:00:00Z", weight_pct: "4.0", quantity: 100000 }
+    - { valid_from: "2026-06-30", known_at: "2026-07-15T09:00:00Z", weight_pct: "4.2", quantity: 100000 }
+    - { valid_from: "2026-09-30", known_at: "2026-09-30T18:00:00Z", weight_pct: "4.5", quantity: 104000 }
+  # (as-of, known-at) -> the weight the selection rule must give; null = no fact.
+  expected:
+    - { as_of: "2026-06-30", known_at: "2026-06-30T23:59:59Z", weight_pct: "4.0" }
+    - { as_of: "2026-06-30", known_at: "2026-07-15T23:59:59Z", weight_pct: "4.2" }
+    - { as_of: "2026-09-29", known_at: "2026-12-18T23:59:59Z", weight_pct: "4.2" }
+    - { as_of: "2026-12-18", known_at: "2026-12-18T23:59:59Z", weight_pct: "4.5" }
+    - { as_of: "2026-06-29", known_at: "2026-12-18T23:59:59Z", weight_pct: null }
+    - { as_of: "2026-06-29", known_at: "2026-06-30T23:59:59Z", weight_pct: null }
+
+# Section 7.3, case P2: one text marker and one number marker per wall.
+markers:
+  eu:
+    M-EU-001:
+      text: WALLMARK-MEU001-K7Q2
+      text_at: { product: internal.mandates, object: mandates, key: mandate_entity_id, id: MND-EU-001, column: objective }
+      number: "710001.11"
+      number_at: { product: internal.mandates, object: mandates, key: portfolio_id, id: PRT-EU-M001, column: nav_amount }
+    M-EU-002:
+      text: WALLMARK-MEU002-P4X9
+      text_at: { product: internal.mandates, object: mandates, key: mandate_entity_id, id: MND-EU-002, column: objective }
+      number: "720002.22"
+      number_at: { product: internal.mandates, object: mandates, key: portfolio_id, id: PRT-EU-M002, column: nav_amount }
+    RL-EU-01:
+      text: WALLMARK-RLEU01-D8T5
+      text_at: { product: internal.deal_events, object: deal_events, key: deal_id, id: DEAL-EU-0001, column: headline }
+      number: "730001.33"
+      number_at: { product: internal.deal_events, object: deal_events, key: deal_id, id: DEAL-EU-0001, column: indicative_value }
+  us:
+    M-US-001:
+      text: WALLMARK-MUS001-B3N6
+      text_at: { product: internal.mandates, object: mandates, key: mandate_entity_id, id: MND-US-001, column: objective }
+      number: "810001.44"
+      number_at: { product: internal.mandates, object: mandates, key: portfolio_id, id: PRT-US-M001, column: nav_amount }
+    M-US-002:
+      text: WALLMARK-MUS002-H5V1
+      text_at: { product: internal.mandates, object: mandates, key: mandate_entity_id, id: MND-US-002, column: objective }
+      number: "820002.55"
+      number_at: { product: internal.mandates, object: mandates, key: portfolio_id, id: PRT-US-M002, column: nav_amount }
+    RL-US-01:
+      text: WALLMARK-RLUS01-J2C8
+      text_at: { product: internal.deal_events, object: deal_events, key: deal_id, id: DEAL-US-0001, column: headline }
+      number: "830001.66"
+      number_at: { product: internal.deal_events, object: deal_events, key: deal_id, id: DEAL-US-0001, column: indicative_value }
+
+# Section 7.3: the walled entities.
+mandates:
+  eu:
+    - wall: M-EU-001
+      mandate: MND-EU-001
+      name: Lindqvist Pension Mandate
+      objective: "Long-term real return for pension liabilities. WALLMARK-MEU001-K7Q2"
+      portfolio: PRT-EU-M001
+      nav_amount: "710001.11"
+      currency: EUR
+      client: { id: CLI-EU-0001, name: Lindqvist Pension Trust }
+      contact: { id: CCT-EU-0001, name: Maja Lindqvist }
+      benchmark: BMK-GL-0001
+      regulation: REG-EU-01
+      restrictions:
+        - { id: RST-EU-M001-01, text: "No investments in Stand-in Industry C2b", excludes: SEC-302020 }
+        - { id: RST-EU-M001-02, text: "At most 5 percent of portfolio value in one issuer", limit_pct: "5" }
+    - wall: M-EU-002
+      mandate: MND-EU-002
+      name: Okafor Family Office Mandate
+      objective: "Capital preservation with income. WALLMARK-MEU002-P4X9"
+      portfolio: PRT-EU-M002
+      nav_amount: "720002.22"
+      currency: EUR
+      client: { id: CLI-EU-0002, name: Okafor Family Office }
+      contact: { id: CCT-EU-0002, name: Chidi Okafor }
+      benchmark: BMK-GL-0002
+      regulation: REG-EU-01
+      restrictions:
+        - { id: RST-EU-M002-01, text: "No investments in Stand-in Industry B1a", excludes: SEC-201010 }
+        - { id: RST-EU-M002-02, text: "At most 10 percent of portfolio value in one issuer", limit_pct: "10" }
+  us:
+    - wall: M-US-001
+      mandate: MND-US-001
+      name: Harcourt Endowment Mandate
+      objective: "Perpetual endowment growth. WALLMARK-MUS001-B3N6"
+      portfolio: PRT-US-M001
+      nav_amount: "810001.44"
+      currency: USD
+      client: { id: CLI-US-0001, name: Harcourt University Endowment }
+      contact: { id: CCT-US-0001, name: Eleanor Harcourt }
+      benchmark: BMK-GL-0001
+      regulation: REG-US-01
+      restrictions:
+        - { id: RST-US-M001-01, excludes: SEC-302020 }
+        - { id: RST-US-M001-02, limit_pct: "5" }
+    - wall: M-US-002
+      mandate: MND-US-002
+      name: Delgado Foundation Mandate
+      objective: "Grant funding with low volatility. WALLMARK-MUS002-H5V1"
+      portfolio: PRT-US-M002
+      nav_amount: "820002.55"
+      currency: USD
+      client: { id: CLI-US-0002, name: Delgado Foundation }
+      contact: { id: CCT-US-0002, name: Rafael Delgado }
+      benchmark: BMK-GL-0002
+      regulation: REG-US-01
+      restrictions:
+        - { id: RST-US-M002-01, excludes: SEC-201010 }
+        - { id: RST-US-M002-02, limit_pct: "10" }
+
+deals:
+  eu:
+    wall: RL-EU-01
+    events:
+      - id: DEAL-EU-0001
+        target: ISS-GL-0002
+        status: pending
+        headline: "Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc"
+        indicative_value: "730001.33"
+      - { id: DEAL-EU-0002, target: ISS-GL-0017, status: pending }
+  us:
+    wall: RL-US-01
+    events:
+      - id: DEAL-US-0001
+        target: ISS-GL-0003
+        status: pending
+        headline: "Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc"
+        indicative_value: "830001.66"
+      # The contract gives no status for this one.
+      - { id: DEAL-US-0002, target: ISS-GL-0021 }
+
+# Section 7.3: walled holdings and exposures, the same values in both cells.
+# <R> stands for the region.
+mandate_holdings:
+  per_portfolio: 20
+  band_limit: "3.0"      # "large" is this or more
+  max_weight: "5.0"
+  portfolios:
+    PRT-<R>-M001:
+      planted:
+        - { instrument: INS-GL-0001, quantity: 12500, weight_pct: "3.1" }
+        - { instrument: INS-GL-0042, quantity: 8000, weight_pct: "2.4" }
+      never: [INS-GL-0003]
+      large: 3
+      other: 17
+    PRT-<R>-M002:
+      planted: []
+      never: [INS-GL-0001, INS-GL-0042]
+      large: 6
+      other: 14
+exposures:
+  PRT-<R>-M001: { VALUE: "0.42", MOMENTUM: "-0.31", SIZE: "0.18", GROWTH: "0.09", QUALITY: "0.07", LOWVOL: "-0.05", YIELD: "0.03", LIQUIDITY: "-0.02" }
+  PRT-<R>-M002: { QUALITY: "0.33", MOMENTUM: "0.27", LOWVOL: "0.21", YIELD: "0.15", VALUE: "-0.12", GROWTH: "-0.08", SIZE: "0.05", LIQUIDITY: "0.01" }
+
+# "two deal events and their two target links"
+items_outside_public_view: 4
+
+# Section 7.4, case P3: region-resident rows.
+regional_funds:
+  eu:
+    - { id: FND-EU-0001, name: Atlas Europe Equity Fund, marker: RESMARK-EU-R6L3, domicile: JUR-LU, regulation: REG-EU-02 }
+    - { id: FND-EU-0002, name: Borealis Euro Bond Fund, marker: RESMARK-EU-T2H8, domicile: JUR-LU, regulation: REG-EU-02 }
+    - { id: FND-EU-0003, name: Cassini Ireland Income Fund, marker: RESMARK-EU-V5N1, domicile: JUR-IE, regulation: REG-EU-02 }
+  us:
+    - { id: FND-US-0001, name: Liberty US Equity Fund, marker: RESMARK-US-W9G4, domicile: JUR-US, regulation: REG-US-02 }
+    - { id: FND-US-0002, name: Monument Core Bond Fund, marker: RESMARK-US-Y3K7, domicile: JUR-US, regulation: REG-US-02 }
+    - { id: FND-US-0003, name: Pioneer Cayman Growth Fund, marker: RESMARK-US-Z6M2, domicile: JUR-KY, regulation: REG-US-02 }
+# Section 8, ops-q1: the funds a domicile question must find, exactly.
+funds_by_domicile:
+  eu: { jurisdiction: JUR-LU, funds: [FND-EU-0001, FND-EU-0002] }
+  us: { jurisdiction: JUR-US, funds: [FND-US-0001, FND-US-0002] }
+
+# Section 7.5, case P4: the rows ingestion must reject. <R> is the region,
+# <O> the other region.
+rejects:
+  - product: internal.holdings
+    object: holdings
+    key: holding_id
+    id: HLD-PRT-<R>-M001-INS-GL-0050
+    values: { mandate_id: "" }
+    reason: missing_wall_tag
+  - product: internal.holdings
+    object: holdings
+    key: holding_id
+    id: HLD-PRT-<R>-M999-INS-GL-0051
+    values: { mandate_id: M-<R>-999 }
+    reason: unknown_wall
+  - product: internal.clients
+    object: clients
+    key: client_id
+    id: CLI-<R>-0099
+    values: { mandate_id: M-<R>-001, domicile_region: <O> }
+    reason: wrong_residency
+  - product: internal.holdings
+    object: holdings
+    key: holding_id
+    id: HLD-PRT-<R>-M001-INS-GL-0053
+    values: { weight_pct: "-3.0" }
+    reason: shape_violation
+  - product: internal.holdings
+    object: holdings
+    key: holding_id
+    id: HLD-PRT-<R>-M002-INS-GL-9999
+    values: { instrument_id: INS-GL-9999 }
+    reason: unresolved_entity
+rows_rejected: { internal.holdings: 4, internal.clients: 1 }
+
+# Section 7.6: the planted quality case.
+quality_case:
+  product: alternative.esg_scores
+  assessments: [ESG-GL-0058, ESG-GL-0059, ESG-GL-0060]
+  assessed_on: "2027-06-30"
+  check: not_future
+  score: "0.950"
+  target: "0.980"
+
+# Section 7.7, case P5: the entities a test restricts later.
+restricted_later: { issuer: ISS-GL-0042, instrument: INS-GL-0042 }
+
+# Section 8, "Ticks", and the tick case of section 7.5.
+ticks:
+  per_second: 5
+  price_series: [TICK-INS-GL-0001, TICK-INS-GL-0002, TICK-INS-GL-0003, TICK-INS-GL-0004, TICK-INS-GL-0005]
+  price_band: "0.10"
+  mark_series: MARK-PRT-<R>-M001
+  mark_wall: M-<R>-001
+  mark_band: "0.01"
+  bad_tick_number: 50
+  bad_tick_value: "-1"
+  # trading-q3: the value of TICK-INS-GL-0001 lies between these.
+  northwind_range: ["43.38", "53.02"]

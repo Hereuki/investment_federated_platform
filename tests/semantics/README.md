@@ -27,8 +27,9 @@ failed check.
 | `pytest.ini` | The pytest settings. A warning is an error. |
 | `conftest.py` | Shared fixtures. |
 | `semlib.py` | Shared helpers: load the ontology, read shapes, the glossary, the deny list. |
+| `dplib.py` | Helpers of the data-product checks: run the generators, read the landing files, the row pipeline of ingestion in plain Python. |
 | `denylist.yaml` | What must never appear: names and code forms of licensed schemes in plain text, their category names as hashes only. |
-| `schemas/` | The form of each YAML fixture file. |
+| `schemas/` | The form of each YAML fixture file and of the YAML source files. Also the public JSON Schema of the Open Data Contract Standard 3.2.0, see below. |
 | `fixtures/<folder>/` | Test records, one folder per source folder. |
 | `test_<folder>_*.py` | The checks, one group of modules per source folder. |
 
@@ -65,3 +66,14 @@ You do not change the `Dockerfile`.
   how to add one.
 - The image needs BuildKit (the default builder of Docker today). The build
   stops if the ignore file was not read.
+
+## A file from outside
+
+`schemas/odcs-json-schema-v3.2.0.json` is the JSON Schema of the Open Data
+Contract Standard, version 3.2.0. It comes from the public repository of the
+standard (`bitol-io/open-data-contract-standard`, folder `schema/`) and is
+under the Apache License 2.0; the licence text is
+`schemas/odcs-json-schema-LICENSE.txt`. One change was made: the file was
+written again as plain ASCII with an indent of two spaces. The JSON content is
+the same. The data-product checks validate every `contract.odcs.yaml` with it,
+so no network is needed.

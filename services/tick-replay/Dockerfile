@@ -12,8 +12,11 @@ FROM ifp/python-base AS service
 USER root
 COPY services/tick-replay/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
+# The generator of market.ticks and its helper package seedlib (stream.md 5.1).
+COPY data-products/_lib/seedlib /app/data-products/_lib/seedlib
+COPY data-products/market/ticks/generator.py /app/data-products/market/ticks/generator.py
 COPY services/tick-replay/app /app/app
-RUN python -m compileall -q /app/app
+RUN python -m compileall -q /app/app /app/data-products
 USER 10001:10001
 EXPOSE 8000
 CMD ["python", "-m", "ifp_common.serve", "app.main:app"]

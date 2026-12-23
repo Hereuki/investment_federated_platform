@@ -3,4 +3,7 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# --- named by the contract (docs/contracts/api/stream.md, section 3): the plain producer and
+# the admin client. The wheel holds librdkafka; it needs no other package.
+confluent-kafka==2.16.2

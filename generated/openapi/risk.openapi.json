@@ -563,7 +563,7 @@
   "paths": {
     "/v1/risk/catalog_lookup": {
       "post": {
-        "description": "Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+        "description": "Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, the products below their quality target, or the products that are stale.",
         "operationId": "catalog_lookup",
         "requestBody": {
           "content": {
@@ -578,7 +578,8 @@
                       "freshness",
                       "lineage",
                       "glossary_term",
-                      "quality_below_target"
+                      "quality_below_target",
+                      "stale"
                     ],
                     "type": "string"
                   },

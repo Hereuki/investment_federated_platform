@@ -80,10 +80,10 @@ def _platform_operations(profiles: list, classes: list) -> dict:
         "catalog_lookup": {
             "summary": "Facts about data products.",
             "description": "Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, "
-                           "or the products below their quality target.",
+                           "the products below their quality target, or the products that are stale.",
             "schema": {"additionalProperties": False, "properties": {
                 "kind": {"enum": ["data_product", "quality", "freshness", "lineage", "glossary_term",
-                                  "quality_below_target"], "type": "string"},
+                                  "quality_below_target", "stale"], "type": "string"},
                 "product": {"type": ["string", "null"], "pattern": ENTITY_ID_PATTERN},
                 "term": {"type": ["string", "null"], "pattern": "^ifp:[A-Za-z][A-Za-z0-9]*$"}},
                 "required": ["kind"], "type": "object"},

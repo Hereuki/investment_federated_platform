@@ -339,6 +339,7 @@ envelope (`kind = catalog`); `catalog-api` returns plain JSON.
 | `lineage` | `GET /v1/products/{product}/lineage?depth=1` | one fact per entry of `upstream` |
 | `glossary_term` | `GET /v1/glossary/{term}` | `term`, `kind`, `label`, `definition`, `domain`, `fibo_iri` |
 | `quality_below_target` | `GET /v1/products?below_quality_target=true` | per product: `product_id`, `quality.score`, `quality.target`, `quality.measured_at` |
+| `stale` | `GET /v1/products?stale=true` | per product: `product_id`, `freshness.target_seconds`, `freshness.last_loaded_at`, `freshness.freshness_ok` (a product never loaded has `freshness` null: its fact has `target_seconds` and `last_loaded_at` null and `freshness_ok` false) |
 
 Demo case `ops-q3` (`demo-world.md`): `quality_below_target` in scope `eu-public` returns exactly
 one product, `alternative.esg_scores`, score `0.950`, target `0.980`.

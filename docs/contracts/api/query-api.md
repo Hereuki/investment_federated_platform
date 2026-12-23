@@ -498,7 +498,7 @@ for requests by a service.
 
 | Parameter | Type | Required | Limits |
 |---|---|---|---|
-| `kind` | string | yes | `data_product`, `quality`, `freshness`, `lineage`, `glossary_term`, `quality_below_target` |
+| `kind` | string | yes | `data_product`, `quality`, `freshness`, `lineage`, `glossary_term`, `quality_below_target`, `stale` |
 | `product` | string or null | for the first four kinds | a data product id, for example `alternative.esg_scores` |
 | `term` | string or null | for `glossary_term` | an ontology term, for example `ifp:Issuer` |
 
@@ -519,6 +519,7 @@ the product id, the other provenance fields are null except `synthetic`.
 | `data_product` | `product`, `family`, `owner`, `residency`, `synthetic`, `contract_version` |
 | `quality` | `product`, `score`, `target`, `measured_at` |
 | `quality_below_target` | `product`, `score`, `target`, `measured_at` - one fact per product whose latest score is below its target |
+| `stale` | `product`, `target_seconds`, `last_loaded_at`, `freshness_ok` - one fact per product whose `freshness_ok` is false (as `freshness`) |
 | `freshness` | `product`, `target_seconds`, `last_loaded_at`, `freshness_ok` |
 | `lineage` | `product`, `input` - one fact per input product (the catalog's `upstream`, depth 1) |
 | `glossary_term` | `term`, `kind`, `label`, `definition`, `domain`, `fibo_iri` |

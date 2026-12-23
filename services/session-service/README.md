@@ -186,7 +186,7 @@ and KCK-10). The cases: `TESTPLAN.md`.
 ## Measured
 
 - L1: 198 tests pass, 3 are expected to fail (branch 33), about 56 seconds (branch 31).
-- L2 of branch 31 (`l2/tests/test_approvals_l2.py`): written, not run yet - integration.
+- L2 of branch 31 (`l2/tests/test_approvals_l2.py`): passes (integration of phase D).
 - L2 (`checks/l2.sh`, three runs on one machine): every step ok; the main suite about 52
   seconds (the expiry case waits for the minute sweep). After the whole suite each instance
   used about 52 MiB of its 160 MiB limit (`docker stats`).

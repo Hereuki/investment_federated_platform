@@ -65,7 +65,9 @@ def test_ses10_to_ses13_a_restriction_on_two_instances_of_one_database(serving):
     again = act("cora.compliance", "POST", f"/v1/approvals/{approval_id}/token", base=ses.TWIN)
     assert code(again) == "approval_already_used"
     types = [event["event_type"] for event in ses.audit_events() if event["event_type"].startswith("approval.")]
-    assert types == ["approval.requested", "approval.refused", "approval.decided", "approval.decided"]
+    # same_person and approval_already_used are each a refused rule (5.10: every refusal is audited)
+    assert types == ["approval.requested", "approval.refused", "approval.decided", "approval.decided",
+                     "approval.refused"]
 
 
 def test_ses12_an_all_walls_window_and_its_cancel(serving):

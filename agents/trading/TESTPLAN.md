@@ -25,13 +25,16 @@ Full plan: `docs/test-plans/agent-trading.md`. The cases of the runtime itself a
 
 | Case | Where |
 |---|---|
-| ATR-03 | step 3, suite eu-m001 (`tom.trader`): every test question answered, filed, verified with the test form's facts; `series_at` of `trading-q2b` answers since branch 26; `latest_value` of `trading-q3` (until 30) is an expected failure, decided per run from the agent's log |
+| ATR-03 | step 3, suite eu-m001 (`tom.trader`): every test question answered, filed, verified with the test form's facts; `series_at` of `trading-q2b` answers since branch 26; `latest_value` of `trading-q3` answers since branch 30 (to verify at integration) |
 | ATR-11 | step 3: `trading-q2` cites the venue `VEN-XSTA` from reference data |
 
 ## Later (written, expected to fail)
 
-ATR-04 to ATR-08, ATR-13: branch 30; ATR-12: branch 29; ATR-09, ATR-10: branch 36
-(`tests/test_trading.py`). The US cell's suite: branch 36.
+ATR-04 to ATR-08: built in branches 26 and 30; L4 on the platform in
+`services/tick-ingest/checks/stack_check.sh` (steps 3 to 7; written, not run yet - integration). The
+placeholders in `tests/test_trading.py` stay marked (strict xfail "L4 only (integration)"): they cannot
+run inside the image build. ATR-13: the build's tick slice, projection-builder's L2. ATR-12: branch 29; ATR-09, ATR-10: branch 36.
+The US cell's suite: branch 36 (EU-only scope).
 
 ## Measured (branch 25)
 

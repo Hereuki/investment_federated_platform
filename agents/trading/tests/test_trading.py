@@ -9,10 +9,13 @@ Where each case runs in full:
   routing question of the container, in both cells, runs what the test expects.
 - ATR-03 and ATR-11 (L4): agents/_runtime/checks/teams/stack_check.sh on the running platform, as tom.trader
   (M-EU-001) through ask-service. `series_at` (trading-q2b) answers since branch 26;
-  `latest_value` (trading-q3) answers 501 until branch 30, and the stack check marks exactly that
-  refusal as expected to fail.
-- ATR-04 to ATR-08 and ATR-13: branch 30 (ticks, live-db, latest_value); ATR-12: branch 29;
-  ATR-09, ATR-10: branch 36 (no demo trader of the EU cell lacks M-EU-001 or holds M-EU-002 only).
+  `latest_value` (trading-q3) since branch 30 (both merged in integration/phase-d).
+- ATR-04 to ATR-08 (L4): built in branches 26 and 30 (ticks, live-db, latest_value, series_at);
+  they run on the platform in services/tick-ingest/checks/stack_check.sh (steps 3 to 7), not in
+  this image build, so the placeholders below stay marked "L4 only" (integration). ATR-13 is the
+  build's tick slice (projection-builder, L2), not part of branch 30's acceptance.
+- ATR-12: branch 29; ATR-09, ATR-10: branch 36 (no demo trader of the EU cell lacks M-EU-001 or
+  holds M-EU-002 only).
 """
 
 from __future__ import annotations
@@ -24,7 +27,10 @@ import pytest
 import yaml
 
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
-UNTIL_30 = pytest.mark.xfail(strict=True, reason="expected to fail until 30 feat/stream-ticks-and-live-db")
+ON_STACK = pytest.mark.xfail(strict=True, reason="L4 only (integration): built in branches 26 and 30; runs on the "
+                             "platform in services/tick-ingest/checks/stack_check.sh, not in this image build")
+BUILDER_L2 = pytest.mark.xfail(strict=True, reason="the build's tick slice: projection-builder's L2, not in this image "
+                               "build (not part of branch 30's acceptance)")
 UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
 
 AGENT, SURFACE, SCOPES = "trading", "rest", ("m001",)
@@ -149,27 +155,27 @@ def _stack(path: str):
     return httpx.get("http://ask-service-eu:8000" + path, timeout=5)
 
 
-@UNTIL_30
+@ON_STACK
 def test_atr04_the_latest_price_is_labelled_live_and_the_position_comes_from_the_build():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_30
+@ON_STACK
 def test_atr05_an_earlier_time_pair_refuses_latest_value():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_30
+@ON_STACK
 def test_atr06_the_walled_mark_series_only_in_its_scope():
     assert httpx.get("http://live-db-eu:5432", timeout=5).status_code == 200
 
 
-@UNTIL_30
+@ON_STACK
 def test_atr07_a_stopped_feed_is_never_a_silent_stale_price():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_30
+@ON_STACK
 def test_atr08_series_at_for_a_week_equals_the_tick_history_at_the_cut_off():
     assert _stack("/v1/turns").status_code == 200
 
@@ -189,6 +195,6 @@ def test_atr12_a_walled_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 
 
-@UNTIL_30
+@BUILDER_L2
 def test_atr13_the_tick_slice_holds_only_contract_instruments_before_the_cut_off():
     assert _stack("/v1/turns").status_code == 200

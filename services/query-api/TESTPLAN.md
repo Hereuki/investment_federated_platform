@@ -84,6 +84,14 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 | QRY-22, case 23 | L1 | `tests/test_request_build.py`: first call 202 `queued` and `build.requested` (`test_qry_22_case_23_the_first_call_...`); the same pair again, same `request_id`, no second event; above the daily cap 429 `queue_cap_reached` (another person still may); no free slot 503 `no_free_slot`; 422 for a future `known_at`, `as_of` after its date, another form of the time, a field of the token; by `ask-service` 202; the session's own time pair does not matter; once the build is live 200 `done`; `refusal_code` from the refusal or the failure; policy says no; another contract 404; not the holder 403; audit down; registry down or answering nonsense; no time value in a log line or an audit field | pass |
 | QRY-22 | L3 | `l2/tests/test_builds_on_request.py` (marker `builds`, step 7b of `checks/l2.sh`): queued, followed to `done`, answered from the temporary build in a spare slot with the earlier figure (P1: 4.0), structural tests only, `expires_at` = `live_at` + 24 h; a client build that leaves out `internal.engagements`; two more pairs then a fourth: 429; the restated pair answers 4.2; the other is refused at claim with `no_free_slot`; every build expired again, two idle slots | not run yet - integration |
 | QRY-22 | L4 | `services/ask-service/checks/build_on_request_check.sh` on the full stack (ARK-08 through ask-service) | not run yet - integration |
+## Branch 30: `latest_value`
+
+| Id / case | Level | Test | State |
+|---|---|---|---|
+| QRY-16, case 20 | L1 | `tests/test_latest_value.py::test_qry16_*`: one live fact (statement, subject, values, provenance, `live: true`), the audit pair; a fixed time pair 409 `live_needs_latest` before anything is read | pass |
+| QRY-17, case 20 | L1 | `test_qry17_*`, `test_case_20_*`: the mark behind M-EU-002 from eu-m001 gives no fact; the mark of M-EU-001 in eu-m001 one fact, in eu-public none; the walls passed to live-db are the token's | pass |
+| more of 6.3 | L1 | absent series; the walls checked in code; restriction; DBL-14 (live-db down: 503 `live_db_unavailable`, a template still answered); `freshness_ok` false for an old value (ATR-07); parameters outside the schema; the probe; no live build; ask-service and another contract refused; decimals; the walls literal; the reader made from the settings | pass |
+| QRY-16, QRY-17, TIN-12, DBL-14 on the platform | L4 | `services/tick-ingest/checks/stack_check.sh`, steps 3 and 5 (the real live-db under row-level security) | not run yet - integration |
 
 ## Expected to fail until a later branch
 
@@ -91,7 +99,6 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 
 | Id / case | Until |
 |---|---|
-| QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
 | QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
 | QRY-21 | 32 `feat/portal-history-and-reopen` |
 | QRY-25, QRY-26, case 27 | 33 `feat/systems-door` |

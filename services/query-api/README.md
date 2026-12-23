@@ -21,7 +21,8 @@ Paths of the agents instance:
 |---|---|
 | `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4; with `QUERY_ENGINE=translated_sql` the template's stored SQL instead of the slot (branch 26) |
 | `POST /v1/<contract>/request_build` (6.4) | **built in branch 27** (`app/build_requests.py`): agents and `ask-service`, on REST and as the MCP tool `request_build`; see "Branch 27, builds on request" |
-| the same path, another platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6). 501 `not_implemented` after the credential checks (steps 1 to 5): `latest_value` branch 30 |
+| the same path, `latest_value` (6.3) | built in branch 30, in `app/live.py` (below); on REST and as the MCP tool `latest_value` |
+| the same path, another platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6) |
 | `POST /v1/_platform/restriction_check` (5.5) | built |
 | `GET /openapi/<contract>.json` (5.3) | built |
 | `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | built (branch 26): the official MCP Python SDK (`mcp==2.4.0`, the agents' version), stateless, revision 2026-07-28, plain JSON; `tools/call` runs the same function as REST (`app/mcp_surface.py`) |
@@ -226,6 +227,23 @@ request before the request is refused.
 
 `/readyz` without `live-db` reports `live_db: false` (and 503): live-db is part of the platform
 from branch 01, its contents from branch 30.
+
+### `latest_value` (branch 30, `app/live.py`)
+
+The steps of section 4 for the platform operation `latest_value`: `query.opened`; the parameters
+(the contract's input schema); the "latest only" rule (a token whose `tp.mode` is not `latest`:
+409 `live_needs_latest`, nothing is read); the session's live build found, its labels and age
+checked, `opa` asked with request kind `platform` and the build, the SQL identity probe as the
+build's reader (no slot call); then `live.latest_value` read as `live_reader` in one transaction
+that starts with `set_config('ifp.walls', <the token's walls as a text[] literal>, true)` (the
+`SET LOCAL` of api/stream.md 7, bound as a parameter). The row's walls are checked again in code
+(`SessionClaims.sees`; a failure is the log alarm `live_wall_alarm` and no fact); a restricted
+subject is removed. Envelope `kind` `live`, `template_version` `platform`, one fact with
+`live: true` or none (hidden and absent look the same). The value is written without trailing
+zeros with at least two decimals; `freshness_ok` = the row's `known_at` at most
+`LIVE_FRESH_SECONDS` old. live-db that cannot be reached, refuses `live_reader` or has no table
+yet: 503 `live_db_unavailable`, never an empty answer. One connection per request, with the
+statement limit `QUERY_TIMEOUT_SECONDS`. `app/api.py` only hands the operation over.
 
 ## Data it owns
 

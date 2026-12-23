@@ -29,9 +29,9 @@ document of the caller's own contract, and restriction_check. Built in branch 26
 surface (app/mcp_surface.py: the official SDK, stateless, revision 2026-07-28; the same
 `perform` as REST) and its metadata document, and the platform operations semantic_search,
 series_at and catalog_lookup. Built in branch 27: request_build (app/build_requests.py,
-api/query-api.md 6.4), on REST and as an MCP tool. Answered 501 not_implemented after the
-credential checks until their branches: latest_value (30), and the other-region form of a
-total (34).
+api/query-api.md 6.4), on REST and as an MCP tool. Built in branch 30: latest_value
+(app/live.py, 6.3), on both surfaces. Answered 501 not_implemented after the credential checks
+until its branch: the other-region form of a total (34).
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
-from app import build_requests, clients, shaping
+from app import build_requests, clients, live, shaping
 from app.generated import OTHER_REGION_SUFFIX, Generated
 from app.mcp_surface import MAX_POST_BYTES as MCP_MAX_POST_BYTES
 from app.mcp_surface import PROTOCOL as MCP_PROTOCOL
@@ -85,7 +85,7 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
                            "known_at")
 
 # The branch that builds what is answered 501 today.
-LATER = {"latest_value": 30}
+LATER: dict[str, int] = {}
 # The envelope kind of each platform operation (5.1).
 PLATFORM_KINDS = {"semantic_search": "search", "series_at": "series", "catalog_lookup": "catalog",
                   "latest_value": "live", "request_build": None}
@@ -108,6 +108,7 @@ class Runtime:
     released: bool = False
     tasks: list = field(default_factory=list)
     live_check: object = None  # async () -> bool; replaced in the tests
+    live_db: object = None  # app.live.LiveDb, made at first use; replaced in the tests
 
 
 class _SlotMoved(IfpError):
@@ -527,6 +528,11 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         if caller.identity == "ask-service" and operation != "request_build":
             # ask-service may call request_build and restriction_check only (api/query-api.md 2).
             raise await refuse(request, caller, IfpError(403, "caller_not_allowed", NOT_ALLOWED_MESSAGE))
+        if kind == "platform" and operation == live.OPERATION:                                 # branch 30
+            return await live.run_latest_value(rt, live.Steps(resolve, check_labels, check_age, ask_policy, alarm),
+                                               caller=caller, session=session, token=token, contract=contract,
+                                               raw=raw, body=body, parsed=parsed, surface=surface,
+                                               started=started)
         if kind == "platform" and operation in LATER:
             raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch {LATER[operation]})")
         template = generated.templates.get((contract, operation)) if kind == "template" else None

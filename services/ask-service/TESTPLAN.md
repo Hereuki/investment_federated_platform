@@ -1,24 +1,72 @@
 # Test plan: ask-service
 
-full plan: docs/test-plans/ask-service.md
+Full plan: `docs/test-plans/ask-service.md` (cases ASK-01 to ASK-25); the contract's own list:
+`docs/contracts/api/ask-service.md`, section 11 (cases 1 to 26). Branch 21 must pass ASK-01 to
+ASK-16, ASK-21, ASK-22 and ASK-25; the other cases have test code marked strict xfail with the
+branch that delivers them.
 
-## Skeleton cases (implemented now)
+## Levels and where the code is
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f services/ask-service/Dockerfile --target test .` from the repository root.
+| Level | What runs | Code | Command |
+|---|---|---|---|
+| L1 | the image's `test` stage: the application built from its parts, every callee a stand-in behind `httpx.MockTransport` (`tests/neighbours.py`: the same stand-ins as L2, as strict as the real services: assertions per callee and path, real EdDSA session tokens and envelopes, the real Keycloak verifier, the audit service's content and envelope rules), the database a stand-in with the table rules (`tests/memstore.py`) | `tests/` | `docker build -f services/ask-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .` |
+| L2 | the real image twice on the real platform database (`ifp/postgres`, role scripts of `deploy/db/platform/`), the real key volume of `keys-init`, the neighbours as one stand-in container under the cell's host names | `compose.test.yaml`, `l2/`, `checks/l2.sh` | `sh services/ask-service/checks/l2.sh` |
+| L3 | the slim cell: every callee real (session-service, opa, Keycloak, registry, catalog, ten Ontop slots, the builder's eight EU builds, query-api, llm-gateway with the stub model, agent-risk-m001-eu, audit-service), the runner plays the portal with rob.risk's real token; a tap in front of the agent keeps the session token it receives (ASK-16) | `compose.l3.yaml` (over `services/query-api/compose.test.yaml` and `agents/_runtime/compose.test.yaml`), `l3/`, `checks/l3.sh` | `sh services/ask-service/checks/l3.sh` |
+| stack | the running platform (project `ifp-main`), cell EU | `checks/slice_check.sh`, `checks/slice_check.py` | `COMPOSE="docker compose -p ifp-main" sh services/ask-service/checks/slice_check.sh` |
 
-| # | Case | Test |
-|---|---|---|
-| 1 | `GET /healthz` answers 200 with exactly `status`, `service`, `cell` | `test_healthz_answers_200` |
-| 2 | `GET /readyz` answers 200 with `status: ready` and no checks | `test_readyz_answers_200` |
-| 3 | every other path answers 501 with the standard error body, code `not_implemented` | `test_every_other_path_answers_501_with_the_standard_error_body` |
-| 4 | the header `X-IFP-Request-Id` is made when absent and returned unchanged when given | `test_the_request_id_is_returned` |
-| 5 | each required setting, when missing, is named in the message | `test_a_missing_setting_is_named` |
-| 6 | a missing setting stops the start: exit code not 0, plain message, no traceback | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 7 | the image refuses to start under another `IFP_SERVICE` | `test_the_image_refuses_another_service_name` |
-| 8 | secrets do not show when the settings are printed | `test_secrets_are_not_printed` |
+`slim-tests` (named in `docs/test-plans/README.md`) is not a service of `docs/contracts/topology.yaml`;
+no contract places it in this branch, so L3 is a throw-away project like those of branches 18 and 20.
 
-## Later
+## The cases of the test plan
 
-The cases of the real service come with the branch that builds it. They are listed in the
-full plan.
+| Id | Level | Test | Result in branch 21 |
+|---|---|---|---|
+| ASK-01 | L1 | `test_turns.py::test_ask01_a_turn_has_a_random_id_its_owner_and_context_and_no_text` (also L2 `test_a_turn_is_indexed_with_owner_and_context_and_no_text`) | pass |
+| ASK-02 | L1 | `test_turns.py::test_ask02_ten_thousand_turn_ids_never_repeat_and_have_128_random_bits` | pass |
+| ASK-03 | L2 | `l2/tests/test_l2.py::test_ask03_another_person_is_refused_on_stream_cancel_follow_up_and_reopen_and_each_is_audited` (L1 in small: `test_turn_paths.py::test_case7_...`) | pass |
+| ASK-04 | L2 | `test_l2.py::test_ask04_no_person_token_and_an_expired_one_are_refused_and_no_turn_is_created` (L1: `test_case8_credentials`) | pass |
+| ASK-05 | L1 | `test_turns.py::test_ask05_a_caller_other_than_the_portal_is_refused` (agent, gateway, wall-tests identities) | pass |
+| ASK-06 | L1 | `test_turns.py::test_ask06_the_question_cannot_be_recorded` | pass |
+| ASK-07 | L1 | `test_turns.py::test_ask07_the_slice_question_is_routed_to_the_risk_agent_without_a_model`, `test_case6_*` | pass |
+| ASK-08 | L1 | `test_turns.py::test_ask08_only_agents_with_a_live_view_and_none_is_a_refusal` | pass |
+| ASK-09 | L1 | `test_turns.py::test_ask09_a_named_agent_skips_routing_and_is_in_the_audit_event`, `test_case6_a_named_agent_of_another_role` | pass |
+| ASK-10 | L1 | `test_turns.py::test_ask10_the_session_service_refuses_and_its_reason_reaches_the_caller` (403 `not_entitled`, 403 `policy_denied`, 503 `policy_unavailable`) | pass |
+| ASK-11 | L3 | `l3/tests/test_slim.py::test_ask11_the_slice_question_end_to_end` (L1: `test_case1_*`; stack: `checks/slice_check.sh`) | pass |
+| ASK-12 | L3 | `test_slim.py::test_ask12_no_answer_text_before_answer_filed_is_in_the_audit_trail` (each event's arrival against `aud.event.event_time` of `answer.filed`) | pass |
+| ASK-13 | L1 | `test_turns.py::test_ask13_text_and_fact_values_in_the_agents_stream_never_reach_the_outgoing_stream` | pass |
+| ASK-14 | L1 | `test_turns.py::test_ask14_a_bad_signature_and_another_session_are_dropped_and_counted` | pass |
+| ASK-15 | L1 | `test_turns.py::test_ask15_filing_fails_the_answer_is_not_released_and_the_session_is_closed` | pass |
+| ASK-16 | L3 | `test_slim.py::test_ask16_after_filing_the_turns_session_token_is_refused_at_query_api_and_the_gateway` (the token the agent received, kept by the tap: 401 `session_closed` at both) | pass |
+| ASK-17 | L3 | `test_slim.py::test_ask17_...` | strict xfail: branch 32 (restrictions: branch 31). The history itself is built here and tested in L1 (`test_case9_*`, `test_case10_*`) |
+| ASK-18 | L1 | `test_turn_paths.py::test_ask18_a_follow_up_that_changes_context_time_or_agent_is_pinned` | pass (check 4 of 5.3 is part of this branch) |
+| ASK-19 | L3 | `test_slim.py::test_ask19_...` | strict xfail: branch 32 (needs a restriction, branch 31). L1 `test_case14_*` passes |
+| ASK-20 | L3 | `test_slim.py::test_ask20_...` | strict xfail: branch 32 (needs the realm's administration). L1 `test_case14_read_after_the_person_lost_the_context` passes |
+| ASK-21 | L1 | `test_turns.py::test_ask21_resume_from_the_last_event_id_with_no_repeat_and_no_gap`, `test_ask21_the_first_line_and_the_headers_of_the_stream` (L3: `test_the_stream_of_a_finished_turn_resumes_after_the_last_event_id`) | pass |
+| ASK-22 | L1, L2 | `test_turns.py::test_ask22_a_restart_during_a_turn_marks_it_interrupted_and_finished_turns_stay_readable`; L2 phase `before_restart` / `after_restart` with a real restart | pass |
+| ASK-23 | L1 | `test_turn_paths.py::test_ask23_an_oversight_request_is_passed_on_unchanged` | strict xfail: branch 31 |
+| ASK-24 | L4 | `test_slim.py::test_ask24_...` | strict xfail: branch 35. In small it passes: `checks/l3.sh` step 4 and `checks/l2.sh` step 5 search ask-service's log; L1 `test_case24_*` |
+| ASK-25 | L2 | `test_l2.py::test_ask25_*` (two instances start together: migrations once; `release.loaded` per start; after a restart once more, nothing applied) | pass |
+
+## The contract's cases (section 11) in L1
+
+`tests/test_turns.py`, `tests/test_turn_paths.py`, `tests/test_start.py`: case 1 (happy path, order
+of events, receipt, session closed before `done`), 2, 3, 4, 5 (route not shown, route changed after
+it was shown), 6 (rule, similarity, role default below the threshold and with embedding stopped,
+chosen, another role's agent, no live view), 7, 8 (no token, wrong audience, expired token on the
+stream, a system token, an agent's assertion), 9, 10, 11, 12 (false `done`, a stream that never
+ends), 13, 14 (shown, restricted since, context lost, erased, another person), 15, 16, 17, 18 (no
+view without `build_if_missing`, a live fixed view, the daily cap; the build going live is strict
+xfail, branch 27), 19, 20, 21, 22 (an agent identity on the pass-through), 23, 24, 25; case 26 with
+the broker stopped passes, the leg itself is strict xfail (branch 34).
+
+## Measured runs
+
+On the development machine (Windows 11, Docker Desktop), 23 December 2026, on the code of this
+branch:
+
+| Run | Result |
+|---|---|
+| L1 `docker build ... --target test` | 150 passed, 3 xfailed (strict: ASK-23 branch 31, case 18 build on request branch 27, case 26 leg branch 34) in 25 s |
+| L2 `sh services/ask-service/checks/l2.sh` | all steps ok in 2 min 22 s: no volume declared, five routing forms and no test form in the image; two instances started together: migrations applied by one (`migrations_applied` 1 and 0), `release.loaded` twice; main suite 6 passed; restart during a turn: interrupted, readable, `release.loaded` once more, nothing applied; database stopped: 503 `platform_db_unavailable` before any session; back without a restart; memory peak 60 MiB of 256 without swap; read-only root; exit code 0 on stop for both; no text in the logs |
+| L3 `sh services/ask-service/checks/l3.sh` | all steps ok in 4 min 9 s (first-builds-eu 146 s): `/readyz` all true with `local_model` true; slim suite 6 passed, 4 xfailed (ASK-17, ASK-19, ASK-20 branch 32; ASK-24 branch 35); ask-service's log without question, statement, fact value, token or wall marker; memory peak 79 MiB of 256; exit code 0 on stop |
+| stack `COMPOSE="docker compose -p ifp-main" sh services/ask-service/checks/slice_check.sh` | all ok, after `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main up --build -d` on new volumes (288 s; welcome exited 0, EU 8 of 8 and US 8 of 8 live, "local model: ready"): turn routed to risk by rule, model route local/stub; events in order; answered, verified; one verified envelope; MOMENTUM -0.12 from -0.19 to -0.31, then SIZE 0.08, then VALUE 0.05; 8 citations verified; no wall marker; receipt `evt_...`; `GET /v1/turns/{id}` shown with the same text and receipt; `ask.turn` holds ids and states only; the session closed with `answer_filed`; audit verify intact (EU 146 events, 0 findings). The checks of branches 18 and 20 stayed all ok; both cells' trails intact; ask-service at 57 MiB (EU) and 56 MiB (US) |

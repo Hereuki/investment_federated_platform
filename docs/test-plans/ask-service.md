@@ -71,9 +71,15 @@
 ## How to run
 
 ```
-docker compose build python-base
-docker build --target test services/ask-service
-docker compose -f services/ask-service/compose.test.yaml -p ifp-test-ask run --rm test
+docker build -f services/ask-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .
+sh services/ask-service/checks/l2.sh
+sh services/ask-service/checks/l3.sh
 ```
 
-L3 and L4 cases run in `slim-tests` and `wall-tests` (see [README.md](README.md), section 2).
+L2 is a throw-away Compose project (`services/ask-service/compose.test.yaml`): the real image on the
+real platform database, the neighbours as stand-ins. L3 is a throw-away project too
+(`services/ask-service/compose.l3.yaml` laid over the stack tests of query-api and the agent runtime):
+every callee is real. `slim-tests` is not a service of `topology.yaml` yet, so this branch runs its L3
+like branches 18 and 20; L4 cases run in `wall-tests` (see [README.md](README.md), section 2). On a
+running platform: `sh services/ask-service/checks/slice_check.sh`. Where each case runs and what it
+gave: `services/ask-service/TESTPLAN.md`.

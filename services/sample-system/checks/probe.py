@@ -290,9 +290,11 @@ class Probe:
         _, token, _ = self.session()
         base = payload(token)
 
-        def forged(**changes) -> str:
+        def forged(open_sid: bool = False, **changes) -> str:
+            # open_sid: keep the sid of the system's real, open session, so that the request
+            # passes step 4 of api/query-api.md section 4 (session open) and reaches step 5
             now = int(time.time())
-            sid = "ses_" + secrets.token_hex(16)
+            sid = base["sid"] if open_sid else "ses_" + secrets.token_hex(16)
             claims = dict(base, sid=sid, jti=sid, iat=now, nbf=now, exp=now + 600, **changes)
             return _jws.encode("ifp-session+jwt", f"{self.cell}.session-service.session", claims, session_key)
 
@@ -303,8 +305,12 @@ class Probe:
             check(f"QRY-26 a walled system session ({scope}) made with the real session key -> "
                   f"{response.status_code} {code_of(response)}",
                   (response.status_code, code_of(response)) == (401, "session_invalid") and not has_facts(response))
+        # A new sid would be refused at step 4 (401 session_closed: session-service knows no such
+        # session) before the contract is looked at; with the open sid the systems instance must
+        # refuse the agent contract at step 5 (404: it does not serve it).
         response = self.call("POST", "/v1/risk/fund_holding_weight",
-                             bearer=forged(contract="risk", projection="risk", purpose="risk_oversight"),
+                             bearer=forged(open_sid=True, contract="risk", projection="risk",
+                                           purpose="risk_oversight"),
                              json={"fund": "FND-GL-0001", "instrument": "INS-GL-0003"})
         check(f"case 27 a system session for an agent contract -> {response.status_code} {code_of(response)}",
               response.status_code in (403, 404) and not has_facts(response))

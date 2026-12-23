@@ -59,7 +59,7 @@ From the repository root, Docker only.
 |---|---|---|
 | L1 | `docker build -f services/session-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 159 passed, 8 xfailed (SES-10 to SES-13 and cases 17, 18, 21, 24: branch 31) |
 | L2 | `sh services/session-service/checks/l2.sh` | passes (integration of phase D: all steps ok, 17 tests in the main suite, 165 s) |
-| L3, L4 | `sh services/sample-system/checks/l3.sh`; `COMPOSE="docker compose -p <project>" sh services/sample-system/checks/stack_check.sh` | not run yet - integration (the owner's instruction for this branch: L1 only) |
+| L3, L4 | `sh services/sample-system/checks/l3.sh`; `COMPOSE="docker compose -p <project>" sh services/sample-system/checks/stack_check.sh` | L3 passes (integration of phase D); L4 not run yet (full stack) |
 
 L1 result of branch 31: `docker build -f services/session-service/Dockerfile --target test .`: 198 passed,
 3 xfailed (branch 33) in 56 s.

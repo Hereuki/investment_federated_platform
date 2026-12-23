@@ -33,4 +33,5 @@ the systems path are in `systems/TESTPLAN.md`.
 | Level | Result |
 |---|---|
 | L1, branch 33 | `39 passed` (`docker build ... --target test`, base image `ifp-t33/python-base` built from this branch) |
-| L3, L4 | not run yet - integration (the owner's instruction for branch 33: L1 only). Also to measure there: memory of the real rounds against the 64 MiB limit |
+| L3 | passes (integration of phase D: all steps ok, 420 s; memory sample-system 46 MiB of 64, systems-query 82 of 160, api-door 13 of 64) |
+| L4 | not run yet - integration (full stack) |

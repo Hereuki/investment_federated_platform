@@ -138,7 +138,7 @@ does not start).
 | Level | Command | Result |
 |---|---|---|
 | L1 | `docker build -f services/query-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 205 passed, 14 xfailed (12 of other branches, 2 of `test_systems.py` until 26) |
-| L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh services/sample-system/checks/l3.sh` (the systems instance behind the door) | not run yet - integration |
+| L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh services/sample-system/checks/l3.sh` (the systems instance behind the door) | sample-system L3 passes (integration of phase D); query-api L2: see below |
 
 ## The skeleton cases (kept)
 

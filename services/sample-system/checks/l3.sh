@@ -97,7 +97,12 @@ done
 
 step "1 the project starts: first-builds-eu and the systems path"
 started=$(date +%s)
-if ! $C --progress quiet up -d first-builds-eu systems-query-eu api-door-eu sample-system-eu; then
+# Keycloak and the ten Ontop slots are named: nothing in this list depends on them. The door's
+# client-credentials grant needs Keycloak; first-builds-eu needs the slots (each build waits for
+# its slot to serve it; without them every build fails slot_not_ready).
+SLOTS="ontop-slot-01-eu ontop-slot-02-eu ontop-slot-03-eu ontop-slot-04-eu ontop-slot-05-eu ontop-slot-06-eu
+ontop-slot-07-eu ontop-slot-08-eu ontop-slot-09-eu ontop-slot-10-eu"
+if ! $C --progress quiet up -d first-builds-eu systems-query-eu api-door-eu sample-system-eu keycloak $SLOTS; then
   echo "FAIL the project starts"; $C logs --tail 40; [ "${KEEP:-0}" = "1" ] || down; exit 1
 fi
 for service in keycloak session-service-eu opa-eu audit-service-eu registry-api-eu systems-query-eu api-door-eu \
@@ -135,8 +140,11 @@ check "sample-system logs one line sample.round per round" \
 step "6 S6: the door stopped for one round"
 $C stop api-door-eu >/dev/null 2>&1
 check "with the door stopped, the round fails (last_round_ok false)" wait_status false 60
-check "  its code is door_unreachable" sh -c "printf '%s' \"\$(get8000 sample-system-eu /v1/status)\" | grep -q door_unreachable"
-check "  /healthz of the sample system still answers" sh -c "printf '%s' \"\$(get8000 sample-system-eu /healthz)\" | grep -q '\"status\": *\"ok\"'"
+# get8000 is a function of this script: its answers are read here, not inside the sh -c below.
+status_body="$(get8000 sample-system-eu /v1/status)"
+health_body="$(get8000 sample-system-eu /healthz)"
+check "  its code is door_unreachable" sh -c "printf '%s' \"\$1\" | grep -q door_unreachable" _ "$status_body"
+check "  /healthz of the sample system still answers" sh -c "printf '%s' \"\$1\" | grep -q '\"status\": *\"ok\"'" _ "$health_body"
 $C start api-door-eu >/dev/null 2>&1
 check "the door is healthy again" healthy api-door-eu 120
 check "the next round succeeds" wait_status true 60

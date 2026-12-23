@@ -473,7 +473,7 @@ async def _model_call(rt: Runtime, run: Run, request: Request, decision: Decisio
     model is not called), model.call.closed after (A; on failure the output is discarded and
     the run fails)."""
     backend: Backend = rt.backends[run.route.route]
-    body = run.request(run.route.model)
+    body = backend.prepare(run.request(run.route.model))  # the exact request, without any key
     opened = await rt.audit.opened(
         "model.call.opened", session_token=session_token_of(request), ids={"decision_id": decision.decision_id},
         fields={"step_no": step_no, "route": run.route.route, "backend": run.route.backend, "model": run.route.model,
@@ -486,7 +486,9 @@ async def _model_call(rt: Runtime, run: Run, request: Request, decision: Decisio
     except IfpError as error:
         closed_fields = {"step_no": step_no, "stop_reason": None, "answered_by_model": None, "input_tokens": 0,
                          "output_tokens": 0, "duration_ms": int((time.monotonic() - started) * 1000),
-                         "vendor_status": None, "vendor_error_type": None}
+                         # 7.3: what the vendor said, for the audit trail only (never the caller)
+                         "vendor_status": getattr(error, "vendor_status", None),
+                         "vendor_error_type": getattr(error, "vendor_error_type", None)}
         try:
             ref = await rt.audit.closed(opened, "model.call.closed", outcome="error", reason_code=error.code,
                                         fields=closed_fields)

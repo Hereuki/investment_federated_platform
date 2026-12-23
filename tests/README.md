@@ -29,7 +29,7 @@ Then add `--build-context ifp/python-base=docker-image://ifp/python-base` to the
 | `compose/` | none | none | Compares the Compose files with `docs/contracts/topology.yaml` and the hand-over rules. |
 | `skeleton/` | `ifp/skeleton-checks` | its own Compose file, not part of the platform | Checks the running skeleton: barriers between the networks, the front door, a demo sign-in. |
 | `embedding/` | `ifp/embedding-checks` | its own Compose file, not part of the platform | Checks the real embedding server on the fetched model files: 384 numbers, the same text gives the same vector, limits, no network, read-only volume. |
-| `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` | Will stand in for the hosted model API, so the hosted route is tested without a key. |
+| `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` | Stands in for the hosted model API, so the hosted route is tested without a key (built in branch 29; `tests/fake-anthropic/README.md`). |
 | `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` | Will be an agent that breaks the rules on purpose. It takes the place of `agent-client-m001-<cell>`. |
 | `wall/` | `ifp/wall-tests` | `wall-tests-<cell>` | Will hold the barrier tests: an unregistered caller tries every forbidden path and expects a refusal. |
 | `contract/` | `ifp/contract-tests` | `contract-tests-<cell>` | Will send generated requests against the OpenAPI documents of the systems door. |
@@ -181,8 +181,8 @@ what the server really answers.
 
 The five image folders are **stubs** in this branch.
 
-- `fake-anthropic` and `hostile-agent` start, answer `GET /healthz` and `GET /readyz` with 200,
-  and answer 501 on every other path.
+- `hostile-agent` starts, answers `GET /healthz` and `GET /readyz` with 200, and answers 501 on
+  every other path. (`fake-anthropic` is the real stand-in since branch 29.)
 - `wall`, `contract` and `e2e` are jobs. Each logs `skeleton: nothing to do yet` and exits 0.
   They test nothing yet. An exit code of 0 says only that the image starts.
 

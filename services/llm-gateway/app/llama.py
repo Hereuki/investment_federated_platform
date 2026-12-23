@@ -317,9 +317,9 @@ class LlamaBackend(Backend):
         await self._client.aclose()
 
 
-def local_backend(settings) -> Backend:
+def local_backend(settings, *, transport: httpx.AsyncBaseTransport | None = None) -> Backend:
     """The backend of the local route for these settings: llama or the stub (7.1, 7.2)."""
     if settings.local_route == "stub":
         return StubBackend()
     return LlamaBackend(settings.local_llm_url, max_tokens=settings.local_max_tokens,
-                        timeout_seconds=settings.local_timeout_seconds)
+                        timeout_seconds=settings.local_timeout_seconds, transport=transport)

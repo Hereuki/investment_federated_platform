@@ -47,11 +47,11 @@ def parse_allow(value: str) -> tuple[str, int]:
 class Settings(BaseSettings):
     # EGRESS_ALLOW: The one host and port the proxy lets through, written host:port.
     egress_allow: str = "api.anthropic.com:443"
-    # EGRESS_CONNECT_TIMEOUT_SECONDS: time allowed to reach the destination. Not used by the stub.
+    # EGRESS_CONNECT_TIMEOUT_SECONDS: time allowed to reach the destination.
     egress_connect_timeout_seconds: int = Field(default=10, ge=1)
-    # EGRESS_IDLE_TIMEOUT_SECONDS: a silent tunnel is closed after this long. Not used by the stub.
+    # EGRESS_IDLE_TIMEOUT_SECONDS: a silent tunnel is closed after this long.
     egress_idle_timeout_seconds: int = Field(default=300, ge=1)
-    # EGRESS_MAX_CONNECTIONS: open connections at one time. Not used by the stub.
+    # EGRESS_MAX_CONNECTIONS: open connections at one time.
     egress_max_connections: int = Field(default=32, ge=1)
 
     @field_validator("ifp_service")

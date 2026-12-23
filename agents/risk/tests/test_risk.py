@@ -35,7 +35,7 @@ UNTIL_21 = pytest.mark.xfail(strict=True, reason="expected to fail until 21 feat
 STACK_27 = pytest.mark.xfail(strict=True, reason="L4 only (integration): built in branch 27; runs on the platform in "
                              "services/ask-service/checks/build_on_request_check.sh, not in this image build")
 IN_THE_STACK = pytest.mark.xfail(strict=True, reason="L4: the real local model runs in tests/local-model/checks/stack_check.sh")
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-suite")
 
 TEMPLATES = "/opt/test-data/templates/risk"
@@ -203,7 +203,7 @@ def test_ark09_a_research_operation_forced_through_a_test_contract_is_refused():
     assert _stack("/api/v1/turns").status_code == 200
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_ark11_a_walled_question_with_the_hosted_route_on_is_answered_locally():
     assert _stack("/api/v1/turns").status_code == 200
 

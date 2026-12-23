@@ -27,8 +27,8 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 STACK_31 = pytest.mark.skip(reason="L4 on the running platform since branch 31: services/oversight-service/checks/stack_check.sh (with the stub model); not run in this image")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
 AGENT, SURFACE, SCOPES = "client", "rest", ("m001", "m002")
@@ -183,7 +183,7 @@ def test_acl08_a_destroyed_key_makes_the_answer_unreadable_and_the_chain_still_v
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_acl09_a_walled_personal_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 

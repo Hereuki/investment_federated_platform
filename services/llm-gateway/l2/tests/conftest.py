@@ -14,12 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import gw  # noqa: E402
 
-PHASES = ("phase", "audit_down", "session_down", "opa_down", "restart_prepare", "restarted")
+PHASES = ("phase", "audit_down", "session_down", "opa_down", "restart_prepare", "restarted", "hosted", "no_key")
 
 
 def pytest_configure(config):
     for name in PHASES:
-        config.addinivalue_line("markers", f"{name}: see checks/l2.sh")
+        config.addinivalue_line("markers", f"{name}: see checks/l2.sh (hosted, no_key: checks/l2_hosted.sh)")
 
 
 @pytest.fixture(scope="session")

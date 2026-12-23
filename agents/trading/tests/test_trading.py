@@ -26,11 +26,11 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 ON_STACK = pytest.mark.xfail(strict=True, reason="L4 only (integration): built in branches 26 and 30; runs on the "
                              "platform in services/tick-ingest/checks/stack_check.sh, not in this image build")
 BUILDER_L2 = pytest.mark.xfail(strict=True, reason="the build's tick slice: projection-builder's L2, not in this image "
                                "build (not part of branch 30's acceptance)")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
 
 AGENT, SURFACE, SCOPES = "trading", "rest", ("m001",)
@@ -190,7 +190,7 @@ def test_atr10_a_trader_with_the_other_mandate_only_has_no_view():
     assert _stack("/v1/contexts").status_code == 200
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_atr12_a_walled_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 

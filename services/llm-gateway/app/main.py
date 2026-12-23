@@ -14,9 +14,8 @@ from ifp_common.http import service_client
 from ifp_common.logging import setup_logging
 
 from app.api import Runtime, create_gateway_app
-from app.backends import hosted_placeholder
+from app.backends import make_backends
 from app.config import load_settings
-from app.llama import local_backend
 from app.routing import Router
 from app.startup import prepare
 
@@ -32,9 +31,6 @@ runtime = Runtime(
     session_client=service_client("session-service", settings.session_url),
     keyset=prepared.keyset,
     question_key=prepared.question_key,
-    backends={
-        "local": local_backend(settings),
-        "hosted": hosted_placeholder(settings.hosted_model),
-    },
+    backends=make_backends(settings),
 )
 app = create_gateway_app(runtime)

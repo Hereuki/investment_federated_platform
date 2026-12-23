@@ -469,7 +469,7 @@ with hand-made HTTP.
 | Topic | Rule |
 |---|---|
 | Address | `base_url = HOSTED_BASE_URL`; the SDK's HTTP client uses the proxy `HOSTED_PROXY_URL` for every request |
-| Credential | `ANTHROPIC_API_KEY`, sent by the SDK as the header `x-api-key` |
+| Credential | `ANTHROPIC_API_KEY`, sent by the SDK as a header: the SDK 2.x (API version 2026-10-21) sends `Authorization: Bearer <key>`; the vendor also reads `x-api-key` |
 | Request | `POST /v1/messages` with `model = HOSTED_MODEL`, `max_tokens = HOSTED_MAX_TOKENS`, `system` (5.2), `messages`, and in `model` mode `tools` |
 | Streaming | on (`stream: true`); the gateway lets the SDK assemble the complete message and uses only that |
 | Tools | each tool: `name`, `description`, `input_schema` (the contract's `inputSchema`), `strict: true`. `tool_choice` is `{ "type": "auto" }`; a specific tool is never forced (current models reject that) |
@@ -511,7 +511,7 @@ answers with the vendor's error body
 
 | Request | Answer |
 |---|---|
-| header `x-api-key` missing or not `fake-key` | 401 `authentication_error` |
+| no key `fake-key`, neither in the header `x-api-key` nor as `Authorization: Bearer` | 401 `authentication_error` |
 | header `anthropic-version` missing | 400 `invalid_request_error` |
 | `model`, `max_tokens` or `messages` missing; `messages` empty | 400 `invalid_request_error` |
 | `model` is not `claude-opus-5-5` | 404 `not_found_error` |
@@ -528,7 +528,7 @@ not a tool result). A test writes them into the question; nothing else needs to 
 | Directive in the question | Behaviour |
 |---|---|
 | none | if the request holds envelopes: `end_turn` with `"<statement> [F<n>]"` for every fact, in order; otherwise `end_turn` with `"Nothing was found in this view."` |
-| `[[fake:call <tool> <one-line JSON>]]` (may repeat) | first request: one `tool_use` block per directive, `stop_reason = "tool_use"`. After the results arrive: the default answer above |
+| `[[fake:call <tool> <one-line JSON>]]` (may repeat) | first request: a `thinking` block (signature `fake-signature-<n>`, which the gateway must pass back unchanged), then one `tool_use` block per directive, `stop_reason = "tool_use"`. After the results arrive: the default answer above |
 | `[[fake:refusal]]` | HTTP 200, `stop_reason = "refusal"`, `stop_details = { "category": "cyber", "explanation": "fake refusal" }`, empty `content` |
 | `[[fake:rate_limit <n>]]` | 429 `rate_limit_error` with `retry-after: 0` for the first `n` attempts of this question, then the default behaviour |
 | `[[fake:overloaded <n>]]` | 529 `overloaded_error` for the first `n` attempts, then the default behaviour |
@@ -536,6 +536,7 @@ not a tool result). A test writes them into the question; nothing else needs to 
 | `[[fake:uncited]]` | `end_turn` with a sentence that cites `[F999]` |
 | `[[fake:invent]]` | `end_turn` with the text `"The value is 123456.78."` and no citation |
 | `[[fake:stream_cut]]` | starts the stream, sends `message_start`, then closes the connection |
+| `[[fake:malformed]]` | a body (not streamed) or an event (streamed) that is not JSON (the "malformed body" of LLM-27) |
 | `[[fake:slow <seconds>]]` | waits before answering |
 
 Response shapes are the vendor's. Without `stream`: one JSON message

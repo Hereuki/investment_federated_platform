@@ -23,7 +23,7 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
 
 AGENT, SURFACE, SCOPES = "ops", "mcp", ("public",)
@@ -204,7 +204,7 @@ def test_aop09_the_tool_list_of_the_image_is_the_contract():
     assert sorted(t["name"] for t in tools) == sorted(OPERATIONS + compiled["platform_operations"])
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_aop10_a_public_build_of_global_rows_may_use_the_hosted_route():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 

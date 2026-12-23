@@ -1,4 +1,4 @@
-"""Settings of the agent runtime: environment variables only.
+"""Settings of the agent runtime: environment variables only (api/agent-runtime.md, section 3).
 
 One agent container serves exactly one agent and one wall scope. Its identity says both:
 IFP_SERVICE = agent-<agent>-<scope>, for example agent-risk-m001.
@@ -9,7 +9,7 @@ A missing or wrong variable stops the start with a plain message.
 
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from ifp_common import settings as ifp_settings
 from ifp_common.settings import BaseSettings
@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     # AGENT_IMAGE: Set inside each agent image (agents/<agent>/Dockerfile) to the agent the
     # image was built for. Not set in the bare runtime image. Compose never sets it.
     agent_image: str | None = None
+    # AGENT_MAX_CONCURRENT_RUNS: runs in progress at once.
+    agent_max_concurrent_runs: int = Field(2, ge=1, le=8)
+    # AGENT_RUN_TIMEOUT_SECONDS: a run is abandoned after this (a session lives 600 seconds).
+    agent_run_timeout_seconds: int = Field(540, ge=5, le=600)
+    # AGENT_GUIDED_MAX_OPERATIONS: most operations a guided run calls.
+    agent_guided_max_operations: int = Field(4, ge=1, le=16)
 
     @model_validator(mode="after")
     def _one_agent_one_scope(self) -> "Settings":
@@ -44,6 +50,11 @@ class Settings(BaseSettings):
         if self.agent_image is not None and self.agent_image != self.agent_id:
             raise ValueError(f"AGENT_ID must be {self.agent_image}: this image was built for that agent")
         return self
+
+    @property
+    def scope_slug(self) -> str:
+        """The scope without its cell: m001 for eu-m001."""
+        return self.agent_wall_scope[len(self.ifp_cell) + 1:]
 
 
 def load_settings() -> Settings:

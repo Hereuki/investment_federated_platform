@@ -57,8 +57,8 @@ refusals, 5.7, 5.14, `expires_at` at the switch); branch 27 changes no route and
 above. Results of branch 27: L1 928 passed (the image's `test` stage). REG-07 and REG-08 at L2
 were run in branch 13 and are not run again here; on the full stack they are part of
 `services/ask-service/checks/build_on_request_check.sh` (a person's cap 429, an expired build
-gives its slot back) and of step 7b of `services/query-api/checks/l2.sh`: not run yet -
-integration.
+gives its slot back) and of step 7b of `services/query-api/checks/l2.sh` (passes, integration
+of phase D). Registry L2 at the integration of phase D: all steps ok (203 passed, 1 xfailed).
 
 ## DBP cases that concern the registry
 

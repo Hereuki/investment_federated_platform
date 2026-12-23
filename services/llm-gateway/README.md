@@ -223,8 +223,8 @@ Branch 29 adds to L1 `tests/test_hosted.py`: the test stage copies the programs 
 real proxy to the real fake. `l2_hosted.sh` (project `ifp-t29-gateway`) runs the images as the cell
 runs them under profile test; `l3_hosted_agent.sh` (project `ifp-t29`) drives
 `agent-research-public-eu` in plan mode `model` against the fake on the real platform around the
-query API; `hosted_stack_check.sh` is the L4 check of the running stack (EU cell). The L2, L3 and
-L4 checks of branch 29 are written and not run yet (integration).
+query API; `hosted_stack_check.sh` is the L4 check of the running stack (EU cell). The L2 and L3
+checks of branch 29 pass (integration of phase D); the L4 check is not run yet (full stack).
 
 L1 runs the unit tests while the image builds: the application with stand-ins for
 session-service and audit-service, test keys, and the real policy engine (the opa binary and
@@ -297,7 +297,7 @@ Places where the contract was silent or said two things.
 ## Not yet
 
 - The llama route's cases against the real model run in L3/L4 (`tests/local-model/`); the
-  hosted route's L2, L3 and L4 checks are written and not run yet (integration).
+  hosted route's L2 and L3 checks pass; its L4 check is not run yet (full stack).
 - The US cell is not built (EU-only scope); LLM-28's US half, ARS-12 and AOP-10's US half are
   not run. The US cell is not run in this branch's tests. LLM-13 and LLM-14 run on an EU gateway with
   `CELL_SYNTHETIC_DEMO=true`, the US cell's setting; the US cell's own scopes, keys and

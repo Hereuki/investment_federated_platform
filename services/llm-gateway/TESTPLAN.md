@@ -20,9 +20,10 @@ seconds of tests.
 
 Measured (branch 29, Windows 11, Docker Desktop, the full stack of another branch running beside
 it): **L1 155 passed, 2 expected to fail** (LLM-32 and C20, branch 28), 111 seconds of tests;
-`pip install --no-deps` of the SDK and `pip check`: no broken requirements. The L2 hosted run, the
-L3 agent run and the L4 check are written but **not run yet - integration** (the owner's
-instruction for this branch: implement now, test at integration).
+`pip install --no-deps` of the SDK and `pip check`: no broken requirements. Integration of phase D:
+L2 (`l2.sh`) all steps ok; L2 hosted all steps ok (125 s; llm-egress peak 30 MiB of 64,
+fake-anthropic 42 of 96); L3 hosted agent all steps ok (334 s; 23 ok, 0 xfail; agent peak 104 MiB
+of 128). The L4 check is written, not run yet - integration (full stack).
 
 ## L1 (tests/)
 
@@ -125,7 +126,7 @@ route preview's refusals, the policy input's exact fields.
 | 4 opa stopped | 503 `policy_unavailable` for preview and open |
 | 5 restart | `release.loaded` again; the run opened before is 404; the stop ends with exit code 0 |
 
-## L2, the hosted route (l2/tests/test_hosted.py, checks/l2_hosted.sh, compose.hosted.yaml) - not run yet - integration
+## L2, the hosted route (l2/tests/test_hosted.py, checks/l2_hosted.sh, compose.hosted.yaml) - passes (integration of phase D)
 
 Project `ifp-t29-gateway`: compose.test.yaml + compose.hosted.yaml (llm-egress and fake-anthropic
 images as the cell runs them under profile test; the gateway with `ANTHROPIC_API_KEY=fake-key`).
@@ -139,7 +140,7 @@ images as the cell runs them under profile test; the gateway with `ANTHROPIC_API
 | 4 containers | llm-egress and fake-anthropic: memory peak under 64 and 96 MiB, uid 10001, read-only root; `fake-key` in no log line; the proxy logs host and port, never a path |
 | 5 stop | exit code 0 for llm-egress, fake-anthropic and the gateway |
 
-## L3, an agent in plan mode model (checks/l3_hosted_agent.sh, checks/hosted_agent_check.py, compose.hosted-agent.yaml) - not run yet - integration
+## L3, an agent in plan mode model (checks/l3_hosted_agent.sh, checks/hosted_agent_check.py, compose.hosted-agent.yaml) - passes (integration of phase D)
 
 Project `ifp-t29`: the query API's stack test + the runtime's + the teams' + compose.hosted-agent.yaml;
 started: first-builds-eu, query-api-eu, keycloak, the gateway, llm-egress, fake-anthropic,

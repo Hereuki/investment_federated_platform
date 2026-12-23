@@ -28,6 +28,10 @@ def producer_config(bootstrap: str) -> dict:
         "enable.idempotence": True,
         "linger.ms": 50,
         "message.timeout.ms": 10000,
+        # Memory: the container has 64 MiB. One message is in flight at a time (send waits for the
+        # broker), so the producer's queue is kept small instead of librdkafka's 1 GiB bound.
+        "queue.buffering.max.messages": 1000,
+        "queue.buffering.max.kbytes": 1024,
         "client.id": "tick-replay",
         "log_level": 3,
     }

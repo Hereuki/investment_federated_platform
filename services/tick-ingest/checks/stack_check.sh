@@ -52,10 +52,12 @@ wait_healthy() { local n=0; while [ "$n" -lt 150 ]; do [ "$(health "$1")" = "hea
 tally() { tee "$1"; }
 count_fail() { failures=$((failures + $(grep -c '^FAIL' "$1"))); }
 
-# reach <container> <host> <port>: 0 when a TCP connection opens (python, else bash /dev/tcp)
+# reach <container> <host> <port>: 0 when a TCP connection opens. bash /dev/tcp first: a Python
+# started inside a 64 MiB container (tick-replay) could take the memory the service needs.
 reach() {
-  $COMPOSE exec -T "$1" python -c "import socket,sys; socket.create_connection(('$2', $3), 3); sys.exit(0)" >/dev/null 2>&1 && return 0
-  $COMPOSE exec -T "$1" bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1
+  $COMPOSE exec -T "$1" timeout 5 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1 && return 0
+  $COMPOSE exec -T "$1" bash -c "true" >/dev/null 2>&1 && return 1     # bash answered: no route
+  $COMPOSE exec -T "$1" python -c "import socket,sys; socket.create_connection(('$2', $3), 3); sys.exit(0)" >/dev/null 2>&1
 }
 no_route() { local what="$1" from="$2" host="$3" port="$4"
   if reach "$from" "$host" "$port"; then bad "$what: $from reaches $host:$port"; else ok "$what: $from cannot reach $host:$port"; fi; }

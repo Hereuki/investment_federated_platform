@@ -30,6 +30,11 @@ def consumer_config(bootstrap: str, group_id: str) -> dict:
         "client.id": "tick-ingest",
         "session.timeout.ms": 30000,
         "max.poll.interval.ms": 600000,  # a window waiting for audit-service must not lose the partition
+        # Memory: the container has 128 MiB. librdkafka prefetches up to 64 MiB per partition by
+        # default; a window is at most TICK_WINDOW_MAX small messages, so a few MiB are plenty.
+        "queued.max.messages.kbytes": 4096,
+        "fetch.max.bytes": 2097152,
+        "max.partition.fetch.bytes": 1048576,
         "log_level": 3,
     }
 

@@ -34,8 +34,12 @@ bad()  { echo "FAIL  $*"; failures=$((failures + 1)); }
 check() { local what="$1"; shift; if "$@"; then ok "$what"; else bad "$what"; fi; }
 step() { echo; echo "== $*"; }
 health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$($COMPOSE ps -q "$1" | head -n 1)" 2>/dev/null; }
-ready() { $COMPOSE exec -T "$1" python -c "import httpx; print(httpx.get('http://127.0.0.1:8000/readyz', timeout=10).status_code)" 2>/dev/null | tr -d '\r'; }
-offsets() { $COMPOSE exec -T tick-ingest-eu python - offsets < "$SCRIPT" | tr -d '\r'; }
+# /readyz with bash /dev/tcp: no Python started inside a 64 MiB container
+ready() { $COMPOSE exec -T "$1" bash -c "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r _ code _ <&3 && echo \$code" 2>/dev/null | tr -d '\r'; }
+# One-off containers of the tick-ingest image (its networks and settings, its own memory), so no
+# Kafka client is started inside the running tick-ingest-eu (128 MiB).
+oneoff() { $COMPOSE run --rm --no-deps -T tick-ingest-eu "$@"; }
+offsets() { oneoff python - offsets < "$SCRIPT" | tr -d '\r' | tail -n 1; }
 caught_up() {  # wait until the committed offset reaches the end (up to 180 s); prints the end
   local n=0 c e
   while [ "$n" -lt 90 ]; do
@@ -70,7 +74,7 @@ check "the replay sent 604 messages (600 ticks and 4 awkward ones): $sent" test 
 end="$(caught_up)"; check "tick-ingest-eu caught up again (end offset $end)" test "${end#*/}" = "$end"
 
 step "4 TRP-07: what the consumer read is what the replay sent"
-sums="$($COMPOSE logs --no-log-prefix tick-ingest-eu 2>/dev/null | grep '"event": "tick.window"' | $COMPOSE exec -T tick-ingest-eu python -c "
+sums="$($COMPOSE logs --no-log-prefix tick-ingest-eu 2>/dev/null | grep '"event": "tick.window"' | oneoff python -c "
 import json, sys
 start, end = int(sys.argv[1]), int(sys.argv[2])
 read = stored = dup = rej = 0

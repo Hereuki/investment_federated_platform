@@ -128,3 +128,7 @@ containers. The cases and their state are in `TESTPLAN.md`.
   "row with missing tags, an unknown wall or a foreign residency" of `docs/test-plans/db-live.md`
   is refused by the database, whatever the writer does.
 - The window's savepoints are written out (`SAVEPOINT`), so nothing but step 5 can commit.
+- Memory (128 MiB): the consumer's prefetch is bounded (`queued.max.messages.kbytes` 4096,
+  `fetch.max.bytes` 2 MiB, `max.partition.fetch.bytes` 1 MiB) instead of librdkafka's 64 MiB per
+  partition. The peak is to be measured at integration (`checks/l2.sh` step 8 prints it). The L3
+  script reads offsets in one-off containers of the image, not inside the running one.

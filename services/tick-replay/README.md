@@ -69,3 +69,8 @@ messages are what `services/tick-ingest/checks/l2.sh` publishes.
   purged, not kept for later.
 - After a long outage the schedule starts again from now instead of rushing to catch up.
 - The awkward cases of the test plan are a setting (`TICK_AWKWARD`), off on the platform.
+- Memory (64 MiB): the producer's queue is bounded (`queue.buffering.max.messages` 1000,
+  `queue.buffering.max.kbytes` 1024) instead of librdkafka's 1 GiB; one message is in flight at a
+  time. The stubs of this size peaked at about 40 MiB (`docs/contracts/CHANGES-AFTER-REVIEW.md`
+  4.1); the peak with librdkafka is to be measured at integration. The checks probe this container
+  with bash `/dev/tcp`, never with a second Python inside it.

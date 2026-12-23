@@ -344,6 +344,7 @@ services:
       keys-init-<cell>: {condition: service_completed_successfully}
       platform-db-<cell>: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "<cell>"}
 
   # [access] service. The thin catalog: data-product contracts, lineage events, quality scores,

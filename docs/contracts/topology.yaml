@@ -458,6 +458,8 @@ global:
       depends_on:
         preflight: completed
         volumes-init: completed
+        python-base: completed
+        agent-runtime: completed
         model-fetch: completed
         ref-publish: completed
         edge: healthy
@@ -741,6 +743,10 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # The builder asks this service for work every 2 seconds and each request is one log line,
+      # which would push the welcome text off the screen within a minute (JWL-08).
+      # "docker compose logs registry-api-<cell>" shows them.
+      attach: false
       env:
         PLATFORM_DB_HOST: platform-db-<cell>
         DB_NAME: registry

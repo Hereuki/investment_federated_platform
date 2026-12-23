@@ -27,6 +27,7 @@ touches `serving-db`, a slot file or a credential file.
 | Networks | `<cell>-control`, `<cell>-platform-db` |
 | Keys | `private/registry-api/assertion.key`; the public folder |
 | Waits for | `keys-init-<cell>` completed, `platform-db-<cell>` healthy |
+| Log output | `attach: false` in `topology.yaml`: a foreground `docker compose up` does not show this container's lines. The builder asks for work every 2 seconds and every request is one log line, which would push the welcome text off the screen (`test-plans/job-welcome.md`, JWL-08). `docker compose logs registry-api-<cell>` shows them |
 
 Who may call it (`topology.yaml`, `allowed_calls`). Every caller sends the service assertion
 only, except that restriction changes also need an approval token.

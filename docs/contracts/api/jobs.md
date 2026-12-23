@@ -487,8 +487,10 @@ Network `welcome` (members: `edge`, `welcome`); volumes `eu-status` at `/status/
 `deploy/keycloak/demo-users.yaml` (the one source of the demo users),
 `deploy/keycloak/realm-ifp.json` (the realm file Keycloak imports; the user names, passwords,
 job roles and cells of the table are read from it and must agree with `demo-users.yaml`) and
-`generated/policy/data.json` (labels of the wall scopes). Waits for every job of both cells
-(completed), `edge` and both `api-door` containers (healthy). Calls `edge` only, without a
+`generated/policy/data.json` (labels of the wall scopes). Waits for every job of both cells and
+every global job, the two build-order jobs `python-base` and `agent-runtime` included
+(completed), `edge` and both `api-door` containers (healthy), so that every one-shot job has a
+dependant. Calls `edge` only, without a
 credential.
 
 ### Settings

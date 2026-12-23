@@ -867,6 +867,8 @@ services:
       image-welcome: {condition: service_started}
       preflight: {condition: service_completed_successfully}
       volumes-init: {condition: service_completed_successfully}
+      python-base: {condition: service_completed_successfully}
+      agent-runtime: {condition: service_completed_successfully}
       model-fetch: {condition: service_completed_successfully}
       ref-publish: {condition: service_completed_successfully}
       edge: {condition: service_healthy}

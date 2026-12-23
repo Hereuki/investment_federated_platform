@@ -18,12 +18,40 @@ Contract: `docs/contracts/api/session-service.md`; token formats: `docs/contract
 | 5.2 `GET /v1/contexts` | `ask-service` | built, with `other_cell_contexts` |
 | 5.3 `POST /v1/sessions` | `ask-service` | built |
 | 5.4 `POST /v1/steward-sessions` | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31 |
-| 5.5 `POST /v1/system-sessions` | `sys-*` | 501 `not_implemented` after the assertion check: branch 33 |
+| 5.5 `POST /v1/system-sessions` | `sys-*` | built in branch 33 (`app/systems.py`): always the "no wall" scope `<cell>-public`; see "How a system session is issued" |
 | 5.6 `POST /v1/build-test-sessions` | `projection-builder` | built |
 | 5.7 `POST /v1/xregion-sessions` | `xregion-broker` | built: the side of the cell that is asked (entitlement, `azp` of either portal, the daily budget of 20 from `caps`) |
 | 5.8 `GET /v1/sessions/{sid}/state` | the four query API instances, `llm-gateway` | built |
 | 5.9 `POST /v1/sessions/{sid}/close` | `ask-service`, `oversight-service`, `projection-builder`, `xregion-broker` | built, and the sweep that closes expired sessions once a minute |
 | 5.10 approvals | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31. The table `ses.approval` exists already |
+
+## How a system session is issued (5.5, branch 33)
+
+`app/systems.py`. Reached only through `api-door-<cell>` (`/session/v1/system-sessions`). In
+this order:
+
+1. The assertion: checks 1 to 8, allow-list `sys-*` (any other caller: 403
+   `caller_not_allowed`).
+2. The Keycloak token: every check of `tokens.md` 2.5, with only the registered system clients
+   (`sys-<system>` of every contract with `caller.kind = "system"`) allowed. A person's token
+   (`azp` `ifp-portal-<cell>`): 403 `keycloak_client_not_allowed` (audited as `call.refused`).
+3. The token carries `ifp_system` and its client is `sys-<ifp_system>`; otherwise 403
+   `keycloak_client_not_allowed`.
+4. The body is exactly `{}`. A request cannot name a scope, a contract or anything else: any
+   field, a list, no body or not JSON is 422 `validation_failed` (SES-15).
+5. The assertion's `iss` is `sys-<ifp_system>`: an assertion of another identity with the
+   system's token is 403 `system_key_mismatch`.
+6. The system's contract (`caller.system = <ifp_system>`) gives `projection`, `contract` and
+   `purpose`; the scope is always `<cell>-public` (`walls = []`); `holder = sys-<system>`,
+   `sub = system:<system>`, `aud = [systems-query, ontop-slot, catalog-api, audit-service]`,
+   `tp = latest`, no run ids.
+7. opa (`ifp/session/allow`, kind `system`; the policy refuses a walled scope to a system with
+   `system_scope_not_public`, the second barrier), then the row and `session.opened` (actor
+   `system:<system>`, `asked_by` the system) in one transaction, then the token: the same
+   `issue` as every other kind.
+
+Refusals of steps 3, 5 and 7 are written as `session.refused` (best effort, actor
+`system:<system>`). Nobody can close a system session; it ends at `expires_at` (600 s).
 
 ## How a session is issued (5.3)
 
@@ -152,5 +180,5 @@ and KCK-10). The cases: `TESTPLAN.md`.
   id, so that free text never lands in the trail.
 - The cross-region budget is counted per person and UTC day under a lock per person, so two
   instances never give a 21st session.
-- The steward, system and approval paths answer 501 after the assertion check until their
-  branches; their test cases are written and marked expected to fail.
+- The steward and approval paths answer 501 after the assertion check until branch 31; their
+  test cases are written and marked expected to fail.

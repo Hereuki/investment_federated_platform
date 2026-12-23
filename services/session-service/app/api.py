@@ -8,9 +8,9 @@ Who may call what is written once, in CALLERS, next to the section of the contra
 
 Built in this branch (17): 5.1 JWKS, 5.2 contexts, 5.3 agent sessions, 5.6 build-test
 sessions, 5.7 cross-region sessions (the side of the cell that is asked), 5.8 state, 5.9
-close and the expiry sweep. Not built yet, answered with 501 not_implemented after the
-caller's assertion is checked: 5.4 steward sessions and 5.10 approvals (branch 31), 5.5
-system sessions (branch 33).
+close and the expiry sweep. Built in branch 33: 5.5 system sessions (app/systems.py). Not
+built yet, answered with 501 not_implemented after the caller's assertion is checked: 5.4
+steward sessions and 5.10 approvals (branch 31).
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from app.config import Settings
 from app.opa import Decision, PolicyEngine, session_input
 from app.policydata import AGENTS, CELLS, Contract, Policy
 from app.store import BudgetExhausted
+from app.systems import open_system_session
 
 # ---- who may call which route (section 5 of the contract)
 CALLERS = {
@@ -560,9 +561,10 @@ async def steward_sessions(request: Request, caller: Caller = Depends(require_ca
     raise _not_built()  # 5.4, branch 31 feat/steward-route-and-oversight
 
 
-@v1.post("/system-sessions")
+@v1.post("/system-sessions", status_code=201)
 async def system_sessions(request: Request, caller: Caller = Depends(require_caller(*CALLERS["system_sessions"]))):
-    raise _not_built()  # 5.5, branch 33 feat/systems-door
+    """5.5: a session for a registered system, always the "no wall" scope (app/systems.py)."""
+    return await open_system_session(runtime_of(request), request, caller)
 
 
 # 5.10, branch 31 feat/steward-route-and-oversight

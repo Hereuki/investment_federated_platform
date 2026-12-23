@@ -32,8 +32,8 @@ From the repository root, Docker only.
 | SES-11 | L1 | `test_later_branches.py::test_ses11_*` | expected to fail until 31 |
 | SES-12 | L1 | `test_later_branches.py::test_ses12_*` | expected to fail until 31 |
 | SES-13 | L1 | `test_later_branches.py::test_ses13_*` | expected to fail until 31 |
-| SES-14 | L1 | `test_later_branches.py::test_ses14_*` | expected to fail until 33 `feat/systems-door` |
-| SES-15 | L1 | `test_later_branches.py::test_ses15_*` | expected to fail until 33 |
+| SES-14 | L1; L3 and L4 in `systems/` | `test_systems.py::test_ses14_*` (the token's claims, bound to the system's key: `systems-query` accepts it from `sys-sample-dashboard` only, `session.opened` with actor `system:sample-dashboard`, the exact opa input, the session open for `systems-query` and closed by nobody); L3 `systems/checks/l3.sh`, L4 `systems/checks/stack_check.sh` (a real Keycloak client-credentials token through the door) | passes (L1, branch 33); L3/L4 not run yet - integration |
+| SES-15 | L1; L3 in `systems/` | `test_systems.py::test_ses15_*`: a body naming a scope, a context, walls, a contract or a holder, a list, no body, not JSON: 422 `validation_failed` (the request cannot name a scope); the real opa refuses `eu-m001`, `eu-m002`, `eu-rl01`, `eu-all` to a system with `system_scope_not_public` ("walled scopes are not available to systems") | passes (L1, branch 33); L3 not run yet - integration |
 | SES-16 | L1, L2 | `test_sessions.py::test_ses16_*` (rolled back); `test_l2.py::test_ses16_*` (no row; close still works) | passes |
 | SES-17 | L3 | `checks/stack.sh` | expected to fail until 18 `feat/access-query-api-rest`; the US cell is not tested in this build. The library's check (a token of the other cell's key: 403 `wrong_cell`) passes in LIB-09 |
 | SES-18 | L3 | `checks/stack.sh` | expected to fail until 22 `feat/portal-django-bff` |
@@ -44,7 +44,7 @@ From the repository root, Docker only.
 | case 2 | L1 | `test_contexts.py::test_case2_*`: the "Working contexts" of `demo-world.md`, 4, for all 16 users | passes |
 | cases 3 to 5, 9 to 11 | L1 | `test_sessions.py` | pass |
 | cases 12, 13 | L1, L2 | `test_state_close.py`, `test_l2.py` | pass |
-| cases 14, 15 | L1 | `test_later_branches.py` | expected to fail until 33 |
+| cases 14, 15 | L1 | `test_systems.py::test_ses14_case14_*`, `test_case15_*`, and the other refusals (`caller_not_allowed`, a token that is not a registered system's own, Keycloak checks first, opa no or away, audit away) | pass (branch 33) |
 | case 16 | L1, L2 | `test_other_kinds.py::test_case16_*`, `test_l2.py::test_build_test_*` | passes |
 | cases 17 to 24 | L1 | `test_later_branches.py` (17, 18, 21, 24 written) | expected to fail until 31 |
 | case 25 | L1, L2 | `test_other_kinds.py::test_case25_*`, `test_l2.py::test_keycloak_away_*` | passes |
@@ -52,3 +52,11 @@ From the repository root, Docker only.
 | case 27 | L1, L2 | `test_other_kinds.py::test_case27_*`; `test_l2.py::test_the_xregion_budget_*` (25 requests at once on two instances: exactly 20) | passes (this cell's side; the broker is branch 34) |
 | case 28 | L1 | `test_audit_and_start.py::test_case28_*` | passes |
 | section 10 | L2 | `checks/l2.sh` steps 3 and 4; `test_l2.py::test_ses16_*`, `test_keycloak_away_*` | passes |
+
+## Runs of branch 33 (`feat/systems-door`)
+
+| Level | Command | Result |
+|---|---|---|
+| L1 | `docker build -f services/session-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 159 passed, 8 xfailed (SES-10 to SES-13 and cases 17, 18, 21, 24: branch 31) |
+| L2 | `sh services/session-service/checks/l2.sh` | not run in branch 33 (no change to the database or the start); not run yet - integration |
+| L3, L4 | `sh systems/checks/l3.sh`; `COMPOSE="docker compose -p <project>" sh systems/checks/stack_check.sh` | not run yet - integration (the owner's instruction for this branch: L1 only) |

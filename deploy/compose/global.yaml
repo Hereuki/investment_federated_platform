@@ -498,7 +498,7 @@ services:
     profiles: [test]
     labels: {ifp.kind: image}
 
-  # Builds ifp/agent-hostile (starts from ifp/python-base). Never runs.
+  # Builds ifp/agent-hostile (starts from ifp/agent-runtime). Never runs.
   image-agent-hostile:
     image: ifp/agent-hostile
     pull_policy: build
@@ -507,6 +507,7 @@ services:
       dockerfile: tests/hostile-agent/Dockerfile
       additional_contexts:
         "ifp/python-base": "service:python-base"
+        "ifp/agent-runtime": "service:agent-runtime"
     scale: 0
     network_mode: none
     profiles: [test]

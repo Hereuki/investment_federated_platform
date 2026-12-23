@@ -1,0 +1,458 @@
+// One turn of a conversation (web.md 5.4).
+//
+// While it runs: the progress line only, replaced by each new status. Evidence, text,
+// citations, withheld and receipt are collected and drawn when `done` arrives, and only if
+// both the text and the receipt exist (fix A3); otherwise the turn is read with
+// GET /api/v1/turns/{turn_id}. A refusal takes the place of the answer.
+//
+// A finished turn is read with GET /api/v1/turns/{turn_id} and drawn by content_state.
+
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { trustedEventsUrl, signInUrl } from "../api/base";
+import {
+  readAnswer,
+  readCitation,
+  readEvidenceItem,
+  readReceipt,
+  readRefusal,
+  readWithheld,
+  type Citation,
+  type EvidenceItem,
+  type FiledAnswer,
+  type Receipt,
+  type Refusal,
+  type Withheld,
+} from "../api/content";
+import type { Context, Route } from "../api/generated/model";
+import { ApiError } from "../api/http";
+import { cancelTurn, readTurn } from "../api/portal";
+import { openTurnStream } from "../api/turnStream";
+import { RefusalPanel } from "../components/RefusalPanel";
+import { modelRouteView } from "../lib/modelRoute";
+import { useMemory, type SentQuestion } from "../state/memory";
+import { useContexts, useMe } from "../state/queries";
+import { asApiError, useSendTurn } from "../state/sendTurn";
+import type { RefusalAction } from "../text/refusals";
+import { progressLine, routeChip, routeReason } from "../text/status";
+import { AnswerView } from "./AnswerView";
+
+export const RUNNING_STATUSES: ReadonlySet<string> = new Set(["received", "running", "filing"]);
+
+const STATUS_WORDS: Record<string, string> = {
+  received: "Being answered",
+  running: "Being answered",
+  filing: "Being answered",
+  answered: "Answered",
+  refused: "Refused",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  interrupted: "Interrupted",
+  not_recorded: "Not recorded",
+};
+
+export function statusWords(status: string): string {
+  return STATUS_WORDS[status] ?? status;
+}
+
+export const RESTRICTED_SINCE =
+  "This answer relied on information that has since been restricted. Ask again.";
+export const ERASED = "The text of this answer has been erased. The record that it existed remains.";
+export const NO_LONGER_ENTITLED = "You no longer hold this working context. The answer cannot be opened.";
+export const NO_RECEIPT = "This answer has no receipt, so it is not shown.";
+export const CONNECTION_LOST = "The connection was lost";
+
+// ---------------------------------------------------------------------------------------
+// Actions of a refusal and "change" on the agent chip: a new turn, from the question still
+// in memory. Without it, "Ask again" and "Build one" open /ask.
+// ---------------------------------------------------------------------------------------
+
+function useTurnActions(sent: SentQuestion | undefined) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { send, error, sending } = useSendTurn();
+
+  const onAction = (action: RefusalAction) => {
+    switch (action) {
+      case "choose_context":
+        navigate("/contexts");
+        return;
+      case "new_question":
+        navigate("/ask");
+        return;
+      case "sign_in_again":
+        window.location.assign(signInUrl(location.pathname, true));
+        return;
+      case "sign_in":
+        navigate(`/signin?next=${encodeURIComponent(location.pathname)}`);
+        return;
+      case "build_one":
+        if (sent) void send({ ...sent.request, conversation_id: null, build_if_missing: true });
+        else navigate("/ask");
+        return;
+      case "ask_again":
+      case "try_again":
+        if (sent) void send({ ...sent.request, conversation_id: null });
+        else navigate("/ask");
+        return;
+      case "reload_contexts":
+        return;
+    }
+  };
+  return { onAction, send, sendError: error, sending };
+}
+
+// ---------------------------------------------------------------------------------------
+// The agent chip of a turn, with "change"
+// ---------------------------------------------------------------------------------------
+
+interface Alternative {
+  agent: string;
+  display_name: string;
+}
+
+function alternatives(route: Route, context: Context | null): Alternative[] {
+  const out: Alternative[] = [];
+  for (const a of route.alternatives) {
+    const agent = typeof a === "string" ? a : typeof (a as Alternative)?.agent === "string" ? (a as Alternative).agent : null;
+    if (!agent || agent === route.agent) continue;
+    const named = typeof a === "object" && a !== null && typeof (a as Alternative).display_name === "string";
+    const display =
+      (named ? (a as Alternative).display_name : null) ??
+      context?.agents.find((x) => x.agent === agent)?.display_name ??
+      agent;
+    out.push({ agent, display_name: display });
+  }
+  return out;
+}
+
+function AgentChip({
+  route,
+  turnId,
+  sent,
+  running,
+}: {
+  route: Route;
+  turnId: string;
+  sent: SentQuestion | undefined;
+  running: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const me = useMe().data;
+  const contexts = useContexts().data?.items ?? [];
+  const context = sent ? (contexts.find((c) => c.context_id === sent.request.context_id) ?? null) : null;
+  const { send, sendError, sending, onAction } = useTurnActions(sent);
+  const options = alternatives(route, context);
+  // "change" needs the question in memory and a context to show each model route from.
+  const canChange = sent !== undefined && context !== null && options.length > 0;
+
+  const change = async (agent: string, routes: ("local" | "hosted")[]) => {
+    if (!sent) return;
+    if (running) {
+      try {
+        await cancelTurn(turnId);
+      } catch {
+        // a turn that has finished in the meantime cannot be cancelled; the new one is sent anyway
+      }
+    }
+    await send({ ...sent.request, agent: agent as typeof sent.request.agent, conversation_id: null, shown_model_routes: routes });
+  };
+
+  return (
+    <div className="agent-chip-line">
+      <span className="chip">{routeChip(route.display_name, route.routed)}</span>{" "}
+      <span className="reason">{routeReason(route.reason_code)}</span>{" "}
+      {canChange && (
+        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+          change
+        </button>
+      )}
+      {open && context && me && (
+        <ul className="alternatives">
+          {options.map((o) => {
+            const view = modelRouteView(context, o.agent, me.region);
+            return (
+              <li key={o.agent}>
+                <p className="model-route">{view.line}</p>
+                <button
+                  type="button"
+                  disabled={!view.permitted || sending}
+                  onClick={() => void change(o.agent, view.routes)}
+                >
+                  Ask the {o.display_name} instead
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {sendError && (
+        <RefusalPanel code={sendError.code} message={sendError.message} auditRef={sendError.auditRef} onAction={onAction} />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// A running turn
+// ---------------------------------------------------------------------------------------
+
+interface Collected {
+  evidence: EvidenceItem[];
+  text: string | null;
+  citations: Citation[];
+  withheld: Withheld | null;
+  receipt: Receipt | null;
+  error: Refusal | null;
+}
+
+type Outcome = { kind: "filed"; filed: FiledAnswer } | { kind: "refused"; refusal: Refusal };
+
+function LiveTurn({ turnId, sent, onRead }: { turnId: string; sent: SentQuestion | undefined; onRead: () => void }) {
+  const [progress, setProgress] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route | null>(sent?.created.route ?? null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [lost, setLost] = useState(false);
+  const [cancelError, setCancelError] = useState<ApiError | null>(null);
+  const collected = useRef<Collected | null>(null);
+  const eventsUrl = trustedEventsUrl(sent?.created.events_url, turnId);
+  const question = sent?.request.question ?? null;
+  const { onAction } = useTurnActions(sent);
+
+  useEffect(() => {
+    const c: Collected = { evidence: [], text: null, citations: [], withheld: null, receipt: null, error: null };
+    collected.current = c;
+    const stream = openTurnStream(eventsUrl, {
+      onEvent: ({ kind, data }) => {
+        switch (kind) {
+          case "status": {
+            const line = progressLine(data.code, data.detail);
+            if (line) setProgress(line);
+            return;
+          }
+          case "route":
+            if (typeof data.display_name === "string") setRoute(data as unknown as Route);
+            return;
+          case "evidence": {
+            const item = readEvidenceItem(data);
+            if (item) c.evidence.push(item);
+            return;
+          }
+          case "text":
+            if (typeof data.text === "string") c.text = data.text;
+            return;
+          case "citation": {
+            const citation = readCitation(data);
+            if (citation) c.citations.push(citation);
+            return;
+          }
+          case "withheld":
+            c.withheld = readWithheld(data);
+            return;
+          case "receipt":
+            c.receipt = readReceipt(data);
+            return;
+          case "error":
+            c.error = readRefusal(data);
+            return;
+          case "done":
+            if (c.error) {
+              setOutcome({ kind: "refused", refusal: c.error });
+            } else if (data.status === "answered" && c.text !== null && c.receipt !== null) {
+              setOutcome({
+                kind: "filed",
+                filed: {
+                  question,
+                  answer: { text: c.text, citations: c.citations },
+                  evidence: c.evidence,
+                  withheld: c.withheld,
+                  receipt: c.receipt,
+                },
+              });
+            } else {
+              onRead(); // the events are gone or incomplete: read the stored turn
+            }
+            return;
+        }
+      },
+      onLost: () => setLost(true),
+    });
+    return () => stream.close();
+  }, [eventsUrl, question, onRead]);
+
+  const cancel = async () => {
+    setCancelError(null);
+    try {
+      await cancelTurn(turnId);
+    } catch (e) {
+      const err = asApiError(e);
+      if (err.code !== "turn_finished") setCancelError(err);
+    }
+  };
+
+  const running = outcome === null && !lost;
+  return (
+    <div className="turn">
+      {route && <AgentChip route={route} turnId={turnId} sent={sent} running={running} />}
+      {outcome === null && question !== null && <p className="question">{question}</p>}
+      {running && (
+        <div className="progress">
+          <p aria-live="polite">{progress ?? "Sending your question..."}</p>
+          <button type="button" onClick={() => void cancel()}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {lost && outcome === null && (
+        <div className="refusal" role="alert">
+          <p>{CONNECTION_LOST}</p>
+          <button type="button" onClick={onRead}>
+            Reload answer
+          </button>
+        </div>
+      )}
+      {cancelError && <RefusalPanel code={cancelError.code} message={cancelError.message} auditRef={cancelError.auditRef} />}
+      {outcome?.kind === "filed" && <AnswerView filed={outcome.filed} idPrefix={turnId} />}
+      {outcome?.kind === "refused" && (
+        <>
+          {question !== null && <p className="question">{question}</p>}
+          <RefusalPanel
+            code={outcome.refusal.code}
+            message={outcome.refusal.message}
+            auditRef={outcome.refusal.audit_ref}
+            onAction={onAction}
+            allow={(a) => a !== "build_one" || outcome.refusal.can_build}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// A stored turn
+// ---------------------------------------------------------------------------------------
+
+function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuestion | undefined; onPending: () => void }) {
+  const query = useQuery({
+    queryKey: ["turn", turnId],
+    queryFn: () => readTurn(turnId),
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const { onAction } = useTurnActions(sent);
+  const contentState = query.data?.turn.content_state;
+
+  useEffect(() => {
+    if (contentState === "pending") onPending();
+  }, [contentState, onPending]);
+
+  if (query.isPending) return <p className="turn">Opening the answer...</p>;
+  if (query.isError) {
+    const err = asApiError(query.error);
+    return (
+      <div className="turn">
+        <RefusalPanel
+          code={err.code}
+          message={err.message}
+          auditRef={err.auditRef}
+          sentence={err.code === "not_entitled" ? NO_LONGER_ENTITLED : undefined}
+          onAction={err.code === "not_entitled" ? undefined : onAction}
+        />
+      </div>
+    );
+  }
+
+  const turn = query.data.turn;
+  const chip = turn.route && typeof turn.route.display_name === "string" && (
+    <AgentChip route={turn.route} turnId={turnId} sent={sent} running={false} />
+  );
+
+  switch (turn.content_state) {
+    case "shown": {
+      const answer = readAnswer(turn.answer);
+      const receipt = readReceipt(turn.receipt);
+      if (!answer || !receipt) {
+        return (
+          <div className="turn">
+            {chip}
+            {turn.question !== null && <p className="question">{turn.question}</p>}
+            <p className="refusal">{NO_RECEIPT}</p>
+          </div>
+        );
+      }
+      const filed: FiledAnswer = {
+        question: turn.question,
+        answer,
+        evidence: turn.evidence.map(readEvidenceItem).filter((e): e is EvidenceItem => e !== null),
+        withheld: readWithheld(turn.withheld),
+        receipt,
+      };
+      return (
+        <div className="turn">
+          {chip}
+          <AnswerView filed={filed} idPrefix={turnId} />
+        </div>
+      );
+    }
+    case "pending":
+      return <p className="turn">Being answered...</p>;
+    case "restricted_since":
+      return (
+        <div className="turn">
+          {turn.question !== null && <p className="question">{turn.question}</p>}
+          <p className="notice">{RESTRICTED_SINCE}</p>
+        </div>
+      );
+    case "erased":
+      return (
+        <div className="turn">
+          <p className="notice">{ERASED}</p>
+        </div>
+      );
+    default: {
+      const refusal = readRefusal(turn.refusal);
+      return (
+        <div className="turn">
+          {chip}
+          {turn.question !== null && <p className="question">{turn.question}</p>}
+          <p className="status-words">{statusWords(turn.status)}</p>
+          {refusal && (
+            <RefusalPanel
+              code={refusal.code}
+              message={refusal.message}
+              auditRef={refusal.audit_ref}
+              onAction={onAction}
+              allow={(a) => a !== "build_one" || refusal.can_build}
+            />
+          )}
+        </div>
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+
+export function TurnView({ turnId, pointerStatus }: { turnId: string; pointerStatus: string }) {
+  const { sentQuestion } = useMemory();
+  const sent = sentQuestion(turnId);
+  const [mode, setMode] = useState<"live" | "read">(RUNNING_STATUSES.has(pointerStatus) ? "live" : "read");
+  // live -> read -> live at most twice, so a stream that ends while the stored turn still
+  // says "pending" cannot loop.
+  const switches = useRef(0);
+
+  const toRead = useCallback(() => setMode("read"), []);
+  const toLive = useCallback(() => {
+    if (switches.current >= 2) return;
+    switches.current += 1;
+    setMode("live");
+  }, []);
+
+  return mode === "live" ? (
+    <LiveTurn turnId={turnId} sent={sent} onRead={toRead} />
+  ) : (
+    <ReadTurn turnId={turnId} sent={sent} onPending={toLive} />
+  );
+}

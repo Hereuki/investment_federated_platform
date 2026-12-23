@@ -6,7 +6,6 @@ import sys
 
 import pytest
 
-from ifp_common.stub import NOT_IMPLEMENTED_MESSAGE
 
 
 def test_healthz_answers_200(client):
@@ -15,19 +14,31 @@ def test_healthz_answers_200(client):
     assert response.json() == {"status": "ok", "service": "agent-trading-m001", "cell": "eu"}
 
 
-def test_readyz_answers_200(client):
+def test_readyz_reports_the_team_layer_not_ready(client):
+    # The real runtime (branch 20) needs the team layer of api/agent-runtime.md, section 3. This
+    # image still copies the skeleton's team/ placeholder: generated is false and no run starts
+    # until branch 25 gives it its layer.
     response = client.get("/readyz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ready", "checks": {}}
+    assert response.status_code == 503
+    assert response.json()["checks"]["generated"] is False
 
 
-@pytest.mark.parametrize("method,path", [("GET", "/"), ("POST", "/v1/runs")])
-def test_every_other_path_answers_501_with_the_standard_error_body(client, method, path):
+@pytest.mark.parametrize("method,path,status,code", [
+    ("POST", "/v1/runs", 401, "assertion_missing"),  # only ask-service may start a run
+    ("GET", "/", 404, "not_found"),
+])
+def test_the_runtime_answers_as_the_real_runtime(client, tmp_path, method, path, status, code):
+    import json
+
+    from ifp_common.keys import KeySet
+
+    (tmp_path / "public").mkdir()
+    (tmp_path / "public" / "keys.json").write_text(json.dumps({"cell": "eu", "keys": []}))
+    (tmp_path / "public" / "keys.json").chmod(0o444)
+    client.app.state.keyset = KeySet.load(str(tmp_path), cell="eu")  # a key folder with no key in it
     response = client.request(method, path)
-    assert response.status_code == 501
-    assert response.json() == {
-        "error": {"code": "not_implemented", "message": NOT_IMPLEMENTED_MESSAGE, "audit_ref": None}
-    }
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
 
 
 def test_a_missing_setting_stops_the_start_with_a_clear_message(env):

@@ -21,7 +21,7 @@ Paths of the agents instance:
 |---|---|
 | `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4 |
 | the same path, a platform operation | 501 `not_implemented` after the credential checks (steps 1 to 5): `semantic_search`, `series_at`, `catalog_lookup` branch 26; `request_build` branch 27; `latest_value` branch 30 |
-| `POST /v1/_platform/restriction_check` (5.5) | built |
+| `POST /v1/_platform/restriction_check` (5.5) | built. It is the query API's part of reopening a stored answer (design 4.5 calls it `reopen_answer`; the contracts split it: ask-service fetches the answer from audit-service, which checks owner and wall scope itself, then asks this path with the reopen session, which has no run). There is no `/v1/<contract>/reopen_answer` (QRY-21, branch 32) |
 | `GET /openapi/<contract>.json` (5.3) | built |
 | `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | 501 after the credential checks (another contract: 404). Branch 26 |
 | `POST /v1/<contract>/<operation>/other-region` (9.1) | 501 after the credential checks, for a total (another operation: 404). Branch 34 |

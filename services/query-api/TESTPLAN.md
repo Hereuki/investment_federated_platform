@@ -28,6 +28,7 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | QRY-14 | L3 | `test_qry_14_case_18_a_restriction_removes_the_fact_and_sets_the_standing_notice` (a restriction added and removed at the real registry with an approval token); L1: `test_qry_14_case_18_*`, `test_a_restricted_subject_removes_its_fact` | pass |
 | QRY-20 | L1 | `test_qry_20_case_9_only_the_own_openapi_document_and_tool_list`; L3 in `test_qry_04_05_07_refusals_on_the_stack` | pass |
 | QRY-27 | L3 | REST part: `test_qry_27_generated_requests_against_the_openapi_document_rest_part`, for the five agent contracts in all eight EU scopes with a build: valid requests, unknown field, not an object, a parameter missing, of the wrong type, breaking its pattern; no 5xx, every 200 an envelope of the document's schema that verifies, every error the standard body. The platform operations and the other-region form: `test_qry_27_platform_operations_and_the_other_region_form` | REST part pass; the rest expected to fail until 26, 27, 34 |
+| QRY-21 | L1, L3 | The query API's half (branch 32): `tests/test_reopen.py`: restriction_check with the reopen session ask-service opens (no run, conversation, turn or question hash): the owner's stored envelope is checked (200, audited as a query of that session); a cited fact restricted since is named, the entity never; an envelope of another wall scope 403 `envelope_foreign_session`; only ask-service may ask; no `/v1/<contract>/reopen_answer` exists (404). "Another person with the same wall scope" is refused by audit-service itself (AUD-09) and at L3 in `services/ask-service/l3/tests/test_slim.py::test_qry21_aud08_aud09_*` | L1 pass; L3 written, not run yet - integration |
 | QRY-31 | L1, L2 | `test_qry_31_release_loaded_carries_the_fingerprints_of_the_baked_files` (L1, with the retry), `test_qry_31_release_loaded_carries_the_fingerprint_of_the_baked_files` (L2, in `aud.event`); step 9: written once audit-service comes back | pass |
 
 ## Other cases of the contract (section 14) covered now
@@ -64,7 +65,6 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 | QRY-22, case 23 | 27 `feat/serving-builds-on-request` |
 | QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
 | QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
-| QRY-21 | 32 `feat/portal-history-and-reopen` |
 | QRY-25, QRY-26, case 27 | 33 `feat/systems-door` |
 | case 29, 32; QRY-27 for `*/other-region` | 34 `feat/xregion-broker` |
 | QRY-23, QRY-30 (full), QRY-27 for every contract in `contract-tests` | 35 `feat/proof-barrier-and-contract-tests` |

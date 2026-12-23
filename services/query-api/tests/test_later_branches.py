@@ -54,13 +54,6 @@ def test_qry_18_19_the_mcp_tool_list_and_the_same_facts_over_mcp(instance):
     assert response.status_code == 200 and response.json()["result"]["tools"]
 
 
-@until("32 feat/portal-history-and-reopen")
-def test_qry_21_reopen_answer_by_the_owner(instance):
-    token, claims = instance.session()
-    response = instance("agent-risk-m001", "POST", "/v1/risk/reopen_answer", json={"ref": "x"}, bearer=token)
-    assert response.status_code == 200
-
-
 @until("27 feat/serving-builds-on-request")
 def test_qry_22_case_23_request_build_queues_a_build(instance):
     token, claims = instance.session()

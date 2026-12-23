@@ -16,7 +16,9 @@ COPY services/llm-egress/app /app/app
 RUN python -m compileall -q /app/app
 USER 10001:10001
 EXPOSE 8000
-CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
+# An asyncio server, not an ASGI application (api/llm-egress.md, 2): it ends with exit code 0
+# on SIGTERM by itself.
+CMD ["python", "-m", "app.main"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
 FROM service AS test

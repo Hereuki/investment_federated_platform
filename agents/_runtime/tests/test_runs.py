@@ -329,6 +329,34 @@ def test_case5_the_same_run_twice_and_a_third_run_at_once(world):
     assert status == 200 and done(events)["outcome"] == "final"
 
 
+def test_case5_a_consumer_that_stops_reading_at_done_frees_the_place(world):
+    """ask-service reads a run's stream up to `done` and closes the connection: the server never
+    asks the stream for another item. The place must be free when `done` is handed out, or every
+    later run of the container is refused 429 agent_busy (found on the full stack in branch 22)."""
+    import asyncio
+    import sys
+
+    supervisor = world.runtime.supervisor
+
+    async def go():
+        freed = []
+        for _ in range(3):  # more runs than places, one after the other
+            run = supervisor.reserve("run_" + os.urandom(16).hex(), "ses_" + os.urandom(16).hex(), os.urandom(16).hex())
+            line = json.dumps({"event": "done", "data": {"run_id": run.run_id, "outcome": "final", "steps": 1,
+                                                         "operations": 0}, "steps": 1, "operations": 0})
+            run.process = await asyncio.create_subprocess_exec(sys.executable, "-c", f"print({line!r})",
+                                                               stdout=asyncio.subprocess.PIPE)
+            stream = supervisor.stream(run)
+            async for item in stream:
+                if "event: done" in item:
+                    break  # stop at done; the generator is neither resumed nor closed
+            freed.append(run.run_id not in supervisor.active and run.finished)
+        return freed
+
+    assert asyncio.run(go()) == [True, True, True]
+    assert supervisor.active == {}
+
+
 # ------------------------------------------------------------------ ART-10, case 3
 
 

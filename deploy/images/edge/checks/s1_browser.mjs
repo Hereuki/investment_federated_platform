@@ -141,7 +141,7 @@ try {
     const ref = receipt?.match(/evt_[0-9a-f]{32}/)?.[0];
     check("WEB-09: the Receipt has an audit reference", Boolean(ref), ref);
     check("WEB-09: the Receipt names the model that answered and where it ran",
-      /(Local model .+, ran in the|Hosted model .+, ran outside)/.test(receipt ?? ""), receipt?.match(/(Local|Hosted) model[^A-Z]*/)?.[0]);
+      /(Local model .+, ran in the|Hosted model .+, ran outside)/.test(receipt ?? ""), receipt?.match(/(Local|Hosted) model [^.]*/)?.[0]);
     if (ref) console.log(`RECEIPT ${ref}`);
   }
 

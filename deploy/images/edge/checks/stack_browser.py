@@ -46,8 +46,8 @@ check(f"EDG-12: rob.risk signs in on 8080 through the door: {' -> '.join(f'{s}:{
 seen = {}
 for url, raw in rob.set_cookies:
     name, value, flags = attributes(raw)
-    if value:
-        seen[name] = flags
+    if value.strip('"') and flags.get("max-age") != "0":  # the cookie as set, not its deletion
+        seen.setdefault(name, flags)
 session = seen.get("ifp_eu_session", {})
 check("EDG-12: the cookie ifp_eu_session is HttpOnly", "httponly" in session, session)
 check("EDG-12: ifp_eu_session is SameSite=Lax", session.get("samesite", "").lower() == "lax", session.get("samesite"))

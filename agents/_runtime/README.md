@@ -24,7 +24,7 @@ and `TESTPLAN.md` here.
 | MCP surface (official SDK client, stateless revision 2026-07-28) | built, tested against a stand-in; query-api answers MCP 501 until branch 26 |
 | 8 the team layer, files only, checked at start and by the image test | built |
 | The Risk team layer (`agents/risk`) | built: `agent-risk-m001-<cell>`, `agent-risk-m002-<cell>` run it |
-| The other four team layers | branch 25: their images still copy the skeleton's `team/`, so they start, report `generated: false` and refuse every run |
+| The other four team layers (`agents/research`, `client`, `trading`, `ops`) | built in branch 25: all sixteen agent containers report `generated: true`; the checks of the five teams are in `checks/teams/` |
 
 ## For the branches that use it
 
@@ -178,6 +178,11 @@ Where the contract was silent or said two things:
 5. **Errors handed back in `guided` mode.** A refused operation is handed back as its code with
    `request_id` null (the gateway accepts that before the first step), so the answer of record
    names the reason (ART-05).
+4a. **Routing entries of platform operations** (branch 25). The routing form may name a platform
+   operation of the contract (`generated-layout.md` 4.5 limits only `publish_test` to templates;
+   research, trading and ops have such entries). Such an entry is chosen by the same question
+   only (step 2), never by shared words; an entry naming an operation the contract does not have
+   still makes the layer not ready. Before branch 25 every such layer was refused.
 6. **`max_steps` of `agent.yaml`** limits `model` runs in the runtime too: after that many steps
    the run ends with `error` `step_limit_reached` (the gateway's own limit is 8).
 7. **A requested tool outside the contract** (ART-04) is never called; the run ends (`error`

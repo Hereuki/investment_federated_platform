@@ -1,0 +1,143 @@
+# The stack test of branch 25 (level L3): the four new team images, run as the cell runs them,
+# beside the Risk agent of the runtime's stack test. Run with
+#
+#     sh agents/_runtime/checks/teams/l3.sh
+#
+# This file is laid over services/query-api/compose.test.yaml (the real platform around the query
+# API: databases, jobs, ingestion, audit, Keycloak, catalog, registry, session-service, opa, ten
+# Ontop slots, the builder with first-builds making the eight EU builds, query-api) and
+# agents/_runtime/compose.test.yaml (the real gateway with LOCAL_ROUTE=stub, agent-risk-m001-eu,
+# the test client `ask` that plays ask-service). This file adds the images of the four teams and
+# one container of each, configured as deploy/compose/cell-eu.yaml configures them: 128 MiB
+# without swap, read-only, uid 10001, no volume but the keys, and only on the agent network with
+# query-api, the gateway and the test client.
+#
+# Paths are relative to services/query-api/ (the first file's folder). Project name, no published
+# port, named volumes only, no bind mount, no Docker socket: as the first file.
+
+x-health: &health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-agent: &agent
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  mem_limit: 128m
+  memswap_limit: 128m
+  networks: [agent]
+  healthcheck: *health
+
+x-agent-env: &agent-env
+  IFP_CELL: eu
+  IFP_REGION: EU
+  IFP_KEYS_DIR: /run/ifp/keys
+  IFP_LOG_LEVEL: info
+  QUERY_URL: "http://query-api-eu:8000"
+  LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+
+services:
+  # ---- images (never run)
+  image-agent-research:
+    image: ${L2_PROJECT:-ifp-t25}/agent-research
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/research/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+  image-agent-client:
+    image: ${L2_PROJECT:-ifp-t25}/agent-client
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/client/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+  image-agent-trading:
+    image: ${L2_PROJECT:-ifp-t25}/agent-trading
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/trading/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+  image-agent-ops:
+    image: ${L2_PROJECT:-ifp-t25}/agent-ops
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/ops/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+
+  # ---- one container per new team, as the cell runs it
+  agent-research-public-eu:
+    <<: *agent
+    image: ${L2_PROJECT:-ifp-t25}/agent-research
+    environment:
+      <<: *agent-env
+      IFP_SERVICE: agent-research-public
+      AGENT_ID: research
+      AGENT_WALL_SCOPE: eu-public
+      AGENT_SURFACE: mcp
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-research-public}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-agent-research: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  agent-client-m001-eu:
+    <<: *agent
+    image: ${L2_PROJECT:-ifp-t25}/agent-client
+    environment:
+      <<: *agent-env
+      IFP_SERVICE: agent-client-m001
+      AGENT_ID: client
+      AGENT_WALL_SCOPE: eu-m001
+      AGENT_SURFACE: rest
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-client-m001}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-agent-client: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  agent-trading-m001-eu:
+    <<: *agent
+    image: ${L2_PROJECT:-ifp-t25}/agent-trading
+    environment:
+      <<: *agent-env
+      IFP_SERVICE: agent-trading-m001
+      AGENT_ID: trading
+      AGENT_WALL_SCOPE: eu-m001
+      AGENT_SURFACE: rest
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-trading-m001}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-agent-trading: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  agent-ops-public-eu:
+    <<: *agent
+    image: ${L2_PROJECT:-ifp-t25}/agent-ops
+    environment:
+      <<: *agent-env
+      IFP_SERVICE: agent-ops-public
+      AGENT_ID: ops
+      AGENT_WALL_SCOPE: eu-public
+      AGENT_SURFACE: mcp
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-ops-public}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    depends_on:
+      image-agent-ops: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}

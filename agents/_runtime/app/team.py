@@ -176,7 +176,10 @@ def load_team(agent: str, surface: str, team_dir: str = TEAM_DIR) -> Team:
     questions = []
     for entry in form["questions"]:
         expect = entry.get("expect") if isinstance(entry, dict) else None
-        if not isinstance(expect, dict) or expect.get("operation") not in operations:
+        # An entry may name a template or a platform operation of the contract
+        # (generated-layout.md 4.5: only publish tests are limited to templates).
+        if not isinstance(expect, dict) or (expect.get("operation") not in operations
+                                            and expect.get("operation") not in platform):
             raise TeamProblem("the routing form names an operation the contract does not have")
         if "facts" in expect or "fact_count" in expect or "must_not_contain" in entry:
             raise TeamProblem("the routing form holds expected values: only the test form may")

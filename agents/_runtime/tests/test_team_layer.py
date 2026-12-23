@@ -19,8 +19,6 @@ import yaml
 from conftest import TEST_DATA, team_layer
 
 AGENTS = ("research", "risk", "client", "trading", "ops")
-UNTIL_25 = pytest.mark.xfail(strict=True, reason="expected to fail until 25 feat/agents-widening: the team "
-                                                 "layers of the other four agents")
 
 
 def section3(agent: str) -> set[tuple[str, str]]:
@@ -91,7 +89,6 @@ def test_case11_the_risk_dockerfile_is_a_team_layer_only():
     assert dockerfile_problems(_dockerfile("risk"), "risk") == []
 
 
-@UNTIL_25
 @pytest.mark.parametrize("agent", [agent for agent in AGENTS if agent != "risk"])
 def test_case11_the_other_dockerfiles_are_team_layers_only(agent):
     assert dockerfile_problems(_dockerfile(agent), agent) == []

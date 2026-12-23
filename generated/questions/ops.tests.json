@@ -304,6 +304,142 @@
         "routing",
         "suggestion"
       ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-EU-0001",
+              "jurisdiction": "JUR-LU"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-US-"
+        ],
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q6",
+      "question": "Where is fund FND-{CELL}-0001 domiciled and which regime applies?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-US-0001",
+              "jurisdiction": "JUR-US"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-EU-"
+        ],
+        "operation": "fund_profile",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q6",
+      "question": "Where is fund FND-{CELL}-0001 domiciled and which regime applies?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-EU-0001",
+              "regulation": "REG-EU-02"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-US-"
+        ],
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-EU-0001"
+        }
+      },
+      "id": "ops-q6b",
+      "question": "Where is fund FND-{CELL}-0001 domiciled and which regime applies?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "fund": "FND-US-0001",
+              "regulation": "REG-US-02"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "RESMARK-EU-"
+        ],
+        "operation": "fund_regulation",
+        "parameters": {
+          "fund": "FND-US-0001"
+        }
+      },
+      "id": "ops-q6b",
+      "question": "Where is fund FND-{CELL}-0001 domiciled and which regime applies?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
     }
   ]
 }

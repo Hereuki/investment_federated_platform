@@ -1,38 +1,43 @@
 # Test plan: agent-client
 
-full plan: docs/test-plans/agent-client.md
+Full plan: `docs/test-plans/agent-client.md`. The cases of the runtime itself are in
+`agents/_runtime/TESTPLAN.md`; the L3 and L4 scripts in `agents/_runtime/checks/teams/README.md`.
 
-## Skeleton cases (implemented now)
+## L1 - `docker build -f agents/client/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .`
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f agents/client/Dockerfile --target test .` from the repository root.
-The cases of the runtime itself are in `agents/_runtime/TESTPLAN.md`.
+| Case | Test |
+|---|---|
+| the image: health, `AGENT_IMAGE`, another agent refused, a missing setting, exactly the files of section 3, no test form, no `team/`, read-only files, the layer loads on REST and is refused on MCP | `tests/test_image.py` |
+| ACL-01 (the image's part) | `tests/test_client.py::test_acl01_*`: compiled templates with the identity check; the compiled contract is the source contract; the tool list; no total |
+| ACL-01, ACL-02 (in full) | `docker build --target test -f compiler/Dockerfile .`; `docker build -f tests/semantics/Dockerfile --target test .` |
+| ACL-02 (the image's part) | `test_acl02_*`: every operation has a publish test; guided routing of every routing question, eu/us, m001/m002 |
+| the data of ACL-03, ACL-04, ACL-05, ACL-10, ACL-14 | `test_acl03_*`, `test_acl04_*`, `test_acl05_*`, `test_acl10_*`, `test_acl14_*` (no deal-event class or relation in the contract or the spec) |
 
-| # | Case | Test |
-|---|---|---|
-| 1 | `GET /healthz` answers 200 with exactly `status`, `service`, `cell` | `test_healthz_answers_200` |
-| 2 | `GET /readyz` answers 503 with `generated: false`: the real runtime (branch 20) needs the team layer of `api/agent-runtime.md` 3, which this image gets in branch 25 | `test_readyz_reports_the_team_layer_not_ready` |
-| 3 | the real runtime's answers: a run without ask-service's assertion is 401 `assertion_missing`; an unknown path 404 | `test_the_runtime_answers_as_the_real_runtime` |
-| 4 | a missing setting stops the start: exit code not 0, plain message, no traceback | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 5 | the image carries `AGENT_IMAGE=client` | `test_the_image_knows_which_agent_it_is` |
-| 6 | the image refuses to run as another agent | `test_the_image_refuses_to_run_as_another_agent` |
-| 7 | the team layer is in the image | `test_the_team_layer_is_in_the_image` |
+## L3 - `sh agents/_runtime/checks/teams/l3.sh` (project `ifp-t25`)
 
-## Source files of the team (checked now)
+| Case | Step |
+|---|---|
+| the image test | 0: `ifp/agent-client` = `ifp/agent-runtime` + exactly the six files of section 3 |
+| a run through the real container | 3: `clara.client` in eu-m001, "Which investment restrictions apply to mandate M-EU-001?", three times in a row: final, one envelope verified, the two restrictions, one citation each |
+| container hardening, logs, stop | 4 to 6 |
 
-`contract.yaml`, `projection.yaml`, `templates/`, `questions.yaml`, `instructions.md` and
-`agent.yaml` are checked by the semantics checker, together with the files of the other
-agents. From the repository root:
+## L4 - `COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh`
 
-```
-docker build -f tests/semantics/Dockerfile --target test .
-```
+| Case | Where |
+|---|---|
+| ACL-03 | step 3, suites eu-m001 (`clara.client`) and eu-m002 (`chen.client`): every test question answered, filed, verified, the test form's facts, one verified citation per fact, no `must_not_contain` |
+| ACL-04 | step 3: "Who is the client of this mandate and what are its restrictions?" in each mandate: each sees only its own client; no marker of the other |
+| ACL-05 | step 3: `clara.client` in eu-m001 asks about M-EU-002's client: nothing of it; a follow-up in another context is 409 `conversation_pinned` (shown with `rob.risk`: no client manager holds both mandates) |
+| ACL-06 | step 4: `clara.client` at the US portal: no EU context; a turn for eu-m001 refused |
+| ACL-10 | step 3: `client-q3` cites the stand-in regulation `REG-EU-01` |
+| ACL-14 | step 3 (the answer) and step 6 (both Client builds of serving-db-eu hold no text marker of the deal event `DEAL-EU-0001`; the Research rl01 build does; no Client build's walls hold a restricted list) |
+| ACL-15 | step 5: as `agent-client-m001-eu` itself: a Research operation and an operation outside the contract are 404 `not_found`, the own operation answers |
 
-`agents/TESTPLAN.md` lists what is checked. Every test question of `questions.yaml` that runs
-a template of this agent is run on a sample world and on the generated demo data, and its
-expected facts are compared. These are the checks of level L1 of the full plan.
+## Later (written, expected to fail)
 
-## Later
+ACL-07, ACL-08: branch 31; ACL-09: branch 29; ACL-11: branch 35; ACL-12, ACL-13: branch 32
+(`tests/test_client.py`). The US cell's suites: branch 36.
 
-The cases of the running agent (levels L2 to L4 of the full plan: the compiler, the builder,
-the query API and the stack) come with the branches that build them.
+## Measured (branch 25)
+
+See the bottom of `agents/_runtime/checks/teams/README.md`.

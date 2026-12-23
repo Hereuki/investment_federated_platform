@@ -1,57 +1,69 @@
 # agent-research
 
-**Skeleton: stub.** This folder holds the image `ifp/agent-research`: the platform agent runtime
-(`agents/_runtime`) plus the team layer of the Research agent. Today the image only starts and
-reports healthy. A later branch builds the real thing in this same folder.
-
-## What it will do
-
-- `agent-research-public-<cell>`, `agent-research-rl01-<cell>`: One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
-
-Part of the default start. Source of this line: `docs/contracts/topology.yaml`.
+The image `ifp/agent-research`: the platform agent runtime (`agents/_runtime`) plus the team layer
+of the Research agent. Containers `agent-research-public-<cell>` (no wall) and
+`agent-research-rl01-<cell>` (restricted list `RL-<CELL>-01`) run it, one per wall scope. It
+answers questions about issuers: profile, peers, suppliers, officers, ESG scores, macro
+sensitivities, instruments and, in the restricted-list scope only, deal events. It calls the
+query API over **MCP** (`api/agent-runtime.md`, section 2).
 
 ## What is in this folder
 
 | Path | What |
 |---|---|
-| `Dockerfile` | starts from `ifp/agent-runtime`, adds `team/`, sets `AGENT_IMAGE=research` |
-| `team/` | the team layer: the thin part the Research team writes. A placeholder for now |
-| `tests/` | unit tests of this image |
-| `TESTPLAN.md` | the test cases |
+| `contract.yaml`, `projection.yaml`, `templates/`, `questions.yaml`, `instructions.md`, `agent.yaml` | the team's source files (`docs/contracts/generated-layout.md`, section 4); the compiler turns them into `generated/` |
+| `Dockerfile` | the team layer: `FROM ifp/agent-runtime`, `ENV AGENT_IMAGE=research`, and the six files of `api/agent-runtime.md` section 3, nothing else |
+| `tests/` | unit tests of this image (ARS cases) |
+| `TESTPLAN.md` | the test cases and the measured runs |
 
-The team's source files are in this same folder: `contract.yaml`, `projection.yaml`,
-`templates/`, `questions.yaml`, `instructions.md` and `agent.yaml`
-(`docs/contracts/generated-layout.md`, section 4). `agents/README.md` describes them, and the
-semantics checker checks them (`TESTPLAN.md`).
+The image holds, besides the runtime: `/app/agent.yaml` and `/app/generated/contracts/research.json`,
+`mcp/research.tools.json`, `openapi/research.openapi.json`, `instructions/research.md`,
+`questions/research.json` (the routing form, without expected values). The test form
+`research.tests.json` never enters it; there is no `team/` folder any more (no program code).
 
 ## Settings
 
-The settings are those of the runtime: see `agents/_runtime/README.md`. This image sets one
-itself, `AGENT_IMAGE=research`, and refuses to start with another `AGENT_ID`.
-
-Values in the topology for this agent:
+Those of the runtime (`agents/_runtime/README.md`). The image sets `AGENT_IMAGE=research` and
+refuses to start with another `AGENT_ID`.
 
 | Container | `IFP_SERVICE` | `AGENT_WALL_SCOPE` | `AGENT_SURFACE` |
 |---|---|---|---|
 | `agent-research-public-<cell>` | `agent-research-public` | `<cell>-public` | `mcp` |
 | `agent-research-rl01-<cell>` | `agent-research-rl01` | `<cell>-rl01` | `mcp` |
 
-## What the stub does now
-
-The same as the runtime stub: it reads its settings, answers `GET /healthz` and `GET /readyz`
-with 200, and answers every other path with 501 and the standard error body.
-
 ## Build and test
 
-Run from the repository root. Only Docker is needed. The images `ifp/python-base` and
-`ifp/agent-runtime` must exist first (`docker compose build` does that).
+From the repository root; Docker only. `ifp/agent-runtime` must exist first (`docker compose
+build python-base agent-runtime`, or `--build-context ifp/agent-runtime=docker-image://<tag>`).
 
 ```
 docker build -f agents/research/Dockerfile -t ifp/agent-research .
-docker build -f agents/research/Dockerfile --target test .
+docker build -f agents/research/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .   # L1
+docker build --target test -f compiler/Dockerfile .                 # ARS-01 in full (the compiler)
+docker build -f tests/semantics/Dockerfile --target test .          # ARS-02 in full (templates on fixture tables)
+sh agents/_runtime/checks/teams/l3.sh                               # L3: the image test, a run through the real container
+COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh   # L4 on the running platform
 ```
 
-## Not yet
+## Branch 25: done and deferred
 
-The team layer, and the generated contract, tool list and instructions of this agent
-(copied into the image at build time).
+- The team layer is real: every container of both cells reports `generated: true` and starts
+  runs. Guided mode plans every routing question of both scopes and both cells to exactly the
+  operations and parameters its test expects (L1).
+- `questions.yaml`: `research-q4-public` (the deal question in the no-wall scope, no fact) is a
+  routing entry too, so the agent of that scope calls `issuer_deal_events` and finds nothing,
+  as for any other issuer (ARS-04); the text was in the routing form already. New
+  `research-q10` "What do we know about Brightwater Utilities plc?" (the issuer's profile,
+  both scopes; ARS-04).
+- **The MCP surface of the query API answers 501 until branch 26.** Every operation this agent
+  calls is refused with `not_implemented`, so in the running platform its turns end `refused`
+  (`operation_failed`) without evidence. The L3 and L4 checks mark exactly that refusal as an
+  expected failure (decided from the agent's own log, per run) and pass on their own once
+  branch 26 is merged; any other failure is a FAIL. What is checked today: the container,
+  the team layer, the plan (the right operation and parameters reach the query API over MCP),
+  the run ending `final` at the gateway, and that nothing of the restricted list reaches the
+  no-wall scope (ARS-04 barrier part) - see `TESTPLAN.md`.
+- `research-q8` (`series_at`) and `research-q9` (`catalog_lookup`) are platform operations:
+  501 until branch 26.
+- The US containers run the same image with the topology's settings; they start healthy and
+  ready. Their stack cases (ARS-03 in the US cell, ARS-12) wait for branches 29 and 36.

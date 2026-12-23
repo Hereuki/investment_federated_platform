@@ -51,6 +51,44 @@
         "us"
       ],
       "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "issuer": "ISS-GL-0002",
+              "issuer_name": "Brightwater Utilities plc",
+              "sector": "SEC-A1a",
+              "sector_code": "A1a"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "DEAL-"
+        ],
+        "operation": "issuer_profile",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q10",
+      "question": "What do we know about Brightwater Utilities plc?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "fact_count": 2,
         "facts": [
           {
@@ -271,7 +309,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -297,7 +336,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {

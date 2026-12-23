@@ -114,12 +114,16 @@ questions:
       must_not_contain: ["WALLMARK-M{CELL}00"]
 
   # The same question without the restricted list: no fact, and no marker.
+  # A routing entry too, so that the agent of the public scope calls the
+  # operation and finds nothing (ARS-04), as it would for any other issuer.
+  # The question text is in the routing form already (research-q4); the
+  # entry adds no value of a walled record.
   - id: research-q4-public
     question: "Is there a pending deal involving Brightwater Utilities plc?"
     scopes: [public]
     cells: [eu]
     time: latest
-    use: [publish_test]
+    use: [publish_test, routing]
     expect:
       operation: issuer_deal_events
       parameters: { issuer: ISS-GL-0002 }
@@ -132,7 +136,7 @@ questions:
     scopes: [public]
     cells: [us]
     time: latest
-    use: [publish_test]
+    use: [publish_test, routing]
     expect:
       operation: issuer_deal_events
       parameters: { issuer: ISS-GL-0003 }
@@ -154,6 +158,22 @@ questions:
                     sector: SEC-A1a, sector_code: "A1a" }
       fact_count: 1
       must_not_contain: ["WALLMARK-"]
+
+  # What the view holds about the issuer on the restricted list, asked
+  # without the list (ARS-04): its profile, behind no wall, in both scopes.
+  - id: research-q10
+    question: "What do we know about Brightwater Utilities plc?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: issuer_profile
+      parameters: { issuer: ISS-GL-0002 }
+      facts:
+        - values: { issuer: ISS-GL-0002, issuer_name: "Brightwater Utilities plc",
+                    sector: SEC-A1a, sector_code: "A1a" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "DEAL-"]
 
   # Rule for the full answer: one fact per instrument whose issuer is
   # ISS-GL-0001. Only the ordinary share is planted, so no count is fixed.

@@ -53,7 +53,7 @@ questions:
     question: "What is the M-{CELL}-002 position in Northwind Energy SE?"
     scopes: [m001]
     time: latest
-    use: [publish_test]
+    use: [publish_test, routing]
     expect:
       operation: portfolio_position
       parameters: { portfolio: "PRT-{CELL}-M002", instrument: INS-GL-0001 }

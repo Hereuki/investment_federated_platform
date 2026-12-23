@@ -25,7 +25,8 @@ is a real process.
 | case 5 | `test_runs.py::test_case5_a_consumer_that_stops_reading_at_done_frees_the_place` (branch 22: a run's place is freed before `done` is handed out; ask-service stops reading at `done`, and the place stayed taken, so the third question to a container was refused 429 `agent_busy`) |
 | case 8 | `test_runs.py::test_case8_the_gateway_refuses_no_model_permitted` |
 | case 9 | `test_runs.py::test_case9_*` (every routing question of the scope: stream and logs) |
-| case 11 | `test_team_layer.py` (the Dockerfiles; a layer beyond its limits is not ready and starts no run) |
+| case 11 | `test_team_layer.py` (the Dockerfiles of all five agents - since branch 25 the other four are real team layers too; a layer beyond its limits is not ready and starts no run) |
+| routing entries of platform operations (branch 25) | `test_plan.py::test_every_team_layer_loads_with_its_platform_operation_entries`, `test_a_platform_operation_entry_is_chosen_by_the_same_question_only`, `test_a_routing_entry_naming_an_operation_outside_the_contract_is_still_refused` |
 | failure behaviour (section 9) | `test_runs.py`: gateway unreachable, query API unreachable, session closed, time limit, `max_steps`, cross region, 413 in both modes |
 | settings, health | `test_settings.py` |
 
@@ -41,6 +42,14 @@ is a real process.
 | start order, stop | 7, 8 |
 
 On the running platform: `sh agents/_runtime/checks/slice_check.sh` (ART-12).
+
+## The five teams (branch 25) - `checks/teams/`
+
+`sh agents/_runtime/checks/teams/l3.sh` (L3, project `ifp-t25`): the image test for all five team
+images, one run of each new team through its real container, three in a row; and
+`sh agents/_runtime/checks/teams/stack_check.sh` (L4, on the running platform): every test
+question of the EU agents through ask-service, JFB-06, the cross-entry cases. The cases and the
+measured runs: `checks/teams/README.md` and the agents' `TESTPLAN.md`.
 
 ## Later
 

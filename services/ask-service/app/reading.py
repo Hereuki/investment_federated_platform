@@ -66,10 +66,11 @@ async def read_turn(rt: Runtime, row: dict, person_token: str) -> dict:
     out = skeleton(rt, row)
     if row["status"] != "answered" or not row.get("answer_ref"):
         return out
-    # 2: a fresh session for the conversation's context, agent and time pair; no run.
+    # 2: a fresh session for the conversation's context, agent and time pair. It carries no
+    # question, so conversation, turn, run and question hash are all null (session-service 5.3).
     token, session = await open_session(
         rt, person_token=person_token, context_id=row["wall_scope"], agent=row["agent"], time_pair=out["time"],
-        conversation_id=row["conversation_id"], turn_id=row["turn_id"], run_id=None, question_hash=None, wait=rt.neighbours.request_wait)
+        conversation_id=None, turn_id=None, run_id=None, question_hash=None, wait=rt.neighbours.request_wait)
     sid = session["sid"]
     try:
         return await _with_session(rt, row, out, token)

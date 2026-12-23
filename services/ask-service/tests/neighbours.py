@@ -355,8 +355,9 @@ class FakePlatform:
             person = await self._person(request)
             body = self._exact(self._json(request), {"context_id", "agent", "time_pair", "conversation_id",
                                                      "turn_id", "run_id", "question_hash"})
-            if (body["run_id"] is None) != (body["question_hash"] is None):
-                return error(422, "validation_failed")
+            four = (body["run_id"], body["conversation_id"], body["turn_id"], body["question_hash"])
+            if any(value is None for value in four) and not all(value is None for value in four):
+                return error(422, "validation_failed")  # all four, or none (a session with no question)
             if self.session_refusal is not None:
                 return error(*self.session_refusal)
             listed = next((entry for entry in person.items if entry["context_id"] == body["context_id"]), None)

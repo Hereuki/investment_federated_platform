@@ -1,24 +1,87 @@
-# Test plan: tick-ingest
+# Test plan: tick-ingest (and the live database server)
 
-full plan: docs/test-plans/tick-ingest.md
+Full plans: `docs/test-plans/tick-ingest.md` (TIN), `docs/test-plans/db-live.md` (DBL); contract
+cases: `docs/contracts/api/stream.md`, section 8 (cases 7 to 21). Built in branch 30.
 
-## Skeleton cases (implemented now)
+State: L1 run and passing (143 tests). L2, L3 and L4 are written and **not run yet - integration**
+(the owner's decision for branch 30).
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f services/tick-ingest/Dockerfile --target test .` from the repository root.
+## L1 - `docker build -f services/tick-ingest/Dockerfile --target test .`
 
-| # | Case | Test |
+The stream loop runs with stand-ins for its five parts (`tests/conftest.py`); the rules run on the
+real generated files and `seedlib` of the image.
+
+| Case | Test | Result |
 |---|---|---|
-| 1 | `GET /healthz` answers 200 with exactly `status`, `service`, `cell` | `test_healthz_answers_200` |
-| 2 | `GET /readyz` answers 200 with `status: ready` and no checks | `test_readyz_answers_200` |
-| 3 | every other path answers 501 with the standard error body, code `not_implemented` | `test_every_other_path_answers_501_with_the_standard_error_body` |
-| 4 | the header `X-IFP-Request-Id` is made when absent and returned unchanged when given | `test_the_request_id_is_returned` |
-| 5 | each required setting, when missing, is named in the message | `test_a_missing_setting_is_named` |
-| 6 | a missing setting stops the start: exit code not 0, plain message, no traceback | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 7 | the image refuses to start under another `IFP_SERVICE` | `test_the_image_refuses_another_service_name` |
-| 8 | secrets do not show when the settings are printed | `test_secrets_are_not_printed` |
+| case 7, TIN-01: 25 good ticks: rows with residency, source, receipt time, window id; six latest values (the last per series by event time); one `tick.window` with the counts; offsets committed | `test_stream.py::test_case_7_*`, `test_tin01_*` | pass |
+| case 8: the planted bad tick quarantined `shape_violation`, nothing else changes | `test_case_8_*`, `test_messages.py::test_case_8_*` | pass |
+| case 9: no `walls`: `missing_wall_tag`, never public; walls not a list | `test_messages.py::test_case_9_*`, `test_walls_that_are_not_a_list_*` | pass |
+| case 10: an unregistered wall (also another cell's): `unknown_wall` | `test_case_10_*` | pass |
+| case 11: not JSON: `shape_violation` (payload `{"raw": ...}`); one hour ahead: `bad_time` | `test_case_11_*` | pass |
+| rules 1, 3, 4 in detail; the first failure decides; tags sorted and unique | `test_messages.py` | pass |
+| TIN-04: a malformed tick and an unknown instrument: not written, counted as rejected | `test_tin04_*` (both files) | pass |
+| TIN-05: the mark carries its wall | `test_tin05_*` | pass |
+| case 12, TIN-02: the same messages twice (and twice in one window): nothing new, duplicates counted | `test_case_12_*`, `test_tin02_*` | pass |
+| case 13, TIN-03: an older tick after a newer one: both in history, the newer stays latest | `test_case_13_*` | pass |
+| case 14, TIN-09: audit down: rolled back, nothing read meanwhile, one idempotency key, stored once after; pause 1 s doubling to 10 s; offsets wait; `/readyz` not ready | `test_case_14_*`, `test_the_audit_pause_*`, `test_offsets_are_not_committed_*`, `test_start.py::test_tin09_*` | pass |
+| record-db down: the window is tried again | `test_record_db_down_*` | pass |
+| case 15, TIN-07: a crash after the record commit: read again, nothing twice, latest right | `test_case_15_*` | pass |
+| case 16: live-db down: history committed, offsets wait until the latest values are written | `test_case_16_*` | pass |
+| a tick the database refuses goes to the quarantine, not to live-db | `test_a_tick_the_database_refuses_*` | pass |
+| TIN-08: one window of 500: one event | `test_tin08_*` | pass |
+| freshness every period; a failure does not stop the stream; `ctl.wall` read again every 60 s | `test_freshness_*`, `test_a_failed_freshness_*`, `test_ctl_wall_*` | pass |
+| case 21: logs and audit fields hold no tick value | `test_case_21_*` | pass |
+| case 20 (start): migrations with the walls and region, then `ctl.wall`; `release.loaded` before the first window; empty `ctl.wall`, no key, a live-db of another region stop the start | `test_start.py::test_start_*`, `test_release_loaded_*` | pass |
+| health: `/healthz`, `/readyz` with the four checks, each going false; other paths 404 | `test_start.py` | pass |
+| the consumer settings, window by size and time, receipt time, committed offset = last + 1; the audit and catalog calls; the database refusal mapping; the migration's policies and grants | `test_parts.py` | pass |
+| settings, generated files (an unknown check kind, a missing plan stop the start; the US cell reads its own walls) | `test_start.py` | pass |
 
-## Later
+## L2 - `services/tick-ingest/checks/l2.sh` (project `ifp-t30`)
 
-The cases of the real service come with the branch that builds it. They are listed in the
-full plan.
+The real broker, record-db (prepared as ingest-batch leaves it), live-db, stand-ins of audit-service
+and catalog-api (`l2/fake_control.py`), the image under test as the platform runs it.
+
+| Case | Where | Result |
+|---|---|---|
+| DBL-03: not ready during the first start, then healthy | step 0 | not run yet - integration |
+| case 20: `release.loaded`; migrations applied once; `live.wall`, `live.cell`; `/readyz` | step 1, `test_case20_*` | not run yet - integration |
+| case 7, TIN-01 (25 and 1,000 ticks), TIN-05 | `test_case7_*`, `test_tin01_*` | not run yet - integration |
+| cases 8 to 11, TIN-04 | `test_case8_*` to `test_case11_*`, `test_tin04_*` | not run yet - integration |
+| case 12, TIN-02; case 13, TIN-03; TIN-08 | `test_case12_*`, `test_case13_*`, `test_tin08_*` | not run yet - integration |
+| TIN-06: a US tick refused by the database | `test_tin06_*` | not run yet - integration |
+| TIN-10, case 18: `tick_writer` cannot change history or read build sources | `test_tin10_*` | not run yet - integration |
+| DBL-01, DBL-04, DBL-05 (version) | `test_dbl01_*`, `test_dbl04_*`, `test_dbl05_*` | not run yet - integration |
+| DBL-06 to DBL-08, case 17: no setting no row; `{}`; `{M-EU-001}`; the M-EU-002 row hidden | `test_dbl06_*` to `test_dbl08_*` | not run yet - integration |
+| DBL-09, case 18: the reader cannot write or switch the filter off; the writer cannot change the wall list or region | `test_dbl09_*` | not run yet - integration |
+| DBL-10: newer stays when an older follows (upsert and plain update) | `test_dbl10_*` | not run yet - integration |
+| DBL-11: walls NULL, other residency, unknown wall, unsorted walls, other source refused | `test_dbl11_*` | not run yet - integration |
+| freshness reported to catalog-api | `test_freshness_*` | not run yet - integration |
+| case 14, TIN-09: audit down, then back | step 3 | not run yet - integration |
+| case 16: live-db down, then back | step 4 | not run yet - integration |
+| case 15, TIN-07: killed after the record commit | step 5 | not run yet - integration |
+| TIN-14: the broker restarted | step 6 | not run yet - integration |
+| case 20, DBL-02: restarts; migrations once; first-start scripts once | step 7 | not run yet - integration |
+| case 21, TIN-15 (logs); DBL-05 (128 MiB, never killed for memory) | step 8 | not run yet - integration |
+
+## L3 - `sh services/tick-ingest/checks/l3.sh` (on the running platform)
+
+| Case | Step | Result |
+|---|---|---|
+| TRP-07: what tick-ingest read over a replay's offsets is what it sent | 3, 4 | not run yet - integration |
+| TIN-13: a replay "as fast as possible": every series complete and in event-time order in `ts.tick`; latest values = the run's last ticks | 5 | not run yet - integration |
+
+## L4 - `sh services/tick-ingest/checks/stack_check.sh` (on the running platform, EU)
+
+| Case | Step | Result |
+|---|---|---|
+| TIN-11, case 19: no route to `serving-db-eu` or any Ontop slot | 1 | not run yet - integration |
+| DBL-12, DBL-13: nobody else reaches live-db; the live network holds three containers | 1 | not run yet - integration |
+| case 17 on the platform (live_reader by wall setting) | 2 | not run yet - integration |
+| TIN-12, QRY-16, QRY-17, ATR-06, the cross-service case (43.38 to 53.02, at most 60 s old) | 3 | not run yet - integration |
+| ATR-04, ATR-05 (series_at part xfail until 26/27) | 4 | not run yet - integration |
+| DBL-14 | 5 | not run yet - integration |
+| ATR-07 | 6 | not run yet - integration |
+| ATR-08: xfail until 26 (series_at); TIN-15 on the platform; memory | 7 | not run yet - integration |
+
+The US containers (`tick-ingest-us`, `live-db-us`, `kafka-us`) keep their definitions; nothing
+US-specific is built or checked (EU-only scope).

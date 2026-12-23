@@ -1,0 +1,123 @@
+# The local model's L3 check (docs/test-plans/local-model.md, LLC-01 to LLC-06 and the L3 part
+# of LLC-07 to LLC-10): the REAL llama.cpp server with the REAL model file, as the platform runs
+# local-llm-eu (deploy/compose/cell-eu.yaml), and a check runner on its network.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, no bind mount.
+# Run it with
+#
+#     sh tests/local-model/checks/l3.sh
+#
+# which builds, starts, runs every phase, samples the memory, and removes the project again.
+#
+# The model file is NOT downloaded here: the volume the platform's model-fetch filled is used
+# read-only, as an EXTERNAL volume, so "docker compose down --volumes" never removes it. Its name
+# is MODELS_VOLUME (default ifp-main_models, the volume of the project ifp-main). A missing volume
+# stops the start.
+#
+# What runs:
+#   local-llm-eu   the platform's image and command, pinned by digest, hardened as in the
+#                  topology, 3584 MiB, on the internal network llm-local only
+#   probe          the check runner (tests/local-model/Dockerfile: the gateway image plus the
+#                  test questions), on llm-local: it plays the gateway (profile "test")
+#   outsider       the same image on another internal network: LLC-08 from elsewhere (profile "test")
+#
+# The image prefix and project name are ifp-t28-local-model; another: L3_PROJECT=<name>.
+
+name: ${L3_PROJECT:-ifp-t28-local-model}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-runner: &runner
+  image: ${L3_PROJECT:-ifp-t28-local-model}/probe
+  pull_policy: never
+  profiles: [test]
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  mem_limit: 512m
+  environment:
+    LLAMA_URL: "http://local-llm-eu:8000"
+    CHECK_CELL: eu
+    LOCAL_MAX_TOKENS: "512"
+    LOCAL_TIMEOUT_SECONDS: "300"
+    LLC04_PASS_MARK: "${LLC04_PASS_MARK:-}"
+    LLC05_PASS_MARK_SECONDS: "${LLC05_PASS_MARK_SECONDS:-}"
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L3_PROJECT:-ifp-t28-local-model}/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-llm-gateway:
+    image: ${L3_PROJECT:-ifp-t28-local-model}/llm-gateway
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/llm-gateway/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-probe:
+    image: ${L3_PROJECT:-ifp-t28-local-model}/probe
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: tests/local-model/Dockerfile
+      target: runner
+      additional_contexts:
+        "ifp/llm-gateway": "service:image-llm-gateway"
+    scale: 0
+    network_mode: none
+
+  # ---- the model server, exactly as deploy/compose/cell-eu.yaml runs local-llm-eu
+  local-llm-eu:
+    image: "ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"
+    command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning", "off", "--reasoning-budget", "0", "--reasoning-format", deepseek, "--chat-template-kwargs", "{\"enable_thinking\":false}", "--no-webui"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 3584m
+    networks: [llm-local]
+    volumes:
+      - {type: volume, source: models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, curl, "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 300s
+      start_interval: 2s
+
+  probe:
+    <<: *runner
+    networks: [llm-local]
+
+  outsider:
+    <<: *runner
+    networks: [elsewhere]
+
+networks:
+  llm-local: {internal: true}
+  elsewhere: {internal: true}
+
+volumes:
+  models:
+    external: true
+    name: ${MODELS_VOLUME:-ifp-main_models}

@@ -1,10 +1,13 @@
 """Settings of oversight-service: environment variables only.
 
-Names and values: docs/contracts/topology.yaml, service oversight-service-<cell>.
-A missing or wrong variable stops the start with a plain message.
+Names and values: docs/contracts/topology.yaml, service oversight-service-<cell>, and
+docs/contracts/api/oversight-service.md, section 3. A missing or wrong variable stops the start
+with a plain message.
 """
 
-from pydantic import field_validator
+from typing import Literal
+
+from pydantic import Field, field_validator
 
 from ifp_common import settings as ifp_settings
 from ifp_common.settings import BaseSettings
@@ -28,12 +31,29 @@ class Settings(BaseSettings):
     # STEWARD_QUERY_URL: Address of this cell's steward-query.
     steward_query_url: str
 
+    # ---- api/oversight-service.md, section 3, with their defaults (the topology does not set them)
+    # KEYCLOAK_JWKS_CACHE_SECONDS: how long Keycloak's keys (from session-service) are kept.
+    keycloak_jwks_cache_seconds: int = Field(default=600, ge=1, le=3600)
+    # EXECUTE_ATTEMPTS: tries to execute an approved action while its approval token lives.
+    execute_attempts: int = Field(default=3, ge=1, le=10)
+    # ROLE_GATE: "on" in every real start. "off" only for the barrier test of contract case 23
+    # (the stack's wall-tests run), which shows that steward-query and audit-service refuse a
+    # data steward behind the gate on their own. Logged at start when off.
+    role_gate: Literal["on", "off"] = "on"
+
     @field_validator("ifp_service")
     @classmethod
     def _is_this_service(cls, value: str) -> str:
         if value != IFP_SERVICE:
             raise ValueError(f"must be {IFP_SERVICE} for this image")
         return value
+
+    @field_validator("session_url", "registry_url", "catalog_url", "audit_url", "steward_query_url", "keycloak_issuer")
+    @classmethod
+    def _is_an_address(cls, value: str) -> str:
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("must be an address that starts with http:// or https://")
+        return value.rstrip("/")
 
 
 def load_settings() -> Settings:

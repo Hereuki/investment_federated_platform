@@ -35,8 +35,17 @@ Full plan: `docs/test-plans/agent-client.md`. The cases of the runtime itself ar
 
 ## Later (written, expected to fail)
 
-ACL-07, ACL-08: branch 31; ACL-09: branch 29; ACL-11: branch 35; ACL-12, ACL-13: branch 32
-(`tests/test_client.py`). The US cell's suites: branch 36.
+ACL-07, ACL-08: branch 31; ACL-09: branch 29; ACL-11: branch 35 (`tests/test_client.py`). The US
+cell's suites: branch 36.
+
+ACL-12 and ACL-13 (branch 32) are not cases of this image: the feedback and the title belong to the
+portal and ask-service. L1 parts (pass): `portal/api/tests/test_history.py::test_acl12_*` ("I should
+not see this" reaches ask-service, which raises the incident; the portal keeps a rating and a
+category only) and `::test_acl13_*` (the title of a Client agent conversation is agent, context and
+date, no client name), with `services/ask-service/tests/test_turn_paths.py::test_case23_feedback`.
+L4 (written, not run yet - integration): `portal/api/checks/history_check.sh` steps 4 and 7 and
+its reading of `feedback.recorded` (incident true). Their strict xfails were removed from
+`tests/test_client.py`.
 
 ## Measured (branch 25)
 

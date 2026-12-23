@@ -11,7 +11,11 @@ Where each case runs in full:
   platform, as clara.client (M-EU-001), chen.client (M-EU-002) and rob.risk through ask-service,
   and as the agent itself for ACL-15. Here: the test data those cases rely on.
 - ACL-07, ACL-08 (personal data encrypted, a key destroyed): branch 31; ACL-09: branch 29;
-  ACL-11: branch 35; ACL-12, ACL-13: branch 32.
+  ACL-11: branch 35.
+- ACL-12, ACL-13 (branch 32) are cases of the portal and ask-service, not of this image: their L1
+  parts are portal/api/tests/test_history.py (test_acl12_*, test_acl13_*) and
+  services/ask-service/tests/test_turn_paths.py::test_case23_feedback; the L4 check is
+  portal/api/checks/history_check.sh (clara.client's title, the incident in the trail).
 """
 
 from __future__ import annotations
@@ -24,7 +28,6 @@ import yaml
 
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
-UNTIL_32 = pytest.mark.xfail(strict=True, reason="expected to fail until 32 feat/portal-history-and-reopen")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
 AGENT, SURFACE, SCOPES = "client", "rest", ("m001", "m002")
@@ -186,14 +189,4 @@ def test_acl09_a_walled_personal_question_in_the_eu_cell_stays_local():
 
 @UNTIL_35
 def test_acl11_the_holdings_overview_is_consistent_with_the_restriction():
-    assert _stack("/v1/turns").status_code == 200
-
-
-@UNTIL_32
-def test_acl12_feedback_i_should_not_see_this_raises_an_incident():
-    assert _stack("/v1/turns").status_code == 200
-
-
-@UNTIL_32
-def test_acl13_the_conversation_title_names_no_client():
     assert _stack("/v1/turns").status_code == 200

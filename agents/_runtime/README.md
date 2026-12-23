@@ -133,7 +133,8 @@ The steps are listed at the top of the script.
 
 ### The slice check on the running platform
 
-After `IFP_LOCAL_ROUTE=stub docker compose up --build -d` and the welcome banner:
+After `docker compose up --build -d` (the real local model) or `IFP_LOCAL_ROUTE=stub docker
+compose up --build -d` (the stub), and the welcome banner:
 
 ```
 sh agents/_runtime/checks/slice_check.sh
@@ -143,8 +144,24 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/slice_check.sh
 It signs rob.risk in through `portal-eu`, then in `ask-service-eu` (its key, its question-hash
 key, its networks) opens the session, resolves the live build, opens the run at the gateway,
 starts `agent-risk-m001-eu`, reads its stream, fetches and verifies the answer of record, closes
-the session, and prints the answer of record. The gateway's `LOCAL_ROUTE` must be `stub` until
-branch 28 builds the llama route (the script checks it).
+the session, and prints the answer of record. The gateway's `LOCAL_ROUTE` decides the answer
+checks (branch 28): with `stub` every statement of the envelope in order, one citation per fact;
+with `llama` (LLM-32, ARK-12) the real model's text: the model record names `Qwen3-4B-Q4_K_M` in
+the cell, at least one citation, every cited fact in the envelope, every figure of the text in
+the envelope's facts.
+
+### Guided mode with the real local model (branch 28)
+
+No change of the guided plan was needed: the runtime chooses the operations, hands every
+envelope back before its one step, and the gateway asks the model only to write the answer. What
+was tuned is the waiting: the gateway's llama route now bounds a whole step, its repair attempt
+included, by `LOCAL_TIMEOUT_SECONDS` (300 s), so the runtime's step time-out of 330 s
+(`app/callees.py`) is always the longer one; one step plus the operations fit in
+`AGENT_RUN_TIMEOUT_SECONDS` (540) and ask-service's `TURN_TIMEOUT_SECONDS` (540)
+(`tests/test_local_route.py`). The answer times are measured at integration (LLC-05, LLC-10 in
+`tests/local-model/`); `AGENT_GUIDED_MAX_OPERATIONS` stays 4 until those figures say otherwise
+(more envelopes make a longer prompt; the gateway's budget of 9,000 characters and the 413
+hand-back of section 7 already bound it).
 
 ## Choices
 

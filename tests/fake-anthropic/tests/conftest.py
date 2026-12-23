@@ -5,7 +5,10 @@ The values are those of docs/contracts/topology.yaml (fake-anthropic-<cell>, cel
 
 import importlib
 import os
+import socket
+import subprocess
 import sys
+import time
 
 import pytest
 
@@ -32,7 +35,7 @@ def env(monkeypatch):
 
 @pytest.fixture
 def client(env):
-    """The stub application, started with the environment above."""
+    """The application, started with the environment above; a new one (empty record) per test."""
     from fastapi.testclient import TestClient
 
     for name in [name for name in sys.modules if name == "app" or name.startswith("app.")]:
@@ -40,3 +43,24 @@ def client(env):
     main = importlib.import_module("app.main")
     with TestClient(main.app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def server(env):
+    """The application served by Uvicorn as the image starts it, on a free loopback port."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    process = subprocess.Popen([sys.executable, "-m", "ifp_common.serve", "app.main:app", "--host", "127.0.0.1",
+                                "--port", str(port)], cwd="/app", env=dict(os.environ),
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.1)
+    yield f"http://127.0.0.1:{port}"
+    process.terminate()
+    process.wait(10)

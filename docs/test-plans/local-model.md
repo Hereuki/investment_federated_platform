@@ -37,7 +37,7 @@
 | LLC-08 | L4 | From anything but the gateway: connect to `local-llm-eu` | No route | design 7.2 |
 | LLC-09 | L4 | Both cells' containers | Read the same file on the same read-only volume; neither can write to it | fix H6 |
 | LLC-10 | L4 | Memory during ten questions in a row | Stays under the container's limit; the figure is recorded | fix H5 |
-| LLC-11 | L4 | Stop `local-llm-eu`; ask a walled question in the EU | Refused "no model is permitted for this data in this region"; nothing goes to the hosted route | decision Q6 |
+| LLC-11 | L4 | Stop `local-llm-eu`; ask a walled question in the EU | The turn fails (the gateway's step is 503 `local_llm_unavailable`, `api/llm-gateway.md` 12 and case 20; ask-service ends the turn `failed`, `run_failed`); no answer, no citation; nothing goes to the hosted route | decision Q6 |
 | LLC-12 | L4 | `LOCAL_ROUTE=stub`: start the stack | The gateway uses the stub; the container may be absent or idle and nothing waits for it | shape 5 |
 | LLC-13 | L4 | The image reference in the Compose files | Pinned by fingerprint, not by a moving tag | conventions |
 | LLC-14 | L4 | A walled EU question with the default route | The receipt says "local model, inside the EU cell" and names the model file | fix F2 |
@@ -48,10 +48,20 @@
 
 ## How to run
 
+Branch 28 wrote the checks; where each case runs: `tests/local-model/TESTPLAN.md`.
+
 ```
-docker compose up --build -d local-llm-eu
-docker compose --profile test run --rm wall-tests -k local_model
+docker build -f tools/render.Dockerfile --target test .                          # L1: LLC-06/07/08/09/12/13 on the Compose files
+docker build -f services/llm-gateway/Dockerfile --target test .                  # L1: the gateway's llama route (fake server)
+sh tests/local-model/checks/l3.sh                                                # L3: the real server and file
+docker compose up --build -d && sh tests/local-model/checks/stack_check.sh       # L4, default route
+IFP_LOCAL_ROUTE=stub docker compose up --build -d && sh tests/local-model/checks/stack_check.sh   # L4, stub
 ```
 
 LLC-03 to LLC-05 and LLC-10 are measurements: they run in the final clean-state run and their results go to
-`docs/runbook.md`. Nothing about this model's speed or quality has been measured yet*.
+`docs/runbook.md` (the checks print them as `FIGURE` lines). Nothing about this model's speed or quality has
+been measured yet*.
+
+LLC-11 was first written as "refused: no model is permitted". The contract says otherwise (the local route
+is always available to the routing rule, 5.3; a stopped server makes the step 503 `local_llm_unavailable`,
+section 12 and case 20); branch 28 follows the contract and the case says so.

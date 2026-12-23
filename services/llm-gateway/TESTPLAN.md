@@ -11,7 +11,9 @@ sh services/llm-gateway/checks/l2.sh                                 # L2: l2/te
 ```
 
 Measured once on one machine: L1 127 passed, 15 expected to fail, about 90 seconds of tests;
-L2 every step ok, about 4 minutes including the image builds.
+L2 every step ok, about 4 minutes including the image builds. Branch 28 (the llama route): L1
+163 passed, 14 expected to fail (13 of branch 29, 1 the real model in the stack), about 170
+seconds of tests.
 
 ## L1 (tests/)
 
@@ -37,7 +39,8 @@ L2 every step ok, about 4 minutes including the image builds.
 | LLM-18 | `test_runs.py::test_llm_18_only_ask_service_gets_the_answer_of_record` | passes |
 | LLM-19 | `test_runs.py::test_llm_19_guided_and_model_mode_give_the_same_kinds_of_events_and_envelopes` | passes |
 | LLM-20 to LLM-31 | `test_later_branches.py` | expected to fail until 29 `feat/access-hosted-route-and-fake` (LLM-30, LLM-31 run in L4 there) |
-| LLM-32 | `test_later_branches.py::test_llm_32_the_slice_question_with_the_real_local_model` | expected to fail until 28 `feat/access-local-model` |
+| LLM-32 (L1 part) | `test_llama.py::test_llm_32_guided_slice_through_the_llama_backend_gives_an_answer_with_citations` (the real backend, a fake llama.cpp server) | passes |
+| LLM-32 (the real model, L4) | `test_llama.py::test_llm_32_the_slice_question_with_the_real_local_model` marks it; it runs in `tests/local-model/checks/stack_check.sh` (`stack_llc.py llama`) and `agents/_runtime/checks/slice_check.sh` with `LOCAL_ROUTE=llama` | expected to fail in L1; not run yet - integration |
 | LLM-33 | `test_runs.py::test_llm_33_logs_hold_no_question_prompt_answer_or_fact_value` | passes in L1 (the plan's L4 run comes with 29) |
 | LLM-34 | `test_start.py::test_llm_34_release_loaded_carries_the_fingerprints_...`, `..._is_retried_...` | passes |
 | C1 | `test_runs.py::test_case_1_guided_happy_path_on_the_stub` | passes |
@@ -57,7 +60,7 @@ L2 every step ok, about 4 minutes including the image builds.
 | C17 | `test_runs.py::test_case_17_every_number_and_identifier_of_the_stub_answer_is_in_an_envelope` | passes |
 | C18 | `test_runs.py::test_case_18_a_model_that_asks_for_tools_forever` | passes |
 | C19 | `test_routing.py::test_case_19_no_key_preview_and_open_for_a_public_scope` | passes |
-| C20 | `test_later_branches.py::test_case_20_local_model_stopped` | expected to fail until 28 |
+| C20 | `test_llama.py::test_case_20_local_model_stopped` (no server at `LOCAL_LLM_URL`: 503 `local_llm_unavailable`, the hosted backend never called) | passes |
 | C21 | `test_runs.py::test_case_21_no_step_response_holds_the_answer_text`, `test_llm_18_*` | passes |
 | C22 | `test_start.py::test_case_22_instructions_changed_without_a_new_release_hash` | passes |
 | C23 | `test_llm_33_*` (logs and audit fields; no key is set in L1) | passes |
@@ -66,6 +69,15 @@ L2 every step ok, about 4 minutes including the image builds.
 | C26 | `test_runs.py::test_case_26_*` | passes |
 | C27 | `test_runs.py::test_case_27_history_with_a_catalog_envelope_and_a_total_from_the_other_cell` | passes |
 | C28 | `test_runs.py::test_case_28_other_region_tool_and_operation_name` | passes |
+
+The llama route (branch 28), `test_llama.py`, all passing: the request the server sees in
+guided mode (no tools, `enable_thinking: false`, the short form, no signature) and in model mode
+(function tools, tool calls and tool messages round trip); the errors of 7.2 (connection, time-out,
+lost connection, 503 while loading, 500, 400, wrong shape) end the run and reach no other route; a
+refused connection and a loading 503 are tried again, an answered request never twice; a cut-off
+or empty answer is repaired once; the repair gets only what is left of the step's time; a thought
+never reaches the answer of record (LLC-06, the gateway's part); `[F1, F2]` becomes `[F1] [F2]`;
+`/readyz` follows the server's `/health`; `app.main`'s choice of backend from the settings.
 
 Also in L1: settings (every required variable named, defaults of section 3, the image's
 name), start problems (missing keys, missing envelope key, missing release fingerprint),

@@ -22,7 +22,7 @@ plan: `docs/test-plans/llm-gateway.md` and `TESTPLAN.md` here.
 | 6.7 `/healthz`, `/readyz` (`keys`, `generated`, `session_service`, `policy`, `audit`, `local_route`) | built |
 | 5.3 the routing rule through `opa`, at open and before every step | built |
 | 7.1 the `stub` backend (`LOCAL_ROUTE=stub`) | built |
-| 7.2 the `llama` backend (`LOCAL_ROUTE=llama`) | **branch 28** `feat/access-local-model`. Now: a step on it is 501 `not_implemented` and ends the run as `failed`; `/readyz` already asks `GET /health` of the llama.cpp server |
+| 7.2 the `llama` backend (`LOCAL_ROUTE=llama`, the default) | built in branch 28 `feat/access-local-model`: `app/llama.py` (see "The llama route" below); `/readyz` asks `GET /health` of the llama.cpp server |
 | 7.3 the `anthropic` backend (hosted route) | **branch 29** `feat/access-hosted-route-and-fake`. Now: without `ANTHROPIC_API_KEY` the route is "not configured" and never chosen (the only case in the platform's start). With a key it can be chosen, and a step on it is 501 `not_implemented` |
 | 9 the audit events: `release.loaded`, `run.opened`, `model.call.opened`, `model.call.closed`, `run.closed`, `call.refused` | built |
 | the sweep: runs whose session closed or expired end with `session_ended`; finished runs are forgotten after `RUN_KEEP_SECONDS` | built (every 30 s) |
@@ -106,11 +106,34 @@ fact of the envelope, and `citations` lists the facts' ids in that order. In `mo
 slice question names the mandate (`M-EU-001`), not the portfolio id (`PRT-EU-M001`): the stub
 asks for no tool and answers "Nothing was found in this view.".
 
+### The llama route (7.2, branch 28)
+
+`app/llama.py`, its own module (`LlamaBackend`, and `local_backend(settings)` that `app.main`
+uses to pick llama or the stub). The gateway's transcript stays in the Messages shape; this
+module translates the exact request of `model.call.opened` to the llama.cpp chat shape and the
+answer back:
+
+- guided mode: system (instructions + answer rules) and one user message (the question and the
+  short form of each envelope, joined by an empty line); no tools. Model mode: the contract's
+  tools as `function` tools, `tool_choice: "auto"`; the model's tool calls become `tool_use`
+  blocks, their results `tool` messages.
+- every request: `chat_template_kwargs: {"enable_thinking": false}`, `max_tokens =
+  LOCAL_MAX_TOKENS`, temperature 0.2, top_p 0.8, top_k 20, seed 42, no streaming.
+- the answer: `reasoning_content` and any `<think>` block are never answer text (a warning
+  `local_model_thought_removed` is logged, without text); `[F1, F2]` becomes `[F1] [F2]`; an empty
+  text or `finish_reason: length` is unusable output (one repair, then 502
+  `model_output_invalid`); the raw response is the audit payload, unchanged.
+- errors: no connection, a time-out, a lost connection, or the server's own 503 while it loads
+  the model: 503 `local_llm_unavailable` (a refused connection or that 503 is tried again for 10
+  s); any other status or shape: 502 `local_model_error`. Never another route.
+- time: `LOCAL_TIMEOUT_SECONDS` (300) bounds the whole step, repair included; the agent runtime
+  waits 330 s.
+
 ### Starting the stack for the slice
 
-`LOCAL_ROUTE` comes from `IFP_LOCAL_ROUTE`, default `llama` (`topology.yaml`). Until branch 28
-builds the llama route, start the slice with `IFP_LOCAL_ROUTE=stub` (tokens.md, 7.2: "stub for
-tests and weak machines").
+`LOCAL_ROUTE` comes from `IFP_LOCAL_ROUTE`, default `llama` (`topology.yaml`): the real local
+model answers. `IFP_LOCAL_ROUTE=stub` keeps the built-in stub for tests and weak machines
+(tokens.md, 7.2); the merge gate runs both.
 
 ## Data it owns
 
@@ -157,6 +180,7 @@ From the repository root, Docker only.
 ```
 docker build -f services/llm-gateway/Dockerfile --target test .     # L1
 sh services/llm-gateway/checks/l2.sh                                 # L2 (containers)
+sh tests/local-model/checks/l3.sh                                    # L3: the llama route's server, real model
 ```
 
 L1 runs the unit tests while the image builds: the application with stand-ins for
@@ -201,11 +225,22 @@ Places where the contract was silent or said two things.
    list of README 4.4, and `xregion_leg_unknown`, `transcript_too_large` (named by the agent
    runtime's contract). Any other text: `operation_failed`.
 10. **Request id of a stub tool request**: `toolu_stub_<step>_01`.
+11. **The llama route** (branch 28): the server's 503 while it loads the model counts as "cannot
+    be reached" (503 `local_llm_unavailable`), not as an error of the server; the step's time
+    limit covers the repair attempt too, so a local step never outlasts the agent runtime's 330 s;
+    the answer text is cleaned of thoughts and grouped references before it is recorded, the
+    response as received is what the audit keeps; sampling settings are fixed in the code (the
+    contract names none). A tool call without an id gets `toolu_local_<step>_<n>`.
+12. **LLC-11** (`docs/test-plans/local-model.md`) first said "refused: no model is permitted"
+    for a stopped local model. The contract keeps the local route available to the routing rule
+    (5.3) and makes the step 503 `local_llm_unavailable` (section 12, case 20); that is what is
+    built, and the test plan was corrected.
 
 ## Not yet
 
-- The `llama` backend (branch 28) and the `anthropic` backend (branch 29); their cases are
-  written and marked expected to fail (`tests/test_later_branches.py`).
+- The `anthropic` backend (branch 29); its cases are written and marked expected to fail
+  (`tests/test_later_branches.py`). The llama route's cases against the real model run in L3/L4
+  (`tests/local-model/`).
 - The US cell is not run in this branch's tests. LLM-13 and LLM-14 run on an EU gateway with
   `CELL_SYNTHETIC_DEMO=true`, the US cell's setting; the US cell's own scopes, keys and
   synthetic builds are not exercised.

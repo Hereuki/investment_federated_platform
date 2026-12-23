@@ -53,6 +53,15 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | any start order | L2 step 9 |
 | stop | L2 step 11: exit code 0 |
 
+## Branch 30: `latest_value`
+
+| Id / case | Level | Test | State |
+|---|---|---|---|
+| QRY-16, case 20 | L1 | `tests/test_latest_value.py::test_qry16_*`: one live fact (statement, subject, values, provenance, `live: true`), the audit pair; a fixed time pair 409 `live_needs_latest` before anything is read | pass |
+| QRY-17, case 20 | L1 | `test_qry17_*`, `test_case_20_*`: the mark behind M-EU-002 from eu-m001 gives no fact; the mark of M-EU-001 in eu-m001 one fact, in eu-public none; the walls passed to live-db are the token's | pass |
+| more of 6.3 | L1 | absent series; the walls checked in code; restriction; DBL-14 (live-db down: 503 `live_db_unavailable`, a template still answered); `freshness_ok` false for an old value (ATR-07); parameters outside the schema; the probe; no live build; ask-service and another contract refused; decimals; the walls literal; the reader made from the settings | pass |
+| QRY-16, QRY-17, TIN-12, DBL-14 on the platform | L4 | `services/tick-ingest/checks/stack_check.sh`, steps 3 and 5 (the real live-db under row-level security) | not run yet - integration |
+
 ## Expected to fail until a later branch
 
 Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test_stack.py`.
@@ -62,7 +71,6 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 | QRY-13, QRY-15, QRY-18, QRY-19, QRY-28, cases 2, 3, 19, 21, 22 | 26 `feat/access-query-api-mcp-and-platform-ops` |
 | QRY-29, case 34 | 26, and a compiler run with `--translate` (no committed template has `translated_sql`) |
 | QRY-22, case 23 | 27 `feat/serving-builds-on-request` |
-| QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
 | QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
 | QRY-21 | 32 `feat/portal-history-and-reopen` |
 | QRY-25, QRY-26, case 27 | 33 `feat/systems-door` |

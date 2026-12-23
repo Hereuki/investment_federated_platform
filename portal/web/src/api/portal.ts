@@ -12,8 +12,14 @@ import {
   contextsApiRememberContext,
   contextsApiSuggestions,
   conversationsApiGetConversation,
+  conversationsApiListConversations,
+  conversationsApiPatchConversation,
+  feedbackApiGiveFeedback,
+  libraryApiListPins,
+  libraryApiPin,
+  libraryApiUnpin,
 } from "./generated/portal";
-import type { TurnRequest } from "./generated/model";
+import type { FeedbackRequest, TurnRequest } from "./generated/model";
 import { data } from "./http";
 
 export const getMe = () => data(accountsApiMe());
@@ -26,3 +32,14 @@ export const readTurn = (turnId: string) => data(askApiReadTurn(encodeURICompone
 export const cancelTurn = (turnId: string) => data(askApiCancelTurn(encodeURIComponent(turnId)));
 export const getConversation = (conversationId: string) =>
   data(conversationsApiGetConversation(encodeURIComponent(conversationId)));
+
+// History, Library, feedback (branch 32: web.md 5.4, 5.6).
+export const listConversations = (archived: boolean, contextId: string | null = null) =>
+  data(conversationsApiListConversations({ archived: archived ? "true" : "false", ...(contextId ? { context_id: contextId } : {}) }));
+export const setArchived = (conversationId: string, archived: boolean) =>
+  data(conversationsApiPatchConversation(encodeURIComponent(conversationId), { archived }));
+export const listPins = () => data(libraryApiListPins());
+export const pinTurn = (turnId: string) => data(libraryApiPin(encodeURIComponent(turnId)));
+export const unpinTurn = (turnId: string) => data(libraryApiUnpin(encodeURIComponent(turnId)));
+export const giveFeedback = (turnId: string, feedback: FeedbackRequest) =>
+  data(feedbackApiGiveFeedback(encodeURIComponent(turnId), feedback));

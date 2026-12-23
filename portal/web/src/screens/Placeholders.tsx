@@ -1,5 +1,7 @@
-// Screens beyond the slice (web.md 5.6 to 5.9). They are listed in the menu, so they exist,
+// Screens beyond the slice (web.md 5.8, 5.9). They are listed in the menu, so they exist,
 // but they make no call and hold no data in this build. Each names the branch that builds it.
+// History and Library are screens of their own (History.tsx, Library.tsx; branch 32); Help is
+// the fixed page below.
 
 import { Link } from "react-router";
 
@@ -15,8 +17,6 @@ function NotYet({ title, branch }: { title: string; branch: string }) {
   );
 }
 
-export const History = () => <NotYet title="History" branch="the history branch (32)" />;
-export const Library = () => <NotYet title="Library" branch="the history branch (32)" />;
 export const Steward = () => <NotYet title="Steward area" branch="the steward and oversight branch (31)" />;
 export const Oversight = () => <NotYet title="Oversight area" branch="the steward and oversight branch (31)" />;
 
@@ -69,6 +69,14 @@ export function Help() {
         A question is refused when you may not use the context or the agent, when no view exists for the dates you
         chose, when no language model is permitted for the data, or when a part of the platform cannot check it. The
         refusal says why in one sentence and gives a reference you can quote.
+      </p>
+      <h2>Old answers, follow-up questions and feedback</h2>
+      <p>
+        History lists your conversations by a title the platform makes from the agent, the context and the date.
+        Opening an old answer checks your access again under today&apos;s rules: if information it relied on has since
+        been restricted, only the question is shown, and if you no longer hold the context, the answer does not open.
+        A follow-up question keeps the conversation&apos;s context, agent and dates. Feedback is a rating and a reason
+        from a list; nothing you type is kept.
       </p>
     </section>
   );

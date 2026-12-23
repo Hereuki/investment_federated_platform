@@ -1,0 +1,163 @@
+# The stack test of the agent runtime (level L3, ART-12): the slice question driven through the
+# REAL agent container by a test client that plays ask-service. Run with
+#
+#     sh agents/_runtime/checks/l3.sh
+#
+# This file is laid over the query API's stack test (services/query-api/compose.test.yaml): that
+# file brings the real record, serving, platform, audit and identity databases, the real jobs and
+# ingestion, audit-service, Keycloak, catalog-api, registry-api, session-service, opa, ten Ontop
+# slots, the builder with first-builds (the eight EU builds) and query-api. This file adds:
+#
+#   llm-gateway-eu        the real gateway image, as deploy/compose/cell-eu.yaml runs it, with
+#                         LOCAL_ROUTE=stub (the llama route is branch 28)
+#   agent-risk-m001-eu    the image under test, as the cell runs it: 128 MiB without swap, read-only,
+#                         uid 10001, and only on its own network with query-api, the gateway and
+#                         the test client (the cell's eu-agent-risk-m001)
+#   ask                   the test client: identity ask-service, its key and question-hash key
+#                         (profile test; started with "run")
+#
+# Paths are relative to services/query-api/ (the first file's folder). Project name, no published
+# port, named volumes only, no bind mount, no Docker socket: as the first file.
+
+x-health: &health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-hardened: &hardened
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+
+services:
+  # ---- images (never run)
+  image-agent-runtime:
+    image: ${L2_PROJECT:-ifp-t20}/agent-runtime
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/_runtime/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+  image-agent-risk:
+    image: ${L2_PROJECT:-ifp-t20}/agent-risk
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/risk/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+  image-agent-hostile:
+    image: ${L2_PROJECT:-ifp-t20}/agent-hostile
+    pull_policy: build
+    build: {context: ../.., dockerfile: tests/hostile-agent/Dockerfile,
+            additional_contexts: {"ifp/agent-runtime": "service:image-agent-runtime"}}
+    scale: 0
+    network_mode: none
+  image-llm-gateway:
+    image: ${L2_PROJECT:-ifp-t20}/llm-gateway
+    pull_policy: build
+    build: {context: ../.., dockerfile: services/llm-gateway/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+  image-ask:
+    image: ${L2_PROJECT:-ifp-t20}/ask
+    pull_policy: build
+    build: {context: ../.., dockerfile: agents/_runtime/checks/ask.Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+
+  # ---- the gateway, as the cell runs it
+  llm-gateway-eu:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t20}/llm-gateway
+    mem_limit: 256m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: llm-gateway
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      LOCAL_ROUTE: stub
+      LOCAL_LLM_URL: "http://local-llm-eu:8000"
+      LOCAL_PLAN_MODE: guided
+      HOSTED_PLAN_MODE: model
+      ANTHROPIC_API_KEY: ""
+      HOSTED_BASE_URL: "https://api.anthropic.com"
+      HOSTED_MODEL: claude-opus-5-5
+      HOSTED_PROXY_URL: "http://llm-egress-eu:8000"
+      CELL_SYNTHETIC_DEMO: "false"
+    networks: [test, agent]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/llm-gateway}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *health
+    depends_on:
+      image-llm-gateway: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # query-api-eu joins the agent's network too, as in the cell.
+  query-api-eu:
+    networks: [test, agent]
+
+  # ---- the image under test, as deploy/compose/cell-eu.yaml runs it; no swap, so 128 MiB holds
+  agent-risk-m001-eu:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t20}/agent-risk
+    mem_limit: 128m
+    memswap_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: agent-risk-m001
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      AGENT_ID: risk
+      AGENT_WALL_SCOPE: eu-m001
+      AGENT_SURFACE: rest
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+    networks: [agent]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/agent-risk-m001}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *health
+    depends_on:
+      image-agent-risk: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the test client: plays ask-service (its identity, key and question-hash key)
+  ask:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t20}/ask
+    profiles: [test]
+    mem_limit: 256m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: warning
+      OIDC_CLIENT_ID: ifp-portal-eu
+      OIDC_CLIENT_SECRET: throw-away-portal-eu-secret
+      PLATFORM_AUDIENCE: ifp-platform-eu
+    networks: [test, agent]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+
+networks:
+  agent:
+    internal: true

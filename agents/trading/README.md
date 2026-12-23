@@ -49,7 +49,7 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
   operations are answered, filed and verified with citations; the venue comes from reference
   data (ATR-11).
 - The routing form holds two platform operations: `series_at` (`trading-q2b`, the last close)
-  answers 501 until branch 26, `latest_value` (`trading-q3`) until branch 30. The runtime had
+  answers since branch 26, `latest_value` (`trading-q3`) answers 501 until branch 30. The runtime had
   refused any routing entry naming a platform operation; it now takes them (generated-layout.md
   4.5 allows them for `routing`), see `agents/_runtime/README.md`. The stack check marks
   exactly those 501 refusals as expected failures.

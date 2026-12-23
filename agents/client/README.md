@@ -55,8 +55,8 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
   mandate through the entry's parameters. `client-q1-m002-other` and `client-q3-other` (the
   other mandate, no fact) are routing entries too, and the new `client-q2-other` (the other
   mandate's client, no fact; ACL-05): asked in words, the agent asks its view for the other
-  mandate's id and finds nothing, instead of a `semantic_search` that answers 501 until
-  branch 26.
+  mandate's id and finds nothing, instead of a `semantic_search` (which answered 501 before
+  branch 26; since then it answers, but the routing entry still wins).
 - No demo client manager holds both mandates (`deploy/keycloak/demo-users.yaml`), so the
   pinning part of ACL-05 (a new context starts a new conversation) is shown with `rob.risk`,
   who does; the other part with `clara.client`.

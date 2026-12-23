@@ -44,7 +44,8 @@ Full plan: `docs/test-plans/agent-risk.md`. The cases of the runtime itself are 
 `questions.yaml` (branch 25): `risk-q1-m002-other` and `risk-q3-m002-other` are routing entries
 too, and the new `risk-q1-other` (M-EU-002 asked by name in eu-m001): asked in words, the agent
 asks its view for the other mandate's portfolio and finds nothing, instead of a
-`semantic_search` that answers 501 until branch 26 (and made such a turn `refused`).
+`semantic_search` (which answered 501 before branch 26 and made such a turn `refused`; the
+routing entry still wins).
 
 ## Later (written, expected to fail)
 

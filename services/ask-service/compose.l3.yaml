@@ -1,0 +1,148 @@
+# The stack test of ask-service (level L3, the slim cell): the slice question through the REAL
+# ask-service, asked with rob.risk's REAL Keycloak token (ASK-11, ASK-12, ASK-16). Run with
+#
+#     sh services/ask-service/checks/l3.sh
+#
+# This file is laid over two others:
+#   services/query-api/compose.test.yaml   the real platform of cell EU around the query API: record,
+#                                          serving, platform, audit and identity databases, the jobs
+#                                          and ingestion, audit-service, Keycloak, catalog-api,
+#                                          registry-api, session-service, opa, ten Ontop slots, the
+#                                          builder with first-builds (the eight EU builds), query-api
+#   agents/_runtime/compose.test.yaml      the real llm-gateway (LOCAL_ROUTE=stub) and the real agent
+#                                          container agent-risk-m001-eu on its own network
+# and adds:
+#   ask-service-eu    the image under test, as deploy/compose/cell-eu.yaml runs it (256 MiB, no swap,
+#                     read-only, uid 10001), with its own database ask on platform-db-eu. One
+#                     difference: AGENT_URL_TEMPLATE names the tap below instead of the container
+#   tap-risk-m001     passes everything on to agent-risk-m001-eu unchanged and keeps the session
+#                     tokens the agent receives, so that the runner can show that the token of a
+#                     finished turn is refused (ASK-16): what a hostile agent could keep
+#   slim              the runner (profile test; started with "run"): pytest, playing the portal with
+#                     the portal's key from the key volume
+#
+# Why not a service "slim-tests" in topology.yaml: the contracts name it nowhere (topology.yaml has
+# no such service; docs/test-plans/README.md marks it as planned). This branch therefore runs its
+# L3 as a throw-away project, like branches 18 and 20.
+#
+# Paths are relative to services/query-api/ (the first file's folder). Project name, no published
+# port, named volumes only, no bind mount, no Docker socket: as the first file.
+
+x-health-ask: &health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-hardened-ask: &hardened
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+
+services:
+  # ---- images (never run)
+  image-ask-service:
+    image: ${L2_PROJECT:-ifp-t21}/ask-service
+    pull_policy: build
+    build: {context: ../.., dockerfile: services/ask-service/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+  image-slim:
+    image: ${L2_PROJECT:-ifp-t21}/slim
+    pull_policy: build
+    build: {context: ../.., dockerfile: services/ask-service/l3/Dockerfile, target: runner,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+  image-tap:
+    image: ${L2_PROJECT:-ifp-t21}/tap
+    pull_policy: build
+    build: {context: ../.., dockerfile: services/ask-service/l3/Dockerfile, target: tap,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+
+  # ---- the image under test, as the cell runs it
+  ask-service-eu:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t21}/ask-service
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PLATFORM_DB_HOST: platform-db-eu
+      DB_NAME: ask
+      IFP_PW_ASK_OWNER: throw-away-ask-owner
+      IFP_PW_ASK_APP: throw-away-ask-app
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      SESSION_URL: "http://session-service-eu:8000"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      QUERY_URL: "http://query-api-eu:8000"
+      LLM_GATEWAY_URL: "http://llm-gateway-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      OVERSIGHT_URL: "http://oversight-service-eu:8000"
+      EMBEDDING_URL: "http://embedding-eu:8000"
+      AGENT_URL_TEMPLATE: "http://tap-{agent}-{scope}:8000"
+      XREGION_URL: "http://xregion-broker:8000"
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/ask-service}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *health
+    depends_on:
+      image-ask-service: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      platform-db-eu: {condition: service_healthy}
+
+  # ---- the tap in front of the agent container
+  tap-risk-m001:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t21}/tap
+    mem_limit: 128m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      IFP_LOG_LEVEL: warning
+      TAP_TARGET: "http://agent-risk-m001-eu:8000"
+    networks: [test, agent]
+    healthcheck: *health
+    depends_on:
+      image-tap: {condition: service_started}
+
+  # ---- the runner: plays the portal
+  slim:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t21}/slim
+    profiles: [test]
+    mem_limit: 512m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      IFP_LOG_LEVEL: warning
+      OIDC_CLIENT_ID: ifp-portal-eu
+      OIDC_CLIENT_SECRET: throw-away-portal-eu-secret
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      ASK_URL: "http://ask-service-eu:8000"
+      PORTAL_KEY_FILE: /keys/private/portal/assertion.key
+      AUDIT_DB_PASSWORD: throw-away-audit-owner
+      ASK_DB_PASSWORD: throw-away-ask-app
+      TAP_URL: "http://tap-risk-m001:8000"
+    networks: [test]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}

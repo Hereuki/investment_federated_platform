@@ -19,21 +19,25 @@ Full plan: `docs/test-plans/agent-ops.md`. The cases of the runtime itself are i
 | Case | Step |
 |---|---|
 | the image test | 0: `ifp/agent-ops` = `ifp/agent-runtime` + exactly the six files of section 3 |
-| a run through the real container | 3: `olga.ops` in eu-public, "Which funds are domiciled in Luxembourg?", three times in a row; the operation reaches the query API over MCP and the run is `final`; the MCP surface answers 501 until branch 26 (expected failure) |
+| a run through the real container | 3: `olga.ops` in eu-public, "Which funds are domiciled in Luxembourg?", three times in a row; the operation reaches the query API over MCP and the run is `final`, its envelope verified (branch 26) |
 | container hardening, logs, stop | 4 to 6 |
 
 ## L4 - `COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh`
 
 | Case | Where | Result |
 |---|---|---|
-| AOP-03 | step 3, suite eu-public (`olga.ops`): every routing question and publish test | expected failure until branch 26 (MCP 501, and `catalog_lookup`), decided per run |
+| AOP-03 | step 3, suite eu-public (`olga.ops`): every routing question and publish test | passes (branch 26) |
 | AOP-05 | step 3: "Is there a data product for restricted list RL-EU-01?": answered, the nothing-found sentence, no operation called | passes |
-| AOP-07 | step 3: `ops-q6`/`ops-q6b`, domicile and regime of `FND-EU-0001` | expected failure until 26 |
-| AOP-04, AOP-06 | no operation answers them (README, contract gaps) | expected failure until 26 (`tests/test_ops.py`) |
+| AOP-07 | step 3: `ops-q6`/`ops-q6b`, domicile and regime of `FND-EU-0001` | passes |
+| AOP-04 | step 3: `ops-q7` (`catalog_lookup` kind `stale`; empty in eu-public) | passes |
+| AOP-06 | step 3, special case: "Which builds are live?" - no operation, nothing found, no walled scope named | passes |
+| AOP-08 | step 3: `ops-q8` (lineage of `derived.factor_exposures`: 404 in eu-public) | passes |
+| AOP-09 | step 5b, in `agent-ops-public-eu`: the tool list over MCP is the contract | passes |
+| AOP-12 | step 3: `ops-q3` (the score and the target shown) | passes |
 
 ## Later (written, expected to fail)
 
-AOP-04, AOP-06, AOP-08, AOP-09, AOP-12: branch 26; AOP-10: branch 29; AOP-11: branch 36
+AOP-10: branch 29; AOP-11: branch 36
 (`tests/test_ops.py`). The US cell's suite: branch 36.
 
 ## Measured (branch 25)

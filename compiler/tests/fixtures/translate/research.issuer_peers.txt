@@ -1,0 +1,23 @@
+ans1(link, issuer, issuer_name, peer, peer_name, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at)
+CONSTRUCT [link, issuer, issuer_name, peer, peer_name, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at] [_prov_source/RDF(source32m15,xsd:string), peer/RDF(https://ifp.example/id/issuer/{}(dst_id1m9),IRI), link/RDF(https://ifp.example/id/link/peer_of/{}/{}("ZZIFPM4ZZ"^^TEXT,dst_id1m9),IRI), peer_name/RDF(name8m4,xsd:string), _prov_valid_to/RDF(DATEToTEXT(valid_to32m26),IF_ELSE_NULL(IS_NOT_NULL(valid_to32m26),xsd:date)), _prov_valid_from/RDF(DATEToTEXT(valid_from32m35),xsd:date), _prov_known_at/RDF(v0,xsd:dateTime), issuer/<https://ifp.example/id/issuer/ZZIFPM4ZZ>, issuer_name/RDF(name8m33,xsd:string)]
+   NATIVE [dst_id1m9, name8m33, name8m4, source32m15, v0, valid_from32m35, valid_to32m26]
+SELECT v2."id" AS "dst_id1m9", v1."name" AS "name8m33", v2."name" AS "name8m4", v3."source" AS "source32m15", TO_JSON(v3."known_at")#>>'{}' AS "v0", v3."valid_from" AS "valid_from32m35", v3."valid_to" AS "valid_to32m26"
+FROM "__BUILD_SCHEMA__"."n_issuer" v1, "__BUILD_SCHEMA__"."n_issuer" v2, "__BUILD_SCHEMA__"."e_peer_of" v3, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v4
+WHERE 'ZZIFPP0ZZ' = v4."build_id"
+LIMIT 1) v6, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v7
+WHERE 'ZZIFPP0ZZ' = v7."build_id"
+LIMIT 1) v9, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v10
+WHERE ('ZZIFPP0ZZ' = v10."build_id" AND 'ZZIFPP1ZZ' = v10."projection")
+LIMIT 1) v12, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v13
+WHERE ('ZZIFPP0ZZ' = v13."build_id" AND 'ZZIFPP2ZZ' = v13."wall_scope")
+LIMIT 1) v15, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v16
+WHERE ('ZZIFPP0ZZ' = v16."build_id" AND 'ZZIFPP3ZZ' = v16."region")
+LIMIT 1) v18
+WHERE (v1."name" IS NOT NULL AND v2."name" IS NOT NULL AND v2."id" = v3."dst_id" AND 'ZZIFPM4ZZ' = v1."id" AND 'ZZIFPM4ZZ' = v3."src_id")
+ORDER BY ('https://ifp.example/id/issuer/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2."id", '%', '%25'), ' ', '%20'), '!', '%21'), '"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST
+LIMIT 51

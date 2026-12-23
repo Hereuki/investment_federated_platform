@@ -25,7 +25,7 @@ Full plan: `docs/test-plans/agent-trading.md`. The cases of the runtime itself a
 
 | Case | Where |
 |---|---|
-| ATR-03 | step 3, suite eu-m001 (`tom.trader`): every test question answered, filed, verified with the test form's facts; `series_at` of `trading-q2b` (until 26) and `latest_value` of `trading-q3` (until 30) are expected failures, decided per run from the agent's log |
+| ATR-03 | step 3, suite eu-m001 (`tom.trader`): every test question answered, filed, verified with the test form's facts; `series_at` of `trading-q2b` answers since branch 26; `latest_value` of `trading-q3` (until 30) is an expected failure, decided per run from the agent's log |
 | ATR-11 | step 3: `trading-q2` cites the venue `VEN-XSTA` from reference data |
 
 ## Later (written, expected to fail)

@@ -1,0 +1,23 @@
+ans1(engagement, issuer, issuer_name, topic, topic_name, engagement_status, summary, engagement_date, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at)
+CONSTRUCT [engagement, issuer, issuer_name, topic, topic_name, engagement_status, summary, engagement_date, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at] [summary/RDF(summary1m28,xsd:string), engagement/RDF(https://ifp.example/id/engagement/{}(src_id1m6),IRI), _prov_source/RDF(source46m16,xsd:string), topic_name/RDF(name17m5,xsd:string), topic/RDF(https://ifp.example/id/esg_topic/{}(dst_id1m1),IRI), engagement_status/"ZZIFPM4ZZ", engagement_date/RDF(DATEToTEXT(engagement_date1m34),IF_ELSE_NULL(IS_NOT_NULL(engagement_date1m34),xsd:date)), _prov_valid_to/RDF(DATEToTEXT(valid_to46m27),IF_ELSE_NULL(IS_NOT_NULL(valid_to46m27),xsd:date)), _prov_known_at/RDF(v0,xsd:dateTime), _prov_valid_from/RDF(DATEToTEXT(valid_from46m38),xsd:date), issuer/RDF(https://ifp.example/id/issuer/{}(dst_id1m6),IRI), issuer_name/RDF(name17m32,xsd:string)]
+   NATIVE [dst_id1m1, dst_id1m6, engagement_date1m34, name17m32, name17m5, source46m16, src_id1m6, summary1m28, v0, valid_from46m38, valid_to46m27]
+SELECT v2."dst_id" AS "dst_id1m1", v1."dst_id" AS "dst_id1m6", v3."engagement_date" AS "engagement_date1m34", v4."name" AS "name17m32", v5."name" AS "name17m5", v3."source" AS "source46m16", v1."src_id" AS "src_id1m6", v3."summary" AS "summary1m28", TO_JSON(v3."known_at")#>>'{}' AS "v0", v3."valid_from" AS "valid_from46m38", v3."valid_to" AS "valid_to46m27"
+FROM "__BUILD_SCHEMA__"."e_engages_with" v1, "__BUILD_SCHEMA__"."e_concerns_topic" v2, "__BUILD_SCHEMA__"."n_engagement" v3, "__BUILD_SCHEMA__"."n_issuer" v4, "__BUILD_SCHEMA__"."n_esg_topic" v5, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v6
+WHERE 'ZZIFPP0ZZ' = v6."build_id"
+LIMIT 1) v8, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v9
+WHERE 'ZZIFPP0ZZ' = v9."build_id"
+LIMIT 1) v11, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v12
+WHERE ('ZZIFPP0ZZ' = v12."build_id" AND 'ZZIFPP1ZZ' = v12."projection")
+LIMIT 1) v14, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v15
+WHERE ('ZZIFPP0ZZ' = v15."build_id" AND 'ZZIFPP2ZZ' = v15."wall_scope")
+LIMIT 1) v17, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v18
+WHERE ('ZZIFPP0ZZ' = v18."build_id" AND 'ZZIFPP3ZZ' = v18."region")
+LIMIT 1) v20
+WHERE (v3."summary" IS NOT NULL AND v4."name" IS NOT NULL AND v5."name" IS NOT NULL AND v1."src_id" = v2."src_id" AND v1."src_id" = v3."id" AND v1."dst_id" = v4."id" AND v2."dst_id" = v5."id" AND 'ZZIFPM4ZZ' = v3."engagement_status")
+ORDER BY ('https://ifp.example/id/engagement/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v1."src_id", '%', '%25'), ' ', '%20'), '!', '%21'), '"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST
+LIMIT 51

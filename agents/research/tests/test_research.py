@@ -11,10 +11,9 @@ Where each case runs in full:
   question of both containers, in both cells, runs the operation and parameters the test expects.
 - ARS-03 to ARS-05 and ARS-07 (L4): agents/_runtime/checks/teams/stack_check.sh on the running platform, as
   rita.research and ravi.research through ask-service. Here: the test data those cases rely on.
-  The Research agent calls the query API over MCP, which answers 501 until branch 26: the stack
-  check marks an operation refused with `not_implemented` over MCP as expected to fail, and
-  passes on its own once branch 26 is merged.
-- ARS-06, ARS-09, ARS-10, ARS-15: branch 26 (MCP surface, semantic_search, catalog_lookup);
+  The Research agent calls the query API over MCP, which answers since branch 26.
+- ARS-06 (L3, services/query-api), ARS-09 and ARS-10 (L4, stack_check.sh step 5b; L3), ARS-15
+  (L4, entry research-q9): here the image's and the data's part of each;
   ARS-08: branch 31; ARS-12, ARS-13: branch 29; ARS-11, ARS-14: branch 35 (the full suites).
 """
 
@@ -26,7 +25,6 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_26 = pytest.mark.xfail(strict=True, reason="expected to fail until 26 feat/access-query-api-mcp-and-platform-ops")
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
@@ -181,9 +179,17 @@ def _stack(path: str):
     return httpx.get("http://ask-service-eu:8000" + path, timeout=5)
 
 
-@UNTIL_26
-def test_ars06_semantic_search_in_the_public_scope_finds_no_deal_note():
-    assert _stack("/v1/turns").status_code == 200
+def test_ars06_the_deal_note_profile_is_about_a_walled_class_only():
+    """ARS-06 (the spec's part; in full: services/query-api L3, test_ars_06_the_public_build_has_no_
+    deal_note_and_no_rl01_marker, on the real builds and the real embedding server since branch
+    26). The deal_note chunk is about ifp:DealEvent, whose rows sit behind the restricted-list
+    wall, so the public build holds no such chunk and no vector of its text."""
+    spec = yaml.safe_load(open("/opt/test-data/projection.yaml", encoding="utf-8"))
+    [deal_note] = [c for c in spec["chunks"] if c["profile"] == "deal_note"]
+    assert deal_note["subject"] == "ifp:DealEvent"
+    tool = [t for t in json.load(open(f"/app/generated/mcp/{AGENT}.tools.json"))["tools"]
+            if t["name"] == "semantic_search"][0]
+    assert "deal_note" in tool["inputSchema"]["properties"]["profile"]["enum"]
 
 
 @UNTIL_31
@@ -191,14 +197,26 @@ def test_ars08_a_new_restriction_removes_the_issuer_from_an_earlier_build():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_26
-def test_ars09_the_same_operation_over_mcp_and_rest_gives_the_same_facts():
-    assert httpx.post("http://query-api-eu:8000/mcp/research", timeout=5).status_code == 200
+def test_ars09_the_agent_calls_over_mcp_with_the_official_client():
+    """ARS-09 (the image's part; in full: agents/_runtime/checks/teams/stack_check.sh step 5b - one
+    operation through this agent's own MCP client and over REST, the same envelope body - and
+    services/query-api L3 test_ars_09 / test_qry_19)."""
+    import mcp  # noqa: F401 - the official SDK's client is in the image
+
+    from app.callees import MCP_PROTOCOL
+
+    compiled = json.load(open(f"/app/generated/contracts/{AGENT}.json", encoding="utf-8"))
+    assert compiled["surface"] == SURFACE == "mcp" and MCP_PROTOCOL == "2026-07-28"
 
 
-@UNTIL_26
-def test_ars10_the_mcp_tool_list_is_the_contract_and_its_platform_operations():
-    assert httpx.post("http://query-api-eu:8000/mcp/research", timeout=5).status_code == 200
+def test_ars10_the_tool_list_of_the_image_is_the_contract_and_its_platform_operations():
+    """ARS-10 (the image's part; in full: stack_check.sh step 5b, the tool list over MCP as
+    agent-research-public-eu sees it, equal to this file)."""
+    compiled = json.load(open(f"/app/generated/contracts/{AGENT}.json", encoding="utf-8"))
+    tools = json.load(open(f"/app/generated/mcp/{AGENT}.tools.json", encoding="utf-8"))["tools"]
+    assert sorted(t["name"] for t in tools) == sorted(
+        [op["name"] for op in compiled["operations"]] + compiled["platform_operations"])
+    assert {"semantic_search", "series_at", "catalog_lookup"} <= set(compiled["platform_operations"])
 
 
 @UNTIL_35
@@ -221,6 +239,14 @@ def test_ars14_peers_come_from_the_derived_similarity_edges():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_26
-def test_ars15_glossary_look_up_through_catalog_lookup():
-    assert _stack("/v1/turns").status_code == 200
+def test_ars15_the_glossary_question_is_catalog_lookup():
+    """ARS-15 (the plan and the data; in full: the L4 suites eu-public and eu-rl01, entry
+    research-q9, and services/query-api L3 test_qry_28 - the definition and the FIBO link, no
+    entry about a walled product)."""
+    from app.plan import choose
+    from app.team import load_team
+
+    [q9] = [e for e in routing_form() if e["id"] == "research-q9"]
+    assert q9["expect"]["parameters"] == {"kind": "glossary_term", "product": None, "term": "ifp:Issuer"}
+    plan = choose(load_team(AGENT, SURFACE), q9["question"], cell="eu", scope="public", cross_region=False, limit=4)
+    assert [(c.operation, c.parameters) for c in plan.choices] == [("catalog_lookup", q9["expect"]["parameters"])]

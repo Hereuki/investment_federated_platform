@@ -153,6 +153,37 @@ questions:
         - values: { product: alternative.esg_scores, score: "0.950", target: "0.980" }
       fact_count: 1
 
+  # AOP-04 (branch 26: catalog_lookup kind stale). The products behind no wall
+  # are all loaded at the start and within their freshness target; the only
+  # product that is never loaded by then, market.ticks, has rows behind mandate
+  # walls, so the catalog does not show it in eu-public. The list is empty.
+  - id: ops-q7
+    question: "Which data products are stale?"
+    scopes: [public]
+    time: latest
+    use: [routing]
+    expect:
+      operation: catalog_lookup
+      parameters: { kind: stale, product: null, term: null }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["market.ticks", "internal."]
+
+  # AOP-08 (branch 26: catalog_lookup kind lineage). derived.factor_exposures
+  # sits behind the mandate walls: in eu-public the catalog answers 404, so no
+  # input is named, walled (internal.holdings, internal.mandates) or not.
+  - id: ops-q8
+    question: "What feeds the factor exposures product?"
+    scopes: [public]
+    time: latest
+    use: [routing]
+    expect:
+      operation: catalog_lookup
+      parameters: { kind: lineage, product: derived.factor_exposures, term: null }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["internal.holdings", "internal.mandates"]
+
   # --- A global fund: profile and holdings --------------------------------------
   - id: ops-q4
     question: "Where is the Aurora Global Equity Fund domiciled and which benchmark does it follow?"

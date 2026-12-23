@@ -2,12 +2,10 @@ FROM ifp/python-base
 # The images of the service and stack tests of query-api (../compose.test.yaml).
 # Build context: the repository root. Nothing of this file is part of the platform.
 
-# ---- fakes: the registry that points a session at a build of another wall scope (QRY-12), and
-# the builder's stand-in of the embedding server (the builds need vectors; query-api does not
-# call the embedding server in this branch).
+# ---- fakes: the registry that points a session at a build of another wall scope (QRY-12,
+# QRY-13). The embedding server is the real one (branch 26).
 FROM ifp/python-base AS fakes
 COPY services/query-api/l2/fake_registry.py /app/fake_registry.py
-COPY services/projection-builder/l2/fake_embedding.py /app/fake_embedding.py
 EXPOSE 8000
 CMD ["python", "-m", "ifp_common.serve", "fake_registry:app"]
 
@@ -16,8 +14,11 @@ CMD ["python", "-m", "ifp_common.serve", "fake_registry:app"]
 # builder's; it is here only, as test data).
 FROM ifp/python-base AS runner
 USER root
-RUN pip install --no-deps -r /opt/ifp/requirements-test.txt && pip check
+# the official MCP client, the same version as the service and the agents (QRY-19 over MCP)
+COPY services/query-api/requirements.txt /opt/ifp/service-requirements.txt
+RUN pip install --no-deps -r /opt/ifp/requirements-test.txt -r /opt/ifp/service-requirements.txt && pip check
 COPY generated/contracts /app/generated/contracts
+COPY generated/mcp /app/generated/mcp
 COPY generated/templates /app/generated/templates
 COPY generated/openapi /app/generated/openapi
 COPY generated/questions /app/generated/questions

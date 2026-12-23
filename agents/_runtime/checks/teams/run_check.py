@@ -14,10 +14,10 @@ agents/_runtime/checks/teams/l3.sh in the test client `ask` of agents/_runtime/c
                (query-api's signature, this cell, this session, this run) and its facts
                compared with the test form's; one citation per fact;
             6. the session closed (answer_filed), the token then refused by the gateway.
-            The MCP surface of the query API answers 501 until branch 26: a run of the
+            Before branch 26 the MCP surface of the query API answered 501: a run of the
             Research or Ops agent whose operation is refused with exactly not_implemented
-            over MCP is printed as "xfail" (the run itself must still be final), and passes
-            on its own once branch 26 is merged.
+            over MCP is still printed as "xfail" (the run itself must be final). Since
+            branch 26 such a run answers and is checked like a REST run.
 
 Exit code 0 only when no line says FAIL.
 """
@@ -233,7 +233,7 @@ def one_run(agent: str, person_token: str, number: int) -> None:
     refused_501 = bool(tools) and tools[0]["outcome"] == "refused" and tools[0]["error_code"] == "not_implemented"
     if surface == "mcp" and refused_501:
         print(f"xfail run {number}: {agent}/{operation} over MCP refused 501 not_implemented by query-api-eu "
-              "(the MCP surface: until branch 26)")
+              "(the MCP surface before branch 26)")
         check(f"run {number}: the run is still final at the gateway ({answer.get('status')}), no envelope, the "
               f"answer of record says {text_of_record!r}",
               answer.get("status") == "final" and not envelopes and text_of_record == NOTHING_FOUND)

@@ -3,4 +3,22 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# --- used directly
+# the official MCP Python SDK's server, for POST /mcp/<contract> (api/query-api.md 5.2):
+# stateless Streamable HTTP, revision 2026-07-28. The same version as the agents' client
+# (agents/_runtime/requirements.txt).
+mcp==2.4.0
+
+# --- pulled in by mcp
+attrs==26.1.0
+httpcore2==2.18.1
+httpx2==2.18.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+mcp-types==2.4.0
+python-multipart==0.0.37
+referencing==0.37.0
+rpds-py==2026.9.1
+sse-starlette==4.0.1
+truststore==0.10.5

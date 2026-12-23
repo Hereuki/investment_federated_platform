@@ -38,13 +38,14 @@ Full plan: `docs/test-plans/agent-risk.md`. The cases of the runtime itself are 
 | ARK-04 | step 3, suites `eu-m001` and `eu-m002` as `rob.risk`: every test question answered, filed, verified, with the test form's facts and one verified citation per fact (the US containers start ready; their suites: branch 36) |
 | ARK-05 | step 3: `risk-slice` and `risk-slice-m002` give different figures; neither stream holds the other mandate's marker |
 | ARK-06 | step 3: "What are the largest factor exposures of mandate M-EU-002?" in eu-m001 (`risk-q1-other`): answered, the nothing-found sentence, the withheld block is the per-view count only |
-| ARK-07 | step 3: the factor exposures of `PRT-EU-M002` in eu-m001: 0 facts; a total over both mandates: no operation gives one, only this mandate's own totals |
+| ARK-07 | step 3: the factor exposures of `PRT-EU-M002` in eu-m001: 0 facts; a total over both mandates: no operation gives one, only this mandate's own totals, and no fact of M-EU-002 (since branch 26 the guided plan may add facts of this view that a search found: `semantic_search` answers) |
 | ARK-10 | step 3: the slice question with agent `automatic`: routed to `risk`, reason `rule` |
 
 `questions.yaml` (branch 25): `risk-q1-m002-other` and `risk-q3-m002-other` are routing entries
 too, and the new `risk-q1-other` (M-EU-002 asked by name in eu-m001): asked in words, the agent
 asks its view for the other mandate's portfolio and finds nothing, instead of a
-`semantic_search` that answers 501 until branch 26 (and made such a turn `refused`).
+`semantic_search` (which answered 501 before branch 26 and made such a turn `refused`; the
+routing entry still wins).
 
 ## Later (written, expected to fail)
 

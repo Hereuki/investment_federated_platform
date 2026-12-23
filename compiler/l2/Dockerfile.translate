@@ -1,0 +1,14 @@
+FROM ifp/python-base
+# The runner of the compiler's L2 case for translated_sql (compose.translate.yaml): it fills a
+# small build schema, then compares Ontop's SPARQL answer with the stored SQL run as the build's
+# reader. Build context: the repository root. Nothing of it is part of the platform.
+FROM ifp/python-base AS runner
+USER root
+RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
+COPY generated/templates /app/generated/templates
+COPY generated/builder /app/generated/builder
+COPY compiler/compiler/translate.py /app/translate.py
+COPY compiler/l2/translate /app/tests
+USER 10001:10001
+WORKDIR /app/tests
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rA", "/app/tests"]

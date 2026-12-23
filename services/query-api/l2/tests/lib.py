@@ -33,11 +33,12 @@ from ifp_common.keys import KeySet  # noqa: E402
 
 QUERY = "http://query-api-eu:8000"
 QUERY_FAKEREG = "http://query-api-fakereg-eu:8000"
+QUERY_SQL = "http://query-api-sql-eu:8000"
 SESSION = "http://session-service-eu:8000"
 REGISTRY = "http://registry-api-eu:8000"
 FAKE_REGISTRY = "http://fake-registry-eu:8000"
 SCRATCH = "/tmp"
-AUDIENCE = {QUERY: "query-api", QUERY_FAKEREG: "query-api", SESSION: "session-service", REGISTRY: "registry-api",
+AUDIENCE = {QUERY: "query-api", QUERY_FAKEREG: "query-api", QUERY_SQL: "query-api", SESSION: "session-service", REGISTRY: "registry-api",
             FAKE_REGISTRY: "registry-api"}
 PORTAL_SECRET = os.environ.get("IFP_KC_SECRET_PORTAL_EU", "")
 
@@ -133,6 +134,52 @@ def ask(session: dict, operation: str = "factor_exposure_changes", body: dict | 
     contract = contract or session["session"]["contract"]
     return call(identity or session["holder"], base, "POST", f"/v1/{contract}/{operation}",
                 json_body={"portfolio": "PRT-EU-M001"} if body is None else body, bearer=session["session_token"])
+
+
+def mcp_call(session: dict, tool: str, arguments: dict, *, base: str = QUERY, contract: str | None = None):
+    """tools/call with the official MCP Python SDK's client, stateless, revision 2026-07-28, as
+    the agent runtime calls it (agents/_runtime/app/callees.py): one POST with a fresh
+    assertion and the session token. Returns the SDK's CallToolResult."""
+    import asyncio
+
+    import httpx2
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+
+    contract = contract or session["session"]["contract"]
+    holder, token = session["holder"], session["session_token"]
+
+    class PlatformAuth(httpx2.Auth):
+        def auth_flow(self, request):
+            path = request.url.raw_path.split(b"?", 1)[0].decode("ascii")
+            request.headers["X-IFP-Assertion"] = signer(holder).make("query-api", request.method, path)
+            request.headers["Authorization"] = "Bearer " + token
+            yield request
+
+    async def run():
+        http = httpx2.AsyncClient(auth=PlatformAuth(), trust_env=False, timeout=httpx2.Timeout(60))
+        async with http, Client(streamable_http_client(f"{base}/mcp/{contract}", http_client=http,
+                                                       terminate_on_close=False),
+                                mode="2026-07-28", validate_tool_results=False, cache=None,
+                                read_timeout_seconds=60) as client:
+            return await client.call_tool(tool, arguments)
+
+    return asyncio.run(run())
+
+
+def mcp_raw(session: dict, method: str, params: dict | None = None, *, contract: str | None = None) -> httpx.Response:
+    """One JSON-RPC POST by hand, with the headers and request meta the revision asks for."""
+    contract = contract or session["session"]["contract"]
+    path = f"/mcp/{contract}"
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "l2", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    headers = {"X-IFP-Assertion": signer(session["holder"]).make("query-api", "POST", path),
+               "Authorization": "Bearer " + session["session_token"], "Mcp-Method": method,
+               "MCP-Protocol-Version": "2026-07-28", "Accept": "application/json, text/event-stream"}
+    with httpx.Client(timeout=60, trust_env=False) as client:
+        return client.post(QUERY + path, json={"jsonrpc": "2.0", "id": 1, "method": method,
+                                               "params": dict(params or {}, _meta=meta)}, headers=headers)
 
 
 def save(name: str, value: dict) -> None:

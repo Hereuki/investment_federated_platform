@@ -6,8 +6,6 @@ from __future__ import annotations
 
 import pytest
 
-from conftest import OTHER_BUILD_ID, a_build
-
 until = lambda branch: pytest.mark.xfail(strict=True, reason=f"expected to fail until {branch}")  # noqa: E731
 
 
@@ -15,18 +13,6 @@ def code_of(response) -> str:
     return response.json()["error"]["code"]
 
 
-@until("26 feat/access-query-api-mcp-and-platform-ops")
-def test_qry_13_semantic_search_and_series_at_on_a_wrong_build_are_refused(instance):
-    instance.registry.builds[("risk", "eu-m001", "latest")] = a_build(OTHER_BUILD_ID, scope="eu-m001")
-    for operation, body in (("semantic_search", {"text": "Halcyon"}), ("series_at", {"series": "EOD-INS-GL-0001"})):
-        response = instance.ask(operation, body)
-        assert response.status_code == 409 and code_of(response) == "build_identity_mismatch"
-
-
-@until("26 feat/access-query-api-mcp-and-platform-ops")
-def test_qry_15_semantic_search_answers_a_search_envelope(instance):
-    response = instance.ask("semantic_search", {"text": "pending deals in utilities", "limit": 3})
-    assert response.status_code == 200 and response.json()["body"]["kind"] == "search"
 
 
 @until("30 feat/stream-ticks-and-live-db")
@@ -46,13 +32,6 @@ def test_qry_17_latest_value_is_read_under_row_level_security(instance):
     assert response.status_code == 200 and response.json()["body"]["facts"] == []
 
 
-@until("26 feat/access-query-api-mcp-and-platform-ops")
-def test_qry_18_19_the_mcp_tool_list_and_the_same_facts_over_mcp(instance):
-    token, claims = instance.session()
-    response = instance("agent-risk-m001", "POST", "/mcp/risk",
-                        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, bearer=token)
-    assert response.status_code == 200 and response.json()["result"]["tools"]
-
 
 @until("32 feat/portal-history-and-reopen")
 def test_qry_21_reopen_answer_by_the_owner(instance):
@@ -69,18 +48,6 @@ def test_qry_22_case_23_request_build_queues_a_build(instance):
     assert response.status_code == 202 and response.json()["status"] == "queued"
 
 
-@until("26 feat/access-query-api-mcp-and-platform-ops")
-def test_qry_28_case_22_catalog_lookup(instance):
-    response = instance.ask("catalog_lookup", {"kind": "quality_below_target", "product": None, "term": None})
-    assert response.status_code == 200 and response.json()["body"]["kind"] == "catalog"
-
-
-@until("26 feat/access-query-api-mcp-and-platform-ops (and a compiler run with --translate)")
-def test_qry_29_case_34_the_stored_sql_of_fund_holding_weight_exists():
-    import json
-
-    template = json.load(open("/app/generated/templates/risk/fund_holding_weight.json"))
-    assert isinstance(template.get("translated_sql"), dict)
 
 
 @until("34 feat/xregion-broker")

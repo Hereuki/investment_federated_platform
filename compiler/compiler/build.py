@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 
 from . import COMPILER_VERSION, agents, catalog, ontop, policy, products, records, surface
+from . import translate as trl
 from . import sources as src
 from . import templates as tpl
 from .common import CompileError, Problem, Problems, dump_json, sha256_hex, text_bytes
@@ -26,6 +27,7 @@ class Result:
     def __init__(self):
         self.files: dict[str, bytes] = {}
         self.origins: dict[str, list[str]] = {}
+        self.notes: list[str] = []
 
     def put(self, path: str, content, origins) -> None:
         if isinstance(content, (dict, list)):
@@ -91,8 +93,12 @@ def _needle(message: str) -> str | None:
     return head
 
 
-def generate(root: pathlib.Path) -> Result:
-    """Every file the compiler owns: {path under generated/: bytes}. Raises CompileError."""
+def generate(root: pathlib.Path, translator: str | None = None) -> Result:
+    """Every file the compiler owns: {path under generated/: bytes}. Raises CompileError.
+
+    The member translated_sql of the graph templates (translate.py): with `translator` (the
+    address of the translator, build --translate) it is made again for every graph template;
+    without it the committed member is read back where its basis is unchanged."""
     root = pathlib.Path(root).resolve()
     sources = validate(root)
     onto = sources.ontology
@@ -178,6 +184,18 @@ def generate(root: pathlib.Path) -> Result:
         else:
             origin = [f"{sources.policy.folder}/rego/{path.rsplit('/', 1)[1].replace('authz', 'system_authz')}"] + renderer
         out.put(path, data, origin)
+
+    if translator is None:
+        members, out.notes = trl.read_back(out.files, committed_files(root / "generated"))
+    else:
+        try:
+            members, problems = trl.translate(out.files, translator)
+        except trl.Untranslatable as error:
+            raise CompileError([Problem("compiler/compiler/translate.py", 1, "translation_failed", str(error))])
+        if problems:
+            raise CompileError([Problem(text.split(":", 1)[0], 1, "translation_failed", text.split(": ", 1)[1])
+                                for text in problems])
+    trl.apply(out.files, members)
 
     parts = _parts(out.files, onto)
     if policy.revision(out.files) != parts["policy"]:

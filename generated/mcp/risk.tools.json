@@ -2,7 +2,7 @@
   "contract": "risk",
   "tools": [
     {
-      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, or the products below their quality target.",
+      "description": "Facts about data products. Returns catalog facts: a product, its quality, freshness or lineage, a glossary term, the products below their quality target, or the products that are stale.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -13,7 +13,8 @@
               "freshness",
               "lineage",
               "glossary_term",
-              "quality_below_target"
+              "quality_below_target",
+              "stale"
             ],
             "type": "string"
           },

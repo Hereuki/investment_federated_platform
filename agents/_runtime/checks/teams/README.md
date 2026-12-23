@@ -9,6 +9,17 @@ under the runtime's folder because they are platform checks of every team image,
 | `l3.sh`, `compose.test.yaml`, `run_check.py` | L3 in a throw-away project (`ifp-t25`): the image test of all five team images and one run per new team through its real container |
 | `stack_check.sh`, `stack_check.py` | L4 on the running platform: every test question of the EU agents through ask-service, JFB-06, the cases that need more than one entry, ACL-06, ACL-14, ACL-15, the memory of the agent containers, the audit trail |
 
+## Serial, with one concurrency step (branch 26)
+
+Both checks ask their questions strictly one after another: one agent, one question at a time,
+each turn (or run) followed to its `done` before the next is asked, and no turns of two agents
+overlap. A failure then belongs to one question, the logs of one turn are not mixed with
+another's, and the memory of a container shows what one run costs. Concurrency is measured in
+exactly one place, labelled as such: step 7 of the L4 check, after the serial part, runs two turns
+at once on one MCP container (`agent-research-public-eu`) and then two at once on one REST
+container (`agent-client-m001-eu`), and reads the memory peak, how often the limit was hit, and
+whether anything was killed or restarted (`AGENT_MAX_CONCURRENT_RUNS` is 2).
+
 ## L3 - `sh agents/_runtime/checks/teams/l3.sh`
 
 Lays `compose.test.yaml` over `services/query-api/compose.test.yaml` (the real platform around
@@ -48,7 +59,8 @@ stub (it checks `LOCAL_ROUTE`). `AGENTS=client,trading` limits steps 3 to 6 to t
    statement in the answer, no `must_not_contain` text in the stream. Then ARK-05, ARK-06,
    ARK-07, ARK-10, ACL-04, ACL-05, ACL-14 (the answer), ARS-04, ARS-07, AOP-05.
    **Expected failures, decided per run.** An entry whose operation gave no envelope is printed
-   `MAYBE`; the script reads the turn's run id (`ask.turn`) and the agent container's own log
+   `MAYBE`; since branch 26 only `latest_value` (30), `request_build` (27) and the other-region
+   form (34) can still be such a 501; the script reads the turn's run id (`ask.turn`) and the agent container's own log
    (`operation_called`): when the query API refused exactly those operations with
    `not_implemented`, the line becomes `xfail` with the branch that builds them (the MCP surface,
    `semantic_search`, `series_at`, `catalog_lookup`: 26; `latest_value`: 30); anything else is a
@@ -59,10 +71,17 @@ stub (it checks `LOCAL_ROUTE`). `AGENTS=client,trading` limits steps 3 to 6 to t
    opens one); in `agent-client-m001-eu` itself, with its own key: `POST /v1/research/issuer_peers`
    and `POST /v1/client/issuer_peers` are 404 `not_found` (never an empty answer), the Client's
    own `mandate_restrictions` answers; the session closed.
+5b. ARS-09, ARS-10, AOP-09 (branch 26), in `agent-research-public-eu` and `agent-ops-public-eu`
+   themselves: the MCP tool list is the contract's operations and its platform operations; one
+   operation through the agent's own MCP client and over REST gives the same envelope body.
+   And the special case AOP-06 ("Which builds are live?": no operation, nothing found, no
+   walled scope named) in step 3.
 6. ACL-14: `pg_dump` of each live Client build's schema in `serving-db-eu` holds no
    `WALLMARK-RLEU01-D8T5`; the Research `eu-rl01` build does (the search works); no Client
    build's walls hold a restricted list.
-7. The memory peak (cgroup `memory.peak`) of each of the 16 agent containers, OOM and restarts.
+7. The one concurrency step: two turns at once on `agent-research-public-eu` (MCP), then on
+   `agent-client-m001-eu` (REST); then the memory peak (cgroup `memory.peak`) of each of the 16
+   agent containers, how often the limit was hit, OOM kills and restarts.
 8. `audit-service-eu`: `python -m app.cli verify` intact.
 
 ## Measured (branch 25, the development machine: Windows 11, Docker Desktop, 12 CPUs, 64 GB)
@@ -109,3 +128,26 @@ first, before any turn), `deploy/images/edge/checks/stack_check.sh`, `s1_browser
 `portal/api/checks/slice_check.sh`, `services/ask-service/checks/slice_check.sh`,
 `agents/_runtime/checks/slice_check.sh`, `services/query-api/checks/slice_check.sh`, the Keycloak
 stack test: all ok; `python -m app.cli verify` intact in both cells. `docker compose down`: 53 s.
+
+## Measured (branch 26, the same machine; branches 29 and 33 ran their own throw-away projects at the same time)
+
+L3 (`l3.sh`, project `ifp-t25`, with the real embedding server of `services/query-api/compose.test.yaml`):
+every step ok in 8 min 29 s, the project removed. Research and Ops: three runs each answered
+over MCP, envelopes verified, 33 ok lines per team and no xfail left; Client and Trading 33 ok.
+Memory peaks: research and ops 103 MiB (one MCP run at a time), client and trading 72 MiB.
+
+L4 on the full platform (`ifp-main`, new volumes but `ifp-main_models`): no FAIL in 8 min 49 s -
+204 ok, 1 xfail (`trading-q3`, `latest_value`, branch 30). Research 40 entries, Ops 18 (with
+`ops-q7` stale and `ops-q8` lineage, both empty in eu-public as expected), AOP-05 and AOP-06
+answered with the nothing-found sentence and no operation, ARS-09/ARS-10/AOP-09 in the agents'
+own containers (the same body through the agent's MCP client and over REST: issuer_peers 2 facts,
+funds_by_domicile 2 facts). The concurrency step: two turns at once answered on both containers;
+`agent-research-public-eu` (MCP) peaked at the 128 MiB limit and the kernel took page cache back
+there 205 to 363 times in three runs, `oom_kill` 0, no restart; `agent-client-m001-eu` (REST) 102
+MiB, 0 times at the limit; the other EU containers 74 to 107 MiB, US (idle) 67 to 70. Nothing was
+killed, so the limit stays 128 MiB. `python -m app.cli verify`: intact (2502 events).
+
+Found and fixed in the check by that run: a crash inside a phase (a Python traceback) was not
+counted as a failure (it is now, in every phase); ARK-07's "own totals or nothing" now allows other
+facts of the same view, which the guided plan adds once `semantic_search` answers (it finds ids by
+a search), and still refuses any fact of M-EU-002.

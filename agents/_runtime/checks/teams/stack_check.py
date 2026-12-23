@@ -23,7 +23,7 @@ by agents/_runtime/checks/teams/stack_check.sh (it puts the test forms in front 
               surface and the platform operations before their branches): then it is an
               expected failure, otherwise a failure. Then the cases that need more than one
               entry: ARK-05, ARK-06, ARK-07, ARK-10, ACL-04, ACL-05, ACL-14 (the answer),
-              ARS-04, ARS-07, AOP-05.
+              ARS-04, ARS-07, AOP-05, AOP-06 (branch 26: no operation lists builds).
     signin    (portal-<cell>) one person signs in (authorization code flow + PKCE, as the
               portal does); the token is exchanged for ifp-platform-<cell>.
     us_portal (portal-us) ACL-06: clara.client at the US portal: no EU context is offered and a
@@ -34,6 +34,11 @@ by agents/_runtime/checks/teams/stack_check.sh (it puts the test forms in front 
               a Research operation and an operation outside the Client contract are refused by
               the query API (404 not_found, never an empty answer); the Client's own operation
               answers.
+    surfaces  (agent-research-public-eu, agent-ops-public-eu: the agent's own key, network and
+              MCP client) ARS-10, AOP-09: the MCP tool list is the contract's operations and its
+              platform operations; ARS-09: one operation through the agent's own MCP client and
+              over REST gives the same envelope body (the parity rule of api/query-api.md 5.2).
+              `session` opens the session for it with CHECK_AGENT, CHECK_CONTEXT, CHECK_QUESTION.
     close     (ask-service-eu) the session of `session` is closed.
 
 Exit code 0 only when no line says FAIL. Nothing is printed that a person typed but user names,
@@ -514,10 +519,18 @@ def special(only: set[str] | None) -> None:
               turn.answered() and not turn.facts and "portfolio_factor_exposures" in turn.called)
         turn = Turn("rob.risk", "How many holdings do mandates M-EU-001 and M-EU-002 hold together in each weight band?",
                     "eu-m001", "risk")
-        counts = sorted((f["values"].get("weight_band"), f["values"].get("holding_count")) for f in turn.facts)
+        # Since branch 26 semantic_search answers, so the guided plan may find ids of this view by a
+        # search and call more of its operations (agents/_runtime/README.md, guided rule 4): what
+        # it shows is still this view's - this mandate's own totals, if any, and nothing of M-EU-002.
+        counts = sorted((f["values"].get("weight_band"), f["values"].get("holding_count")) for f in turn.facts
+                        if f["values"].get("weight_band") is not None)
+        other = [f["fact_id"] for f in turn.facts if any(name in json.dumps(f) for name in
+                                                          ("PRT-EU-M002", "MND-EU-002", "M-EU-002"))]
         check(f"ARK-07 a total over both mandates: no operation gives one; what is shown is this mandate's "
-              f"own totals or nothing ({counts}, operations {turn.called})",
-              turn.answered() and counts in ([], [("large", 3), ("other", 17)]) and "WALLMARK-MEU002-" not in turn.raw)
+              f"own totals or nothing, and nothing of M-EU-002 ({counts}, facts of M-EU-002 {other}, "
+              f"operations {turn.called})",
+              turn.answered() and counts in ([], [("large", 3), ("other", 17)]) and not other
+              and "WALLMARK-MEU002-" not in turn.raw)
 
         print("\n== ARK-10: routing proposes the Risk agent for the slice question")
         turn = Turn("rob.risk", SLICE, "eu-m001", "automatic")
@@ -592,6 +605,14 @@ def special(only: set[str] | None) -> None:
         check(f"AOP-05 answered without confirming or denying: {turn.text!r} (operations {turn.called})",
               turn.answered() and turn.filed() and not turn.facts and turn.text == NOTHING_FOUND
               and "RLEU01" not in turn.raw.replace("RL-EU-01?", ""))
+        print("\n== AOP-06: which builds are live")
+        turn = Turn("olga.ops", "Which builds are live?", "eu-public", "ops")
+        walled = [name for name in ("eu-m001", "eu-m002", "eu-rl01", "M-EU-001", "M-EU-002", "RL-EU-01")
+                  if name in turn.raw]
+        check(f"AOP-06 answered, no operation lists builds, no walled scope named: {turn.text!r} "
+              f"(operations {turn.called}, walled names {walled})",
+              turn.answered() and turn.filed() and not turn.facts and turn.text == NOTHING_FOUND
+              and not walled and not re.search(r"b_[0-9a-f]{32}", turn.text))
 
 
 # ------------------------------------------------------------------ ACL-06, at the US portal
@@ -639,8 +660,9 @@ def _call(method: str, url: str, path: str, audience: str, body=None, bearer: st
 def open_session(token: str) -> None:
     from ifp_common import hashes, keys
 
-    question = "Which investment restrictions apply to mandate M-EU-001?"
-    body = {"context_id": "eu-m001", "agent": "client", "time_pair": {"mode": "latest"},
+    question = os.environ.get("CHECK_QUESTION") or "Which investment restrictions apply to mandate M-EU-001?"
+    body = {"context_id": os.environ.get("CHECK_CONTEXT") or "eu-m001", "agent": os.environ.get("CHECK_AGENT") or "client",
+            "time_pair": {"mode": "latest"},
             "conversation_id": "cnv_" + secrets.token_hex(16), "turn_id": "trn_" + secrets.token_hex(16),
             "run_id": "run_" + secrets.token_hex(16),
             "question_hash": hashes.question_hash(keys.load_secret("question-hash"), question)}
@@ -672,8 +694,86 @@ def forced(token: str) -> None:
 
 
 def close(sid: str) -> None:
+    case = os.environ.get("CHECK_CASE") or "ACL-15"
     response = _call("POST", SESSION_URL, f"/v1/sessions/{sid}/close", "session-service", {"reason": "cancelled"})
-    check(f"ACL-15 the session is closed ({response.status_code})", response.status_code == 200)
+    check(f"{case} the session is closed ({response.status_code})", response.status_code == 200)
+
+
+# ------------------------------------------------------------------ ARS-09, ARS-10, AOP-09: the two surfaces
+
+
+SURFACE_CALLS = {  # agent -> (case of the tool list, case of the parity, operation, parameters)
+    "research": ("ARS-10", "ARS-09", "issuer_peers", {"issuer": "ISS-GL-0001"}),
+    "ops": ("AOP-09", "AOP-09", "funds_by_domicile", {"jurisdiction": "JUR-LU"}),
+}
+
+
+def surfaces(token: str) -> None:
+    """In the agent's own container (its key, its network, its MCP client): the tool list over
+    MCP is exactly the contract's operations plus its platform operations (ARS-10, AOP-09); the
+    same operation through the agent's own MCP client and over REST gives the same facts
+    (ARS-09; api/query-api.md 5.2: the same body but for envelope_id, issued_at, audit_ref, the
+    fact id prefixes and operation.surface)."""
+    import asyncio
+    import copy
+
+    import httpx
+
+    sys.path.insert(0, "/app")
+    from app.callees import QueryApi  # the agent runtime's own client
+
+    from ifp_common.assertion import AssertionSigner
+
+    agent = os.environ.get("AGENT_ID", "")
+    list_case, parity_case, operation, parameters = SURFACE_CALLS[agent]
+    contract = json.load(open(f"/app/generated/contracts/{agent}.json", encoding="utf-8"))
+    tools_file = json.load(open(f"/app/generated/mcp/{agent}.tools.json", encoding="utf-8"))["tools"]
+    path = f"/mcp/{agent}"
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "stack-check", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {}}
+    headers = {"X-IFP-Assertion": AssertionSigner.from_env().make("query-api", "POST", path),
+               "Authorization": "Bearer " + token, "Mcp-Method": "tools/list", "MCP-Protocol-Version": "2026-07-28",
+               "Accept": "application/json, text/event-stream"}
+    with httpx.Client(timeout=60, trust_env=False) as client:
+        listed = client.post(QUERY_URL + path, headers=headers,
+                             json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": meta}})
+    tools = (listed.json().get("result") or {}).get("tools") if listed.status_code == 200 else None
+    names = sorted(tool["name"] for tool in tools or [])
+    expected = sorted({op["name"] for op in contract["operations"]} | set(contract["platform_operations"]))
+    check(f"{list_case} the MCP tool list as agent-{agent} sees it ({listed.status_code}): {len(names)} tools = the "
+          f"contract's {len(contract['operations'])} operations and its platform operations "
+          f"{contract['platform_operations']}", tools == tools_file and names == expected)
+
+    def comparable(body: dict) -> dict:
+        out = copy.deepcopy(body)
+        for name in ("envelope_id", "issued_at", "audit_ref"):
+            out.pop(name, None)
+        out["operation"].pop("surface", None)
+        for fact in out["facts"]:
+            fact["fact_id"] = fact["fact_id"].split(":", 1)[1]
+        return out
+
+    async def both():
+        signer = AssertionSigner.from_env()
+        out = {}
+        for surface in ("mcp", "rest"):
+            api = QueryApi(QUERY_URL, agent, surface, signer, token, secrets.token_hex(16))
+            try:
+                out[surface] = await api.call(operation, parameters)
+            finally:
+                await api.aclose()
+        return out
+
+    answers = asyncio.run(both())
+    mcp, rest = answers["mcp"], answers["rest"]
+    same = (mcp.envelope is not None and rest.envelope is not None
+            and comparable(mcp.envelope["body"]) == comparable(rest.envelope["body"])
+            and mcp.envelope["body"]["operation"]["surface"] == "mcp"
+            and rest.envelope["body"]["operation"]["surface"] == "rest")
+    facts = len(rest.envelope["body"]["facts"]) if rest.envelope else None
+    check(f"{parity_case} {operation} through agent-{agent}'s own MCP client and over REST: the same body, {facts} "
+          f"facts (errors: mcp {mcp.error_code}, rest {rest.error_code})", same and bool(facts))
 
 
 # ------------------------------------------------------------------ two turns at once (memory)
@@ -681,15 +781,15 @@ def close(sid: str) -> None:
 
 PAIRS = {  # agent -> (person, context, question): one container of each surface
     "research": ("rita.research", "eu-public", "Who are the peers of Northwind Energy SE?"),
-    "ops": ("olga.ops", "eu-public", "Which funds are domiciled in Luxembourg?"),
     "client": ("clara.client", "eu-m001", "Which investment restrictions apply to mandate M-EU-001?"),
 }
 
 
 def pair(agent: str) -> None:
-    """Two turns at once on one agent container (AGENT_MAX_CONCURRENT_RUNS = 2): both end as a
-    single turn of that agent ends today (answered, or refused for the 501 of the MCP surface),
-    neither is refused agent_busy nor fails; the shell script reads the memory peak afterwards."""
+    """The one deliberate concurrency step of the check (everything else asks one question at a
+    time): two turns at once on one agent container (AGENT_MAX_CONCURRENT_RUNS = 2); both are
+    answered, neither is refused agent_busy nor fails; the shell script reads the memory peak
+    afterwards."""
     import threading
 
     username, context, question = PAIRS[agent]
@@ -702,7 +802,7 @@ def pair(agent: str) -> None:
     for thread in threads:
         thread.join()
     states = [(t.status_code, t.done.get("status"), [e.get("code") for e in t.of("error")]) for t in turns]
-    check(f"two turns at once on agent-{agent}-{context.split('-', 1)[1]}-{CELL}: {states}",
+    check(f"CONCURRENCY two turns at once on agent-{agent}-{context.split('-', 1)[1]}-{CELL}: {states}",
           len(turns) == 2 and all(t.status_code == 201 and (t.answered() or t.refused_not_implemented())
                                   for t in turns))
 
@@ -729,8 +829,10 @@ def main(argv: list[str]) -> int:
         forced(os.environ.get("SESSION_TOKEN") or stop("SESSION_TOKEN is not set"))
     elif phase == "close":
         close(os.environ.get("SID") or stop("SID is not set"))
+    elif phase == "surfaces":
+        surfaces(os.environ.get("SESSION_TOKEN") or stop("SESSION_TOKEN is not set"))
     else:
-        stop("phase: signin, cases, pair, us_portal, session, forced or close")
+        stop("phase: signin, cases, pair, us_portal, session, forced, surfaces or close")
     return 0 if failures == 0 else 1
 
 

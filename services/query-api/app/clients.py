@@ -4,6 +4,8 @@
     Policy       POST /v1/data/ifp/query                                 (opa, api/opa-policy.md 4, 6)
     Slots        POST /v1/sparql at ontop-slot-<nn>                      (api/ontop-supervisor.md 6.1)
     BuildDb      the build's own tables, as the build's reader r_<hex>   (tokens.md 6)
+    Embedding    POST /embed at embedding-<cell>                         (api/embedding.md 4.1)
+    Catalog      GET /v1/products, /v1/glossary at catalog-api           (api/catalog-api.md 5.7-5.11)
 
 Every service call carries a fresh assertion (ifp_common.http). A callee that is starting may
 answer 503 for a few seconds (the registry until its release.loaded is recorded); such an
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import re
 import time
@@ -26,6 +29,7 @@ import httpx
 from ifp_common.errors import IfpError
 from ifp_common.http import ServiceClient, service_client
 from ifp_common.logging import log_event
+from ifp_common.templates import ID_BASE
 
 BUILD_UNAVAILABLE_MESSAGE = "The view of this session cannot be read now. Try again in a moment."
 REGISTRY_UNAVAILABLE_MESSAGE = "The registry of views cannot be reached."
@@ -412,12 +416,222 @@ class BuildDb:
                 if value is None:
                     continue
                 text = value.isoformat().replace("+00:00", "Z") if hasattr(value, "isoformat") else str(value)
-                binding[name] = {"type": "literal", "value": text}
+                # The stored SQL rebuilds an entity's address as text; Ontop's answer types it
+                # "uri". Typed the same, the facts of both engines are the same (case 34).
+                binding[name] = {"type": "uri" if text.startswith(ID_BASE) else "literal", "value": text}
             bindings.append(binding)
         return bindings
+
+
+    async def _rows(self, creds: dict, sql: str, params: dict) -> list[dict]:
+        import psycopg
+
+        async with self._gate(creds["build_id"]):
+            try:
+                async with await self._connect(creds) as connection:
+                    cursor = await connection.execute(sql, params)
+                    names = [column.name for column in cursor.description]
+                    return [dict(zip(names, row)) for row in await cursor.fetchall()]
+            except psycopg.Error as exc:
+                log_event("build_db_refused", "warning", ids={"build_id": creds["build_id"]},
+                          error=type(exc).__name__)
+                raise build_unavailable() from None
+
+    async def search(self, creds: dict, identity: tuple, vector: list[float], *, profile: str | None,
+                     subject_classes: list[str] | None, restricted: frozenset[str], limit: int) -> list[dict]:
+        """semantic_search (api/query-api.md 6.1): the build's chunks nearest to `vector` by
+        cosine distance, nearest first. Chunks that reference a restricted entity are left out
+        before the limit (4.2). Exact: the order is the similarity, so the planner computes every
+        distance (a build holds a few hundred chunks) and a filter never shortens the answer."""
+        return await self._rows(creds, SEARCH_SQL, {
+            **_identity_params(identity), "vector": vector_text(vector), "profile": profile,
+            "classes": subject_classes, "restricted": sorted(restricted), "limit": limit})
+
+    async def series(self, creds: dict, identity: tuple, series: str, *, date_from, date_to, limit: int) -> list[dict]:
+        """series_at (api/query-api.md 6.2): the points of one series of the build's tick_slice,
+        newest first."""
+        return await self._rows(creds, SERIES_SQL, {
+            **_identity_params(identity), "series": series, "date_from": date_from, "date_to": date_to,
+            "limit": limit})
+
+
+# The platform operations' SQL, run as the build's reader (search_path = the build schema, so
+# the tables are unqualified). Each repeats the build-identity check, so a wrong build returns no
+# row; values are bound, never pasted. The distance operator is named with its schema
+# (data-model.md 3.1).
+_IDENTITY_SQL = ("EXISTS (SELECT 1 FROM build_identity b WHERE b.build_id = %(_build_id)s "
+                 "AND b.projection = %(_projection)s AND b.wall_scope = %(_wall_scope)s AND b.region = %(_region)s)")
+
+SEARCH_SQL = (
+    "SELECT c.chunk_id, c.subject_class, c.subject_id, c.refs, c.profile, c.text, c.source, c.valid_from, "
+    "c.known_at, 1 - (c.embedding OPERATOR(public.<=>) %(vector)s::public.vector) AS similarity "
+    "FROM chunk c WHERE " + _IDENTITY_SQL + " "
+    "AND (%(profile)s::text IS NULL OR c.profile = %(profile)s::text) "
+    "AND (%(classes)s::text[] IS NULL OR c.subject_class = ANY(%(classes)s::text[])) "
+    "AND NOT EXISTS (SELECT 1 FROM unnest(c.refs) AS r(ref) "
+    "WHERE substr(r.ref, strpos(r.ref, '/') + 1) = ANY(%(restricted)s::text[])) "
+    "ORDER BY similarity DESC, c.chunk_id LIMIT %(limit)s"
+)
+
+SERIES_SQL = (
+    "SELECT t.series_id, t.subject_class, t.subject_id, t.kind, t.ts, t.value, t.unit, t.known_at, t.source "
+    "FROM tick_slice t WHERE " + _IDENTITY_SQL + " AND t.series_id = %(series)s "
+    "AND (%(date_from)s::date IS NULL OR (t.ts AT TIME ZONE 'UTC')::date >= %(date_from)s::date) "
+    "AND (%(date_to)s::date IS NULL OR (t.ts AT TIME ZONE 'UTC')::date <= %(date_to)s::date) "
+    "ORDER BY t.ts DESC LIMIT %(limit)s"
+)
+
+
+def _identity_params(identity: tuple) -> dict:
+    build_id, projection, wall_scope, region = identity
+    return {"_build_id": build_id, "_projection": projection, "_wall_scope": wall_scope, "_region": region}
+
+
+def vector_text(vector: list[float]) -> str:
+    """A vector in the text form PostgreSQL casts to vector(384): [0.0132,-0.0518,...]."""
+    return "[" + ",".join(repr(float(number)) for number in vector) + "]"
 
 
 def _positional(sql: str) -> str:
     """$1, $2 ... of the stored SQL as psycopg's %s, in order (each $n is used once, in order,
     by the compiler's output)."""
     return re.sub(r"\$[0-9]+", "%s", sql.replace("%", "%%"))
+
+
+# ------------------------------------------------------------------ embedding (api/embedding.md)
+
+EMBEDDING_UNAVAILABLE_MESSAGE = "The search cannot be run now. Try again in a moment."
+EMBEDDING_DIMENSIONS = 384
+EMBEDDING_TIMEOUT_SECONDS = 10.0
+EMBEDDING_BUSY_RETRIES = 3
+
+
+def embedding_unavailable() -> IfpError:
+    return IfpError(503, "embedding_unavailable", EMBEDDING_UNAVAILABLE_MESSAGE)
+
+
+class Embedding:
+    """POST /embed at embedding-<cell> (api/embedding.md 4.1, 5): one text, normalize and
+    truncate true, no prefix; 10 seconds per call; the answer must be one vector of 384
+    numbers. The status code alone decides: 429 is waited for (1 s, at most 3 times); any other
+    4xx is a defect here (log embedding_caller_error, never retried); a 5xx, no answer or a wrong
+    vector is 503 embedding_unavailable. The server has no credential: its protection is the
+    network. While it starts (no connection, 503) it is tried again within a short budget, as
+    every callee of this service. The text and the vector are never logged."""
+
+    def __init__(self, url: str, transport: httpx.AsyncBaseTransport | None = None, sleep=asyncio.sleep):
+        self.client = httpx.AsyncClient(base_url=url.rstrip("/"), timeout=httpx.Timeout(EMBEDDING_TIMEOUT_SECONDS),
+                                        transport=transport, trust_env=False, follow_redirects=False)
+        self.sleep = sleep
+
+    async def embed(self, text: str) -> list[float]:
+        started = time.monotonic()
+        busy = 0
+        while True:
+            async def call():
+                try:
+                    return await self.client.post("/embed", json={"inputs": [text], "normalize": True,
+                                                                  "truncate": True})
+                except httpx.TimeoutException:
+                    raise IfpError(504, "embedding_timeout", "x") from None
+                except httpx.HTTPError:
+                    raise IfpError(503, "embedding_unavailable", "x") from None
+
+            try:
+                response = await _starting_retry(call)
+            except IfpError as error:
+                log_event("embedding_failed", "warning", reason=error.code,
+                          duration_ms=int((time.monotonic() - started) * 1000))
+                raise embedding_unavailable() from None
+            if response.status_code == 429 and busy < EMBEDDING_BUSY_RETRIES:
+                busy += 1
+                await self.sleep(1.0)
+                continue
+            break
+        if 400 <= response.status_code < 500 and response.status_code != 429:
+            log_event("embedding_caller_error", "error", status=response.status_code, inputs=1)
+            raise embedding_unavailable()
+        if response.status_code != 200:
+            log_event("embedding_failed", "warning", status=response.status_code)
+            raise embedding_unavailable()
+        try:
+            answer = response.json()
+        except ValueError:
+            answer = None
+        if (not isinstance(answer, list) or len(answer) != 1 or not isinstance(answer[0], list)
+                or len(answer[0]) != EMBEDDING_DIMENSIONS
+                or not all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)
+                           for n in answer[0])):
+            log_event("embedding_answer_invalid", "error", vectors=len(answer) if isinstance(answer, list) else None,
+                      dimensions=len(answer[0]) if isinstance(answer, list) and answer and isinstance(answer[0], list)
+                      else None)
+            raise embedding_unavailable()
+        log_event("embedding_done", "debug", duration_ms=int((time.monotonic() - started) * 1000))
+        return [float(n) for n in answer[0]]
+
+    async def aclose(self) -> None:
+        await self.client.aclose()
+
+
+# ------------------------------------------------------------------ catalog-api (api/catalog-api.md 5.7-5.11)
+
+CATALOG_UNAVAILABLE_MESSAGE = "The data catalog cannot be reached."
+CATALOG_PAGE = 100
+CATALOG_MAX_ITEMS = 500
+
+
+def catalog_unavailable() -> IfpError:
+    return IfpError(503, "catalog_api_unavailable", CATALOG_UNAVAILABLE_MESSAGE)
+
+
+class Catalog:
+    """The reads of catalog-api for catalog_lookup, with the assertion and the caller's session
+    token; the catalog filters its entries by the token's walls. 404 (unknown, or outside the
+    session's walls) is None: no facts. Not reachable, 5xx or an answer of another shape is 503
+    catalog_api_unavailable; an expired session is 401 session_expired."""
+
+    def __init__(self, url: str, client: ServiceClient | None = None):
+        self.client = client or service_client("catalog-api", url)
+
+    async def get(self, path: str, token: str, params: dict | None = None) -> dict | None:
+        try:
+            response = await _starting_retry(lambda: self.client.request("GET", path, bearer=token, params=params))
+        except IfpError:
+            raise catalog_unavailable() from None
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            code = _error_code(response)
+            log_event("catalog_refused", "warning", status=response.status_code, code=code)
+            if code == "session_expired":
+                raise IfpError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
+            raise catalog_unavailable()
+        try:
+            answer = response.json()
+        except ValueError:
+            answer = None
+        if not isinstance(answer, dict):
+            log_event("catalog_answer_invalid", "error")
+            raise catalog_unavailable()
+        return answer
+
+    async def products(self, token: str, flag: str) -> list[dict]:
+        """GET /v1/products?<flag>=true, every page (at most CATALOG_MAX_ITEMS products)."""
+        items: list[dict] = []
+        cursor = None
+        while True:
+            params = {flag: "true", "limit": str(CATALOG_PAGE)}
+            if cursor:
+                params["cursor"] = cursor
+            answer = await self.get("/v1/products", token, params)
+            page = (answer or {}).get("items")
+            if not isinstance(page, list) or not all(isinstance(item, dict) for item in page):
+                log_event("catalog_answer_invalid", "error")
+                raise catalog_unavailable()
+            items.extend(page)
+            cursor = (answer or {}).get("next_cursor")
+            if not cursor or len(items) >= CATALOG_MAX_ITEMS:
+                return items[:CATALOG_MAX_ITEMS]
+
+    async def aclose(self) -> None:
+        await self.client.aclose()

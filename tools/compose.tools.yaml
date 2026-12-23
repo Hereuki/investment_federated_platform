@@ -16,6 +16,12 @@
 #   Other commands: validate, check, "explain generated/<path>". On Linux, set IFP_UID and IFP_GID
 #   to your own ids so that the written files belong to you.
 
+#   Write generated/ again WITH the stored SQL of every graph template (translated_sql, the
+#   reserved fall-back of decision D14; compiler/README.md). Starts an empty PostgreSQL and
+#   Ontop in development mode (the translator) on a network of their own, with no route out:
+#     docker compose -f tools/compose.tools.yaml --profile translate run --rm compiler-translate
+#     docker compose -f tools/compose.tools.yaml --profile translate down --volumes
+
 name: ifp-tools
 
 services:
@@ -37,6 +43,86 @@ services:
     volumes:
       - {type: bind, source: .., target: /repo}
 
+  # ---- build --translate (profile translate): the compiler, the translator, an empty database.
+  compiler-translate:
+    profiles: [translate]
+    build:
+      context: ..
+      dockerfile: compiler/Dockerfile
+      target: tool
+    image: ifp/compiler
+    user: "${IFP_UID:-10001}:${IFP_GID:-10001}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    networks: [translate]
+    working_dir: /repo
+    environment:
+      IFP_TRANSLATOR_URL: "http://translator:8000"
+    command: ["build", "--translate", "--root", "/repo"]
+    volumes:
+      - {type: bind, source: .., target: /repo}
+    depends_on:
+      translator: {condition: service_healthy}
+
+  image-ontop:
+    profiles: [translate]
+    build: {context: .., dockerfile: deploy/images/ontop/Dockerfile}
+    image: ifp/ontop
+    scale: 0
+    network_mode: none
+
+  translator:
+    profiles: [translate]
+    build:
+      context: ..
+      dockerfile: compiler/translator/Dockerfile
+      additional_contexts: {"ifp/ontop": "service:image-ontop"}
+    image: ifp/compiler-translator
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    networks: [translate]
+    environment:
+      TRANSLATE_DB_HOST: translate-db
+      TRANSLATE_DB_PASSWORD: throw-away-translate  # this throw-away database only
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 5s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+      start_interval: 1s
+    depends_on:
+      translate-db: {condition: service_healthy}
+
+  # The empty database Ontop reads the column types from (the base image of ifp/postgres; no
+  # data, nothing kept: its data folder is a memory file system).
+  translate-db:
+    profiles: [translate]
+    image: "pgvector/pgvector:1.0.0-pg18"
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql, /var/lib/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    networks: [translate]
+    environment:
+      POSTGRES_PASSWORD: throw-away-translate  # this throw-away database only
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 1s
 
   pin-models:
     build:
@@ -47,3 +133,6 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
+
+networks:
+  translate: {internal: true}

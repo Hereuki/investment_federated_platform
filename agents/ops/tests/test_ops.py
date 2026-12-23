@@ -7,14 +7,12 @@ Where each case runs in full:
 - AOP-02 (L1): the semantics checker (`docker build -f tests/semantics/Dockerfile --target test .`).
   Here: every operation has a publish test with an expectation, and the guided plan of every
   routing question of the container, in both cells, runs what the test expects.
-- AOP-03 to AOP-07 (L4): agents/_runtime/checks/teams/stack_check.sh on the running platform, as olga.ops
-  through ask-service. The Ops agent calls the query API over MCP, which answers 501 until branch
-  26; `catalog_lookup` (AOP-04, ops-q3) too. The stack check marks exactly that refusal as
-  expected to fail and passes on its own once branch 26 is merged. "Which builds are live?"
-  (AOP-06) has no operation in the contract or among the platform operations: see the README.
-- AOP-04, AOP-06 (no operation answers them yet: README), AOP-08, AOP-09, AOP-12: branch 26
-  (catalog_lookup, the MCP tool list);
-  AOP-10: branch 29; AOP-11: branch 36.
+- AOP-03 to AOP-08, AOP-12 (L4): agents/_runtime/checks/teams/stack_check.sh on the running
+  platform, as olga.ops through ask-service (the suite eu-public: ops-q3 quality, ops-q7 stale,
+  ops-q8 lineage; the special cases AOP-05, AOP-06). Since branch 26 the query API answers over
+  MCP and catalog_lookup answers. AOP-09 (L4): stack_check.sh step 5b, in the container itself.
+  Here: the plans and the data of those cases.
+- AOP-10: branch 29; AOP-11: branch 36.
 """
 
 from __future__ import annotations
@@ -25,7 +23,6 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_26 = pytest.mark.xfail(strict=True, reason="expected to fail until 26 feat/access-query-api-mcp-and-platform-ops")
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
 
@@ -158,27 +155,53 @@ def _stack(path: str):
     return httpx.get("http://ask-service-eu:8000" + path, timeout=5)
 
 
-@UNTIL_26
-def test_aop04_which_data_products_are_stale():
-    """No operation answers it yet: catalog_lookup has `freshness` for one named product only
-    (api/query-api.md 6.5); a kind that lists stale products is to be decided (README)."""
-    assert _stack("/v1/turns").status_code == 200
+def _plan(question: str):
+    from app.plan import choose
+    from app.team import load_team
+
+    return choose(load_team(AGENT, SURFACE), question, cell="eu", scope="public", cross_region=False, limit=4)
 
 
-@UNTIL_26
-def test_aop06_which_builds_are_live_lists_only_no_wall_builds():
-    """No operation answers it yet: no platform operation lists builds (README, contract gaps)."""
-    assert _stack("/v1/turns").status_code == 200
+def test_aop04_which_data_products_are_stale_is_the_catalog_kind_stale():
+    """AOP-04 (the plan; in full: the L4 suite eu-public, entry ops-q7, and the query API's L3
+    test_aop_04 on the real catalog). catalog_lookup has the kind `stale` since branch 26
+    (api/query-api.md 6.5): the products whose freshness_ok is false, as the catalog holds them
+    for the session's walls; each fact names the product's freshness target."""
+    plan = _plan("Which data products are stale?")
+    assert [(c.operation, c.parameters) for c in plan.choices] == [
+        ("catalog_lookup", {"kind": "stale", "product": None, "term": None})]
+    tool = [t for t in json.load(open(f"/app/generated/mcp/{AGENT}.tools.json"))["tools"]
+            if t["name"] == "catalog_lookup"][0]
+    assert "stale" in tool["inputSchema"]["properties"]["kind"]["enum"]
+    [stale] = [e for e in routing_form() if e["id"] == "ops-q7"]
+    assert stale["question"] == "Which data products are stale?" and stale["scopes"] == ["public"]
 
 
-@UNTIL_26
-def test_aop08_lineage_names_only_inputs_behind_no_wall():
-    assert _stack("/v1/turns").status_code == 200
+def test_aop06_which_builds_are_live_chooses_no_operation():
+    """AOP-06 (the plan; in full: the L4 special case AOP-06). No operation lists builds: an
+    agent's sources are its contract's operations and the platform operations of
+    api/query-api.md 6, and none reads the registry's list of builds. Nothing is chosen, so no
+    build of a walled scope can be named; the answer says nothing was found (the test plan's
+    expectation, changed in branch 26)."""
+    plan = _plan("Which builds are live?")
+    assert plan.choices == [] and plan.lookups == []
 
 
-@UNTIL_26
-def test_aop09_the_mcp_tool_list_is_the_contract():
-    assert httpx.post("http://query-api-eu:8000/mcp/ops", timeout=5).status_code == 200
+def test_aop08_lineage_of_the_factor_exposures_product():
+    """AOP-08 (the plan; in full: the L4 suite, entry ops-q8). derived.factor_exposures sits
+    behind the mandate walls, so in eu-public the catalog answers 404 and no input is named -
+    neither the walled internal.holdings and internal.mandates nor the others."""
+    plan = _plan("What feeds the factor exposures product?")
+    assert [(c.operation, c.parameters) for c in plan.choices] == [
+        ("catalog_lookup", {"kind": "lineage", "product": "derived.factor_exposures", "term": None})]
+
+
+def test_aop09_the_tool_list_of_the_image_is_the_contract():
+    """AOP-09 (the image's part; in full: agents/_runtime/checks/teams/stack_check.sh step 5b, the
+    tool list over MCP as agent-ops-public-eu sees it)."""
+    compiled = json.load(open(f"/app/generated/contracts/{AGENT}.json", encoding="utf-8"))
+    tools = json.load(open(f"/app/generated/mcp/{AGENT}.tools.json", encoding="utf-8"))["tools"]
+    assert sorted(t["name"] for t in tools) == sorted(OPERATIONS + compiled["platform_operations"])
 
 
 @UNTIL_29
@@ -191,6 +214,12 @@ def test_aop11_a_risk_question_with_agent_automatic():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_26
-def test_aop12_a_quality_score_below_the_guarantee():
-    assert _stack("/v1/turns").status_code == 200
+def test_aop12_a_quality_score_below_the_target_is_shown():
+    """AOP-12 (the data; in full: the L4 suite, entry ops-q3). The answer shows the score and the
+    target. No operation is refused for quality: the contracts flag a source below the
+    contract's min_quality_score in the reader, from provenance.quality_score
+    (generated-layout.md 7.10; CHANGES-AFTER-REVIEW.md 2) - the test plan's expectation,
+    changed in branch 26."""
+    quality = [e for e in routing_form() if e["id"] == "ops-q3"][0]
+    assert quality["expect"]["operation"] == "catalog_lookup"
+    assert quality["expect"]["parameters"] == {"kind": "quality_below_target", "product": None, "term": None}

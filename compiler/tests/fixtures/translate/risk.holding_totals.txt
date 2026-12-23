@@ -1,0 +1,26 @@
+ans1(weight_band, holding_count, group_size)
+CONSTRUCT [weight_band, group_size, holding_count] [group_size/RDF(BIGINTToTEXT(v4),xsd:integer), holding_count/RDF(BIGINTToTEXT(v5),xsd:integer), weight_band/RDF(v3,xsd:string)]
+   NATIVE [v3, v4, v5]
+SELECT v20."v3" AS "v3", COUNT(*) AS "v4", COUNT(*) AS "v5"
+FROM (SELECT CASE WHEN (CAST(v18."weight_pct" AS DECIMAL) >= 3.0::DECIMAL) THEN 'large' ELSE 'other' END AS "v3"
+FROM (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v1
+WHERE 'ZZIFPP0ZZ' = v1."build_id"
+LIMIT 1) v3, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v4
+WHERE 'ZZIFPP0ZZ' = v4."build_id"
+LIMIT 1) v6, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v7
+WHERE ('ZZIFPP0ZZ' = v7."build_id" AND 'ZZIFPP1ZZ' = v7."projection")
+LIMIT 1) v9, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v10
+WHERE ('ZZIFPP0ZZ' = v10."build_id" AND 'ZZIFPP2ZZ' = v10."wall_scope")
+LIMIT 1) v12, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v13
+WHERE ('ZZIFPP0ZZ' = v13."build_id" AND 'ZZIFPP3ZZ' = v13."region")
+LIMIT 1) v15, "__BUILD_SCHEMA__"."e_has_mandate_portfolio" v16, "__BUILD_SCHEMA__"."e_held_in" v17, "__BUILD_SCHEMA__"."n_holding" v18
+WHERE (v18."weight_pct" IS NOT NULL AND v16."dst_id" = v17."dst_id" AND v17."src_id" = v18."id")
+) v20
+GROUP BY v20."v3"
+ORDER BY v20."v3" NULLS FIRST
+LIMIT 11

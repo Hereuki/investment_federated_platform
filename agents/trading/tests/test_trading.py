@@ -8,9 +8,9 @@ Where each case runs in full:
   Here: every operation has a publish test with an expectation, and the guided plan of every
   routing question of the container, in both cells, runs what the test expects.
 - ATR-03 and ATR-11 (L4): agents/_runtime/checks/teams/stack_check.sh on the running platform, as tom.trader
-  (M-EU-001) through ask-service. The platform operations of two routing entries answer 501
-  until their branches: `series_at` (trading-q2b) until 26, `latest_value` (trading-q3) until 30;
-  the stack check marks exactly that refusal as expected to fail.
+  (M-EU-001) through ask-service. `series_at` (trading-q2b) answers since branch 26;
+  `latest_value` (trading-q3) answers 501 until branch 30, and the stack check marks exactly that
+  refusal as expected to fail.
 - ATR-04 to ATR-08 and ATR-13: branch 30 (ticks, live-db, latest_value); ATR-12: branch 29;
   ATR-09, ATR-10: branch 36 (no demo trader of the EU cell lacks M-EU-001 or holds M-EU-002 only).
 """

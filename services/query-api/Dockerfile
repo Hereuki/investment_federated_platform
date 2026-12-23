@@ -55,7 +55,7 @@ RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests
 
 # ---- run-time image (the last stage, so it is the default target).
 FROM service
-# Extra packages of this image, each pinned to an exact version (name==version).
-# The shared packages (FastAPI, Uvicorn, httpx, psycopg, pydantic, PyJWT, cryptography) come
-# from the base image: libs/ifp_common/requirements.txt.
-# None yet.
+# Extra packages of this image: services/query-api/requirements.txt (the official MCP Python SDK
+# and what it pulls in, each pinned), installed in the stage "service" with "pip install
+# --no-deps" and "pip check". The shared packages (FastAPI, Uvicorn, httpx, psycopg, pydantic,
+# PyJWT, cryptography) come from the base image: libs/ifp_common/requirements.txt.

@@ -1,4 +1,4 @@
-"""query-api-<cell> in mode agents: EP3 over REST (api/query-api.md).
+"""query-api-<cell> in mode agents: EP3 over REST and MCP (api/query-api.md).
 
 Every path but health goes through the sequence of section 4, in its order:
 
@@ -13,8 +13,10 @@ Every path but health goes through the sequence of section 4, in its order:
     10  staleness                         latest only: published_at within max_build_age_hours
     11  policy                            opa, ifp/query/allow
     12  identity probe                    SQL as the build's reader, then the SPARQL ASK on the slot
-    13  run                               the filled template on the build's slot
-    14  restrictions                      the registry's restricted entities of step 9
+    13  run                               the filled template on the build's slot (or its stored SQL,
+                                          QUERY_ENGINE=translated_sql); a platform operation reads
+                                          the build's tables (or catalog-api)
+    14  restrictions                      the registry's restricted entities of step 9 (or its list)
     15  envelope                          shaped and signed (tokens.md 4)
     16  query.closed                      only then is the envelope returned
 
@@ -23,10 +25,11 @@ written as call.refused, every failure from step 7 on as query.closed with outco
 error, so that each query.opened has its pair.
 
 Built in branch 18: the template operations of the agent contracts (REST), the OpenAPI
-document of the caller's own contract, and restriction_check. Answered 501 not_implemented
-after the credential checks until their branches: the platform operations (26:
-semantic_search, series_at, catalog_lookup; 27: request_build; 30: latest_value), the MCP
-surface and its metadata document (26), and the other-region form of a total (34).
+document of the caller's own contract, and restriction_check. Built in branch 26: the MCP
+surface (app/mcp_surface.py: the official SDK, stateless, revision 2026-07-28; the same
+`perform` as REST) and its metadata document, and the platform operations semantic_search,
+series_at and catalog_lookup. Answered 501 not_implemented after the credential checks until
+their branches: request_build (27), latest_value (30), and the other-region form of a total (34).
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ import decimal
 import json
 import os
 import time
+import urllib.parse
 from dataclasses import dataclass, field
 
 import httpx
@@ -56,7 +60,10 @@ from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
 from app import clients, shaping
-from app.generated import Generated
+from app.generated import OTHER_REGION_SUFFIX, Generated
+from app.mcp_surface import MAX_POST_BYTES as MCP_MAX_POST_BYTES
+from app.mcp_surface import PROTOCOL as MCP_PROTOCOL
+from app.mcp_surface import McpSurface, parse_message
 
 INSTANCE = "query-api"
 SESSION_KIND = "agent"
@@ -76,7 +83,10 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
                            "known_at")
 
 # The branch that builds what is answered 501 today.
-LATER = {"semantic_search": 26, "series_at": 26, "catalog_lookup": 26, "request_build": 27, "latest_value": 30}
+LATER = {"request_build": 27, "latest_value": 30}
+# The envelope kind of each platform operation (5.1).
+PLATFORM_KINDS = {"semantic_search": "search", "series_at": "series", "catalog_lookup": "catalog",
+                  "latest_value": "live", "request_build": None}
 
 
 @dataclass
@@ -90,6 +100,8 @@ class Runtime:
     policy: clients.Policy
     slots: clients.Slots
     build_db: clients.BuildDb
+    embedding: clients.Embedding | None = None
+    catalog: clients.Catalog | None = None
     http: httpx.AsyncClient | None = None
     released: bool = False
     tasks: list = field(default_factory=list)
@@ -234,7 +246,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         if start_tasks:
             rt.tasks.append(asyncio.create_task(record_release(rt)))
         try:
-            async with inner(application):
+            async with inner(application), app.state.mcp_surface.run():
                 yield
         finally:
             for task in rt.tasks:
@@ -242,7 +254,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             await asyncio.gather(*rt.tasks, return_exceptions=True)
             rt.tasks.clear()
             for closer in (rt.audit.aclose, rt.registry.aclose, rt.policy.aclose, rt.slots.aclose,
-                           getattr(rt.session_client, "aclose", None)):
+                           getattr(rt.session_client, "aclose", None), getattr(rt.embedding, "aclose", None),
+                           getattr(rt.catalog, "aclose", None)):
                 if closer is not None:
                     with contextlib.suppress(Exception):
                         await closer()
@@ -360,7 +373,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             check_age(build, contract_doc, session)                             # 10
             state["decision_id"] = None
             try:
-                state["decision_id"] = await ask_policy(caller, session, contract, operation, "template", build)  # 11
+                state["decision_id"] = await ask_policy(caller, session, contract, operation, "template", build,
+                                                        state.get("surface", "rest"))  # 11
             except IfpError as error:
                 state["decision_id"] = getattr(error, "decision_id", None)
                 raise
@@ -390,66 +404,199 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             return resolved, facts, bindings
         raise alarm(state.get("build_id") or "", session, "slot")  # not reached
 
-    # -------------------------------------------------------------- POST /v1/<contract>/<operation>
+    # -------------------------------------------------------------- steps 9 to 13 of a platform operation
 
-    async def run_operation(request: Request, caller: Caller, session: SessionClaims, contract: str,
-                            operation: str) -> dict:
+    async def build_and_probe(*, caller, session, contract, operation, state) -> tuple[dict, clients.BuildFacts, dict, tuple]:
+        """Steps 9 to 12 for a platform operation that reads the build's tables (semantic_search,
+        series_at): the build, its labels, the credential file, the age, the policy (kind
+        platform, with the build) and the SQL form of the identity probe. These operations do not
+        go through the slot, so the ASK form is not sent (4.1)."""
+        resolved = await resolve(session)                                         # 9
+        build = resolved["build"]
+        state["build_id"] = build["build_id"]
+        check_labels(build, session)
+        creds = clients.read_credentials(settings.build_creds_dir, build["build_id"])
+        check_age(build, generated.contracts[contract], session)                  # 10
+        try:
+            state["decision_id"] = await ask_policy(caller, session, contract, operation, "platform", build,
+                                                    state["surface"])              # 11
+        except IfpError as error:
+            state["decision_id"] = getattr(error, "decision_id", None)
+            raise
+        expected = (build["build_id"], session.projection, session.wall_scope, session.region)
+        facts = await rt.build_db.read(creds, generated.probe["sql"])            # 12, SQL form
+        if facts.identity != [expected]:
+            raise alarm(build["build_id"], session, "sql")
+        return resolved, facts, creds, expected
+
+    async def run_search(*, caller, session, contract, parameters, state, envelope_id) -> dict:
+        """semantic_search (6.1): the text is embedded after the policy decision and after
+        query.opened (api/embedding.md 5), then the build's chunks are searched as its reader."""
+        resolved, build_facts, creds, expected = await build_and_probe(
+            caller=caller, session=session, contract=contract, operation="semantic_search", state=state)
+        vector = await rt.embedding.embed(parameters["text"])
+        restricted = shaping.restricted_ids(resolved["restricted_entities"])
+        classes = shaping.class_forms(parameters["subject_class"]) if parameters.get("subject_class") else None
+        rows = await rt.build_db.search(creds, expected, vector, profile=parameters.get("profile"),
+                                        subject_classes=classes, restricted=restricted,
+                                        limit=int(parameters.get("limit", 5)))          # 13, 14 (before the limit)
+        build = resolved["build"]
+        facts, entities = shaping.search_facts(rows, envelope_id, build_facts.stamps, build["synthetic"],
+                                               restricted)                              # 14 (again)
+        return {"kind": "search", "resolved": resolved, "build_facts": build_facts, "facts": facts,
+                "entities": entities, "truncated": False}
+
+    async def run_series(*, caller, session, contract, parameters, state, envelope_id) -> dict:
+        """series_at (6.2): the series' points of the build's tick_slice, newest first."""
+        resolved, build_facts, creds, expected = await build_and_probe(
+            caller=caller, session=session, contract=contract, operation="series_at", state=state)
+        limit = int(parameters.get("limit", 30))
+        rows = await rt.build_db.series(creds, expected, parameters["series"], date_from=parameters.get("from"),
+                                        date_to=parameters.get("to"), limit=limit + 1)    # 13
+        build = resolved["build"]
+        facts, truncated, entities = shaping.series_facts(
+            rows, limit, envelope_id, build_facts.stamps, build["synthetic"],
+            shaping.restricted_ids(resolved["restricted_entities"]))                    # 14
+        return {"kind": "series", "resolved": resolved, "build_facts": build_facts, "facts": facts,
+                "entities": entities, "truncated": truncated}
+
+    async def run_catalog(*, caller, session, token, contract, parameters, state, envelope_id) -> dict:
+        """catalog_lookup (6.5): no build (steps 9, 10 and 12 are skipped); the policy without a
+        build; catalog-api with the caller's session token (it filters by the token's walls);
+        then step 14 with the registry's restriction list, as for every operation without a
+        build."""
+        try:
+            state["decision_id"] = await ask_policy(caller, session, contract, "catalog_lookup", "platform", None,
+                                                    state["surface"])              # 11
+        except IfpError as error:
+            state["decision_id"] = getattr(error, "decision_id", None)
+            raise
+        kind, product, term = parameters["kind"], parameters.get("product"), parameters.get("term")
+        quoted = urllib.parse.quote(product or "", safe="")
+        if kind in ("data_product", "quality", "freshness"):
+            answer = await rt.catalog.get(f"/v1/products/{quoted}", token)          # 13
+        elif kind == "lineage":
+            answer = await rt.catalog.get(f"/v1/products/{quoted}/lineage", token, {"depth": "1"})
+        elif kind == "glossary_term":
+            answer = await rt.catalog.get(f"/v1/glossary/{urllib.parse.quote(term or '', safe=':')}", token)
+        elif kind == "quality_below_target":
+            answer = await rt.catalog.products(token, "below_quality_target")
+        else:  # stale
+            answer = await rt.catalog.products(token, "stale")
+        try:
+            facts = shaping.catalog_facts(kind, answer, envelope_id, product)
+        except (AttributeError, TypeError, KeyError):
+            log_event("catalog_answer_invalid", "error")
+            raise clients.catalog_unavailable() from None
+        listing = await rt.registry.restrictions()                                  # 14
+        facts, _ = shaping.without_restricted(facts, [[] for _ in facts], shaping.restricted_ids(listing["entities"]),
+                                              envelope_id)
+        today = now()
+        return {"kind": "catalog", "resolved": None, "build_facts": None, "facts": facts,
+                "entities": [[] for _ in facts], "truncated": False,
+                "time_pair": {"mode": "latest", "as_of": today.date().isoformat(), "known_at": ts(today)}}
+
+    def check_platform_parameters(operation: str, parameters: dict) -> None:
+        """The rules of section 6 a schema cannot state: catalog_lookup names a product for the
+        first four kinds and a term for glossary_term, and nothing else; series_at's dates are
+        in order."""
+        if operation == "catalog_lookup":
+            kind = parameters["kind"]
+            needs = {"data_product": "product", "quality": "product", "freshness": "product", "lineage": "product",
+                     "glossary_term": "term"}.get(kind)
+            for name in ("product", "term"):
+                given = parameters.get(name) is not None
+                if given != (name == needs):
+                    raise shaping.validation_failed()
+        if operation == "series_at":
+            date_from, date_to = parameters.get("from"), parameters.get("to")
+            if date_from is not None and date_to is not None and date_from > date_to:
+                raise shaping.validation_failed()
+
+    # -------------------------------------------------------------- one operation, either surface (5.1, 5.2)
+
+    async def perform(request: Request, caller: Caller, session: SessionClaims, token: str, contract: str,
+                      operation: str, raw: bytes, body, parsed: bool, surface: str) -> dict:
+        """Steps 3 and 5 to 16 of one operation; the surface changes only `operation.surface`,
+        the audit field `surface` and the policy input. Returns the signed envelope or raises
+        the refusal (IfpError, with the audit reference once query.opened is written)."""
         started = time.monotonic()
         kind = await credentials_and_contract(request, caller, session, contract, operation)   # 3, 5
         if caller.identity == "ask-service" and operation != "request_build":
             # ask-service may call request_build and restriction_check only (api/query-api.md 2).
             raise await refuse(request, caller, IfpError(403, "caller_not_allowed", NOT_ALLOWED_MESSAGE))
-        if kind == "platform":
-            raise IfpError(501, "not_implemented",
-                           f"{NOT_IMPLEMENTED_MESSAGE} (branch {LATER.get(operation, 26)})")
-        template = generated.templates[(contract, operation)]
-        token, _ = bearer_token(request)
-        raw = await request.body()
-        body, parsed = parse_body(raw) if len(raw) <= shaping.MAX_BODY_BYTES else (None, False)
+        if kind == "platform" and operation in LATER:
+            raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch {LATER[operation]})")
+        template = generated.templates.get((contract, operation)) if kind == "template" else None
+        template_version = template["version"] if template is not None else "platform"
 
         opened = await rt.audit.opened(                                                       # 6
             "query.opened", session_token=token, ids={"operation": f"{contract}/{operation}"},
-            fields={"surface": "rest", "caller": caller.identity, "instance": INSTANCE},
+            fields={"surface": surface, "caller": caller.identity, "instance": INSTANCE},
             payloads=[parameters_payload(raw, body, parsed)])
-        state: dict = {"build_id": None, "decision_id": None}
+        state: dict = {"build_id": None, "decision_id": None, "surface": surface}
+        closed_kind = "graph" if template is not None else PLATFORM_KINDS.get(operation)
         try:
             if not parsed:
                 raise shaping.validation_failed()
             parameters = shaping.check_parameters(                                              # 7
                 body, generated.request_schemas[(contract, operation)], generated.components[contract], template)
+            if template is None:
+                check_platform_parameters(operation, parameters)
+            envelope_id = ids.new_id("env")
             deadline = started + settings.query_timeout_seconds
             try:
                 async with asyncio.timeout(settings.query_timeout_seconds):
-                    resolved, build_facts, bindings = await run_template(
-                        caller=caller, session=session, token=token, contract=contract, operation=operation,
-                        template=template, parameters=parameters, state=state, deadline=deadline)
+                    if template is not None:
+                        resolved, build_facts, bindings = await run_template(
+                            caller=caller, session=session, token=token, contract=contract, operation=operation,
+                            template=template, parameters=parameters, state=state, deadline=deadline)
+                        result = {"kind": "graph", "resolved": resolved, "build_facts": build_facts,
+                                  "bindings": bindings}
+                    elif operation == "semantic_search":
+                        result = await run_search(caller=caller, session=session, contract=contract,
+                                                  parameters=parameters, state=state, envelope_id=envelope_id)
+                    elif operation == "series_at":
+                        result = await run_series(caller=caller, session=session, contract=contract,
+                                                  parameters=parameters, state=state, envelope_id=envelope_id)
+                    else:
+                        result = await run_catalog(caller=caller, session=session, token=token, contract=contract,
+                                                   parameters=parameters, state=state, envelope_id=envelope_id)
             except TimeoutError:
                 raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE) from None
-            build = resolved["build"]
-            envelope_id = ids.new_id("env")
-            try:
-                facts, truncated, entities = shaping.shape_facts(
-                    template, bindings, envelope_id, build_facts.stamps, build["synthetic"])
-            except shaping.RowRefused as refused:
-                log_event("total_row_refused", "error", ids={"build_id": build["build_id"]}, rule=str(refused))
-                raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
-            facts, entities = shaping.without_restricted(                                      # 14
-                facts, entities, shaping.restricted_ids(resolved["restricted_entities"]), envelope_id)
-            withheld = build_facts.items_outside_view
-            if withheld is None:
-                withheld = int(build.get("items_outside_view") or 0)
-            notice = bool(resolved["standing_restriction_notice"])
+            resolved = result["resolved"]
+            build = resolved["build"] if resolved is not None else None
+            if template is not None:
+                try:
+                    facts, truncated, entities = shaping.shape_facts(
+                        template, result["bindings"], envelope_id, result["build_facts"].stamps, build["synthetic"])
+                except shaping.RowRefused as refused:
+                    log_event("total_row_refused", "error", ids={"build_id": build["build_id"]}, rule=str(refused))
+                    raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
+                facts, entities = shaping.without_restricted(                                  # 14
+                    facts, entities, shaping.restricted_ids(resolved["restricted_entities"]), envelope_id)
+            else:
+                facts, truncated, entities = result["facts"], result["truncated"], result["entities"]
+            if build is not None:
+                withheld = result["build_facts"].items_outside_view
+                if withheld is None:
+                    withheld = int(build.get("items_outside_view") or 0)
+                notice = bool(resolved["standing_restriction_notice"])
+                envelope_build = {"build_id": build["build_id"], "manifest_ref": "sha256:" + build["manifest_sha256"],
+                                  "projection": build["projection"], "wall_scope": build["wall_scope"],
+                                  "synthetic": build["synthetic"], "resident": build["resident"],
+                                  "built_at": build["published_at"]}
+                time_pair = {"mode": build["time_mode"], "as_of": build["as_of"], "known_at": build["known_at"]}
+            else:  # catalog_lookup: an answer of no build (6.5)
+                withheld, notice, envelope_build, time_pair = 0, False, None, result["time_pair"]
             envelope = sign_envelope({                                                          # 15
-                "envelope_id": envelope_id, "kind": "graph", "cell": settings.ifp_cell,
+                "envelope_id": envelope_id, "kind": result["kind"], "cell": settings.ifp_cell,
                 "region": settings.ifp_region, "signer": INSTANCE, "issued_at": ts(now()),
                 "session_id": session.sid, "run_id": session.run, "audit_ref": opened,
-                "operation": {"contract": contract, "name": operation, "template_version": template["version"],
-                              "surface": "rest"},
-                "build": {"build_id": build["build_id"], "manifest_ref": "sha256:" + build["manifest_sha256"],
-                          "projection": build["projection"], "wall_scope": build["wall_scope"],
-                          "synthetic": build["synthetic"], "resident": build["resident"],
-                          "built_at": build["published_at"]},
-                "time_pair": {"mode": build["time_mode"], "as_of": build["as_of"], "known_at": build["known_at"]},
+                "operation": {"contract": contract, "name": operation, "template_version": template_version,
+                              "surface": surface},
+                "build": envelope_build,
+                "time_pair": time_pair,
                 "versions": generated.versions(contract),
                 "facts": facts,
                 "withheld": {"items_outside_view": withheld, "standing_restriction_notice": notice},
@@ -466,18 +613,28 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             try:
                 await rt.audit.closed(opened, "query.closed", outcome=_outcome(error), reason_code=error.code,
                                       ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},
-                                      fields=_closed_fields(template_version=template["version"], started=started))
+                                      fields=_closed_fields(kind=closed_kind, template_version=template_version,
+                                                            started=started))
             except IfpError:
                 pass  # the refusal stands; the opened event without its pair is found by verify
             error.audit_ref = opened
             raise error from None
         await rt.audit.closed(                                                                  # 16
             opened, "query.closed", ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},
-            fields=_closed_fields(envelope_id=envelope_id, fact_count=len(facts), truncated=truncated,
-                                  template_version=template["version"], started=started, notice=notice),
+            fields=_closed_fields(envelope_id=envelope_id, kind=result["kind"], fact_count=len(facts),
+                                  truncated=truncated, template_version=template_version, started=started,
+                                  notice=notice),
             payloads=[{"kind": "envelope", "json": envelope,
                        "subjects": shaping.data_subjects(entities, generated.person_classes)}])
         return envelope
+
+    async def run_operation(request: Request, caller: Caller, session: SessionClaims, contract: str,
+                            operation: str) -> dict:
+        """POST /v1/<contract>/<operation>: the REST surface."""
+        token, _ = bearer_token(request)
+        raw = await request.body()
+        body, parsed = parse_body(raw) if len(raw) <= shaping.MAX_BODY_BYTES else (None, False)
+        return await perform(request, caller, session, token, contract, operation, raw, body, parsed, "rest")
 
     # -------------------------------------------------------------- POST /v1/_platform/restriction_check (5.5)
 
@@ -567,18 +724,77 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         await credentials_and_contract(request, caller, session, contract, None)               # 3, 5
         return Response(content=generated.openapi[contract], media_type="application/json")
 
-    # -------------------------------------------------------------- MCP (5.2, 5.4): branch 26
+    # -------------------------------------------------------------- MCP (5.2, 5.4)
+
+    resource_base = f"http://{INSTANCE}-{settings.ifp_cell}:8000"
+
+    def tools_of(contract: str) -> list[dict]:
+        return list(generated.tools[contract].get("tools", []))
+
+    async def mcp_call(context: dict, name: str, arguments, raw: bytes) -> dict:
+        """tools/call: the same operation as REST (perform), with surface mcp. A tool of the
+        other-region form is answered as its REST path is (501 until branch 34)."""
+        request, caller, session = context["request"], context["caller"], context["session"]
+        contract = context["contract"]
+        if isinstance(name, str) and name.endswith(OTHER_REGION_SUFFIX):
+            base = name[: -len(OTHER_REGION_SUFFIX)]
+            template = generated.templates.get((contract, base))
+            if generated.operation_kind(contract, base) == "template" and template is not None \
+                    and template.get("aggregate"):
+                raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 34)")
+        if not isinstance(name, str) or not name:
+            raise await refuse(request, caller, IfpError(404, "not_found", NOT_FOUND_MESSAGE))
+        if len(raw) > shaping.MAX_BODY_BYTES:
+            body, parsed = None, False
+        else:
+            body, parsed = arguments, isinstance(arguments, dict)
+        return await perform(request, caller, session, context["token"], contract, name, raw, body, parsed, "mcp")
+
+    mcp_surface = McpSurface(version=str(generated.release.get("release") or "0"), tools_of=tools_of,
+                             call=mcp_call, allowed_hosts=settings.mcp_allowed_hosts)
+    app.state.mcp_surface = mcp_surface
+
+    @app.middleware("http")
+    async def mcp_bearer_challenge(request: Request, call_next):
+        """A 401 of the MCP surface carries the header MCP asks for (5.2; RFC 9728)."""
+        response = await call_next(request)
+        path = request.url.path
+        if response.status_code == 401 and path.startswith("/mcp/"):
+            contract = path[len("/mcp/"):].split("/", 1)[0]
+            if contract in generated.served:
+                response.headers["WWW-Authenticate"] = (
+                    f'Bearer resource_metadata="{resource_base}/.well-known/oauth-protected-resource/mcp/{contract}"')
+            else:
+                response.headers["WWW-Authenticate"] = "Bearer"
+        return response
 
     @app.post("/mcp/{contract}")
     async def mcp(contract: str, request: Request,
                   caller: Caller = Depends(require_caller("agent-*")),
                   session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         await credentials_and_contract(request, caller, session, contract, None)               # 3, 5
-        raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 26)")
+        raw = await request.body()
+        if len(raw) > MCP_MAX_POST_BYTES:
+            raise IfpError(400, "validation_failed", shaping.VALIDATION_MESSAGE)
+        message = parse_message(raw)
+        if message is not None:
+            # The revision's header must name the body's method (5.2), and the revision is
+            # 2026-07-28; a POST that differs is HTTP 400 before the SDK sees it.
+            if request.headers.get("mcp-method") != message.get("method") \
+                    or request.headers.get("mcp-protocol-version") != MCP_PROTOCOL:
+                raise IfpError(400, "validation_failed", shaping.VALIDATION_MESSAGE)
+        token, _ = bearer_token(request)
+        context = {"request": request, "caller": caller, "session": session, "token": token, "contract": contract,
+                   "message": message}
+        return await mcp_surface.handle(request, raw, context)
 
     @app.get("/.well-known/oauth-protected-resource/mcp/{contract}")
     async def mcp_metadata(contract: str, caller: Caller = Depends(require_caller("agent-*"))):
-        raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 26)")
+        """5.4: needs the assertion only and reveals nothing but the address itself."""
+        if contract not in generated.served:
+            raise IfpError(404, "not_found", NOT_FOUND_MESSAGE)
+        return {"resource": f"{resource_base}/mcp/{contract}", "authorization_servers": [],
+                "bearer_methods_supported": ["header"], "resource_name": f"IFP query API - contract {contract}"}
 
     # -------------------------------------------------------------- other region (9.1): branch 34
 

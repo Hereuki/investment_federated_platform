@@ -51,6 +51,7 @@ from ifp_common.session import verify_session_token  # noqa: E402
 from ifp_common.walls import WallScopes  # noqa: E402
 
 GENERATED = "/app/generated"
+MCP_PROTOCOL = "2026-07-28"
 
 # ------------------------------------------------------------------ the skeleton modes
 
@@ -428,6 +429,54 @@ class FakeSlot:
                               headers={"X-IFP-Slot-Generation": "17"})
 
 
+def a_chunk(profile: str, cls: str, subject_id: str, refs: list[str], text: str, similarity: str,
+            source: str = "reference.issuers") -> dict:
+    import datetime
+
+    return {"chunk_id": f"{profile}:{cls}/{subject_id}", "subject_class": cls, "subject_id": subject_id,
+            "refs": sorted(refs), "profile": profile, "text": text, "source": source,
+            "valid_from": datetime.date(2026, 12, 18),
+            "known_at": datetime.datetime(2026, 12, 18, 18, 0, tzinfo=datetime.timezone.utc),
+            "similarity": similarity}
+
+
+def risk_chunks() -> list[dict]:
+    """Chunks of the slice build (eu-m001, profiles of the Risk spec): a holding chunk whose text
+    names the mandate and the issuer and instrument of the restriction case (P5), the
+    instrument's own chunk, and two others."""
+    return [
+        a_chunk("holding_summary", "holding", "HLD-PRT-EU-M001-INS-GL-0042",
+                ["holding/HLD-PRT-EU-M001-INS-GL-0042", "instrument/INS-GL-0042", "issuer/ISS-GL-0042",
+                 "mandate/MND-EU-001", "portfolio/PRT-EU-M001"],
+                "Mandate M-EU-001 portfolio holds Halcyon Robotics AG shares: weight 2.1 percent.", "0.8312",
+                source="internal.holdings"),
+        a_chunk("instrument_profile", "instrument", "INS-GL-0042", ["instrument/INS-GL-0042", "issuer/ISS-GL-0042"],
+                "Halcyon Robotics AG ordinary share, industrial robots, Germany.", "0.9104",
+                source="reference.security_master"),
+        a_chunk("instrument_profile", "instrument", "INS-GL-0007", ["instrument/INS-GL-0007", "issuer/ISS-GL-0007"],
+                "Brightwater Utilities plc bond, water and power utility, United Kingdom.", "0.4115",
+                source="reference.security_master"),
+        a_chunk("portfolio_summary", "portfolio", "PRT-EU-M001", ["mandate/MND-EU-001", "portfolio/PRT-EU-M001"],
+                "Mandate M-EU-001 portfolio: 80 holdings, global equities.", "0.2988", source="internal.holdings"),
+    ]
+
+
+def eod_ticks() -> list[dict]:
+    """The end-of-day closes of INS-GL-0001 the slice build holds (demo-world.md: 48.20 EUR on
+    2026-12-18), as numeric(20,8) values."""
+    import datetime
+    import decimal
+
+    out = []
+    for day, value in ((16, "47.95000000"), (17, "48.10000000"), (18, "48.20000000")):
+        out.append({"series_id": "EOD-INS-GL-0001", "subject_class": "Instrument", "subject_id": "INS-GL-0001",
+                    "kind": "eod_close", "ts": datetime.datetime(2026, 12, day, 17, 30, tzinfo=datetime.timezone.utc),
+                    "value": decimal.Decimal(value), "unit": "EUR",
+                    "known_at": datetime.datetime(2026, 12, day, 18, 0, tzinfo=datetime.timezone.utc),
+                    "source": "market.eod_prices"})
+    return out
+
+
 class FakeBuildDb:
     """The build's own tables, read as the build's reader: the identity row, the source stamps
     and the withheld count. `refuse` makes the database refuse the reader."""
@@ -440,6 +489,12 @@ class FakeBuildDb:
         self.withheld = 117
         self.refuse = False
         self.reads: list[str] = []
+        self.translated: list[dict] = []
+        self.translated_rows: list[dict] = []
+        self.chunks: dict[str, list[dict]] = {BUILD_ID: risk_chunks()}
+        self.ticks: dict[str, list[dict]] = {BUILD_ID: eod_ticks()}
+        self.searches: list[dict] = []
+        self.series_reads: list[dict] = []
 
     async def read(self, creds: dict, probe_sql: str):
         from app.clients import BuildFacts, build_unavailable
@@ -453,7 +508,172 @@ class FakeBuildDb:
                           items_outside_view=self.withheld)
 
     async def run_translated(self, creds, translated, values):
-        raise AssertionError("not used")
+        """The reserved fall-back: the stored SQL bound with `values`. Records what was bound and
+        answers `translated_rows` (rows as the stored SQL's columns would give them)."""
+        from app.clients import build_unavailable
+
+        if self.refuse:
+            raise build_unavailable()
+        params = [values[name] for name in translated["parameters"]]
+        self.translated.append({"build_id": creds["build_id"], "sql": translated["sql"], "params": params})
+        if params.count(creds["build_id"]) == 0:
+            return []  # a wrong build id bound: the identity join gives no row
+        return [dict(row) for row in self.translated_rows]
+
+    def _holds(self, creds: dict, identity: tuple) -> bool:
+        assert creds["db"]["user"] == "r_" + creds["build_id"][2:]
+        return list(self.identity.get(creds["build_id"], [])) == [tuple(identity)]
+
+    async def search(self, creds, identity, vector, *, profile, subject_classes, restricted, limit):
+        """semantic_search on the build's chunk table, as SEARCH_SQL does it: the identity
+        check, the filters, chunks with a restricted reference left out before the limit, the
+        nearest first (`similarity` of each chunk stands for the distance to any vector)."""
+        from app.clients import build_unavailable
+
+        if self.refuse:
+            raise build_unavailable()
+        assert len(vector) == 384
+        self.searches.append({"build_id": creds["build_id"], "profile": profile, "classes": subject_classes,
+                              "restricted": sorted(restricted), "limit": limit})
+        if not self._holds(creds, identity):
+            return []
+        rows = [dict(c) for c in self.chunks.get(creds["build_id"], [])
+                if (profile is None or c["profile"] == profile)
+                and (subject_classes is None or c["subject_class"] in subject_classes)
+                and not any(ref.split("/", 1)[1] in restricted for ref in c["refs"])]
+        rows.sort(key=lambda c: (-float(c["similarity"]), c["chunk_id"]))
+        return rows[:limit]
+
+    async def series(self, creds, identity, series, *, date_from, date_to, limit):
+        from app.clients import build_unavailable
+
+        if self.refuse:
+            raise build_unavailable()
+        self.series_reads.append({"build_id": creds["build_id"], "series": series, "limit": limit})
+        if not self._holds(creds, identity):
+            return []
+        rows = [dict(t) for t in self.ticks.get(creds["build_id"], []) if t["series_id"] == series
+                and (date_from is None or t["ts"].date().isoformat() >= date_from)
+                and (date_to is None or t["ts"].date().isoformat() <= date_to)]
+        rows.sort(key=lambda t: t["ts"], reverse=True)
+        return rows[:limit]
+
+
+class FakeEmbedding:
+    """POST /embed of the embedding server (api/embedding.md 4.1): exactly the request this
+    service must send (one non-empty text, normalize and truncate true), one vector of 384
+    numbers back. `answers` is a list of statuses (or "short" for a vector of 383 numbers) to
+    give before the normal answer; `down` refuses the connection."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+        self.answers: list = []
+        self.down = False
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("embedding is stopped")
+        assert request.method == "POST" and request.url.path == "/embed"
+        assert "X-IFP-Assertion" not in request.headers and "Authorization" not in request.headers
+        body = json.loads(request.content)
+        assert set(body) == {"inputs", "normalize", "truncate"} and body["normalize"] is True and body["truncate"] is True
+        assert isinstance(body["inputs"], list) and len(body["inputs"]) == 1 and body["inputs"][0]
+        self.calls.append(body)
+        if self.answers:
+            answer = self.answers.pop(0)
+            if answer == "short":
+                return httpx.Response(200, json=[[0.05] * 383])
+            return httpx.Response(answer, text="busy" if answer == 429 else "no")
+        return httpx.Response(200, json=[[round(1 / 384 ** 0.5, 6)] * 384])
+
+
+def a_product(product_id: str, family: str, owner: str, walls: list[str], *, score=None, target=None,
+              loaded="2026-12-22T08:13:02Z", target_seconds=86400, fresh=True, synthetic=True) -> dict:
+    return {
+        "product_id": product_id, "family": family, "name": product_id.split(".")[-1].replace("_", " ").capitalize(),
+        "owner": owner, "owner_name": owner, "contract_version": "1.0.0", "residency": "GLOBAL",
+        "synthetic": synthetic, "records_availability": True, "wall_rule": {"kind": "none"}, "walls": walls,
+        "core_graphs": [], "lineage_inputs": [], "public_approved_by": None, "registered_at": "2026-12-22T08:10:05Z",
+        "quality": None if score is None else {"score": score, "target": target, "below_target": score < target,
+                                               "measured_at": "2026-12-22T08:13:02Z", "checks_passed": 57,
+                                               "checks_failed": 3},
+        "freshness": None if loaded is None else {"target_seconds": target_seconds, "last_loaded_at": loaded,
+                                                  "last_known_at": "2026-12-18T18:00:00Z", "freshness_ok": fresh},
+    }
+
+
+class FakeCatalog:
+    """The reads of catalog-api that catalog_lookup uses (api/catalog-api.md 5.7-5.9), as strict
+    as the real one on what this service sends: the assertion (audience catalog-api, caller
+    query-api), the session token (audience catalog-api, checks 1-6), the wall filter (an entry
+    is visible when its walls are among the token's walls), 404 for what is unknown or hidden."""
+
+    def __init__(self, keys: KeyVolume):
+        self.keys = keys
+        self.replay = ReplayCache()
+        self.products = {p["product_id"]: p for p in (
+            a_product("alternative.esg_scores", "alternative", "alternative-data", [], score="0.950", target="0.980",
+                      target_seconds=604800),
+            a_product("reference.issuers", "reference", "reference-data", [], score="1.000", target="0.980",
+                      target_seconds=604800),
+            a_product("internal.holdings", "internal", "internal-data", ["M-EU-001", "M-EU-002"], score="0.900",
+                      target="0.980"),
+            a_product("market.factor_returns", "market", "market-data", [], score="1.000", target="0.980",
+                      loaded=None),
+            a_product("market.eod_prices", "market", "market-data", [], score="1.000", target="0.980", fresh=False),
+        )}
+        self.lineage = {"derived.factor_exposures": ["internal.holdings", "internal.mandates", "market.factor_returns",
+                                                     "reference.security_master"]}
+        self.terms = {"ifp:Issuer": {"term": "ifp:Issuer", "kind": "class", "label": "Issuer",
+                                     "definition": "An organisation that issues securities.", "domain": "reference",
+                                     "fibo_iri": "https://spec.edmcouncil.org/fibo/ontology/FBC/FinancialInstruments/"
+                                                 "FinancialInstruments/Issuer"}}
+        self.down = False
+        self.status: int | None = None
+        self.calls: list[dict] = []
+
+    def _visible(self, product: dict, walls: list[str]) -> bool:
+        return set(product["walls"]) <= set(walls)
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("catalog-api is stopped")
+        caller = verify_assertion(request.headers.get("X-IFP-Assertion"), request.method, request.url.path,
+                                  self.keys.keyset(), audience="catalog-api", cell="eu", replay=self.replay)
+        assert caller.identity == "query-api"
+        token = request.headers["Authorization"].split(" ", 1)[1]
+        claims = verify_session_token(token, "catalog-api", self.keys.keyset(), caller, cell="eu")
+        self.calls.append({"path": request.url.path, "params": dict(request.url.params)})
+        if self.status is not None:
+            return httpx.Response(self.status, json={"error": {"code": "catalog_api_unavailable", "message": "x",
+                                                               "audit_ref": None}})
+        walls = claims.walls
+        path = request.url.path
+        missing = httpx.Response(404, json={"error": {"code": "not_found", "message": "x", "audit_ref": None}})
+        if path == "/v1/products":
+            items = [p for p in sorted(self.products.values(), key=lambda p: p["product_id"]) if self._visible(p, walls)]
+            if request.url.params.get("below_quality_target") == "true":
+                items = [p for p in items if p["quality"] and p["quality"]["below_target"]]
+            if request.url.params.get("stale") == "true":
+                items = [p for p in items if not (p["freshness"] and p["freshness"]["freshness_ok"])]
+            return httpx.Response(200, json={"items": items, "next_cursor": None})
+        if path.startswith("/v1/glossary/"):
+            term = self.terms.get(path[len("/v1/glossary/"):])
+            return httpx.Response(200, json=term) if term else missing
+        parts = path.split("/")
+        if len(parts) >= 4 and parts[1:3] == ["v1", "products"]:
+            product = self.products.get(parts[3])
+            if path.endswith("/lineage"):
+                inputs = self.lineage.get(parts[3])
+                if inputs is None:
+                    return missing
+                visible = [i for i in inputs if i not in self.products or self._visible(self.products[i], walls)]
+                return httpx.Response(200, json={"product_id": parts[3], "downstream": [], "builds": [],
+                                                 "upstream": [{"product_id": i, "depth": 1} for i in visible]})
+            if product is None or not self._visible(product, walls):
+                return missing
+            return httpx.Response(200, json=dict(product, contract={}))
+        return missing
 
 
 class FakeSessionService:
@@ -601,7 +821,7 @@ def write_creds(folder: str, build_id: str) -> None:
 class Instance:
     """The agents instance with its stand-ins. Every request carries a fresh assertion."""
 
-    def __init__(self, client, rt, keys, audit, sessions, registry, slot, build_db):
+    def __init__(self, client, rt, keys, audit, sessions, registry, slot, build_db, embedding=None, catalog=None):
         self.client = client
         self.rt = rt
         self.keys = keys
@@ -610,6 +830,8 @@ class Instance:
         self.registry = registry
         self.slot = slot
         self.build_db = build_db
+        self.embedding = embedding
+        self.catalog = catalog
         self.tokens = Tokens(keys)
 
     def __call__(self, identity: str | None, method: str, path: str, *, json=None, bearer: str | None = None,
@@ -634,6 +856,28 @@ class Instance:
         if body is None:
             body = {"portfolio": "PRT-EU-M001"}
         return self(identity or claims["holder"], "POST", f"/v1/{contract}/{operation}", json=body, bearer=token)
+
+    def mcp(self, method: str, params: dict | None = None, *, contract: str = "risk", token: str | None = None,
+            claims: dict | None = None, identity: str | None = None, headers: dict | None = None, message_id=1):
+        """One JSON-RPC request on POST /mcp/<contract>, as the official client sends it for
+        revision 2026-07-28: the request meta in params._meta, the headers Mcp-Method (and
+        Mcp-Name for tools/call) and MCP-Protocol-Version."""
+        if token is None:
+            token, claims = self.session()
+        meta = {"io.modelcontextprotocol/protocolVersion": MCP_PROTOCOL,
+                "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}}
+        message = {"jsonrpc": "2.0", "id": message_id, "method": method, "params": dict(params or {}, _meta=meta)}
+        all_headers = {"Mcp-Method": method, "MCP-Protocol-Version": MCP_PROTOCOL,
+                       "Accept": "application/json, text/event-stream"}
+        if method == "tools/call":
+            all_headers["Mcp-Name"] = str((params or {}).get("name"))
+        all_headers.update(headers or {})
+        return self(identity or claims["holder"], "POST", f"/mcp/{contract}", json=message, bearer=token,
+                    headers={k: v for k, v in all_headers.items() if v is not None})
+
+    def call_tool(self, name: str, arguments: dict, **kw):
+        return self.mcp("tools/call", {"name": name, "arguments": arguments}, **kw)
 
 
 @pytest.fixture
@@ -665,6 +909,15 @@ def instance(agents_env, tmp_path, real_opa):
     rt.policy = clients.Policy(real_opa)
     rt.slots = clients.Slots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
     rt.build_db = build_db
+    embedding, catalog = FakeEmbedding(), FakeCatalog(keys)
+
+    async def no_wait(seconds):
+        return None
+
+    rt.embedding = clients.Embedding(settings.embedding_url, transport=httpx.MockTransport(embedding.handler),
+                                     sleep=no_wait)
+    rt.catalog = clients.Catalog(settings.catalog_url, client=ServiceClient(
+        "catalog-api", settings.catalog_url, transport=httpx.MockTransport(catalog.handler)))
 
     async def live_ok() -> bool:
         return True
@@ -672,4 +925,4 @@ def instance(agents_env, tmp_path, real_opa):
     rt.live_check = live_ok
     app = create_agents_app(rt, start_tasks=False)
     with TestClient(app) as client:
-        yield Instance(client, rt, keys, audit, sessions, registry, slot, build_db)
+        yield Instance(client, rt, keys, audit, sessions, registry, slot, build_db, embedding, catalog)

@@ -21,10 +21,10 @@
 #                                                 code flow, tokens are exchanged for ifp-platform-eu
 #   ontop-slot-01-eu .. ontop-slot-10-eu          the real ifp/ontop image (branch 14), ten slots
 #   projection-builder-eu, first-builds-eu        the real EP2 (branch 16): the eight EU builds
-#   embedding-eu                                  the builder's stand-in of the embedding server (the
-#                                                 real one needs the 2.6 GB model; query-api does not
-#                                                 call it in this branch)
+#   embedding-eu                                  the real embedding server (TEI, bge-small-en-v1.5) on
+#                                                 the external volume ifp-main_models, read-only
 #   query-api-eu                                  the image under test, as the platform runs it
+#   query-api-sql-eu                              the same with QUERY_ENGINE=translated_sql (case 34)
 #   fake-registry-eu, query-api-fakereg-eu        QRY-12: a registry that points a session at a build of
 #                                                 another wall scope, and an instance that asks it
 #   test                                          pytest (profile test; started with "run")
@@ -461,16 +461,32 @@ services:
       image-keycloak: {condition: service_started}
       identity-db: {condition: service_healthy}
 
-  # ---- the stand-in of the embedding server (the builder's)
+  # ---- the real embedding server (api/embedding.md), as deploy/compose/cell-eu.yaml runs it, on
+  # the model that the platform's model-fetch put into the volume ifp-main_models (branch 15). The
+  # volume is external: mounted read-only, never written, never removed by "down -v". Another
+  # volume: IFP_MODELS_VOLUME=<name>.
   embedding-eu:
-    <<: *service
-    image: ${L2_PROJECT:-ifp-t18}/fakes
-    mem_limit: 128m
-    command: ["python", "-m", "ifp_common.serve", "fake_embedding:app"]
-    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: embedding, IFP_LOG_LEVEL: warning}
-    healthcheck: *http-health
-    depends_on:
-      image-fakes: {condition: service_started}
+    image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+    command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 768m
+    environment: {HF_HUB_OFFLINE: "1"}
+    networks: [test]
+    volumes:
+      - {type: volume, source: real-models, target: /models, read_only: true}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 300s
+      start_interval: 2s
 
   # ---- the real services
   catalog-api-eu:
@@ -735,6 +751,21 @@ services:
       image-query-api: {condition: service_started}
       keys-init-eu: {condition: service_completed_successfully}
 
+  # ---- QRY-29, case 34: the reserved fall-back (decision D14). The same image with
+  # QUERY_ENGINE=translated_sql: it runs the stored SQL of each template on serving-db as the
+  # build's reader instead of asking the slot.
+  query-api-sql-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t18}/query-api
+    mem_limit: 256m
+    environment: {<<: *query-env, QUERY_ENGINE: translated_sql}
+    volumes: *query-volumes
+    healthcheck: *http-health
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+
   # ---- the tests
   test:
     <<: *service
@@ -769,6 +800,9 @@ volumes:
   audit-anchor: {}
   status: {}
   models: {}
+  real-models:
+    external: true
+    name: ${IFP_MODELS_VOLUME:-ifp-main_models}
   global-ref: {}
   record-data: {}
   serving-data: {}

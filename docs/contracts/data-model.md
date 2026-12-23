@@ -753,7 +753,7 @@ No text of any question or answer, no facts. Text lives only in the audit store.
 | `agent` | `text` NOT NULL | |
 | `routed` | `text` NOT NULL | `automatic` or `chosen` |
 | `route_reason_code` | `text` | `role_default`, `similarity`, `rule` |
-| `model_route` | `text` | `local` or `hosted`. The stub is a backend of the local route (`api/llm-gateway.md`), so a stub answer is stored as `local` |
+| `model_route` | `text` | `local`, `hosted` or `stub`. The stub is a backend of the local route (`api/llm-gateway.md`); it is kept as `stub` so that a later read can show route `local` with engine `stub` (`api/ask-service.md`, section 9). NULL while no route is permitted |
 | `status` | `text` NOT NULL | `received`, `running`, `filing`, `answered`, `refused`, `failed`, `cancelled`, `interrupted`, `not_recorded` |
 | `session_id`, `run_id` | `text` | |
 | `question_ref` | `text` | audit event id of `question.received` |

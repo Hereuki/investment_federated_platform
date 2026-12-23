@@ -280,7 +280,7 @@ section and `api/portal.md`, section 8, describe the same bytes.
 | Keep-alive | a comment line `: keep-alive` every 15 seconds |
 | Resuming | the stream starts after the number in the request header `Last-Event-ID`, else after the query parameter `after`, else from the start |
 | Buffer | a turn's events are kept in memory while it runs and for `EVENT_BUFFER_SECONDS` after `done` |
-| A finished turn whose events are gone (also after a restart) | the stream holds one event, `done`, built from the turn's row, and ends. The content is read with 5.6 |
+| A finished turn whose events are gone (also after a restart) | the stream holds one event, `done`, built from the turn's row, and ends. Its `seq` is one more than the number the stream was asked to start after (1 without one), so the numbers a client sees only go up. The content is read with 5.6 |
 | End | the stream is closed after `done`. Closing the stream does not stop the turn |
 
 Event kinds:
@@ -412,7 +412,9 @@ turn whose status is `answered`:
 
 1. Ownership (404 `not_found`).
 2. A fresh session for the conversation's context, agent and time pair is asked from
-   `session-service`, with the person's token and no run (`run_id` and `question_hash` null). If
+   `session-service`, with the person's token and no run: it carries no question, so
+   `conversation_id`, `turn_id`, `run_id` and `question_hash` are all null (`api/session-service.md`,
+   5.3: the four are given together or not at all). If
    the person no longer holds the context: 403 `not_entitled` - the content does not open.
 3. `GET /v1/answers/{answer_ref}?purpose=reopen` at `audit-service` with that session token
    (`api/audit-service.md`, 5.4). The audit service itself checks owner and wall scope and
@@ -444,7 +446,7 @@ Response 200:
 | `question` | string or null | from the audit store; null unless `content_state` is `shown` or `restricted_since` |
 | `answer` | object or null | `text`; `citations`: one `{ "marker", "fact_id", "verified" }` per marker in the text (`fact_id` null and `verified` false for a marker without a filed citation). Null unless `shown` |
 | `evidence` | array | `{ "verified": true, "envelope": <body> }` per stored envelope. Empty unless `shown` |
-| `withheld` | object or null | `items_outside_view` (the largest standing count of the envelopes' views), `standing_restriction_notice` (today's value from the restriction check), `sources_left_out` (stored with the turn at step 3; array of data product ids) |
+| `withheld` | object or null | `items_outside_view` (the largest standing count of the envelopes' views), `standing_restriction_notice` (today's value from the restriction check), `sources_left_out` (taken at step 3 and filed with the answer in `fields.sources_left_out` at step 10, because `ask.turn` holds ids and states only; array of data product ids) |
 | `receipt` | object or null | below. Null unless the turn is `answered` |
 | `refusal` | object or null | `code`, `message`, `audit_ref` (null on a later read) when the status is `refused`, `failed`, `not_recorded`, `interrupted` or `cancelled` |
 | `created_at`, `finished_at` | string or null | |
@@ -570,7 +572,7 @@ that fails ends the turn with the status shown, an `error` event with the code, 
 | 7 | **Agent started.** `POST /v1/runs` at `agent-<agent>-<scope>-<cell>` with the session token (`api/agent-runtime.md`, 5.1), with `cross_region` true exactly when step 4 opened a leg. Its stream is watched: each `tool` event that names an operation of the contract becomes `status(calling_operation)`; the first stage `calling_model` or `writing_answer` becomes `status(writing_answer)`. Nothing else of the stream is passed on | `failed` with `agent_unavailable` (not reachable, or `agent_busy`) |
 | 8 | **Answer of record.** When the agent's stream ends, or after `TURN_TIMEOUT_SECONDS`: `GET /v1/runs/{run_id}/answer` at the gateway (`api/llm-gateway.md`, 6.5) | run not finished or `failed`: `failed` with `run_failed` (or the run's `failure_code` when it is `no_model_permitted` or ends in `_unavailable`); the run's `failure_code` is `transcript_too_large`: `failed` with that code; model declined (the answer's status is `refused`): the refusal is filed as in step 10 with `outcome: "refused"`, `reason_code: "model_refused"`, an empty `answer.text`, no citations and no envelopes; the id of that event is stored as `answer_ref`; the turn ends `refused` with `model_refused` and that id as `audit_ref`; no text is released. If the filing fails: `not_recorded`; no envelope accepted and an operation refused: `refused` with that operation's code |
 | 9 | **Evidence check.** Event `status(filing_answer)`. Every envelope: signature valid, `signer` is `query-api`, `cell` is this cell, `session_id` equals this session, `run_id` this run. Every citation points at a fact of a checked envelope. An item that fails is dropped and counted (`dropped_items`). `evidence_state` is `verified` when nothing was dropped and the gateway reports no unresolved citation, else `incomplete` | - |
-| 10 | **Filed.** `POST /v1/answers` at `audit-service` (`api/audit-service.md`, 5.2) with the session token: `question_ref`; `answer` (`text`, the checked `citations`); the checked `envelopes` (a cross-region envelope is filed like any other: it is signed by this cell's query API and names its `origin`); `fields`: `evidence_state`, `envelope_count`, `fact_count`, `citation_count`, `evidence_dropped`, `citations_dropped`, `model_route`, `model`, `operations` (array of `<contract>/<operation>`), `gateway_refs` (the gateway's `audit_refs`), and for the receipt also `agent`, `engine`, `plan_mode`. Its answer is the receipt; `answer_ref` is stored. Status `filing` before, `answered` after | `not_recorded` with `answer_not_recorded`. The answer is not released |
+| 10 | **Filed.** `POST /v1/answers` at `audit-service` (`api/audit-service.md`, 5.2) with the session token: `question_ref`; `answer` (`text`, the checked `citations`); the checked `envelopes` (a cross-region envelope is filed like any other: it is signed by this cell's query API and names its `origin`); `fields`: `evidence_state`, `envelope_count`, `fact_count`, `citation_count`, `evidence_dropped`, `citations_dropped`, `model_route`, `model`, `operations` (array of `<contract>/<operation>`), `gateway_refs` (the gateway's `audit_refs`), and for the receipt also `agent`, `engine`, `plan_mode`, `sources_left_out` (the build's, step 3). Its answer is the receipt; `answer_ref` is stored. Status `filing` before, `answered` after | `not_recorded` with `answer_not_recorded`. The answer is not released |
 | 11 | **Closed.** `POST /v1/sessions/{sid}/close`, reason `answer_filed`; the leg is closed (`POST /v1/legs/{leg_id}/close`) | logged; the turn goes on (both expire by themselves) |
 | 12 | **Released.** Events `evidence`, `text`, `citation`, `withheld`, `receipt`, `done` | - |
 
@@ -598,7 +600,7 @@ takes the ids (`actor`, `session_id`, `run_id`, `turn_id`, `conversation_id`, `w
 | What | Call | Credential | What it carries |
 |---|---|---|---|
 | `release.loaded` | `POST /v1/events`, at every start | assertion | `fields`: `release`, `ontology_version`, `compiler_version`, `parts`, `contract_versions` |
-| `call.refused` | `POST /v1/events`, when an assertion or Keycloak token fails | assertion | `fields`: `caller` (the claimed caller, or null), `path`, `method`; `reason_code` = the code |
+| `call.refused` | `POST /v1/events`, when an assertion or Keycloak token fails; and when a path names a turn or a conversation the person does not own, or that does not exist (404 `not_found`, `ids.actor` = `person:<sub>` of the asker) | assertion | `fields`: `caller` (the claimed caller, or null), `path`, `method`; `reason_code` = the code |
 | `question.received` | `POST /v1/events`, in `POST /v1/turns` (check 12), before anything is started | assertion + session | `fields`: `agent`, `routed`, `route_reason_code`, `time_mode`, `seq`; payload `question` (text) |
 | `answer.filed` | `POST /v1/answers` (written by the audit service) | assertion + session | section 6, step 10 |
 | `answer.reopened` | `GET /v1/answers/{answer_ref}` (written by the audit service, stage `released`); then `POST /v1/events` by `ask-service` for a read of 5.6 | assertion + session | the audit service: `purpose` `reopen` or `history`; `ask-service`: `fields` `answer_ref`, `state` (`shown`, `restricted_since`, `erased`) |

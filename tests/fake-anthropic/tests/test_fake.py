@@ -50,7 +50,7 @@ def envelope_text(statements, refs_from=1):
 # ------------------------------------------------------------------ F1-F10 the vendor's checks
 
 
-@pytest.mark.parametrize("headers", [{}, {"x-api-key": "sk-ant-real-looking"}, {"x-api-key": ""}])
+@pytest.mark.parametrize("headers", [{}, {"x-api-key": "not-the-fake-key"}, {"x-api-key": ""}])
 def test_f1_a_missing_or_wrong_key_is_401_authentication_error(client, headers):
     sent = {"anthropic-version": "2023-06-01", **headers}
     response = post(client, body(), sent)

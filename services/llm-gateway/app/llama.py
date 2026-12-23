@@ -1,15 +1,16 @@
 """The `llama` backend of the local route (api/llm-gateway.md, section 7.2; branch 28).
 
     backend = LlamaBackend(settings.local_llm_url, max_tokens=..., timeout_seconds=...)
-    output = await backend.call(run, request)      # one POST /v1/chat/completions
+    body = backend.prepare(request)                # the chat body: the audit payload `prompt`
+    output = await backend.call(run, body)         # one POST /v1/chat/completions
     ready = await backend.ready()                  # GET /health: 200 only once the model is loaded
 
 The llama.cpp server of the cell (`local-llm-<cell>`, model Qwen3-4B-Q4_K_M.gguf) is called
 through its OpenAI-compatible chat path: no credential, no streaming, tool calling only in
 `model` mode. The gateway keeps its transcript in the vendor's Messages shape
 (app.transcript.Run.request); this module translates that request to the chat shape and the
-server's answer back to a ModelOutput. Nothing here decides what the model is shown: the
-request it gets is the exact request that went to `model.call.opened`.
+server's answer back to a ModelOutput. Nothing here decides what the model is shown: the chat
+body prepare() makes is sent unchanged and is the exact request that went to `model.call.opened`.
 
 Thinking is off. The server is started with `--reasoning off`, `--reasoning-format deepseek` and
 the template switch `enable_thinking=false` (topology.yaml, local-llm-<cell>); every request
@@ -253,12 +254,20 @@ class LlamaBackend(Backend):
             del self._deadlines[key]
         return self._deadlines.setdefault((run.run_id, step_no), now + self.timeout_seconds)
 
+    # -- the request
+
+    def prepare(self, request: dict) -> dict:
+        """The chat body this backend sends: the audit payload `prompt` of model.call.opened is
+        this exact body (api/llm-gateway.md, section 9), not the gateway's Messages request."""
+        return chat_request(request, max_tokens=self.max_tokens)
+
     # -- the call
 
     async def call(self, run: Run, request: dict) -> ModelOutput:
+        """Sends `request`, the body prepare() made, unchanged."""
         step_no = run.steps + 1
         deadline = self._deadline(run)
-        body = chat_request(request, max_tokens=self.max_tokens)
+        body = request
         retry_until = time.monotonic() + self.connect_retry_seconds
         while True:
             left = deadline - time.monotonic()

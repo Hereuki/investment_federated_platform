@@ -154,9 +154,23 @@ def test_the_request_the_llama_server_sees_in_guided_mode(make_gateway):
     assert short == {"operation": "factor_exposure_changes", "more_facts_not_shown": 0,
                      "facts": [{"ref": "F1", "statement": STATEMENTS[0]}, {"ref": "F2", "statement": STATEMENTS[1]}]}
     assert '"sig"' not in json.dumps(sent) and envelope["body"]["envelope_id"] not in json.dumps(sent)
-    # The audit's prompt is the gateway's request; the chat body is its translation.
-    prompt = gw.audit.of_type("model.call.opened")[0]["payloads"][0]["json"]
-    assert prompt["system"] == system and prompt["model"] == "Qwen3-4B-Q4_K_M"
+    # The audit's prompt is the exact body the server got (section 9). It holds the sampling
+    # values (floating-point numbers), which an audit payload's json may not: it goes as text.
+    prompt = gw.audit.of_type("model.call.opened")[0]["payloads"][0]
+    assert prompt["kind"] == "prompt" and "json" not in prompt
+    assert json.loads(prompt["text"]) == sent
+
+
+def test_a_llama_answer_with_timings_is_audited_unchanged_as_text(make_gateway):
+    """llama.cpp adds `timings` (floating-point numbers) to every answer: the response payload
+    keeps it unchanged, as the JSON text (an audit payload's json holds no float)."""
+    answer = chat("Momentum moved most [F1].")
+    answer["timings"] = {"prompt_n": 321, "prompt_ms": 812.5, "prompt_per_second": 395.07, "predicted_ms": 1204.25}
+    gw = llama_gateway(make_gateway, FakeLlama(answer))
+    token, claims, _ = slice_run(gw)
+    assert gw.step(token, claims).status_code == 200
+    closed = gw.audit.of_type("model.call.closed")[-1]
+    assert closed["outcome"] == "ok" and json.loads(closed["payloads"][0]["text"]) == answer
 
 
 def test_the_route_record_and_preview_name_the_model_file(make_gateway):

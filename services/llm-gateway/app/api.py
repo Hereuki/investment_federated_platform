@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import re
 import time
 from dataclasses import dataclass, field
@@ -467,6 +468,26 @@ def _feedback(output: ModelOutput, why: str) -> list[dict]:
     return blocks or [{"type": "text", "text": note}]
 
 
+def _has_float(value) -> bool:
+    if isinstance(value, float):
+        return True
+    if isinstance(value, dict):
+        return any(_has_float(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_has_float(item) for item in value)
+    return False
+
+
+def model_payload(kind: str, value: dict) -> dict:
+    """The audit payload `prompt` or `response` (section 9): json, unchanged. An audit payload's
+    json holds no floating-point number (api/audit-service.md, 5.1), so a body that holds one -
+    the llama body's sampling values, the llama answer's `timings` - goes as `text`: its exact
+    JSON text, nothing changed or rounded."""
+    if _has_float(value):
+        return {"kind": kind, "text": json.dumps(value, ensure_ascii=False, separators=(",", ":"))}
+    return {"kind": kind, "json": value}
+
+
 async def _model_call(rt: Runtime, run: Run, request: Request, decision: Decision, step_no: int,
                       resident: bool, synthetic: bool) -> ModelOutput:
     """One model call with its two events: model.call.opened before (A+S; on failure the
@@ -479,7 +500,7 @@ async def _model_call(rt: Runtime, run: Run, request: Request, decision: Decisio
         fields={"step_no": step_no, "route": run.route.route, "backend": run.route.backend, "model": run.route.model,
                 "rule": decision.rule, "data_resident": resident, "data_synthetic": synthetic,
                 "cell_synthetic_demo": rt.settings.cell_synthetic_demo, "envelope_count": len(run.all_envelopes())},
-        payloads=[{"kind": "prompt", "json": body}])
+        payloads=[model_payload("prompt", body)])
     started = time.monotonic()
     try:
         output = await backend.call(run, body)
@@ -510,7 +531,7 @@ async def _model_call(rt: Runtime, run: Run, request: Request, decision: Decisio
     try:
         ref = await rt.audit.closed(opened, "model.call.closed", outcome=outcome, reason_code=reason,
                                     fields=_closed_fields(output, step_no, started, rt),
-                                    payloads=[{"kind": "response", "json": output.raw}])
+                                    payloads=[model_payload("response", output.raw)])
     except IfpError:
         log_event("model_output_discarded", "error", ids={"run_id": run.run_id}, step_no=step_no)
         await close_run(rt, run, "failed", outcome="error", reason_code="audit_unavailable",

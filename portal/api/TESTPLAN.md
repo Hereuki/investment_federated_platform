@@ -38,7 +38,8 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | PRT-20 | L1, L2 | `test_prt20_*`: the EU cookie at the US portal (a second Django process in L1; `portal-us` with its own database in L2): not signed in | pass |
 | PRT-21 | L2 | `l2.sh` step 1 (two migration jobs at once: one applies, one finds nothing; advisory lock) and `test_prt21_*` (two portal containers serve the same sessions) | pass |
 | PRT-22 | stack | `checks/slice_check.sh`: the portal's log searched for the question, answer, fact values, tokens, the secret | written; reported, not counted (branch 35) |
-| PRT-23 | L1 | `test_later.py::test_prt23_*` strict xfail; the path check (404) and the 501 hold now | xfail, branch 31 |
+| PRT-23 | L2 | `l2/tests/test_l2.py::test_prt23_*` (branch 31): against the real Keycloak and the strict stand-in of ask-service (its 5.9 route echoes what arrived) | written; not run yet - integration |
+| PRT-23 | L1 | `test_stewardship.py::test_prt23_*` (branch 31): relayed like any other call with the assertion and the exchanged token, body byte for byte, query and repeated parameters kept, error answers unchanged, CSRF on POST and DELETE, no web session no call, ask-service down 503, the relay time limit, nothing stored, the path check (404), another method 405; one operationId per operation | passes |
 | PRT-24 | L1, L2 | `test_prt24_*`: row deleted, cookie cleared, Keycloak's logout called with the refresh token; in L2 the next sign-in asks for the password again | pass |
 | DBO-01 | L2 | `test_dbo01_*`: roles `portal_owner`, `portal_app`, database `portal`, nothing of another server | pass |
 | DBO-02 | L2 | `l2.sh` step 4: restart; the first-start scripts ran once; a web session survived | pass |
@@ -63,7 +64,7 @@ Measured on 2026-12-23, branch `feat/portal-django-bff`, with the final code.
 
 | Run | Command | Result |
 |---|---|---|
-| L1 | `docker build -f portal/api/Dockerfile --target test .` | 229 passed, 2 xfailed (PRT-11, PRT-23) in 30 s of test time |
+| L1 | `docker build -f portal/api/Dockerfile --target test .` | branch 31: 244 passed, 1 xfailed (PRT-11) in 55 s of test time |
 | L1, the document | `docker build -f portal/api/Dockerfile --target openapi -o portal/api-contract .` | the committed copy is what the code writes (PRT-18 passes) |
 | L2 | `sh portal/api/checks/l2.sh` | all steps ok in 169 s (start 49 s): two migration jobs at once applied 7 and 0; a third run 0; main suite 27 passed; DBO-02 restart: scripts ran once, the session survived; `portal-us` `/api/readyz` 503 naming `ask_service`; `portal-eu` memory peak 91 MiB of 320; read-only root; no question, answer, fact value, token, cookie value or secret in the logs; stop exit code 0 (three containers) |
 | L3 | `sh portal/api/checks/l3.sh` | all steps ok in 286 s (first-builds-eu 158 s): `/api/readyz` ready; the slice through the real portal, Keycloak and ask-service: 25 checks ok (the same as the stack's but PRT-16/22); no question, answer, fact value, token or secret in the portal's log; memory peak 87 MiB of 320; stop exit code 0; project removed (0 containers, 0 volumes, images removed) |

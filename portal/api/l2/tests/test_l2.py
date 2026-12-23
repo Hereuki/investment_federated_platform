@@ -191,6 +191,32 @@ def test_prt05_without_a_session_nothing_is_passed_on(ask):
     assert received() == []
 
 
+# ---------------------------------------------------------------- PRT-23 (branch 31)
+
+
+def test_prt23_steward_and_oversight_calls_pass_like_any_other_and_nothing_is_kept(ask):
+    browser = signed_in("rob.risk")
+    got = browser.api("GET", "/api/v1/steward/glossary/ifp:Issuer?q=a%20b&limit=5")
+    assert got.status == 200, got.text()
+    assert got.json()["echo"] == "/v1/steward/glossary/ifp:Issuer" and "limit=5" in got.json()["query"]
+    raw = json.dumps({"kind": "erasure", "target": {"subject_id": "person:x"}, "reason_code": "correction"},
+                     indent=2).encode()
+    assert browser.api("POST", "/api/v1/oversight/approvals", raw).status == 201
+    refused = browser.api("POST", "/api/v1/oversight/approvals/apr_" + "1" * 32 + "/decision",
+                          json.dumps({"decision": "approve"}).encode())
+    assert refused.status == 403 and refused.json()["error"]["code"] == "same_person"
+    assert browser.api("DELETE", "/api/v1/oversight/restrictions/rst_" + "1" * 32 + "?reason_code=correction"
+                       ).status == 201
+    calls = received("/v1/steward") + received("/v1/oversight")
+    assert [call["method"] for call in calls] == ["GET", "POST", "POST", "DELETE"]
+    posted = [call for call in calls if call["path"] == "/v1/oversight/approvals"][0]
+    assert posted["body"].encode() == raw
+    assert posted["assertion"] == {"iss": "portal", "aud": "ask-service", "cell": "eu", "mth": "POST",
+                                   "pth": "/v1/oversight/approvals"}
+    assert posted["person"]["aud"] == "ifp-platform-eu" and posted["other_headers"] == [] and not posted["cookie"]
+    assert not query("SELECT 1 FROM information_schema.tables WHERE table_name ILIKE '%approval%'")
+
+
 # ---------------------------------------------------------------- PRT-06, PRT-09 (and K4)
 
 

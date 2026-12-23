@@ -21,9 +21,21 @@ import type {
   LastContextBody,
   LibraryApiListPinsParams,
   Me,
+  OversightApiOversightDelete200,
+  OversightApiOversightDelete201,
+  OversightApiOversightGet200,
+  OversightApiOversightGet201,
+  OversightApiOversightPost200,
+  OversightApiOversightPost201,
   PinList,
   PinState,
   SignedOut,
+  StewardshipApiStewardDelete200,
+  StewardshipApiStewardDelete201,
+  StewardshipApiStewardGet200,
+  StewardshipApiStewardGet201,
+  StewardshipApiStewardPost200,
+  StewardshipApiStewardPost201,
   SuggestionList,
   TurnCancelled,
   TurnCreated,
@@ -1298,6 +1310,16 @@ export const accountsApiMe = async ( options?: Parameters<typeof portalFetch>[1]
 
 
 
+export type oversightApiOversightDeleteResponse200 = {
+  data: OversightApiOversightDelete200
+  status: 200
+}
+
+export type oversightApiOversightDeleteResponse201 = {
+  data: OversightApiOversightDelete201
+  status: 201
+}
+
 export type oversightApiOversightDeleteResponse401 = {
   data: ErrorBody
   status: 401
@@ -1313,9 +1335,19 @@ export type oversightApiOversightDeleteResponse404 = {
   status: 404
 }
 
-export type oversightApiOversightDeleteResponse501 = {
+export type oversightApiOversightDeleteResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type oversightApiOversightDeleteResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type oversightApiOversightDeleteResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type oversightApiOversightDeleteResponse503 = {
@@ -1323,12 +1355,19 @@ export type oversightApiOversightDeleteResponse503 = {
   status: 503
 }
 
-;
-export type oversightApiOversightDeleteResponseError = (oversightApiOversightDeleteResponse401 | oversightApiOversightDeleteResponse403 | oversightApiOversightDeleteResponse404 | oversightApiOversightDeleteResponse501 | oversightApiOversightDeleteResponse503) & {
+export type oversightApiOversightDeleteResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type oversightApiOversightDeleteResponseSuccess = (oversightApiOversightDeleteResponse200 | oversightApiOversightDeleteResponse201) & {
+  headers: Headers;
+};
+export type oversightApiOversightDeleteResponseError = (oversightApiOversightDeleteResponse401 | oversightApiOversightDeleteResponse403 | oversightApiOversightDeleteResponse404 | oversightApiOversightDeleteResponse409 | oversightApiOversightDeleteResponse410 | oversightApiOversightDeleteResponse422 | oversightApiOversightDeleteResponse503 | oversightApiOversightDeleteResponse504) & {
   headers: Headers;
 };
 
-export type oversightApiOversightDeleteResponse = (oversightApiOversightDeleteResponseError)
+export type oversightApiOversightDeleteResponse = (oversightApiOversightDeleteResponseSuccess | oversightApiOversightDeleteResponseError)
 
 export const getOversightApiOversightDeleteUrl = (rest: string,) => {
 
@@ -1339,8 +1378,8 @@ export const getOversightApiOversightDeleteUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Oversight area relay
+ * Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Oversight area relay (DELETE)
  */
 export const oversightApiOversightDelete = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<oversightApiOversightDeleteResponse> => {
 
@@ -1354,6 +1393,16 @@ export const oversightApiOversightDelete = async (rest: string, options?: Parame
 );}
 
 
+
+export type oversightApiOversightGetResponse200 = {
+  data: OversightApiOversightGet200
+  status: 200
+}
+
+export type oversightApiOversightGetResponse201 = {
+  data: OversightApiOversightGet201
+  status: 201
+}
 
 export type oversightApiOversightGetResponse401 = {
   data: ErrorBody
@@ -1370,9 +1419,19 @@ export type oversightApiOversightGetResponse404 = {
   status: 404
 }
 
-export type oversightApiOversightGetResponse501 = {
+export type oversightApiOversightGetResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type oversightApiOversightGetResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type oversightApiOversightGetResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type oversightApiOversightGetResponse503 = {
@@ -1380,12 +1439,19 @@ export type oversightApiOversightGetResponse503 = {
   status: 503
 }
 
-;
-export type oversightApiOversightGetResponseError = (oversightApiOversightGetResponse401 | oversightApiOversightGetResponse403 | oversightApiOversightGetResponse404 | oversightApiOversightGetResponse501 | oversightApiOversightGetResponse503) & {
+export type oversightApiOversightGetResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type oversightApiOversightGetResponseSuccess = (oversightApiOversightGetResponse200 | oversightApiOversightGetResponse201) & {
+  headers: Headers;
+};
+export type oversightApiOversightGetResponseError = (oversightApiOversightGetResponse401 | oversightApiOversightGetResponse403 | oversightApiOversightGetResponse404 | oversightApiOversightGetResponse409 | oversightApiOversightGetResponse410 | oversightApiOversightGetResponse422 | oversightApiOversightGetResponse503 | oversightApiOversightGetResponse504) & {
   headers: Headers;
 };
 
-export type oversightApiOversightGetResponse = (oversightApiOversightGetResponseError)
+export type oversightApiOversightGetResponse = (oversightApiOversightGetResponseSuccess | oversightApiOversightGetResponseError)
 
 export const getOversightApiOversightGetUrl = (rest: string,) => {
 
@@ -1396,8 +1462,8 @@ export const getOversightApiOversightGetUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Oversight area relay
+ * Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Oversight area relay (GET)
  */
 export const oversightApiOversightGet = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<oversightApiOversightGetResponse> => {
 
@@ -1411,6 +1477,16 @@ export const oversightApiOversightGet = async (rest: string, options?: Parameter
 );}
 
 
+
+export type oversightApiOversightPostResponse200 = {
+  data: OversightApiOversightPost200
+  status: 200
+}
+
+export type oversightApiOversightPostResponse201 = {
+  data: OversightApiOversightPost201
+  status: 201
+}
 
 export type oversightApiOversightPostResponse401 = {
   data: ErrorBody
@@ -1427,9 +1503,19 @@ export type oversightApiOversightPostResponse404 = {
   status: 404
 }
 
-export type oversightApiOversightPostResponse501 = {
+export type oversightApiOversightPostResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type oversightApiOversightPostResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type oversightApiOversightPostResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type oversightApiOversightPostResponse503 = {
@@ -1437,12 +1523,19 @@ export type oversightApiOversightPostResponse503 = {
   status: 503
 }
 
-;
-export type oversightApiOversightPostResponseError = (oversightApiOversightPostResponse401 | oversightApiOversightPostResponse403 | oversightApiOversightPostResponse404 | oversightApiOversightPostResponse501 | oversightApiOversightPostResponse503) & {
+export type oversightApiOversightPostResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type oversightApiOversightPostResponseSuccess = (oversightApiOversightPostResponse200 | oversightApiOversightPostResponse201) & {
+  headers: Headers;
+};
+export type oversightApiOversightPostResponseError = (oversightApiOversightPostResponse401 | oversightApiOversightPostResponse403 | oversightApiOversightPostResponse404 | oversightApiOversightPostResponse409 | oversightApiOversightPostResponse410 | oversightApiOversightPostResponse422 | oversightApiOversightPostResponse503 | oversightApiOversightPostResponse504) & {
   headers: Headers;
 };
 
-export type oversightApiOversightPostResponse = (oversightApiOversightPostResponseError)
+export type oversightApiOversightPostResponse = (oversightApiOversightPostResponseSuccess | oversightApiOversightPostResponseError)
 
 export const getOversightApiOversightPostUrl = (rest: string,) => {
 
@@ -1453,8 +1546,8 @@ export const getOversightApiOversightPostUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Oversight area relay
+ * Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Oversight area relay (POST)
  */
 export const oversightApiOversightPost = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<oversightApiOversightPostResponse> => {
 
@@ -1468,6 +1561,16 @@ export const oversightApiOversightPost = async (rest: string, options?: Paramete
 );}
 
 
+
+export type stewardshipApiStewardDeleteResponse200 = {
+  data: StewardshipApiStewardDelete200
+  status: 200
+}
+
+export type stewardshipApiStewardDeleteResponse201 = {
+  data: StewardshipApiStewardDelete201
+  status: 201
+}
 
 export type stewardshipApiStewardDeleteResponse401 = {
   data: ErrorBody
@@ -1484,9 +1587,19 @@ export type stewardshipApiStewardDeleteResponse404 = {
   status: 404
 }
 
-export type stewardshipApiStewardDeleteResponse501 = {
+export type stewardshipApiStewardDeleteResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type stewardshipApiStewardDeleteResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type stewardshipApiStewardDeleteResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type stewardshipApiStewardDeleteResponse503 = {
@@ -1494,12 +1607,19 @@ export type stewardshipApiStewardDeleteResponse503 = {
   status: 503
 }
 
-;
-export type stewardshipApiStewardDeleteResponseError = (stewardshipApiStewardDeleteResponse401 | stewardshipApiStewardDeleteResponse403 | stewardshipApiStewardDeleteResponse404 | stewardshipApiStewardDeleteResponse501 | stewardshipApiStewardDeleteResponse503) & {
+export type stewardshipApiStewardDeleteResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type stewardshipApiStewardDeleteResponseSuccess = (stewardshipApiStewardDeleteResponse200 | stewardshipApiStewardDeleteResponse201) & {
+  headers: Headers;
+};
+export type stewardshipApiStewardDeleteResponseError = (stewardshipApiStewardDeleteResponse401 | stewardshipApiStewardDeleteResponse403 | stewardshipApiStewardDeleteResponse404 | stewardshipApiStewardDeleteResponse409 | stewardshipApiStewardDeleteResponse410 | stewardshipApiStewardDeleteResponse422 | stewardshipApiStewardDeleteResponse503 | stewardshipApiStewardDeleteResponse504) & {
   headers: Headers;
 };
 
-export type stewardshipApiStewardDeleteResponse = (stewardshipApiStewardDeleteResponseError)
+export type stewardshipApiStewardDeleteResponse = (stewardshipApiStewardDeleteResponseSuccess | stewardshipApiStewardDeleteResponseError)
 
 export const getStewardshipApiStewardDeleteUrl = (rest: string,) => {
 
@@ -1510,8 +1630,8 @@ export const getStewardshipApiStewardDeleteUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Steward area relay
+ * Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Steward area relay (DELETE)
  */
 export const stewardshipApiStewardDelete = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<stewardshipApiStewardDeleteResponse> => {
 
@@ -1525,6 +1645,16 @@ export const stewardshipApiStewardDelete = async (rest: string, options?: Parame
 );}
 
 
+
+export type stewardshipApiStewardGetResponse200 = {
+  data: StewardshipApiStewardGet200
+  status: 200
+}
+
+export type stewardshipApiStewardGetResponse201 = {
+  data: StewardshipApiStewardGet201
+  status: 201
+}
 
 export type stewardshipApiStewardGetResponse401 = {
   data: ErrorBody
@@ -1541,9 +1671,19 @@ export type stewardshipApiStewardGetResponse404 = {
   status: 404
 }
 
-export type stewardshipApiStewardGetResponse501 = {
+export type stewardshipApiStewardGetResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type stewardshipApiStewardGetResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type stewardshipApiStewardGetResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type stewardshipApiStewardGetResponse503 = {
@@ -1551,12 +1691,19 @@ export type stewardshipApiStewardGetResponse503 = {
   status: 503
 }
 
-;
-export type stewardshipApiStewardGetResponseError = (stewardshipApiStewardGetResponse401 | stewardshipApiStewardGetResponse403 | stewardshipApiStewardGetResponse404 | stewardshipApiStewardGetResponse501 | stewardshipApiStewardGetResponse503) & {
+export type stewardshipApiStewardGetResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type stewardshipApiStewardGetResponseSuccess = (stewardshipApiStewardGetResponse200 | stewardshipApiStewardGetResponse201) & {
+  headers: Headers;
+};
+export type stewardshipApiStewardGetResponseError = (stewardshipApiStewardGetResponse401 | stewardshipApiStewardGetResponse403 | stewardshipApiStewardGetResponse404 | stewardshipApiStewardGetResponse409 | stewardshipApiStewardGetResponse410 | stewardshipApiStewardGetResponse422 | stewardshipApiStewardGetResponse503 | stewardshipApiStewardGetResponse504) & {
   headers: Headers;
 };
 
-export type stewardshipApiStewardGetResponse = (stewardshipApiStewardGetResponseError)
+export type stewardshipApiStewardGetResponse = (stewardshipApiStewardGetResponseSuccess | stewardshipApiStewardGetResponseError)
 
 export const getStewardshipApiStewardGetUrl = (rest: string,) => {
 
@@ -1567,8 +1714,8 @@ export const getStewardshipApiStewardGetUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Steward area relay
+ * Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Steward area relay (GET)
  */
 export const stewardshipApiStewardGet = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<stewardshipApiStewardGetResponse> => {
 
@@ -1582,6 +1729,16 @@ export const stewardshipApiStewardGet = async (rest: string, options?: Parameter
 );}
 
 
+
+export type stewardshipApiStewardPostResponse200 = {
+  data: StewardshipApiStewardPost200
+  status: 200
+}
+
+export type stewardshipApiStewardPostResponse201 = {
+  data: StewardshipApiStewardPost201
+  status: 201
+}
 
 export type stewardshipApiStewardPostResponse401 = {
   data: ErrorBody
@@ -1598,9 +1755,19 @@ export type stewardshipApiStewardPostResponse404 = {
   status: 404
 }
 
-export type stewardshipApiStewardPostResponse501 = {
+export type stewardshipApiStewardPostResponse409 = {
   data: ErrorBody
-  status: 501
+  status: 409
+}
+
+export type stewardshipApiStewardPostResponse410 = {
+  data: ErrorBody
+  status: 410
+}
+
+export type stewardshipApiStewardPostResponse422 = {
+  data: ErrorBody
+  status: 422
 }
 
 export type stewardshipApiStewardPostResponse503 = {
@@ -1608,12 +1775,19 @@ export type stewardshipApiStewardPostResponse503 = {
   status: 503
 }
 
-;
-export type stewardshipApiStewardPostResponseError = (stewardshipApiStewardPostResponse401 | stewardshipApiStewardPostResponse403 | stewardshipApiStewardPostResponse404 | stewardshipApiStewardPostResponse501 | stewardshipApiStewardPostResponse503) & {
+export type stewardshipApiStewardPostResponse504 = {
+  data: ErrorBody
+  status: 504
+}
+
+export type stewardshipApiStewardPostResponseSuccess = (stewardshipApiStewardPostResponse200 | stewardshipApiStewardPostResponse201) & {
+  headers: Headers;
+};
+export type stewardshipApiStewardPostResponseError = (stewardshipApiStewardPostResponse401 | stewardshipApiStewardPostResponse403 | stewardshipApiStewardPostResponse404 | stewardshipApiStewardPostResponse409 | stewardshipApiStewardPostResponse410 | stewardshipApiStewardPostResponse422 | stewardshipApiStewardPostResponse503 | stewardshipApiStewardPostResponse504) & {
   headers: Headers;
 };
 
-export type stewardshipApiStewardPostResponse = (stewardshipApiStewardPostResponseError)
+export type stewardshipApiStewardPostResponse = (stewardshipApiStewardPostResponseSuccess | stewardshipApiStewardPostResponseError)
 
 export const getStewardshipApiStewardPostUrl = (rest: string,) => {
 
@@ -1624,8 +1798,8 @@ export const getStewardshipApiStewardPostUrl = (rest: string,) => {
 }
 
 /**
- * Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.
- * @summary Steward area relay
+ * Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.
+ * @summary Steward area relay (POST)
  */
 export const stewardshipApiStewardPost = async (rest: string, options?: Parameters<typeof portalFetch>[1]): Promise<stewardshipApiStewardPostResponse> => {
 

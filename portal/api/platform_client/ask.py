@@ -87,7 +87,7 @@ def headers(method: str, path: str, bearer: str, remote_bearer: str | None = Non
     return out
 
 
-def call(method: str, path: str, *, bearer: str, body: bytes | None = None, query: dict | None = None,
+def call(method: str, path: str, *, bearer: str, body: bytes | None = None, query: dict | list | None = None,
          remote_bearer: str | None = None, timeout: float | None = None) -> httpx.Response:
     """One request to ask-service. `path` starts with /v1/ and has no query string."""
     if not path.startswith("/v1/") or "?" in path or "#" in path:

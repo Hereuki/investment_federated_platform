@@ -282,6 +282,20 @@ async def read_turn(turn_id: str, request: Request, caller: Caller = Depends(POR
 # ------------------------------------------------------------------ for the test runner only
 
 
+@app.api_route("/v1/steward/{rest:path}", methods=["GET", "POST", "DELETE"])
+@app.api_route("/v1/oversight/{rest:path}", methods=["GET", "POST", "DELETE"])
+async def steward_and_oversight(rest: str, request: Request, caller: Caller = Depends(PORTAL),
+                                person: KeycloakClaims = Depends(PERSON)):
+    """5.9 of ask-service, as the portal sees it (PRT-23): answered with what arrived, so the runner
+    can compare. A decision is refused as oversight-service would refuse one person deciding alone."""
+    await record(request, person)
+    if rest.endswith("/decision"):
+        raise IfpError(403, "same_person", "A second person must decide; you cannot decide your own request.")
+    status = 201 if request.method in ("POST", "DELETE") else 200
+    return JSONResponse(status_code=status, content={"echo": request.scope["raw_path"].decode("ascii"),
+                                                     "query": request.scope["query_string"].decode("ascii")})
+
+
 @app.get("/_test/requests")
 async def test_requests():
     return {"requests": STATE["requests"], "streams_open": STATE["streams_open"],

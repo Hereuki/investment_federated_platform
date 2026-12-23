@@ -42,6 +42,8 @@ USERS = {
     "rob.risk": ("Rob Risk", ["/roles/risk-analyst", "/regions/EU", "/mandates/M-EU-001", "/mandates/M-EU-002"]),
     "clara.client": ("Clara Client", ["/roles/client-manager", "/regions/EU", "/mandates/M-EU-001"]),
     "carl.compliance": ("Carl Compliance", ["/roles/compliance-officer", "/regions/EU", "/regions/US"]),
+    "cora.compliance": ("Cora Compliance", ["/roles/compliance-officer", "/regions/EU", "/regions/US"]),
+    "stella.steward": ("Stella Steward", ["/roles/data-steward", "/regions/EU", "/regions/US"]),
 }
 JWT_SHAPE = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*")
 
@@ -341,6 +343,7 @@ class FakeAsk:
     def _record(self, request: httpx.Request, person: dict | None) -> None:
         self.requests.append({"method": request.method, "path": request.url.path,
                               "query": dict(urllib.parse.parse_qsl(request.url.query.decode())),
+                              "raw_query": request.url.query,
                               "headers": dict(request.headers), "body": request.content,
                               "person": person})
 

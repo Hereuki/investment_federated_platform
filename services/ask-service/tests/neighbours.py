@@ -183,6 +183,16 @@ class FakePlatform:
         self.restricted: set[str] = set()
         self.query_down = False
         self.request_build_answer: httpx.Response | None = None
+        # request_build as query-api answers it since branch 27 (api/query-api.md 6.4): 202 queued,
+        # then the registry's request goes through these states (GET /v1/build-requests/{id});
+        # when it reads done, the requested build is live for the pair (5.2 resolves it).
+        self.build_states: list[dict] = [{"status": "queued", "build_status": None},
+                                         {"status": "claimed", "build_status": "building"},
+                                         {"status": "claimed", "build_status": "testing"},
+                                         {"status": "done", "build_status": "live"}]
+        self.left_out_on_request: list[str] = []
+        self.requested_builds: list[dict] = []  # what request_build was asked: caller, holder, pair
+        self.pending_builds: dict[str, tuple[str, str, dict]] = {}
         # audit-service
         self.events: list[dict] = []
         self.answers: dict[str, dict] = {}
@@ -458,10 +468,20 @@ class FakePlatform:
                        "restricted_entities": None})
         found = re.fullmatch(r"/v1/build-requests/(req_[0-9a-f]{32})", path)
         if found and request.method == "GET":
+            # 5.7: ask-service acts for a session and must name its wall scope (else 422).
+            if set(request.url.params) != {"wall_scope"} or request.url.params["wall_scope"] not in SCOPE_WALLS:
+                return error(422, "validation_failed")
+            pending = self.pending_builds.get(found.group(1))
+            if pending is not None and pending[0] != request.url.params["wall_scope"]:
+                return error(404, "not_found")
             states = self.build_requests.get(found.group(1))
             if not states:
                 return error(404, "not_found")
             state = states.pop(0) if len(states) > 1 else states[0]
+            if state.get("status") == "done" and found.group(1) in self.pending_builds:
+                scope, projection, pair = self.pending_builds.pop(found.group(1))
+                self.add_build(scope, projection, kind="requested", time_pair=pair,
+                               sources_left_out=list(self.left_out_on_request))
             return ok(dict(state, request_id=found.group(1)))
         return error(404, "not_found")
 
@@ -714,10 +734,19 @@ class FakePlatform:
         if found and request.method == "POST":
             if found.group(1) != claims.contract:
                 return error(404, "not_found")
-            self._exact(self._json(request), {"as_of", "known_at"})
+            body = self._exact(self._json(request), {"as_of", "known_at"})
+            pair = {"mode": "fixed", "as_of": body["as_of"], "known_at": body["known_at"]}
+            self.requested_builds.append({"caller": caller.identity, "holder": claims.holder, "pair": pair,
+                                          "projection": claims.projection, "wall_scope": claims.wall_scope})
             if self.request_build_answer is not None:
                 return self.request_build_answer
-            return error(501, "not_implemented")
+            request_id = "req_" + secrets.token_hex(16)
+            self.build_requests[request_id] = [dict(state) for state in self.build_states]
+            self.pending_builds[request_id] = (claims.wall_scope, claims.projection, pair)
+            return httpx.Response(202, json={"request_id": request_id, "status": "queued",
+                                             "projection": claims.projection, "wall_scope": claims.wall_scope,
+                                             "time_pair": pair, "build_id": None, "refusal_code": None,
+                                             "audit_ref": "evt_" + secrets.token_hex(16)})
         return error(404, "not_found")
 
     # ---------------------------------------------------------------- audit-service

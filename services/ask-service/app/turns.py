@@ -164,7 +164,7 @@ async def build_for_date(rt: Runtime, work: Work) -> None:
     params = {"as_of": work.time["as_of"], "known_at": work.time["known_at"]}
     try:
         response = await rt.neighbours.query.call("POST", path, json=params, bearer=work.session_token,
-                                                  wait=rt.neighbours.background_wait)
+                                                  wait=rt.neighbours.background_wait, final_codes=("no_free_slot",))
     except IfpError:
         raise Ending("failed", "query_api_unavailable") from None
     answer = json_of(response) or {}
@@ -181,7 +181,10 @@ async def build_for_date(rt: Runtime, work: Work) -> None:
     shown = None
     while True:
         try:
+            # 5.7: a caller that acts for a session names its wall scope (the registry answers
+            # 422 without it, and 404 for a request of another scope).
             polled = await rt.neighbours.registry.call("GET", f"/v1/build-requests/{request_id}",
+                                                       params={"wall_scope": work.scope.id},
                                                        wait=rt.neighbours.background_wait)
             state = json_of(polled) if polled.status_code == 200 else None
         except IfpError:

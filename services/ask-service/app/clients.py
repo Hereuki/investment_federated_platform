@@ -41,7 +41,10 @@ class Callee(ServiceClient):
 
     default_wait = REQUEST_WAIT_SECONDS
 
-    async def call(self, method: str, path: str, *, wait: float | None = None, **kw) -> httpx.Response:
+    async def call(self, method: str, path: str, *, wait: float | None = None, final_codes: tuple = (),
+                   **kw) -> httpx.Response:
+        """`final_codes`: codes of a 503 that are an answer, not a callee that is starting (the
+        registry's no_free_slot, passed on by query-api's request_build); never asked again."""
         deadline = time.monotonic() + (self.default_wait if wait is None else wait)
         pause = FIRST_PAUSE_SECONDS
         while True:
@@ -52,6 +55,8 @@ class Callee(ServiceClient):
                     raise
             else:
                 if response.status_code != 503 or time.monotonic() + pause >= deadline:
+                    return response
+                if final_codes and error_code_of(response) in final_codes:
                     return response
             await asyncio.sleep(pause)
             pause = min(pause * 2, MAX_PAUSE_SECONDS)

@@ -18,7 +18,7 @@ SCHEMAS = agentlib.schemas("systems.yaml")
 SYSTEMS = agentlib.system_names()
 FACTS = agentlib.demo_world()["system"]
 CASES = agentlib.load(agentlib.FIXTURES / "bad_cases.yaml")["systems"]
-TOP_FILES = {"README.md", ".gitattributes"}
+TOP_FILES = {"README.md", "TESTPLAN.md", ".gitattributes"}  # TESTPLAN.md: branch 33, as in agents/ and ontology/
 ALL_FILES = sorted(path for path in SYSTEMS_DIR.rglob("*") if path.is_file())
 
 

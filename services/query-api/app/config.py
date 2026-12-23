@@ -99,6 +99,10 @@ class StewardSettings(QuerySettings):
     # STEWARD_ALLWALLS_ONTOP_URL: Address of the all-walls steward Ontop endpoint.
     steward_allwalls_ontop_url: str
 
+    # ---- api/query-api.md, section 3, with its default (the topology does not set it)
+    # STEWARD_ROW_LIMIT: most rows of one steward query.
+    steward_row_limit: int = Field(default=1000, ge=1, le=10000)
+
 
 class SystemsSettings(QuerySettings):
     """systems-query-<cell>: the door for other registered internal systems."""

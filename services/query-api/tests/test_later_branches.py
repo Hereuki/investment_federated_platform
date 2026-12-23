@@ -96,12 +96,6 @@ def test_qry_25_case_27_the_systems_instance_serves_its_contract(start):
     assert client.get("/v1/keys/envelope").status_code != 501
 
 
-@until("31 feat/steward-route-and-oversight")
-def test_qry_24_case_28_31_the_steward_instance(start):
-    client = start("steward")
-    assert client.post("/v1/steward/sparql", json={}).status_code != 501
-
-
 @until("34 feat/xregion-broker")
 def test_case_29_the_xregion_instance(start):
     client = start("xregion")

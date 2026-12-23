@@ -53,6 +53,18 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | any start order | L2 step 9 |
 | stop | L2 step 11: exit code 0 |
 
+## Branch 31: the steward instance
+
+| Id | Level | Test | State |
+|---|---|---|---|
+| QRY-24, case 28 | L1 | `tests/test_steward.py::test_qry_24_case_28_*`, `test_case28_*` (rows behind no wall only and no `WALLMARK-`; all walls without the claim 403; with an approved session, or a compliance officer's, every row from the all-walls endpoint; an update, a `SERVICE` clause, a `CONSTRUCT`, an unbounded path 422 `query_not_allowed`; any caller but `oversight-service` 403 `caller_not_allowed`), and the steps around them (restriction filter, `ASK`, limit, body shape, the endpoint's refusals, registry and audit stopped, a closed session, an agent session) | pass |
+| QRY-24 | L3 | `services/oversight-service/checks/stack_check.sh` steps "console": through ask-service and oversight-service against the real `ontop-steward` endpoints, without and with an approved all-walls window | written; not run yet - integration |
+| case 31 | L1 | `tests/test_steward.py::test_case31_*`: the list for a compliance officer's session (`state` active and all), the barrier for a data steward (403 `oversight_session_required`, the registry not asked) | pass |
+| the read-only check | L1 | `tests/test_sparql_check.py`: 16 read-only queries pass, 28 others refused; the message never holds the query | pass |
+
+L1 result of branch 31: `docker build -f services/query-api/Dockerfile --target test .`: 258 passed, 12 xfailed
+(branches 26, 27, 30, 32, 33, 34) in 72 s.
+
 ## Expected to fail until a later branch
 
 Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test_stack.py`.
@@ -63,7 +75,6 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 | QRY-29, case 34 | 26, and a compiler run with `--translate` (no committed template has `translated_sql`) |
 | QRY-22, case 23 | 27 `feat/serving-builds-on-request` |
 | QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
-| QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
 | QRY-21 | 32 `feat/portal-history-and-reopen` |
 | QRY-25, QRY-26, case 27 | 33 `feat/systems-door` |
 | case 29, 32; QRY-27 for `*/other-region` | 34 `feat/xregion-broker` |
@@ -72,4 +83,4 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 ## The skeleton cases (kept)
 
 `tests/test_skeleton.py`: the settings cases for all four modes; health, 501 and the request id
-for the three modes that are still stubs (steward, systems, xregion).
+for the modes that are still stubs (systems, xregion).

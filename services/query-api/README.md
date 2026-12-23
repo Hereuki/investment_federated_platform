@@ -6,12 +6,12 @@ envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4; the 
 `docs/contracts/api/opa-policy.md`, section 6. Test plan: `docs/test-plans/query-api.md` and
 `TESTPLAN.md` here.
 
-## What is built (branch 18) and what is not yet
+## What is built (branches 18 and 31) and what is not yet
 
 | Container (`QUERY_API_MODE`, `IFP_SERVICE`) | State |
 |---|---|
 | `query-api-<cell>` (`agents`, `query-api`) | **real**, REST surface (below) |
-| `steward-query-<cell>` (`steward`, `steward-query`) | stub: `/healthz`, `/readyz` 200, everything else 501. Branch 31 |
+| `steward-query-<cell>` (`steward`, `steward-query`) | **real** (branch 31, `app/steward.py`, `app/sparql_check.py`): `POST /v1/steward/sparql`, `GET /v1/steward/restrictions` (below) |
 | `systems-query-<cell>` (`systems`, `systems-query`) | stub. Branch 33 |
 | `xregion-query-<cell>` (`xregion`, `xregion-query`, profile `xregion`) | stub. Branch 34 |
 
@@ -122,6 +122,15 @@ and any other refusal (a defect here) -> 500 `internal_error`.
 
 ## Settings
 
+Paths of the steward instance (branch 31; caller `oversight-service` with a session token of kind
+`steward`):
+
+| Path | State |
+|---|---|
+| `POST /v1/steward/sparql` (8) | built: assertion, session (open), kind `steward`, `query.opened` (`operation` `steward/sparql`, `fields.kind` `steward_sparql`, the body as an encrypted payload), the body (`query`, `all_walls`, `limit` 1 to `STEWARD_ROW_LIMIT`, default 200), the read-only check (`app/sparql_check.py`: SELECT or ASK, no update keyword, no `SERVICE`, no `*` or `+` path; 422 `query_not_allowed`), the all-walls claim (403 `all_walls_not_approved`), opa (`steward_sparql`), the query on `ontop-steward` or `ontop-steward-allwalls` (`sparql_rejected` becomes `query_not_allowed`; not reachable: 503 `ontop_steward_unavailable`; other refusals passed on), the restriction filter for a session that is not all walls (a row with the address of a restricted entity is removed), the envelope (`signer` `steward-query`, `build` null, one fact per row, no provenance), `query.closed` |
+| `GET /v1/steward/restrictions` (8.1) | built: as above up to the kind, then `flags.oversight` (403 `oversight_session_required`, `call.refused`), `query.opened`, `state` `active` or `all`, opa (`restriction_list`), the registry's answer unchanged plus `audit_ref`, `query.closed` |
+| `GET /healthz`, `GET /readyz` | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry` |
+
 Environment variables only (`app/config.py`); the topology sets the first group, the others take
 their defaults. A missing or wrong setting stops the start with a plain message that names it
 and never shows a value.
@@ -134,7 +143,8 @@ and never shows a value.
 | `CATALOG_URL` | agents, systems | set by Compose | read, used by branch 26 |
 | `EMBEDDING_URL`, `LIVE_DB_HOST`, `LIVE_DB_NAME`, `IFP_PW_LIVE_READER`, `XREGION_URL` | agents | set by Compose | `live_db` of `/readyz`; the rest used by branches 26, 30, 34 |
 | `SLOT_URL_TEMPLATE`, `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the slots (`{nn}` two digits), the build tables, the credential files |
-| `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | branch 31 |
+| `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | the two steward Ontop endpoints |
+| `STEWARD_ROW_LIMIT` | steward | `1000` | most rows of one steward query (1 to 10000) |
 | `QUERY_TIMEOUT_SECONDS` | all | `20` | time limit of one operation (1 to 120) |
 | `QUERY_ENGINE` | agents | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
 | `BUILD_DB_POOL_MAX` | agents | `4` | connections per build at most (1 to 4) |

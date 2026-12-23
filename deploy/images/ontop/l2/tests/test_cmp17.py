@@ -51,8 +51,11 @@ def test_cmp17_both_steward_endpoints_start_with_the_lenses_and_answer():
 
 
 def test_cmp17_one_lens_per_view_with_its_id_key():
+    """A class view is keyed by "id" (generated-layout.md 7.3); a relation view (rel_<name>) has
+    no id column and is keyed by its two ends, src_id and dst_id."""
     names = [lens["baseRelation"][-1].strip('"') for lens in LENSES]
     assert len(names) == len(set(names)) and names
-    for lens in LENSES:
+    for lens, name in zip(LENSES, names):
         keys = (lens.get("uniqueConstraints") or {}).get("added", [])
-        assert any(key["determinants"] == ['"id"'] for key in keys), lens["baseRelation"]
+        key = ['"src_id"', '"dst_id"'] if name.startswith("rel_") else ['"id"']
+        assert any(declared["determinants"] == key for declared in keys), lens["baseRelation"]

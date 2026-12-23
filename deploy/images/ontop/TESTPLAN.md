@@ -58,7 +58,7 @@ of `query-api`, `projection-builder`, `steward-query` and `session-service`.
 | ONT-24 | L1 | `test_ont24_the_base_image_is_referenced_by_fingerprint`, `test_ont24_the_accepted_alerts_are_listed` |
 | ONT-25 | L2 | `test_ont25_quotes_and_braces_stay_a_literal_and_the_query_keeps_its_shape` |
 | CMP-16 | L2 | `l2/tests/test_cmp16.py`: every contract's generated mapping (research, risk, client, trading, ops, sys-sample-dashboard) loads and answers all its graph templates |
-| CMP-17 | L2 | `l2/tests/test_cmp17.py` (branch 31): both steward endpoints start with the generated lenses and answer; every unique and not-null key of `ontop/steward/lenses.json` holds in the `stw` views (read as `steward_allwalls`) | written; not run yet - integration |
+| CMP-17 | L2 | `l2/tests/test_cmp17.py` (branch 31): both steward endpoints start with the generated lenses and answer; every unique and not-null key of `ontop/steward/lenses.json` holds in the `stw` views (read as `steward_allwalls`); a class view is keyed by `id`, a relation view by `src_id`, `dst_id` | pass (integration of phase D: 76 passed; ONT-17 peak 354 MiB of 1,024) |
 
 Contract cases (section 9) not named above: c02 `test_c02_a_valid_assignment_starts_the_child_with_the_substituted_mapping`
 (also: files mode 0600, heap and loopback, no development mode, the pool settings); c08

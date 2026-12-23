@@ -72,7 +72,7 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 
 | Id | Level | Test | State |
 |---|---|---|---|
-| QRY-25 | L1; L3, L4 in `systems/` | `tests/test_systems.py::test_qry25_case27_the_sample_system_calls_its_operations` (both operations: a signed envelope of `systems-query` that verifies, the ops build of `eu-public`, the build looked up and the slot asked by `systems-query`, `query.opened` with the session token and `caller` `sys-sample-dashboard`, its `query.closed` pair), `test_qry25_the_envelope_key_through_the_systems_path_verifies_the_envelope`; L3 `systems/checks/l3.sh` (the real stack through the door, the events in `aud.event`); L4 `systems/checks/stack_check.sh` | L1 pass; L3/L4 not run yet - integration |
+| QRY-25 | L1; L3, L4 in `systems/` | `tests/test_systems.py::test_qry25_case27_the_sample_system_calls_its_operations` (both operations: a signed envelope of `systems-query` that verifies, the ops build of `eu-public`, the build looked up and the slot asked by `systems-query`, `query.opened` with the session token and `caller` `sys-sample-dashboard`, its `query.closed` pair), `test_qry25_the_envelope_key_through_the_systems_path_verifies_the_envelope`; L3 `services/sample-system/checks/l3.sh` (the real stack through the door, the events in `aud.event`); L4 `services/sample-system/checks/stack_check.sh` | L1 pass; L3/L4 not run yet - integration |
 | QRY-26 | L1; L3 in `systems/` | `test_qry26_the_systems_token_without_its_assertion` (no assertion, an assertion in the system's name signed with another key, another identity with the system's token), `test_qry26_a_token_with_a_walled_scope` (`eu-m001`, `eu-rl01`, `eu-all`: 401 `session_invalid`, nothing reaches the registry or the slot) | L1 pass; L3 not run yet - integration |
 | case 27 | L1 | `test_case27_an_agent_token_or_another_holder`, `test_case27_d6_nothing_but_the_systems_own_operations` (a third operation of ops, the agent contracts, `steward/sparql`, the platform operations, `restriction_check`, `other-region`: 404 `not_found`, no `query.opened`). Note: with the allow-list `sys-*` and check 6, an agent token is refused before step 3 (`session_kind_not_allowed` cannot be reached with a valid holder) | pass |
 | api-door D6, D7 (the service's part) | L1 | the same tests; `test_the_envelope_key_needs_a_systems_assertion_and_nothing_else` | pass |
@@ -88,7 +88,7 @@ does not start).
 | Level | Command | Result |
 |---|---|---|
 | L1 | `docker build -f services/query-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 205 passed, 14 xfailed (12 of other branches, 2 of `test_systems.py` until 26) |
-| L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh systems/checks/l3.sh` (the systems instance behind the door) | not run yet - integration |
+| L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh services/sample-system/checks/l3.sh` (the systems instance behind the door) | not run yet - integration |
 
 ## The skeleton cases (kept)
 

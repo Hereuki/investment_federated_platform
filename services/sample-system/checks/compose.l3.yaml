@@ -1,7 +1,7 @@
 # The systems path at level L3, added to the stack of query-api's tests. Used only together with
-# that file, by systems/checks/l3.sh:
+# that file, by services/sample-system/checks/l3.sh:
 #
-#     docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f systems/checks/compose.l3.yaml ...
+#     docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f services/sample-system/checks/compose.l3.yaml ...
 #
 # Compose resolves relative paths against the directory of the FIRST file (services/query-api/),
 # so the build contexts below are "../..", the repository root, as in that file.

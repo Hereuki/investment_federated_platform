@@ -76,4 +76,4 @@ docker build -f services/sample-system/Dockerfile --target test --build-context 
 ```
 
 The cases are in `TESTPLAN.md`. The stack checks of the systems path (L3, L4) are in
-`systems/checks/` (`systems/README.md`).
+`services/sample-system/checks/` (`systems/README.md`).

@@ -6,9 +6,9 @@ tested. EU cell only; US cases are expected failures "EU-only scope".
 | Level | Command | Files |
 |---|---|---|
 | L1 | `docker build -f services/session-service/Dockerfile --target test --build-context ifp/python-base=docker-image://<tag> .` (and `services/query-api`, `services/sample-system`) | `services/*/tests/` |
-| L1 | `docker build -f compiler/Dockerfile --target check .` (CMP-22; unchanged by this branch) | `compiler/tests/test_surfaces.py` |
-| L3 | `sh systems/checks/l3.sh` | `checks/l3.sh`, `checks/compose.l3.yaml`, `checks/stack_check.sh`, `checks/probe.py` |
-| L4 | `COMPOSE="docker compose -p ifp-main" sh systems/checks/stack_check.sh` | `checks/stack_check.sh`, `checks/probe.py` |
+| L1 | `docker build -f compiler/Dockerfile --target test --build-context ifp/python-base=docker-image://<tag> .` (CMP-22; the compiler and its inputs are unchanged by this branch) | `compiler/tests/test_surfaces.py` |
+| L3 | `sh services/sample-system/checks/l3.sh` | `services/sample-system/checks/`: `l3.sh`, `compose.l3.yaml`, `stack_check.sh`, `probe.py` |
+| L4 | `COMPOSE="docker compose -p ifp-main" sh services/sample-system/checks/stack_check.sh` | `services/sample-system/checks/`: `stack_check.sh`, `probe.py` |
 
 ## Acceptance cases
 
@@ -21,7 +21,7 @@ tested. EU cell only; US cases are expected failures "EU-only scope".
 | EDG-13 | L3, L4 | `stack_check.sh` `EDG-13`: the sample system's `/v1/status` (its own loop) and a whole round by the probe through the door | not run yet - integration |
 | EDG-14 | L3, L4 | `stack_check.sh` `EDG-14`: from the host to `127.0.0.1:8090` without credentials (L4 only) and probe `D4`, `D6` with the system's own session | not run yet - integration |
 | EDG-15 | L3, L4 | `stack_check.sh` `EDG-15`: of every service of the project only `keycloak`, `session-service-eu`, `systems-query-eu`, `sample-system-eu` resolve from `api-door-eu`; its four networks | not run yet - integration |
-| CMP-22 | L1 | `compiler/tests/test_surfaces.py` (branch 02/06: the system contract compiles to its own OpenAPI document with the no-wall operations only). Not changed by branch 33; the compiler's `--target check` was not re-run because no generated input changed | passes on main |
+| CMP-22 | L1 | `compiler/tests/test_surfaces.py` (the system contract compiles to its own OpenAPI document with the no-wall operations only). Not changed by branch 33 | pass (compiler `--target test` run on this branch: 134 passed) |
 | JKI-12 | L1 (keys-init, unchanged); L3, L4 | probe `JKI-12` (the system's public key published and equal to its own key's half; the session token bound to it); `stack_check.sh` `JKI-12` (its private folder mounted by `sample-system-eu` only, read-only) | not run yet - integration |
 
 ## The door's own cases (`docs/contracts/api/api-door.md`, section 8) with the real services
@@ -46,7 +46,7 @@ The sample system's own cases (S1 to S6): `services/sample-system/TESTPLAN.md`.
 
 | Level | Result |
 |---|---|
-| L1 (branch 33) | session-service 159 passed, 8 xfailed (branch 31); query-api 205 passed, 14 xfailed (2 of the systems instance until 26, 12 of other branches); sample-system 39 passed; api-door unchanged |
-| config | `docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f systems/checks/compose.l3.yaml config -q`: valid; the merged networks are those of the platform (door on four networks, sample system on `eu-systems-client` only) |
-| L3 `systems/checks/l3.sh` | not run yet - integration |
-| L4 `systems/checks/stack_check.sh` | not run yet - integration. When it passes it ends with `systems door on the running platform: all ok` |
+| L1 (branch 33) | session-service 159 passed, 8 xfailed (branch 31); query-api 205 passed, 14 xfailed (2 of the systems instance until 26, 12 of other branches); sample-system 39 passed; api-door `--target test` exit 0 (unchanged inputs, cached); compiler `--target test` (its `check` stage first): 134 passed, 2 skipped, 2 xfailed, CMP-22 among them |
+| config | `docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f services/sample-system/checks/compose.l3.yaml config -q`: valid; the merged networks are those of the platform (door on four networks, sample system on `eu-systems-client` only) |
+| L3 `services/sample-system/checks/l3.sh` | not run yet - integration |
+| L4 `services/sample-system/checks/stack_check.sh` | not run yet - integration. When it passes it ends with `systems door on the running platform: all ok` |

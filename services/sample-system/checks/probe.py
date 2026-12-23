@@ -1,5 +1,5 @@
 """The systems path probed as a registered system sees it: through the door, with the sample
-system's own client credentials and key. Run by systems/checks/stack_check.sh (and so by
+system's own client credentials and key. Run by services/sample-system/checks/stack_check.sh (and so by
 l3.sh) in a throw-away container of the ifp/sample-system image that shares the network
 namespace of api-door-<cell> (it calls http://localhost:<port>, as contract-tests does:
 api/api-door.md, section 8), with the sample system's own key folder mounted read-only:

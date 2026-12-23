@@ -3,12 +3,13 @@
 The registered systems: other internal programs (not people, not agents) the firm has approved
 to read through the platform (decision D13, fix G1). Each has a folder here, a Keycloak client,
 a key pair of its own and a system contract (`docs/contracts/generated-layout.md`, section 6).
-Branch 33 (`feat/systems-door`) built the path they use.
+Branch 33 (`feat/systems-door`) built the path they use. The stack checks of that path are in
+`services/sample-system/checks/` (the sample system is their client; a folder here would be read
+by the schema compiler as a system).
 
 | Folder | What |
 |---|---|
 | `sample-dashboard/` | the demo's registered system: `registration.yaml` (who, which cells, the "no wall" scope, the approvals) and `contract.yaml` (`sys-sample-dashboard`: the projection `ops`, two operations, REST) |
-| `checks/` | the stack checks of the systems path: L3 (`l3.sh`, `compose.l3.yaml`), the running platform (`stack_check.sh`), and the probe both run as the sample system (`probe.py`) |
 
 ## The systems path (EU cell)
 
@@ -40,7 +41,7 @@ owner has not named.
 | Level | Command (from the repository root) | What |
 |---|---|---|
 | L1 | the images' own tests: `docker build -f <Dockerfile> --target test --build-context ifp/python-base=docker-image://<tag> .` for `services/session-service`, `services/query-api`, `services/sample-system`; `deploy/images/api-door` (no base image) | `TESTPLAN.md` of each |
-| L3 | `sh systems/checks/l3.sh` | a throw-away project `ifp-t33` (no published port, removed at the end): the query API's test stack plus the systems path |
-| L4 | `COMPOSE="docker compose -p ifp-main" sh systems/checks/stack_check.sh` | the running platform; also run by `deploy/images/edge/checks/stack_check.sh` for EDG-13 to EDG-15 (`ONLY="EDG-13 EDG-14 EDG-15"`) |
+| L3 | `sh services/sample-system/checks/l3.sh` | a throw-away project `ifp-t33` (no published port, removed at the end): the query API's test stack plus the systems path |
+| L4 | `COMPOSE="docker compose -p ifp-main" sh services/sample-system/checks/stack_check.sh` | the running platform; also run by `deploy/images/edge/checks/stack_check.sh` for EDG-13 to EDG-15 (`ONLY="EDG-13 EDG-14 EDG-15"`) |
 
 The cases and the runs: `TESTPLAN.md`.

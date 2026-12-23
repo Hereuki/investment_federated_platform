@@ -2,11 +2,11 @@
 # The systems path at level L3, in a throw-away Compose project: the real stack of query-api's
 # tests (services/query-api/compose.test.yaml: databases, audit trail, Keycloak with the demo
 # realm, session-service, opa, registry, ten Ontop slots, the builder and first-builds) plus the
-# systems path of systems/checks/compose.l3.yaml (systems-query-eu, api-door-eu, sample-system-eu).
+# systems path of services/sample-system/checks/compose.l3.yaml (systems-query-eu, api-door-eu, sample-system-eu).
 #
-#   sh systems/checks/l3.sh          build, start, check, remove everything again
-#   KEEP=1 sh systems/checks/l3.sh   leave the project running at the end
-#   sh systems/checks/l3.sh down     only remove the project, its volumes and images
+#   sh services/sample-system/checks/l3.sh          build, start, check, remove everything again
+#   KEEP=1 sh services/sample-system/checks/l3.sh   leave the project running at the end
+#   sh services/sample-system/checks/l3.sh down     only remove the project, its volumes and images
 #
 # Needs Docker with Compose only. Publishes no port, mounts no host folder. Everything it makes is
 # named ifp-t33... and is removed at the end, by name. Another name: L2_PROJECT=<name> ...
@@ -17,7 +17,7 @@
 #      first-builds-eu makes the EU builds (the ops build of eu-public among them)
 #   2  systems-query-eu: /readyz names the checks of the systems mode
 #   3  S2: the sample system's own loop succeeds (GET /v1/status: last_round_ok)
-#   4  systems/checks/stack_check.sh with L3=1: the door, EDG-13, EDG-14, EDG-15, the probe
+#   4  services/sample-system/checks/stack_check.sh with L3=1: the door, EDG-13, EDG-14, EDG-15, the probe
 #      (D1-D9, QRY-25, QRY-26, SES-14, SES-15, JKI-12 and tokens made with the real session key),
 #      the audit trail (S3), the private key folder, the door's log
 #   5  the logs of systems-query, session-service and the sample system hold no parameter value,
@@ -29,11 +29,11 @@ set -u
 export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /paths in arguments
 
 here="$(cd "$(dirname "$0")" && pwd)"
-cd "$here/../.."
+cd "$here/../../.."
 
 PROJECT="${L2_PROJECT:-ifp-t33}"
 export L2_PROJECT="$PROJECT"
-C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f systems/checks/compose.l3.yaml"
+C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f services/sample-system/checks/compose.l3.yaml"
 IMAGES="test fakes query-api projection-builder first-builds ingest catalog-api registry-api session-service
 audit-service audit-anchor seed-data keys-init volumes-init postgres opa ontop keycloak python-base api-door
 sample-system"
@@ -119,11 +119,11 @@ step "3 S2: the sample system's own loop"
 check "sample-system-eu: last_round_ok true within 180 s of first-builds (a round every 20 s)" wait_status true 180
 echo "     | /v1/status $(get8000 sample-system-eu /v1/status)"
 
-step "4 the systems path, as on the running platform (systems/checks/stack_check.sh, L3=1)"
+step "4 the systems path, as on the running platform (services/sample-system/checks/stack_check.sh, L3=1)"
 out="$(mktemp)"
-L3=1 COMPOSE="$C" sh systems/checks/stack_check.sh > "$out" 2>&1; code=$?
+L3=1 COMPOSE="$C" sh services/sample-system/checks/stack_check.sh > "$out" 2>&1; code=$?
 sed 's/^/     /' "$out"; rm -f "$out"
-check "systems/checks/stack_check.sh: all ok" test "$code" -eq 0
+check "services/sample-system/checks/stack_check.sh: all ok" test "$code" -eq 0
 
 step "5 the logs"
 logs="$($C logs --no-log-prefix systems-query-eu session-service-eu sample-system-eu 2>/dev/null)"

@@ -13,7 +13,7 @@
 # network view of `edge`. Nothing is mounted or published; every container it starts is removed.
 # It changes what three sign-ins and one turn change.
 #
-# EDG-13 to EDG-15 (the systems door, EU cell) are the cases of systems/checks/stack_check.sh
+# EDG-13 to EDG-15 (the systems door, EU cell) are the cases of services/sample-system/checks/stack_check.sh
 # (branch 33), run from here with ONLY="EDG-13 EDG-14 EDG-15". EDG-16 (a taken port, the
 # runbook) belongs to branch 37: it is reported as an expected failure and not counted.
 #
@@ -237,8 +237,8 @@ for cell in eu us; do
   check "EDG-18 api-door-$cell is healthy and its upstream names resolve: keycloak, session-service-$cell, systems-query-$cell${unresolved:+ (not:$unresolved)}" [ -z "$unresolved" ]
 done
 
-step "EDG-13 to EDG-15 the systems door, EU cell (systems/checks/stack_check.sh)"
-COMPOSE="$COMPOSE" ONLY="EDG-13 EDG-14 EDG-15" sh "$root/systems/checks/stack_check.sh" > "$TMP/systems" 2>&1
+step "EDG-13 to EDG-15 the systems door, EU cell (services/sample-system/checks/stack_check.sh)"
+COMPOSE="$COMPOSE" ONLY="EDG-13 EDG-14 EDG-15" sh "$root/services/sample-system/checks/stack_check.sh" > "$TMP/systems" 2>&1
 code=$?
 sed 's/^/      | /' "$TMP/systems"
 check "EDG-13 EDG-14 EDG-15 the systems door: the sample system's token and two operations through 8090; agents', portal, Keycloak admin and ask-service paths 404; from api-door-eu only keycloak, session-service-eu, systems-query-eu and the client sample-system-eu resolve" \

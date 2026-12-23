@@ -6,8 +6,8 @@ the systems path are in `systems/TESTPLAN.md`.
 | Level | Command (from the repository root) | Where |
 |---|---|---|
 | L1 | `docker build -f services/sample-system/Dockerfile --target test --build-context ifp/python-base=docker-image://<tag> .` | `tests/`: the application and its round against `FakeDoor` (`tests/conftest.py`), a stand-in of the door and the three services behind it, as strict as they are on what the system sends |
-| L3 | `sh systems/checks/l3.sh` | the real image behind the real door, Keycloak, session-service and systems-query, in a throw-away project |
-| L4 | `COMPOSE="docker compose -p <project>" sh systems/checks/stack_check.sh` | the running platform |
+| L3 | `sh services/sample-system/checks/l3.sh` | the real image behind the real door, Keycloak, session-service and systems-query, in a throw-away project |
+| L4 | `COMPOSE="docker compose -p <project>" sh services/sample-system/checks/stack_check.sh` | the running platform |
 
 ## Cases
 
@@ -19,14 +19,14 @@ the systems path are in `systems/TESTPLAN.md`.
 | - | a session that is not the no-wall scope is not used; an envelope that does not verify, signed by another key, or of a walled build is refused | L1 | `test_a_session_that_is_not_*`, `test_an_envelope_*` |
 | - | an error body whose "code" is not a code is not taken (no value reaches the status or the log) | L1 | `test_an_answer_that_carries_a_value_as_code_is_not_taken` |
 | - | `/healthz` once the key is loaded; `/readyz` 503 before the first success, 200 after, 503 after a failure; `/v1/status` | L1 | `test_app.py` |
-| S6 | the door stopped for one round: the round fails, `last_round_ok` false, `/healthz` stays 200; the next round succeeds | L1; L3 | `test_a_successful_round_then_a_failed_one_then_a_successful_one`; `systems/checks/l3.sh` step 6 |
+| S6 | the door stopped for one round: the round fails, `last_round_ok` false, `/healthz` stays 200; the next round succeeds | L1; L3 | `test_a_successful_round_then_a_failed_one_then_a_successful_one`; `services/sample-system/checks/l3.sh` step 6 |
 | - | the log line `sample.round` (ok, count, duration; step and code on failure); no fact, token or secret in the log or the status | L1 | `test_the_status_and_the_log_hold_no_fact`, `test_a_failed_round_logs_the_step_and_the_code` |
 | - | an unexpected error does not stop the loop | L1 | `test_an_unexpected_error_does_not_stop_the_loop` |
 | - | settings: a missing or wrong one is named; another `IFP_SERVICE` refused; the secret not printed; no key: exit 1 with one plain line | L1 | `test_settings.py` |
-| S2 | after the start, `last_round_ok` true within 3 minutes of `first-builds-<cell>` | L3; L4 | `systems/checks/l3.sh` step 3; `systems/checks/stack_check.sh` (EDG-13) |
-| S3 | `session.issued` (the trail's `session.opened`) with `sub` `system:sample-dashboard`, scope `<cell>-public` | L3; L4 | `systems/checks/l3.sh` step 5; `stack_check.sh` |
-| S4 | the program with another identity's key: step 2 refused | L3 (an assertion in the system's name signed with another key: 401 `assertion_invalid`); the run with another registered identity belongs to `wall-tests-<cell>` | `systems/checks/probe.py`; branch 35 |
-| S5 | step 3 with `fund_holding_weight` of contract `risk`: refused, no fact | L3; L4 | `systems/checks/probe.py` (D6) |
+| S2 | after the start, `last_round_ok` true within 3 minutes of `first-builds-<cell>` | L3; L4 | `services/sample-system/checks/l3.sh` step 3; `services/sample-system/checks/stack_check.sh` (EDG-13) |
+| S3 | `session.issued` (the trail's `session.opened`) with `sub` `system:sample-dashboard`, scope `<cell>-public` | L3; L4 | `services/sample-system/checks/l3.sh` step 5; `stack_check.sh` |
+| S4 | the program with another identity's key: step 2 refused | L3 (an assertion in the system's name signed with another key: 401 `assertion_invalid`); the run with another registered identity belongs to `wall-tests-<cell>` | `services/sample-system/checks/probe.py`; branch 35 |
+| S5 | step 3 with `fund_holding_weight` of contract `risk`: refused, no fact | L3; L4 | `services/sample-system/checks/probe.py` (D6) |
 
 ## Runs
 

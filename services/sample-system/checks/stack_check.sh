@@ -3,10 +3,10 @@
 # session-service-eu (system sessions), systems-query-eu, and the barriers around them.
 # Run from the repository root after the one command and the banner:
 #
-#   COMPOSE="docker compose -p ifp-main" sh systems/checks/stack_check.sh
-#   COMPOSE="docker compose -p ifp-main" ONLY="EDG-13 EDG-14 EDG-15" sh systems/checks/stack_check.sh
+#   COMPOSE="docker compose -p ifp-main" sh services/sample-system/checks/stack_check.sh
+#   COMPOSE="docker compose -p ifp-main" ONLY="EDG-13 EDG-14 EDG-15" sh services/sample-system/checks/stack_check.sh
 #
-# The same script is the last step of systems/checks/l3.sh (throw-away project, no published
+# The same script is the last step of services/sample-system/checks/l3.sh (throw-away project, no published
 # port): there L3=1 is set, the host checks of port 8090 are skipped and the probe also makes
 # tokens with the real session key (case "forged").
 #
@@ -20,7 +20,7 @@
 #   EDG-15    from api-door-eu, of every service of the project only keycloak (the realm's token
 #             path, network <cell>-id-systems), session-service-eu, systems-query-eu (network
 #             <cell>-systems) and the client sample-system-eu (<cell>-systems-client) resolve
-#   probe     the cases of systems/checks/probe.py: D1-D9, QRY-25, QRY-26, SES-14, SES-15, JKI-12
+#   probe     the cases of services/sample-system/checks/probe.py: D1-D9, QRY-25, QRY-26, SES-14, SES-15, JKI-12
 #             run as the sample system in a throw-away container of ifp/sample-system in the
 #             network namespace of api-door-eu, with the sample system's own key folder (read-only)
 #   audit     S3, QRY-25: session.opened with actor system:sample-dashboard and scope eu-public;
@@ -38,7 +38,7 @@ COMPOSE="${COMPOSE:-docker compose}"
 ONLY="${ONLY:-}"
 L3="${L3:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(cd "$here/../.." && pwd)"
+root="$(cd "$here/../../.." && pwd)"
 failures=0
 ok()   { echo "ok    $*"; }
 bad()  { echo "FAIL  $*"; failures=$((failures + 1)); }
@@ -55,7 +55,7 @@ sample="$(id_of sample-system-eu)"
 [ -n "$sample" ] || { echo "FAIL  no sample-system-eu container"; exit 1; }
 project="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$door")"
 
-# probe <case...>: systems/checks/probe.py as the sample system, in the door's network namespace.
+# probe <case...>: services/sample-system/checks/probe.py as the sample system, in the door's network namespace.
 probe() {
   local image keys_volume secret extra=""
   image="$(docker inspect -f '{{.Config.Image}}' "$sample")"
@@ -137,7 +137,7 @@ if want EDG-15; then
 fi
 
 if want probe; then
-  step "probe: the cases of systems/checks/probe.py as the sample system"
+  step "probe: the cases of services/sample-system/checks/probe.py as the sample system"
   probe > "$TMP/probe" 2>&1; code=$?
   sed 's/^/      /' "$TMP/probe"
   check "probe: D1-D9, QRY-25, QRY-26, SES-14, SES-15, JKI-12${L3:+, forged tokens}" [ "$code" -eq 0 ]

@@ -3,4 +3,23 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# --- used directly
+# agent.yaml of the team layer (the compiler reads it with the same version)
+PyYAML==6.0.5
+# the official MCP Python SDK's client, for AGENT_SURFACE=mcp (api/agent-runtime.md, 7);
+# revision 2026-07-28 of api/query-api.md, 5.2. Loaded only by a run over MCP.
+mcp==2.4.0
+
+# --- pulled in by mcp
+attrs==26.1.0
+httpcore2==2.18.1
+httpx2==2.18.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+mcp-types==2.4.0
+python-multipart==0.0.37
+referencing==0.37.0
+rpds-py==2026.9.1
+sse-starlette==4.0.1
+truststore==0.10.5

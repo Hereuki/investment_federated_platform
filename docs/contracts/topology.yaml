@@ -214,7 +214,7 @@ images:
   # none. Needs Docker Compose 2.22 or newer.
   build_bases:
     python-base: {declared_by: "every image built FROM ifp/python-base", additional_contexts: {"ifp/python-base": "service:python-base"}}
-    agent-runtime: {declared_by: "the five ifp/agent-<agent> images", additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}}
+    agent-runtime: {declared_by: "the five ifp/agent-<agent> images and ifp/agent-hostile", additional_contexts: {"ifp/agent-runtime": "service:agent-runtime"}}
   # Images built in this repository. context is always the repository root; dockerfile is the
   # folder of the image plus /Dockerfile; from is the image the run-time stage starts from.
   # An image is looked up by its exact name first, then by the patterns ("ifp/agent-<agent>",
@@ -261,9 +261,10 @@ images:
     # The one in-house image that runs as root: it creates folders in new volumes and hands them
     # to uid 10001. The three capabilities are the least that needs, also on a second run.
     - {name: ifp/volumes-init, dockerfile: services/volumes-init/Dockerfile, from: ifp/python-base, holds: "the folder layout of the shared volumes; deploy/compose/identities.json", hardening: {user: "0:0", cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]}}
-    # Test images (profile test). Each is a stub that starts from the base image today.
+    # Test images (profile test). The hostile agent starts from the agent runtime (branch 20); the
+    # others are stubs that start from the base image today.
     - {name: ifp/fake-anthropic, dockerfile: tests/fake-anthropic/Dockerfile, from: ifp/python-base, holds: "the stand-in for the hosted model API"}
-    - {name: ifp/agent-hostile, dockerfile: tests/hostile-agent/Dockerfile, from: ifp/python-base, holds: "the hostile test agent"}
+    - {name: ifp/agent-hostile, dockerfile: tests/hostile-agent/Dockerfile, from: ifp/agent-runtime, holds: "the hostile test agent: the agent runtime's image with the hostile program in place of the runtime's"}
     - {name: ifp/wall-tests, dockerfile: tests/wall/Dockerfile, from: ifp/python-base, holds: "the barrier tests"}
     - {name: ifp/contract-tests, dockerfile: tests/contract/Dockerfile, from: ifp/python-base, holds: "the generated requests against the systems door"}
     - {name: ifp/e2e, dockerfile: tests/e2e/Dockerfile, from: ifp/python-base, holds: "the browser tests"}

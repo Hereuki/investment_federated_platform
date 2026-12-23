@@ -1,57 +1,52 @@
 # agent-risk
 
-**Skeleton: stub.** This folder holds the image `ifp/agent-risk`: the platform agent runtime
-(`agents/_runtime`) plus the team layer of the Risk agent. Today the image only starts and
-reports healthy. A later branch builds the real thing in this same folder.
-
-## What it will do
-
-- `agent-risk-m001-<cell>`, `agent-risk-m002-<cell>`: One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
-
-Part of the default start. Source of this line: `docs/contracts/topology.yaml`.
+The image `ifp/agent-risk`: the platform agent runtime (`agents/_runtime`) plus the team layer
+of the Risk agent. Containers `agent-risk-m001-<cell>` and `agent-risk-m002-<cell>` run it, one
+per wall scope. The Risk agent on `eu-m001` is the slice: "Which factor exposures moved most this
+week in mandate M-EU-001?", answered by `factor_exposure_changes` with the portfolio
+`PRT-EU-M001`.
 
 ## What is in this folder
 
 | Path | What |
 |---|---|
-| `Dockerfile` | starts from `ifp/agent-runtime`, adds `team/`, sets `AGENT_IMAGE=risk` |
-| `team/` | the team layer: the thin part the Risk team writes. A placeholder for now |
-| `tests/` | unit tests of this image |
+| `contract.yaml`, `projection.yaml`, `templates/`, `questions.yaml`, `instructions.md`, `agent.yaml` | the team's source files (`docs/contracts/generated-layout.md`, section 4); the compiler turns them into `generated/` |
+| `Dockerfile` | the team layer: `FROM ifp/agent-runtime`, `ENV AGENT_IMAGE=risk`, and the six files of `api/agent-runtime.md` section 3, nothing else |
+| `tests/` | unit tests of this image (ARK cases) |
 | `TESTPLAN.md` | the test cases |
 
-The team's source files are in this same folder: `contract.yaml`, `projection.yaml`,
-`templates/`, `questions.yaml`, `instructions.md` and `agent.yaml`
-(`docs/contracts/generated-layout.md`, section 4). `agents/README.md` describes them, and the
-semantics checker checks them (`TESTPLAN.md`).
+The image holds, besides the runtime: `/app/agent.yaml` and `/app/generated/contracts/risk.json`,
+`mcp/risk.tools.json`, `openapi/risk.openapi.json`, `instructions/risk.md`, `questions/risk.json`
+(the routing form, without expected values). The test form `risk.tests.json` never enters it.
 
 ## Settings
 
-The settings are those of the runtime: see `agents/_runtime/README.md`. This image sets one
-itself, `AGENT_IMAGE=risk`, and refuses to start with another `AGENT_ID`.
-
-Values in the topology for this agent:
+Those of the runtime (`agents/_runtime/README.md`). The image sets `AGENT_IMAGE=risk` and refuses
+to start with another `AGENT_ID`.
 
 | Container | `IFP_SERVICE` | `AGENT_WALL_SCOPE` | `AGENT_SURFACE` |
 |---|---|---|---|
 | `agent-risk-m001-<cell>` | `agent-risk-m001` | `<cell>-m001` | `rest` |
 | `agent-risk-m002-<cell>` | `agent-risk-m002` | `<cell>-m002` | `rest` |
 
-## What the stub does now
-
-The same as the runtime stub: it reads its settings, answers `GET /healthz` and `GET /readyz`
-with 200, and answers every other path with 501 and the standard error body.
-
 ## Build and test
 
-Run from the repository root. Only Docker is needed. The images `ifp/python-base` and
-`ifp/agent-runtime` must exist first (`docker compose build` does that).
+From the repository root; Docker only. `ifp/agent-runtime` must exist first (`docker compose
+build`, or `--build-context ifp/agent-runtime=docker-image://<tag>`).
 
 ```
 docker build -f agents/risk/Dockerfile -t ifp/agent-risk .
-docker build -f agents/risk/Dockerfile --target test .
+docker build -f agents/risk/Dockerfile --target test .              # L1 (ARK cases of this image)
+docker build --target test -f compiler/Dockerfile .                 # ARK-01 in full (the compiler)
+docker build -f tests/semantics/Dockerfile --target test .          # ARK-02 in full (templates on fixture tables)
+sh agents/_runtime/checks/l3.sh                                     # L3: the slice through the real container
 ```
 
-## Not yet
+## Branch 20: done and deferred
 
-The team layer, and the generated contract, tool list and instructions of this agent
-(copied into the image at build time).
+- Built and tested: the EU container `agent-risk-m001-eu` (L1, L3 and the platform's slice
+  check).
+- `agent-risk-m002-<cell>` and the US pair `agent-risk-m001-us`, `agent-risk-m002-us` run the
+  same image with the settings of the table above (the routing tests of ARK-02 cover the four
+  scopes and cells); they are not run in this branch's stack tests. Their stack cases (ARK-04,
+  ARK-05) are branch 25.

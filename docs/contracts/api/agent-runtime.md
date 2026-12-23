@@ -127,6 +127,7 @@ Errors, as a normal JSON error body before any event:
 | 409 | `run_already_started` | this run id was started before in this container |
 | 422 | `validation_failed` | wrong shape; `run_id` differs from the token's `run` |
 | 429 | `agent_busy` | `AGENT_MAX_CONCURRENT_RUNS` runs are in progress |
+| 503 | `agent_error` | the team layer is not ready (`/readyz` reports `generated: false`, section 8); no run starts (added by branch 20) |
 
 ### 5.2 `POST /v1/runs/{run_id}/cancel`
 

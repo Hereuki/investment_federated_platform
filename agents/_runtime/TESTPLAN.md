@@ -1,24 +1,48 @@
 # Test plan: agent-runtime
 
-full plan: docs/test-plans/agent-runtime.md
+Full plan: `docs/test-plans/agent-runtime.md` (ART-xx); the contract's cases:
+`docs/contracts/api/agent-runtime.md`, section 10 (case n).
 
-## Skeleton cases (implemented now)
+## L1 - `docker build -f agents/_runtime/Dockerfile --target test .`
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f agents/_runtime/Dockerfile --target test .` from the repository root.
+Strict stand-ins for the gateway and the query API on the loopback (`tests/fakes.py`); each run
+is a real process.
 
-| # | Case | Test |
-|---|---|---|
-| 1 | `GET /healthz` answers 200 with exactly `status`, `service`, `cell` | `test_healthz_answers_200` |
-| 2 | `GET /readyz` answers 200 with `status: ready` and no checks | `test_readyz_answers_200` |
-| 3 | every other path answers 501 with the standard error body, code `not_implemented` | `test_every_other_path_answers_501_with_the_standard_error_body` |
-| 4 | the header `X-IFP-Request-Id` is made when absent and returned unchanged when given | `test_the_request_id_is_returned` |
-| 5 | each required setting, when missing, is named in the message | `test_a_missing_setting_is_named` |
-| 6 | a missing setting stops the start: exit code not 0, plain message, no traceback | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 7 | the container is one agent and one wall scope of its own cell; anything else stops the start | `test_one_container_is_one_agent_and_one_wall_scope` |
-| 8 | an agent image refuses another `AGENT_ID` than its own | `test_an_agent_image_refuses_another_agent_id` |
+| Case | Test |
+|---|---|
+| ART-01, case 2 (REST part) | `test_runs.py::test_art01_model_mode_calls_the_requested_operation_and_hands_back_the_envelope_unchanged` |
+| ART-02, case 1 | `test_runs.py::test_art02_guided_slice_question_picks_factor_exposure_changes_with_the_portfolio`, `test_art02_a_question_of_another_scope_or_cell_is_never_matched`; `test_plan.py` (the choice itself) |
+| ART-03 | `test_runs.py::test_art03_a_question_matching_no_template_calls_nothing`, `test_art03_a_matching_question_without_an_identifier_guesses_no_parameter` |
+| ART-04 | `test_runs.py::test_art04_a_tool_outside_the_contract_is_never_called` |
+| ART-05, case 7 | `test_runs.py::test_art05_a_refusal_of_the_query_api_is_handed_back_with_its_reason`, `test_case7_validation_failed_in_model_mode_is_handed_back_under_its_request_id` |
+| ART-06, case 6 | `test_runs.py::test_art06_cancel_a_run_in_progress`, `test_case6_cancel_an_unknown_run_is_404` |
+| ART-07, case 10 | `test_runs.py::test_art07_two_runs_one_after_the_other_share_nothing` |
+| ART-08 | `test_runs.py::test_art08_*` (no assertion; another service; another container's audience) |
+| ART-09, case 4 | `test_runs.py::test_art09_*`, `test_case4_*` (another agent, scope, holder; expired; foreign key; other cell; run id; shape) |
+| ART-10, case 3 | `test_runs.py::test_art10_*` (REST and MCP against the same stand-in; MCP refusals) |
+| ART-11 | `test_runs.py::test_art11_*` (no write outside /tmp; a run writes no file); in the container: `checks/l3.sh` step 5 |
+| case 5 | `test_runs.py::test_case5_the_same_run_twice_and_a_third_run_at_once` |
+| case 8 | `test_runs.py::test_case8_the_gateway_refuses_no_model_permitted` |
+| case 9 | `test_runs.py::test_case9_*` (every routing question of the scope: stream and logs) |
+| case 11 | `test_team_layer.py` (the Dockerfiles; a layer beyond its limits is not ready and starts no run) |
+| failure behaviour (section 9) | `test_runs.py`: gateway unreachable, query API unreachable, session closed, time limit, `max_steps`, cross region, 413 in both modes |
+| settings, health | `test_settings.py` |
+
+## L2 and L3 - `sh agents/_runtime/checks/l3.sh`
+
+| Case | Step |
+|---|---|
+| case 11, the image test | 0: `ifp/agent-risk` = `ifp/agent-runtime` + the six files of section 3; same command, user, environment but `AGENT_IMAGE` |
+| ART-12 (L3) | 3: the slice question through the real gateway and the real agent container |
+| two runs at once, memory | 4 |
+| ART-11 in the container | 5 |
+| ART-13, in small | 6: the agent's log |
+| start order, stop | 7, 8 |
+
+On the running platform: `sh agents/_runtime/checks/slice_check.sh` (ART-12).
 
 ## Later
 
-The cases of the real runtime come with the branch that builds it. They are listed in the
-full plan.
+`tests/test_later_branches.py`: ART-13 (L4) and ART-30 to ART-45 (the hostile agent) belong to
+the barrier suite of branch 35; they are written and expected to fail here. ART-12 is there too,
+as the L1 form of an L3 case (expected to fail without a cell).

@@ -4,8 +4,8 @@ section 1: "cases that depend on a later branch are marked expected to fail").
 - LLM-20 to LLM-31 and contract cases 2, 14, 15, 16 (hosted part): the hosted route through
   the vendor's library, llm-egress and the fake-anthropic server - branch 29
   feat/access-hosted-route-and-fake. In this branch a step on the hosted route is 501.
-- LLM-32 and contract case 20: the llama.cpp route - branch 28 feat/access-local-model. In
-  this branch a step on LOCAL_ROUTE=llama is 501.
+- LLM-32 and contract case 20 (the llama.cpp route) moved to test_llama.py in branch 28
+  feat/access-local-model.
 
 The hosted cases run here against the address the fake server will have
 (HOSTED_BASE_URL=http://fake-anthropic:8000, ANTHROPIC_API_KEY=fake-key, as section 8 of the
@@ -22,7 +22,6 @@ import pytest
 from conftest import error_code
 
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
-UNTIL_28 = pytest.mark.xfail(strict=True, reason="expected to fail until 28 feat/access-local-model")
 
 FAKE = {"ANTHROPIC_API_KEY": "fake-key", "HOSTED_BASE_URL": "http://fake-anthropic:8000"}
 PUBLIC = {"scope": "eu-public", "agent": "research"}
@@ -154,22 +153,3 @@ def test_case_16_hosted_bad_tool_and_uncited(make_gateway):
     gw = make_gateway(**FAKE)
     token, claims = hosted_run(gw, "Profile. [[fake:bad_tool]]")
     assert error_code(gw.step(token, claims)) == "model_output_invalid"
-
-
-@UNTIL_28
-def test_llm_32_the_slice_question_with_the_real_local_model(make_gateway):
-    gw = make_gateway(LOCAL_ROUTE="llama")
-    token, claims = gw.session()
-    gw.open(token, claims)
-    gw.hand_back(token, claims, [{"request_id": None, "envelope": gw.tokens.envelope(claims), "error_code": None}])
-    assert gw.step(token, claims).json()["kind"] == "final"
-    assert gw.answer(token, claims).json()["answer"]["citations"]
-
-
-@UNTIL_28
-def test_case_20_local_model_stopped(make_gateway):
-    gw = make_gateway(LOCAL_ROUTE="llama", LOCAL_LLM_URL="http://127.0.0.1:9")
-    token, claims = gw.session()
-    gw.open(token, claims)
-    response = gw.step(token, claims)
-    assert response.status_code == 503 and error_code(response) == "local_llm_unavailable"

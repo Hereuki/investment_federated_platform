@@ -50,3 +50,12 @@ sh agents/_runtime/checks/l3.sh                                     # L3: the sl
   same image with the settings of the table above (the routing tests of ARK-02 cover the four
   scopes and cells); they are not run in this branch's stack tests. Their stack cases (ARK-04,
   ARK-05) are branch 25.
+
+## Branch 25
+
+- ARK-04 to ARK-07 and ARK-10 run on the running platform in
+  `agents/_runtime/checks/teams/stack_check.sh` (both EU scopes, as `rob.risk`); the L1 parts
+  are in `tests/test_risk.py`. All four containers of both cells start ready.
+- `questions.yaml`: the entries about the other mandate route too (`risk-q1-m002-other`,
+  `risk-q3-m002-other`, new `risk-q1-other`), so a question naming the other mandate is planned
+  to that mandate's portfolio and finds nothing (`TESTPLAN.md`).

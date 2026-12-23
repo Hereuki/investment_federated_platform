@@ -20,7 +20,8 @@ Paths of the agents instance:
 | Path | State |
 |---|---|
 | `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4; with `QUERY_ENGINE=translated_sql` the template's stored SQL instead of the slot (branch 26) |
-| the same path, a platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6). 501 `not_implemented` after the credential checks (steps 1 to 5): `request_build` branch 27; `latest_value` branch 30 |
+| `POST /v1/<contract>/request_build` (6.4) | **built in branch 27** (`app/build_requests.py`): agents and `ask-service`, on REST and as the MCP tool `request_build`; see "Branch 27, builds on request" |
+| the same path, another platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6). 501 `not_implemented` after the credential checks (steps 1 to 5): `latest_value` branch 30 |
 | `POST /v1/_platform/restriction_check` (5.5) | built |
 | `GET /openapi/<contract>.json` (5.3) | built |
 | `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | built (branch 26): the official MCP Python SDK (`mcp==2.4.0`, the agents' version), stateless, revision 2026-07-28, plain JSON; `tools/call` runs the same function as REST (`app/mcp_surface.py`) |
@@ -156,6 +157,37 @@ and any other refusal (a defect here) -> 500 `internal_error`.
   (`public/keys.json`, kid `<cell>.query-api.envelope`).
 - The session must stay open until the agent's calls are done: a closed session is 401
   `session_closed` on the next call (QRY-06).
+
+### Branch 27, builds on request (`request_build`, api/query-api.md 6.4)
+
+`app/build_requests.py`; `app/api.py` hands the path `POST /v1/<contract>/request_build` to it
+before the template path (one `if` in `operation_route`).
+
+- Callers: the agent that holds the session, and `ask-service` (with the turn's session token).
+  Body `{"as_of": "YYYY-MM-DD", "known_at": "YYYY-MM-DDTHH:MM:SSZ"}`, nothing else (the input
+  schema of the contract's OpenAPI document); `known_at` not in the future and `as_of` not
+  after its UTC date, else 422 `validation_failed`. The session's own time pair does not matter.
+- Steps 1 to 5, `query.opened` (the body as the encrypted payload), the parameters, the policy
+  (kind `platform`, no build), then `POST /v1/build-requests` at registry-api with
+  `kind: requested`, `time_mode: fixed`, the token's `projection` and `wall_scope`, and
+  `requested_by` = the token's `sub` (it already reads `person:<Keycloak sub>`). No build is
+  resolved or read.
+- Answer (not an envelope): 202 while the request is `queued` or `claimed` (or `failed` /
+  `refused`), 200 once it is `done`: `{request_id, status, projection, wall_scope, time_pair:
+  {mode: fixed, as_of, known_at}, build_id, refusal_code, audit_ref}`; `refusal_code` is the
+  registry's `refusal_code`, else its `failure_code`. `audit_ref` is the `query.opened` event.
+- Calling again with the same pair returns the same request while it is open or its build is
+  live (the registry de-duplicates); that is how a caller follows it. A request that was refused
+  or failed is not returned again: a new call makes a new request (and counts against the cap).
+  ask-service follows a request at the registry (`GET /v1/build-requests/{id}`) instead.
+- Refusals: 429 `queue_cap_reached` (3 requests of one person in 24 hours) and 503
+  `no_free_slot` (fewer than 2 idle slots), passed on from the registry; 422
+  `validation_failed`; 403 `policy_denied`; 503 `registry_api_unavailable`, `audit_unavailable`.
+- Audit: the `query.opened`/`query.closed` pair, and `build.requested` (assertion + session
+  token; `fields`: `request_id`, `projection`, `time_mode`) only when the registry made a new
+  request (201). `query.closed` carries `build_id` once the request has one.
+- Not on the MCP surface yet: the MCP tool `request_build` comes with branch 26's MCP surface,
+  which must hand the tool to `build_requests.handle`'s logic (integration).
 
 ## Settings
 
@@ -317,6 +349,14 @@ Where the contract was silent or two readings were possible:
     says); `provenance.freshness_ok` false. A product is required for the first four kinds and
     refused for the others; a term only for `glossary_term` (422). List kinds read every page
     of the catalog (at most 500 products).
+19. **`request_build` and its `build.requested` event** (branch 27): the request is made at the
+    registry before the event is written. If audit-service fails between the two, the answer is
+    503 `audit_unavailable`, the request stays queued, and a second call returns it as existing
+    without an event (the registry writes `build.requested` only for requests by a service).
+    The event is not written with the registry's transaction, which query-api does not hold.
+    The status of a `refused` or `failed` request is answered 202, as "not live". As an MCP
+    tool (merged at integration with branch 26) it runs the same steps with surface `mcp`, and
+    its tool result is the status document, not an envelope.
 
 ## Measured
 

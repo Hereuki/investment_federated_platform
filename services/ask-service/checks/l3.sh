@@ -16,7 +16,8 @@
 #   1  the project starts; first-builds-eu makes the EU builds; ask-service, gateway, agent healthy
 #   2  /readyz of ask-service: every check of 5.8 true
 #   3  the slim suite (pytest in the runner): ASK-11, ASK-12, ASK-16, the trail of the turn, resume,
-#      another person refused; ASK-17, ASK-19, ASK-20, ASK-24 strict xfail (later branches)
+#      another person refused; case 18 / ARK-08, a build on request (branch 27,
+#      l3/tests/test_build_on_request.py); ASK-17, ASK-19, ASK-20, ASK-24 strict xfail (later branches)
 #   4  ASK-24 in small: no question, answer text, fact value or token in ask-service's log
 #   5  memory under 256 MiB, no restart; ask-service-eu stops with exit code 0
 set -u

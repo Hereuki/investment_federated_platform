@@ -27,7 +27,7 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | QRY-12 | L2 | `test_qry_12_case_13_a_registry_that_points_at_a_build_of_another_scope` (a registry stand-in with true and with lying labels; the real build of eu-m002 on serving-db; the alarm in the log; `query.closed` with `outcome = error` in the real trail), `test_case_13_the_build_identity_row_was_altered` (step 7); L1: `test_qry_12_case_13_*`, `test_case_13_*` | pass |
 | QRY-14 | L3 | `test_qry_14_case_18_a_restriction_removes_the_fact_and_sets_the_standing_notice` (a restriction added and removed at the real registry with an approval token); L1: `test_qry_14_case_18_*`, `test_a_restricted_subject_removes_its_fact` | pass |
 | QRY-20 | L1 | `test_qry_20_case_9_only_the_own_openapi_document_and_tool_list`; L3 in `test_qry_04_05_07_refusals_on_the_stack` | pass |
-| QRY-27 | L3 | REST part: `test_qry_27_generated_requests_against_the_openapi_document_rest_part`, for the five agent contracts in all eight EU scopes with a build: valid requests, unknown field, not an object, a parameter missing, of the wrong type, breaking its pattern; no 5xx, every 200 an envelope of the document's schema that verifies, every error the standard body. The platform operations of 26: `test_qry_27_the_platform_operations_answer_envelopes_of_the_documents_schema`. `request_build` and the other-region form: `test_qry_27_platform_operations_and_the_other_region_form` | REST part and the operations of 26 pass; the rest expected to fail until 27, 34 |
+| QRY-27 | L3 | REST part: `test_qry_27_generated_requests_against_the_openapi_document_rest_part`, for the five agent contracts in all eight EU scopes with a build: valid requests, unknown field, not an object, a parameter missing, of the wrong type, breaking its pattern; no 5xx, every 200 an envelope of the document's schema that verifies, every error the standard body. The platform operations of 26: `test_qry_27_the_platform_operations_answer_envelopes_of_the_documents_schema`. The other-region form: `test_qry_27_platform_operations_and_the_other_region_form` (`request_build` is left out there: step 7b) | REST part and the operations of 26 pass; the other-region form expected to fail until 34 |
 | QRY-31 | L1, L2 | `test_qry_31_release_loaded_carries_the_fingerprints_of_the_baked_files` (L1, with the retry), `test_qry_31_release_loaded_carries_the_fingerprint_of_the_baked_files` (L2, in `aud.event`); step 9: written once audit-service comes back | pass |
 
 ## Branch 26: the acceptance cases
@@ -77,13 +77,20 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 | any start order | L2 step 9 |
 | stop | L2 step 11: exit code 0 |
 
+## Branch 27: `request_build` (QRY-22, case 23)
+
+| Id | Level | Test | State |
+|---|---|---|---|
+| QRY-22, case 23 | L1 | `tests/test_request_build.py`: first call 202 `queued` and `build.requested` (`test_qry_22_case_23_the_first_call_...`); the same pair again, same `request_id`, no second event; above the daily cap 429 `queue_cap_reached` (another person still may); no free slot 503 `no_free_slot`; 422 for a future `known_at`, `as_of` after its date, another form of the time, a field of the token; by `ask-service` 202; the session's own time pair does not matter; once the build is live 200 `done`; `refusal_code` from the refusal or the failure; policy says no; another contract 404; not the holder 403; audit down; registry down or answering nonsense; no time value in a log line or an audit field | pass |
+| QRY-22 | L3 | `l2/tests/test_builds_on_request.py` (marker `builds`, step 7b of `checks/l2.sh`): queued, followed to `done`, answered from the temporary build in a spare slot with the earlier figure (P1: 4.0), structural tests only, `expires_at` = `live_at` + 24 h; a client build that leaves out `internal.engagements`; two more pairs then a fourth: 429; the restated pair answers 4.2; the other is refused at claim with `no_free_slot`; every build expired again, two idle slots | not run yet - integration |
+| QRY-22 | L4 | `services/ask-service/checks/build_on_request_check.sh` on the full stack (ARK-08 through ask-service) | not run yet - integration |
+
 ## Expected to fail until a later branch
 
 Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test_stack.py`.
 
 | Id / case | Until |
 |---|---|
-| QRY-22, case 23 | 27 `feat/serving-builds-on-request` |
 | QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
 | QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
 | QRY-21 | 32 `feat/portal-history-and-reopen` |

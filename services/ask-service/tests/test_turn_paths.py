@@ -320,12 +320,75 @@ def test_case26_cross_region_with_the_header_opens_a_leg(ask):
     assert receipt["cross_region"]["cell"] == "us"
 
 
-@pytest.mark.xfail(strict=True, reason="branch 27 feat/serving-builds-on-request: request_build at query-api")
-def test_case18_an_earlier_date_built_on_request_is_answered(ask):
+def test_case18_ark08_an_earlier_date_built_on_request_is_answered(ask, monkeypatch):
+    """Branch 27: request_build at query-api (202 queued), the request followed at the registry
+    with the turn's wall scope, build_progress at each change, then the answer from the new
+    build, whose left-out sources are passed on."""
+    monkeypatch.setitem(ask.rt.settings.__dict__, "build_poll_seconds", 0)  # past the validator: no wait
+    ask.platform.left_out_on_request = ["internal.engagements"]
     time_pair = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
     turn = ask.turn(time_pair=time_pair, build_if_missing=True).json()
     events = ask.events(turn["turn_id"])
-    assert events[-1][2]["status"] == "answered"
+    assert events[-1][2]["status"] == "answered", events[-1]
+    statuses = [(data["code"], data["detail"]) for _, kind, data in events if kind == "status"]
+    codes = [c for c, _ in statuses]
+    requested = [detail for c, detail in statuses if c == "build_requested"]
+    assert len(requested) == 1 and requested[0]["request_id"].startswith("req_")
+    assert [detail["state"] for c, detail in statuses if c == "build_progress"] == ["queued", "building", "testing",
+                                                                                   "live"]
+    assert codes.index("build_requested") < codes.index("reading_view") < codes.index("writing_answer")
+    (asked,) = ask.platform.requested_builds
+    assert asked["pair"] == time_pair and asked["caller"] == "ask-service"
+    assert (asked["projection"], asked["wall_scope"]) == ("risk", "eu-m001")
+    withheld = next(data for _, kind, data in events if kind == "withheld")
+    assert withheld["sources_left_out"] == ["internal.engagements"]
+    receipt = next(data for _, kind, data in events if kind == "receipt")
+    assert receipt["audit_ref"].startswith("evt_")
+
+
+@pytest.mark.parametrize("states,code", [
+    ([{"status": "queued", "build_status": None},
+      {"status": "refused", "build_status": "failed", "refusal_code": "no_free_slot"}], "no_free_slot"),
+    ([{"status": "claimed", "build_status": "building"},
+      {"status": "refused", "build_status": "failed", "refusal_code": "time_pair_not_allowed"}],
+     "time_pair_not_allowed"),
+    ([{"status": "claimed", "build_status": "testing"},
+      {"status": "failed", "build_status": "failed", "failure_code": "publish_test_failed"}], "build_failed"),
+])
+def test_case18_a_requested_build_that_is_refused_or_fails_ends_the_turn_refused(ask, monkeypatch, states, code):
+    monkeypatch.setitem(ask.rt.settings.__dict__, "build_poll_seconds", 0)  # past the validator: no wait
+    ask.platform.build_states = states
+    time_pair = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+    turn = ask.turn(time_pair=time_pair, agent="risk", build_if_missing=True).json()
+    events = ask.events(turn["turn_id"])
+    error = next(data for _, kind, data in events if kind == "error")
+    assert (error["code"], error["can_build"]) == (code, False)
+    assert events[-1][2]["status"] == "refused"
+    assert ask.platform.runs == {}  # no run was opened: nothing was asked of a model
+
+
+def test_case18_a_requested_build_not_ready_in_time_is_build_not_ready(ask, monkeypatch):
+    monkeypatch.setitem(ask.rt.settings.__dict__, "build_poll_seconds", 0)  # past the validator: no wait
+    monkeypatch.setitem(ask.rt.settings.__dict__, "build_wait_max_seconds", 1)
+    ask.platform.build_states = [{"status": "claimed", "build_status": "building"}]
+    time_pair = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+    turn = ask.turn(time_pair=time_pair, agent="risk", build_if_missing=True).json()
+    events = ask.events(turn["turn_id"])
+    assert next(data for _, kind, data in events if kind == "error")["code"] == "build_not_ready"
+    assert events[-1][2]["status"] == "refused"
+
+
+def test_case18_no_free_slot_at_request_build_ends_the_turn_refused(ask):
+    import httpx
+
+    ask.platform.request_build_answer = httpx.Response(
+        503, json={"error": {"code": "no_free_slot", "message": "slots", "audit_ref": None}})
+    time_pair = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+    turn = ask.turn(time_pair=time_pair, agent="risk", build_if_missing=True).json()
+    events = ask.events(turn["turn_id"])
+    assert next(data for _, kind, data in events if kind == "error")["code"] == "no_free_slot"
+    assert events[-1][2]["status"] == "refused"
+    assert len(ask.platform.requested_builds) == 1  # an answer, not a callee that is starting: asked once
 
 
 def test_case18_an_earlier_date_without_a_view_and_without_build_if_missing(ask):

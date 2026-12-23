@@ -28,8 +28,10 @@ Built in branch 18: the template operations of the agent contracts (REST), the O
 document of the caller's own contract, and restriction_check. Built in branch 26: the MCP
 surface (app/mcp_surface.py: the official SDK, stateless, revision 2026-07-28; the same
 `perform` as REST) and its metadata document, and the platform operations semantic_search,
-series_at and catalog_lookup. Answered 501 not_implemented after the credential checks until
-their branches: request_build (27), latest_value (30), and the other-region form of a total (34).
+series_at and catalog_lookup. Built in branch 27: request_build (app/build_requests.py,
+api/query-api.md 6.4), on REST and as an MCP tool. Answered 501 not_implemented after the
+credential checks until their branches: latest_value (30), and the other-region form of a
+total (34).
 """
 
 from __future__ import annotations
@@ -59,7 +61,7 @@ from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
-from app import clients, shaping
+from app import build_requests, clients, shaping
 from app.generated import OTHER_REGION_SUFFIX, Generated
 from app.mcp_surface import MAX_POST_BYTES as MCP_MAX_POST_BYTES
 from app.mcp_surface import PROTOCOL as MCP_PROTOCOL
@@ -83,7 +85,7 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
                            "known_at")
 
 # The branch that builds what is answered 501 today.
-LATER = {"request_build": 27, "latest_value": 30}
+LATER = {"latest_value": 30}
 # The envelope kind of each platform operation (5.1).
 PLATFORM_KINDS = {"semantic_search": "search", "series_at": "series", "catalog_lookup": "catalog",
                   "latest_value": "live", "request_build": None}
@@ -748,6 +750,11 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             body, parsed = None, False
         else:
             body, parsed = arguments, isinstance(arguments, dict)
+        if name == build_requests.OPERATION:                                                  # 6.4, branch 27
+            return await build_requests.perform(
+                rt, request=request, caller=caller, session=session, token=context["token"], contract=contract,
+                raw=raw, body=body, parsed=parsed, surface="mcp", credentials=credentials_and_contract,
+                ask_policy=ask_policy, parameters_payload=parameters_payload)
         return await perform(request, caller, session, context["token"], contract, name, raw, body, parsed, "mcp")
 
     mcp_surface = McpSurface(version=str(generated.release.get("release") or "0"), tools_of=tools_of,
@@ -814,6 +821,10 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
     async def operation_route(contract: str, operation: str, request: Request,
                               caller: Caller = Depends(require_caller("agent-*", "ask-service")),
                               session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
+        if operation == build_requests.OPERATION:                                            # 6.4, branch 27
+            return await build_requests.handle(rt, request=request, caller=caller, session=session, contract=contract,
+                                               credentials=credentials_and_contract, ask_policy=ask_policy,
+                                               parse_body=parse_body, parameters_payload=parameters_payload)
         return JSONResponse(await run_operation(request, caller, session, contract, operation))
 
     return app

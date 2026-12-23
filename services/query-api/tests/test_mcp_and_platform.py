@@ -180,8 +180,10 @@ def test_the_other_region_tool_answers_as_its_rest_path_until_branch_34(instance
     assert "34" in result["structuredContent"]["error"]["message"]
 
 
-def test_platform_operations_of_later_branches_are_501_tool_results(instance):
-    result = result_of(instance.call_tool("request_build", {"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}))
+def test_latest_value_is_a_501_tool_result_until_branch_30(instance):
+    token, claims = instance.session(agent="trading", scope="eu-m001", holder="agent-trading-m001")
+    result = result_of(instance.call_tool("latest_value", {"series": "TICK-INS-GL-0001"}, contract="trading",
+                                          token=token, claims=claims))
     assert result["isError"] is True and result["structuredContent"]["status"] == 501
 
 

@@ -56,19 +56,31 @@ The type check and the unit tests also run when the front door is built
 | W20 | the sentence, reference and action are the same as HTTP error and as `error` event | `screens.test.tsx` (HTTP 403 with reference); `conversation.test.tsx` (event with reference and "Try again"); one component, `RefusalPanel` |
 | W21 | a code missing from the table: its `message` and "(code: ...)" | `text.test.ts` |
 | - | every code of portal.md 6, 7.4, 7.7 and 8.4 has an entry in `src/text/refusals.ts` | `text.test.ts` |
-| W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (the build flow itself: branch 27, WEB-14) |
+| W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (false); `buildOne.test.tsx` (true, and the build flow itself, WEB-14) |
 | W23 | 401 on any call: data dropped, `/signin?next=<route>` | `http.test.ts`; `screens.test.tsx` |
 | W25 | 403 `csrf_failed`: one `GET /api/v1/me`, one retry, then the error | `http.test.ts` |
 | W26 | `/signin?error=` each of the four codes | `screens.test.tsx` |
 | W27 | stored turn `restricted_since`, `erased`, `none`; 403 `not_entitled`; also `shown` without a receipt (not shown, never as verified) and `pending` (the stream opens) | `conversation.test.tsx` |
 | W29 | empty context list: the sentence of 5.2; Ask cannot be reached | `screens.test.tsx` |
 
+## Branch 27: "Build one" (WEB-14)
+
+| Id | Level | What | Where | Result |
+|---|---|---|---|---|
+| WEB-14 | L1 (component) | Ask with the Risk agent and an earlier date (as-of and as-known-on 30 Jun 2026): the stream's `no_build_for_time_pair` with `can_build` shows "No view exists for that date." and "Build one (takes minutes)"; the click sends the same question as a new turn (`conversation_id: null`) with `build_if_missing: true` and the same time pair, agent and shown model routes; the new turn's progress lines "Building a view for that date: queued / building / testing / ready. This takes minutes.", each replacing the one before, no answer text before `done`; then "Evidence verified", the Time tab "True as of 30 Jun 2026, as known on 30 Jun 2026", the Withheld tab names `internal.engagements` as left out | `src/screens/buildOne.test.tsx` | pass |
+| WEB-14 | L4 | the same on the platform, in a browser | the server side: `services/ask-service/checks/build_on_request_check.sh`; the browser case: branch 36 (`tests/e2e`) | not run yet - integration |
+
+No screen code changed in branch 27: the "Build one" action, the progress lines and the
+left-out sentence were built in branch 23; branch 27 adds the test of the whole flow. Measured
+with the image's `test` stage: type check clean, oxlint 0 warnings and 0 errors, 97 unit tests
+in 8 files pass, WEB-02: the committed client (66 files) equals the generated one.
+
 ## Not in this branch
 
 | Case | Delivered by |
 |---|---|
 | WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
-| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14; 31: WEB-20, WEB-21; 32: WEB-15, 16, 19, 22; 36: the rest) |
+| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14, at L1 above; 31: WEB-20, WEB-21; 32: WEB-15, 16, 19, 22; 36: the rest) |
 | W5, W6, W7 (follow-up, feedback, pin, History, Library) | branch 32; the screens are placeholders here |
 | W11, W15, W16, W24, W28 (steward and oversight) | branch 31 |
 | W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |

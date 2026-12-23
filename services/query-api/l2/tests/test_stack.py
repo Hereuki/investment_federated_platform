@@ -329,9 +329,8 @@ def test_qry_27_generated_requests_against_the_openapi_document_rest_part(agent,
 
 
 @pytest.mark.contract
-@pytest.mark.xfail(strict=True, reason="expected to fail until 27 feat/serving-builds-on-request (request_build) "
-                                       "and 34 feat/xregion-broker (the other-region form); the platform operations "
-                                       "of 26: test_platform_mcp.py")
+@pytest.mark.xfail(strict=True, reason="expected to fail until 34 feat/xregion-broker (the other-region form); "
+                                       "request_build: step 7b; the platform operations of 26: test_platform_mcp.py")
 def test_qry_27_platform_operations_and_the_other_region_form():
     document = json.load(open("/app/generated/openapi/risk.openapi.json"))
     contract = json.load(open("/app/generated/contracts/risk.json"))
@@ -339,8 +338,8 @@ def test_qry_27_platform_operations_and_the_other_region_form():
     session = lib.open_session()
     statuses = []
     for path, item in document["paths"].items():
-        if item["post"]["operationId"] in templates:
-            continue
+        if item["post"]["operationId"] in templates or item["post"]["operationId"] == "request_build":
+            continue  # request_build queues a real build: step 7b (test_builds_on_request.py)
         schema_doc = item["post"]["requestBody"]["content"]["application/json"]["schema"]
         valid = _requests(schema_doc)[0][1]
         statuses.append(lib.call(session["holder"], lib.QUERY, "POST", path, json_body=valid,

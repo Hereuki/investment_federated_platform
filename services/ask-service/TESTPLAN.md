@@ -55,9 +55,23 @@ it was shown), 6 (rule, similarity, role default below the threshold and with em
 chosen, another role's agent, no live view), 7, 8 (no token, wrong audience, expired token on the
 stream, a system token, an agent's assertion), 9, 10, 11, 12 (false `done`, a stream that never
 ends), 13, 14 (shown, restricted since, context lost, erased, another person), 15, 16, 17, 18 (no
-view without `build_if_missing`, a live fixed view, the daily cap; the build going live is strict
-xfail, branch 27), 19, 20, 21, 22 (an agent identity on the pass-through), 23, 24, 25; case 26 with
+view without `build_if_missing`, a live fixed view, the daily cap; since branch 27 also the build
+going live with every `build_progress` state and the left-out sources passed on, a request
+refused or failed, not ready in time, `no_free_slot` asked once), 19, 20, 21, 22 (an agent identity on the pass-through), 23, 24, 25; case 26 with
 the broker stopped passes, the leg itself is strict xfail (branch 34).
+
+## Branch 27: builds on request (case 18, ARK-08)
+
+| Case | Level | Test | Result |
+|---|---|---|---|
+| case 18, ARK-08 (L1 part) | L1 | `tests/test_turn_paths.py::test_case18_ark08_an_earlier_date_built_on_request_is_answered` (the strict xfail of branch 21 is gone): `request_build` with the turn's session, `build_requested`, `build_progress` queued, building, testing, live, the request read with the turn's wall scope, answered, `sources_left_out` passed on; `test_case18_a_requested_build_that_is_refused_or_fails_ends_the_turn_refused` (3 variants: `no_free_slot`, `time_pair_not_allowed`, `build_failed`; no run opened), `test_case18_a_requested_build_not_ready_in_time_is_build_not_ready`, `test_case18_no_free_slot_at_request_build_ends_the_turn_refused` (asked once) | pass |
+| case 18, ARK-08 | L3 | `l3/tests/test_build_on_request.py` (slim cell, real query-api, registry, builder, slots, gateway, agent): refused with `can_build`; then built and answered with the earlier figure of P1, the fixed time pair, structural tests only; the build expired again | not run yet - integration |
+| ARK-08, QRY-22, BLD-19, REG-08 on the full stack | L4 | `checks/build_on_request_check.sh` | not run yet - integration |
+
+Found while writing it: the poll of a request at the registry carried no `wall_scope`; the
+registry answers 422 to a session caller without it (5.7), so every build-one turn would have
+ended `registry_api_unavailable`. Fixed in `app/turns.py`; the stand-in now refuses the poll
+without it, as the registry does.
 
 ## Measured runs
 
@@ -67,6 +81,7 @@ branch:
 | Run | Result |
 |---|---|
 | L1 `docker build ... --target test` | 150 passed, 3 xfailed (strict: ASK-23 branch 31, case 18 build on request branch 27, case 26 leg branch 34) in 25 s |
+| L1, branch 27 (`--build-context ifp/python-base=docker-image://<base of this branch>`) | 156 passed, 2 xfailed (strict: ASK-23 branch 31, case 26 leg branch 34) in 32 s |
 | L2 `sh services/ask-service/checks/l2.sh` | all steps ok in 2 min 22 s: no volume declared, five routing forms and no test form in the image; two instances started together: migrations applied by one (`migrations_applied` 1 and 0), `release.loaded` twice; main suite 6 passed; restart during a turn: interrupted, readable, `release.loaded` once more, nothing applied; database stopped: 503 `platform_db_unavailable` before any session; back without a restart; memory peak 60 MiB of 256 without swap; read-only root; exit code 0 on stop for both; no text in the logs |
 | L3 `sh services/ask-service/checks/l3.sh` | all steps ok in 4 min 9 s (first-builds-eu 146 s): `/readyz` all true with `local_model` true; slim suite 6 passed, 4 xfailed (ASK-17, ASK-19, ASK-20 branch 32; ASK-24 branch 35); ask-service's log without question, statement, fact value, token or wall marker; memory peak 79 MiB of 256; exit code 0 on stop |
 | stack `COMPOSE="docker compose -p ifp-main" sh services/ask-service/checks/slice_check.sh` | all ok, after `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main up --build -d` on new volumes (288 s; welcome exited 0, EU 8 of 8 and US 8 of 8 live, "local model: ready"): turn routed to risk by rule, model route local/stub; events in order; answered, verified; one verified envelope; MOMENTUM -0.12 from -0.19 to -0.31, then SIZE 0.08, then VALUE 0.05; 8 citations verified; no wall marker; receipt `evt_...`; `GET /v1/turns/{id}` shown with the same text and receipt; `ask.turn` holds ids and states only; the session closed with `answer_filed`; audit verify intact (EU 146 events, 0 findings). The checks of branches 18 and 20 stayed all ok; both cells' trails intact; ask-service at 57 MiB (EU) and 56 MiB (US) |

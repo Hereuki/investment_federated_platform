@@ -18,7 +18,7 @@ Full plan: `docs/test-plans/agent-risk.md`. The cases of the runtime itself are 
 
 | Case | Where |
 |---|---|
-| ARK-03, the answer of record | `sh agents/_runtime/checks/l3.sh` step 3, and `sh agents/_runtime/checks/slice_check.sh` on the running platform: the 8 facts of `factor_exposure_changes`, largest change first (MOMENTUM -0.12, SIZE 0.08, VALUE 0.05), values equal the envelope's |
+| ARK-03, the answer of record | `sh agents/_runtime/checks/l3.sh` step 3, and `sh agents/_runtime/checks/slice_check.sh` on the running platform: the 8 facts of `factor_exposure_changes`, largest change first, as `risk-slice` expects them (`docs/contracts/demo-world.md`, section 8); the answer's values equal the envelope's |
 | ARK-03, the filed answer and its receipt | branch 21 (`test_ark03_*`, expected to fail) |
 
 ## Later (written, expected to fail)

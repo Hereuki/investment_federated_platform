@@ -219,8 +219,9 @@ JSON (`Content-Type: application/json`), never a stream.
 | any other method | JSON-RPC error `-32601` (method not found) |
 
 The two headers the revision requires on a POST (`Mcp-Method`, `Mcp-Name`) are set by the
-client library; the server refuses a POST whose `Mcp-Method` differs from the body's `method`
-with HTTP 400 `validation_failed`.
+client library; the server refuses a POST whose `Mcp-Method` differs from the body's `method`,
+or whose `MCP-Protocol-Version` is not `2026-07-28`, with HTTP 400 `validation_failed` (no
+audit pair: no operation was named yet).
 
 Example, the same call as 5.1:
 
@@ -375,13 +376,18 @@ searched by cosine distance on the query API's own connection as the build's rea
 | Fact field | Value |
 |---|---|
 | `statement` | the chunk's `text` (composed by the builder from the projection spec, never by a model) |
-| `subject` | `class` = the chunk's `subject_class`, `id` = `subject_id`, `label` = `subject_id` |
+| `subject` | `class` = the chunk's `subject_class` as an ontology term (the chunk table holds it in snake case, `issuer`: it is written `ifp:Issuer`), `id` = `subject_id`, `label` = `subject_id` |
 | `values` | `chunk_id`, `profile`, `similarity` (string, 0 to 1, three decimals: 1 minus the cosine distance), `refs` (string: the chunk's referenced entities, each as `<class in snake_case>/<id>`, sorted, separated by one space; for example, from a Risk build, `"holding/HLD-PRT-EU-M001-INS-GL-0042 instrument/INS-GL-0042 issuer/ISS-GL-0042 mandate/MND-EU-001 portfolio/PRT-EU-M001"`: the mandate is there because its name stands in the text of the chunk) |
 | `provenance` | `data_product` = the chunk's `source`; `valid_from`, `known_at` from the chunk; `valid_to` null; the rest from `source_stamp` |
 
 ```json
 { "text": "pending deals in utilities", "limit": 3, "profile": null, "subject_class": null }
 ```
+
+`truncated` is false: the nearest `limit` chunks are the whole answer asked for. The distance is
+computed for every chunk of the build (exact search; a build holds a few hundred chunks), so a
+filter or the restriction rule never makes the answer shorter than `limit` while more chunks
+remain.
 
 ### 6.2 `series_at` - points of a series, as the build holds them
 
@@ -392,7 +398,8 @@ searched by cosine distance on the query API's own connection as the build's rea
 | `limit` | integer | no (default 30) | 1 to 500 |
 
 Reads the build's `tick_slice` table (the series the projection spec names, at the build's time
-pair). Envelope `kind = "series"`. One fact per point, newest first:
+pair). Envelope `kind = "series"`; `truncated` is true when the series holds more points within
+the dates than `limit`. One fact per point, newest first:
 
 | Fact field | Value |
 |---|---|
@@ -512,7 +519,12 @@ Envelope `kind = "catalog"`, `build = null`,
 `time_pair = { "mode": "latest", "as_of": <today>, "known_at": <now> }`,
 `withheld = { "items_outside_view": 0, "standing_restriction_notice": false }`. One fact per
 entry; `subject.class` is `ifp:DataProduct` (or the term's kind), `provenance.data_product` is
-the product id, the other provenance fields are null except `synthetic`.
+the product id, the other provenance fields are null except `synthetic` (and `freshness_ok`,
+which is false: a catalog fact describes no data of a build). The statement is composed by the
+query API from the catalog's values, one fixed sentence per kind (for example
+`"alternative.esg_scores has a quality score of 0.950 against a target of 0.980."`). The
+product named in `product` (first four kinds) and the term (`glossary_term`) are required
+there and refused elsewhere (422 `validation_failed`).
 
 | `kind` | `values` of each fact |
 |---|---|
@@ -813,3 +825,9 @@ container that holds two small build schemas. Barrier cases are repeated in the 
   the other cell.
 - `QUERY_ENGINE` reserves the fall-back to SQL translated at build time; the default is `ontop`.
 - The live store has one barrier of its own for walls; this is a stated limit of the demo.
+- (Branch 26) `catalog_lookup` has the kind `stale` (`GET /v1/products?stale=true` at the
+  catalog), so "which data products are stale" has an operation; "which builds are live" has
+  none on purpose: no platform operation reads the registry's list of builds, and an agent
+  learns a build only from the `build` of its own envelopes.
+- (Branch 26) A refusal of the MCP POST before any operation is named (header or revision) is
+  HTTP 400 without an audit pair, like the other checks before step 6.

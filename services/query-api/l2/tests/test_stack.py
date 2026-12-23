@@ -329,8 +329,9 @@ def test_qry_27_generated_requests_against_the_openapi_document_rest_part(agent,
 
 
 @pytest.mark.contract
-@pytest.mark.xfail(strict=True, reason="expected to fail until 26 feat/access-query-api-mcp-and-platform-ops, "
-                                       "27 feat/serving-builds-on-request and 34 feat/xregion-broker")
+@pytest.mark.xfail(strict=True, reason="expected to fail until 27 feat/serving-builds-on-request (request_build) "
+                                       "and 34 feat/xregion-broker (the other-region form); the platform operations "
+                                       "of 26: test_platform_mcp.py")
 def test_qry_27_platform_operations_and_the_other_region_form():
     document = json.load(open("/app/generated/openapi/risk.openapi.json"))
     contract = json.load(open("/app/generated/contracts/risk.json"))

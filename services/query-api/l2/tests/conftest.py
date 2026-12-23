@@ -14,6 +14,9 @@ MARKERS = {
     "audit_down": "audit-service stopped",
     "slot_down": "the slot of the live build stopped",
     "release": "QRY-31: release.loaded of query-api in the audit trail",
+    "platform": "branch 26: MCP with the official client, the platform operations on real builds and services",
+    "fakereg_platform": "QRY-13: semantic_search and series_at with a registry that points at another scope's build",
+    "sql": "QRY-29, case 34: query-api-sql-eu (QUERY_ENGINE=translated_sql) gives the facts of query-api-eu",
 }
 
 

@@ -6,11 +6,11 @@ envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4; the 
 `docs/contracts/api/opa-policy.md`, section 6. Test plan: `docs/test-plans/query-api.md` and
 `TESTPLAN.md` here.
 
-## What is built (branch 18) and what is not yet
+## What is built (branches 18, 26) and what is not yet
 
 | Container (`QUERY_API_MODE`, `IFP_SERVICE`) | State |
 |---|---|
-| `query-api-<cell>` (`agents`, `query-api`) | **real**, REST surface (below) |
+| `query-api-<cell>` (`agents`, `query-api`) | **real**: REST and MCP surfaces, the platform operations `semantic_search`, `series_at`, `catalog_lookup` (below) |
 | `steward-query-<cell>` (`steward`, `steward-query`) | stub: `/healthz`, `/readyz` 200, everything else 501. Branch 31 |
 | `systems-query-<cell>` (`systems`, `systems-query`) | stub. Branch 33 |
 | `xregion-query-<cell>` (`xregion`, `xregion-query`, profile `xregion`) | stub. Branch 34 |
@@ -19,11 +19,11 @@ Paths of the agents instance:
 
 | Path | State |
 |---|---|
-| `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4 |
-| the same path, a platform operation | 501 `not_implemented` after the credential checks (steps 1 to 5): `semantic_search`, `series_at`, `catalog_lookup` branch 26; `request_build` branch 27; `latest_value` branch 30 |
+| `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4; with `QUERY_ENGINE=translated_sql` the template's stored SQL instead of the slot (branch 26) |
+| the same path, a platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6). 501 `not_implemented` after the credential checks (steps 1 to 5): `request_build` branch 27; `latest_value` branch 30 |
 | `POST /v1/_platform/restriction_check` (5.5) | built |
 | `GET /openapi/<contract>.json` (5.3) | built |
-| `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | 501 after the credential checks (another contract: 404). Branch 26 |
+| `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | built (branch 26): the official MCP Python SDK (`mcp==2.4.0`, the agents' version), stateless, revision 2026-07-28, plain JSON; `tools/call` runs the same function as REST (`app/mcp_surface.py`) |
 | `POST /v1/<contract>/<operation>/other-region` (9.1) | 501 after the credential checks, for a total (another operation: 404). Branch 34 |
 | `GET /healthz`, `GET /readyz` (5.7) | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry`, `build_creds`, `live_db` |
 | `release.loaded` at every start | built, in the background, retried (1 s, doubling, at most 30 s) until audit-service takes it |
@@ -96,11 +96,48 @@ and any other refusal (a defect here) -> 500 `internal_error`.
   `session_state_unavailable`, `audit_unavailable`, `policy_unavailable`,
   `registry_api_unavailable`, `build_unavailable`; 504 `query_timeout`. Until their branches:
   501 `not_implemented` for the platform operations, MCP and the other-region form (the gateway
-  records it as `operation_failed`).
+  records it as `operation_failed`). Since branch 26 the MCP surface and `semantic_search`,
+  `series_at`, `catalog_lookup` answer.
 - **Other region**: `POST /v1/<contract>/<operation>/other-region` for an operation with
   `aggregate: true` (risk: `holding_totals`; MCP tool `<operation>__other_region`) answers 501
   until branch 34; the envelope will then have `operation.name` `<operation>/other-region` and
   `origin` set.
+
+### Branch 26: the MCP surface and the platform operations
+
+- **MCP**: `POST http://query-api-<cell>:8000/mcp/<contract>`, one JSON-RPC request per POST,
+  the same two credentials as REST (a new assertion per POST, `pth` `/mcp/<contract>`), the
+  headers `Mcp-Method` (= the body's `method`) and `MCP-Protocol-Version: 2026-07-28` (both
+  set by the official client; otherwise HTTP 400 `validation_failed`). Methods: `server/discover`,
+  `tools/list` (the generated tool list, unchanged), `tools/call`; any other is JSON-RPC
+  -32601. Steps 1 to 4 refuse at the HTTP level with the platform's error body (a 401 has
+  `WWW-Authenticate: Bearer resource_metadata="http://query-api-<cell>:8000/.well-known/oauth-protected-resource/mcp/<contract>"`);
+  a contract that is not the token's is HTTP 404. Every refusal after that is a tool result with
+  `isError: true` and `structuredContent: {"status": <the REST status>, "error": {...}}`; an
+  envelope is `structuredContent` (and the same JSON as text in `content[0]`). The tool
+  `<op>__other_region` of a total answers 501 (branch 34), `request_build` 501 (27).
+- **Parity**: both surfaces call one function (`perform` in `app/api.py`); the bodies differ only
+  in `envelope_id`, `issued_at`, `audit_ref`, the fact id prefixes and `operation.surface`
+  (L1 `test_qry_19_*`, L3 with the official client `test_qry_19_case_2_*`, L4 in the agents'
+  own containers: `agents/_runtime/checks/teams/stack_check.sh` step 5b).
+- **`semantic_search`** (6.1): the text goes to `embedding-<cell>` (`POST /embed`, real TEI with
+  bge-small-en-v1.5 on the full stack and in L2/L3) after `query.opened` and the policy; the
+  build's `chunk` table is searched as the build's reader with the identity check in the SQL,
+  exact (every distance computed), restricted chunks (any entry of `refs`) left out before the
+  limit. Envelope `kind` `search`, `template_version` `platform`, `truncated` false.
+- **`series_at`** (6.2): `tick_slice` of the build, newest first, `limit + 1` read for
+  `truncated`; values `48.20` (at least two decimals, no trailing zeros).
+- **`catalog_lookup`** (6.5): no build; `catalog-api` with the caller's session token (its wall
+  filter), the restriction list of the registry (step 14 without a build); kinds
+  `data_product`, `quality`, `freshness`, `lineage`, `glossary_term`, `quality_below_target`
+  and `stale` (new in branch 26: `GET /v1/products?stale=true`). The catalog's 404 is
+  `facts: []`. Envelope `build` null.
+- **The reserved fall-back** (decision D14): every graph template of the release carries
+  `translated_sql` (the compiler's `build --translate`, `compiler/README.md`). With
+  `QUERY_ENGINE=translated_sql` an instance runs that SQL on serving-db as the build's reader
+  instead of the slot (not even the `ASK` probe goes to the slot; the SQL probe runs as always).
+  It starts only if every graph template of its contracts has the member (exit 2 otherwise).
+  The platform runs `ontop`; L3 runs a second instance with `translated_sql` and compares.
 
 ### Branch 21, ask-service
 
@@ -131,14 +168,16 @@ and never shows a value.
 | `IFP_CELL`, `IFP_REGION`, `IFP_SERVICE`, `QUERY_API_MODE` | all | set by Compose | `IFP_SERVICE` must be the identity of the mode |
 | `IFP_KEYS_DIR`, `IFP_LOG_LEVEL` | all | `/run/ifp/keys`, `info` | |
 | `SESSION_URL`, `OPA_URL`, `REGISTRY_URL`, `AUDIT_URL` | all | set by Compose | the cell's session-service, opa, registry-api, audit-service |
-| `CATALOG_URL` | agents, systems | set by Compose | read, used by branch 26 |
-| `EMBEDDING_URL`, `LIVE_DB_HOST`, `LIVE_DB_NAME`, `IFP_PW_LIVE_READER`, `XREGION_URL` | agents | set by Compose | `live_db` of `/readyz`; the rest used by branches 26, 30, 34 |
+| `CATALOG_URL` | agents, systems | set by Compose | `catalog_lookup` |
+| `EMBEDDING_URL` | agents | set by Compose | `semantic_search` (the embedding server, no credential: its network protects it) |
+| `LIVE_DB_HOST`, `LIVE_DB_NAME`, `IFP_PW_LIVE_READER`, `XREGION_URL` | agents | set by Compose | `live_db` of `/readyz`; the rest used by branches 30, 34 |
 | `SLOT_URL_TEMPLATE`, `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the slots (`{nn}` two digits), the build tables, the credential files |
 | `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | branch 31 |
 | `QUERY_TIMEOUT_SECONDS` | all | `20` | time limit of one operation (1 to 120) |
 | `QUERY_ENGINE` | agents | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
 | `BUILD_DB_POOL_MAX` | agents | `4` | connections per build at most (1 to 4) |
-| `LIVE_FRESH_SECONDS`, `MCP_ALLOWED_HOSTS` | agents | `60`, `*` | read; used by branches 30 and 26 |
+| `LIVE_FRESH_SECONDS` | agents | `60` | read; used by branch 30 |
+| `MCP_ALLOWED_HOSTS` | agents | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
 
 ## Start-up and health
 
@@ -243,14 +282,41 @@ Where the contract was silent or two readings were possible:
    when the template is not known) and `values.refs`.
 10. **`call.refused`** is written for steps 3 and 5 here; for steps 1, 2 and 4 by
     `ifp_common.deps`. A refusal stands whether or not the event could be written.
-11. **The platform operations, MCP and the other-region form** answer 501 after the credential
+11. **`request_build`, `latest_value` and the other-region form** answer 501 after the credential
     checks (an unknown or foreign operation is 404 first), without an audit pair: nothing is read.
 12. **The image also holds `catalog/glossary.json`**, for the classes that describe a person
     (`describes_person`): the data subjects of the envelope payload (api/audit-service.md 4.3).
     Section 2 of the contract does not list it.
-13. **`QUERY_ENGINE=translated_sql`** is built but cannot be used yet: no committed template
-    carries `translated_sql` (the contract says `risk/fund_holding_weight` does). QRY-29 and
-    case 34 wait for branch 26 and a compiler run with `--translate`.
+13. **`QUERY_ENGINE=translated_sql`** (branch 26): the stored SQL returns an entity's address as
+    text; `run_translated` types a value that starts with the entity address base as `uri`, as
+    Ontop's answer does, so the facts of both engines are the same (case 34). Every `$n` of the
+    stored SQL is bound in order from `parameters` (repeats allowed: `_build_id` is bound once
+    per identity sub-query).
+14. **The MCP POST** (branch 26) is checked before the SDK sees it: `Mcp-Method` must equal the
+    body's `method` and `MCP-Protocol-Version` must be `2026-07-28` (HTTP 400
+    `validation_failed`), so every call goes through the stateless single-exchange path of the
+    SDK (no handshake, no MCP session). The SDK runs in JSON mode inside the request; the
+    request's caller, session and contract reach the tool handler in the ASGI scope. Arguments
+    are taken from the body parsed with decimals, as on REST (a float never passes through binary
+    floating point). A POST larger than 1 MiB is HTTP 400; arguments over 16 KiB are 422 after
+    `query.opened`, as a REST body.
+15. **`tools/list`** writes no audit pair (as the OpenAPI document of 5.3); an unknown tool is
+    `call.refused` and a 404 tool result.
+16. **`semantic_search`**: the subject's class is written as an ontology term whatever form the
+    build table holds (`issuer` -> `ifp:Issuer`; `tick_slice` holds `Instrument`); the
+    `subject_class` filter matches every such form. The similarity is clamped to 0..1 and
+    written with three decimals (round half up). The search is exact (`ORDER BY` the similarity,
+    not the indexed distance), so the HNSW index cannot drop rows a filter removed.
+17. **The embedding server** is called without a credential (it has none); 429 is waited for
+    (1 s, three times); any other 4xx is logged `embedding_caller_error` and never retried; no
+    connection or 503 is tried again within 3 seconds (it may be starting), then 503
+    `embedding_unavailable`. The probe of the build runs before the text is embedded, so a
+    wrong build never reaches the embedding server.
+18. **`catalog_lookup`**: one fixed sentence per kind, composed from the catalog's values;
+    `subject.class` `ifp:DataProduct` (the term's `kind` for a glossary term, as the contract
+    says); `provenance.freshness_ok` false. A product is required for the first four kinds and
+    refused for the others; a term only for `glossary_term` (422). List kinds read every page
+    of the catalog (at most 500 products).
 
 ## Measured
 

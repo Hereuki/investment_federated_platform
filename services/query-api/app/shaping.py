@@ -294,6 +294,224 @@ def fact_is_restricted(fact: dict, entity_columns: set[str] | None, restricted: 
     return False
 
 
+# ------------------------------------------------------------------ platform operations (6.1, 6.2, 6.5)
+
+
+def ontology_class(name: str | None) -> str | None:
+    """A class as an ontology term, whatever form a build table holds: `issuer` (the chunk
+    table: snake case), `Instrument` (the tick table: the local name) or `ifp:Issuer`."""
+    if not name:
+        return None
+    if ":" in name:
+        return name
+    if "_" in name or name.islower():
+        return "ifp:" + "".join(part.capitalize() for part in name.split("_"))
+    return "ifp:" + name
+
+
+def class_forms(term: str) -> list[str]:
+    """The forms a class may have in a build table, for the subject_class filter of a search."""
+    local = term.split(":", 1)[-1]
+    return sorted({term, local, re.sub(r"(?<!^)(?=[A-Z])", "_", local).lower()})
+
+
+def series_decimal(value) -> str:
+    """A numeric(20,8) value of series_at (and latest_value): no trailing zeros, at least two
+    decimal places (api/query-api.md 6.2): 48.20, 0.125."""
+    number = decimal.Decimal(str(value)).normalize()
+    if number.is_zero():
+        number = abs(number)
+    if number == number.to_integral_value() or -number.as_tuple().exponent < 2:
+        number = number.quantize(decimal.Decimal("0.01"))
+    return format(number, "f")
+
+
+def _date_text(value) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat()[:10] if hasattr(value, "isoformat") else str(value)[:10]
+
+
+def _moment_text(value) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime.datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=datetime.timezone.utc)
+        return value.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return utc_timestamp(str(value))
+
+
+def _provenance(stamps: dict, product: str | None, valid_from, known_at, build_synthetic: bool) -> dict:
+    stamp = stamp_of(stamps, product)
+    return {
+        "data_product": product,
+        "owner": stamp.get("owner"),
+        "valid_from": _date_text(valid_from),
+        "valid_to": None,
+        "known_at": _moment_text(known_at),
+        "quality_score": stamp.get("quality_score"),
+        "freshness_ok": stamp.get("freshness_ok") is True,
+        "synthetic": bool(stamp["synthetic"]) if "synthetic" in stamp else bool(build_synthetic),
+    }
+
+
+def search_facts(rows: list[dict], envelope_id: str, stamps: dict, build_synthetic: bool,
+                 restricted: frozenset[str]) -> tuple[list, list]:
+    """semantic_search (6.1): one fact per chunk, nearest first. A chunk that references a
+    restricted entity (any entry of its refs) is left out - the SQL already left it out before
+    the limit; this is the second look, on what came back. Returns (facts, entities)."""
+    facts, entities = [], []
+    for row in rows:
+        refs = sorted(str(ref) for ref in (row.get("refs") or []))
+        if any(ref.split("/", 1)[-1] in restricted for ref in refs) or row.get("subject_id") in restricted:
+            continue
+        similarity = decimal.Decimal(str(row["similarity"]))
+        similarity = min(max(similarity, decimal.Decimal(0)), decimal.Decimal(1))
+        facts.append({
+            "fact_id": f"{envelope_id}:{len(facts) + 1}",
+            "statement": str(row["text"]),
+            "subject": {"class": ontology_class(row.get("subject_class")), "id": row.get("subject_id"),
+                        "label": row.get("subject_id")},
+            "values": {"chunk_id": row["chunk_id"], "profile": row.get("profile"),
+                       "similarity": fixed(similarity, 3), "refs": " ".join(refs)},
+            "provenance": _provenance(stamps, row.get("source"), row.get("valid_from"), row.get("known_at"),
+                                      build_synthetic),
+            "live": False,
+        })
+        entities.append(sorted(ID_BASE + ref for ref in refs if "/" in ref))
+    return facts, entities
+
+
+def series_facts(rows: list[dict], limit: int, envelope_id: str, stamps: dict, build_synthetic: bool,
+                 restricted: frozenset[str]) -> tuple[list, bool, list]:
+    """series_at (6.2): one fact per point, newest first. The series' subject counts for the
+    restriction rule (4.2). Returns (facts, truncated, entities)."""
+    truncated = len(rows) > limit
+    facts, entities = [], []
+    for row in rows[:limit]:
+        if row.get("subject_id") in restricted:
+            continue
+        value, moment = series_decimal(row["value"]), _moment_text(row["ts"])
+        unit = row.get("unit") or ""
+        cls = ontology_class(row.get("subject_class"))
+        facts.append({
+            "fact_id": f"{envelope_id}:{len(facts) + 1}",
+            "statement": f"{row['series_id']} was {value} {unit} at {moment}.".replace("  ", " "),
+            "subject": {"class": cls, "id": row.get("subject_id"), "label": row["series_id"]},
+            "values": {"series": row["series_id"], "ts": moment, "value": value, "unit": row.get("unit"),
+                       "kind": row.get("kind")},
+            "provenance": _provenance(stamps, row.get("source"), moment[:10] if moment else None, row.get("known_at"),
+                                      build_synthetic),
+            "live": False,
+        })
+        snake = re.sub(r"(?<!^)(?=[A-Z])", "_", (cls or ":").split(":", 1)[-1]).lower()
+        entities.append([f"{ID_BASE}{snake}/{row.get('subject_id')}"] if cls and row.get("subject_id") else [])
+    return facts, truncated, entities
+
+
+CATALOG_CLASS = "ifp:DataProduct"
+
+
+def _catalog_fact(number: int, envelope_id: str, statement: str, subject: dict, values: dict, product: str | None,
+                  synthetic: bool) -> dict:
+    return {
+        "fact_id": f"{envelope_id}:{number}",
+        "statement": statement,
+        "subject": subject,
+        "values": values,
+        "provenance": {"data_product": product, "owner": None, "valid_from": None, "valid_to": None,
+                       "known_at": None, "quality_score": None, "freshness_ok": False, "synthetic": bool(synthetic)},
+        "live": False,
+    }
+
+
+def _text(value) -> str | None:
+    return None if value is None else str(value)
+
+
+def _quality_values(product: dict) -> dict:
+    quality = product.get("quality") or {}
+    return {"product": product.get("product_id"), "score": _text(quality.get("score")),
+            "target": _text(quality.get("target")), "measured_at": _text(quality.get("measured_at"))}
+
+
+def _quality_statement(values: dict) -> str:
+    if values["score"] is None:
+        return f"{values['product']} has no quality score yet."
+    return f"{values['product']} has a quality score of {values['score']} against a target of {values['target']}."
+
+
+def _freshness_values(product: dict) -> dict:
+    freshness = product.get("freshness") or {}
+    target = freshness.get("target_seconds")
+    return {"product": product.get("product_id"),
+            "target_seconds": target if isinstance(target, int) and not isinstance(target, bool) else None,
+            "last_loaded_at": _text(freshness.get("last_loaded_at")),
+            "freshness_ok": freshness.get("freshness_ok") is True}
+
+
+def _freshness_statement(values: dict) -> str:
+    if values["last_loaded_at"] is None:
+        return f"{values['product']} has not been loaded yet, so it is not fresh."
+    state = "fresh" if values["freshness_ok"] else "not fresh"
+    return (f"{values['product']} was last loaded at {values['last_loaded_at']}; its freshness target is "
+            f"{values['target_seconds']} seconds, so it is {state}.")
+
+
+def _product_subject(product: dict) -> dict:
+    return {"class": CATALOG_CLASS, "id": product.get("product_id"), "label": product.get("name") or product.get("product_id")}
+
+
+def catalog_facts(kind: str, answer, envelope_id: str, product_id: str | None = None) -> list:
+    """catalog_lookup (6.5; api/catalog-api.md 5.11): one fact per entry. `answer` is the
+    catalog's answer: one product (data_product, quality, freshness), a list of products
+    (quality_below_target, stale), a lineage document (lineage) or a glossary term; None when
+    the catalog answered 404, which gives no facts. Every statement is composed here from the
+    catalog's values; nothing of the caller's is in it."""
+    if answer is None:
+        return []
+    facts = []
+
+    def add(statement, subject, values, product, synthetic):
+        facts.append(_catalog_fact(len(facts) + 1, envelope_id, statement, subject, values, product, synthetic))
+
+    if kind == "data_product":
+        values = {"product": answer.get("product_id"), "family": answer.get("family"), "owner": answer.get("owner"),
+                  "residency": answer.get("residency"), "synthetic": answer.get("synthetic") is True,
+                  "contract_version": _text(answer.get("contract_version"))}
+        add(f"{values['product']} is a {values['family']} data product owned by {values['owner']}, residency "
+            f"{values['residency']}, contract version {values['contract_version']}.",
+            _product_subject(answer), values, values["product"], values["synthetic"])
+    elif kind in ("quality", "quality_below_target"):
+        products = [answer] if kind == "quality" else answer
+        for product in products:
+            values = _quality_values(product)
+            add(_quality_statement(values), _product_subject(product), values, values["product"],
+                product.get("synthetic") is True)
+    elif kind in ("freshness", "stale"):
+        products = [answer] if kind == "freshness" else answer
+        for product in products:
+            values = _freshness_values(product)
+            add(_freshness_statement(values), _product_subject(product), values, values["product"],
+                product.get("synthetic") is True)
+    elif kind == "lineage":
+        product = answer.get("product_id") or product_id
+        for entry in answer.get("upstream") or []:
+            if not isinstance(entry, dict) or entry.get("depth", 1) != 1 or not entry.get("product_id"):
+                continue
+            values = {"product": product, "input": entry["product_id"]}
+            add(f"{product} takes input from {entry['product_id']}.",
+                {"class": CATALOG_CLASS, "id": product, "label": product}, values, product, False)
+    elif kind == "glossary_term":
+        values = {"term": answer.get("term"), "kind": answer.get("kind"), "label": answer.get("label"),
+                  "definition": answer.get("definition"), "domain": answer.get("domain"),
+                  "fibo_iri": answer.get("fibo_iri")}
+        add(f"{values['term']} ({values['label']}): {values['definition']}".rstrip(),
+            {"class": values["kind"], "id": values["term"], "label": values["label"]}, values, None, False)
+    return facts
+
+
 def data_subjects(entities: list, person_classes: frozenset[str]) -> list[str]:
     """data_subject:<Class>/<id> for every entity of a class that describes a person
     (api/query-api.md 10; api/audit-service.md 4.3)."""

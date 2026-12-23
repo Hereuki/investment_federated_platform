@@ -5,8 +5,10 @@
 #   KEEP=1 services/query-api/checks/l2.sh   leave the project running at the end
 #   services/query-api/checks/l2.sh down     only remove the project, its volumes and images
 #
-# Needs Docker with Compose only. Publishes no port, mounts no host folder. Everything it makes is
-# named ifp-t18... and is removed at the end, by name. Another name: L2_PROJECT=<name> ...
+# Needs Docker with Compose only, and the model volume of the platform (ifp-main_models, filled by
+# model-fetch; another: IFP_MODELS_VOLUME=<name>), mounted read-only by the real embedding server
+# (external: never removed). Publishes no port, mounts no host folder. Everything it makes is
+# named ifp-t26... and is removed at the end, by name. Another name: L2_PROJECT=<name> ...
 #
 # Steps (one line "ok" or "FAIL" each; exit code 0 only when all are ok):
 #   0  build: the images; the query-api image declares no volume
@@ -15,11 +17,16 @@
 #   2  query-api-eu is healthy; /readyz names its checks
 #   3  L3: the slice check (QRY-01, QRY-06), the facts against the record and the audit trail,
 #      walls (case 12), refusals (QRY-04, 05, 07, 08, 20), a restriction (QRY-14)
+#   3a branch 26: MCP with the official client (QRY-18, QRY-19), semantic_search on the real
+#      embedding server (QRY-15, case 19, ARS-06, ARS-09), series_at (case 21), catalog_lookup on
+#      the real catalog (QRY-28, case 22, AOP-04), QRY-27 for these operations
+#   3b QRY-13: semantic_search and series_at with a registry that points at another scope's build
+#   3c QRY-29, case 34: query-api-sql-eu (QUERY_ENGINE=translated_sql) gives the facts of query-api-eu
 #   4  QRY-31: release.loaded of query-api in the audit trail
 #   5  QRY-27 (REST part): generated requests against the OpenAPI document of every agent contract,
 #      in every scope with a build
 #   6  QRY-12: a registry that points the session at the build of another wall scope
-#   7  case 13: the build_identity row of the live build altered in serving-db
+#   7  case 13: the build_identity row of the live build altered in serving-db (both engines)
 #   8  callees stopped one at a time: session-service, opa, registry-api, audit-service, the slot
 #   9  start order: query-api restarted while audit-service is stopped; release.loaded written
 #      once audit-service is back
@@ -31,7 +38,7 @@ export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /paths in arguments
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../../.."
 
-PROJECT="${L2_PROJECT:-ifp-t18}"
+PROJECT="${L2_PROJECT:-ifp-t26}"
 export L2_PROJECT="$PROJECT"
 FILE=services/query-api/compose.test.yaml
 C="docker compose -p $PROJECT -f $FILE"
@@ -105,7 +112,8 @@ step "1 the project starts; first-builds-eu makes the EU builds"
 started=$(date +%s)
 if ! $C --progress quiet up -d; then echo "FAIL the project starts"; $C logs --tail 40; [ "${KEEP:-0}" = "1" ] || down; exit 1; fi
 for service in audit-service-eu keycloak catalog-api-eu registry-api-eu session-service-eu opa-eu \
-               projection-builder-eu query-api-eu query-api-fakereg-eu fake-registry-eu; do
+               projection-builder-eu embedding-eu query-api-eu query-api-fakereg-eu query-api-sql-eu \
+               fake-registry-eu; do
   check "$service is healthy" healthy "$service" 600
 done
 code="$(exit_code first-builds-eu 1500)"
@@ -123,6 +131,19 @@ check "/readyz names keys, generated, session_service, policy, audit, registry, 
 step "3 L3: the slice check, the record, the audit trail, walls, refusals, a restriction"
 check "the L3 suite (QRY-01, 04, 05, 06, 07, 08, 14, 20; case 12)" tests l3
 
+step "3a branch 26: MCP, semantic_search, series_at, catalog_lookup"
+check "the platform suite (QRY-15, 18, 19, 27, 28; cases 2, 3, 19, 21, 22; ARS-06, ARS-09; AOP-04)" tests platform
+echo "     | the stale products of eu-public (AOP-04): $(runner cat /scratch/stale-eu-public.json 2>/dev/null)"
+
+step "3b QRY-13: the registry points at another scope's build, for semantic_search and series_at"
+check "QRY-13 (true labels and lying labels)" tests fakereg_platform
+check "query-api-fakereg-eu logged build_identity_alarm with form sql" \
+  sh -c "printf '%s\n' \"\$1\" | grep '\"event\": \"build_identity_alarm\"' | grep -q '\"form\": \"sql\"'" _ "$(qlog query-api-fakereg-eu)"
+
+step "3c QRY-29, case 34: the reserved fall-back QUERY_ENGINE=translated_sql"
+check "query-api-sql-eu gives the facts of query-api-eu (seven templates of four contracts)" tests sql
+check "query-api-sql-eu never called a slot" sh -c "! printf '%s\n' \"\$1\" | grep -q 'slot_'" _ "$(qlog query-api-sql-eu)"
+
 step "4 QRY-31"
 check "release.loaded of query-api carries the fingerprints of the baked files" tests release
 
@@ -136,7 +157,7 @@ check "query-api-fakereg-eu logged build_identity_alarm" has '"event": "build_id
 step "7 case 13: the build_identity row altered"
 build="$(runner python -m lib build risk eu-m001 | tr -d '\r')"
 if serving_sql "BEGIN; SET LOCAL session_replication_role = replica; UPDATE $build.build_identity SET wall_scope = 'eu-m002'; COMMIT;" >/dev/null; then
-  check "case 13: 409 build_identity_mismatch" tests identity_altered
+  check "case 13: 409 build_identity_mismatch (query-api-eu and query-api-sql-eu)" tests identity_altered
   serving_sql "BEGIN; SET LOCAL session_replication_role = replica; UPDATE $build.build_identity SET wall_scope = 'eu-m001'; COMMIT;" >/dev/null
   check "the row is restored" test "$(serving_sql "SELECT wall_scope FROM $build.build_identity" | tr -d '\r')" = "eu-m001"
 else
@@ -167,9 +188,9 @@ check "release.loaded is written once audit-service is back" has '"event": "rele
 check "QRY-31 after the restart" tests release
 
 step "10 the logs (case 30, in small)"
-logs="$(qlog; qlog query-api-fakereg-eu)"
+logs="$(qlog; qlog query-api-fakereg-eu; qlog query-api-sql-eu)"
 check "no parameter value, fact value, password or query text in the logs of query-api" \
-  sh -c "! printf '%s\n' \"\$1\" | grep -q -e 'PRT-EU-M001' -e 'Momentum' -e '-0.31' -e 'throw-away' -e 'SELECT' -e 'PREFIX'" _ "$logs"
+  sh -c "! printf '%s\n' \"\$1\" | grep -q -e 'PRT-EU-M001' -e 'Momentum' -e '-0.31' -e 'throw-away' -e 'SELECT' -e 'PREFIX' -e 'Halcyon' -e 'WALLMARK' -e 'esg_scores'" _ "$logs"
 stats="$(docker stats --no-stream --format '{{.MemUsage}}' "$($C ps -q query-api-eu)")"
 echo "     | query-api-eu memory: $stats (limit 256 MiB)"
 

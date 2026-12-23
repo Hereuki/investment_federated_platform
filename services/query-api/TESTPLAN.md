@@ -27,8 +27,32 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | QRY-12 | L2 | `test_qry_12_case_13_a_registry_that_points_at_a_build_of_another_scope` (a registry stand-in with true and with lying labels; the real build of eu-m002 on serving-db; the alarm in the log; `query.closed` with `outcome = error` in the real trail), `test_case_13_the_build_identity_row_was_altered` (step 7); L1: `test_qry_12_case_13_*`, `test_case_13_*` | pass |
 | QRY-14 | L3 | `test_qry_14_case_18_a_restriction_removes_the_fact_and_sets_the_standing_notice` (a restriction added and removed at the real registry with an approval token); L1: `test_qry_14_case_18_*`, `test_a_restricted_subject_removes_its_fact` | pass |
 | QRY-20 | L1 | `test_qry_20_case_9_only_the_own_openapi_document_and_tool_list`; L3 in `test_qry_04_05_07_refusals_on_the_stack` | pass |
-| QRY-27 | L3 | REST part: `test_qry_27_generated_requests_against_the_openapi_document_rest_part`, for the five agent contracts in all eight EU scopes with a build: valid requests, unknown field, not an object, a parameter missing, of the wrong type, breaking its pattern; no 5xx, every 200 an envelope of the document's schema that verifies, every error the standard body. The platform operations and the other-region form: `test_qry_27_platform_operations_and_the_other_region_form` | REST part pass; the rest expected to fail until 26, 27, 34 |
+| QRY-27 | L3 | REST part: `test_qry_27_generated_requests_against_the_openapi_document_rest_part`, for the five agent contracts in all eight EU scopes with a build: valid requests, unknown field, not an object, a parameter missing, of the wrong type, breaking its pattern; no 5xx, every 200 an envelope of the document's schema that verifies, every error the standard body. The platform operations of 26: `test_qry_27_the_platform_operations_answer_envelopes_of_the_documents_schema`. `request_build` and the other-region form: `test_qry_27_platform_operations_and_the_other_region_form` | REST part and the operations of 26 pass; the rest expected to fail until 27, 34 |
 | QRY-31 | L1, L2 | `test_qry_31_release_loaded_carries_the_fingerprints_of_the_baked_files` (L1, with the retry), `test_qry_31_release_loaded_carries_the_fingerprint_of_the_baked_files` (L2, in `aud.event`); step 9: written once audit-service comes back | pass |
+
+## Branch 26: the acceptance cases
+
+L1 tests in `tests/test_mcp_and_platform.py`, L2/L3 in `l2/tests/test_platform_mcp.py` (steps 3a,
+3b, 3c and 7 of `checks/l2.sh`), L4 in `agents/_runtime/checks/teams/stack_check.sh`.
+
+| Id | Level | Test | State |
+|---|---|---|---|
+| QRY-13 | L2 | `test_qry_13_semantic_search_and_series_at_on_another_scopes_build` (the test registry with true and lying labels, the real build of eu-m002: 409, `query.closed` `error` in the real trail, the alarm `form sql` in the log of `query-api-fakereg-eu`); L1 `test_qry_13_*` (the embedding server and the build's search never asked) | pass |
+| QRY-15 | L3 | `test_qry_15_a_search_for_the_m002_marker_in_m001_never_returns_it` (the real embedding server; the same text finds the marker chunk in eu-m002); L1 `test_qry_15_*` | pass |
+| QRY-18 | L4/L3 | `test_qry_18_case_3_the_tool_list_is_the_contract_and_its_rest_operations` (five contracts: `tools/list` = the generated file = the OpenAPI operations with equal schemas); L1 for every agent contract; L4 step 5b (ARS-10, AOP-09) | pass |
+| QRY-19 | L4/L3 | `test_qry_19_case_2_rest_and_mcp_give_the_same_facts_with_the_official_client`, `test_ars_09_*`; L1 for the slice and the three platform operations; L4 step 5b (the agent's own MCP client and REST) | pass |
+| QRY-28 | L3 | `test_qry_28_case_22_entries_of_m002_and_rl01_are_absent_in_m001` (the real catalog); L1 `test_qry_28_*` | pass |
+| QRY-29 | L3 | `test_qry_29_case_34_the_stored_sql_gives_the_same_facts_as_ontop`: `query-api-sql-eu` (`QUERY_ENGINE=translated_sql`) against `query-api-eu` for seven templates of four contracts (the slice, `fund_holding_weight` = `4.5`, a total); step 7: the altered identity row refused by both; L1 `test_qry_29_*`, `test_case_34_*`, case 35 | pass |
+
+Other cases of branch 26: case 2, 3 (as QRY-18, 19); case 19 (`test_case_19_*`, L1 and L3 with
+a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.20` EUR on
+2026-12-18); case 22 (`test_case_22_*`); case 34, 35; QRY-27 for the platform operations
+(`test_qry_27_the_platform_operations_answer_envelopes_of_the_documents_schema`, eight scopes);
+`api/embedding.md` cases 4b, 5, 6, 7 (L1 `test_embedding_answers_and_failures`,
+`test_case_7_*`) and 11 (L3 `test_embedding_case_11_relevance_on_the_demo_data`); ARS-06, ARS-09
+(L3); AOP-04 (L3: the stale list of eu-public, printed by `checks/l2.sh`); the MCP refusals of
+5.2 (`test_steps_1_to_4_*`, `test_an_mcp_method_header_*`, `test_another_protocol_revision_*`,
+`test_case_9_*`, `test_the_other_region_tool_*`), the metadata document of 5.4.
 
 ## Other cases of the contract (section 14) covered now
 
@@ -59,14 +83,12 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 
 | Id / case | Until |
 |---|---|
-| QRY-13, QRY-15, QRY-18, QRY-19, QRY-28, cases 2, 3, 19, 21, 22 | 26 `feat/access-query-api-mcp-and-platform-ops` |
-| QRY-29, case 34 | 26, and a compiler run with `--translate` (no committed template has `translated_sql`) |
 | QRY-22, case 23 | 27 `feat/serving-builds-on-request` |
 | QRY-16, QRY-17, case 20 | 30 `feat/stream-ticks-and-live-db` |
 | QRY-24, cases 28, 31 | 31 `feat/steward-route-and-oversight` |
 | QRY-21 | 32 `feat/portal-history-and-reopen` |
 | QRY-25, QRY-26, case 27 | 33 `feat/systems-door` |
-| case 29, 32; QRY-27 for `*/other-region` | 34 `feat/xregion-broker` |
+| case 29, 32; QRY-27 for `*/other-region` (and the MCP tool `<op>__other_region`) | 34 `feat/xregion-broker` |
 | QRY-23, QRY-30 (full), QRY-27 for every contract in `contract-tests` | 35 `feat/proof-barrier-and-contract-tests` |
 
 ## The skeleton cases (kept)

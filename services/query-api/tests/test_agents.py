@@ -617,8 +617,7 @@ def test_a_timed_out_operation_is_504(instance):
 
 
 @pytest.mark.parametrize("operation,body,branch", [
-    ("semantic_search", {"text": "Halcyon"}, "26"), ("series_at", {"series": "EOD-INS-GL-0001"}, "26"),
-    ("catalog_lookup", {"kind": "quality_below_target"}, "26"),
+    ("request_build", {"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}, "27"),
 ])
 def test_platform_operations_answer_501_after_the_credentials_until_their_branch(instance, operation, body, branch):
     response = instance.ask(operation, body)
@@ -627,10 +626,15 @@ def test_platform_operations_answer_501_after_the_credentials_until_their_branch
     assert instance.audit.of_type("query.opened") == []
 
 
-def test_mcp_and_other_region_answer_501_until_their_branch(instance):
+def test_latest_value_answers_501_until_branch_30(instance):
+    token, claims = instance.session(agent="trading", scope="eu-m001", holder="agent-trading-m001")
+    response = instance.ask("latest_value", {"series": "TICK-INS-GL-0001"}, contract="trading", token=token,
+                            claims=claims)
+    assert response.status_code == 501 and "30" in error_of(response)["message"]
+
+
+def test_other_region_answers_501_until_branch_34(instance):
     token, claims = instance.session()
-    response = instance("agent-risk-m001", "POST", "/mcp/risk", json={"jsonrpc": "2.0"}, bearer=token)
-    assert response.status_code == 501 and "26" in error_of(response)["message"]
     response = instance("agent-risk-m001", "POST", "/v1/risk/holding_totals/other-region", json={}, bearer=token)
     assert response.status_code == 501 and "34" in error_of(response)["message"]
     response = instance("agent-risk-m001", "POST", "/v1/risk/factor_exposure_changes/other-region", json=SLICE,

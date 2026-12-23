@@ -112,7 +112,7 @@
     "policy/data.json": "sha256:c035622470fdfa46e5c7204642ffac7671ba07fc3099bfb4af1bc923ebb966be",
     "questions/client.json": "sha256:b1d223c78a4e102585c507d7ca8637a6a484f3d697c7db2a457a2446050ae1cb",
     "questions/client.tests.json": "sha256:cbb5c1e9732c2ead038332e0bcfc9d8eb27dc8b297220cb7e01b1dbccad9ad73",
-    "questions/ops.json": "sha256:f071ef507f838e136f7eea246e430b053085db9b9dc40cb91dbcd8ea8429242c",
+    "questions/ops.json": "sha256:aa21736e2e2b5f993e3222ab459bf7abc9c5a7cd46c4f5d49b0b004090997de7",
     "questions/ops.tests.json": "sha256:e9d690f3a4a79a8c491d183d5c52344f20921a824ac3a77b170569ecea7cb4ba",
     "questions/research.json": "sha256:73f03033c1f7b1e70856993e0c37ab8643d72dda098ce2d2e6907d7f76c61b42",
     "questions/research.tests.json": "sha256:260fcac1df1ccec5d7d5603b69abb3c4720a1c7662077a9da89df3f0cb016941",
@@ -165,12 +165,12 @@
   "ontology_version": "1.0.0",
   "parts": {
     "checks": "sha256:8b38192d1c78951fcd9518db05e2831f43e3f9f095312fff3878725c87dbc281",
-    "contracts": "sha256:9b0b2a62dc7b0ffd3c9c2729663a4d3a7b0e526dda602386b1247442bf691291",
+    "contracts": "sha256:7c121b5fd6d2209c428803f3e3abc08115fb2ec2dcf7670b1c4785f5e0cd7d87",
     "mappings": "sha256:475f8439843d451ec986eac3252362c5afd3d88e88d4d078fcc870a19ff4ecc2",
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
     "policy": "sha256:44350bf069782fae0ec3abd4c9b458b312c3204386788f77f8427a578a7e31ca",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
     "templates": "sha256:0c0af17e2b512e8a14293e69dd053b340723f5c4bb6049f4883ed09a3dc1b851"
   },
-  "release": "sha256:b357aab23fddd80717f62cd968a013f6ffc2ff41e6396e8bc2370c534dfdf9e6"
+  "release": "sha256:f2878fb423a94c28bc1ccf30b5e4e9a25271cc3e954853fce0c4b3c312904e04"
 }

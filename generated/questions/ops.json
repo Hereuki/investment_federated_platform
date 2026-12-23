@@ -284,6 +284,52 @@
         "publish_test",
         "routing"
       ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "catalog_lookup",
+        "parameters": {
+          "kind": "stale",
+          "product": null,
+          "term": null
+        }
+      },
+      "id": "ops-q7",
+      "question": "Which data products are stale?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "catalog_lookup",
+        "parameters": {
+          "kind": "lineage",
+          "product": "derived.factor_exposures",
+          "term": null
+        }
+      },
+      "id": "ops-q8",
+      "question": "What feeds the factor exposures product?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
     }
   ]
 }

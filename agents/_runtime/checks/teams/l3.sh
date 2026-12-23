@@ -20,9 +20,9 @@
 #   1  the project starts; first-builds-eu makes the eight EU builds; the five agents are healthy
 #   2  /readyz of each agent: keys, generated, query_api, llm_gateway all true
 #   3  one answered run per new team on the real services, three in a row on the same container
-#      (checks/run_check.py in the test client playing ask-service); the MCP surface answers 501
-#      until branch 26, so a Research or Ops run whose operation is refused with exactly that is
-#      an expected failure (the run itself must be final)
+#      (checks/run_check.py in the test client playing ask-service); since branch 26 the MCP
+#      surface answers, so the Research and Ops runs are checked like the REST ones (a run refused
+#      with exactly 501 over MCP would still be printed xfail)
 #   4  in each new container: the root file system is read-only, uid 10001, no file left in /tmp,
 #      the memory peak under 128 MiB without swap, nothing killed
 #   5  the agents' logs hold no question, parameter value, fact value or token

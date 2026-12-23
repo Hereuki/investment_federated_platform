@@ -21,7 +21,7 @@ and `TESTPLAN.md` here.
 | 7 `guided` mode: the choice from the routing form and the tool list, 413 handling, totals of the other cell | built |
 | 7 `model` mode: the tool loop, `__other_region` without a leg, 413 handling | built (the gateway's stub asks for no tool on the slice question; the hosted route is branch 29) |
 | REST surface | built |
-| MCP surface (official SDK client, stateless revision 2026-07-28) | built, tested against a stand-in; query-api answers MCP 501 until branch 26 |
+| MCP surface (official SDK client, stateless revision 2026-07-28) | built, tested against a stand-in; against the real query-api since branch 26 (`checks/teams/`: L3, and L4 step 5b in the agents' own containers) |
 | 8 the team layer, files only, checked at start and by the image test | built |
 | The Risk team layer (`agents/risk`) | built: `agent-risk-m001-<cell>`, `agent-risk-m002-<cell>` run it |
 | The other four team layers (`agents/research`, `client`, `trading`, `ops`) | built in branch 25: all sixteen agent containers report `generated: true`; the checks of the five teams are in `checks/teams/` |
@@ -173,8 +173,8 @@ Where the contract was silent or said two things:
    the parameter (a digit in it, its pattern, the prefix of the description's example). An
    operation without all its parameters is not called; if the contract lists `semantic_search`,
    one search with the question's words is made and an id of the parameter's kind taken from its
-   facts (501 until branch 26: then nothing is chosen). Platform operations are not chosen by
-   words.
+   facts (since branch 26 the search answers; before, its 501 made nothing be chosen). Platform
+   operations are not chosen by words.
 5. **Errors handed back in `guided` mode.** A refused operation is handed back as its code with
    `request_id` null (the gateway accepts that before the first step), so the answer of record
    names the reason (ART-05).

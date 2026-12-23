@@ -710,6 +710,8 @@ of the asker and of `data_subject:ClientContact/CCT-EU-0001`.
 | `ops-q1` | Which funds are domiciled in Luxembourg? (US: in the United States?) | `funds_by_domicile(jurisdiction = JUR-LU)` (US: `JUR-US`) | exactly 2: `FND-EU-0001` Atlas Europe Equity Fund; `FND-EU-0002` Borealis Euro Bond Fund | exactly 2: `FND-US-0001` Liberty US Equity Fund; `FND-US-0002` Monument Core Bond Fund |
 | `ops-q2` | Which regulation governs fund FND-EU-0001? (US: fund FND-US-0001?) | `fund_regulation(fund = FND-EU-0001)` (US: `FND-US-0001`) | 1: `REG-EU-02` Stand-in EU retail fund rule | 1: `REG-US-02` Stand-in US registered fund rule |
 | `ops-q3` | Which data products are below their quality target? | `catalog_lookup(kind = quality_below_target)` | 1: `alternative.esg_scores`, score `0.950`, target `0.980` | the same |
+| `ops-q7` | Which data products are stale? | `catalog_lookup(kind = stale)` | none: every product behind no wall is loaded at the start and within its target; `market.ticks` has rows behind mandate walls and is not shown in `public` (AOP-04, branch 26) | the same |
+| `ops-q8` | What feeds the factor exposures product? | `catalog_lookup(kind = lineage, product = derived.factor_exposures)` | none: the product sits behind the mandate walls, so the catalog answers 404 in `public` and no input is named (AOP-08, branch 26) | the same |
 
 ### Ticks
 

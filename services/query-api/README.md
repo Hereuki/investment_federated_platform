@@ -334,3 +334,15 @@ On the development machine (Windows 11, Docker Desktop), one run each:
   checks true. The audit verify command afterwards: `intact`, no finding (every `query.opened`
   has its pair). query-api-eu used 56 MiB. `docker compose stop`: the four query API containers
   ended with exit code 0.
+
+Branch 26, on the same machine (two other branches ran throw-away projects at the same time):
+
+- L1: 248 tests pass, 8 are expected to fail (their branches), about 48 s.
+- L2 and L3 (`checks/l2.sh`, project `ifp-t26`, the real embedding server on `ifp-main_models`):
+  every step ok in 11 min; `first-builds-eu` made the eight EU builds 184 s after the start; the
+  platform suite 23 tests, QRY-13 2, the stored-SQL engine 7 templates of four contracts equal to
+  Ontop's facts; the stale products of eu-public: none. query-api-eu used 68 MiB of its 256 MiB.
+- The full platform (`ifp-main`, every volume new but the model volume, `IFP_LOCAL_ROUTE=stub`):
+  `docker compose up --build -d` returned after 403 s, `welcome` exited 0 at 405 s (`EU 8 of 8
+  live    US 8 of 8 live`), the 16 agents healthy; the agents' L4 check (every Research and Ops
+  question now over MCP): no FAIL; `checks/slice_check.sh`: all ok.

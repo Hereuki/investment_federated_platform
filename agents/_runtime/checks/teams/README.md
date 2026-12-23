@@ -128,3 +128,26 @@ first, before any turn), `deploy/images/edge/checks/stack_check.sh`, `s1_browser
 `portal/api/checks/slice_check.sh`, `services/ask-service/checks/slice_check.sh`,
 `agents/_runtime/checks/slice_check.sh`, `services/query-api/checks/slice_check.sh`, the Keycloak
 stack test: all ok; `python -m app.cli verify` intact in both cells. `docker compose down`: 53 s.
+
+## Measured (branch 26, the same machine; branches 29 and 33 ran their own throw-away projects at the same time)
+
+L3 (`l3.sh`, project `ifp-t25`, with the real embedding server of `services/query-api/compose.test.yaml`):
+every step ok in 8 min 29 s, the project removed. Research and Ops: three runs each answered
+over MCP, envelopes verified, 33 ok lines per team and no xfail left; Client and Trading 33 ok.
+Memory peaks: research and ops 103 MiB (one MCP run at a time), client and trading 72 MiB.
+
+L4 on the full platform (`ifp-main`, new volumes but `ifp-main_models`): no FAIL in 8 min 49 s -
+204 ok, 1 xfail (`trading-q3`, `latest_value`, branch 30). Research 40 entries, Ops 18 (with
+`ops-q7` stale and `ops-q8` lineage, both empty in eu-public as expected), AOP-05 and AOP-06
+answered with the nothing-found sentence and no operation, ARS-09/ARS-10/AOP-09 in the agents'
+own containers (the same body through the agent's MCP client and over REST: issuer_peers 2 facts,
+funds_by_domicile 2 facts). The concurrency step: two turns at once answered on both containers;
+`agent-research-public-eu` (MCP) peaked at the 128 MiB limit and the kernel took page cache back
+there 205 to 363 times in three runs, `oom_kill` 0, no restart; `agent-client-m001-eu` (REST) 102
+MiB, 0 times at the limit; the other EU containers 74 to 107 MiB, US (idle) 67 to 70. Nothing was
+killed, so the limit stays 128 MiB. `python -m app.cli verify`: intact (2502 events).
+
+Found and fixed in the check by that run: a crash inside a phase (a Python traceback) was not
+counted as a failure (it is now, in every phase); ARK-07's "own totals or nothing" now allows other
+facts of the same view, which the guided plan adds once `semantic_search` answers (it finds ids by
+a search), and still refuses any fact of M-EU-002.

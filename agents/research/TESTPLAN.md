@@ -19,21 +19,24 @@ Full plan: `docs/test-plans/agent-research.md`. The cases of the runtime itself 
 | Case | Step |
 |---|---|
 | the image test (`api/agent-runtime.md` 8) | 0: `ifp/agent-research` = `ifp/agent-runtime` + exactly the six files of section 3; same command, user and entry point; `AGENT_IMAGE=research` the one extra variable; no volume declared |
-| a run through the real container | 3: `ravi.research` in eu-public, "Who are the peers of Northwind Energy SE?", three times in a row; the operation reaches the query API over MCP, the run is `final` at the gateway; the MCP surface answers 501 until branch 26 (expected failure, decided from the tool event's code) |
+| a run through the real container | 3: `ravi.research` in eu-public, "Who are the peers of Northwind Energy SE?", three times in a row; the operation reaches the query API over MCP, the run is `final` at the gateway, its envelope verified (branch 26: answered; before, 501) |
 | container hardening, logs, stop | 4 to 6 |
 
 ## L4 - `COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh`
 
 | Case | Where | Result |
 |---|---|---|
-| ARS-03 | step 3, suites eu-public (`ravi.research`) and eu-rl01 (`rita.research`): every routing question and publish test | expected failure until branch 26 (MCP 501), decided per run from the agent's log; every check that does not need an envelope holds (routed to research, the plan's operations called) |
-| ARS-04 | step 3: `research-q4-public` and `research-q10` in eu-public; no fact or chunk of `DEAL-EU-0001`, no marker, no indicative value of the deal, the answer does not say "restricted" | the barrier part passes; the facts part: expected failure until 26 |
-| ARS-05 | step 3: `research-q4` in eu-rl01 as `rita.research` | expected failure until 26 |
+| ARS-03 | step 3, suites eu-public (`ravi.research`) and eu-rl01 (`rita.research`): every routing question and publish test | passes (branch 26) |
+| ARS-04 | step 3: `research-q4-public` and `research-q10` in eu-public; no fact or chunk of `DEAL-EU-0001`, no marker, no indicative value of the deal, the answer does not say "restricted" | passes |
+| ARS-05 | step 3: `research-q4` in eu-rl01 as `rita.research` | passes |
+| ARS-09, ARS-10 | step 5b, in `agent-research-public-eu`: the tool list over MCP is the contract and its platform operations; one operation through the agent's own MCP client and over REST gives the same body | passes |
+| ARS-15 | step 3: `research-q9` (glossary term `ifp:Issuer`) | passes |
+| ARS-06 | the query API's L3 (`services/query-api/l2/tests/test_platform_mcp.py`) | passes |
 | ARS-07 | step 3: `ravi.research`'s contexts lack eu-rl01; forcing it is 403 `not_entitled` | passes |
 
 ## Later (written, expected to fail)
 
-ARS-06, ARS-09, ARS-10, ARS-15: branch 26; ARS-08: branch 31; ARS-12, ARS-13: branch 29;
+ARS-08: branch 31; ARS-12, ARS-13: branch 29;
 ARS-11, ARS-14: branch 35 (`tests/test_research.py`). The US cell's suites: branch 36.
 
 ## Measured (branch 25)

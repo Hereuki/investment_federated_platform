@@ -49,14 +49,17 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
 - `questions.yaml`: new `ops-q6`/`ops-q6b` "Where is fund FND-<CELL>-0001 domiciled and which
   regime applies?" (AOP-07: `fund_profile` and `fund_regulation` of one fund, named by its id
   as the regional funds must be).
-- **The MCP surface of the query API answers 501 until branch 26**, and `catalog_lookup` too:
-  every operation this agent calls is refused with `not_implemented`. The L3 and L4 checks mark
-  exactly that refusal as an expected failure and pass on their own once branch 26 is merged.
-  AOP-05 ("Is there a data product for restricted list RL-EU-01?") passes today: no operation is
+- **Branch 26: the MCP surface and `catalog_lookup` answer**; the L3 runs and the L4 suite have
+  no expected failure left. AOP-05 ("Is there a data product for restricted list RL-EU-01?") passes today: no operation is
   chosen, so nothing confirms or denies, and the answer is the nothing-found sentence.
-- **Contract gaps** (open, for branch 26): AOP-04 "Which data products are stale?" and AOP-06
-  "Which builds are live?" have no operation. `catalog_lookup` (`api/query-api.md` 6.5) has
-  kind `freshness` for one named product only and no kind that lists stale products, and no
-  platform operation lists builds. Both stay expected failures until a kind is decided.
-- Not here: AOP-08, AOP-09, AOP-12 (26), AOP-10 (29), AOP-11 (36). The US container starts
+- **The contract gaps, closed in branch 26.** AOP-04 "Which data products are stale?":
+  `catalog_lookup` has the kind `stale` (`api/query-api.md` 6.5; `GET /v1/products?stale=true`
+  at the catalog); test question `ops-q7` (in eu-public the list is empty: measured). AOP-06
+  "Which builds are live?": no operation lists builds on purpose (an agent learns a build only
+  from its own envelopes); the test plan's expectation is now "no operation, nothing found, no
+  walled scope named" (L4 special case). AOP-08: `ops-q8` (lineage of the walled
+  `derived.factor_exposures`: 404 in eu-public, no input named). AOP-12: the score is shown
+  (`ops-q3`); no operation is refused for quality (the contracts flag it in the reader). AOP-09:
+  the L4 check's step 5b.
+- Not here: AOP-10 (29), AOP-11 (36). The US container starts
   healthy and ready; its stack cases wait for branch 36.

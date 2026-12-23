@@ -55,15 +55,11 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
   as for any other issuer (ARS-04); the text was in the routing form already. New
   `research-q10` "What do we know about Brightwater Utilities plc?" (the issuer's profile,
   both scopes; ARS-04).
-- **The MCP surface of the query API answers 501 until branch 26.** Every operation this agent
-  calls is refused with `not_implemented`, so in the running platform its turns end `refused`
-  (`operation_failed`) without evidence. The L3 and L4 checks mark exactly that refusal as an
-  expected failure (decided from the agent's own log, per run) and pass on their own once
-  branch 26 is merged; any other failure is a FAIL. What is checked today: the container,
-  the team layer, the plan (the right operation and parameters reach the query API over MCP),
-  the run ending `final` at the gateway, and that nothing of the restricted list reaches the
-  no-wall scope (ARS-04 barrier part) - see `TESTPLAN.md`.
-- `research-q8` (`series_at`) and `research-q9` (`catalog_lookup`) are platform operations:
-  501 until branch 26.
+- **Branch 26: the MCP surface of the query API answers.** Every operation this agent calls is
+  answered over MCP with the official client; the L3 runs (three in a row) are answered,
+  filed and verified with no expected failure left, and the L4 suites check every entry.
+  `research-q8` (`series_at`) and `research-q9` (`catalog_lookup`, ARS-15) answer too. ARS-06
+  runs in the query API's L3 (real builds, real embedding server); ARS-09 and ARS-10 in the L4
+  check's step 5b, inside `agent-research-public-eu` itself.
 - The US containers run the same image with the topology's settings; they start healthy and
   ready. Their stack cases (ARS-03 in the US cell, ARS-12) wait for branches 29 and 36.

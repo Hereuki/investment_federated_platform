@@ -1,56 +1,59 @@
 # agent-trading
 
-**Skeleton: stub.** This folder holds the image `ifp/agent-trading`: the platform agent runtime
-(`agents/_runtime`) plus the team layer of the Trading agent. Today the image only starts and
-reports healthy. A later branch builds the real thing in this same folder.
-
-## What it will do
-
-- `agent-trading-m001-<cell>`: One agent for exactly one wall scope. Drives the run step by step at the gateway and calls the query API. Untrusted: reaches only query-api and llm-gateway.
-
-Part of the default start. Source of this line: `docs/contracts/topology.yaml`.
+The image `ifp/agent-trading`: the platform agent runtime (`agents/_runtime`) plus the team layer
+of the Trading agent. Container `agent-trading-m001-<cell>` runs it: one standing build and
+container, `{M-<CELL>-001}`. It answers questions about the mandate's positions, the instruments,
+their issuers and the venues they trade on, and (with the platform operations) price history and
+the latest price. It calls the query API over REST.
 
 ## What is in this folder
 
 | Path | What |
 |---|---|
-| `Dockerfile` | starts from `ifp/agent-runtime`, adds `team/`, sets `AGENT_IMAGE=trading` |
-| `team/` | the team layer: the thin part the Trading team writes. A placeholder for now |
-| `tests/` | unit tests of this image |
-| `TESTPLAN.md` | the test cases |
+| `contract.yaml`, `projection.yaml`, `templates/`, `questions.yaml`, `instructions.md`, `agent.yaml` | the team's source files (`docs/contracts/generated-layout.md`, section 4); the compiler turns them into `generated/` |
+| `Dockerfile` | the team layer: `FROM ifp/agent-runtime`, `ENV AGENT_IMAGE=trading`, and the six files of `api/agent-runtime.md` section 3, nothing else |
+| `tests/` | unit tests of this image (ATR cases) |
+| `TESTPLAN.md` | the test cases and the measured runs |
 
-The team's source files are in this same folder: `contract.yaml`, `projection.yaml`,
-`templates/`, `questions.yaml`, `instructions.md` and `agent.yaml`
-(`docs/contracts/generated-layout.md`, section 4). `agents/README.md` describes them, and the
-semantics checker checks them (`TESTPLAN.md`).
+The image holds, besides the runtime: `/app/agent.yaml` and `/app/generated/contracts/trading.json`,
+`mcp/trading.tools.json`, `openapi/trading.openapi.json`, `instructions/trading.md`,
+`questions/trading.json` (the routing form, without expected values). The test form
+`trading.tests.json` never enters it; there is no `team/` folder any more.
 
 ## Settings
 
-The settings are those of the runtime: see `agents/_runtime/README.md`. This image sets one
-itself, `AGENT_IMAGE=trading`, and refuses to start with another `AGENT_ID`.
-
-Values in the topology for this agent:
+Those of the runtime (`agents/_runtime/README.md`). The image sets `AGENT_IMAGE=trading` and
+refuses to start with another `AGENT_ID`.
 
 | Container | `IFP_SERVICE` | `AGENT_WALL_SCOPE` | `AGENT_SURFACE` |
 |---|---|---|---|
 | `agent-trading-m001-<cell>` | `agent-trading-m001` | `<cell>-m001` | `rest` |
 
-## What the stub does now
-
-The same as the runtime stub: it reads its settings, answers `GET /healthz` and `GET /readyz`
-with 200, and answers every other path with 501 and the standard error body.
-
 ## Build and test
 
-Run from the repository root. Only Docker is needed. The images `ifp/python-base` and
-`ifp/agent-runtime` must exist first (`docker compose build` does that).
+From the repository root; Docker only. `ifp/agent-runtime` must exist first.
 
 ```
 docker build -f agents/trading/Dockerfile -t ifp/agent-trading .
-docker build -f agents/trading/Dockerfile --target test .
+docker build -f agents/trading/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .   # L1
+docker build --target test -f compiler/Dockerfile .                 # ATR-01 in full
+docker build -f tests/semantics/Dockerfile --target test .          # ATR-02 in full
+sh agents/_runtime/checks/teams/l3.sh                               # L3
+COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh   # L4
 ```
 
-## Not yet
+## Branch 25: done and deferred
 
-The team layer, and the generated contract, tool list and instructions of this agent
-(copied into the image at build time).
+- The team layer is real: both cells' containers report `generated: true` and answer. In the
+  running platform every test question is asked as `tom.trader` (ATR-03): the template
+  operations are answered, filed and verified with citations; the venue comes from reference
+  data (ATR-11).
+- The routing form holds two platform operations: `series_at` (`trading-q2b`, the last close)
+  answers 501 until branch 26, `latest_value` (`trading-q3`) until branch 30. The runtime had
+  refused any routing entry naming a platform operation; it now takes them (generated-layout.md
+  4.5 allows them for `routing`), see `agents/_runtime/README.md`. The stack check marks
+  exactly those 501 refusals as expected failures.
+- `trading-q1-other` (the other mandate's portfolio, no fact) is a routing entry too.
+- Not here: ATR-04 to ATR-08 and ATR-13 (branch 30), ATR-12 (29), ATR-09, ATR-10 (36: the demo
+  has no EU trader without M-EU-001 or with M-EU-002 only). The US container starts healthy and
+  ready; its stack cases wait for branch 36.

@@ -9,7 +9,7 @@ import type { Context, Me } from "../api/generated/model";
 import { ApiError } from "../api/http";
 import { signOut } from "../api/portal";
 import { useMemory } from "../state/memory";
-import { ME_KEY, useChosenContext } from "../state/queries";
+import { dropSession, useChosenContext } from "../state/queries";
 import { RefusalPanel } from "./RefusalPanel";
 
 export function cellLabel(region: string): string {
@@ -83,8 +83,7 @@ function Person({ me }: { me: Me }) {
       }
     }
     forgetAll();
-    queryClient.removeQueries();
-    await queryClient.fetchQuery({ queryKey: ME_KEY });
+    dropSession(queryClient);
     navigate("/signin", { replace: true });
   };
 

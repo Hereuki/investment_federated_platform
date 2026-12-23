@@ -5,6 +5,7 @@
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
+import { signInUrl } from "../api/base";
 import type { Context, Me, TurnRequest, TurnRequestAgent } from "../api/generated/model";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { modelRouteView } from "../lib/modelRoute";
@@ -85,7 +86,8 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
     else if (action === "new_question") {
       clearError();
       setQuestion("");
-    } else if (action === "sign_in_again" || action === "sign_in") navigate("/signin?next=/ask");
+    } else if (action === "sign_in_again") window.location.assign(signInUrl("/ask", true));
+    else if (action === "sign_in") navigate("/signin?next=%2Fask");
   };
 
   return (

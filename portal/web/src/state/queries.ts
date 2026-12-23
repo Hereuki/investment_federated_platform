@@ -2,7 +2,7 @@
 // me: 60 s. Contexts: 30 s, and read again whenever the Ask screen opens. A turn's content
 // is never kept after its screen closes (gcTime 0).
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Context, Me } from "../api/generated/model";
 import { setCsrfSettings } from "../api/http";
 import { getMe, listContexts, listSuggestions } from "../api/portal";
@@ -15,6 +15,21 @@ export async function loadMe(): Promise<Me> {
   const me = await getMe();
   setCsrfSettings(me.csrf);
   return me;
+}
+
+function signedOut(me: Me): Me {
+  return { ...me, signed_in: false, user: null, session: null, areas: { steward: false, oversight: false } };
+}
+
+/**
+ * The session has ended (sign-out, or 401 on any call): drop every loaded answer, list and
+ * context at once, mark `me` as signed out until it is read again, and read it again.
+ */
+export function dropSession(queryClient: QueryClient): void {
+  const me = queryClient.getQueryData<Me>(ME_KEY);
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+  if (me) queryClient.setQueryData(ME_KEY, signedOut(me));
+  void queryClient.invalidateQueries({ queryKey: ME_KEY });
 }
 
 export function useMe() {

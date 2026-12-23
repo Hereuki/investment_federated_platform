@@ -271,6 +271,24 @@ describe("Ask (5.3, section 7)", () => {
   });
 });
 
+describe("sign-out", () => {
+  it("posts the sign-out with the CSRF header, drops the loaded data and shows the sign-in screen", async () => {
+    document.cookie = "ifp_eu_csrf=s1; path=/";
+    const { calls } = mockApi({
+      ...SIGNED_IN,
+      "GET /api/v1/me": (_call, n) => ok(n === 1 ? ME_EU : ME_SIGNED_OUT),
+      "POST /api/v1/auth/logout": ok({ signed_out: true, redirect_to: "/signin" }),
+    });
+    renderApp("/contexts");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeTruthy();
+    expect(screen.queryByText("Rob Risk")).toBeNull();
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.url).toBe("/api/v1/auth/logout");
+    expect(post?.headers.get("X-CSRFToken")).toBe("s1");
+  });
+});
+
 describe("401 on any call (W23)", () => {
   it("drops the loaded data and opens the sign-in screen with the route in next", async () => {
     // the session ended: me says so from the next read on

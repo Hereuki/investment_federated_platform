@@ -14,13 +14,9 @@ import { Conversation } from "./screens/Conversation";
 import { Help, History, Library, NotFound, Oversight, Steward } from "./screens/Placeholders";
 import { SignIn } from "./screens/SignIn";
 import { useMemory } from "./state/memory";
-import { ME_KEY, useChosenContext, useMe } from "./state/queries";
+import { dropSession, useChosenContext, useMe } from "./state/queries";
 
 export const PORTAL_UNREACHABLE = "The portal cannot be reached";
-
-function signedOut(me: Me): Me {
-  return { ...me, signed_in: false, user: null, session: null, areas: { steward: false, oversight: false } };
-}
 
 /** 401 unauthenticated on any call: forget everything, then the sign-in screen. */
 function useUnauthenticatedHandler() {
@@ -37,10 +33,7 @@ function useUnauthenticatedHandler() {
     setUnauthenticatedHandler(() => {
       const next = route.current.startsWith("/signin") ? "/" : route.current;
       forgetAll();
-      const me = queryClient.getQueryData<Me>(ME_KEY);
-      queryClient.removeQueries();
-      if (me) queryClient.setQueryData(ME_KEY, signedOut(me));
-      void queryClient.invalidateQueries({ queryKey: ME_KEY });
+      dropSession(queryClient);
       navigate(`/signin?next=${encodeURIComponent(next)}`, { replace: true });
     });
     return () => setUnauthenticatedHandler(null);

@@ -1,0 +1,157 @@
+# The systems path at level L3, added to the stack of query-api's tests. Used only together with
+# that file, by systems/checks/l3.sh:
+#
+#     docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f systems/checks/compose.l3.yaml ...
+#
+# Compose resolves relative paths against the directory of the FIRST file (services/query-api/),
+# so the build contexts below are "../..", the repository root, as in that file.
+#
+# What this file adds, configured as deploy/compose/cell-eu.yaml configures it (no published
+# port, restart "no", the throw-away secrets of the first file):
+#
+#   systems-query-eu     the query-api image in mode systems, on test (its callees) and eu-systems
+#   api-door-eu          the real door image, on exactly the four networks of the platform
+#   sample-system-eu     the real sample system, on eu-systems-client only, a round every 20 s
+#   keycloak             also on eu-id-systems (the door's way to the realm's token path)
+#   session-service-eu   also on eu-systems (the door's way to /v1/system-sessions)
+#
+# The networks of the systems path are internal here; in the platform eu-systems-door is not
+# (it publishes 127.0.0.1:8090), which an L3 project never does.
+
+services:
+  image-api-door:
+    image: ${L2_PROJECT:-ifp-t33}/api-door
+    pull_policy: build
+    build: {context: ../.., dockerfile: deploy/images/api-door/Dockerfile}
+    scale: 0
+    network_mode: none
+  image-sample-system:
+    image: ${L2_PROJECT:-ifp-t33}/sample-system
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: services/sample-system/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+
+  keycloak:
+    networks: [test, eu-id-systems]
+  session-service-eu:
+    networks: [test, eu-systems]
+
+  systems-query-eu:
+    image: ${L2_PROJECT:-ifp-t33}/query-api
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 160m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: systems-query
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      QUERY_API_MODE: systems
+      SESSION_URL: "http://session-service-eu:8000"
+      OPA_URL: "http://opa-eu:8181"
+      REGISTRY_URL: "http://registry-api-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      AUDIT_URL: "http://audit-service-eu:8000"
+      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SERVING_DB_HOST: serving-db-eu
+      SERVING_DB_NAME: serving
+      BUILD_CREDS_DIR: /run/ifp/build-creds
+    networks: [test, eu-systems]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: build-creds, target: /run/ifp/build-creds, read_only: true}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-query-api: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  api-door-eu:
+    image: ${L2_PROJECT:-ifp-t33}/api-door
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 64m
+    environment:
+      DOOR_PORT: "8090"
+      DOOR_KEYCLOAK: "keycloak:8080"
+      DOOR_SESSION: "session-service-eu:8000"
+      DOOR_QUERY: "systems-query-eu:8000"
+    networks: [eu-systems-door, eu-systems, eu-systems-client, eu-id-systems]
+    healthcheck:
+      test: [CMD, wget, "-q", "--spider", "http://127.0.0.1:8090/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-api-door: {condition: service_started}
+
+  sample-system-eu:
+    image: ${L2_PROJECT:-ifp-t33}/sample-system
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: sys-sample-dashboard
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      DOOR_URL: "http://api-door-eu:8090"
+      SYSTEM_CLIENT_ID: sys-sample-dashboard
+      SYSTEM_CLIENT_SECRET: throw-away-sample-dashboard-secret
+      SAMPLE_INTERVAL_SECONDS: "20"
+    networks: [eu-systems-client]
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-sample-system: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      api-door-eu: {condition: service_healthy}
+
+networks:
+  eu-systems: {internal: true}
+  eu-systems-client: {internal: true}
+  eu-id-systems: {internal: true}
+  eu-systems-door: {internal: true}

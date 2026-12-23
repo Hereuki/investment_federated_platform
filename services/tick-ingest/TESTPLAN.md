@@ -68,21 +68,25 @@ and catalog-api (`l2/fake_control.py`), the image under test as the platform run
 
 | Case | Step | Result |
 |---|---|---|
-| TRP-07: what tick-ingest read over a replay's offsets is what it sent | 3, 4 | not run yet - integration |
-| TIN-13: a replay "as fast as possible": every series complete and in event-time order in `ts.tick`; latest values = the run's last ticks | 5 | not run yet - integration |
+| TRP-07: what tick-ingest read over a replay's offsets is what it sent | 3, 4 | pass (integration of phase D, `ifp-main`, stub: 604 of 604 read; rejected 3, duplicate 1, stored 600) |
+| TIN-13: a replay "as fast as possible": every series complete and in event-time order in `ts.tick`; latest values = the run's last ticks | 5 | pass (integration of phase D; the whole L3 run 84 s, 33 checks ok) |
 
 ## L4 - `sh services/tick-ingest/checks/stack_check.sh` (on the running platform, EU)
 
 | Case | Step | Result |
 |---|---|---|
-| TIN-11, case 19: no route to `serving-db-eu` or any Ontop slot | 1 | not run yet - integration |
-| DBL-12, DBL-13: nobody else reaches live-db; the live network holds three containers | 1 | not run yet - integration |
-| case 17 on the platform (live_reader by wall setting) | 2 | not run yet - integration |
-| TIN-12, QRY-16, QRY-17, ATR-06, the cross-service case (43.38 to 53.02, at most 60 s old) | 3 | not run yet - integration |
-| ATR-04, ATR-05 (series_at part xfail until 26/27) | 4 | not run yet - integration |
-| DBL-14 | 5 | not run yet - integration |
-| ATR-07 | 6 | not run yet - integration |
-| ATR-08: series_at for a week of EOD-INS-GL-0001 equals the record at the build's cut-off; ticks received after the cut-off are absent from the build; TIN-15 on the platform; memory | 7 | not run yet - integration (full stack) |
+| TIN-11, case 19: no route to `serving-db-eu` or any Ontop slot | 1 | pass (integration of phase D) |
+| DBL-12, DBL-13: nobody else reaches live-db; the live network holds three containers | 1 | pass (integration of phase D) |
+| case 17 on the platform (live_reader by wall setting) | 2 | pass (integration of phase D) |
+| TIN-12, QRY-16, QRY-17, ATR-06, the cross-service case (43.38 to 53.02, at most 60 s old) | 3 | pass (integration of phase D) |
+| ATR-04, ATR-05 | 4 | ATR-04 pass; ATR-05 "no live value" pass; ATR-05 "the price from `series_at` at that date" xfail on the stub route (integration of phase D): without "Build one" the turn ends `no_build_for_time_pair` (fix E4); with it the temporary build goes live and the stub follows the routing entry of the latest price (`latest_value`, trading-q3), refused `live_needs_latest`. Choosing closing prices for an earlier date is the instructions' rule, which only a real model follows |
+| DBL-14 | 5 | pass (integration of phase D) |
+| ATR-07 | 6 | pass (integration of phase D: the old value is labelled not fresh) |
+| ATR-08: series_at for a week of EOD-INS-GL-0001 equals the record at the build's cut-off; ticks received after the cut-off are absent from the build; TIN-15 on the platform; memory | 7 | pass (integration of phase D, its first real run: 5 points of 2026-12-12..18 equal the record at the cut-off; 2,050 ticks after the cut-off, 0 in the build; usage after the run tick-ingest-eu 60 MiB of 128, tick-replay-eu 38 of 64, live-db-eu 34 of 128, kafka-eu 378 of 512, none killed). The whole L4 run 202 s, 56 ok, 1 xfail (ATR-05 above) |
+
+The checks start a stopped container with `docker start`, not `docker compose start`: Compose
+(v5) refuses the latter for every service of the project ("no such service: image-<name>"),
+because each service depends on its image builder, which has scale 0.
 
 The US containers (`tick-ingest-us`, `live-db-us`, `kafka-us`) keep their definitions; nothing
 US-specific is built or checked (EU-only scope).

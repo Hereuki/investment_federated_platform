@@ -38,6 +38,10 @@ set -u
 export MSYS_NO_PATHCONV=1
 
 COMPOSE="${COMPOSE:-docker compose}"
+# start_again <service>: start the stopped container with docker start. "docker compose start"
+# refuses every service of this project ("no such service: image-<name>", Compose v5): each one
+# depends on its image builder, which has scale 0.
+start_again() { docker start "$($COMPOSE ps -a -q "$1" | head -n 1)" >/dev/null 2>&1; }
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 SCRIPT="$here/stream_check.py"
@@ -142,7 +146,7 @@ sid="${session%% *}"; token="${session#* }"
 $COMPOSE exec -T -e "SESSION_TOKEN=$token" -e EXPECT=live_down agent-trading-m001-eu python - live < "$SCRIPT" | tr -d '\r' | tally "$TMP/down"
 count_fail "$TMP/down"
 $COMPOSE exec -T -e "SID=$sid" ask-service-eu python - close < "$SCRIPT" | tr -d '\r' >/dev/null
-$COMPOSE start live-db-eu >/dev/null 2>&1
+start_again live-db-eu
 check "live-db-eu is healthy again" wait_healthy live-db-eu
 sleep 15
 fresh="$($COMPOSE exec -T live-db-eu psql -U postgres -d live -Atc "SELECT count(*) FROM live.latest_value WHERE updated_at > now() - interval '15 seconds'" | tr -d '\r')"
@@ -153,7 +157,7 @@ $COMPOSE stop tick-replay-eu >/dev/null 2>&1
 sleep 70
 turns "ATR-07" | tally "$TMP/stale"
 count_fail "$TMP/stale"
-$COMPOSE start tick-replay-eu >/dev/null 2>&1
+start_again tick-replay-eu
 check "tick-replay-eu is healthy again" wait_healthy tick-replay-eu
 
 step "7 ATR-08, logs, memory"

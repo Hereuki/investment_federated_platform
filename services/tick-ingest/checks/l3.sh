@@ -26,6 +26,10 @@ set -u
 export MSYS_NO_PATHCONV=1
 
 COMPOSE="${COMPOSE:-docker compose}"
+# start_again <service>: start the stopped container with docker start. "docker compose start"
+# refuses every service of this project ("no such service: image-<name>", Compose v5): each one
+# depends on its image builder, which has scale 0.
+start_again() { docker start "$($COMPOSE ps -a -q "$1" | head -n 1)" >/dev/null 2>&1; }
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/stream_check.py"
 failures=0
@@ -102,7 +106,7 @@ bad_rows="$(rec "SELECT count(*) FROM quarantine.rejected_record WHERE payload->
 check "the planted bad tick is quarantined ($bad_rows)" test "$bad_rows" = "1"
 
 step "6 the platform's replay again"
-$COMPOSE start tick-replay-eu >/dev/null 2>&1
+start_again tick-replay-eu
 sleep 20
 read -r c e <<<"$(offsets)"
 check "ticks flow again (end offset $e > $end, committed $c)" test "${e:-0}" -gt "$end"

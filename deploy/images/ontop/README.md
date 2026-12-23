@@ -111,7 +111,7 @@ script removes everything (`down --volumes`) at the end. The cases are in `TESTP
   5.5.0 reads (`baseRelation`, `columns`; fixed in `fix/compiler-steward-lens-format`), and ONT-18
   tests the generated file as it is. In the stack the steward endpoints stay `failed` until the
   record migrations are applied (ingest-batch, branch 12). The full CMP-17 check (every declared
-  key holds in the data) stays with branch 31.
+  key holds in the data) is written in branch 31: `l2/tests/test_cmp17.py`, run by `l2/run.sh`.
 - **arm64.** Built and tested on amd64 only; the arm64 Python archive is pinned by its checksum
   but was not run*.
 

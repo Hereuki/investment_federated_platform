@@ -15,6 +15,8 @@
 #   portal-eu        the sign-ins of stella.steward, carl.compliance, cora.compliance, rob.risk, and
 #                    every call as the portal makes it (through ask-service and oversight-service)
 #   portal-eu        ARS-08: research-q2 while the restriction is in force (needs the stub model)
+#   portal-eu        ACL-07: client-q2 by clara.client; audit-db-eu: pg_dump of schema aud holds no name
+#                    in clear. ACL-08 with ACL08=1 only (irreversible): the contact's key destroyed
 #   portal-eu        OVS-15: no route from the portal to oversight-service
 #   platform-db-eu   case 16: no steward session is left open (ses.session, as session_app)
 #   audit-service-eu python -m app.cli verify: the trail is intact after it all
@@ -38,6 +40,7 @@ CORA="$(signin cora.compliance)" || { echo "FAIL  cora.compliance could not sign
 ROB="$(signin rob.risk)" || { echo "FAIL  rob.risk could not sign in"; exit 1; }
 echo "ok    stella.steward, carl.compliance, cora.compliance and rob.risk signed in through ifp-portal-eu"
 TOKENS="-e STELLA=$STELLA -e CARL=$CARL -e CORA=$CORA -e ROB=$ROB"
+route="$($COMPOSE exec -T llm-gateway-eu printenv LOCAL_ROUTE 2>/dev/null | tr -d '\r')"
 
 # shellcheck disable=SC2086
 $COMPOSE exec -T $TOKENS portal-eu python - run < "$SCRIPT" | tr -d '\r' | tee "$TMP"
@@ -46,7 +49,6 @@ restriction="$(sed -n 's/^RESTRICTION \(rst_[0-9a-f]\{32\}\)$/\1/p' "$TMP" | tai
 rm -f "$TMP"
 
 if [ -n "$restriction" ]; then
-  route="$($COMPOSE exec -T llm-gateway-eu printenv LOCAL_ROUTE 2>/dev/null | tr -d '\r')"
   if [ "$route" = "stub" ]; then
     # shellcheck disable=SC2086
     $COMPOSE exec -T $TOKENS portal-eu python - turn < "$SCRIPT" | tr -d '\r' || code=1
@@ -59,6 +61,35 @@ if [ -n "$restriction" ]; then
 else
   echo "FAIL  no restriction was added: lift, erasure and ARS-08 not run"
   code=1
+fi
+
+# ACL-07: an answer naming a client person; its audit payloads hold no name in clear. ACL-08 (with
+# ACL08=1 only, irreversible on this stack): the contact's key destroyed, the answer unreadable.
+if [ "${route:-}" = "stub" ]; then
+  CLARA="$(signin clara.client)" || { echo "FAIL  clara.client could not sign in"; code=1; }
+  TMP="$(mktemp)"
+  # shellcheck disable=SC2086
+  $COMPOSE exec -T -e "CLARA=$CLARA" portal-eu python - client < "$SCRIPT" | tr -d '\r' | tee "$TMP" || code=1
+  turn_id="$(sed -n 's/^TURN \(trn_[0-9a-f]\{32\}\)$/\1/p' "$TMP" | tail -n 1)"
+  rm -f "$TMP"
+  owner="$($COMPOSE exec -T audit-service-eu printenv IFP_PW_AUDIT_OWNER | tr -d '\r')"
+  clear="$($COMPOSE exec -T -e "PGPASSWORD=$owner" audit-db-eu pg_dump -h 127.0.0.1 -U audit_owner -d audit \
+    --data-only --schema aud 2>/dev/null | grep -c -e 'Maja Lindqvist' -e 'Lindqvist Pension Trust')"
+  if [ -n "$turn_id" ] && [ "${clear:-1}" = "0" ]; then
+    echo "ok    ACL-07: no column of the audit database holds the client's or the contact's name in clear"
+  else
+    echo "FAIL  ACL-07: names in clear in the audit database: ${clear:-?} (turn ${turn_id:-none})"
+    code=1
+  fi
+  if [ "${ACL08:-0}" = "1" ] && [ -n "$turn_id" ]; then
+    # shellcheck disable=SC2086
+    $COMPOSE exec -T $TOKENS -e "CLARA=$CLARA" -e "TURN_ID=$turn_id" portal-eu python - erase-contact \
+      < "$SCRIPT" | tr -d '\r' || code=1
+  else
+    echo "skip  ACL-08: destroys the key of CCT-EU-0001 for good; run with ACL08=1 on a stack you can reset"
+  fi
+else
+  echo "skip  ACL-07, ACL-08: need the stub model (IFP_LOCAL_ROUTE=stub)"
 fi
 
 # OVS-15: the portal has no network to oversight-service; only ask-service passes requests on.

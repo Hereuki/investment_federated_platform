@@ -9,6 +9,9 @@ registry-api, catalog-api, audit-service, steward-query and the two steward Onto
     run       (portal-eu) the steps below with the tokens of STELLA, CARL, CORA and ROB
     turn      (portal-eu) ARS-08 / case P5: research-q2 asked by ROB in eu-public while the
               restriction is in force (the stub model must answer: IFP_LOCAL_ROUTE=stub)
+    client    (portal-eu) ACL-07: client-q2 asked by CLARA (clara.client) in eu-m001
+    erase-contact (portal-eu) ACL-08, only with ACL08=1: the contact's key destroyed by two
+              people; the answer of "client" can no longer be read (irreversible on this stack)
 
 Steps of "run" (one line "ok" or "FAIL" each; the case ids in brackets):
 
@@ -352,6 +355,48 @@ def research_turn(rob: str) -> None:
                                                                 for kind, data in events if kind == "withheld"))
 
 
+CLIENT_Q2 = "Who is the client behind mandate M-EU-001 and who is our contact?"
+CONTACT = "data_subject:ClientContact/CCT-EU-0001"
+
+
+def client_turn(clara: str) -> None:
+    """ACL-07: client-q2, whose audit payloads need the key of the asker and of the contact
+    (demo-world.md 8). Prints "TURN <id>"; the shell then searches the audit database."""
+    import httpx
+
+    body = {"question": CLIENT_Q2, "context_id": "eu-m001", "conversation_id": None, "agent": "client",
+            "time": {"mode": "latest"}, "shown_model_routes": ["local"], "build_if_missing": False,
+            "cross_region": None}
+    created = ask("POST", "/v1/turns", clara, body)
+    if not check(f"ACL-07: client-q2 asked by clara.client in eu-m001 ({created.status_code})",
+                 created.status_code == 201, created.text[:300]):
+        return
+    turn_id = created.json()["turn_id"]
+    path = f"/v1/turns/{turn_id}/events"
+    headers = {"X-IFP-Assertion": portal_signer().make("ask-service", "GET", path), "Authorization": "Bearer " + clara}
+    with httpx.Client(timeout=httpx.Timeout(60, read=720), trust_env=False) as client:
+        text = client.get(ASK_URL + path, headers=headers).text
+    check("ACL-07: the turn is answered", '"status":"answered"' in text.replace(" ", ""), text[-300:])
+    print(f"TURN {turn_id}")
+
+
+def erase_contact(t: dict, clara: str, turn_id: str) -> None:
+    """ACL-08 (destructive, only with ACL08=1): the contact's key is destroyed by two people; the
+    answer naming the contact can no longer be read."""
+    asked = ask("POST", "/v1/oversight/approvals", t["carl"],
+                {"kind": "erasure", "target": {"subject_id": CONTACT}, "reason_code": "data_subject_request"})
+    if not check("ACL-08: carl.compliance asks to erase the contact CCT-EU-0001", asked.status_code == 201,
+                 asked.text[:200]):
+        return
+    decided = decide(t["cora"], asked.json()["approval_id"])
+    execution = (decided.json() if decided.status_code == 200 else {}).get("execution") or {}
+    check("ACL-08: cora.compliance approves: erasure.done", execution.get("state") == "done", decided.text[:300])
+    read = ask("GET", f"/v1/turns/{turn_id}", clara)
+    state = read.json().get("content_state") if read.status_code == 200 else code(read)
+    check(f"ACL-08: the answer can no longer be read ({state})", state in ("erased", "payload_erased")
+          and "Maja Lindqvist" not in read.text, read.text[:300])
+
+
 def main(argv: list[str]) -> int:
     phase = argv[1] if len(argv) > 1 else ""
     if phase == "signin":
@@ -376,7 +421,14 @@ def main(argv: list[str]) -> int:
     if phase == "turn":
         research_turn(tokens["rob"] or stop("ROB is not set"))
         return 0 if failures == 0 else 1
-    stop("phase: signin, run or turn")
+    if phase == "client":
+        client_turn(os.environ.get("CLARA") or stop("CLARA is not set"))
+        return 0 if failures == 0 else 1
+    if phase == "erase-contact":
+        erase_contact(tokens, os.environ.get("CLARA") or stop("CLARA is not set"),
+                      os.environ.get("TURN_ID") or stop("TURN_ID is not set"))
+        return 0 if failures == 0 else 1
+    stop("phase: signin, run, turn, client or erase-contact")
     return 2
 
 

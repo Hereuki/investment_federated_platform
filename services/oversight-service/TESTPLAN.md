@@ -38,6 +38,8 @@ in `docs/contracts/api/oversight-service.md`, section 10 ("case n" here).
 | case 24 | stack | the relay limit of 150 s (portal and ask-service) | written in portal and ask-service; not run yet - integration |
 | ARS-08 | stack | `stack_check.sh` "turn" phase (research-q2 while the restriction is in force; needs the stub model) | written; not run yet - integration |
 | QRY-24 | stack | stack step "console" and "window" | written; not run yet - integration |
+| ACL-07 | stack | "client" phase: client-q2 by clara.client, then no name of the client or the contact in a `pg_dump` of schema `aud` (needs the stub model) | written; not run yet - integration |
+| ACL-08 | stack | "erase-contact" phase, only with `ACL08=1` (it destroys the key of `CCT-EU-0001` for good): two people erase the contact, the answer of ACL-07 can no longer be read; the trail still verifies | written; not run yet - integration |
 
 ## Gap settled
 

@@ -1,6 +1,6 @@
 """Skeleton cases of query-api (see TESTPLAN.md). The settings cases run for all four modes; the
-health and 501 cases for the three modes that are still stubs (steward, systems, xregion). The
-agents mode is the real service: tests/test_agents.py."""
+health and 501 cases for the two modes that are still stubs (steward, xregion). The agents mode
+is the real service: tests/test_agents.py; the systems mode: tests/test_systems.py."""
 
 import os
 import re

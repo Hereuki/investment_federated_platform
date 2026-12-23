@@ -6,13 +6,13 @@ envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4; the 
 `docs/contracts/api/opa-policy.md`, section 6. Test plan: `docs/test-plans/query-api.md` and
 `TESTPLAN.md` here.
 
-## What is built (branches 18, 26) and what is not yet
+## What is built (branches 18, 26, 27, 30, 33) and what is not yet
 
 | Container (`QUERY_API_MODE`, `IFP_SERVICE`) | State |
 |---|---|
 | `query-api-<cell>` (`agents`, `query-api`) | **real**: REST and MCP surfaces, the platform operations `semantic_search`, `series_at`, `catalog_lookup` (below) |
 | `steward-query-<cell>` (`steward`, `steward-query`) | stub: `/healthz`, `/readyz` 200, everything else 501. Branch 31 |
-| `systems-query-<cell>` (`systems`, `systems-query`) | stub. Branch 33 |
+| `systems-query-<cell>` (`systems`, `systems-query`) | **real** (branch 33): the same sequence for the registered systems (below, "The systems instance") |
 | `xregion-query-<cell>` (`xregion`, `xregion-query`, profile `xregion`) | stub. Branch 34 |
 
 Paths of the agents instance:
@@ -29,6 +29,26 @@ Paths of the agents instance:
 | `POST /v1/<contract>/<operation>/other-region` (9.1) | 501 after the credential checks, for a total (another operation: 404). Branch 34 |
 | `GET /healthz`, `GET /readyz` (5.7) | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry`, `build_creds`, `live_db` |
 | `release.loaded` at every start | built, in the background, retried (1 s, doubling, at most 30 s) until audit-service takes it |
+
+## The systems instance (branch 33)
+
+`systems-query-<cell>` runs the same application (`app/api.py`) with the profile of mode
+`systems` (`app.api.PROFILES`) and the few differences of `app/systems.py`:
+
+| | agents (`query-api`) | systems (`systems-query`) |
+|---|---|---|
+| identity, audience, envelope signer | `query-api` | `systems-query` (kid `<cell>.systems-query.envelope`) |
+| session kind | `agent` | `system` |
+| callers | `agent-*` (and `ask-service` for `request_build`) | `sys-*`, and only the token's holder (check 6) |
+| contracts served | the five agent contracts | the system contracts (`caller.kind = "system"`): `sys-sample-dashboard`; any other contract or operation 404 `not_found` |
+| `GET /v1/keys/envelope` (5.6) | - | its public envelope key; the assertion of a `sys-*` identity, no session |
+| `restriction_check`, `/other-region` | built / 501 | not offered (404) |
+| `/readyz` checks | ... and `live_db` | `keys`, `generated`, `session_service`, `policy`, `audit`, `registry`, `build_creds` |
+| MCP and its metadata document | 501 until branch 26 | the same routes with the `sys-*` allow-list; 501 until branch 26 |
+
+The registered systems reach it only through `api-door-<cell>` (`docs/contracts/api/api-door.md`).
+Its policy input carries `instance = "systems-query"`; the policy holds it to session kind
+`system`, request kinds `template` and `platform`, and caller = holder.
 
 ## The sequence of a request (section 4)
 
@@ -207,10 +227,10 @@ and never shows a value.
 | `SLOT_URL_TEMPLATE`, `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the slots (`{nn}` two digits), the build tables, the credential files |
 | `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | branch 31 |
 | `QUERY_TIMEOUT_SECONDS` | all | `20` | time limit of one operation (1 to 120) |
-| `QUERY_ENGINE` | agents | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
-| `BUILD_DB_POOL_MAX` | agents | `4` | connections per build at most (1 to 4) |
-| `LIVE_FRESH_SECONDS` | agents | `60` | read; used by branch 30 |
-| `MCP_ALLOWED_HOSTS` | agents | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
+| `QUERY_ENGINE` | agents, systems | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
+| `BUILD_DB_POOL_MAX` | agents, systems | `4` | connections per build at most (1 to 4) |
+| `LIVE_FRESH_SECONDS` | agents | `60` | a live value older than this has `freshness_ok` false (branch 30) |
+| `MCP_ALLOWED_HOSTS` | agents, systems | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
 
 ## Start-up and health
 

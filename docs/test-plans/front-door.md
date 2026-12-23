@@ -44,7 +44,7 @@
 | EDG-12 | L4 | Sign in on 8080 and read the response headers | The cookie `ifp_eu_session` is HttpOnly, SameSite=Lax, has no `Secure` flag in the demo setting; with the setting on, the flag is present | shape 3 |
 | EDG-13 | L4 | Systems door: the sample system gets a token and calls its two operations through 8090 | Both succeed | decision D13 |
 | EDG-14 | L4 | Through 8090, ask for the agents' query API paths, the portal, Keycloak admin, `ask-service` | 404 | fix G1, design 2.8 |
-| EDG-15 | L4 | From `api-door-eu`, resolve anything but `session-service-eu` and `systems-query-eu` | No route | design 7.2 |
+| EDG-15 | L4 | From `api-door-eu`, resolve anything but its upstreams `keycloak` (the realm's token path only, network `<cell>-id-systems`), `session-service-eu`, `systems-query-eu`, and its client `sample-system-eu` (network `<cell>-systems-client`; the door forwards nothing to it) | No route | design 7.2, 14; `api/api-door.md` 2, 4 |
 | EDG-16 | L4 | Start with a port already taken on the host | A plain error naming the port; documented in the runbook | hand-over |
 | EDG-17 | L1 | The React build inside the image | The image holds the built files; the default start needs no Node.js on the host or at run time | owner's hand-over rule |
 | EDG-18 | L4 | Health check of each door | Healthy only when its upstream names resolve | fix H3 |

@@ -85,7 +85,8 @@ def build_runtime(settings, folder: str = GENERATED_DIR) -> Runtime:
         policy=clients.Policy(settings.opa_url),
         slots=clients.Slots(settings.slot_url_template),
         build_db=clients.BuildDb(settings.build_db_pool_max, settings.query_timeout_seconds),
-        embedding=clients.Embedding(settings.embedding_url),
+        # The systems instance has no network to the embedding server (and no EMBEDDING_URL).
+        embedding=clients.Embedding(settings.embedding_url) if getattr(settings, "embedding_url", None) else None,
         catalog=clients.Catalog(settings.catalog_url),
     )
 

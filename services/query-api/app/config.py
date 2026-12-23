@@ -114,6 +114,15 @@ class SystemsSettings(QuerySettings):
     # BUILD_CREDS_DIR: Folder with one credential file per live build (tokens.md, section 6).
     build_creds_dir: str
 
+    # ---- api/query-api.md, section 3, with their defaults (the topology does not set them)
+    # QUERY_ENGINE: how a compiled graph template is run: through the build's slot (ontop) or
+    # as the template's stored SQL on serving-db (translated_sql, the reserved fall-back).
+    query_engine: Literal["ontop", "translated_sql"] = "ontop"
+    # BUILD_DB_POOL_MAX: connections per build at most (the build's reader may have 8; the slot takes 4).
+    build_db_pool_max: int = Field(default=4, ge=1, le=4)
+    # MCP_ALLOWED_HOSTS: host names the MCP library answers to.
+    mcp_allowed_hosts: str = "*"
+
 
 class XregionSettings(QuerySettings):
     """xregion-query-<cell>: aggregate-only answers for the cross-region broker."""

@@ -111,7 +111,7 @@ Checks in `checks/`, from the repository root:
 | Script | Where | What |
 |---|---|---|
 | `checks/l3.sh` | a throw-away project `ifp-t24` (no published port, removed at the end) | the real image, hardened as the platform runs it, in front of stand-ins for the portals and Keycloak; the real `welcome`. Header and cookie stripping through Docker's names, an event stream of one event per second, 120 seconds of silence, health with nothing behind the door, `welcome` waiting for a stopped door (JWL-13), memory, stop |
-| `checks/stack_check.sh` | the running platform | EDG-02 to EDG-12 and EDG-18 from the host and from a scripted browser; EDG-13 to EDG-16 as expected failures of branches 33 and 37 |
+| `checks/stack_check.sh` | the running platform | EDG-02 to EDG-12 and EDG-18 from the host and from a scripted browser; EDG-13 to EDG-15 through `services/sample-system/checks/stack_check.sh` (the systems door, branch 33); EDG-16 as an expected failure of branch 37 |
 | `checks/s1_browser.sh` | the running platform | milestone S1 in Chromium: the person's walk below (WEB-07 to WEB-10) |
 
 ```

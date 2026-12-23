@@ -190,7 +190,8 @@ class Stream:
         for reject in all_rejected:
             reasons[reject.reason] = reasons.get(reject.reason, 0) + 1
         self.windows += 1
-        log_event("tick.window", ids={"batch_id": window_id}, read=len(batch), stored=stored,
+        log_event("tick.window", ids={"batch_id": window_id}, first_offset=fields["first_offset"],
+                  last_offset=fields["last_offset"], read=len(batch), stored=stored,
                   duplicate=duplicate + repeats, rejected=len(all_rejected),
                   reasons=sorted(f"{code}:{count}" for code, count in reasons.items()))
         await self._maybe_freshness()                                                     # 8

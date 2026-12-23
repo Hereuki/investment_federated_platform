@@ -118,6 +118,13 @@ class Replay:
             while self.limit == 0:
                 await self._sleep(3600)
             return self.report
+        try:
+            await self._walk()
+        finally:  # also when the task is cancelled at a stop: the last report is written
+            log_event("tick_replay.report", final=True, **self.report.as_detail())
+        return self.report
+
+    async def _walk(self) -> None:
         start = self._monotonic()
         self._reported_at = start
         interval = 1.0 / self.rate
@@ -143,5 +150,3 @@ class Replay:
             if self._monotonic() - due > 10 * interval + LONGEST_PAUSE:
                 # after a long outage: go on from now, do not rush to catch up
                 start, number = self._monotonic(), 0
-        log_event("tick_replay.report", final=True, **self.report.as_detail())
-        return self.report

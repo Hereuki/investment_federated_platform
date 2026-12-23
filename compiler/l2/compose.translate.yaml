@@ -1,0 +1,117 @@
+# The compiler's L2 case for translated_sql (generated-layout.md 7.5; api/ontop-supervisor.md
+# 10.2, "proof that it works"): on a small filled build schema, the SQL stored in a template gives
+# the same rows as Ontop 5.5.0 answering the template's SPARQL, and no row for a wrong build id.
+#
+# A throw-away Compose project: its own name, no published port, no bind mount, nothing kept (the
+# database lives in a memory file system). Run it with compiler/l2/translate.sh, which builds,
+# runs the tests and removes everything again. Project name ifp-t26tr-l2; set L2_PROJECT to
+# run another copy. The passwords below are for this project only.
+
+name: ${L2_PROJECT:-ifp-t26tr-l2}
+
+services:
+  python-base:
+    image: ${L2_PROJECT:-ifp-t26tr-l2}/python-base
+    pull_policy: build
+    build: {context: ../.., dockerfile: deploy/images/python-base/Dockerfile}
+    scale: 0
+    network_mode: none
+  image-ontop:
+    image: ${L2_PROJECT:-ifp-t26tr-l2}/ontop
+    pull_policy: build
+    build: {context: ../.., dockerfile: deploy/images/ontop/Dockerfile}
+    scale: 0
+    network_mode: none
+
+  serving-db:
+    image: "pgvector/pgvector:1.0.0-pg18"
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql, /var/lib/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 256m
+    environment: {POSTGRES_PASSWORD: throw-away-l2}
+    networks: [test]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+      start_interval: 1s
+
+  # Fills the build schema b_<32 hex> and its reader (fixture.py), before Ontop reads its tables.
+  fixture:
+    image: ${L2_PROJECT:-ifp-t26tr-l2}/runner
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: compiler/l2/Dockerfile.translate
+      additional_contexts: {"ifp/python-base": "service:python-base"}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    command: ["python", "/app/tests/fixture.py"]
+    environment: &db {DB_HOST: serving-db, DB_PASSWORD: throw-away-l2, READER_PASSWORD: throw-away-reader}
+    networks: [test]
+    depends_on:
+      serving-db: {condition: service_healthy}
+
+  # Ontop as a slot runs it: a plain SPARQL endpoint (no --dev) over the Risk mapping, the
+  # build schema in place of __BUILD_SCHEMA__ (as the supervisor does), as the build's reader.
+  ontop:
+    image: ${L2_PROJECT:-ifp-t26tr-l2}/ontop
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 768m
+    networks: [test]
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -eu
+        mkdir -p /tmp/o
+        sed "s/__BUILD_SCHEMA__/b_0123456789abcdef0123456789abcdef/g" /opt/ifp/generated/ontop/risk/mapping.obda > /tmp/o/mapping.obda
+        printf 'jdbc.url=jdbc:postgresql://serving-db:5432/postgres\njdbc.user=r_0123456789abcdef0123456789abcdef\njdbc.password=throw-away-reader\njdbc.driver=org.postgresql.Driver\n' > /tmp/o/ontop.properties
+        export ONTOP_JAVA_ARGS=-Xmx384m
+        exec /opt/ontop/ontop endpoint --mapping=/tmp/o/mapping.obda --ontology=/opt/ifp/generated/ontop/risk/ontology.ttl --properties=/tmp/o/ontop.properties --port=8080 --disable-portal-page
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-ontop: {condition: service_started}
+      fixture: {condition: service_completed_successfully}
+
+  test:
+    image: ${L2_PROJECT:-ifp-t26tr-l2}/runner
+    pull_policy: never
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 512m
+    environment: *db
+    networks: [test]
+    depends_on:
+      ontop: {condition: service_healthy}
+
+networks:
+  test: {}

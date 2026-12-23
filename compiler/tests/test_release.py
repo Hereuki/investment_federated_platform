@@ -72,7 +72,9 @@ def test_cmp02_a_copy_in_another_folder_gives_the_same_bytes(real, tmp_path):
     for name in SOURCE_FOLDERS:
         if (ROOT / name).is_dir():
             shutil.copytree(ROOT / name, copy / name)
-    shutil.copytree(ROOT / "generated" / "db" / "record", copy / "generated" / "db" / "record")
+    # What was released is read back: the migrations, and the stored SQL of the templates with
+    # what it depends on (tests/test_translate.py). So the committed generated/ comes along.
+    shutil.copytree(ROOT / "generated", copy / "generated")
     assert generate(copy).files == real.files
 
 
@@ -184,16 +186,4 @@ def test_explain_names_the_sources(capsys):
     assert "agents/risk/templates/factor_exposure_changes.yaml" in out
 
 
-def test_translate_is_not_available_yet(capsys):
-    """7.5 translated_sql needs Ontop in the compiler's test image: expected to fail until branch 14."""
-    from compiler.__main__ import main
-
-    assert main(["build", "--translate", "--root", str(ROOT)]) == 2
-    assert "branch 14" in capsys.readouterr().err
-
-
-@pytest.mark.xfail(reason="expected to fail until branch 14 (feat/serving-ontop-supervisor): translated_sql of "
-                          "risk/fund_holding_weight needs Ontop in development mode in this image", strict=True)
-def test_the_release_has_translated_sql_for_fund_holding_weight(real):
-    """7.5: the committed release has translated_sql for at least risk/fund_holding_weight."""
-    assert "translated_sql" in doc(real, "templates/risk/fund_holding_weight.json")
+# translated_sql (7.5): tests/test_translate.py.

@@ -70,5 +70,36 @@
   },
   "source_sha256": "sha256:113ff55905e28f5aac8aee09b2001e25eb8e5a1512af0a69f80b876d42846300",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?assessment ?issuer ?issuer_name ?total_score ?environment_score ?social_score ?governance_score ?assessment_date ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?assessment a ifp:EsgAssessment ; ifp:assesses {{issuer}} ; ifp:totalScore ?total_score ; ifp:assessmentDate ?assessment_date .\n  OPTIONAL { ?assessment ifp:environmentScore ?environment_score }\n  OPTIONAL { ?assessment ifp:socialScore ?social_score }\n  OPTIONAL { ?assessment ifp:governanceScore ?governance_score }\n  BIND ({{issuer}} AS ?issuer)\n  ?assessment ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?assessment ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(?assessment_date) ?assessment\nLIMIT 11",
+  "translated_sql": {
+    "columns": [
+      "assessment",
+      "issuer",
+      "issuer_name",
+      "total_score",
+      "environment_score",
+      "social_score",
+      "governance_score",
+      "assessment_date",
+      "_prov_source",
+      "_prov_valid_from",
+      "_prov_valid_to",
+      "_prov_known_at"
+    ],
+    "ontop_version": "5.5.0",
+    "parameters": [
+      "issuer",
+      "_build_id",
+      "_build_id",
+      "_build_id",
+      "_projection",
+      "_build_id",
+      "_wall_scope",
+      "_build_id",
+      "_region",
+      "issuer",
+      "issuer"
+    ],
+    "sql": "SELECT ('https://ifp.example/id/esg_assessment/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"src_id1m1\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"assessment\", ('https://ifp.example/id/issuer/' || $1) AS \"issuer\", q.\"name8m33\" AS \"issuer_name\", CAST(q.\"total_score1m16\" AS text) AS \"total_score\", CAST(q.\"environment_score1m24\" AS text) AS \"environment_score\", CAST(q.\"social_score1m40\" AS text) AS \"social_score\", CAST(q.\"governance_score1m39\" AS text) AS \"governance_score\", TO_CHAR(q.\"assessment_date1m37\", 'YYYY-MM-DD') AS \"assessment_date\", q.\"source32m15\" AS \"_prov_source\", TO_CHAR(q.\"valid_from32m35\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to32m26\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v3.\"assessment_date\" AS \"assessment_date1m37\", v3.\"environment_score\" AS \"environment_score1m24\", v3.\"governance_score\" AS \"governance_score1m39\", v1.\"name\" AS \"name8m33\", v3.\"social_score\" AS \"social_score1m40\", v3.\"source\" AS \"source32m15\", v2.\"src_id\" AS \"src_id1m1\", v3.\"total_score\" AS \"total_score1m16\", TO_JSON(v3.\"known_at\")#>>'{}' AS \"v0\", v3.\"valid_from\" AS \"valid_from32m35\", v3.\"valid_to\" AS \"valid_to32m26\"\nFROM \"n_issuer\" v1, \"e_assesses\" v2, \"n_esg_assessment\" v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $3 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($4 = v10.\"build_id\" AND $5 = v10.\"projection\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($6 = v13.\"build_id\" AND $7 = v13.\"wall_scope\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($8 = v16.\"build_id\" AND $9 = v16.\"region\")\nLIMIT 1) v18\nWHERE (v1.\"name\" IS NOT NULL AND v3.\"total_score\" IS NOT NULL AND v3.\"assessment_date\" IS NOT NULL AND v2.\"src_id\" = v3.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"dst_id\")\nORDER BY v3.\"assessment_date\" DESC NULLS LAST, ('https://ifp.example/id/esg_assessment/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"src_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 11\n) q"
+  },
   "version": "1.0.0"
 }

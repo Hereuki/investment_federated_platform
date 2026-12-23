@@ -1,0 +1,23 @@
+ans1(holding, fund, fund_name, instrument, instrument_name, weight_pct, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at)
+CONSTRUCT [holding, fund, fund_name, instrument, instrument_name, weight_pct, _prov_source, _prov_valid_from, _prov_valid_to, _prov_known_at] [holding/RDF(https://ifp.example/id/holding/{}(src_id1m11),IRI), weight_pct/RDF(NUMERICToTEXT(weight_pct1m35),xsd:decimal), _prov_source/RDF(source40m14,xsd:string), instrument_name/RDF(name15m4,xsd:string), fund/<https://ifp.example/id/fund/ZZIFPM4ZZ>, instrument/<https://ifp.example/id/instrument/ZZIFPM5ZZ>, fund_name/RDF(name15m29,xsd:string), _prov_valid_to/RDF(DATEToTEXT(valid_to40m24),IF_ELSE_NULL(IS_NOT_NULL(valid_to40m24),xsd:date)), _prov_valid_from/RDF(DATEToTEXT(valid_from40m32),xsd:date), _prov_known_at/RDF(v0,xsd:dateTime)]
+   NATIVE [name15m29, name15m4, source40m14, src_id1m11, v0, valid_from40m32, valid_to40m24, weight_pct1m35]
+SELECT v1."name" AS "name15m29", v6."name" AS "name15m4", v5."source" AS "source40m14", v3."src_id" AS "src_id1m11", TO_JSON(v5."known_at")#>>'{}' AS "v0", v5."valid_from" AS "valid_from40m32", v5."valid_to" AS "valid_to40m24", v5."weight_pct" AS "weight_pct1m35"
+FROM "__BUILD_SCHEMA__"."n_fund" v1, "__BUILD_SCHEMA__"."e_has_portfolio" v2, "__BUILD_SCHEMA__"."e_held_in" v3, "__BUILD_SCHEMA__"."e_holds_instrument" v4, "__BUILD_SCHEMA__"."n_holding" v5, "__BUILD_SCHEMA__"."n_instrument" v6, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v7
+WHERE 'ZZIFPP0ZZ' = v7."build_id"
+LIMIT 1) v9, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v10
+WHERE 'ZZIFPP0ZZ' = v10."build_id"
+LIMIT 1) v12, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v13
+WHERE ('ZZIFPP0ZZ' = v13."build_id" AND 'ZZIFPP1ZZ' = v13."projection")
+LIMIT 1) v15, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v16
+WHERE ('ZZIFPP0ZZ' = v16."build_id" AND 'ZZIFPP2ZZ' = v16."wall_scope")
+LIMIT 1) v18, (SELECT 1 AS uselessVariable
+FROM "__BUILD_SCHEMA__"."build_identity" v19
+WHERE ('ZZIFPP0ZZ' = v19."build_id" AND 'ZZIFPP3ZZ' = v19."region")
+LIMIT 1) v21
+WHERE (v1."name" IS NOT NULL AND v5."weight_pct" IS NOT NULL AND v6."name" IS NOT NULL AND v2."dst_id" = v3."dst_id" AND v3."src_id" = v4."src_id" AND v3."src_id" = v5."id" AND 'ZZIFPM4ZZ' = v1."id" AND 'ZZIFPM4ZZ' = v2."src_id" AND 'ZZIFPM5ZZ' = v4."dst_id" AND 'ZZIFPM5ZZ' = v6."id")
+ORDER BY ('https://ifp.example/id/holding/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v3."src_id", '%', '%25'), ' ', '%20'), '!', '%21'), '"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST
+LIMIT 101

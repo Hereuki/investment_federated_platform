@@ -11,6 +11,7 @@
 !generated/
 !compiler/
 compiler/l2/
+compiler/translator/
 
 **/__pycache__/
 **/.pytest_cache/

@@ -43,5 +43,24 @@
   },
   "source_sha256": "sha256:a5619fb79c99de6323f70f6050bfc67352a33640924a96de0e4b491bf4381288",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .\n  BIND (IF(?weight_pct >= 3.0, \"large\", \"other\") AS ?weight_band)\n}\nGROUP BY ?weight_band\nORDER BY ?weight_band\nLIMIT 11",
+  "translated_sql": {
+    "columns": [
+      "weight_band",
+      "holding_count",
+      "group_size"
+    ],
+    "ontop_version": "5.5.0",
+    "parameters": [
+      "_build_id",
+      "_build_id",
+      "_build_id",
+      "_projection",
+      "_build_id",
+      "_wall_scope",
+      "_build_id",
+      "_region"
+    ],
+    "sql": "SELECT q.\"v3\" AS \"weight_band\", CAST(q.\"v5\" AS text) AS \"holding_count\", CAST(q.\"v4\" AS text) AS \"group_size\"\nFROM (\nSELECT v20.\"v3\" AS \"v3\", COUNT(*) AS \"v4\", COUNT(*) AS \"v5\"\nFROM (SELECT CASE WHEN (CAST(v18.\"weight_pct\" AS DECIMAL) >= 3.0::DECIMAL) THEN 'large' ELSE 'other' END AS \"v3\"\nFROM (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v1\nWHERE $1 = v1.\"build_id\"\nLIMIT 1) v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE ($3 = v7.\"build_id\" AND $4 = v7.\"projection\")\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"wall_scope\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"region\")\nLIMIT 1) v15, \"e_has_mandate_portfolio\" v16, \"e_held_in\" v17, \"n_holding\" v18\nWHERE (v18.\"weight_pct\" IS NOT NULL AND v16.\"dst_id\" = v17.\"dst_id\" AND v17.\"src_id\" = v18.\"id\")\n) v20\nGROUP BY v20.\"v3\"\nORDER BY v20.\"v3\" NULLS FIRST\nLIMIT 11\n) q"
+  },
   "version": "1.0.0"
 }

@@ -1,0 +1,9 @@
+*
+
+!generated/templates/
+!generated/builder/
+!compiler/compiler/translate.py
+!compiler/l2/translate/
+
+**/__pycache__/
+**/*.pyc

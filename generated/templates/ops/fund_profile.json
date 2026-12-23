@@ -71,5 +71,38 @@
   },
   "source_sha256": "sha256:16fe9dbf1a15aebc08066b2032892c9b4058a58eb87d79a45cb4b0d64a55e799",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?fund ?fund_name ?registration_number ?jurisdiction ?jurisdiction_name ?portfolio ?portfolio_name ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:domiciledIn ?jurisdiction ; ifp:hasPortfolio ?portfolio .\n  ?jurisdiction a ifp:Jurisdiction ; ifp:name ?jurisdiction_name .\n  ?portfolio a ifp:Portfolio ; ifp:name ?portfolio_name .\n  OPTIONAL { {{fund}} ifp:registrationNumber ?registration_number }\n  OPTIONAL { ?portfolio ifp:benchmarkedAgainst ?benchmark .\n    ?benchmark ifp:name ?benchmark_name }\n  BIND ({{fund}} AS ?fund)\n  ?fund ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?fund ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?portfolio ?benchmark\nLIMIT 11",
+  "translated_sql": {
+    "columns": [
+      "fund",
+      "fund_name",
+      "registration_number",
+      "jurisdiction",
+      "jurisdiction_name",
+      "portfolio",
+      "portfolio_name",
+      "benchmark",
+      "benchmark_name",
+      "_prov_source",
+      "_prov_valid_from",
+      "_prov_valid_to",
+      "_prov_known_at"
+    ],
+    "ontop_version": "5.5.0",
+    "parameters": [
+      "fund",
+      "_build_id",
+      "_build_id",
+      "_build_id",
+      "_projection",
+      "_build_id",
+      "_wall_scope",
+      "_build_id",
+      "_region",
+      "fund",
+      "fund",
+      "fund"
+    ],
+    "sql": "SELECT ('https://ifp.example/id/fund/' || $1) AS \"fund\", q.\"name10m19\" AS \"fund_name\", q.\"registration_number1m22\" AS \"registration_number\", ('https://ifp.example/id/jurisdiction/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m2\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"jurisdiction\", q.\"name10m5\" AS \"jurisdiction_name\", ('https://ifp.example/id/portfolio/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m5\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"portfolio\", q.\"name10m17\" AS \"portfolio_name\", ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m7\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"benchmark\", q.\"name10m32\" AS \"benchmark_name\", q.\"source26m11\" AS \"_prov_source\", TO_CHAR(q.\"valid_from26m21\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to26m25\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v2.\"dst_id\" AS \"dst_id1m2\", v3.\"dst_id\" AS \"dst_id1m5\", v21.\"dst_id\" AS \"dst_id1m7\", v5.\"name\" AS \"name10m17\", v1.\"name\" AS \"name10m19\", v22.\"name\" AS \"name10m32\", v4.\"name\" AS \"name10m5\", v1.\"registration_number\" AS \"registration_number1m22\", v1.\"source\" AS \"source26m11\", TO_JSON(v1.\"known_at\")#>>'{}' AS \"v0\", v1.\"valid_from\" AS \"valid_from26m21\", v1.\"valid_to\" AS \"valid_to26m25\"\nFROM \"n_fund\" v1\n JOIN \n\"e_domiciled_in\" v2 ON 1 = 1 \n JOIN \n\"e_has_portfolio\" v3 ON 1 = 1 \n JOIN \n\"n_jurisdiction\" v4 ON 1 = 1 \n JOIN \n\"n_portfolio\" v5 ON 1 = 1 \n JOIN \n(SELECT 1 AS uselessVariable\nFROM \"build_identity\" v6\nWHERE $2 = v6.\"build_id\"\nLIMIT 1) v8 ON 1 = 1 \n JOIN \n(SELECT 1 AS uselessVariable\nFROM \"build_identity\" v9\nWHERE $3 = v9.\"build_id\"\nLIMIT 1) v11 ON 1 = 1 \n JOIN \n(SELECT 1 AS uselessVariable\nFROM \"build_identity\" v12\nWHERE ($4 = v12.\"build_id\" AND $5 = v12.\"projection\")\nLIMIT 1) v14 ON 1 = 1 \n JOIN \n(SELECT 1 AS uselessVariable\nFROM \"build_identity\" v15\nWHERE ($6 = v15.\"build_id\" AND $7 = v15.\"wall_scope\")\nLIMIT 1) v17 ON 1 = 1 \n JOIN \n(SELECT 1 AS uselessVariable\nFROM \"build_identity\" v18\nWHERE ($8 = v18.\"build_id\" AND $9 = v18.\"region\")\nLIMIT 1) v20 ON (v1.\"name\" IS NOT NULL AND v4.\"name\" IS NOT NULL AND v5.\"name\" IS NOT NULL AND v2.\"dst_id\" = v4.\"id\" AND v3.\"dst_id\" = v5.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"src_id\" AND $12 = v3.\"src_id\") \n LEFT OUTER JOIN \n\"e_benchmarked_against\" v21\n JOIN \n\"n_benchmark\" v22 ON (v22.\"name\" IS NOT NULL AND v21.\"dst_id\" = v22.\"id\")  ON v3.\"dst_id\" = v21.\"src_id\" \nORDER BY ('https://ifp.example/id/portfolio/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v3.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST, ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v21.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 11\n) q"
+  },
   "version": "1.0.0"
 }

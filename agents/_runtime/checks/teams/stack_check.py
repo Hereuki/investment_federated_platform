@@ -57,7 +57,8 @@ import urllib.parse
 CELL = os.environ.get("CHECK_CELL", "eu")
 KEYCLOAK = ("keycloak", 8080)
 REALM = "/realms/ifp"
-REDIRECT = "http://localhost:8080/api/v1/auth/callback"
+# The portal's own address (PORTAL_PUBLIC_URL: 8080 in EU, 8081 in US) + the callback path.
+REDIRECT = os.environ.get("PORTAL_PUBLIC_URL", "http://localhost:8080").rstrip("/") + "/api/v1/auth/callback"
 ASK_URL = os.environ.get("ASK_URL", f"http://ask-service-{CELL}:8000")
 SESSION_URL = os.environ.get("SESSION_URL", f"http://session-service-{CELL}:8000")
 QUERY_URL = os.environ.get("QUERY_URL", f"http://query-api-{CELL}:8000")
@@ -404,6 +405,7 @@ def run_question(case: str, username: str, context: str, agent: str, question: s
     if routed and turn.called != expected_ops:
         problems.append(f"called {turn.called}, expected {expected_ops}")
     missing_ops = [] if routed or not turn.refused_not_implemented() else list(turn.called)
+    held: list[str] = []  # entries whose operation gave an envelope
     for entry in entries:
         expect, operation = entry["expect"], entry["expect"]["operation"]
         envelopes = [e for e in turn.envelopes if (e.get("operation") or {}).get("name") == operation]
@@ -416,6 +418,7 @@ def run_question(case: str, username: str, context: str, agent: str, question: s
         if not envelopes:
             missing_ops.append(operation)
             continue
+        held.append(entry["id"])
         facts = [fact for envelope in envelopes for fact in envelope.get("facts") or []]
         absent = facts_hold(expect.get("facts") or [], facts)
         if absent:
@@ -437,7 +440,11 @@ def run_question(case: str, username: str, context: str, agent: str, question: s
     consequential = ("done", "no receipt", "no fact, but")  # what a missing envelope brings along
     if missing_ops and not [p for p in problems if not p.startswith(consequential)]:
         # Everything else held: whether a missing envelope is an expected failure is decided
-        # from the agent's own log (stack_check.sh).
+        # from the agent's own log (stack_check.sh). The entries that did get their envelope
+        # held every check above.
+        if held:
+            check(f"{label}: {'+'.join(held)} answered, filed, verified with the expected facts; "
+                  f"{len(facts)} facts, {len(citations)} citations", True)
         print(f"MAYBE {case} {ids} {turn.turn_id} {container} {','.join(missing_ops)}")
         return turn
     if missing_ops:
@@ -594,14 +601,17 @@ def us_portal() -> None:
     try:
         token = signin("clara.client")
     except RuntimeError as exc:
-        check(f"ACL-06 clara.client gets no platform token for the US cell ({exc})", True)
+        # The login page and the code flow work for every person at the US portal (the
+        # welcome check signs the US logins in); a refusal after the sign-in (no code, or no
+        # token exchange for ifp-platform-us) means the EU person gets no US platform token.
+        check(f"ACL-06 clara.client gets no platform token for the US cell ({exc})",
+              not str(exc).startswith(("the login page", "the sign-in of")))
         return
     listed = ask("GET", "/v1/contexts", token)
     ids = [item.get("context_id") for item in (listed.json().get("items") or [])] if listed.status_code == 200 else []
     code = (listed.json().get("error") or {}).get("code") if listed.status_code != 200 else None
     check(f"ACL-06 GET /v1/contexts at ask-service-us: {listed.status_code} {code or ids}: no EU context offered",
           not any(str(i).startswith("eu-") for i in ids))
-    turn = Turn.__new__(Turn)
     created = ask("POST", "/v1/turns", token, turn_body("Who is the client behind mandate M-EU-001 and who is our "
                                                         "contact?", "eu-m001", "client"))
     body = created.json() if created.headers.get("content-type", "").startswith("application/json") else {}

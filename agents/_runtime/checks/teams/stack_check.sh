@@ -27,8 +27,10 @@
 #      event DEAL-EU-0001 (the restricted-list Research build does: the search works); no Client
 #      wall scope holds a restricted list
 #   7  two turns at once on agent-research-public-eu, agent-ops-public-eu (MCP) and
-#      agent-client-m001-eu (REST); then the memory peak of every agent container (cgroup
-#      memory.peak, of 128 MiB, no swap), OOM kills and restarts
+#      agent-client-m001-eu (REST); then the memory of every agent container: the peak (cgroup
+#      memory.peak, page cache included, of 128 MiB without swap), how often the kernel took
+#      memory back at the limit (memory.events max), and no process killed for memory
+#      (memory.events oom_kill 0, not OOM-killed, no restart)
 #   8  audit-service-eu: python -m app.cli verify says the trail is intact
 #
 # One line "ok", "xfail" or "FAIL" per check, a summary per case; exit code 0 only when no line
@@ -181,10 +183,15 @@ for cell in eu us; do
   for name in $AGENT_CONTAINERS; do
     service="$name-$cell"
     peak="$($COMPOSE exec -T "$service" cat /sys/fs/cgroup/memory.peak 2>/dev/null | tr -d '\r')"
+    events="$($COMPOSE exec -T "$service" cat /sys/fs/cgroup/memory.events 2>/dev/null | tr -d '\r' | tr '\n' ' ')"
+    oom_kills="$(printf '%s' "$events" | sed -n 's/.*oom_kill \([0-9]*\).*/\1/p')"
+    at_limit="$(printf '%s' "$events" | sed -n 's/.*max \([0-9]*\).*/\1/p')"
     id="$($COMPOSE ps -q "$service" | head -n 1)"
     state="$(docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' "$id")"
-    check "$service: peak $(( ${peak:-0} / 1048576 )) MiB of 128; OOM-killed, restarts: $state" \
-      test "${peak:-0}" -gt 0 -a "${peak:-0}" -lt 134217728 -a "$state" = "false 0"
+    # memory.peak counts the page cache too, which the kernel takes back at the limit
+    # (memory.events "max"); a process killed for memory would be "oom_kill".
+    check "$service: peak $(( ${peak:-0} / 1048576 )) MiB of 128 (page cache included; at the limit $at_limit times); oom_kill ${oom_kills:-?}; OOM-killed, restarts: $state" \
+      test "${peak:-0}" -gt 0 -a "${oom_kills:-1}" = 0 -a "$state" = "false 0"
   done
 done
 

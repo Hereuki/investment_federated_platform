@@ -20,8 +20,8 @@ If a door never answers, the banner is still printed. Its first line is then
 The banner says twice that these are demo logins: in its title line, and in the line
 `Passwords are fixed demo values. Do not put real data into this system.`
 
-This is the banner of the skeleton, as printed at the end of a full start (the user table is
-cut here):
+This is the banner as printed at the end of a full start with `IFP_LOCAL_ROUTE=stub` (the user
+table is cut here):
 
 ```
 ==========================================================================================
@@ -32,17 +32,18 @@ cut here):
          Sign-in     http://localhost:8082   (you are sent there automatically)
  Other internal systems:  EU http://localhost:8090   US http://localhost:8091
 
- Model routes:  local model: not ready (EU, US)
+ Model routes:  local model: stub (IFP_LOCAL_ROUTE=stub)
                 hosted model: not configured (set ANTHROPIC_API_KEY)
 
- Views built:   EU 0 of 8 live (failed: research public, research rl01, risk m001, risk m002,
-                   client m001, client m002, trading m001, ops public)
-                US 0 of 8 live (failed: research public, research rl01, risk m001, risk m002,
-                   client m001, client m002, trading m001, ops public)
+ Views built:   EU 8 of 8 live    US 8 of 8 live
 
  USER             PASSWORD              ROLE                CELLS   WORKING CONTEXTS
  rita.research    demo-rita.research    research-analyst    EU      Public (EU);
                                                                     Restricted list RL-EU-01 (EU)
+ ravi.research    demo-ravi.research    research-analyst    EU      Public (EU)
+ rob.risk         demo-rob.risk         risk-analyst        EU      Mandate M-EU-001 (EU);
+                                                                    Mandate M-EU-002 (EU);
+                                                                    Public (EU)
  ...one entry per demo user...
 
  Passwords are fixed demo values. Do not put real data into this system.
@@ -50,8 +51,8 @@ cut here):
 ==========================================================================================
 ```
 
-In the skeleton `local model: not ready` and `0 of 8 live (failed: ...)` are the true state:
-the ask service and the builder are stubs. The model servers themselves run.
+With the default route (the local model, `llama`) the line reads `local model: ready` once both
+portals report it, and the hosted route stands on the same line.
 
 ### Where the lines come from
 
@@ -75,7 +76,15 @@ the ask service and the builder are stubs. The model servers themselves run.
 - **Hosted model.** `configured` when `WELCOME_HOSTED_ROUTE` is `on`. Compose sets that when
   an API key was given at start. The key itself never reaches this job. No key is needed.
 - **Local model.** From the last answer of each portal's `/api/readyz`: its check
-  `local_model`. `ready` when both cells say true, else `not ready (<cells>)`.
+  `local_model`. `ready` when both cells say true, else `not ready (<cells>)`. The check cannot
+  tell the stand-in from a model, so Compose tells the job the route the gateways run
+  (`WELCOME_LOCAL_ROUTE` = `IFP_LOCAL_ROUTE`, default `llama`). With `stub` the text is
+  `stub (IFP_LOCAL_ROUTE=stub)`, or `stub, not ready (<cells>)`: nobody takes the stand-in's
+  answers for a model's.
+- **Why a build failed.** The banner names a failed build; the reason (the registry's
+  `failure_code` from the status file) is in the `banner` log line on stderr, field
+  `failed_builds`, for example `EU risk m002: publish_test_failed`. A code that is not a plain
+  code is written as `unknown`.
 
 No line is longer than 100 characters. A long list continues on the next line, under its
 column. The table columns are padded with two spaces.
@@ -92,6 +101,7 @@ column. The table columns are padded with two spaces.
 | `WELCOME_TIMEOUT_SECONDS` | whole number, optional | The longest wait, 0 to 86400. Default 1200. | `1200` |
 | `WELCOME_POLL_SECONDS` | whole number, optional | The pause between two rounds of asking, 1 to 600. | not set |
 | `WELCOME_HOSTED_ROUTE` | text, optional | `on` or empty. | `${ANTHROPIC_API_KEY:+on}` |
+| `WELCOME_LOCAL_ROUTE` | text, optional | `llama` (default) or `stub`: the local route the gateways run. | `${IFP_LOCAL_ROUTE:-llama}` |
 | `IFP_LOG_LEVEL` | text, optional | Default `info`. | `info` |
 
 ## How it runs
@@ -110,6 +120,21 @@ default of the contract, so the job also starts with the three common settings a
 | 0 | The banner was printed, with or without the warning. |
 | 1 | A setting is missing or wrong, or the realm file and `demo-users.yaml` disagree. No banner. |
 
+## When it runs
+
+`welcome` waits (Compose `depends_on`) for every job of both cells and every global job, the
+two build-order jobs `python-base` and `agent-runtime` included, and for `edge` and both
+`api-door` containers to be healthy. So it is the last container to start and to end, and
+every other one-shot job has a dependant (JWL-11). The banner is the last block a foreground
+`docker compose up` shows from the start: `opa-<cell>` and `registry-api-<cell>`, which log
+every request, are not attached to that output (`attach: false`). What follows later are
+housekeeping lines (a database's timed checkpoint every 5 minutes while there are writes, the
+audit trail's anchor of the last events within 60 seconds).
+
+`docker compose wait welcome` can return 0 while the job is still "created" (a property of
+Compose, not of the job). The checks therefore confirm with
+`docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' <project>-welcome-1` = `exited 0`.
+
 ## Build and test
 
 From the repository root. Only Docker is needed. The base image must exist first.
@@ -122,15 +147,16 @@ docker build -f services/welcome/Dockerfile --target test .
 The second command runs the unit tests of `tests/` against small door servers on
 `127.0.0.1`. The cases are in `TESTPLAN.md`.
 
+On the running platform, right after the one command (JWL-08 to JWL-12, JWL-14):
+
+```
+COMPOSE="docker compose -p ifp-main" sh services/welcome/checks/stack_check.sh
+```
+
+JWL-13 (a door stopped before `welcome` runs) is step 3 of the front door's throw-away project,
+`sh deploy/images/edge/checks/l3.sh`.
+
 ## Measured
 
-- Test stage: 53 tests pass.
-- At the end of a full start of the whole platform the job printed the banner above, with
-  all 16 demo logins, and exited 0. `docker compose logs welcome` shows it again.
-- A demo login of each cell, as printed, signs in on the real sign-in page
-  (`tests/skeleton`, check `front-door`).
-- With no door at all the warning line comes first and the banner follows: unit tests only.
-  A door name that cannot be found takes a few seconds to fail, so the limit can be passed
-  by a few seconds*.
-
-\* Not measured.
+- Test stage: 62 tests pass (`tests/test_welcome.py` 53, `tests/test_jwl.py` 9).
+- See `TESTPLAN.md` for the runs on the running platform and in the L3 project.

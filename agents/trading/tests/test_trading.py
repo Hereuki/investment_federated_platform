@@ -23,7 +23,7 @@ import httpx
 import pytest
 import yaml
 
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 UNTIL_30 = pytest.mark.xfail(strict=True, reason="expected to fail until 30 feat/stream-ticks-and-live-db")
 UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
 
@@ -184,7 +184,7 @@ def test_atr10_a_trader_with_the_other_mandate_only_has_no_view():
     assert _stack("/v1/contexts").status_code == 200
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_atr12_a_walled_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 

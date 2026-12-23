@@ -27,7 +27,8 @@ import pytest
 import yaml
 
 UNTIL_26 = pytest.mark.xfail(strict=True, reason="expected to fail until 26 feat/access-query-api-mcp-and-platform-ops")
-UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
+HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
+EU_ONLY = pytest.mark.xfail(strict=True, reason="EU-only scope: the US cell is not built (docs/design/left-out.md)")
 UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
@@ -206,12 +207,12 @@ def test_ars11_the_supply_chain_reach_table_and_suppliers_of_suppliers():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_29
+@EU_ONLY
 def test_ars12_a_public_question_in_the_us_cell_uses_the_hosted_route():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 
 
-@UNTIL_29
+@HOSTED_L4
 def test_ars13_a_restricted_list_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 

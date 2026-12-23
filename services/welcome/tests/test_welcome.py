@@ -327,6 +327,7 @@ def test_16_every_setting_has_the_default_of_the_contract():
     assert made.welcome_probe_us == "http://edge:8081/api/readyz"
     assert made.welcome_probe_signin == "http://edge:8082/realms/ifp/.well-known/openid-configuration"
     assert (made.welcome_timeout_seconds, made.welcome_poll_seconds, made.welcome_hosted_route) == (1200, 5, "")
+    assert made.welcome_local_route == "llama"
 
 
 def test_13_the_real_status_file_layout_of_first_builds_is_understood(tmp_path):

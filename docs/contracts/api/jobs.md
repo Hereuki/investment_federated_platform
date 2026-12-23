@@ -501,6 +501,7 @@ credential.
 | `WELCOME_TIMEOUT_SECONDS` | integer | `1200` | how long to poll (20 minutes) |
 | `WELCOME_HOSTED_ROUTE` | string | empty | `on` when `ANTHROPIC_API_KEY` is set on the host (Compose fills it with `${ANTHROPIC_API_KEY:+on}`); the key itself never reaches this container |
 | `WELCOME_POLL_SECONDS` | integer | `5` | pause between polls |
+| `WELCOME_LOCAL_ROUTE` | string | `llama` | the backend of the gateways' local route as the stack was started: `llama` or `stub` (Compose fills it with `${IFP_LOCAL_ROUTE:-llama}`, the value the gateways get as `LOCAL_ROUTE`) |
 
 ### What a run does
 
@@ -542,7 +543,7 @@ How each variable part is made:
 | Part | Rule |
 |---|---|
 | Addresses | fixed text. The host ports are fixed by `topology.yaml` |
-| `local model:` | from the check `local_model` in the body of each portal probe's last answer (`/api/readyz` answers `{"status": ..., "checks": {...}}` with status 200 or 503; `api/portal.md`, 7.1). `ready` if the check is true in both cells; `not ready (<CELL>)` naming each cell where it is false or where the probe gave no answer. The check tells whether the gateway's local route can answer (`api/ask-service.md`, 5.8); it does not make the portal itself not ready |
+| `local model:` | from the check `local_model` in the body of each portal probe's last answer (`/api/readyz` answers `{"status": ..., "checks": {...}}` with status 200 or 503; `api/portal.md`, 7.1). `ready` if the check is true in both cells; `not ready (<CELL>)` naming each cell where it is false or where the probe gave no answer. The check tells whether the gateway's local route can answer (`api/ask-service.md`, 5.8); it does not make the portal itself not ready. With `WELCOME_LOCAL_ROUTE=stub` the answers come from the gateways' stand-in, not from a model, and the text says so: `stub (IFP_LOCAL_ROUTE=stub)` instead of `ready`, `stub, not ready (<CELL>)` instead of `not ready (<CELL>)` |
 | `hosted model:` | `configured` if `WELCOME_HOSTED_ROUTE` is `on`; otherwise `not configured (set ANTHROPIC_API_KEY)` |
 | `Views built:` per cell | from the status file: `<CELL> <live> of <total> live`. With failed builds: ` (failed: <agent> <scope>, ...)`, for example `EU 7 of 8 live (failed: risk m002)`. With pending builds: ` (still building: <agent> <scope>, ...)`. Status file missing or not valid JSON: `<CELL> unknown` |
 | User table | one line per user of `deploy/keycloak/demo-users.yaml`: user name; password `demo-<user name>`; job role (`none` if the user has none); cells (`EU`, `US`, `EU, US` or `-`); the labels of the user's working contexts separated by `; ` (`-` if none). Each column is as wide as its longest value plus two spaces. Working contexts that do not fit in 100 characters are continued on the next line under the last column, broken after a `;`; a label is never cut |
@@ -630,6 +631,7 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 33 | all probes pass, both status files complete | the banner of `demo-world.md` section 9, byte for byte with the demo users; exit 0 |
 | 34 | no line longer than 100 characters; 16 user lines in file order | yes |
 | 35 | `WELCOME_HOSTED_ROUTE=on` | `hosted model: configured` |
+| 35a | `WELCOME_LOCAL_ROUTE=stub` | `local model: stub (IFP_LOCAL_ROUTE=stub)`; the hosted route on its own line under the column (the one line would pass 100 characters) |
 | 36 | EU status has one failed build | `EU 7 of 8 live (failed: risk m002)` |
 | 37 | US status file missing | `US unknown` |
 | 38 | a probe never passes | banner printed after the time limit with the `WARNING: not ready after 20 minutes: ...` first line; exit 0 |
@@ -664,3 +666,8 @@ file has changed.
 - `welcome` prints the banner on stdout and its log lines on stderr.
 - Wording for cases the banner text leaves open: `hosted model: configured`,
   `(still building: ...)`, `<CELL> unknown`.
+- The banner names a failed build; its reason (the `failure_code` of the status file) is in
+  the `banner` log line on stderr (`failed_builds`), so the banner keeps its fixed layout.
+- With `IFP_LOCAL_ROUTE=stub` the banner says `local model: stub (IFP_LOCAL_ROUTE=stub)`: the
+  readiness check cannot tell a stand-in from a model, so `welcome` is told the route by
+  Compose (`WELCOME_LOCAL_ROUTE`), as it is told whether the hosted route is on.

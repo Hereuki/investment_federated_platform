@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # WELCOME_HOSTED_ROUTE: "on" when a key for the hosted model was given at start, else empty.
     # The key itself never reaches this job.
     welcome_hosted_route: str = ""
+    # WELCOME_LOCAL_ROUTE: the backend of the gateways' local route, as Compose starts it
+    # (${IFP_LOCAL_ROUTE:-llama}): "llama" (the local model) or "stub" (fixed stand-in answers).
+    welcome_local_route: str = "llama"
 
     @field_validator("ifp_service")
     @classmethod
@@ -77,6 +80,13 @@ class Settings(BaseSettings):
             raise ValueError('must be "on" or empty')
         return value
 
+    @field_validator("welcome_local_route")
+    @classmethod
+    def _llama_or_stub(cls, value: str) -> str:
+        if value not in ("llama", "stub"):
+            raise ValueError('must be "llama" or "stub"')
+        return value
+
 
 PORTAL_OF_CELL = {"eu": "EU portal", "us": "US portal"}
 
@@ -110,8 +120,12 @@ def run(settings: Settings, *, status_files: dict[str, str] = STATUS_FILES, user
         not_ready=not_ready,
         users=len(people),
         hosted_route=settings.welcome_hosted_route == "on",
+        local_route=settings.welcome_local_route,
         local_model_not_ready=local_model_not_ready,
         **{f"{builds.cell}_live": builds.live if builds.known else None for builds in cells},
+        # The reason of each failed build (the registry's code), for whoever reads the log
+        # lines; the banner names the failed builds.
+        failed_builds=[f"{builds.cell.upper()} {reason}" for builds in cells for reason in builds.failure_reasons],
     )
     text = banner.render(
         people,
@@ -120,6 +134,7 @@ def run(settings: Settings, *, status_files: dict[str, str] = STATUS_FILES, user
         not_ready=not_ready,
         waited_seconds=settings.welcome_timeout_seconds,
         local_model_not_ready=local_model_not_ready,
+        local_route=settings.welcome_local_route,
     )
     out.write(text)  # one write: the banner is not mixed with anything else
     out.flush()

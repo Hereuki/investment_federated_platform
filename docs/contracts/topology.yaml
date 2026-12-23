@@ -491,6 +491,7 @@ global:
         WELCOME_PROBE_SIGNIN: "http://edge:8082/realms/ifp/.well-known/openid-configuration"
         WELCOME_TIMEOUT_SECONDS: "1200"
         WELCOME_HOSTED_ROUTE: "${ANTHROPIC_API_KEY:+on}"
+        WELCOME_LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"   # llama | stub, as the gateways' LOCAL_ROUTE
 
     - name: xregion-broker
       kind: service

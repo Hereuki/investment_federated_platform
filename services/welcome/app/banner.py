@@ -78,10 +78,13 @@ def _labelled(label: str, texts: list[str]) -> list[str]:
     return lines
 
 
-def _local_model_text(not_ready_cells: list[str]) -> str:
-    if not not_ready_cells:
-        return "local model: ready"
-    return "local model: not ready (" + ", ".join(cell.upper() for cell in not_ready_cells) + ")"
+def _local_model_text(not_ready_cells: list[str], route: str = "llama") -> str:
+    """The local route. With IFP_LOCAL_ROUTE=stub the gateways answer with fixed stand-in texts,
+    not with a model; the banner says so, so that nobody takes those answers for a model's."""
+    cells = ", ".join(cell.upper() for cell in not_ready_cells)
+    if route == "stub":
+        return f"local model: stub, not ready ({cells})" if cells else "local model: stub (IFP_LOCAL_ROUTE=stub)"
+    return f"local model: not ready ({cells})" if cells else "local model: ready"
 
 
 def _user_lines(users: list[DemoUser]) -> list[str]:
@@ -113,9 +116,11 @@ def render(
     not_ready: list[str],
     waited_seconds: int,
     local_model_not_ready: list[str] | tuple[str, ...] = (),
+    local_route: str = "llama",
 ) -> str:
     """The whole banner as one text. `not_ready`: the doors that did not pass in time.
-    `local_model_not_ready`: the cells whose portal did not report the local model ready."""
+    `local_model_not_ready`: the cells whose portal did not report the local model ready.
+    `local_route`: "llama" (the local model) or "stub" (WELCOME_LOCAL_ROUTE)."""
     lines: list[str] = []
     if not_ready:
         # The first line, as the contract words it. Long lists of doors continue on the next line.
@@ -133,7 +138,8 @@ def render(
         f"         Sign-in     {ADDRESSES['Sign-in']}   (you are sent there automatically)",
         f" Other internal systems:  EU {ADDRESSES['EU systems']}   US {ADDRESSES['US systems']}",
         "",
-        *_labelled(ROUTES_LABEL, [_local_model_text(list(local_model_not_ready)), f"hosted model: {hosted}"]),
+        *_labelled(ROUTES_LABEL, [_local_model_text(list(local_model_not_ready), local_route),
+                                  f"hosted model: {hosted}"]),
         "",
         *_labelled(VIEWS_LABEL, [_cell_text(builds) for builds in cells]),
         "",

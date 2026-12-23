@@ -109,7 +109,9 @@ run_test() {
 }
 
 say "== KCK-17: the logins printed by welcome"
-dc logs --no-log-prefix welcome 2>/dev/null | run_test --printed-logins && ok "KCK-17" || bad "KCK-17"
+# The banner is welcome's stdout; its log lines go to stderr. "docker compose logs" merges the two
+# streams in no fixed order (a log line can land inside the table), so only stdout is read.
+docker logs "$(dc ps -a -q welcome | head -n 1)" 2>/dev/null | run_test --printed-logins && ok "KCK-17" || bad "KCK-17"
 
 say "== KCK-16 and KCK-11 through the portal"
 run_test --portal && ok "KCK-16, KCK-11" || bad "KCK-16, KCK-11"

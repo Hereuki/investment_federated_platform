@@ -41,10 +41,11 @@ shows progress lines only.
 | `/` | goes to `/ask`, or `/contexts` when no context is chosen | yes |
 | `/contexts` | Context picker | yes |
 | `/ask` | Ask: question box, agent chip, time chip, model route line above Send, suggested questions | yes; the cross-region switch is branch 34 (`cross_region: null` is sent) |
-| `/c/:conversationId` | Answer: progress, agent chip with "change", Cancel, the answer with sentence shading and marker links, Evidence tabs Facts, Graph, Time, Withheld, Receipt; stored turns by `content_state` | yes; Graph, follow-up, feedback and pin are later branches |
-| `/history`, `/library` | placeholders | branch 32 |
+| `/c/:conversationId` | Answer: progress, agent chip with "change", Cancel, the answer with sentence shading and marker links, Evidence tabs Facts, Graph, Time, Withheld, Receipt; stored turns by `content_state`; under a finished answer feedback ("Helpful" / "Not helpful" with four reasons, no text field) and Pin / Unpin; the follow-up box with the model route line, disabled while a turn runs (`?turn=<id>` opens that turn) | yes; Graph is a later branch |
+| `/history` | History: conversations grouped by context, newest first (generated title, date of the last turn, number of questions), filter by context, "Show archived", Archive / Restore | yes (branch 32) |
+| `/library` | Library: pins with title, context, date pinned, Unpin; a pin opens its conversation at that turn | yes (branch 32) |
 | `/steward/...`, `/oversight/...` | built in branch 31 (`src/screens/stewardship/`): the steward screens of 5.8 (glossary, data products and one product with its lineage, contracts, live views, feedback queue, query console with the all-walls switch, "My requests") and the oversight screens of 5.9 (approval requests with Approve/Refuse only on another person's request, restrictions with Add and Lift, audit look-up, the erasure form); every call through the relay (`src/api/relay.ts`). Tables are plain HTML tables (TanStack Table is not a dependency of this build) |
-| `/help` | "How to read an answer" (fixed text, no call) | yes |
+| `/help` | "How to read an answer" (fixed text, no call): as-of and known-at, verified, withheld, live, which model, working context, refusals, old answers and feedback | yes |
 | any other | "There is no such page" | yes |
 
 Fixed texts live in small files, so compliance can change them without touching a screen:
@@ -67,6 +68,7 @@ Fixed texts live in small files, so compliance can change them without touching 
 | `scripts/api-check.mjs` | WEB-02: the committed client equals a fresh one |
 | `scripts/check-dist.mjs` | WB9: the built files name no address and are the same for both cells |
 | `checks/slice_browser.sh`, `checks/slice_browser.mjs` | The slice in Chromium on the running platform (author's smoke check) |
+| `checks/history_browser.sh`, `checks/history_browser.mjs` | Branch 32 in Chromium on the running platform: follow-up, feedback, pin and Library, History and reopen, a forced context id refused, Help (not run yet - integration) |
 | `.oxlintrc.json` | Lint rules |
 | `Dockerfile` | Stages `lock`, `test`, `build`, `dist`, and the development server `ifp/web-dev` |
 
@@ -125,6 +127,14 @@ Branch 31: `--target test`: 116 unit tests in 8 files pass (the 21 new ones in
 `src/screens/stewardship/stewardship.test.tsx`); oxlint 0 warnings, 0 errors; WEB-02: the committed
 client (78 files) equals the generated one. `--target build`: the dist check passes (the
 ontology namespace `https://ifp.example` is on its list of names that are never requested).
+
+Branch 32 (`feat/portal-history-and-reopen`), 23 Dec 2026, mode "implement now, test at
+integration": `docker build -f portal/web/Dockerfile --target test .` passes (type check; oxlint
+0 warnings, 0 errors on 53 files; 122 unit tests in 8 files; WEB-02: the committed client of 66
+files equals the generated one); `--target build` passes (see TESTPLAN.md). The browser checks
+were not run (integration).
+
+Branch 23:
 
 On one machine (Windows 11, Docker Desktop), 23 Dec 2026, branch 23 on main cba36f3.
 

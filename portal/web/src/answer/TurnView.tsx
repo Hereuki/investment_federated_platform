@@ -37,6 +37,7 @@ import { asApiError, useSendTurn } from "../state/sendTurn";
 import type { RefusalAction } from "../text/refusals";
 import { progressLine, routeChip, routeReason } from "../text/status";
 import { AnswerView } from "./AnswerView";
+import { TurnActions } from "./TurnActions";
 
 export const RUNNING_STATUSES: ReadonlySet<string> = new Set(["received", "running", "filing"]);
 
@@ -209,13 +210,28 @@ interface Collected {
 
 type Outcome = { kind: "filed"; filed: FiledAnswer } | { kind: "refused"; refusal: Refusal };
 
-function LiveTurn({ turnId, sent, onRead }: { turnId: string; sent: SentQuestion | undefined; onRead: () => void }) {
+function LiveTurn({
+  turnId,
+  sent,
+  onRead,
+  onFinished,
+}: {
+  turnId: string;
+  sent: SentQuestion | undefined;
+  onRead: () => void;
+  onFinished?: () => void;
+}) {
   const [progress, setProgress] = useState<string | null>(null);
   const [route, setRoute] = useState<Route | null>(sent?.created.route ?? null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [lost, setLost] = useState(false);
   const [cancelError, setCancelError] = useState<ApiError | null>(null);
   const collected = useRef<Collected | null>(null);
+  // Kept in a ref so that a new callback of the parent never reopens the stream.
+  const finished = useRef(onFinished);
+  useEffect(() => {
+    finished.current = onFinished;
+  }, [onFinished]);
   const eventsUrl = trustedEventsUrl(sent?.created.events_url, turnId);
   const question = sent?.request.question ?? null;
   const { onAction } = useTurnActions(sent);
@@ -257,6 +273,7 @@ function LiveTurn({ turnId, sent, onRead }: { turnId: string; sent: SentQuestion
             c.error = readRefusal(data);
             return;
           case "done":
+            finished.current?.();
             if (c.error) {
               setOutcome({ kind: "refused", refusal: c.error });
             } else if (data.status === "answered" && c.text !== null && c.receipt !== null) {
@@ -313,7 +330,12 @@ function LiveTurn({ turnId, sent, onRead }: { turnId: string; sent: SentQuestion
         </div>
       )}
       {cancelError && <RefusalPanel code={cancelError.code} message={cancelError.message} auditRef={cancelError.auditRef} />}
-      {outcome?.kind === "filed" && <AnswerView filed={outcome.filed} idPrefix={turnId} />}
+      {outcome?.kind === "filed" && (
+        <>
+          <AnswerView filed={outcome.filed} idPrefix={turnId} />
+          <TurnActions turnId={turnId} />
+        </>
+      )}
       {outcome?.kind === "refused" && (
         <>
           {question !== null && <p className="question">{question}</p>}
@@ -393,6 +415,7 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
         <div className="turn">
           {chip}
           <AnswerView filed={filed} idPrefix={turnId} />
+          <TurnActions turnId={turnId} pinned={query.data.pinned} feedback={query.data.feedback} />
         </div>
       );
     }
@@ -435,7 +458,16 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
 
 // ---------------------------------------------------------------------------------------
 
-export function TurnView({ turnId, pointerStatus }: { turnId: string; pointerStatus: string }) {
+export function TurnView({
+  turnId,
+  pointerStatus,
+  onFinished,
+}: {
+  turnId: string;
+  pointerStatus: string;
+  /** Called when the stream of a running turn reaches `done` (the conversation is read again). */
+  onFinished?: () => void;
+}) {
   const { sentQuestion } = useMemory();
   const sent = sentQuestion(turnId);
   const [mode, setMode] = useState<"live" | "read">(RUNNING_STATUSES.has(pointerStatus) ? "live" : "read");
@@ -451,7 +483,7 @@ export function TurnView({ turnId, pointerStatus }: { turnId: string; pointerSta
   }, []);
 
   return mode === "live" ? (
-    <LiveTurn turnId={turnId} sent={sent} onRead={toRead} />
+    <LiveTurn turnId={turnId} sent={sent} onRead={toRead} onFinished={onFinished} />
   ) : (
     <ReadTurn turnId={turnId} sent={sent} onPending={toLive} />
   );

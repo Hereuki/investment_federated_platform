@@ -327,3 +327,54 @@ button.link {
   list-style: none;
   padding-left: 0;
 }
+
+/* Branch 32: feedback and pin under an answer, the follow-up box, History and Library. */
+.turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+  margin: 0.6rem 0 1rem;
+}
+
+.reasons {
+  list-style: none;
+  padding-left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.follow-up {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+}
+
+.history-group ul,
+.library ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.history-item,
+.library-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-filters {
+  display: flex;
+  gap: 1rem;
+  margin: 0.6rem 0;
+}
+
+.feedback {
+  border: none;
+  padding: 0;
+  margin: 0;
+}

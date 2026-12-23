@@ -13,20 +13,11 @@ def code_of(response) -> str:
     return response.json()["error"]["code"]
 
 
-@until("32 feat/portal-history-and-reopen")
-def test_qry_21_reopen_answer_by_the_owner(instance):
-    token, claims = instance.session()
-    response = instance("agent-risk-m001", "POST", "/v1/risk/reopen_answer", json={"ref": "x"}, bearer=token)
-    assert response.status_code == 200
-
-
 @until("34 feat/xregion-broker")
 def test_case_32_other_region_answers_a_home_envelope(instance):
     token, claims = instance.session()
     response = instance("agent-risk-m001", "POST", "/v1/risk/holding_totals/other-region", json={}, bearer=token)
     assert response.status_code == 200 and response.json()["body"]["origin"] is not None
-
-
 
 
 @until("34 feat/xregion-broker")

@@ -22,11 +22,11 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | PRT-04 | L1, L2 | `test_prt04_*`: no header, a wrong one, a foreign `Origin`; every changing method | pass |
 | PRT-05 | L1, L2 | `test_prt05_*`: no cookie, an unknown one, a malformed one, on every data path: 401, nothing received upstream | pass |
 | PRT-06 | L1, L2 | `test_prt06_*`: the body byte for byte, the assertion's `iss aud cell mth pth`, the exchanged token's `aud azp sub` (in L2 checked by the stand-in against the real Keycloak), the request id | pass |
-| PRT-07 | L1 | `test_relay.py::test_prt07_*`: stream, cancel, follow-up, read: each upstream call carries the person's token and its own assertion; a new exchange per call | pass (the plan gives it to branch 32; the portal's half holds now) |
+| PRT-07 | L1, L2 | `test_relay.py::test_prt07_*`: stream, cancel, follow-up, read: each upstream call carries the person's token and its own assertion; a new exchange per call. Branch 32: `test_history.py::test_p7_a_follow_up_and_a_reopen_*` (with feedback); L2 `test_l2.py::test_prt07_follow_up_cancel_reopen_and_feedback_*` | L1 pass; L2 written, not run yet - integration |
 | PRT-08 | L1, L2, L3, stack | `test_prt08_*`: another person's turn and its events: ask-service answers 404, the portal relays it; the portal has no ownership check of its own | pass |
 | PRT-09 | L1, L2 | `test_prt09_*`: context, region, agent and cross-region passed on as given | pass |
 | PRT-10 | L1, L2 | `test_prt10_*`: after a full turn every table dumped: no question, answer, fact value; the title is generated | pass |
-| PRT-11 | L1 | `test_later.py::test_prt11_*` strict xfail; the comment field is already refused (422) | xfail, branch 32 |
+| PRT-11 | L1, L2 | `test_history.py::test_prt11_*`, `test_p31_*` (eight bodies: wrong pair, wrong type, `comment`, `text`: 422, nothing reaches the platform), `test_feedback_is_one_row_per_person_and_turn_*`, `test_feedback_errors_of_the_platform_*` (409, 404, 503 passed on, nothing stored); L2 `test_l2.py::test_prt11_*` on PostgreSQL | L1 pass (branch 32); L2 written, not run yet - integration |
 | PRT-12 | L1, L2 | `test_prt12_*`: 1,000 events, dropped at 500 and resumed with `Last-Event-ID`: all in order, none repeated, none stored; in L2 through Uvicorn, and a paced stream arrives as it comes (not buffered) | pass |
 | PRT-13 | L1, L2 | `test_prt13_*`: 20 s left: one refresh then the exchange, new tokens stored (the real Keycloak in L2); refresh refused (L2: the Keycloak sign-in ended from another window): 401, row deleted, cookie cleared | pass |
 | PRT-14 | L1, L2 | `test_prt14_*`: idle 31 minutes, 8 hours old: 401, row deleted; `last_seen_at` written at most once a minute | pass |
@@ -51,12 +51,35 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | KCK-11 | stack | `deploy/images/keycloak/tests/stack_test.py --portal`: rob.risk is offered `eu-m001` and `eu-m002` through the portal | pass (plain check since this branch) |
 | KCK-16 | stack | the same: gina.global signs in at the EU portal, the US portal asks no password and has its own session | pass (plain check since this branch) |
 
+### Branch 32 (feat/portal-history-and-reopen)
+
+| Case | Level | Test | Result |
+|---|---|---|---|
+| P7 (feedback, pin, unpin) | L1 | `test_history.py::test_p7_pin_list_and_unpin`, `test_library_pages`, `test_pins_need_the_csrf_header_and_take_no_body` | pass |
+| P31 | L1 | `test_history.py::test_p31_*` | pass |
+| P32 (pins) | L1, L2 | `test_history.py::test_p32_*`; L2 `test_the_library_on_postgresql` | L1 pass; L2 not run yet - integration |
+| reopen passed on | L1 | `test_history.py::test_a_reopened_turn_is_passed_on_as_the_platform_decides` (`restricted_since`, `erased`, 403 `not_entitled` with the title still listed) | pass |
+| ACL-12 (L1 part) | L1 | `test_history.py::test_acl12_*`: `should_not_see` reaches ask-service (which raises the incident: ask-service case 23); the table has a rating and a category only | pass |
+| ACL-13 (L1 part) | L1 | `test_history.py::test_acl13_*`: the title of a Client agent conversation is agent, context label, date; the question (with a person's name) is nowhere in it | pass |
+| PRT-07, PRT-11, WEB-16 (API half), ACL-12, ACL-13, ASK-17, ASK-19 on the platform | stack (L4) | `checks/history_check.sh` / `checks/history_check.py`: follow-up, reopen, feedback with the `feedback.recorded` incident in the trail, pins, archive, Client agent title; the restriction step (needs branch 31: two compliance officers through `/api/v1/oversight/...`) reported as xfail until it answers | written, not run yet - integration |
+
 The contract's cases are covered by the same files: P1-P2, P8-P9, P20-P27 and B1, B8 in
 `test_signin.py`; P3-P7, P28-P30, P32, P35-P36 and B2-B5, B7 in `test_relay.py`; P11 and B6 in
 `test_static.py`; P12, P34, P35 in `test_platform.py`; P10, P33 in `test_later.py`; B9 in PRT-20,
 B12 in PRT-08 (L3 and stack), B10 in PRT-16, B11 is ask-service's (KCK-07 and ASK cases).
 
 ## Measured runs
+
+Branch 32 (`feat/portal-history-and-reopen`), 23 December 2026, the owner's mode "implement now,
+test at integration": only L1 was run.
+
+| Run | Command | Result |
+|---|---|---|
+| L1 | `docker build -f portal/api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .` | 251 passed, 1 xfailed (PRT-23, branch 31) |
+| L1, the document | `docker build -f portal/api/Dockerfile --target openapi --build-context ifp/python-base=docker-image://ifp/python-base -o portal/api-contract .` | written again: feedback and the three library paths lose 501, gain 503 (feedback) and 422 (library); the web client generated again in the same commit |
+| L2, L3, stack | `checks/l2.sh`, `checks/l3.sh`, `checks/history_check.sh` | not run yet - integration |
+
+Branch 22:
 
 Machine: Windows 11, Docker Desktop, 12 processors; Docker Engine 29.10.2, Compose v5.8.1.
 

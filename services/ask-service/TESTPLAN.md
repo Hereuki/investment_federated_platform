@@ -37,15 +37,31 @@ no contract places it in this branch, so L3 is a throw-away project like those o
 | ASK-14 | L1 | `test_turns.py::test_ask14_a_bad_signature_and_another_session_are_dropped_and_counted` | pass |
 | ASK-15 | L1 | `test_turns.py::test_ask15_filing_fails_the_answer_is_not_released_and_the_session_is_closed` | pass |
 | ASK-16 | L3 | `test_slim.py::test_ask16_after_filing_the_turns_session_token_is_refused_at_query_api_and_the_gateway` (the token the agent received, kept by the tap: 401 `session_closed` at both) | pass |
-| ASK-17 | L3 | `test_slim.py::test_ask17_...` | strict xfail: branch 32. Its restriction step is the real two-person flow since branch 31 (`_restrict`: carl.compliance requests at session-service, cora.compliance approves, the approval token goes to the registry); not run yet - integration. The history itself is built here and tested in L1 (`test_case9_*`, `test_case10_*`) |
+| ASK-17 | L3 | branch 32: `test_slim.py::test_ask17_the_gateway_receives_history_built_by_ask_service_and_the_agent_no_earlier_turn` (`run.opened` of the follow-up has `history_turns` >= 1; `answer.reopened` with purpose `history` for the earlier turn; the tap shows the agent's run request has only `cross_region`, `plan_mode`, `question`, `run_id`, `time_pair` and this turn's question); `test_ask17_ask19_after_a_restriction_on_a_cited_fact` (restriction by two compliance officers, as oversight-service does it since branch 31: carl.compliance requests at session-service, cora.compliance approves, the approval token goes to the registry; then the history leaves the turn out). The history itself is built in branch 21, tested in L1 (`test_case9_*`, `test_case10_*`) | L1 pass (branch 21); L3 written, not run yet - integration (the restriction step's mark was cleared at the merge of 31 and 32) |
 | ASK-18 | L1 | `test_turn_paths.py::test_ask18_a_follow_up_that_changes_context_time_or_agent_is_pinned` | pass (check 4 of 5.3 is part of this branch) |
-| ASK-19 | L3 | `test_slim.py::test_ask19_...` | strict xfail: branch 32 (the restriction step is the two-person flow of branch 31, as in ASK-17). L1 `test_case14_*` passes |
-| ASK-20 | L3 | `test_slim.py::test_ask20_...` | strict xfail: branch 32 (needs the realm's administration). L1 `test_case14_read_after_the_person_lost_the_context` passes |
+| ASK-19 | L3 | branch 32: `test_slim.py::test_ask19_first_half_a_reopened_answer_opens_and_leaves_two_events` (shown; `answer.reopened` by audit-service, purpose reopen, and by ask-service, state shown); the second half in `test_ask17_ask19_after_a_restriction_on_a_cited_fact` (`restricted_since`, the question only, the entity nowhere). L1 `test_case14_*` passes | L1 pass; L3 written, not run yet - integration |
+| ASK-20 | L3 | branch 32, two phases: `test_slim.py::test_ask20_phase_1_*` prints the turn; `checks/l3.sh` step 3b makes a temporary Keycloak administrator on the stopped server (`bootstrap-admin`, the operator action of `api/keycloak-realm.md` 9.5), removes rob.risk from `/mandates/M-EU-001` with `kcadm.sh`, runs `test_ask20_phase_2_*` (403 `not_entitled`, no content) and deletes the administrator. L1 `test_case14_read_after_the_person_lost_the_context` passes | L1 pass; L3 written, not run yet - integration (the flags of `bootstrap-admin` are to be confirmed on Keycloak 26.8.4) |
 | ASK-21 | L1 | `test_turns.py::test_ask21_resume_from_the_last_event_id_with_no_repeat_and_no_gap`, `test_ask21_the_first_line_and_the_headers_of_the_stream` (L3: `test_the_stream_of_a_finished_turn_resumes_after_the_last_event_id`) | pass |
 | ASK-22 | L1, L2 | `test_turns.py::test_ask22_a_restart_during_a_turn_marks_it_interrupted_and_finished_turns_stay_readable`; L2 phase `before_restart` / `after_restart` with a real restart | pass |
 | ASK-23 | L1 | `test_turn_paths.py::test_ask23_*`: passed on with the person's token and the body unchanged; path, query and method unchanged; an error answer unchanged; oversight-service stopped 503 `oversight_service_unavailable`; nothing stored or audited here | passes (branch 31) |
 | ASK-24 | L4 | `test_slim.py::test_ask24_...` | strict xfail: branch 35. In small it passes: `checks/l3.sh` step 4 and `checks/l2.sh` step 5 search ask-service's log; L1 `test_case24_*` |
 | ASK-25 | L2 | `test_l2.py::test_ask25_*` (two instances start together: migrations once; `release.loaded` per start; after a restart once more, nothing applied) | pass |
+
+## Branch 32 (feat/portal-history-and-reopen)
+
+Branch 32 changed no code of ask-service: follow-ups with history (5.3 checks 3 to 5, section 6 step 5),
+reading a stored turn (5.6) and feedback (5.7) were built in branch 21 and pass in L1. It wrote the
+L3 cases above and these:
+
+| Case | Level | Test | Result |
+|---|---|---|---|
+| ASK-18 on the real stack | L3 | `test_slim.py::test_ask18_a_follow_up_naming_another_context_is_pinned` | written, not run yet - integration |
+| QRY-21, AUD-08, AUD-09 on the real audit-service | L3 | `test_slim.py::test_qry21_aud08_aud09_*`: sessions without a run opened at session-service as ask-service; rob.risk's own: 200 with text and envelopes; clara.client's of the same wall scope: 404; the assertion alone: refused; rob.risk's of `eu-m002`: 404 | written, not run yet - integration |
+| ACL-12 (ask-service's part) | L1 | `test_turn_paths.py::test_case23_feedback` (`should_not_see`: `feedback.recorded` with `incident` true and the `feedback_incident` log line) | pass (branch 21) |
+| the portal's and the platform's half together | stack | `portal/api/checks/history_check.sh` | written, not run yet - integration |
+
+`l3/tap.py` also keeps, per run, the names of the request's fields and the SHA-256 of its
+question (for ASK-17), never text.
 
 ## The contract's cases (section 11) in L1
 
@@ -74,6 +90,12 @@ ended `registry_api_unavailable`. Fixed in `app/turns.py`; the stand-in now refu
 without it, as the registry does.
 
 ## Measured runs
+
+Branch 32 (23 December 2026, mode "implement now, test at integration"): only L1 was run:
+`docker build -f services/ask-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .`
+(result in the branch report; no code of the image changed). L3 not run yet - integration.
+
+Branch 21:
 
 On the development machine (Windows 11, Docker Desktop), 23 December 2026, on the code of this
 branch:

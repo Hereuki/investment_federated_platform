@@ -1,34 +1,7 @@
 """Cases delivered by later branches. Each is written now and marked as an expected failure
-(strict): when it starts to pass, the mark must go. (PRT-23, branch 31: tests/test_stewardship.py.)
+(strict): when it starts to pass, the mark must go. (PRT-23, branch 31: tests/test_stewardship.py;
+PRT-11, branch 32: tests/test_history.py.)
 
-PRT-11  feedback: rating and category stored, a comment field rejected   branch 32 feat/portal-history-and-reopen
 PRT-16, PRT-17, PRT-22 are L4 cases of the running platform (branch 35 feat/proof-barrier-and-contract-tests);
 they are written in portal/api/checks/slice_check.py and reported there as expected failures.
 """
-
-import pytest
-
-
-@pytest.mark.xfail(strict=True, reason="branch 32 feat/portal-history-and-reopen builds feedback (PRT-11)")
-def test_prt11_feedback_is_stored_as_rating_and_category_and_a_comment_is_rejected(browser, ask):
-    from feedback.models import Feedback
-
-    browser.sign_in()
-    made = browser.send("POST", "/api/v1/turns", browser.turn_body()).json()
-    path = f"/api/v1/turns/{made['turn_id']}/feedback"
-    with_comment = browser.send("PUT", path, {"rating": -1, "category": "stale", "comment": "free text"})
-    assert with_comment.status_code == 422
-    response = browser.send("PUT", path, {"rating": -1, "category": "stale"})
-    assert response.status_code == 200 and response.json()["category"] == "stale"
-    row = Feedback.objects.get()
-    assert (row.rating, row.category) == (-1, "stale")
-    assert any(c["path"] == f"/v1/turns/{made['turn_id']}/feedback" for c in ask.calls())
-
-
-def test_prt11_today_the_comment_field_is_already_refused(browser):
-    browser.sign_in()
-    path = "/api/v1/turns/trn_" + "a" * 32 + "/feedback"
-    assert browser.send("PUT", path, {"rating": -1, "category": "stale", "comment": "x"}).status_code == 422
-    assert browser.send("PUT", path, {"rating": 1, "category": "wrong"}).status_code == 422
-    answer = browser.send("PUT", path, {"rating": -1, "category": "stale"})
-    assert answer.status_code == 501 and answer.json()["error"]["code"] == "not_implemented"

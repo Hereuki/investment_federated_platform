@@ -36,7 +36,8 @@ Both run as user 10001 with a read-only root file system. The image declares no 
 | `contexts` | `contexts_lastcontext` | relays the contexts, adds `last_used`; remembers the last one |
 | `ask` | - | create a turn, the event stream relay, cancel, read a turn |
 | `conversations` | `conversations_conversation`, `conversations_turnpointer` | the index: pointers and the generated title |
-| `feedback`, `library` | `feedback_feedback`, `library_pin` | tables made now; the paths answer 501 until branch 32 |
+| `feedback` | `feedback_feedback` | a rating and a category passed to ask-service (`POST /v1/turns/{id}/feedback`), then one row per person and turn, a newer one replacing the older (branch 32) |
+| `library` | `library_pin` | pins: pointers to the person's own turns, listed with the conversation's generated title (branch 32) |
 | `stewardship`, `oversight` | - | `/api/v1/steward|oversight/<rest>`: the path is checked, then relayed to ask-service path for path (branch 31) |
 | `platform_client` | - | the ONLY module that calls out: `ask.py` (assertion + exchanged token on every call) and `keycloak.py` (Authlib for the PKCE pair and the sign-in address; the token calls) |
 
@@ -81,7 +82,8 @@ Idle 30 minutes or 8 hours after sign-in: the row is deleted, the cookie cleared
 | `GET /api/v1/contexts`, `PUT /api/v1/contexts/last`, `GET /api/v1/contexts/{id}/suggestions` | contexts |
 | `POST /api/v1/turns`, `GET /api/v1/turns/{id}`, `GET /api/v1/turns/{id}/events`, `POST /api/v1/turns/{id}/cancel` | asking |
 | `GET /api/v1/conversations`, `GET|PATCH /api/v1/conversations/{id}` | the index |
-| `PUT /api/v1/turns/{id}/feedback`, `/api/v1/library/pins[/{id}]` | 501 `not_implemented` until branch 32 (feedback's body is already checked) |
+| `PUT /api/v1/turns/{id}/feedback` | the body checked (rating and category only, one of the five pairs), passed to ask-service; on its 200 one row per person and turn is kept; its errors are passed on and nothing is stored |
+| `GET /api/v1/library/pins`, `PUT|DELETE /api/v1/library/pins/{id}` | the person's pins, from the portal's own index (404 without a pointer of this person); no call to the platform |
 | `/api/v1/steward/<rest>`, `/api/v1/oversight/<rest>` | built in branch 31 (`stewardship/relay.py`): path checked on the raw path (404 outside the allowed set), then GET, POST, DELETE relayed to ask-service unchanged (query string, body, the portal's assertion and the exchanged token; `RELAY_TIMEOUT_SECONDS`); the answer unchanged; nothing stored. One view per method, so each has its own operationId (`stewardship_api_steward_get`, ...): the web client needs no renaming |
 | `GET /api/openapi.json` | the document, with a session; `/api/docs` only with `PORTAL_DEV_DOCS=true` |
 
@@ -174,6 +176,7 @@ docker build -f portal/api/Dockerfile --target openapi -o portal/api-contract . 
 sh portal/api/checks/l2.sh            # L2: own databases, real Keycloak, strict stand-in of ask-service (ifp-t22-portal)
 sh portal/api/checks/l3.sh            # L3: the slim cell, every callee real (ifp-t22)
 COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh   # the running platform
+COMPOSE="docker compose -p ifp-main" sh portal/api/checks/history_check.sh # branch 32 on the running platform
 ```
 
 The L1 tests use SQLite and in-process fakes of Keycloak and ask-service (`tests/fakes.py`), as
@@ -185,7 +188,8 @@ strict as the real ones. Where the base image is not built yet, add
 - `manage.py`, `portal/` (settings, URLs, API, start command), the apps listed above.
 - `tests/`: L1 (pytest, run in the image's `test` stage).
 - `l2/`: the stand-in of ask-service and the L2 suite; `compose.test.yaml`, `compose.l3.yaml`.
-- `checks/`: `browser.py` (the scripted browser), `slice_check.py`, `l2.sh`, `l3.sh`, `slice_check.sh`.
+- `checks/`: `browser.py` (the scripted browser), `slice_check.py`, `l2.sh`, `l3.sh`, `slice_check.sh`;
+  `history_check.py`, `history_check.sh` (branch 32 on the running platform).
 
 ## Choices made here
 
@@ -199,7 +203,10 @@ strict as the real ones. Where the base image is not built yet, add
 3. The event stream is the only async view. The upstream read time limit is
    `STREAM_SILENCE_SECONDS + 5` (also for the answer's headers); the relay's own silence timer of
    `STREAM_SILENCE_SECONDS` ends it first.
-4. The tables of `feedback` and `library` are made now, so that branch 32 adds no schema change;
-   their paths answer 501.
+4. The tables of `feedback` and `library` were made in branch 22, so branch 32 added no schema
+   change. Feedback has no unique key per person and turn: the portal deletes the older row and
+   writes the newer one in one transaction; `GET /api/v1/turns/{id}` reads the newest. A feedback
+   the platform recorded but the portal could not keep is still answered 200 (log event
+   `feedback_write_failed`), as a pointer is.
 5. `portal-db`'s superuser has no password after the first start (`deploy/db/portal/02_...`):
    it signs in through the local socket only (DBO-04).

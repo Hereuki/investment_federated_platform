@@ -84,14 +84,33 @@ in 8 files pass, WEB-02: the committed client (66 files) equals the generated on
 | W16, WEB-21 | the forms post the bodies of 5.9 (add, lift with `reason_code` in the query, erasure), no free-text field; the screen says a second person must decide, offers no Approve on one's own request, and shows the platform's `same_person` refusal when bypassed; the execution in words | `stewardship.test.tsx` "the oversight area" | passes (L1); L4 half as WEB-20 |
 | W24 | 403 `fresh_sign_in_required`: "Sign in again" loads `/api/v1/auth/login?fresh=1&next=<route>` | `stewardship.test.tsx` | passes |
 | W28 | an area opened by its address without the role: the refusal panel, no table, no menu entry | `stewardship.test.tsx` | passes |
+## Branch 32 (feat/portal-history-and-reopen)
+
+WEB-15, WEB-16, WEB-19 and WEB-22 are L4 cases (a browser on the running platform; branch 36's e2e
+job owns the suite). Their L1 parts are unit tests in `src/screens/history.test.tsx`. On the
+running platform: `checks/history_browser.sh` (Chromium: W5, W7, WEB-15's forced context id,
+WEB-16 first half, WEB-19, WEB-22) and `portal/api/checks/history_check.sh` (the API half, with
+the restriction step of WEB-16, possible since branch 31). Both written, not run yet - integration.
+
+```
+COMPOSE="docker compose -p ifp-main" sh portal/web/checks/history_browser.sh
+```
+
+| Id / # | What | Test | Result |
+|---|---|---|---|
+| WEB-15 (L1 part) | not entitled (forced context id, as HTTP error on Ask), view too stale, no model permitted, feed not running (`live_db_unavailable`), not recorded: one plain sentence each, with the reference, never an empty answer | `history.test.tsx` "the refusals of WEB-15" (6 tests) | pass; L4 not run yet - integration |
+| WEB-16 (L1 part) | History: open a conversation, the answer reopens (fresh read); after a restriction `restricted_since` shows the question and "This answer relied on information that has since been restricted. Ask again." only, nothing to rate | `history.test.tsx` "History" | pass; L4 (with a real restriction, branch 31 merged) not run yet - integration |
+| WEB-19 (L1 part), W6 | "Helpful" sends `{rating: 1, category: "helpful"}` with CSRF; "Not helpful" offers the four reasons and no text field exists; "Out of date" sends `stale`; "I should not be able to see this" answers "Thank you. Compliance has been told."; a given feedback shows as given; `turn_not_answered` its sentence | `history.test.tsx` "feedback under an answer" | pass; L4 not run yet - integration |
+| WEB-22 (L1 part) | Help explains as-of and known-at, verified, withheld, live, which model answered, and that walls in a view of an earlier date are today's; it makes no call of its own | `history.test.tsx` "Help" | pass; L4 not run yet - integration |
+| W5 | follow-up: the request carries the conversation id, the conversation's agent and its time pair (latest and fixed), the model route line above the box; no agent or time chip; disabled while a turn runs and opened at `done`; no model permitted: Send disabled, nothing sent; `conversation_pinned` keeps the text and shows the sentence | `history.test.tsx` "the follow-up box" | pass |
+| W7 | pin / unpin under an answer (PUT, DELETE); History grouped by context, filter, "Show archived", Archive / Restore (PATCH with CSRF), titles only, no turn read for the list, titles still listed when the platform is down; Library lists pins, Unpin (DELETE with CSRF), a pin opens its conversation at that turn (`?turn=`), no saved questions, no shared links | `history.test.tsx` "History", "Library", "pin under an answer" | pass |
 
 ## Not in this branch
 
 | Case | Delivered by |
 |---|---|
 | WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
-| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14, at L1 above; 32: WEB-15, 16, 19, 22; 36: the rest). WEB-20, WEB-21 (branch 31): above |
-| W5, W6, W7 (follow-up, feedback, pin, History, Library) | branch 32; the screens are placeholders here |
+| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14, at L1 above; 36: the rest). WEB-20, WEB-21 (branch 31) and branch 32's WEB-15, 16, 19, 22: above |
 | W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |
 | Graph tab | a later branch (React Flow with elkjs); the tab says so |
 

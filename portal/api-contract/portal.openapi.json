@@ -2091,6 +2091,7 @@
     },
     "/api/v1/library/pins": {
       "get": {
+        "description": "Newest first. From the portal's own index: ids, the conversation's generated title, the context and the agent. No content.",
         "operationId": "library_api_list_pins",
         "parameters": [
           {
@@ -2167,7 +2168,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2175,7 +2176,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "The person's pinned answers",
@@ -2186,6 +2187,7 @@
     },
     "/api/v1/library/pins/{turn_id}": {
       "delete": {
+        "description": "No body. 404 if the portal has no pointer of this person for the turn.",
         "operationId": "library_api_unpin",
         "parameters": [
           {
@@ -2239,7 +2241,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2247,7 +2249,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Unpin an answer",
@@ -2256,6 +2258,7 @@
         ]
       },
       "put": {
+        "description": "No body. Repeating it changes nothing. 404 if the portal has no pointer of this person for the turn.",
         "operationId": "library_api_pin",
         "parameters": [
           {
@@ -2309,7 +2312,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2317,7 +2320,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Pin an answer",
@@ -3505,7 +3508,7 @@
     },
     "/api/v1/turns/{turn_id}/feedback": {
       "put": {
-        "description": "Passed to ask-service first, then one row per person and turn is kept. Not built in this branch: 501 not_implemented.",
+        "description": "A rating and a category, no free text. Passed to ask-service first (it checks the owner and records the feedback; `should_not_see` raises an incident there), then one row per person and turn is kept, a newer one replacing the older. Errors of the platform are passed on unchanged and nothing is stored.",
         "operationId": "feedback_api_give_feedback",
         "parameters": [
           {
@@ -3589,7 +3592,7 @@
             },
             "description": "Unprocessable Content"
           },
-          "501": {
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3597,7 +3600,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Service Unavailable"
           }
         },
         "summary": "Rate a turn",

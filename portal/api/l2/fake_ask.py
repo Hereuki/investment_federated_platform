@@ -279,6 +279,29 @@ async def read_turn(turn_id: str, request: Request, caller: Caller = Depends(POR
             "created_at": "2026-12-21T09:14:40Z", "finished_at": "2026-12-21T09:15:31Z"}
 
 
+FEEDBACK_PAIRS = {(1, "helpful"), (-1, "wrong"), (-1, "stale"), (-1, "missing_source"), (-1, "should_not_see")}
+
+
+@app.post("/v1/turns/{turn_id}/feedback")
+async def feedback(turn_id: str, request: Request, caller: Caller = Depends(PORTAL),
+                   person: KeycloakClaims = Depends(PERSON)):
+    """api/ask-service.md 5.7: the owner, exactly rating and category in one of the five pairs,
+    an answered turn (branch 32)."""
+    await record(request, person)
+    turn = owned(turn_id, person)
+    try:
+        body = json.loads(await request.body())
+    except ValueError:
+        raise refuse(422, "validation_failed") from None
+    if not isinstance(body, dict) or set(body) != {"rating", "category"} or isinstance(body.get("rating"), bool) \
+            or (body.get("rating"), body.get("category")) not in FEEDBACK_PAIRS:
+        raise refuse(422, "validation_failed")
+    if turn.get("final", "answered") != "answered":
+        raise refuse(409, "turn_not_answered")
+    return {"turn_id": turn_id, "rating": body["rating"], "category": body["category"],
+            "created_at": "2026-12-21T09:20:05Z"}
+
+
 # ------------------------------------------------------------------ for the test runner only
 
 

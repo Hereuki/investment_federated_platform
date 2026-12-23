@@ -1112,15 +1112,15 @@ export type libraryApiListPinsResponse404 = {
   status: 404
 }
 
-export type libraryApiListPinsResponse501 = {
+export type libraryApiListPinsResponse422 = {
   data: ErrorBody
-  status: 501
+  status: 422
 }
 
 export type libraryApiListPinsResponseSuccess = (libraryApiListPinsResponse200) & {
   headers: Headers;
 };
-export type libraryApiListPinsResponseError = (libraryApiListPinsResponse401 | libraryApiListPinsResponse403 | libraryApiListPinsResponse404 | libraryApiListPinsResponse501) & {
+export type libraryApiListPinsResponseError = (libraryApiListPinsResponse401 | libraryApiListPinsResponse403 | libraryApiListPinsResponse404 | libraryApiListPinsResponse422) & {
   headers: Headers;
 };
 
@@ -1142,6 +1142,7 @@ export const getLibraryApiListPinsUrl = (params?: LibraryApiListPinsParams,) => 
 }
 
 /**
+ * Newest first. From the portal's own index: ids, the conversation's generated title, the context and the agent. No content.
  * @summary The person's pinned answers
  */
 export const libraryApiListPins = async (params?: LibraryApiListPinsParams, options?: Parameters<typeof portalFetch>[1]): Promise<libraryApiListPinsResponse> => {
@@ -1177,15 +1178,15 @@ export type libraryApiUnpinResponse404 = {
   status: 404
 }
 
-export type libraryApiUnpinResponse501 = {
+export type libraryApiUnpinResponse422 = {
   data: ErrorBody
-  status: 501
+  status: 422
 }
 
 export type libraryApiUnpinResponseSuccess = (libraryApiUnpinResponse200) & {
   headers: Headers;
 };
-export type libraryApiUnpinResponseError = (libraryApiUnpinResponse401 | libraryApiUnpinResponse403 | libraryApiUnpinResponse404 | libraryApiUnpinResponse501) & {
+export type libraryApiUnpinResponseError = (libraryApiUnpinResponse401 | libraryApiUnpinResponse403 | libraryApiUnpinResponse404 | libraryApiUnpinResponse422) & {
   headers: Headers;
 };
 
@@ -1200,6 +1201,7 @@ export const getLibraryApiUnpinUrl = (turnId: string,) => {
 }
 
 /**
+ * No body. 404 if the portal has no pointer of this person for the turn.
  * @summary Unpin an answer
  */
 export const libraryApiUnpin = async (turnId: string, options?: Parameters<typeof portalFetch>[1]): Promise<libraryApiUnpinResponse> => {
@@ -1235,15 +1237,15 @@ export type libraryApiPinResponse404 = {
   status: 404
 }
 
-export type libraryApiPinResponse501 = {
+export type libraryApiPinResponse422 = {
   data: ErrorBody
-  status: 501
+  status: 422
 }
 
 export type libraryApiPinResponseSuccess = (libraryApiPinResponse200) & {
   headers: Headers;
 };
-export type libraryApiPinResponseError = (libraryApiPinResponse401 | libraryApiPinResponse403 | libraryApiPinResponse404 | libraryApiPinResponse501) & {
+export type libraryApiPinResponseError = (libraryApiPinResponse401 | libraryApiPinResponse403 | libraryApiPinResponse404 | libraryApiPinResponse422) & {
   headers: Headers;
 };
 
@@ -1258,6 +1260,7 @@ export const getLibraryApiPinUrl = (turnId: string,) => {
 }
 
 /**
+ * No body. Repeating it changes nothing. 404 if the portal has no pointer of this person for the turn.
  * @summary Pin an answer
  */
 export const libraryApiPin = async (turnId: string, options?: Parameters<typeof portalFetch>[1]): Promise<libraryApiPinResponse> => {
@@ -2164,15 +2167,15 @@ export type feedbackApiGiveFeedbackResponse422 = {
   status: 422
 }
 
-export type feedbackApiGiveFeedbackResponse501 = {
+export type feedbackApiGiveFeedbackResponse503 = {
   data: ErrorBody
-  status: 501
+  status: 503
 }
 
 export type feedbackApiGiveFeedbackResponseSuccess = (feedbackApiGiveFeedbackResponse200) & {
   headers: Headers;
 };
-export type feedbackApiGiveFeedbackResponseError = (feedbackApiGiveFeedbackResponse401 | feedbackApiGiveFeedbackResponse403 | feedbackApiGiveFeedbackResponse404 | feedbackApiGiveFeedbackResponse409 | feedbackApiGiveFeedbackResponse422 | feedbackApiGiveFeedbackResponse501) & {
+export type feedbackApiGiveFeedbackResponseError = (feedbackApiGiveFeedbackResponse401 | feedbackApiGiveFeedbackResponse403 | feedbackApiGiveFeedbackResponse404 | feedbackApiGiveFeedbackResponse409 | feedbackApiGiveFeedbackResponse422 | feedbackApiGiveFeedbackResponse503) & {
   headers: Headers;
 };
 
@@ -2187,7 +2190,7 @@ export const getFeedbackApiGiveFeedbackUrl = (turnId: string,) => {
 }
 
 /**
- * Passed to ask-service first, then one row per person and turn is kept. Not built in this branch: 501 not_implemented.
+ * A rating and a category, no free text. Passed to ask-service first (it checks the owner and records the feedback; `should_not_see` raises an incident there), then one row per person and turn is kept, a newer one replacing the older. Errors of the platform are passed on unchanged and nothing is stored.
  * @summary Rate a turn
  */
 export const feedbackApiGiveFeedback = async (turnId: string,

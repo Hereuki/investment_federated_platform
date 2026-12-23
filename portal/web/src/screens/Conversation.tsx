@@ -1,22 +1,24 @@
 // Answer: a conversation (web.md 5.4). The header shows the conversation's title, context
 // band, agent and time pair. Each turn is drawn in order; the newest is open, older ones are
-// folded to one line. Follow-up questions arrive with branch 32; this build offers a new
-// question instead.
+// folded to one line (a turn named by `?turn=`, from the Library, is open too). Under the
+// turns: the follow-up box (FollowUp.tsx), disabled while a turn runs, and the link to ask in
+// another context or for another date.
 
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { Me, TurnPointer } from "../api/generated/model";
 import { getConversation } from "../api/portal";
-import { statusWords, TurnView } from "../answer/TurnView";
+import { RUNNING_STATUSES, statusWords, TurnView } from "../answer/TurnView";
 import { ContextBand } from "../components/Frame";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { timeInWords } from "../lib/timeChoice";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
+import { FollowUp } from "./FollowUp";
 
-function FoldedTurn({ pointer }: { pointer: TurnPointer }) {
-  const [open, setOpen] = useState(false);
+function FoldedTurn({ pointer, open: openAtStart }: { pointer: TurnPointer; open: boolean }) {
+  const [open, setOpen] = useState(openAtStart);
   if (open) return <TurnView turnId={pointer.turn_id} pointerStatus={pointer.status} />;
   return (
     <button type="button" className="folded" aria-expanded={false} onClick={() => setOpen(true)}>
@@ -27,13 +29,26 @@ function FoldedTurn({ pointer }: { pointer: TurnPointer }) {
 
 export function Conversation({ me }: { me: Me }) {
   const { conversationId = "" } = useParams();
+  const [search] = useSearchParams();
+  const openTurn = search.get("turn");
   const contexts = useContexts();
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["conversation", conversationId],
     queryFn: () => getConversation(conversationId),
     gcTime: 0,
     staleTime: Number.POSITIVE_INFINITY,
   });
+  // A running turn reached `done`: the portal has updated its pointer; read the index again
+  // so that the follow-up box opens.
+  const [finished, setFinished] = useState<ReadonlySet<string>>(new Set());
+  const onFinished = useCallback(
+    (turnId: string) => {
+      setFinished((before) => new Set([...before, turnId]));
+      void queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
+    },
+    [queryClient, conversationId],
+  );
 
   if (query.isPending) return <p>Opening the conversation...</p>;
   if (query.isError) {
@@ -45,6 +60,7 @@ export function Conversation({ me }: { me: Me }) {
   const context = contexts.data?.items.find((c) => c.context_id === conversation.context_id) ?? null;
   const turns = [...conversation.turns].sort((a, b) => a.seq - b.seq);
   const newest = turns.at(-1);
+  const running = newest !== undefined && RUNNING_STATUSES.has(newest.status) && !finished.has(newest.turn_id);
 
   return (
     <section className="conversation">
@@ -55,12 +71,18 @@ export function Conversation({ me }: { me: Me }) {
       </header>
       {turns.map((pointer) =>
         pointer === newest ? (
-          <TurnView key={pointer.turn_id} turnId={pointer.turn_id} pointerStatus={pointer.status} />
+          <TurnView
+            key={pointer.turn_id}
+            turnId={pointer.turn_id}
+            pointerStatus={pointer.status}
+            onFinished={() => onFinished(pointer.turn_id)}
+          />
         ) : (
-          <FoldedTurn key={pointer.turn_id} pointer={pointer} />
+          <FoldedTurn key={pointer.turn_id} pointer={pointer} open={pointer.turn_id === openTurn} />
         ),
       )}
       {turns.length === 0 && <p>This conversation has no question yet.</p>}
+      <FollowUp me={me} conversation={conversation} context={context} running={running} />
       <p>
         <Link to="/ask">Ask in another context or for another date</Link>
       </p>

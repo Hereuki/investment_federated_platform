@@ -306,6 +306,7 @@ class FakeAsk:
         self.stream_mode: dict = {}  # "hang_after": n | "break_after": n | "close_after": n
         self.streams_closed = 0
         self.contexts = ["eu-m001", "eu-m002"]
+        self.feedback: list[dict] = []  # what the platform recorded (feedback.recorded)
         from ifp_common import keys
 
         folder = os.environ["IFP_KEYS_DIR"]
@@ -402,6 +403,28 @@ class FakeAsk:
                 "evidence": [], "withheld": None, "receipt": {"audit_ref": receipt_ref},
                 "refusal": None, "created_at": "2026-12-21T09:14:40Z", "finished_at": "2026-12-21T09:15:31Z"}
 
+    # ---- feedback (api/ask-service.md 5.7): the owner, the pair, an answered turn; no free text
+    FEEDBACK_PAIRS = {(1, "helpful"), (-1, "wrong"), (-1, "stale"), (-1, "missing_source"), (-1, "should_not_see")}
+
+    def _feedback(self, turn_id: str, request: httpx.Request, person: dict) -> httpx.Response:
+        turn = self.turns.get(turn_id)
+        if turn is None or turn["owner"] != person["sub"]:
+            return error(404, "not_found", audit_ref="evt_" + "9" * 32)
+        try:
+            body = json.loads(request.content)
+        except ValueError:
+            return error(422, "validation_failed")
+        if not isinstance(body, dict) or set(body) != {"rating", "category"} \
+                or (body.get("rating"), body.get("category")) not in self.FEEDBACK_PAIRS \
+                or isinstance(body.get("rating"), bool):
+            return error(422, "validation_failed")
+        if turn.get("final", "answered") != "answered":
+            return error(409, "turn_not_answered")
+        self.feedback.append({"turn_id": turn_id, "owner": person["sub"], "rating": body["rating"],
+                              "category": body["category"], "incident": body["category"] == "should_not_see"})
+        return httpx.Response(200, json={"turn_id": turn_id, "rating": body["rating"], "category": body["category"],
+                                         "created_at": "2026-12-21T09:20:05Z"})
+
     # ---- the transports
     def _route(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -438,6 +461,9 @@ class FakeAsk:
                     return error(404, "not_found", audit_ref="evt_" + "9" * 32)
             turn = self._turn(body, person)
             return httpx.Response(201, json={k: v for k, v in turn.items() if k not in ("owner", "question")})
+        match = re.fullmatch(r"/v1/turns/(trn_[0-9a-f]{32})/feedback", path)
+        if match and request.method == "POST":
+            return self._feedback(match.group(1), request, person)
         match = re.fullmatch(r"/v1/turns/(trn_[0-9a-f]{32})(/cancel)?", path)
         if match:
             turn = self.turns.get(match.group(1))

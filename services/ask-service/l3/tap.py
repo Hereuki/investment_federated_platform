@@ -4,7 +4,10 @@ It passes every request on to the real container unchanged (method, path, header
 answer back as it arrives (the event stream included), and it keeps the session token of each
 POST /v1/runs in memory: what a hostile agent could keep. GET /_tap/tokens hands them to the test
 runner, which then shows that the token is refused once ask-service has filed the answer and
-closed the session (401 session_closed at query-api and at llm-gateway).
+closed the session (401 session_closed at query-api and at llm-gateway). For ASK-17 (branch 32)
+it also keeps, per run, the names of the request's top-level fields and the SHA-256 of its
+`question`: the runner shows that a follow-up's agent receives no earlier turn, only its own
+question (no text is kept).
 
 The tap sees only what the agent itself receives. Nothing here is part of the platform.
 
@@ -13,6 +16,7 @@ Started with: python -m ifp_common.serve tap:app
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 
@@ -53,10 +57,15 @@ async def app(scope, receive, send):
     if scope["method"] == "POST" and path == "/v1/runs":
         authorization = next((v for k, v in headers if k.lower() == "authorization"), "")
         try:
-            run_id = json.loads(body).get("run_id")
+            parsed = json.loads(body)
         except ValueError:
-            run_id = None
-        seen.append({"run_id": run_id, "token": authorization.removeprefix("Bearer ")})
+            parsed = {}
+        parsed = parsed if isinstance(parsed, dict) else {}
+        question = parsed.get("question")
+        seen.append({"run_id": parsed.get("run_id"), "token": authorization.removeprefix("Bearer "),
+                     "keys": sorted(parsed),
+                     "question_sha256": hashlib.sha256(question.encode()).hexdigest()
+                     if isinstance(question, str) else None})
     raw = scope.get("raw_path") or path.encode()
     query = scope.get("query_string") or b""
     url = TARGET + raw.decode("latin-1") + (("?" + query.decode("latin-1")) if query else "")

@@ -214,7 +214,8 @@ def test_prt23_steward_and_oversight_calls_pass_like_any_other_and_nothing_is_ke
     assert posted["assertion"] == {"iss": "portal", "aud": "ask-service", "cell": "eu", "mth": "POST",
                                    "pth": "/v1/oversight/approvals"}
     assert posted["person"]["aud"] == "ifp-platform-eu" and posted["other_headers"] == [] and not posted["cookie"]
-    assert not query("SELECT 1 FROM information_schema.tables WHERE table_name ILIKE '%approval%'")
+    # the pattern goes as a parameter: psycopg reads every % of the text as a placeholder
+    assert not query("SELECT 1 FROM information_schema.tables WHERE table_name ILIKE %s", ("%approval%",))
 
 
 # ---------------------------------------------------------------- PRT-06, PRT-09 (and K4)
@@ -474,7 +475,8 @@ def test_prt11_feedback_is_a_rating_and_a_category_and_a_comment_is_rejected(ask
     assert refused.status == 422 and refused.json()["error"]["code"] == "validation_failed"
     assert browser.api("PUT", path, {"rating": -1, "category": "should_not_see"}).status == 200
     assert browser.api("PUT", path, {"rating": -1, "category": "stale"}).status == 200
-    rows = query("SELECT turn_id, rating, category FROM feedback_feedback")
+    # this turn's rows only: an earlier test (PRT-07) left rob.risk's feedback on another turn
+    rows = query("SELECT turn_id, rating, category FROM feedback_feedback WHERE turn_id = %s", (made["turn_id"],))
     assert rows == [(made["turn_id"], -1, "stale")]  # one row per person and turn, the newer one
     dump = json.dumps(query("SELECT * FROM feedback_feedback"), default=str)
     assert "QMARK-L2" not in dump

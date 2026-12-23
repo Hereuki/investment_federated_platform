@@ -16,7 +16,7 @@
 # KCK-14  from an agent, query-api-eu, llm-gateway-eu: the name keycloak does not resolve.
 # KCK-15  from containers other than keycloak: identity-db cannot be reached.
 # KCK-17  every login printed by welcome signs in, with exactly that person's groups.
-# KCK-16, KCK-11  through the EU portal: expected to fail until 22 (feat/portal-django-bff).
+# KCK-16, KCK-11  through the portals (the real portal since branch 22).
 #
 # Scope of branch 09: the EU cell. The checks from inside containers use the EU cell's.
 # Exit code 0 when every check holds (expected failures do not count), 1 otherwise.
@@ -112,7 +112,7 @@ say "== KCK-17: the logins printed by welcome"
 dc logs --no-log-prefix welcome 2>/dev/null | run_test --printed-logins && ok "KCK-17" || bad "KCK-17"
 
 say "== KCK-16 and KCK-11 through the portal"
-run_test --portal && ok "KCK-16, KCK-11 (expected failures are not counted)" || bad "KCK-16, KCK-11"
+run_test --portal && ok "KCK-16, KCK-11" || bad "KCK-16, KCK-11"
 
 docker image rm "$IMAGE" >/dev/null 2>&1
 say ""

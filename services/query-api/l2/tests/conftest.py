@@ -14,6 +14,7 @@ MARKERS = {
     "audit_down": "audit-service stopped",
     "slot_down": "the slot of the live build stopped",
     "release": "QRY-31: release.loaded of query-api in the audit trail",
+    "builds": "QRY-22 (branch 27): request_build followed to a live temporary build, the caps",
 }
 
 

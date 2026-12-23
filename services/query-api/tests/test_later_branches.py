@@ -61,14 +61,6 @@ def test_qry_21_reopen_answer_by_the_owner(instance):
     assert response.status_code == 200
 
 
-@until("27 feat/serving-builds-on-request")
-def test_qry_22_case_23_request_build_queues_a_build(instance):
-    token, claims = instance.session()
-    response = instance("agent-risk-m001", "POST", "/v1/risk/request_build",
-                        json={"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}, bearer=token)
-    assert response.status_code == 202 and response.json()["status"] == "queued"
-
-
 @until("26 feat/access-query-api-mcp-and-platform-ops")
 def test_qry_28_case_22_catalog_lookup(instance):
     response = instance.ask("catalog_lookup", {"kind": "quality_below_target", "product": None, "term": None})

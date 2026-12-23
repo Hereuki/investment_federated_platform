@@ -25,8 +25,9 @@ error, so that each query.opened has its pair.
 Built in branch 18: the template operations of the agent contracts (REST), the OpenAPI
 document of the caller's own contract, and restriction_check. Answered 501 not_implemented
 after the credential checks until their branches: the platform operations (26:
-semantic_search, series_at, catalog_lookup; 27: request_build; 30: latest_value), the MCP
-surface and its metadata document (26), and the other-region form of a total (34).
+semantic_search, series_at, catalog_lookup; 30: latest_value), the MCP surface and its
+metadata document (26), and the other-region form of a total (34). Built in branch 27:
+request_build (app/build_requests.py, api/query-api.md 6.4).
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
-from app import clients, shaping
+from app import build_requests, clients, shaping
 from app.generated import Generated
 
 INSTANCE = "query-api"
@@ -76,7 +77,7 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
                            "known_at")
 
 # The branch that builds what is answered 501 today.
-LATER = {"semantic_search": 26, "series_at": 26, "catalog_lookup": 26, "request_build": 27, "latest_value": 30}
+LATER = {"semantic_search": 26, "series_at": 26, "catalog_lookup": 26, "latest_value": 30}
 
 
 @dataclass
@@ -598,6 +599,10 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
     async def operation_route(contract: str, operation: str, request: Request,
                               caller: Caller = Depends(require_caller("agent-*", "ask-service")),
                               session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
+        if operation == build_requests.OPERATION:                                            # 6.4, branch 27
+            return await build_requests.handle(rt, request=request, caller=caller, session=session, contract=contract,
+                                               credentials=credentials_and_contract, ask_policy=ask_policy,
+                                               parse_body=parse_body, parameters_payload=parameters_payload)
         return JSONResponse(await run_operation(request, caller, session, contract, operation))
 
     return app

@@ -20,6 +20,9 @@
 #      in every scope with a build
 #   6  QRY-12: a registry that points the session at the build of another wall scope
 #   7  case 13: the build_identity row of the live build altered in serving-db
+#   7b QRY-22 (branch 27): request_build followed to a live temporary build in a spare slot, the
+#      answer from it (P1: 4.0, then 4.2), a client build that leaves out internal.engagements,
+#      the per-person cap, a second build refused while one is live; each build expired again
 #   8  callees stopped one at a time: session-service, opa, registry-api, audit-service, the slot
 #   9  start order: query-api restarted while audit-service is stopped; release.loaded written
 #      once audit-service is back
@@ -144,6 +147,13 @@ else
 fi
 check "query-api-eu logged build_identity_alarm with form sql" \
   sh -c "printf '%s\n' \"\$1\" | grep '\"event\": \"build_identity_alarm\"' | grep -q '\"form\": \"sql\"'" _ "$(qlog)"
+
+step "7b QRY-22: builds on request (branch 27)"
+check "QRY-22, BLD-18 seen from the query API, the caps (test_builds_on_request.py)" tests builds
+idle="$(runner python -c "
+import lib
+print(sum(1 for s in lib.call('projection-builder', lib.REGISTRY, 'GET', '/v1/slots').json()['items'] if s['state'] == 'idle'))" | tr -d '\r')"
+check "the two spare slots are idle again ($idle)" test "$idle" = "2"
 
 step "8 callees stopped one at a time"
 stopped_step session-service-eu session_down "session-service stopped: 503 session_state_unavailable"

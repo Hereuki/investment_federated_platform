@@ -284,17 +284,60 @@ def test_case23_feedback_on_a_refused_turn(ask):
     assert response.status_code == 409 and code(response) == "turn_not_answered"
 
 
-# ------------------------------------------------------------------ later branches
+# ------------------------------------------------------------------ 5.9 the pass-through (branch 31)
 
 
-@pytest.mark.xfail(strict=True, reason="branch 31 feat/steward-route-and-oversight: the pass-through to "
-                                       "oversight-service (5.9)")
 def test_ask23_an_oversight_request_is_passed_on_unchanged(ask):
     token = ask.platform.keycloak_token("rob")
     response = ask.call("POST", "/v1/oversight/approvals", token=token, body={"kind": "erasure"})
     assert response.status_code == 200 and response.json() == {"echo": "/v1/oversight/approvals"}
     (forwarded,) = ask.platform.oversight_calls
     assert forwarded["authorization"] == "Bearer " + token and forwarded["body"] == b'{"kind":"erasure"}'
+
+
+def test_ask23_the_path_query_and_answer_pass_unchanged(ask):
+    token = ask.platform.keycloak_token("rob")
+    response = ask.call("GET", "/v1/steward/glossary/ifp:Issuer", token=token, params={"q": "is suer", "limit": "5"})
+    assert response.status_code == 200 and response.json() == {"echo": "/v1/steward/glossary/ifp:Issuer"}
+    (forwarded,) = ask.platform.oversight_calls
+    assert forwarded["method"] == "GET" and "q=is+suer&limit=5" in forwarded["query"] and forwarded["body"] == b""
+    response = ask.call("DELETE", "/v1/oversight/restrictions/rst_" + "1" * 32, token=token,
+                        params={"reason_code": "correction"})
+    assert response.status_code == 200 and ask.platform.oversight_calls[-1]["method"] == "DELETE"
+
+
+def test_ask23_an_error_answer_of_oversight_service_is_passed_on_unchanged(ask, monkeypatch):
+    import httpx
+
+    def refuse(request, path):
+        return httpx.Response(403, json={"error": {"code": "same_person", "message": "A second person must decide.",
+                                                   "audit_ref": "evt_" + "4" * 32}})
+
+    monkeypatch.setattr(ask.platform, "_oversight", refuse)
+    response = ask.call("POST", "/v1/oversight/approvals/apr_" + "1" * 32 + "/decision", body={"decision": "approve"})
+    assert response.status_code == 403
+    assert response.json() == {"error": {"code": "same_person", "message": "A second person must decide.",
+                                         "audit_ref": "evt_" + "4" * 32}}
+
+
+def test_ask23_oversight_service_stopped(ask, monkeypatch):
+    import httpx
+
+    def stopped(request, path):
+        raise httpx.ConnectError("oversight-service is stopped")
+
+    monkeypatch.setattr(ask.platform, "_oversight", stopped)
+    monkeypatch.setattr("app.passthrough.CONNECT_WAIT_SECONDS", 0.3)
+    response = ask.call("GET", "/v1/oversight/approvals")
+    assert response.status_code == 503 and code(response) == "oversight_service_unavailable"
+
+
+def test_ask23_nothing_of_a_passed_request_is_stored_or_audited_here(ask):
+    events, turns = len(ask.platform.events), len(ask.rt.store.turns)
+    sessions = dict(ask.platform.sessions)
+    assert ask.call("POST", "/v1/oversight/approvals", body={"kind": "erasure"}).status_code == 200
+    assert len(ask.platform.events) == events and ask.platform.sessions == sessions
+    assert len(ask.rt.store.turns) == turns
 
 
 def test_case22_an_agent_identity_is_refused_on_the_pass_through(ask):

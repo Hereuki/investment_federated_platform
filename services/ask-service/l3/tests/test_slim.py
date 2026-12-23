@@ -181,9 +181,26 @@ def test_another_person_cannot_read_the_turn(slice_turn):
 
 
 def _restrict(fact_entity: str) -> httpx.Response:
-    """Add a restriction on one entity: a two-person action through oversight-service (branch 31)."""
-    return as_("oversight-service", "registry-api", "POST", "http://registry-api-eu:8000", "/v1/restrictions",
-               body={"entities": [{"class": "ifp:FactorExposure", "id": fact_entity}], "reason_code": "correction"})
+    """Add a restriction on one entity, as oversight-service does it (branch 31): carl.compliance
+    requests at session-service, cora.compliance approves, the one-use approval token goes to the
+    registry with oversight-service's assertion. Each person acts with their own sign-in."""
+    entities = [{"class": "ifp:FactorExposure", "id": fact_entity}]
+    carl, cora = sc.signin("carl.compliance"), sc.signin("cora.compliance")
+    asked = as_("oversight-service", "session-service", "POST", SESSION_URL, "/v1/approvals", bearer=carl,
+                body={"kind": "restriction_add", "target": {"entities": entities}, "reason_code": "correction"})
+    assert asked.status_code == 201, asked.text
+    approval_id = asked.json()["approval_id"]
+    decided = as_("oversight-service", "session-service", "POST", SESSION_URL,
+                  f"/v1/approvals/{approval_id}/decision", bearer=cora, body={"decision": "approve"})
+    assert decided.status_code == 200, decided.text
+    token = as_("oversight-service", "session-service", "POST", SESSION_URL, f"/v1/approvals/{approval_id}/token",
+                bearer=cora)
+    assert token.status_code == 201, token.text
+    path = "/v1/restrictions"
+    headers = {"X-IFP-Assertion": signer("oversight-service").make("registry-api", "POST", path),
+               "X-IFP-Approval": token.json()["approval_token"]}
+    return httpx.post("http://registry-api-eu:8000" + path, json={"entities": entities, "reason_code": "correction"},
+                      headers=headers, timeout=60, trust_env=False)
 
 
 @pytest.mark.xfail(strict=True, reason="branch 32 feat/portal-history-and-reopen (restrictions: branch 31)")

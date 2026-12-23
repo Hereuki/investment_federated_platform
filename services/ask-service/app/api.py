@@ -14,7 +14,7 @@ the same, and both are audited as call.refused.
 | 5.6 | GET  /v1/turns/{turn_id}                   | read a turn, after a fresh check      |
 | 5.7 | POST /v1/turns/{turn_id}/feedback          | rate an answer                        |
 | 5.8 | GET  /healthz, /readyz                     | health                                |
-| 5.9 | /v1/steward/..., /v1/oversight/...         | branch 31 (501 until then)            |
+| 5.9 | /v1/steward/..., /v1/oversight/...         | passed on to oversight-service        |
 """
 
 from __future__ import annotations
@@ -423,8 +423,10 @@ async def feedback(turn_id: str, body: FeedbackBody, request: Request, caller: C
 @v1.api_route("/oversight/{rest:path}", methods=["GET", "POST", "DELETE"])
 async def pass_through(rest: str, request: Request, caller: Caller = Depends(PORTAL),
                        person: KeycloakClaims = Depends(PERSON)):
-    """5.9: passed on to oversight-service - built with oversight-service (branch 31)."""
-    raise IfpError(501, "not_implemented", "This part of the service is not built yet (branch 31).")
+    """5.9: passed on to oversight-service unchanged (app/passthrough.py, branch 31)."""
+    from app.passthrough import pass_on
+
+    return await pass_on(runtime_of(request).neighbours.oversight, request)
 
 
 # ------------------------------------------------------------------ background work

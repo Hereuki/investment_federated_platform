@@ -14,8 +14,9 @@ from ifp_common.http import service_client
 from ifp_common.logging import setup_logging
 
 from app.api import Runtime, create_gateway_app
-from app.backends import LlamaPlaceholder, StubBackend, hosted_placeholder
+from app.backends import hosted_placeholder
 from app.config import load_settings
+from app.llama import local_backend
 from app.routing import Router
 from app.startup import prepare
 
@@ -32,7 +33,7 @@ runtime = Runtime(
     keyset=prepared.keyset,
     question_key=prepared.question_key,
     backends={
-        "local": StubBackend() if settings.local_route == "stub" else LlamaPlaceholder(settings.local_llm_url),
+        "local": local_backend(settings),
         "hosted": hosted_placeholder(settings.hosted_model),
     },
 )

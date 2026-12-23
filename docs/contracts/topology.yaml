@@ -930,7 +930,13 @@ cell:
         - {volume: models, mount: /models, ro: true}
       ports: []
       profile: ""
-      command: "--model /models/llm/Qwen3-4B-Q4_K_M.gguf --host 0.0.0.0 --port 8000 --jinja --ctx-size 4096 --parallel 1 --threads 4 --reasoning-budget 0"
+      # Thinking off (branch 28; CHANGES-AFTER-REVIEW 4.2 gap 37): "--reasoning-budget 0" alone
+      # still let answers begin with thinking-style prose. "--reasoning off" and the template
+      # switch enable_thinking=false make the Qwen3 template close an empty think block before
+      # the answer; "--reasoning-format deepseek" moves any thought that still appears out of
+      # the answer text (message.reasoning_content), where the gateway never reads it. The
+      # gateway also sends chat_template_kwargs {"enable_thinking": false} with every request.
+      command: "--model /models/llm/Qwen3-4B-Q4_K_M.gguf --host 0.0.0.0 --port 8000 --jinja --ctx-size 4096 --parallel 1 --threads 4 --reasoning off --reasoning-budget 0 --reasoning-format deepseek --chat-template-kwargs '{\"enable_thinking\":false}' --no-webui"
       env: {}
 
     # ---------------------------------------------------------------- agent zone (8 per cell)

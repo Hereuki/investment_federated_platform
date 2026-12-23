@@ -49,5 +49,12 @@ routing entry still wins).
 
 ## Later (written, expected to fail)
 
-ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09, ARK-14: the barrier suite (35); ARK-11: branch 29; ARK-12: branch 28
+ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09, ARK-14: the barrier suite (35); ARK-11: branch 29
 (`tests/test_risk.py`).
+
+## ARK-12 (branch 28, the llama route)
+
+| Part | Where | State |
+|---|---|---|
+| L1 | `tests/test_risk.py::test_ark12_the_slice_envelope_fits_the_local_models_short_form`: the slice's 8 facts all fit the local short form (12 per envelope); the guided plan; citations required | passes |
+| L4 | `tests/local-model/checks/stack_check.sh` (`stack_llc.py llama`: through ask-service) and `agents/_runtime/checks/slice_check.sh` with `LOCAL_ROUTE=llama`: every citation names a fact of the verified envelope, every figure of the real model's answer is in its facts; `test_ark12_llama_guided_slice_answer_cites_the_envelope_figures` marks it in L1 (expected to fail without a cell) | not run yet - integration |

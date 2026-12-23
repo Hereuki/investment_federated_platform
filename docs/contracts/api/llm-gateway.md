@@ -451,6 +451,16 @@ calling in `model` mode). The gateway translates its own transcript to that shap
 Thinking is switched off on the server. A connection failure or a time-out is 503
 `local_llm_unavailable`; any other error of the server is 502 `local_model_error`.
 
+How (branch 28, `app/llama.py`):
+
+| Topic | Rule |
+|---|---|
+| Request | `model` `Qwen3-4B-Q4_K_M`, `messages` (system = 5.2's instructions; a user turn's text blocks joined by an empty line; each tool result a `tool` message after the assistant message that asked for it; an assistant's `tool_use` blocks its `tool_calls`, arguments as JSON text), `max_tokens = LOCAL_MAX_TOKENS`, `stream: false`, `chat_template_kwargs: {"enable_thinking": false}`, `temperature` 0.2, `top_p` 0.8, `top_k` 20, `seed` 42. `model` mode adds `tools` (type `function`, the contract's `inputSchema` as `parameters`) and `tool_choice: "auto"` |
+| Answer | `finish_reason = "length"`: cut off (6.3's repair, then 502 `model_output_invalid`); `tool_calls`: `tool_requests` (an id the server does not give is `toolu_local_<step>_<n>`; arguments that are not a JSON object are unusable output); otherwise `final`. An empty text is unusable output. `reasoning_content` and any `<think>` block are never answer text; `[F1, F2]` is recorded as `[F1] [F2]`. The response as received is the audit payload, unchanged |
+| Server still loading | its 503 is `local_llm_unavailable`. A refused connection or that 503 is tried again for 10 s (services start in any order); a request the server answered is never sent again |
+| Time | `LOCAL_TIMEOUT_SECONDS` holds for a whole step: the repair attempt gets what is left of it; with less than one second left the step is 503 `local_llm_unavailable` without a call. The agent runtime waits 330 s for a step |
+| Usage | `usage.prompt_tokens`, `usage.completion_tokens`; `answered_by_model` is `Qwen3-4B-Q4_K_M` |
+
 ### 7.3 `anthropic` (hosted route)
 
 The vendor's Messages API, called with the vendor's official Python SDK (`anthropic`), never

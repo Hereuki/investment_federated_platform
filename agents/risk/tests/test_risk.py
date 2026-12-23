@@ -17,8 +17,9 @@ Where each case runs in full:
   guided plans those cases rely on. The US cell's containers run the same image and settings;
   their stack cases wait for the US suites of branch 36.
 - ARK-08 (L4): built in branch 27 (builds on request); services/ask-service/checks/
-  build_on_request_check.sh on the full stack, so the placeholder stays marked "L4 only"; ARK-09, ARK-14: branch 35 (the barrier suite);
-  ARK-11: branch 29 (the hosted route and its fake); ARK-12: the llama route, branch 28;
+  build_on_request_check.sh on the full stack, so the placeholder stays marked "L4 only"; ARK-09, ARK-14:
+  branch 35 (the barrier suite); ARK-11: branch 29 (the hosted route and its fake); ARK-12: the llama
+  route (branch 28): its L1 part here, the real model in tests/local-model/checks/stack_check.sh (L4);
   ARK-13: the builder's spec (here the spec side).
 """
 
@@ -33,7 +34,7 @@ import yaml
 UNTIL_21 = pytest.mark.xfail(strict=True, reason="expected to fail until 21 feat/agents-ask-service")
 STACK_27 = pytest.mark.xfail(strict=True, reason="L4 only (integration): built in branch 27; runs on the platform in "
                              "services/ask-service/checks/build_on_request_check.sh, not in this image build")
-UNTIL_28 = pytest.mark.xfail(strict=True, reason="expected to fail until 28 feat/access-local-model")
+IN_THE_STACK = pytest.mark.xfail(strict=True, reason="L4: the real local model runs in tests/local-model/checks/stack_check.sh")
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-suite")
 
@@ -207,7 +208,18 @@ def test_ark11_a_walled_question_with_the_hosted_route_on_is_answered_locally():
     assert _stack("/api/v1/turns").status_code == 200
 
 
-@UNTIL_28
+# ARK-12 (L4, branch 28): tests/local-model/checks/stack_check.sh (stack_llc.py phase llama) and
+# agents/_runtime/checks/slice_check.sh with LOCAL_ROUTE=llama. Here: what the local model is
+# given for the slice question fits what the gateway shows it.
+def test_ark12_the_slice_envelope_fits_the_local_models_short_form():
+    entry = _form_entry("risk-slice")
+    assert entry["expect"]["operation"] == "factor_exposure_changes"
+    assert entry["expect"]["fact_count"] <= 12  # LOCAL_FACTS_PER_ENVELOPE: every fact is shown, none cut
+    assert _plan(entry["question"], "m001") == [("factor_exposure_changes", {"portfolio": "PRT-EU-M001"})]
+    assert yaml.safe_load(open("/app/agent.yaml", encoding="utf-8"))["answer"]["citations"] == "required"
+
+
+@IN_THE_STACK
 def test_ark12_llama_guided_slice_answer_cites_the_envelope_figures():
     assert httpx.get("http://local-llm-eu:8000/health", timeout=5).status_code == 200
 

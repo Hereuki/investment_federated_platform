@@ -438,16 +438,16 @@ def make_gateway(keys, real_opa, monkeypatch):
         for name, value in changes.items():
             monkeypatch.setenv(name, value)
         from app.api import Runtime, create_gateway_app
-        from app.backends import LlamaPlaceholder, StubBackend, hosted_placeholder
+        from app.backends import hosted_placeholder
         from app.config import load_settings
+        from app.llama import local_backend
         from app.routing import Router
         from app.startup import prepare
 
         settings = load_settings()
         prepared = prepare(settings, generated)
         audit, sessions = FakeAudit(), FakeSessionService()
-        default = {"local": StubBackend() if settings.local_route == "stub" else LlamaPlaceholder(settings.local_llm_url),
-                   "hosted": hosted_placeholder(settings.hosted_model)}
+        default = {"local": local_backend(settings), "hosted": hosted_placeholder(settings.hosted_model)}
         rt = Runtime(settings=settings, release=prepared.release, router=Router(opa or real_opa), audit=audit,
                      session_client=sessions.client(), keyset=prepared.keyset, question_key=prepared.question_key,
                      backends=dict(default, **(backends or {})), local_available=local_available)

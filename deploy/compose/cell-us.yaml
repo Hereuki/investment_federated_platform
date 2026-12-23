@@ -590,7 +590,7 @@ services:
   # on 2026-12-22.
   local-llm-us:
     image: "ghcr.io/ggml-org/llama.cpp:server@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10"
-    command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning-budget", "0"]
+    command: ["--model", /models/llm/Qwen3-4B-Q4_K_M.gguf, "--host", "0.0.0.0", "--port", "8000", "--jinja", "--ctx-size", "4096", "--parallel", "1", "--threads", "4", "--reasoning", "off", "--reasoning-budget", "0", "--reasoning-format", deepseek, "--chat-template-kwargs", "{\"enable_thinking\":false}", "--no-webui"]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]

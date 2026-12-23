@@ -23,8 +23,9 @@
    `series_at`; and `latest_value` from `live-db` under row-level security.
 9. Remove anything on the restriction list; shape rows to the contract; return a signed envelope with
    provenance, the build's "synthetic" stamp, the per-view withheld count and the audit record id.
-10. `reopen_answer`: fetch a stored answer from the audit service with the session token and apply today's
-    restrictions. `request_build`: queue a build for an earlier time pair within the caps.
+10. `restriction_check`: list the facts of stored envelopes that today's restrictions hide (reopening a stored
+    answer is `ask-service`'s read of a turn, which fetches it from the audit service with the session token
+    and then calls this path). `request_build`: queue a build for an earlier time pair within the caps.
 11. Show a caller only its own contract's OpenAPI document and tool list.
 
 ## What it must refuse (always with a reason, never an empty answer)
@@ -61,7 +62,7 @@
 | QRY-18 | L4 | Compare the REST operation list and the MCP tool list of every contract | Identical names, parameters and result schemas | design 5.2 |
 | QRY-19 | L4 | The same operation over REST and over MCP with the same token | The same facts | design 5.2 |
 | QRY-20 | L1 | Ask for another contract's OpenAPI document or tool list | Refused | design 5.2 |
-| QRY-21 | L3 | `reopen_answer` by the owner; by another person with the same wall scope | Owner: returned. Other: refused by the audit service's own check | fix B2 |
+| QRY-21 | L3 | Reopening a stored answer (`ask-service` read of a turn, then `restriction_check`) by the owner; by another person with the same wall scope | Owner: returned. Other: refused by the audit service's own check | fix B2 |
 | QRY-22 | L3 | `request_build` for an earlier time pair, within caps; then above the per-person cap | First: queued, progress reported, then answered from the temporary build, with sources lacking an availability date named as left out. Second: refused | decision D8, fix E4 |
 | QRY-23 | L4 | From `query-api` (agents' instance), resolve and connect to the steward Ontop endpoints and to `record-db` | No route | fix C4, design 14 |
 | QRY-24 | L3 | `steward-query`: a free-form read with a steward session; then the all-walls endpoint without, and with, an approved session | First: rows behind no wall only. Without approval: refused. With approval, inside its time limit: rows of every wall; after expiry: refused | decision Q3, fix C1 |

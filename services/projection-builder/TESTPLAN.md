@@ -30,8 +30,12 @@ Levels and where they run:
 | BLD-15 publish to a slot: file whole, slot healthy, tests through the supervisor with a build-scoped session | L3 | `test_l3.py::test_slice_...`, `test_bld_15_...`; files: `tests/test_plans_manifest_main.py::test_case_21_...` | pass |
 | BLD-16 one publish test fails: no switch, old build live, failure audited | L3 | `test_l3.py::test_bld_16_...` (image `builder-wrongtest`) | pass |
 | BLD-17 rebuild a live scope: answered throughout; old slot freed; old tables kept as previous | L3 | `test_l3.py::test_bld_17_...`, `test_case_22_...` | pass |
-| BLD-18 requested build for an earlier time pair | L3 | `test_l3.py::test_bld_18_...` | expected to fail until branch 27 (`xfail`, not strict) |
-| BLD-19 requested build when no slot is free | L3 | `test_l3.py::test_bld_19_...` | expected to fail until branch 27 (`xfail`, not strict) |
+| BLD-18 requested build for an earlier time pair | L1 | `tests/test_requested_builds.py::test_bld_18_...` (structural tests only: S1 to S8, no question test; reserve after the lock; `build.published` with the mode and the left-out sources; the policy input of a requested claim), `test_e4_*` (below) | pass |
+| BLD-18 | L3 | `test_l3.py::test_bld_18_requested_build_for_an_earlier_time_pair` (client x eu-m001, as-of and known-at 2026-06-30: a spare slot, `sources_left_out` `["internal.engagements"]` in the manifest, on the registry row and in `build.published`, structural only, `expires_at` = `live_at` + 24 h; expired: retired with reason `expired`, schema, role and credential file gone, two idle slots) | not run yet - integration (marked `xfail`, not strict, "first run at integration") |
+| BLD-19 requested build when no slot is free | L1 | `test_bld_19_the_policy_refuses_a_requested_build_and_nothing_is_made` (`no_free_slot`, `queue_cap_reached`, `time_pair_not_allowed`: refused with the code, `build.failed` refused, nothing created), `test_bld_19_no_slot_at_reserve_time_fails_the_requested_build_and_drops_it` | pass |
+| BLD-19 | L3 | `test_l3.py::test_bld_19_requested_build_when_no_slot_is_free` (one requested build live, one slot idle: a second request 503 `no_free_slot`, no row; the live one answers `fund_holding_weight` through its slot with the P1 figure of what was known then; expired again) | not run yet - integration (marked as BLD-18) |
+| fix E4, the cut-off rule | L1 | `test_e4_a_requested_build_sees_rows_known_by_the_requested_known_at_and_records_its_start` (`known_at` = the requested one, `cutoff` = the build's start, the source without an availability date not read and named in `sources_left_out`, `data_cutoff` the start), `test_e4_a_standing_build_is_cut_at_its_start_and_reads_every_source`, `test_e4_every_read_is_bounded_by_the_requested_known_at_and_never_by_the_cutoff` (the three statements of step 1), `test_e4_the_selection_passes_the_requested_known_at_and_the_start_to_every_statement` (and to `ctl.count_outside_scope`) | pass |
+| contract cases 23, 32 (expiry) | L1 | `test_case_23_an_expired_requested_build_is_emptied_dropped_and_retired`, `test_case_32_expire_ends_a_requested_build_and_its_slot_is_idle_when_the_command_returns`, `test_case_32_expire_of_a_build_that_is_not_a_live_requested_build_is_exit_code_1` | pass |
 | BLD-20 audit fails, opa says no: no build | L1 | `tests/test_worker.py::test_bld_20_*` | pass |
 | BLD-21 extraction flag on: the local route; shipped: skipped | L1 | `tests/test_worker.py::test_bld_21_*` | pass |
 | BLD-22 withheld count = selected without wall filter minus selected | L2 | `test_l2.py::test_bld_22_...` | pass |
@@ -54,3 +58,12 @@ Levels and where they run:
 | contract cases 26 (determinism), 36 to 39 (chunks), 37 (attribute weight), 31 | L1 | `tests/test_analysis.py`, `tests/test_plans_manifest_main.py` | pass |
 | services start in any order: registry stopped, catalog 503 | L3 | `checks/l2.sh` step 5 and 6 | pass |
 | slice check of branch 16 | L3 | `checks/l2.sh` step 6, `test_l3.py::test_slice_*` | pass |
+
+## Branch 27 (builds on request)
+
+The builder's side of builds on request was built in branch 16 (requested claims, the sources
+left out, structural tests only, the retiring of expired builds, the command `expire`); branch
+27 changes no code here and adds the cases above. L1 (`--target test`): 101 passed. L3
+(`checks/l2.sh`, step 6: BLD-18, BLD-19): not run yet - integration. The full path through the
+query API and ask-service: `services/query-api/checks/l2.sh` step 7b,
+`services/ask-service/checks/build_on_request_check.sh` (integration).

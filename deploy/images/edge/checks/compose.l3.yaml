@@ -1,0 +1,103 @@
+# The front door's L3 project (checks/l3.sh): the real ifp/edge image, hardened as the rendered
+# Compose files run it (topology.yaml, image ifp/edge and service edge), in front of stand-ins for
+# the two portals and Keycloak (checks/l3_stub.py), on the networks of the topology; the real
+# ifp/welcome image on the network `welcome`; a tester that shares the network namespace of edge,
+# so it uses http://localhost:8080, :8081, :8082 like a person (as `e2e` does in profile test).
+#
+# Publishes no port, mounts no host folder. Every name starts with the project name (L3_PROJECT,
+# default ifp-t24); l3.sh removes the project, its networks and its images at the end.
+#
+# Built from the repository root (context ../../../..). ifp/python-base must exist (it is built by
+# the one command, or: docker build -f deploy/images/python-base/Dockerfile -t ifp/python-base .).
+
+x-stub: &stub
+  image: ${L3_PROJECT:-ifp-t24}/stub
+  build:
+    context: ../../../..
+    dockerfile_inline: |
+      FROM ifp/python-base
+      COPY deploy/images/edge/checks/l3_stub.py deploy/images/edge/checks/l3_front_door.py /opt/l3/
+  command: ["python", "/opt/l3/l3_stub.py"]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+services:
+  edge:
+    image: ${L3_PROJECT:-ifp-t24}/edge
+    build:
+      context: ../../../..
+      dockerfile: deploy/images/edge/Dockerfile
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    memswap_limit: 64m
+    stop_grace_period: 30s
+    restart: "no"
+    environment:
+      EDGE_PORTAL_EU: "portal-eu:8000"
+      EDGE_PORTAL_US: "portal-us:8000"
+      EDGE_KEYCLOAK: "keycloak:8080"
+      EDGE_WEB_DEV: ""
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+    networks: [eu-edge, us-edge, id-front, welcome]
+
+  portal-eu:
+    <<: *stub
+    environment: {STUB_ROLE: portal-eu, STUB_PORT: "8000"}
+    networks: [eu-edge]
+
+  portal-us:
+    <<: *stub
+    environment: {STUB_ROLE: portal-us, STUB_PORT: "8000"}
+    networks: [us-edge]
+
+  keycloak:
+    <<: *stub
+    environment: {STUB_ROLE: keycloak, STUB_PORT: "8080"}
+    networks: [id-front]
+
+  # Started by l3.sh with "run", never by "up".
+  welcome:
+    image: ${L3_PROJECT:-ifp-t24}/welcome
+    build:
+      context: ../../../..
+      dockerfile: services/welcome/Dockerfile
+    profiles: [jobs]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    environment:
+      IFP_CELL: global
+      IFP_REGION: GLOBAL
+      IFP_SERVICE: welcome
+      WELCOME_PROBE_EU: "http://edge:8080/api/readyz"
+      WELCOME_PROBE_US: "http://edge:8081/api/readyz"
+      WELCOME_PROBE_SIGNIN: "http://edge:8082/realms/ifp/.well-known/openid-configuration"
+      WELCOME_TIMEOUT_SECONDS: "300"
+      WELCOME_POLL_SECONDS: "1"
+      WELCOME_HOSTED_ROUTE: ""
+      WELCOME_LOCAL_ROUTE: stub
+    networks: [welcome]
+
+  tester:
+    <<: *stub
+    profiles: [jobs]
+    command: ["python", "/opt/l3/l3_front_door.py"]
+    network_mode: "service:edge"
+
+networks:
+  eu-edge: {internal: true}
+  us-edge: {internal: true}
+  id-front: {internal: true}
+  welcome: {internal: true}

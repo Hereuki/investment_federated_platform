@@ -858,6 +858,7 @@ services:
       WELCOME_PROBE_SIGNIN: "http://edge:8082/realms/ifp/.well-known/openid-configuration"
       WELCOME_TIMEOUT_SECONDS: "1200"
       WELCOME_HOSTED_ROUTE: "${ANTHROPIC_API_KEY:+on}"
+      WELCOME_LOCAL_ROUTE: "${IFP_LOCAL_ROUTE:-llama}"
     networks: [welcome]
     volumes:
       - {type: volume, source: eu-status, target: /status/eu, read_only: true}
@@ -866,6 +867,8 @@ services:
       image-welcome: {condition: service_started}
       preflight: {condition: service_completed_successfully}
       volumes-init: {condition: service_completed_successfully}
+      python-base: {condition: service_completed_successfully}
+      agent-runtime: {condition: service_completed_successfully}
       model-fetch: {condition: service_completed_successfully}
       ref-publish: {condition: service_completed_successfully}
       edge: {condition: service_healthy}

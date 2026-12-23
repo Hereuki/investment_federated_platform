@@ -271,12 +271,13 @@ def test_no_container_is_left_without_hardening(expected, rendered):
             assert image.get("hardening_note"), f"{image['name']}: say what was left out and why"
 
 
-def test_only_opa_is_kept_out_of_the_foreground_output(expected, rendered):
-    """OPA logs every request, also its own health check. Its lines would push the welcome
-    text off the screen of a plain "docker compose up". Every other service is shown."""
+def test_only_opa_and_the_registry_are_kept_out_of_the_foreground_output(expected, rendered):
+    """OPA logs every request, also its own health check; the registry logs every request, and
+    the builder asks it for work every 2 seconds. Their lines would push the welcome text off the
+    screen of a plain "docker compose up" (JWL-08). Every other service is shown."""
     quiet = {name for name, service in rendered.services.items() if service.get("attach") is False}
     assert quiet == {name for name, entry in expected.services.items() if entry.get("attach") is False}
-    assert quiet == {"opa-eu", "opa-us"}
+    assert quiet == {"opa-eu", "opa-us", "registry-api-eu", "registry-api-us"}
     assert all(service.get("attach", True) in (True, False) for service in rendered.services.values())
 
 

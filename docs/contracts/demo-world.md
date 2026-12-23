@@ -749,7 +749,8 @@ Printed once by `welcome` when the doors answer. Plain text, at most 100 charact
 
 If a view failed to build, its line reads for example `EU 7 of 8 live (failed: risk m002)`. If a
 door did not answer within the time limit, the banner is still printed, with a first line
-`WARNING: not ready after 20 minutes: <door>`.
+`WARNING: not ready after 20 minutes: <door>`. A stack started with `IFP_LOCAL_ROUTE=stub` reads
+`local model: stub (IFP_LOCAL_ROUTE=stub)` (`api/jobs.md`, 6).
 
 ## Choices made here
 

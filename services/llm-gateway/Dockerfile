@@ -34,7 +34,8 @@ EXPOSE 8000
 CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
-# They need no network: session-service and audit-service are stand-ins inside the tests. The
+# They need no network but the loopback: session-service and audit-service are stand-ins inside
+# the tests; fake-anthropic and llm-egress are the real programs, started on 127.0.0.1. The
 # policy engine is the real one: the opa binary of the platform's image (openpolicyagent/opa,
 # the version of deploy/images/opa/Dockerfile) with the generated bundle, started by the tests
 # on 127.0.0.1.
@@ -44,6 +45,10 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
 COPY --from=openpolicyagent/opa:1.23.3 /opa /usr/local/bin/opa
 COPY generated/policy/bundle /opt/opa/bundle
 COPY generated/questions /opt/test-data/questions
+# The hosted route's tests (tests/test_hosted.py) send the vendor's SDK through the real proxy
+# to the real fake server: both programs are started by the tests on 127.0.0.1, from here.
+COPY tests/fake-anthropic/app /opt/test-servers/fake-anthropic/app
+COPY services/llm-egress/app /opt/test-servers/llm-egress/app
 COPY services/llm-gateway/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests

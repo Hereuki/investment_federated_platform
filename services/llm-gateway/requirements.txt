@@ -3,4 +3,15 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+
+# --- the hosted route (api/llm-gateway.md, 7.3): the vendor's official Python SDK. 2.x sends the
+# API version 2026-10-21. Checked on Python 3.13 with "pip check" (branch 29).
+anthropic==2.25.0
+
+# --- pulled in by anthropic (anyio, opentelemetry-api, pydantic, typing_extensions come from the base)
+docstring_parser==0.18.0
+httpcore2==2.18.1
+httpx2==2.18.1
+jiter==0.21.0
+sniffio==1.3.1
+truststore==0.10.5

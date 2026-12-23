@@ -428,7 +428,9 @@ def make_gateway(keys, real_opa, monkeypatch):
     """make_gateway(**env) -> Gateway. Environment changes (LOCAL_PLAN_MODE="model",
     ANTHROPIC_API_KEY="k", CELL_SYNTHETIC_DEMO="true", ...) are applied before the settings are
     read. `backends` replaces the backends; `generated` another generated folder; `opa` another
-    policy address."""
+    policy address. Without `backends` they are those of app.main (app.backends.make_backends):
+    with ANTHROPIC_API_KEY set, the hosted route is the vendor's SDK (test_hosted.py points it at
+    the real fake-anthropic through the real llm-egress, both on the loopback)."""
     from fastapi.testclient import TestClient
 
     opened = []
@@ -438,7 +440,7 @@ def make_gateway(keys, real_opa, monkeypatch):
         for name, value in changes.items():
             monkeypatch.setenv(name, value)
         from app.api import Runtime, create_gateway_app
-        from app.backends import LlamaPlaceholder, StubBackend, hosted_placeholder
+        from app.backends import make_backends
         from app.config import load_settings
         from app.routing import Router
         from app.startup import prepare
@@ -446,8 +448,7 @@ def make_gateway(keys, real_opa, monkeypatch):
         settings = load_settings()
         prepared = prepare(settings, generated)
         audit, sessions = FakeAudit(), FakeSessionService()
-        default = {"local": StubBackend() if settings.local_route == "stub" else LlamaPlaceholder(settings.local_llm_url),
-                   "hosted": hosted_placeholder(settings.hosted_model)}
+        default = make_backends(settings)  # as app.main: the vendor's SDK when a key is set
         rt = Runtime(settings=settings, release=prepared.release, router=Router(opa or real_opa), audit=audit,
                      session_client=sessions.client(), keyset=prepared.keyset, question_key=prepared.question_key,
                      backends=dict(default, **(backends or {})), local_available=local_available)

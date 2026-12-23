@@ -67,7 +67,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {

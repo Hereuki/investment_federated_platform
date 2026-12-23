@@ -83,6 +83,63 @@ questions:
       fact_count: 1
       must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
 
+  # --- Domicile and regime of a fund (AOP-07): one question, two operations ----
+  - id: ops-q6
+    question: "Where is fund FND-{CELL}-0001 domiciled and which regime applies?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_profile
+      parameters: { fund: FND-EU-0001 }
+      facts:
+        - values: { fund: FND-EU-0001, jurisdiction: JUR-LU }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-US-"]
+
+  - id: ops-q6b
+    question: "Where is fund FND-{CELL}-0001 domiciled and which regime applies?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_regulation
+      parameters: { fund: FND-EU-0001 }
+      facts:
+        - values: { fund: FND-EU-0001, regulation: REG-EU-02 }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-US-"]
+
+  - id: ops-q6
+    question: "Where is fund FND-{CELL}-0001 domiciled and which regime applies?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_profile
+      parameters: { fund: FND-US-0001 }
+      facts:
+        - values: { fund: FND-US-0001, jurisdiction: JUR-US }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
+
+  - id: ops-q6b
+    question: "Where is fund FND-{CELL}-0001 domiciled and which regime applies?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_regulation
+      parameters: { fund: FND-US-0001 }
+      facts:
+        - values: { fund: FND-US-0001, regulation: REG-US-02 }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "RESMARK-EU-"]
+
   # --- Data quality (a platform operation, so not a publish test) --------------
   - id: ops-q3
     question: "Which data products are below their quality target?"

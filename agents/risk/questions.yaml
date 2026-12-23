@@ -99,11 +99,12 @@ questions:
       must_not_contain: ["WALLMARK-M{CELL}001-", "WALLMARK-RL{CELL}01-"]
 
   # The other mandate's portfolio is not in the view: no fact, never a refusal.
+  # A routing entry since branch 25 (see risk-q1-other below).
   - id: risk-q1-m002-other
     question: "What are the largest factor exposures of mandate M-{CELL}-001?"
     scopes: [m002]
     time: latest
-    use: [publish_test]
+    use: [publish_test, routing]
     expect:
       operation: portfolio_factor_exposures
       parameters: { portfolio: "PRT-{CELL}-M001" }
@@ -125,6 +126,23 @@ questions:
           provenance: { data_product: reference.fund_holdings, valid_from: "2026-09-30" }
       fact_count: 1
       must_not_contain: ["WALLMARK-"]
+
+  # A routing entry too (branch 25): asked in words, the agent calls the operation
+  # for the other mandate's id and the view has nothing, so the answer says that
+  # nothing was found (ARK-06, ARK-07, ACL-05). The id is in the routing form
+  # already; the entry adds no value of a walled record.
+  # Asked about the other mandate by name (ARK-06), in the scope of M-{CELL}-001.
+  - id: risk-q1-other
+    question: "What are the largest factor exposures of mandate M-{CELL}-002?"
+    scopes: [m001]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: portfolio_factor_exposures
+      parameters: { portfolio: "PRT-{CELL}-M002" }
+      facts: []
+      fact_count: 0
+      must_not_contain: ["WALLMARK-M{CELL}002-"]
 
   # --- Value and benchmark of the mandate portfolio -------------------------
   - id: risk-q3
@@ -191,7 +209,7 @@ questions:
     question: "What is the value of the M-{CELL}-001 portfolio and what is it measured against?"
     scopes: [m002]
     time: latest
-    use: [publish_test]
+    use: [publish_test, routing]
     expect:
       operation: portfolio_overview
       parameters: { portfolio: "PRT-{CELL}-M001" }

@@ -153,7 +153,35 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-"
+        ],
+        "operation": "portfolio_factor_exposures",
+        "parameters": {
+          "portfolio": "PRT-{CELL}-M002"
+        }
+      },
+      "id": "risk-q1-other",
+      "question": "What are the largest factor exposures of mandate M-{CELL}-002?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -371,7 +399,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {

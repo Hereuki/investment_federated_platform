@@ -31,6 +31,29 @@
         "us"
       ],
       "expect": {
+        "operation": "issuer_profile",
+        "parameters": {
+          "issuer": "ISS-GL-0002"
+        }
+      },
+      "id": "research-q10",
+      "question": "What do we know about Brightwater Utilities plc?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "operation": "issuer_suppliers",
         "parameters": {
           "issuer": "ISS-GL-0042"
@@ -157,7 +180,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -177,7 +201,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {

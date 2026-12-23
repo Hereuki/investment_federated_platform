@@ -110,7 +110,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -259,6 +260,35 @@
         "publish_test",
         "routing",
         "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 0,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "CLI-{CELL}-0002",
+          "CCT-{CELL}-0002"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q2-other",
+      "question": "Who is the client behind mandate M-{CELL}-002 and who is our contact?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -428,7 +458,8 @@
       ],
       "time": "latest",
       "use": [
-        "publish_test"
+        "publish_test",
+        "routing"
       ]
     },
     {
@@ -582,6 +613,156 @@
         "publish_test",
         "routing",
         "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-{CELL}-0001",
+              "contact": "CCT-{CELL}-0001"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "CLI-{CELL}-0002",
+          "CCT-{CELL}-0002"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q6",
+      "question": "Who is the client of this mandate and what are its restrictions?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "client": "CLI-{CELL}-0002",
+              "contact": "CCT-{CELL}-0002"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "CLI-{CELL}-0001",
+          "CCT-{CELL}-0001"
+        ],
+        "operation": "mandate_client",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q6-m002",
+      "question": "Who is the client of this mandate and what are its restrictions?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M001-01"
+            }
+          },
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M001-02"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}002-",
+          "RST-{CELL}-M002-"
+        ],
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-001"
+        }
+      },
+      "id": "client-q6b",
+      "question": "Who is the client of this mandate and what are its restrictions?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 2,
+        "facts": [
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M002-01"
+            }
+          },
+          {
+            "values": {
+              "restriction": "RST-{CELL}-M002-02"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-M{CELL}001-",
+          "RST-{CELL}-M001-"
+        ],
+        "operation": "mandate_restrictions",
+        "parameters": {
+          "mandate": "MND-{CELL}-002"
+        }
+      },
+      "id": "client-q6b-m002",
+      "question": "Who is the client of this mandate and what are its restrictions?",
+      "scopes": [
+        "m002"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
       ]
     }
   ]

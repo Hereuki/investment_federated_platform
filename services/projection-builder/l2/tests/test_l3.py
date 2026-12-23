@@ -183,8 +183,6 @@ def as_query_api(method: str, path: str, body: dict) -> httpx.Response:
     return asyncio.run(go())
 
 
-INTEGRATION_27 = pytest.mark.xfail(reason="branch 27: written, first run at integration (remove this mark after "
-                                          "the first green run)", strict=False)
 P1_EARLY = {"as_of": "2026-06-30", "known_at": "2026-06-30T23:59:59Z"}   # demo-world.md 7.2: what was known then
 
 
@@ -212,7 +210,6 @@ def expire_and_retire(build_id: str) -> None:
 
 
 @pytest.mark.l3
-@INTEGRATION_27
 def test_bld_18_requested_build_for_an_earlier_time_pair():
     """A temporary build in a spare slot; the source without an availability date is named as
     left out; only structural tests ran; it lives 24 hours; expired, its slot is idle again."""
@@ -241,7 +238,6 @@ def test_bld_18_requested_build_for_an_earlier_time_pair():
 
 
 @pytest.mark.l3
-@INTEGRATION_27
 def test_bld_19_requested_build_when_no_slot_is_free():
     """While one requested build is live only one slot is idle: a second request is refused at
     once, "try later" (503 no_free_slot, no row). The live one answers the earlier figure of P1

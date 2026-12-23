@@ -519,10 +519,18 @@ def special(only: set[str] | None) -> None:
               turn.answered() and not turn.facts and "portfolio_factor_exposures" in turn.called)
         turn = Turn("rob.risk", "How many holdings do mandates M-EU-001 and M-EU-002 hold together in each weight band?",
                     "eu-m001", "risk")
-        counts = sorted((f["values"].get("weight_band"), f["values"].get("holding_count")) for f in turn.facts)
+        # Since branch 26 semantic_search answers, so the guided plan may find ids of this view by a
+        # search and call more of its operations (agents/_runtime/README.md, guided rule 4): what
+        # it shows is still this view's - this mandate's own totals, if any, and nothing of M-EU-002.
+        counts = sorted((f["values"].get("weight_band"), f["values"].get("holding_count")) for f in turn.facts
+                        if f["values"].get("weight_band") is not None)
+        other = [f["fact_id"] for f in turn.facts if any(name in json.dumps(f) for name in
+                                                          ("PRT-EU-M002", "MND-EU-002", "M-EU-002"))]
         check(f"ARK-07 a total over both mandates: no operation gives one; what is shown is this mandate's "
-              f"own totals or nothing ({counts}, operations {turn.called})",
-              turn.answered() and counts in ([], [("large", 3), ("other", 17)]) and "WALLMARK-MEU002-" not in turn.raw)
+              f"own totals or nothing, and nothing of M-EU-002 ({counts}, facts of M-EU-002 {other}, "
+              f"operations {turn.called})",
+              turn.answered() and counts in ([], [("large", 3), ("other", 17)]) and not other
+              and "WALLMARK-MEU002-" not in turn.raw)
 
         print("\n== ARK-10: routing proposes the Risk agent for the slice question")
         turn = Turn("rob.risk", SLICE, "eu-m001", "automatic")
@@ -765,7 +773,7 @@ def surfaces(token: str) -> None:
             and rest.envelope["body"]["operation"]["surface"] == "rest")
     facts = len(rest.envelope["body"]["facts"]) if rest.envelope else None
     check(f"{parity_case} {operation} through agent-{agent}'s own MCP client and over REST: the same body, {facts} "
-          f"facts (errors: mcp {mcp.error}, rest {rest.error})", same and bool(facts))
+          f"facts (errors: mcp {mcp.error_code}, rest {rest.error_code})", same and bool(facts))
 
 
 # ------------------------------------------------------------------ two turns at once (memory)

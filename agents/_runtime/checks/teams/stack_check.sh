@@ -114,7 +114,7 @@ forms() {   # forms <suffix>: {"<agent>": <generated/questions/<agent><suffix>>,
   cat "$SCRIPT"
 } > "$TMP/cases.py"
 $COMPOSE exec -T -e "AGENTS=${AGENTS:-}" portal-eu python - cases < "$TMP/cases.py" | tr -d '\r' | tee "$TMP/cases"
-grep -c '^FAIL' "$TMP/cases" > "$TMP/n" ; failures=$((failures + $(cat "$TMP/n")))
+grep -cE '^(FAIL|Traceback)' "$TMP/cases" > "$TMP/n" ; failures=$((failures + $(cat "$TMP/n")))
 
 askpw="$($COMPOSE exec -T ask-service-eu printenv IFP_PW_ASK_APP | tr -d '\r')"
 branch_of() {   # branch_of <container> <operation>: the branch that builds what answered 501
@@ -141,12 +141,12 @@ grep '^MAYBE ' "$TMP/cases" | while read -r _ case entry turn container operatio
     echo "FAIL  $case $entry: no envelope of $operations and not an expected 501 (run $run; the agent's log: $(tr '\n' ' ' < "$TMP/run" | cut -c1-300))"
   fi
 done | tee "$TMP/maybe"
-failures=$((failures + $(grep -c '^FAIL' "$TMP/maybe")))
+failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/maybe")))
 
 if wanted client; then
   step "4 ACL-06: an EU client manager at the US portal"
   $COMPOSE exec -T -e CHECK_CELL=us portal-us python - us_portal < "$SCRIPT" | tr -d '\r' | tee "$TMP/us"
-  failures=$((failures + $(grep -c '^FAIL' "$TMP/us")))
+  failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/us")))
 
   step "5 ACL-15: the Client agent calls a Research operation and one outside its contract"
   person="$($COMPOSE exec -T -e CHECK_USER=clara.client portal-eu python - signin < "$SCRIPT" | tr -d '\r')"
@@ -155,9 +155,9 @@ if wanted client; then
   if [ -n "$sid" ] && [ "${#token}" -gt 100 ]; then
     ok "ACL-15 a session of the Client agent in eu-m001 for clara.client, as ask-service opens one ($sid)"
     $COMPOSE exec -T -e "SESSION_TOKEN=$token" agent-client-m001-eu python - forced < "$SCRIPT" | tr -d '\r' | tee "$TMP/forced"
-    failures=$((failures + $(grep -c '^FAIL' "$TMP/forced")))
+    failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/forced")))
     $COMPOSE exec -T -e "SID=$sid" ask-service-eu python - close < "$SCRIPT" | tr -d '\r' | tee "$TMP/close"
-    failures=$((failures + $(grep -c '^FAIL' "$TMP/close")))
+    failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/close")))
   else
     bad "ACL-15 no session: $(printf '%s' "$session" | cut -c1-200)"
   fi
@@ -178,9 +178,9 @@ for agent in research ops; do
   sid="${session%% *}"; token="${session#* }"
   if [ -n "$sid" ] && [ "${#token}" -gt 100 ]; then
     $COMPOSE exec -T -e "SESSION_TOKEN=$token" "agent-$agent-public-eu" python - surfaces < "$SCRIPT" | tr -d '\r' | tee "$TMP/surfaces-$agent"
-    failures=$((failures + $(grep -c '^FAIL' "$TMP/surfaces-$agent")))
+    failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/surfaces-$agent")))
     $COMPOSE exec -T -e "SID=$sid" -e CHECK_CASE=surfaces ask-service-eu python - close < "$SCRIPT" | tr -d '\r' | tee "$TMP/close"
-    failures=$((failures + $(grep -c '^FAIL' "$TMP/close")))
+    failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/close")))
   else
     bad "surfaces: no session for $agent: $(printf '%s' "$session" | cut -c1-200)"
   fi
@@ -209,7 +209,7 @@ step "7 THE ONE CONCURRENCY STEP (after the serial part): two turns at once on a
 for agent in research client; do
   wanted "$agent" || continue
   $COMPOSE exec -T -e "AGENT=$agent" portal-eu python - pair < "$SCRIPT" | tr -d '\r' | tee "$TMP/pair-$agent"
-  failures=$((failures + $(grep -c '^FAIL' "$TMP/pair-$agent")))
+  failures=$((failures + $(grep -cE '^(FAIL|Traceback)' "$TMP/pair-$agent")))
 done
 for cell in eu us; do
   for name in $AGENT_CONTAINERS; do

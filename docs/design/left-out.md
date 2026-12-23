@@ -72,7 +72,7 @@ API (REST and MCP), the web application and both model routes.
 | Expected-answer tests on temporary builds | Structural tests only on requested builds (fix E4) | - |
 | Tokens tied to their holder; a sandbox per session | Short-lived bearer tokens plus service assertions; one agent container per wall scope; one process per run | Sender-bound tokens; per-session sandboxes |
 | LLM-based routing to an agent | Rules plus similarity, shown to the user, who can override | A routing call through the gateway |
-| Cross-region questions (decision Q4) on day one | A later slice of this build, after a threat-model review; aggregate totals only | - |
+| Cross-region questions (decision Q4) | Left out of this build by the owner's choice to build the EU cell only (delivery-plan branch 34 `feat/xregion-broker` is not built, and its threat-model review is not written). Every turn is single-cell: `ask-service` refuses a cross-region turn (no pair is offered), the agent runtime hands back `xregion_leg_unknown` for `__other_region`, the `xregion-broker` container stays the skeleton. The contracts keep every cross-region item unchanged | Branch 34 as planned: the threat-model review of design 7.8 first, then the broker with aggregate totals only |
 | A policy that forces "local model only" per job role | The routing rule by data class; the route shown before sending (fix F2) | A per-role rule in `policy/` |
 | Non-additive ontology changes (removing or renaming a class) | Additive migrations only; otherwise reset with `docker compose down -v` | A migration path with a deprecation window |
 | A deprecation window for contracts (old and new published together) | A contract change is one release | Versioned contracts served side by side |
@@ -122,7 +122,8 @@ Each has an assumed answer, used throughout the build (design section 11 has the
 8. **Which data is resident and which is global.** Assumed: reference data and public prices are global;
    everything about mandates, clients, holdings, orders and internal research is resident in its cell.
 9. **Who may read the quarantine.** Assumed: all-walls data, approved steward route only.
-10. **A cross-region total, once returned, is treated as resident in both cells.** Confirm before that slice.
+10. **A cross-region total, once returned, is treated as resident in both cells.** Confirm before that slice
+    (not built in this build: see section 4, cross-region questions).
 11. **The pass mark for the local model**: the longest acceptable answer time for a walled question. Measured
     in the last branch of the build.
 12. **Keycloak administrator is in effect an all-walls role.** Accepted for the demo; to be closed before

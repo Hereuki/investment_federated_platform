@@ -18,6 +18,7 @@ from ifp_common.settings import SettingsError
 from portal.config import MIGRATE, SERVE
 
 DB_WAIT_SECONDS = 120
+MIGRATE_LOCK = 7_314_022  # the advisory lock of the portal's migrations
 
 
 def serve() -> None:
@@ -57,6 +58,11 @@ def migrate() -> int:
             delay = min(delay * 2, 10.0)
 
     try:
+        # Two jobs started at once must not both create the tables: the second waits here, then
+        # finds nothing to do (PRT-21). PostgreSQL only; the unit tests use SQLite.
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_lock(%s)", [MIGRATE_LOCK])
         executor = MigrationExecutor(connection)
         pending = len(executor.migration_plan(executor.loader.graph.leaf_nodes()))
         log_event("portal_migrate.started", pending=pending)
@@ -67,7 +73,7 @@ def migrate() -> int:
         log_event("portal_migrate.failed", "error", exception=type(exc).__name__, at=where(exc))
         return 1
     finally:
-        connection.close()
+        connection.close()  # ends the session, and with it the advisory lock
 
 
 def main() -> int:

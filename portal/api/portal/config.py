@@ -1,4 +1,4 @@
-"""Settings of the portal image: environment variables only.
+"""Settings of the portal image: environment variables only (docs/contracts/api/portal.md, 3).
 
 One image, two containers. IFP_SERVICE says which one:
 
@@ -8,16 +8,21 @@ One image, two containers. IFP_SERVICE says which one:
 
 Names and values: docs/contracts/topology.yaml, the two services above.
 A missing or wrong variable stops the start with a plain message.
+
+The serving container also needs its three key files (tokens.md, 1.4), read from
+<IFP_KEYS_DIR>/own: assertion.key, django-secret.key, token-enc.key. A missing or malformed one
+stops the start. The migration job has no key files.
 """
 
 import os
+from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator
 
 from ifp_common import settings as ifp_settings
-from ifp_common.logging import log_event
-from ifp_common.settings import BaseSettings
+from ifp_common.settings import BaseSettings, SettingsError
 
 SERVE = "portal"
 MIGRATE = "portal-migrate"
@@ -46,9 +51,11 @@ class DatabaseSettings(BaseSettings):
 
 
 class PortalSettings(DatabaseSettings):
-    """What the serving container needs on top."""
+    """What the serving container needs on top (the wiring variables of topology.yaml, then the
+    settings with defaults built into the image)."""
 
-    # PORTAL_PUBLIC_URL: The address a browser uses for this cell's portal.
+    # PORTAL_PUBLIC_URL: The address a browser uses for this cell's portal. Builds the
+    # redirect address of the sign-in and the one trusted origin.
     portal_public_url: str
     # ASK_URL: Address of this cell's ask-service, the portal's only platform address.
     ask_url: str
@@ -69,6 +76,102 @@ class PortalSettings(DatabaseSettings):
     # COOKIE_SECURE: true to mark cookies "Secure" (HTTPS only). Off in this demo.
     cookie_secure: bool
 
+    # ---- defaults built into the image (portal.md, 3, second table)
+    # SESSION_IDLE_SECONDS: a web session unused for this long ends.
+    session_idle_seconds: int = 1800
+    # SESSION_MAX_SECONDS: a web session ends this long after sign-in.
+    session_max_seconds: int = 28800
+    # PORTAL_QUESTION_MAX_CHARS: longest question accepted.
+    portal_question_max_chars: int = 2000
+    # PORTAL_CELL_LINKS: the links of the cell switch, "<cell>=<url>,<cell>=<url>".
+    portal_cell_links: str = "eu=http://localhost:8080,us=http://localhost:8081"
+    # PORTAL_ALLOWED_HOSTS: host names Django accepts. Default localhost,127.0.0.1,edge,portal-<cell>.
+    portal_allowed_hosts: str = ""
+    # ASK_TIMEOUT_SECONDS: time limit of a call to ask-service (not of an event stream).
+    ask_timeout_seconds: float = 10.0
+    # RELAY_TIMEOUT_SECONDS: time limit of a relayed steward or oversight call.
+    relay_timeout_seconds: float = 150.0
+    # STREAM_SILENCE_SECONDS: an upstream event stream silent for this long is treated as lost.
+    stream_silence_seconds: float = 45.0
+    # PORTAL_DEV_DOCS: true serves the browsable API page at /api/docs.
+    portal_dev_docs: bool = False
+
+    @field_validator("portal_public_url", "ask_url", "keycloak_issuer", "keycloak_internal_url")
+    @classmethod
+    def _is_an_http_address(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError("must be an http:// or https:// address")
+        return value.rstrip("/")
+
+    @field_validator("session_idle_seconds", "session_max_seconds", "portal_question_max_chars")
+    @classmethod
+    def _is_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("must be a positive whole number")
+        return value
+
+    @field_validator("ask_timeout_seconds", "relay_timeout_seconds", "stream_silence_seconds")
+    @classmethod
+    def _is_a_positive_time(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError("must be a positive number of seconds")
+        return value
+
+    @field_validator("portal_cell_links")
+    @classmethod
+    def _links_are_cell_addresses(cls, value: str) -> str:
+        cell_links(value)  # raises ValueError when malformed
+        return value
+
+    # ---- derived values
+    def allowed_hosts(self) -> list[str]:
+        names = [name.strip() for name in self.portal_allowed_hosts.split(",") if name.strip()]
+        if not names:
+            names = ["localhost", "127.0.0.1", "edge", f"portal-{self.ifp_cell}"]
+        public = urlsplit(self.portal_public_url).hostname
+        if public and public not in names:
+            names.append(public)
+        return names
+
+    def realm_url(self, internal: bool) -> str:
+        """The realm's address: as a browser sees it (KEYCLOAK_ISSUER), or inside Docker
+        (KEYCLOAK_INTERNAL_URL + the issuer's path). keycloak-realm.md, 9."""
+        if not internal:
+            return self.keycloak_issuer
+        return self.keycloak_internal_url + urlsplit(self.keycloak_issuer).path.rstrip("/")
+
+    @property
+    def login_cookie_name(self) -> str:
+        return f"ifp_{self.ifp_cell}_login"
+
+    @property
+    def redirect_uri(self) -> str:
+        return self.portal_public_url + "/api/v1/auth/callback"
+
+    @property
+    def platform_scope(self) -> str:
+        return f"ifp-aud-platform-{self.ifp_cell}"
+
+
+def cell_links(value: str) -> list[tuple[str, str]]:
+    """'eu=http://localhost:8080,us=http://localhost:8081' -> [('eu', ...), ('us', ...)]."""
+    links = []
+    for part in value.split(","):
+        cell, sep, url = part.strip().partition("=")
+        if not sep or cell not in ("eu", "us") or urlsplit(url).scheme not in ("http", "https"):
+            raise ValueError("must be <cell>=<address>,<cell>=<address> with cells eu and us")
+        links.append((cell, url.rstrip("/")))
+    return links
+
+
+@dataclass(frozen=True)
+class Keys:
+    """The serving container's key material, read once at start."""
+
+    django_secret: str
+    token_enc: bytes
+
 
 def load() -> DatabaseSettings:
     """The settings of this container: all of them when serving, the database only when migrating."""
@@ -83,24 +186,16 @@ def database_password(settings: DatabaseSettings) -> str:
     return ifp_settings.db_password(settings.portal_db_user)
 
 
-def django_secret_key(keys_dir: str) -> str:
-    """Django's secret key: the file keys-init wrote (tokens.md, section 1.4).
+def load_keys(keys_dir: str) -> Keys:
+    """The three key files of the serving container (tokens.md, 1.4). Each is checked as the
+    shared library checks key files (owner, mode 0400, shape). A missing or malformed file stops
+    the start with a plain message: the portal does not start without them (portal.md, 12)."""
+    from ifp_common import keys
 
-    Skeleton only: if the file is not there, a random key is made for this process and a
-    warning is logged. Nothing is signed with it yet. The portal branch must turn the missing
-    file into a refusal to start.
-    """
-    path = os.path.join(keys_dir, "own", "django-secret.key")
     try:
-        with open(path, encoding="ascii") as handle:
-            key = handle.read().strip()
-        if len(key) >= 50:
-            return key
-        reason = "too_short"
-    except OSError as exc:
-        reason = type(exc).__name__
-    if os.environ.get("IFP_SERVICE", "").strip() == SERVE:
-        log_event("portal.django_secret_not_read", "warning", reason=reason)
-    import secrets
-
-    return secrets.token_urlsafe(64)
+        keys.load_private_key("assertion", keys_dir)
+        django_secret = keys.load_secret("django-secret", keys_dir).decode("ascii")
+        token_enc = keys.load_secret("token-enc", keys_dir)
+    except keys.KeyFileError as exc:
+        raise SettingsError(f"portal cannot start: {exc.detail} keys-init-<cell> writes the key files.") from None
+    return Keys(django_secret=django_secret, token_enc=token_enc)

@@ -13,6 +13,10 @@ key and networks it needs, by `docker compose exec -T <container> python - <phas
                                            EXPECT=live_down: DBL-14 (a template answered,
                                            latest_value refused live_db_unavailable)
     fixed     (agent-trading-m001-eu)      QRY-16, second half: a fixed time pair is refused
+    week      (agent-trading-m001-eu)      ATR-08: series_at for the week of the newest close of
+                                           EOD-INS-GL-0001 and for TICK-INS-GL-0001; one JSON line
+    week_compare (any)                     ATR-08: WEEK (that line) against RECORD (the record's
+                                           rows at the build's cut-off) and LATE (ticks after it)
     close     (ask-service-eu)             closes SID
     turns     (portal-eu; appended to agents/_runtime/checks/teams/stack_check.py, whose own
               main is cut off)             ATR-04, ATR-05, ATR-07 (CASES) through ask-service as
@@ -186,6 +190,61 @@ def fixed() -> None:
           response.status_code == 409 and _code(response) == "live_needs_latest")
 
 
+# ------------------------------------------------------------------ ATR-08: series_at for a week
+
+
+def _series_at(token: str, body: dict):
+    return _call("POST", QUERY_URL, "/v1/trading/series_at", "query-api", body, token)
+
+
+def week() -> None:
+    """ATR-08, the query half (agent-trading-m001-eu, SESSION_TOKEN): series_at for the week that
+    ends at the newest close of EOD-INS-GL-0001, and series_at for the tick series of the same
+    instrument. Prints one JSON line: the build's time pair, the points of the week as
+    [ts, value] and the number of tick points the build gives; or "FAIL ..." when a call fails."""
+    token = os.environ["SESSION_TOKEN"]
+    series = os.environ.get("SERIES", "EOD-INS-GL-0001")
+    newest = _series_at(token, {"series": series, "limit": 1})
+    if newest.status_code != 200 or not newest.json()["body"]["facts"]:
+        say("FAIL", f"ATR-08 series_at {series} limit 1: {newest.status_code} {_code(newest)}")
+        return
+    last = datetime.date.fromisoformat(newest.json()["body"]["facts"][0]["values"]["ts"][:10])
+    first = last - datetime.timedelta(days=6)
+    response = _series_at(token, {"series": series, "from": first.isoformat(), "to": last.isoformat(), "limit": 500})
+    if response.status_code != 200:
+        say("FAIL", f"ATR-08 series_at {series} {first}..{last}: {response.status_code} {_code(response)}")
+        return
+    body = response.json()["body"]
+    ticks = _series_at(token, {"series": os.environ.get("TICK_SERIES", "TICK-INS-GL-0001"), "limit": 500})
+    print(json.dumps({"series": series, "from": first.isoformat(), "to": last.isoformat(),
+                      "build": (body.get("build") or {}).get("build_id"), "time_pair": body.get("time_pair"),
+                      "truncated": body.get("truncated"),
+                      "points": [[f["values"]["ts"], f["values"]["value"]] for f in body.get("facts") or []],
+                      "tick_status": ticks.status_code,
+                      "tick_points": len(ticks.json()["body"]["facts"]) if ticks.status_code == 200 else None}))
+
+
+def week_compare() -> None:
+    """ATR-08, the comparison (any container with Python): WEEK is the line of `week`; RECORD the
+    record's rows of the same series and dates at the build's cut-off, one "<ts>|<value>" per
+    line (ts in UTC with Z); LATE the number of ticks of the tick series received after the
+    cut-off. The values equal the record at the cut-off, newest first, and no tick received after
+    the cut-off is in the build."""
+    from decimal import Decimal
+
+    seen = json.loads(os.environ["WEEK"])
+    record = [line.split("|", 1) for line in os.environ.get("RECORD", "").splitlines() if "|" in line]
+    want = [(ts, Decimal(value)) for ts, value in record]
+    got = [(ts, Decimal(value)) for ts, value in seen["points"]]
+    check(f"ATR-08 series_at {seen['series']} {seen['from']}..{seen['to']} in build {seen['build']} "
+          f"(known_at {(seen.get('time_pair') or {}).get('known_at')}): {len(got)} points equal the record at the "
+          f"cut-off ({len(want)} rows)", bool(want) and got == want and seen.get("truncated") is False)
+    late = int(os.environ.get("LATE") or 0)
+    check(f"ATR-08 ticks received after the cut-off ({late} in the record) are absent from the build "
+          f"(series_at of the tick series: {seen.get('tick_status')}, {seen.get('tick_points')} points)",
+          late > 0 and seen.get("tick_status") == 200 and seen.get("tick_points") == 0)
+
+
 # ------------------------------------------------------------------ agent turns (portal-eu)
 
 
@@ -242,7 +301,7 @@ def turns() -> None:
 def main(argv) -> int:
     phase = argv[1] if len(argv) > 1 else ""
     phases = {"replay": replay, "offsets": offsets, "session": open_session, "close": close, "live": live,
-              "fixed": fixed, "turns": turns}
+              "fixed": fixed, "turns": turns, "week": week, "week_compare": week_compare}
     if phase not in phases:
         print("phase: " + ", ".join(phases), file=sys.stderr)
         return 2

@@ -26,8 +26,10 @@
 #      live_db_unavailable; started again, tick-ingest writes the latest values again
 #   6  ATR-07: tick-replay-eu stopped for 70 seconds: the old value carries its time and is not
 #      fresh (or a refusal with a reason), never a silent stale price; started again
-#   7  ATR-08 (series_at for a week against the tick history at the cut-off): series_at is
-#      merged (branch 26) but the comparison is not written yet - xfail, labelled integration; TIN-15: no tick value in the logs of tick-ingest-eu and
+#   7  ATR-08: series_at as the Trading agent for the week of the newest close of EOD-INS-GL-0001
+#      equals the record (ts.series_value) at the build's cut-off (the newest row known by its
+#      known_at for each point); ticks of TICK-INS-GL-0001 received after the cut-off are in the
+#      record and absent from the build. TIN-15: no tick value in the logs of tick-ingest-eu and
 #      tick-replay-eu; memory of tick-ingest-eu, tick-replay-eu, live-db-eu within their limits
 #
 # One line "ok", "xfail" or "FAIL" per check; exit code 0 only when no line says FAIL.
@@ -50,6 +52,7 @@ step() { echo; echo "== $*"; }
 health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$($COMPOSE ps -q "$1" | head -n 1)" 2>/dev/null; }
 wait_healthy() { local n=0; while [ "$n" -lt 150 ]; do [ "$(health "$1")" = "healthy" ] && return 0; n=$((n + 1)); sleep 2; done; return 1; }
 tally() { tee "$1"; }
+rec() { $COMPOSE exec -T record-db-eu psql -U postgres -d record -Atc "$1" | tr -d '\r'; }
 count_fail() { failures=$((failures + $(grep -c '^FAIL' "$1"))); }
 
 # reach <container> <host> <port>: 0 when a TCP connection opens. bash /dev/tcp first: a Python
@@ -154,7 +157,33 @@ $COMPOSE start tick-replay-eu >/dev/null 2>&1
 check "tick-replay-eu is healthy again" wait_healthy tick-replay-eu
 
 step "7 ATR-08, logs, memory"
-echo "xfail ATR-08 series_at for a week against the tick history at the cut-off: series_at is merged (26); the comparison is not written yet (integration)"
+session="$($COMPOSE exec -T -e "PERSON_TOKEN=$person" -e TIME=latest ask-service-eu python - session < "$SCRIPT" | tr -d '\r')"
+sid="${session%% *}"; token="${session#* }"
+if [ "${#token}" -gt 100 ]; then
+  week="$($COMPOSE exec -T -e "SESSION_TOKEN=$token" agent-trading-m001-eu python - week < "$SCRIPT" | tr -d '\r' | tail -n 1)"
+  $COMPOSE exec -T -e "SID=$sid" ask-service-eu python - close < "$SCRIPT" | tr -d '\r' >/dev/null
+  case "$week" in
+    "{"*)
+      # the record at the build's cut-off: the newest row known by then for each point of the week
+      known="$(printf '%s' "$week" | sed 's/.*"known_at": "\([^"]*\)".*/\1/')"
+      wfrom="$(printf '%s' "$week" | sed 's/.*"from": "\([^"]*\)".*/\1/')"
+      wto="$(printf '%s' "$week" | sed 's/.*"to": "\([^"]*\)".*/\1/')"
+      as_of="$(printf '%s' "$week" | sed 's/.*"as_of": "\([^"]*\)".*/\1/')"
+      record="$(rec "SELECT to_char(ts AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') || '|' || value FROM (
+        SELECT DISTINCT ON (ts) ts, value FROM ts.series_value
+        WHERE series_id = 'EOD-INS-GL-0001' AND known_at <= '$known'
+          AND ts >= '$wfrom'::date AT TIME ZONE 'UTC' AND ts < ('$wto'::date + 1) AT TIME ZONE 'UTC'
+          AND ts < ('$as_of'::date + 1) AT TIME ZONE 'UTC'
+        ORDER BY ts, known_at DESC, recorded_at DESC) AS week ORDER BY ts DESC")"
+      late="$(rec "SELECT count(*) FROM ts.tick WHERE series_id = 'TICK-INS-GL-0001' AND known_at > '$known'")"
+      $COMPOSE exec -T -e "WEEK=$week" -e "RECORD=$record" -e "LATE=$late" ask-service-eu python - week_compare < "$SCRIPT" \
+        | tr -d '\r' | tally "$TMP/week"
+      count_fail "$TMP/week" ;;
+    *) bad "ATR-08 series_at for a week: $(printf '%s' "$week" | cut -c1-200)" ;;
+  esac
+else
+  bad "ATR-08 no Trading session: $(printf '%s' "$session" | cut -c1-200)"
+fi
 logs="$($COMPOSE logs --no-log-prefix tick-ingest-eu tick-replay-eu 2>/dev/null)"
 check "TIN-15: no series, tick value or payload in the logs of tick-ingest-eu and tick-replay-eu" \
   sh -c "! printf '%s\n' \"\$1\" | grep -q -e 'TICK-INS-GL' -e 'MARK-PRT' -e '\"value\"' -e '7104[0-9][0-9]\\.'" _ "$logs"

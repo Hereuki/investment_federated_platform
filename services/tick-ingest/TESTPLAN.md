@@ -81,7 +81,7 @@ and catalog-api (`l2/fake_control.py`), the image under test as the platform run
 | ATR-04, ATR-05 (series_at part xfail until 26/27) | 4 | not run yet - integration |
 | DBL-14 | 5 | not run yet - integration |
 | ATR-07 | 6 | not run yet - integration |
-| ATR-08: xfail until 26 (series_at); TIN-15 on the platform; memory | 7 | not run yet - integration |
+| ATR-08: series_at for a week of EOD-INS-GL-0001 equals the record at the build's cut-off; ticks received after the cut-off are absent from the build; TIN-15 on the platform; memory | 7 | not run yet - integration (full stack) |
 
 The US containers (`tick-ingest-us`, `live-db-us`, `kafka-us`) keep their definitions; nothing
 US-specific is built or checked (EU-only scope).

@@ -67,8 +67,8 @@ COMPOSE="docker compose -p ifp-main" sh services/llm-gateway/checks/hosted_stack
 L1 runs the proxy in the test process against a small HTTP server on 127.0.0.1 (the allow-list
 names that address on purpose), with raw sockets and httpx as clients, and starts `python -m
 app.main` once for the exit code. The gateway's L1 (`services/llm-gateway/tests/test_hosted.py`)
-also runs this program, between the vendor's SDK and the fake. The L2 and L4 checks are written
-and not run yet (integration).
+also runs this program, between the vendor's SDK and the fake. The L2 checks pass (integration
+of phase D); the L4 checks are not run yet (full stack).
 
 ## Choices
 

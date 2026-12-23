@@ -12,7 +12,8 @@ docker build -f tests/fake-anthropic/Dockerfile --target test .
 Measured (branch 29, Windows 11, Docker Desktop): **L1 58 passed**, about 6 seconds of tests (the
 gateway's L1 runs this program behind the real llm-egress: 155 passed there). As an image in
 Compose (`services/llm-gateway/checks/l2_hosted.sh`, `l3_hosted_agent.sh`,
-`hosted_stack_check.sh`): written, **not run yet - integration**.
+`hosted_stack_check.sh`): L2 and L3 pass (integration of phase D: peak 42 MiB of 96); the L4 check is
+not run yet (full stack).
 
 ## L1 (tests/)
 
@@ -57,7 +58,7 @@ Compose (`services/llm-gateway/checks/l2_hosted.sh`, `l3_hosted_agent.sh`,
 | F23 | the record: bodies and headers, never the key (`x-api-key`, `authorization`), refused requests included | `test_f23_*` |
 | F24 | DELETE clears the record | `test_f24_*` |
 
-## In Compose - not run yet - integration
+## In Compose - L2, L3 pass; L4 not run yet (full stack)
 
 | Where | What |
 |---|---|

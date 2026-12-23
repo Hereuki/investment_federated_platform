@@ -68,7 +68,7 @@ docker build -f tests/fake-anthropic/Dockerfile --target test .
 
 The fake is also run, as a program, by the gateway's L1 (`services/llm-gateway/tests/test_hosted.py`)
 behind the real `llm-egress`, and as an image by `services/llm-gateway/checks/l2_hosted.sh`,
-`l3_hosted_agent.sh` and `hosted_stack_check.sh` (written, not run yet - integration).
+`l3_hosted_agent.sh` (both pass) and `hosted_stack_check.sh` (not run yet, full stack).
 
 ## Choices
 

@@ -10,8 +10,9 @@ docker build -f services/llm-egress/Dockerfile --target test .     # L1: tests/
 ```
 
 Measured (branch 29, Windows 11, Docker Desktop, with another branch's full stack running):
-**L1 67 passed**, 35 seconds of tests. The image's L2 (with the gateway and the fake) and the L4
-stack cases are written in `services/llm-gateway/checks/` and **not run yet - integration**.
+**L1 67 passed**, 35 seconds of tests. The image's L2 (with the gateway and the fake, in
+`services/llm-gateway/checks/`) passes (integration of phase D: peak 30 MiB of 64); the L4 stack
+cases are not run yet (full stack).
 
 ## L1 (tests/)
 
@@ -51,7 +52,7 @@ stack cases are written in `services/llm-gateway/checks/` and **not run yet - in
 Contract test 9 through the gateway (503 `llm_egress_unavailable`, no local fall-back):
 `services/llm-gateway/tests/test_hosted.py::test_egress_9_*` (L1, passes).
 
-## L2 and L4 - not run yet - integration
+## L2 (passes, integration of phase D) and L4 (not run yet, full stack)
 
 | Contract test | Where | What |
 |---|---|---|

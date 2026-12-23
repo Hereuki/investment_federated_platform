@@ -1,4 +1,5 @@
-"""query-api-<cell> in mode agents: EP3 over REST (api/query-api.md).
+"""query-api-<cell> in mode agents: EP3 over REST (api/query-api.md). The same application is
+systems-query-<cell> in mode systems (PROFILES below; app/systems.py).
 
 Every path but health goes through the sequence of section 4, in its order:
 
@@ -77,6 +78,15 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
 
 # The branch that builds what is answered 501 today.
 LATER = {"semantic_search": 26, "series_at": 26, "catalog_lookup": 26, "request_build": 27, "latest_value": 30}
+
+# The instances this application can be (api/query-api.md, section 2), by QUERY_API_MODE:
+# identity (= audience name = envelope signer), the session kind it accepts, the callers of the
+# contract paths (OpenAPI document, MCP, other region) and the callers of an operation.
+# The systems instance adds and removes a few paths of its own (app/systems.py).
+PROFILES = {
+    "agents": (INSTANCE, SESSION_KIND, ("agent-*",), ("agent-*", "ask-service")),
+    "systems": ("systems-query", "system", ("sys-*",), ("sys-*",)),
+}
 
 
 @dataclass
@@ -167,6 +177,9 @@ def _parse_ts(text: str) -> datetime.datetime:
 def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
     settings = rt.settings
     generated = rt.generated
+    # The instance this application is (PROFILES). These local names shadow the module's
+    # defaults of the agents instance, so every step below uses the running instance's own.
+    INSTANCE, SESSION_KIND, CALLERS, OPERATION_CALLERS = PROFILES[settings.query_api_mode]  # noqa: N806
 
     # -------------------------------------------------------------- health (5.7)
 
@@ -219,7 +232,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
     app = create_app(settings, ready_checks={
         "keys": keys_ready, "generated": generated_ready, "session_service": session_ready,
         "policy": policy_ready, "audit": audit_ready, "registry": registry_ready,
-        "build_creds": build_creds_ready, "live_db": live_db_ready,
+        "build_creds": build_creds_ready,
+        **({"live_db": live_db_ready} if settings.query_api_mode == "agents" else {}),  # 5.7: agents only
     })
     app.state.keyset = rt.keyset
     app.state.session_client = rt.session_client
@@ -561,7 +575,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
 
     @app.get("/openapi/{name}")
     async def openapi_document(name: str, request: Request,
-                               caller: Caller = Depends(require_caller("agent-*")),
+                               caller: Caller = Depends(require_caller(*CALLERS)),
                                session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         contract = name[: -len(".json")] if name.endswith(".json") else "\0"
         await credentials_and_contract(request, caller, session, contract, None)               # 3, 5
@@ -571,20 +585,20 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
 
     @app.post("/mcp/{contract}")
     async def mcp(contract: str, request: Request,
-                  caller: Caller = Depends(require_caller("agent-*")),
+                  caller: Caller = Depends(require_caller(*CALLERS)),
                   session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         await credentials_and_contract(request, caller, session, contract, None)               # 3, 5
         raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 26)")
 
     @app.get("/.well-known/oauth-protected-resource/mcp/{contract}")
-    async def mcp_metadata(contract: str, caller: Caller = Depends(require_caller("agent-*"))):
+    async def mcp_metadata(contract: str, caller: Caller = Depends(require_caller(*CALLERS))):
         raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 26)")
 
     # -------------------------------------------------------------- other region (9.1): branch 34
 
     @app.post("/v1/{contract}/{operation}/other-region")
     async def other_region(contract: str, operation: str, request: Request,
-                           caller: Caller = Depends(require_caller("agent-*")),
+                           caller: Caller = Depends(require_caller(*CALLERS)),
                            session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         kind = await credentials_and_contract(request, caller, session, contract, operation)   # 3, 5
         template = generated.templates.get((contract, operation))
@@ -596,7 +610,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
 
     @app.post("/v1/{contract}/{operation}")
     async def operation_route(contract: str, operation: str, request: Request,
-                              caller: Caller = Depends(require_caller("agent-*", "ask-service")),
+                              caller: Caller = Depends(require_caller(*OPERATION_CALLERS)),
                               session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         return JSONResponse(await run_operation(request, caller, session, contract, operation))
 

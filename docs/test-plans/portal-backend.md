@@ -68,6 +68,17 @@ writes; no business content in logs; no token sent to the browser.
 ## How to run
 
 ```
-docker build --target test portal/api
-docker compose -f portal/api/compose.test.yaml -p ifp-test-portal run --rm test
+docker build -f portal/api/Dockerfile --target test .     # L1: PRT-15, PRT-18, and the L2 cases with in-process fakes
+sh portal/api/checks/l2.sh                                # L2: own database, the real Keycloak, a strict stand-in of ask-service
+sh portal/api/checks/l3.sh                                # L3: the slim cell, every callee real, the scripted browser
+COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh   # the running platform, through edge
 ```
+
+Branch 22 (`feat/portal-django-bff`) runs the L2 cases twice: in the image's test stage against
+in-process fakes of Keycloak and ask-service (`portal/api/tests/`), and in the throw-away project
+`ifp-t22-portal` against PostgreSQL 18, the real Keycloak and a stand-in of ask-service that checks
+the portal's assertion and the exchanged token with the platform's own library code
+(`portal/api/l2/`). PRT-07 passes in L1 already; PRT-11 (branch 32) and PRT-23 (branch 31) are
+written as strict expected failures; PRT-16, PRT-17 and PRT-22 (L4, branch 35) are written in
+`portal/api/checks/slice_check.sh` and reported there, not counted. Cases and measured runs:
+`portal/api/TESTPLAN.md`.

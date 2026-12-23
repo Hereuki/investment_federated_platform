@@ -38,13 +38,13 @@ included, because the acceptance of branch 09 is "every printed login".
 | KCK-08 | L2 | `signin_test.py` | passes |
 | KCK-09 | L2 | `signin_test.py`: four redirect addresses, among them the US portal's | passes |
 | KCK-10 | L2 | `l2.sh` step 5 and `signin_test.py --many-groups`; "accepted by the session service": `l2.sh` step 6 (`services/session-service/l2/tests/kc_probe.py` against a real session-service of the EU cell) | passes, all of it (branch 17) |
-| KCK-11 | L3 | `stack_test.py --portal` | expected to fail until 22 `feat/portal-django-bff` (with 17). The removal of the group needs the operator's temporary administrator and is the operator check K15 of the contract |
+| KCK-11 | L3 | `stack_test.py --portal` | passes since branch 22 (rob.risk is offered `eu-m001` and `eu-m002` through the real portal). The removal of the group needs the operator's temporary administrator and is the operator check K15 of the contract |
 | KCK-12 | L4 | file half: `test_kck_files.py`; door: B16; host: `l2.sh` step 3 (test port) and `stack.sh` (port 8082 of the platform) | file, door and host halves pass in L1 and L2; `stack.sh` not run in branch 09 |
 | KCK-13 | L4 | `stack.sh` | written, not run in branch 09 (needs the full start) |
 | KCK-14 | L4 | `stack.sh` | written, not run in branch 09 |
 | KCK-15 | L4 | `stack.sh` | written, not run in branch 09 |
-| KCK-16 | L4 | `stack_test.py --portal` | expected to fail until 22 `feat/portal-django-bff` |
-| KCK-17 | L4 | `stack.sh`, `stack_test.py --printed-logins` (the banner of the running welcome job on stdin) | written; tried against the L2 project with a rendered banner; not run on the full start in branch 09 |
+| KCK-16 | L4 | `stack_test.py --portal` | passes since branch 22 (gina.global: EU portal with password, US portal without, two sessions) |
+| KCK-17 | L4 | `stack.sh`, `stack_test.py --printed-logins` (the banner of the running welcome job on stdin: its stdout only, since branch 22) | written; tried against the L2 project with a rendered banner; not run on the full start in branch 09 |
 | KCK-18 | L2 | file half: `test_kck_files.py`; running: `signin_test.py` (EU cell) | passes |
 
 An expected failure is printed as `xfail` with its branch and does not fail the run. When one

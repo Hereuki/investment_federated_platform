@@ -55,7 +55,7 @@ from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
-from app import clients, shaping
+from app import clients, live, shaping
 from app.generated import Generated
 
 INSTANCE = "query-api"
@@ -94,6 +94,7 @@ class Runtime:
     released: bool = False
     tasks: list = field(default_factory=list)
     live_check: object = None  # async () -> bool; replaced in the tests
+    live_db: object = None  # app.live.LiveDb, made at first use; replaced in the tests
 
 
 class _SlotMoved(IfpError):
@@ -399,6 +400,10 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         if caller.identity == "ask-service" and operation != "request_build":
             # ask-service may call request_build and restriction_check only (api/query-api.md 2).
             raise await refuse(request, caller, IfpError(403, "caller_not_allowed", NOT_ALLOWED_MESSAGE))
+        if kind == "platform" and operation == live.OPERATION:                                 # branch 30
+            return await live.run_latest_value(rt, live.Steps(resolve, check_labels, check_age, ask_policy, alarm),
+                                               request=request, caller=caller, session=session, contract=contract,
+                                               started=started)
         if kind == "platform":
             raise IfpError(501, "not_implemented",
                            f"{NOT_IMPLEMENTED_MESSAGE} (branch {LATER.get(operation, 26)})")

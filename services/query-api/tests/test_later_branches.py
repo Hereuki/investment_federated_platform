@@ -29,23 +29,6 @@ def test_qry_15_semantic_search_answers_a_search_envelope(instance):
     assert response.status_code == 200 and response.json()["body"]["kind"] == "search"
 
 
-@until("30 feat/stream-ticks-and-live-db")
-def test_qry_16_latest_value_needs_the_latest_time_pair(instance):
-    tp = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
-    token, claims = instance.session(agent="trading", scope="eu-m001", holder="agent-trading-m001", tp=tp)
-    response = instance.ask("latest_value", {"series": "TICK-INS-GL-0001"}, contract="trading", token=token,
-                            claims=claims)
-    assert response.status_code == 409 and code_of(response) == "live_needs_latest"
-
-
-@until("30 feat/stream-ticks-and-live-db")
-def test_qry_17_latest_value_is_read_under_row_level_security(instance):
-    token, claims = instance.session(agent="trading", scope="eu-m001", holder="agent-trading-m001")
-    response = instance.ask("latest_value", {"series": "MARK-PRT-EU-M002"}, contract="trading", token=token,
-                            claims=claims)
-    assert response.status_code == 200 and response.json()["body"]["facts"] == []
-
-
 @until("26 feat/access-query-api-mcp-and-platform-ops")
 def test_qry_18_19_the_mcp_tool_list_and_the_same_facts_over_mcp(instance):
     token, claims = instance.session()

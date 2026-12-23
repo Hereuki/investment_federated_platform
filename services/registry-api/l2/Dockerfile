@@ -8,6 +8,15 @@ FROM ifp/python-base
 FROM registry-image AS registry
 COPY services/registry-api/l2/generated /app/generated
 
+# ---- bare: the image as the Dockerfile makes it, without generated/release.json - the state
+# of a repository that was not compiled yet. Since the compiler writes generated/release.json
+# into the repository, the plain image holds one; this target takes it away again, so the
+# start without a release fingerprint (healthy, not ready, 503 on every /v1/ route) stays tested.
+FROM registry-image AS bare
+USER root
+RUN rm -f /app/generated/release.json
+USER 10001:10001
+
 # ---- fake-audit: the stand-in for audit-service.
 FROM ifp/python-base AS fake-audit
 COPY services/registry-api/l2/fake_audit.py /app/fake_audit.py

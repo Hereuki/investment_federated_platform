@@ -16,8 +16,8 @@
 #   audit-service-eu        a stand-in for audit-service that can be told to fail (l2/fake_audit.py)
 #   registry-api-eu         the image under test, with demo policy data and a release fingerprint
 #   registry-api-twin-eu    a second instance on the same database
-#   registry-api-bare-eu    the image exactly as the platform builds it today (placeholder
-#                           policy data, no release.json)
+#   registry-api-bare-eu    the image as the platform builds it, with generated/release.json
+#                           taken away (l2/Dockerfile, target bare): a start without a release
 #   projection-builder-eu, query-api-eu   containers that only hold the keys of these two
 #                           identities, as the real services do; checks/stack.sh runs its
 #                           client in them
@@ -179,6 +179,19 @@ services:
     scale: 0
     network_mode: none
 
+  image-registry-api-bare:
+    image: ${L2_PROJECT:-b13-registry}/registry-api-bare
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: services/registry-api/l2/Dockerfile
+      target: bare
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+        "registry-image": "service:image-registry-api"
+    scale: 0
+    network_mode: none
+
   image-fake-audit:
     image: ${L2_PROJECT:-b13-registry}/fake-audit
     pull_policy: build
@@ -291,9 +304,9 @@ services:
 
   registry-api-bare-eu:
     <<: *registry
-    image: ${L2_PROJECT:-b13-registry}/registry-api
+    image: ${L2_PROJECT:-b13-registry}/registry-api-bare
     depends_on:
-      image-registry-api: {condition: service_started}
+      image-registry-api-bare: {condition: service_started}
       keys-init-eu: {condition: service_completed_successfully}
       platform-db-eu: {condition: service_healthy}
 

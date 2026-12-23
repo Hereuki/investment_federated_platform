@@ -1,0 +1,154 @@
+# The portal's L3 test (the slim cell): the slice question asked through the REAL portal, signed in
+# through the REAL Keycloak the way a browser does, answered by the REAL ask-service and everything
+# behind it. Run with
+#
+#     sh portal/api/checks/l3.sh
+#
+# This file is laid over three others (the slim cell of branch 21):
+#   services/query-api/compose.test.yaml   the real platform of cell EU around the query API, with
+#                                          Keycloak, session-service, opa, audit, registry, the builder
+#                                          and first-builds (the eight EU builds)
+#   agents/_runtime/compose.test.yaml      the real llm-gateway (LOCAL_ROUTE=stub) and agent container
+#   services/ask-service/compose.l3.yaml   the real ask-service-eu (and its tap in front of the agent)
+# and adds:
+#   portal-db-eu, portal-migrate-eu, portal-eu   the portal as deploy/compose/cell-eu.yaml runs it
+#                                          (320 MiB, read-only, uid 10001, its own key folder only)
+#   browser                                the scripted browser (profile test; started with "run"):
+#                                          portal/api/checks/slice_check.py with BROWSER_MAP pointing
+#                                          the browser's addresses at portal-eu and keycloak
+#
+# Paths are relative to services/query-api/ (the first file's folder). Project name, no published
+# port, named volumes only, no bind mount, no Docker socket: as the first file.
+
+x-health-portal: &health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-hardened-portal: &hardened
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+
+services:
+  # ---- images (never run)
+  image-portal:
+    image: ${L2_PROJECT:-ifp-t22}/portal
+    pull_policy: build
+    build: {context: ../.., dockerfile: portal/api/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+
+  # ---- the portal, as the cell runs it
+  portal-db-eu:
+    image: ${L2_PROJECT:-ifp-t22}/postgres
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 192m
+    networks: [test]
+    environment:
+      IFP_DB_ROLE: portal
+      POSTGRES_PASSWORD: throw-away-pg-portal
+      IFP_PW_PORTAL_OWNER: throw-away-portal-owner
+      IFP_PW_PORTAL_APP: throw-away-portal-app
+    volumes:
+      - {type: volume, source: portal-data, target: /var/lib/postgresql}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-postgres: {condition: service_started}
+
+  portal-migrate-eu:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t22}/portal
+    mem_limit: 256m
+    memswap_limit: 256m
+    networks: [test]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: portal-migrate
+      IFP_LOG_LEVEL: info
+      PORTAL_DB_HOST: portal-db-eu
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_owner
+      IFP_PW_PORTAL_OWNER: throw-away-portal-owner
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-eu: {condition: service_healthy}
+
+  portal-eu:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t22}/portal
+    mem_limit: 320m
+    memswap_limit: 320m
+    networks: [test]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: portal
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      PORTAL_PUBLIC_URL: "http://localhost:8080"
+      PORTAL_DB_HOST: portal-db-eu
+      PORTAL_DB_NAME: portal
+      PORTAL_DB_USER: portal_app
+      IFP_PW_PORTAL_APP: throw-away-portal-app
+      ASK_URL: "http://ask-service-eu:8000"
+      KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+      KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+      OIDC_CLIENT_ID: ifp-portal-eu
+      OIDC_CLIENT_SECRET: throw-away-portal-eu-secret
+      PLATFORM_AUDIENCE: ifp-platform-eu
+      SESSION_COOKIE_NAME: ifp_eu_session
+      CSRF_COOKIE_NAME: ifp_eu_csrf
+      COOKIE_SECURE: "false"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
+    healthcheck: *health
+    depends_on:
+      image-portal: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      portal-db-eu: {condition: service_healthy}
+      portal-migrate-eu: {condition: service_completed_successfully}
+
+  # ---- the scripted browser
+  browser:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t22}/runner
+    pull_policy: build
+    build: {context: ../.., dockerfile: portal/api/l2/Dockerfile, target: runner,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    profiles: [test]
+    mem_limit: 256m
+    networks: [test]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      BROWSER_MAP: "localhost:8080=portal-eu:8000,localhost:8082=keycloak:8080"
+    command: ["python", "/app/tests/slice_check.py"]
+
+volumes:
+  portal-data: {}

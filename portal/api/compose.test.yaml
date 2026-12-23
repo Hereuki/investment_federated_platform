@@ -1,0 +1,414 @@
+# The portal's L2 tests: its own database, the real Keycloak, a strict stand-in of ask-service.
+# Test plan cases PRT-01 to PRT-06, PRT-08 to PRT-10, PRT-12 to PRT-14, PRT-19 to PRT-21, PRT-24 and
+# DBO-01 to DBO-07 (portal/api/TESTPLAN.md). Run it with
+#
+#     sh portal/api/checks/l2.sh
+#
+# which builds, starts, runs every step, and removes everything again.
+#
+# A throw-away Compose project: its own name (ifp-t22-portal), no fixed subnet, no published port,
+# named volumes only, no bind mount, no Docker socket.
+#
+# What runs:
+#   volumes-init-<cell>, keys-init-<cell>   the platform's own jobs: the key volumes are the real layout
+#   identity-db, keycloak       the real realm (ifp/keycloak, realm file of deploy/keycloak/): the
+#                               sign-in pages, the code swap with PKCE, refresh, token exchange, logout
+#   portal-db-eu, portal-db-us  the platform's database image, first start with deploy/db/portal/
+#   portal-migrate-eu and portal-migrate-twin-eu   two migration jobs started together (PRT-21)
+#   portal-migrate-us           the US portal's own tables
+#   portal-eu, portal-twin-eu   the image under test, twice on one database, as the cell runs it
+#   portal-us                   the US portal (PRT-20: the EU cookie is no session there)
+#   fake-ask                    a strict stand-in of ask-service-eu (l2/fake_ask.py): the portal's
+#                               assertion checked with the real key, the exchanged token with the real
+#                               Keycloak
+#   test                        pytest with the scripted browser (profile test; started with "run").
+#                               It plays the browser, reaches the portals and the sign-in pages under
+#                               the addresses a browser uses (BROWSER_MAP), and reads portal-db as
+#                               portal_owner for the database cases
+#
+# The passwords and client secrets below are for this throw-away project only. They protect nothing:
+# no port is published and "down --volumes" deletes everything.
+
+name: ${L2_PROJECT:-ifp-t22-portal}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-image: &image
+  pull_policy: build
+  scale: 0
+  network_mode: none
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-hardened: &hardened
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+x-db: &db
+  image: ${L2_PROJECT:-ifp-t22-portal}/postgres
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp, /var/run/postgresql]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  mem_limit: 192m
+  networks: [test]
+  healthcheck:
+    test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 120s
+    start_interval: 2s
+  depends_on:
+    image-postgres: {condition: service_started}
+
+x-portal-db-env: &portal-db-env
+  IFP_DB_ROLE: portal
+  POSTGRES_PASSWORD: throw-away-pg-portal
+  IFP_PW_PORTAL_OWNER: throw-away-portal-owner
+  IFP_PW_PORTAL_APP: throw-away-portal-app
+
+x-migrate: &migrate
+  <<: *hardened
+  image: ${L2_PROJECT:-ifp-t22-portal}/portal
+  mem_limit: 256m
+  memswap_limit: 256m
+  environment: &migrate-env
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: portal-migrate
+    IFP_LOG_LEVEL: info
+    PORTAL_DB_HOST: portal-db-eu
+    PORTAL_DB_NAME: portal
+    PORTAL_DB_USER: portal_owner
+    IFP_PW_PORTAL_OWNER: throw-away-portal-owner
+  depends_on: &migrate-needs
+    image-portal: {condition: service_started}
+    portal-db-eu: {condition: service_healthy}
+
+x-portal: &portal
+  <<: *hardened
+  image: ${L2_PROJECT:-ifp-t22-portal}/portal
+  mem_limit: 320m
+  memswap_limit: 320m
+  environment: &portal-env
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: portal
+    IFP_KEYS_DIR: /run/ifp/keys
+    IFP_LOG_LEVEL: info
+    PORTAL_PUBLIC_URL: "http://localhost:8080"
+    PORTAL_DB_HOST: portal-db-eu
+    PORTAL_DB_NAME: portal
+    PORTAL_DB_USER: portal_app
+    IFP_PW_PORTAL_APP: throw-away-portal-app
+    ASK_URL: "http://ask-service-eu:8000"
+    KEYCLOAK_ISSUER: "http://localhost:8082/realms/ifp"
+    KEYCLOAK_INTERNAL_URL: "http://keycloak:8080"
+    OIDC_CLIENT_ID: ifp-portal-eu
+    OIDC_CLIENT_SECRET: throw-away-portal-eu-secret
+    PLATFORM_AUDIENCE: ifp-platform-eu
+    SESSION_COOKIE_NAME: ifp_eu_session
+    CSRF_COOKIE_NAME: ifp_eu_csrf
+    COOKIE_SECURE: "false"
+  volumes:
+    - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
+  healthcheck: *http-health
+  depends_on: &portal-needs
+    image-portal: {condition: service_started}
+    keys-init-eu: {condition: service_completed_successfully}
+    portal-db-eu: {condition: service_healthy}
+    portal-migrate-eu: {condition: service_completed_successfully}
+    portal-migrate-twin-eu: {condition: service_completed_successfully}
+
+x-volumes-init: &volumes-init
+  image: ${L2_PROJECT:-ifp-t22-portal}/volumes-init
+  pull_policy: never
+  user: "0:0"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  mem_limit: 64m
+  network_mode: none
+
+x-keys-init: &keys-init
+  image: ${L2_PROJECT:-ifp-t22-portal}/keys-init
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  mem_limit: 64m
+  network_mode: none
+
+services:
+  # ---- images (never run)
+  python-base:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/python-base
+    build: {context: ../.., dockerfile: deploy/images/python-base/Dockerfile}
+  image-postgres:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/postgres
+    build: {context: ../.., dockerfile: deploy/images/postgres/Dockerfile}
+  image-keycloak:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/keycloak
+    build: {context: ../.., dockerfile: deploy/images/keycloak/Dockerfile}
+  image-keys-init:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/keys-init
+    build: {<<: *base-context, dockerfile: services/keys-init/Dockerfile}
+  image-volumes-init:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/volumes-init
+    build: {<<: *base-context, dockerfile: services/volumes-init/Dockerfile}
+  image-portal:  # the image under test, built exactly as the platform builds ifp/portal
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/portal
+    build: {<<: *base-context, dockerfile: portal/api/Dockerfile}
+  image-fake-ask:
+    <<: *image
+    image: ${L2_PROJECT:-ifp-t22-portal}/fake-ask
+    build: {<<: *base-context, dockerfile: portal/api/l2/Dockerfile, target: fake-ask}
+
+  # ---- the key volumes, made by the platform's own jobs
+  volumes-init-eu:
+    <<: *volumes-init
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, IFP_LOG_LEVEL: info,
+                  VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots-eu, target: /vol/slots}
+      - {type: volume, source: build-creds-eu, target: /vol/build-creds}
+      - {type: volume, source: landing-eu, target: /vol/landing}
+      - {type: volume, source: audit-anchor-eu, target: /vol/audit-anchor}
+      - {type: volume, source: status-eu, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+  keys-init-eu:
+    <<: *keys-init
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys, IFP_LOG_LEVEL: info}
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+  volumes-init-us:
+    <<: *volumes-init
+    environment: {IFP_CELL: us, IFP_REGION: US, IFP_SERVICE: volumes-init, IFP_LOG_LEVEL: info,
+                  VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    volumes:
+      - {type: volume, source: keys-us, target: /vol/keys}
+      - {type: volume, source: slots-us, target: /vol/slots}
+      - {type: volume, source: build-creds-us, target: /vol/build-creds}
+      - {type: volume, source: landing-us, target: /vol/landing}
+      - {type: volume, source: audit-anchor-us, target: /vol/audit-anchor}
+      - {type: volume, source: status-us, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+  keys-init-us:
+    <<: *keys-init
+    environment: {IFP_CELL: us, IFP_REGION: US, IFP_SERVICE: keys-init, IFP_KEYS_DIR: /run/ifp/keys, IFP_LOG_LEVEL: info}
+    volumes:
+      - {type: volume, source: keys-us, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+
+  # ---- identity: the real realm
+  identity-db:
+    <<: *db
+    environment: {IFP_DB_ROLE: identity, POSTGRES_PASSWORD: throw-away-pg-identity, IFP_PW_KEYCLOAK: throw-away-keycloak}
+    volumes:
+      - {type: volume, source: identity-data, target: /var/lib/postgresql}
+  keycloak:
+    image: ${L2_PROJECT:-ifp-t22-portal}/keycloak
+    pull_policy: never
+    command: [start, "--import-realm"]
+    read_only: true
+    tmpfs: [/tmp, "/opt/keycloak/data/transaction-logs:uid=1000,gid=0"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 1024m
+    networks: [test]
+    environment:
+      IFP_KC_SECRET_PORTAL_EU: throw-away-portal-eu-secret
+      IFP_KC_SECRET_PORTAL_US: throw-away-portal-us-secret
+      IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD: throw-away-sample-dashboard-secret
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://identity-db:5432/keycloak"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: throw-away-keycloak
+      KC_HOSTNAME: "http://localhost:8082"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 300s
+      start_interval: 2s
+    depends_on:
+      image-keycloak: {condition: service_started}
+      identity-db: {condition: service_healthy}
+
+  # ---- the portal's databases
+  portal-db-eu:
+    <<: *db
+    environment: *portal-db-env
+    volumes:
+      - {type: volume, source: portal-db-eu-data, target: /var/lib/postgresql}
+  portal-db-us:
+    <<: *db
+    environment: *portal-db-env
+    volumes:
+      - {type: volume, source: portal-db-us-data, target: /var/lib/postgresql}
+
+  # ---- two migration jobs at once on the EU database (PRT-21), one on the US database
+  portal-migrate-eu:
+    <<: *migrate
+  portal-migrate-twin-eu:
+    <<: *migrate
+  portal-migrate-us:
+    <<: *migrate
+    environment: {<<: *migrate-env, IFP_CELL: us, IFP_REGION: US, PORTAL_DB_HOST: portal-db-us}
+    depends_on:
+      image-portal: {condition: service_started}
+      portal-db-us: {condition: service_healthy}
+
+  # ---- the stand-in of ask-service-eu
+  fake-ask:
+    <<: *hardened
+    image: ${L2_PROJECT:-ifp-t22-portal}/fake-ask
+    mem_limit: 256m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: ask-service
+      IFP_KEYS_DIR: /keys
+      IFP_LOG_LEVEL: warning
+    networks:
+      test:
+        aliases: [ask-service-eu]
+    volumes:
+      - {type: volume, source: keys, target: /keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-ask: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the portal, twice on one database, and the US portal
+  portal-eu:
+    <<: *portal
+    depends_on:
+      <<: *portal-needs
+      fake-ask: {condition: service_healthy}
+  portal-twin-eu:
+    <<: *portal
+    depends_on:
+      <<: *portal-needs
+      fake-ask: {condition: service_healthy}
+  portal-us:
+    <<: *portal
+    environment:
+      <<: *portal-env
+      IFP_CELL: us
+      IFP_REGION: US
+      PORTAL_PUBLIC_URL: "http://localhost:8081"
+      PORTAL_DB_HOST: portal-db-us
+      ASK_URL: "http://ask-service-us:8000"
+      OIDC_CLIENT_ID: ifp-portal-us
+      OIDC_CLIENT_SECRET: throw-away-portal-us-secret
+      PLATFORM_AUDIENCE: ifp-platform-us
+      SESSION_COOKIE_NAME: ifp_us_session
+      CSRF_COOKIE_NAME: ifp_us_csrf
+    volumes:
+      - {type: volume, source: keys-us, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/portal}}
+    depends_on:
+      image-portal: {condition: service_started}
+      keys-init-us: {condition: service_completed_successfully}
+      portal-db-us: {condition: service_healthy}
+      portal-migrate-us: {condition: service_completed_successfully}
+
+  # ---- the tests
+  test:
+    image: ${L2_PROJECT:-ifp-t22-portal}/runner
+    pull_policy: build
+    build: {<<: *base-context, dockerfile: portal/api/l2/Dockerfile, target: runner}
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 512m
+    networks: [test]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: wall-tests
+      BROWSER_MAP: "localhost:8080=portal-eu:8000,localhost:8081=portal-us:8000,localhost:8082=keycloak:8080"
+      PORTAL_TWIN: "portal-twin-eu:8000"
+      FAKE_ASK_URL: "http://fake-ask:8000"
+      PORTAL_DB_HOST: portal-db-eu
+      IFP_PW_PORTAL_OWNER: throw-away-portal-owner
+      IFP_PW_PORTAL_APP: throw-away-portal-app
+      POSTGRES_PASSWORD: throw-away-pg-portal
+      KEYCLOAK_URL: "http://keycloak:8080"
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  keys-us: {}
+  slots-eu: {}
+  build-creds-eu: {}
+  landing-eu: {}
+  audit-anchor-eu: {}
+  status-eu: {}
+  slots-us: {}
+  build-creds-us: {}
+  landing-us: {}
+  audit-anchor-us: {}
+  status-us: {}
+  identity-data: {}
+  portal-db-eu-data: {}
+  portal-db-us-data: {}

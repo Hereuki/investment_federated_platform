@@ -49,9 +49,17 @@ def test_an_entry_of_the_other_cell_is_never_matched(risk):
 
 
 def test_an_entry_not_for_routing_is_never_matched(risk):
-    # risk-q1-m002-other has use [publish_test] only.
-    chosen, _ = choose(risk, "What are the largest factor exposures of mandate M-EU-001?", scope="m002")
+    # risk-q1-m002-other without `routing` (since branch 25 every Risk entry routes, so the use
+    # is taken away here): its question then matches no entry, and no id of it is guessed.
+    import dataclasses
+
+    entries = [dict(entry, use=["publish_test"]) if entry["id"] == "risk-q1-m002-other" else entry
+               for entry in risk.questions]
+    team = dataclasses.replace(risk, questions=entries)
+    chosen, _ = choose(team, "What are the largest factor exposures of mandate M-EU-001?", scope="m002")
     assert ("portfolio_factor_exposures", {"portfolio": "PRT-EU-M001"}) not in chosen
+    chosen, _ = choose(risk, "What are the largest factor exposures of mandate M-EU-001?", scope="m002")
+    assert chosen == [("portfolio_factor_exposures", {"portfolio": "PRT-EU-M001"})]  # with `routing`
 
 
 def test_shared_words_with_an_identifier_written_in_the_question(risk):
@@ -116,3 +124,44 @@ def test_the_module_reads_no_file_and_keeps_no_state():
     source = open(plan.__file__, encoding="utf-8").read()
     assert "open(" not in source and "global " not in source
     assert os.path.basename(plan.__file__) == "plan.py"
+
+
+# Branch 25: routing entries that name a platform operation (generated-layout.md 4.5 allows them
+# for `routing`; only `publish_test` is limited to templates). The other four team layers have them.
+
+
+@pytest.mark.parametrize("agent,surface", [("research", "mcp"), ("client", "rest"), ("trading", "rest"),
+                                           ("ops", "mcp")])
+def test_every_team_layer_loads_with_its_platform_operation_entries(tmp_path, agent, surface):
+    from app.team import load_team
+
+    team = load_team(agent, surface, team_layer(str(tmp_path), agent))
+    assert team.agent == agent and team.surface == surface
+
+
+def test_a_platform_operation_entry_is_chosen_by_the_same_question_only(tmp_path):
+    from app.team import load_team
+
+    trading = load_team("trading", "rest", team_layer(str(tmp_path), "trading"))
+    chosen, _ = choose(trading, "What is the latest price of Northwind Energy SE?")
+    assert chosen == [("latest_value", {"series": "TICK-INS-GL-0001"})]
+    chosen, _ = choose(trading, "Where is Northwind Energy SE listed and what was its last close?")
+    assert chosen == [("instrument_listing", {"instrument": "INS-GL-0001"}),
+                      ("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})]
+    # By shared words a platform operation's entry is never scored: no KeyError, no choice of it.
+    chosen, _ = choose(trading, "What is the latest price of instrument INS-GL-0001 today?")
+    assert all(operation not in ("latest_value", "series_at") for operation, _ in chosen)
+
+
+def test_a_routing_entry_naming_an_operation_outside_the_contract_is_still_refused(tmp_path):
+    import json
+
+    from app.team import TeamProblem, load_team
+
+    folder = team_layer(str(tmp_path), "trading")
+    path = f"{folder}/generated/questions/trading.json"
+    form = json.load(open(path, encoding="utf-8"))
+    form["questions"][0]["expect"]["operation"] = "catalog_lookup"  # not a platform operation of trading
+    json.dump(form, open(path, "w", encoding="utf-8"))
+    with pytest.raises(TeamProblem):
+        load_team("trading", "rest", folder)

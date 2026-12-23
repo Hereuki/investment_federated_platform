@@ -158,6 +158,8 @@ def scores(team: Team, question: str, entries: list[dict]) -> dict[str, int]:
             out[operation] = len(asked & (words(operation.replace("_", " ")) | words(tool.description)))
     for entry in entries:
         operation = entry["expect"]["operation"]
+        if operation not in out:
+            continue  # a platform operation's entry: chosen only by the same question (step 2)
         out[operation] = max(out[operation], len(asked & words(entry["question"])))
     return out
 

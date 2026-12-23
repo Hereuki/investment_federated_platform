@@ -498,6 +498,8 @@ All of these start from S1 and can be built in parallel, except where noted.
 - **Acceptance checks**: XRB-01 to XRB-14 pass.
 - **Merge gate**: the standard gate + L4 cross-region cases. If the review is not accepted in time, this
   branch is left out of the build and listed in `docs/design/left-out.md`; nothing else depends on it.
+- **Status**: left out of this build. The owner chose to build the EU cell only, so the review is not written
+  and the branch is not built; listed in `docs/design/left-out.md`, section 4 (cross-region questions).
 
 ### Phase E - proof
 

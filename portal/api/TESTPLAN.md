@@ -1,58 +1,81 @@
-# Test plan: portal
+# Test plan: portal (the Django back end)
 
-full plan: docs/test-plans/portal.md
+Full plans: `docs/test-plans/portal-backend.md` (PRT) and `docs/test-plans/db-portal.md` (DBO).
+The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/portal.md`, section 14.
 
-## Skeleton cases (implemented now)
+## Levels and how they run
 
-Unit tests in `tests/test_skeleton.py`. They run with
-`docker build -f portal/api/Dockerfile --target test .` from the repository root.
-They use SQLite. No database server is needed.
-
-| # | Case | Test |
+| Level | Command | What runs |
 |---|---|---|
-| 1 | healthz answers 200 | `test_healthz_answers_200` |
-| 2 | readyz answers 200 when the database keycloak and ask service answer | `test_readyz_answers_200_when_the_database_keycloak_and_ask_service_answer` |
-| 3 | local model is reported and never changes the status | `test_local_model_is_reported_and_never_changes_the_status` |
-| 4 | readyz answers 503 when keycloak or ask service does not answer | `test_readyz_answers_503_when_keycloak_or_ask_service_does_not_answer` |
-| 5 | the checks ask the addresses of the contract | `test_the_checks_ask_the_addresses_of_the_contract` |
-| 6 | readyz answers 503 with its own body when the database does not answer | `test_readyz_answers_503_with_its_own_body_when_the_database_does_not_answer` |
-| 7 | the database check is false when the query fails | `test_the_database_check_is_false_when_the_query_fails` |
-| 8 | everything under api v1 answers 501 with the standard error body | `test_everything_under_api_v1_answers_501_with_the_standard_error_body` |
-| 9 | an unknown path answers 404 not found with the standard error body | `test_an_unknown_path_answers_404_not_found_with_the_standard_error_body` |
-| 10 | a wrong method answers 405 with the standard error body | `test_a_wrong_method_answers_405_with_the_standard_error_body` |
-| 11 | an unhandled exception answers 500 without details | `test_an_unhandled_exception_answers_500_without_details` |
-| 12 | another host header is refused with the standard error body | `test_another_host_header_is_refused_with_the_standard_error_body` |
-| 13 | the hosts the portal is reached by are allowed | `test_the_hosts_the_portal_is_reached_by_are_allowed` |
-| 14 | a request without an id gets one | `test_a_request_without_an_id_gets_one` |
-| 15 | an incoming id is returned unchanged also on errors | `test_an_incoming_id_is_returned_unchanged_also_on_errors` |
-| 16 | a malformed incoming id is replaced | `test_a_malformed_incoming_id_is_replaced` |
-| 17 | one json log line per request without the path | `test_one_json_log_line_per_request_without_the_path` |
-| 18 | cookie names come from the environment and carry the cell | `test_cookie_names_come_from_the_environment_and_carry_the_cell` |
-| 19 | secrets are not printed | `test_secrets_are_not_printed` |
-| 20 | a missing setting is named | `test_a_missing_setting_is_named` |
-| 21 | a missing setting stops the start with a clear message | `test_a_missing_setting_stops_the_start_with_a_clear_message` |
-| 22 | the database password comes from ifp pw role | `test_the_database_password_comes_from_ifp_pw_role` |
-| 23 | the image refuses another service name | `test_the_image_refuses_another_service_name` |
-| 24 | the django secret key is read from the key file | `test_the_django_secret_key_is_read_from_the_key_file` |
-| 25 | without the key file a random key is made and a warning is logged | `test_without_the_key_file_a_random_key_is_made_and_a_warning_is_logged` |
-| 26 | the migration job creates the tables and can run again | `test_the_migration_job_creates_the_tables_and_can_run_again` |
-| 27 | the migration job needs only the database settings | `test_the_migration_job_needs_only_the_database_settings` |
-| 28 | manage py migrate works too | `test_manage_py_migrate_works_too` |
-| 29 | no migration is missing | `test_no_migration_is_missing` |
+| L1 | `docker build -f portal/api/Dockerfile --target test .` | `tests/`: pytest in the image's test stage. SQLite, in-process fakes of Keycloak and ask-service (`tests/fakes.py`) behind the portal's own clients: the fake Keycloak checks the client secret, PKCE (S256), the redirect address, the exchange's audience and scope; the fake ask-service checks the portal's assertion with its real public key and the exchanged token's `aud` and `azp`, refuses unknown fields, and answers 404 to anybody but a turn's owner |
+| L2 | `sh portal/api/checks/l2.sh` | project `ifp-t22-portal` (`compose.test.yaml`): PostgreSQL 18 (`ifp/postgres`, kind `portal`, EU and US), the real Keycloak with the realm file, two migration jobs at once, `portal-eu` twice and `portal-us`, a stand-in of ask-service that checks with the platform's library code (`l2/fake_ask.py`), the scripted browser (`checks/browser.py`) in the runner |
+| L3 | `sh portal/api/checks/l3.sh` | project `ifp-t22`: the slim cell of branch 21 (real Keycloak, session-service, OPA, query-api, gateway, agent, ask-service, audit, the eight EU builds) with the real portal; the browser runs `checks/slice_check.py` |
+| stack | `COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh` | the running platform, through `edge` (the browser in the network view of `edge`: `localhost:8080` and `:8082` as on the host) |
 
-## Checked by hand in this branch
+## Cases of the plan
 
-Not part of the image build, because they need a PostgreSQL server:
+| Id | Level here | Test | Result |
+|---|---|---|---|
+| PRT-01 | L1, L2 | `test_signin.py::test_prt01_*` (login address and parameters, the sealed login cookie, the callback, cookie attributes, one session cookie named for the cell, a new key per sign-in); `l2/tests/test_l2.py::test_prt01_*` (the real Keycloak's sign-in page, PKCE) | pass |
+| PRT-02 | L1, L2 | `test_prt02_the_token_columns_hold_no_readable_token` (both levels): bytea, no JWT, bound to row and column, a fresh nonce each | pass |
+| PRT-03 | L1, L2, L3, stack | `test_prt03_*`; `slice_check.py` step 9: every answer, header, cookie and redirect address of the portal searched for JWT-shaped strings and token fields | pass |
+| PRT-04 | L1, L2 | `test_prt04_*`: no header, a wrong one, a foreign `Origin`; every changing method | pass |
+| PRT-05 | L1, L2 | `test_prt05_*`: no cookie, an unknown one, a malformed one, on every data path: 401, nothing received upstream | pass |
+| PRT-06 | L1, L2 | `test_prt06_*`: the body byte for byte, the assertion's `iss aud cell mth pth`, the exchanged token's `aud azp sub` (in L2 checked by the stand-in against the real Keycloak), the request id | pass |
+| PRT-07 | L1 | `test_relay.py::test_prt07_*`: stream, cancel, follow-up, read: each upstream call carries the person's token and its own assertion; a new exchange per call | pass (the plan gives it to branch 32; the portal's half holds now) |
+| PRT-08 | L1, L2, L3, stack | `test_prt08_*`: another person's turn and its events: ask-service answers 404, the portal relays it; the portal has no ownership check of its own | pass |
+| PRT-09 | L1, L2 | `test_prt09_*`: context, region, agent and cross-region passed on as given | pass |
+| PRT-10 | L1, L2 | `test_prt10_*`: after a full turn every table dumped: no question, answer, fact value; the title is generated | pass |
+| PRT-11 | L1 | `test_later.py::test_prt11_*` strict xfail; the comment field is already refused (422) | xfail, branch 32 |
+| PRT-12 | L1, L2 | `test_prt12_*`: 1,000 events, dropped at 500 and resumed with `Last-Event-ID`: all in order, none repeated, none stored; in L2 through Uvicorn, and a paced stream arrives as it comes (not buffered) | pass |
+| PRT-13 | L1, L2 | `test_prt13_*`: 20 s left: one refresh then the exchange, new tokens stored (the real Keycloak in L2); refresh refused (L2: the Keycloak sign-in ended from another window): 401, row deleted, cookie cleared | pass |
+| PRT-14 | L1, L2 | `test_prt14_*`: idle 31 minutes, 8 hours old: 401, row deleted; `last_seen_at` written at most once a minute | pass |
+| PRT-15 | L1 | `test_static.py::test_prt15_*`: only `platform_client` imports an HTTP client library; no model library imported or installed; no database driver used directly; no address in the code but the settings' defaults; no Django auth, admin, sessions | pass |
+| PRT-16 | stack | `checks/slice_check.sh`: from inside `portal-eu`, connections to the other services, databases, an agent, an Ontop slot, the other cell | written; reported, not counted (branch 35) |
+| PRT-17 | stack | the same probe (`session-service-eu` cannot be reached) | written; reported, not counted (branch 35) |
+| PRT-18 | L1 | `test_prt18_*`: `portal/api-contract/portal.openapi.json` equals the document of the code, byte for byte; the paths of the contract are in it | pass |
+| PRT-19 | L1, L2 | `test_prt19_there_is_no_admin_site` | pass |
+| PRT-20 | L1, L2 | `test_prt20_*`: the EU cookie at the US portal (a second Django process in L1; `portal-us` with its own database in L2): not signed in | pass |
+| PRT-21 | L2 | `l2.sh` step 1 (two migration jobs at once: one applies, one finds nothing; advisory lock) and `test_prt21_*` (two portal containers serve the same sessions) | pass |
+| PRT-22 | stack | `checks/slice_check.sh`: the portal's log searched for the question, answer, fact values, tokens, the secret | written; reported, not counted (branch 35) |
+| PRT-23 | L1 | `test_later.py::test_prt23_*` strict xfail; the path check (404) and the 501 hold now | xfail, branch 31 |
+| PRT-24 | L1, L2 | `test_prt24_*`: row deleted, cookie cleared, Keycloak's logout called with the refresh token; in L2 the next sign-in asks for the password again | pass |
+| DBO-01 | L2 | `test_dbo01_*`: roles `portal_owner`, `portal_app`, database `portal`, nothing of another server | pass |
+| DBO-02 | L2 | `l2.sh` step 4: restart; the first-start scripts ran once; a web session survived | pass |
+| DBO-03 | L2 | `l2.sh` step 1: healthy (the image's `pg_isready`) | pass |
+| DBO-04 | L2 | `test_dbo04_*`: the superuser over the network with `POSTGRES_PASSWORD`, `postgres`, an empty password: refused (`deploy/db/portal/02_superuser_local_only.sql`) | pass |
+| DBO-05 | L2 | `test_dbo05_*`: PostgreSQL 18 | pass |
+| DBO-06 | L1, L2 | `test_dbo06_*` (tables of data-model 7, each migration once, owned by `portal_owner`) and `l2.sh` step 2 (a third run applies nothing) | pass |
+| DBO-07 | L2 | `test_dbo07_*`: every column of every table: no `text`, no varchar over 200, no column meant for free text; the CHECK constraints of feedback; `portal_app` creates nothing | pass |
+| KCK-11 | stack | `deploy/images/keycloak/tests/stack_test.py --portal`: rob.risk is offered `eu-m001` and `eu-m002` through the portal | pass (plain check since this branch) |
+| KCK-16 | stack | the same: gina.global signs in at the EU portal, the US portal asks no password and has its own session | pass (plain check since this branch) |
 
-- The migration job against the portal database image, twice. Both runs exit 0. The second
-  run applies nothing.
-- The role `portal_app` can read and write the tables after the job.
-- The serving container with a read-only root, user 10001 and no capabilities:
-  `/healthz` 200, `/api/v1/...` 501.
-- In the full start, through the front door: `/api/readyz` 200 with `portal_db`, `keycloak`
-  and `ask_service` true (`tests/skeleton`, check `front-door`).
+The contract's cases are covered by the same files: P1-P2, P8-P9, P20-P27 and B1, B8 in
+`test_signin.py`; P3-P7, P28-P30, P32, P35-P36 and B2-B5, B7 in `test_relay.py`; P11 and B6 in
+`test_static.py`; P12, P34, P35 in `test_platform.py`; P10, P33 in `test_later.py`; B9 in PRT-20,
+B12 in PRT-08 (L3 and stack), B10 in PRT-16, B11 is ask-service's (KCK-07 and ASK cases).
 
-## Later
+## Measured runs
 
-The cases of the real portal come with the branch that builds it. They are listed in the
-full plan.
+Machine: Windows 11, Docker Desktop, 12 processors; Docker Engine 29.10.2, Compose v5.8.1.
+
+Measured on 2026-12-23, branch `feat/portal-django-bff`, with the final code.
+
+| Run | Command | Result |
+|---|---|---|
+| L1 | `docker build -f portal/api/Dockerfile --target test .` | 229 passed, 2 xfailed (PRT-11, PRT-23) in 30 s of test time |
+| L1, the document | `docker build -f portal/api/Dockerfile --target openapi -o portal/api-contract .` | the committed copy is what the code writes (PRT-18 passes) |
+| L2 | `sh portal/api/checks/l2.sh` | all steps ok in 169 s (start 49 s): two migration jobs at once applied 7 and 0; a third run 0; main suite 27 passed; DBO-02 restart: scripts ran once, the session survived; `portal-us` `/api/readyz` 503 naming `ask_service`; `portal-eu` memory peak 91 MiB of 320; read-only root; no question, answer, fact value, token, cookie value or secret in the logs; stop exit code 0 (three containers) |
+| L3 | `sh portal/api/checks/l3.sh` | all steps ok in 286 s (first-builds-eu 158 s): `/api/readyz` ready; the slice through the real portal, Keycloak and ask-service: 25 checks ok (the same as the stack's but PRT-16/22); no question, answer, fact value, token or secret in the portal's log; memory peak 87 MiB of 320; stop exit code 0; project removed (0 containers, 0 volumes, images removed) |
+| stack | `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main up --build -d` on new volumes (the model volume kept) | up in 302 s; `welcome` exited 0: EU 8 of 8 live, US 8 of 8 live, local model ready |
+| stack | `COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh` | 27 checks ok: rob.risk signed in through `edge` (login 302, Keycloak 200, password 302, callback 302); the slice question through the portal; the stream to `done` (answered, verified): MOMENTUM -0.12 from -0.19 to -0.31, SIZE 0.08, VALUE 0.05, 8 citations verified, no marker of M-EU-002 or RL-EU-01, receipt `evt_...` equal to done's `receipt_ref`; resumed with `Last-Event-ID: 5`; read again; the index shows "Risk agent - Mandate M-EU-001 (EU) - 23 Dec 2026" with the pointer answered; clara.client 404 twice; no token in 21 answers; sign-out. PRT-16/17 and PRT-22 printed XPASS (not counted, branch 35); audit verify intact |
+| stack | regressions | `services/ask-service/checks/slice_check.sh` all ok (19); `agents/_runtime/checks/slice_check.sh` all ok (23); `services/query-api/checks/slice_check.sh` all ok (16); `deploy/images/keycloak/tests/stack.sh` all checks hold (KCK-11 and KCK-16 now plain checks, both ok); `audit-service-eu python -m app.cli verify`: 179 events, 6 anchors, 0 findings, intact |
+| stack | memory, stop | `portal-eu` peak 93 MiB, `portal-us` 70 MiB of 320; both stop with exit code 0 |
+
+Found on the full stack and fixed in this branch (outside this folder): after two turns of the
+Risk agent of `eu-m001` (one through the portal, one by the ask-service slice check) the agent
+container answered 429 `agent_busy` to every later run: a run's place was freed only when the
+consumer read past `done`, and ask-service stops there. `agents/_runtime/app/runs.py` now frees
+the place before `done` is handed out (its test `test_case5_a_consumer_that_stops_reading_at_done_frees_the_place`
+fails without the change). KCK-17 read `docker compose logs` of `welcome`, which mixes its stderr
+log lines into the banner in no fixed order; `stack.sh` now reads the banner from stdout only.

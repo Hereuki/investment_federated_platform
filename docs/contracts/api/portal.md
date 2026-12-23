@@ -151,7 +151,7 @@ Browsers send a `localhost` cookie to every port of `localhost`, so each cell us
 |---|---|---|---|
 | `SESSION_COOKIE_NAME` | `ifp_eu_session` | 32 random bytes as base64url (43 characters). Nothing can be read from it | `HttpOnly; SameSite=Lax; Path=/api; Max-Age=28800` |
 | `CSRF_COOKIE_NAME` | `ifp_eu_csrf` | Django's CSRF token | `SameSite=Lax; Path=/; Max-Age=28800`; NOT `HttpOnly`, the page must read it |
-| `ifp_<cell>_login` | `ifp_eu_login` | the sign-in in progress: `state`, `nonce`, PKCE verifier, `next`; encrypted with `token-enc.key` | `HttpOnly; SameSite=Lax; Path=/api/v1/auth; Max-Age=600` |
+| `ifp_<cell>_login` | `ifp_eu_login` | the sign-in in progress: `state`, `nonce`, PKCE verifier, `next` and the time it was made; encrypted with `token-enc.key` (AES-256-GCM, associated data: the cookie name) | `HttpOnly; SameSite=Lax; Path=/api/v1/auth; Max-Age=600` |
 
 No cookie has a `Domain` attribute. `Secure` is added to all three when `COOKIE_SECURE=true`.
 The session cookie has `Path=/api`, so it is never sent to Keycloak's pages on port 8082.
@@ -264,6 +264,7 @@ Error codes the portal itself produces (all others come from `ask-service` uncha
 | 413 | `payload_too_large` | body over 64 KiB |
 | 422 | `validation_failed` | wrong shape, unknown field, question empty or too long |
 | 500 | `internal_error` | a defect |
+| 501 | `not_implemented` | a path whose app a later branch of the delivery plan builds (in this build: feedback and the library until branch 32, the steward and oversight relay until branch 31). The body of `PUT .../feedback` and the relay's `<rest>` are checked first |
 | 503 | `identity_unavailable` | Keycloak cannot be reached for a refresh or an exchange |
 | 503 | `ask_service_unavailable` | `ask-service` cannot be reached or timed out |
 | 503 | `portal_db_unavailable` | the portal's database cannot be reached |
@@ -786,13 +787,13 @@ What the portal does:
 | Topic | Rule |
 |---|---|
 | Who | the session cookie. The portal opens `GET /v1/turns/{turn_id}/events` at `ask-service` with a fresh exchanged token; `ask-service` refuses anyone but the turn's owner (404 `not_found`) |
-| Before the stream starts | errors are ordinary JSON errors: 401 `unauthenticated`, 404 `not_found`, 403 `not_entitled`, 503 `ask_service_unavailable` |
+| Before the stream starts | errors are ordinary JSON errors: 401 `unauthenticated`, 404 `not_found`, 403 `not_entitled`, 503 `ask_service_unavailable`. Opening the upstream stream is not bound by `ASK_TIMEOUT_SECONDS` (only its connection is); its read limit is `STREAM_SILENCE_SECONDS` plus 5 seconds, also for the answer's headers |
 | Response headers | `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`, `X-IFP-Request-Id` |
 | First line | `retry: 2000` (the browser waits 2 seconds before reconnecting) |
 | An event | three lines and an empty line: `id: <seq>`, `event: <kind>`, `data: <one JSON object on one line>` |
 | `seq` | an integer, 1, 2, 3, ... per turn, set by `ask-service`. The same number is in `data.seq` |
 | Keep-alive | a comment line `: keep-alive` every 15 seconds |
-| Resuming | the stream starts after the number in the request header `Last-Event-ID` (a browser sends it by itself when it reconnects), else after the query parameter `after`, else from the start. `ask-service` keeps a turn's events in memory while it runs and for 10 minutes after `done` |
+| Resuming | the stream starts after the number in the request header `Last-Event-ID` (a browser sends it by itself when it reconnects), else after the query parameter `after`, else from the start. The portal passes the number on as both `Last-Event-ID` and `?after=<seq>`; a value that is not 1 to 9 digits, or another query parameter, is 422 `validation_failed`. `ask-service` keeps a turn's events in memory while it runs and for 10 minutes after `done` |
 | End | after `done` the portal closes the response. The screen must close its side too, or the browser reconnects |
 | A finished turn whose events are gone | the stream holds one event, `done`, and ends. The screen reads `GET /api/v1/turns/{turn_id}` |
 | The browser goes away | the portal closes the upstream stream. The run goes on |
@@ -983,7 +984,8 @@ Database `portal` on `portal-db-<cell>`; tables and columns in `data-model.md`, 
 for at least 60 seconds before they give up: `portal-db` can be marked healthy a moment before
 the roles `portal_owner` and `portal_app` can sign in (`README.md`, section 3).
 `portal-migrate-<cell>` creates and upgrades them (Django migrations in `portal/api/<app>/migrations/`,
-committed) as role `portal_owner`; `portal-<cell>` works as `portal_app`. After the migration
+committed) as role `portal_owner`, under the advisory lock 7314022 (two jobs started at once: the
+second waits, then applies nothing); `portal-<cell>` works as `portal_app`. After the migration
 the job grants `portal_app` what it needs on the tables just made (USAGE on the schema; SELECT,
 INSERT, UPDATE, DELETE on the tables; USAGE and SELECT on the sequences): Django creates the
 tables as `portal_owner`, and nothing else would give the working role access. The portal
@@ -1148,6 +1150,11 @@ what it receives). Stack tests run in profile `test` from `e2e`.
   `ASK_TIMEOUT_SECONDS`, `PORTAL_DEV_DOCS`).
 - A new request header, `X-IFP-Remote-Authorization`, carries the other cell's exchanged token
   for cross-region questions.
+- Branch 22: Authlib makes the PKCE pair, the random values and the sign-in address; the calls to
+  the token, logout and key addresses are plain HTTP in `platform_client`, because 5.4 reacts to
+  Keycloak's exact answers. The ID token is checked with PyJWT against Keycloak's keys.
+- Branch 22: a path built by a later branch answers 501 `not_implemented` (section 6); the tables
+  of `feedback` and `library` are made now, so that the later branch changes no schema.
 - After the review: relayed steward and oversight calls get 150 seconds (`RELAY_TIMEOUT_SECONDS`);
   the relay path allows upper-case letters and `%`; `/api/readyz` reports `local_model` for
   information; `built_at` is the view's `published_at` everywhere; a model's refusal ends the

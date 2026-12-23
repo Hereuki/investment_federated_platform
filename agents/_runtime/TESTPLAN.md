@@ -22,6 +22,7 @@ is a real process.
 | ART-10, case 3 | `test_runs.py::test_art10_*` (REST and MCP against the same stand-in; MCP refusals) |
 | ART-11 | `test_runs.py::test_art11_*` (no write outside /tmp; a run writes no file); in the container: `checks/l3.sh` step 5 |
 | case 5 | `test_runs.py::test_case5_the_same_run_twice_and_a_third_run_at_once` |
+| case 5 | `test_runs.py::test_case5_a_consumer_that_stops_reading_at_done_frees_the_place` (branch 22: a run's place is freed before `done` is handed out; ask-service stops reading at `done`, and the place stayed taken, so the third question to a container was refused 429 `agent_busy`) |
 | case 8 | `test_runs.py::test_case8_the_gateway_refuses_no_model_permitted` |
 | case 9 | `test_runs.py::test_case9_*` (every routing question of the scope: stream and logs) |
 | case 11 | `test_team_layer.py` (the Dockerfiles; a layer beyond its limits is not ready and starts no run) |

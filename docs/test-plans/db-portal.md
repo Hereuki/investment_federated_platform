@@ -46,6 +46,12 @@ Cases 01 to 05 are the shared image cases (see [db-record.md](db-record.md)).
 ## How to run
 
 ```
-docker compose build postgres
-docker compose -f deploy/images/postgres/compose.test.yaml -p ifp-test-db run --rm test-portal
+docker build -f deploy/images/postgres/Dockerfile --target test .   # cases 01 to 05 of the shared image
+sh portal/api/checks/l2.sh                                         # DBO-01 to DBO-07 with the portal's own migrations
 ```
+
+Branch 22 runs DBO-01 to DBO-07 in the portal's L2 project (`portal/api/compose.test.yaml`):
+DBO-02 (restart), DBO-03 (health) and the second migration run of DBO-06 are steps of
+`portal/api/checks/l2.sh`, the rest are tests of `portal/api/l2/tests/test_l2.py`. DBO-04 holds
+because `deploy/db/portal/02_superuser_local_only.sql` takes the superuser's password at the end
+of the first start. DBO-08 to DBO-12 are L4 (branches 35 and 36).

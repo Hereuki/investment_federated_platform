@@ -7,8 +7,8 @@ platform's (the demo defaults of docs/contracts/tokens.md, section 7, unless cha
 
     --printed-logins   KCK-17: the banner of the running welcome job comes on stdin; every
                        login it prints signs in, with exactly that person's groups.
-    --portal           KCK-16 and KCK-11 through the EU portal. They need the real portal
-                       (branch 22) and session service (branch 17): expected to fail until then.
+    --portal           KCK-16 and KCK-11 through the portals (the real portal of branch 22 and the
+                       real ask-service of branch 21 behind it).
 
 The cases that look at networks and ports (KCK-12 to KCK-15) need Docker and are in stack.sh.
 """
@@ -22,10 +22,9 @@ import sys
 import urllib.parse
 
 import signin_test as kc
-from signin_test import check, finish, request, xfail
+from signin_test import check, finish, request
 
 PORTAL = {"eu": ("localhost", 8080), "us": ("localhost", 8081)}
-UNTIL_PORTAL = "22 feat/portal-django-bff (with 17 feat/access-session-service)"
 
 
 def printed_logins() -> int:
@@ -74,10 +73,11 @@ def portal_sign_in(cell: str, username: str, password: str, keycloak_cookies: di
 
 
 def portal_contexts(cell: str, portal_cookies: dict) -> list[str]:
+    """GET /api/v1/contexts (docs/contracts/api/portal.md, 7.3): the context ids offered."""
     status, _, body = request("GET", "/api/v1/contexts", cookies=portal_cookies, to=PORTAL[cell])
     if status != 200:
         return []
-    return [context.get("id") for context in json.loads(body).get("contexts", [])]
+    return [context.get("context_id") for context in json.loads(body).get("items", [])]
 
 
 def portal_cases() -> int:
@@ -90,8 +90,8 @@ def portal_cases() -> int:
         and "error" not in second and not second["password_asked"]
         and first["portal_cookies"] != second["portal_cookies"]
     )
-    report("KCK-16", "gina.global signs in at the EU portal, then the US portal asks no password and has its own session",
-           holds, first, second)
+    check("KCK-16", "gina.global signs in at the EU portal, then the US portal asks no password and has its own session",
+          holds, str((first, second))[:300])
 
     print("== KCK-11: a removed mandate group is no longer offered (L3)")
     # The full case: sign in as rob.risk, see eu-m002 offered; an operator removes him from
@@ -101,19 +101,9 @@ def portal_cases() -> int:
     # written up as the operator check K15 of the contract.
     session = portal_sign_in("eu", "rob.risk", "demo-rob.risk", {})
     offered = portal_contexts("eu", session["portal_cookies"]) if "error" not in session else []
-    report("KCK-11", "rob.risk is offered eu-m001 and eu-m002 before the change",
-           {"eu-m001", "eu-m002"} <= set(offered), session, {"offered": offered})
+    check("KCK-11", "rob.risk is offered eu-m001 and eu-m002 before the change",
+          {"eu-m001", "eu-m002"} <= set(offered), str((session, {"offered": offered}))[:300])
     return finish()
-
-
-def report(case: str, what: str, holds: bool, *details) -> None:
-    """These cases are marked expected to fail until the portal exists. When one holds, it is
-    printed as XPASS: then the mark is to be removed and it becomes a plain check."""
-    if holds:
-        print(f"  XPASS {case}: {what} (remove the expected-to-fail mark)")
-        kc.passed += 1
-    else:
-        xfail(case, f"{what} {str(details)[:200]}", UNTIL_PORTAL)
 
 
 if __name__ == "__main__":

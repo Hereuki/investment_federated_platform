@@ -147,6 +147,7 @@ class Supervisor:
                     await self._stop(run)
                     yield sse("error", events.error(run.run_id, "agent_timeout"))
                     outcome = "failed"
+                    await self._end(run, outcome)
                     yield sse("done", events.done(run.run_id, outcome, run.steps, run.operations))
                     return
                 if pending is None:
@@ -168,6 +169,7 @@ class Supervisor:
                     else:
                         outcome = "failed"
                         yield sse("error", events.error(run.run_id, "agent_error"))
+                    await self._end(run, outcome)
                     yield sse("done", events.done(run.run_id, outcome, run.steps, run.operations))
                     return
                 item = self._read(run, line)
@@ -182,18 +184,30 @@ class Supervisor:
                     if run.cancelled:
                         data = events.done(run.run_id, "cancelled", run.steps, run.operations)
                     outcome = data["outcome"]
+                    await self._end(run, outcome)
                     yield sse(name, data)
                     return
                 yield sse(name, data)
         finally:
             if pending is not None and not pending.done():
                 pending.cancel()
-            run.finished = True
-            await self._stop(run)  # a dropped stream stops the run
-            self.active.pop(run.run_id, None)
+            # a dropped stream stops the run
+            await self._end(run, outcome or ("cancelled" if run.cancelled else "dropped"))
+
+    async def _end(self, run: RunProcess, outcome: str) -> None:
+        """The run is over: its process is stopped, its place is free, one line run_done.
+
+        Called BEFORE the last event (`done`) is handed out, and again (doing nothing) when the
+        stream ends. A consumer may stop reading at `done` and close the connection (ask-service
+        does): the server then never asks this generator for another item, its `finally` does not
+        run until the generator is collected, and the place would stay taken (429 agent_busy for
+        every later run of the container)."""
+        run.finished = True
+        await self._stop(run)
+        if self.active.pop(run.run_id, None) is not None:
             log_event("run_done", ids={"run_id": run.run_id, "request_id": run.request_id},
-                      outcome=outcome or ("cancelled" if run.cancelled else "dropped"), steps=run.steps,
-                      operations=run.operations, seconds=round(time.monotonic() - run.started, 1))
+                      outcome=outcome, steps=run.steps, operations=run.operations,
+                      seconds=round(time.monotonic() - run.started, 1))
 
     def _read(self, run: RunProcess, line: bytes) -> tuple[str, dict] | None:
         """One event line of the run process, checked; None for anything else (dropped)."""

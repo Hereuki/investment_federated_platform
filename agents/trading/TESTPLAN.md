@@ -18,7 +18,7 @@ Full plan: `docs/test-plans/agent-trading.md`. The cases of the runtime itself a
 | Case | Step |
 |---|---|
 | the image test | 0: `ifp/agent-trading` = `ifp/agent-runtime` + exactly the six files of section 3 |
-| a run through the real container | 3: `tom.trader` in eu-m001, "What is the M-EU-001 position in Northwind Energy SE?", three times in a row: final, one envelope verified, quantity 457, weight 3.1 |
+| a run through the real container | 3: `tom.trader` in eu-m001, "What is the M-EU-001 position in Northwind Energy SE?", three times in a row: final, one envelope verified, the planted holding of `trading-q1` |
 | container hardening, logs, stop | 4 to 6 |
 
 ## L4 - `COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh`

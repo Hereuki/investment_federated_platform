@@ -27,7 +27,7 @@ Full plan: `docs/test-plans/agent-research.md`. The cases of the runtime itself 
 | Case | Where | Result |
 |---|---|---|
 | ARS-03 | step 3, suites eu-public (`ravi.research`) and eu-rl01 (`rita.research`): every routing question and publish test | expected failure until branch 26 (MCP 501), decided per run from the agent's log; every check that does not need an envelope holds (routed to research, the plan's operations called) |
-| ARS-04 | step 3: `research-q4-public` and `research-q10` in eu-public; no fact or chunk of `DEAL-EU-0001`, no marker, no `730001.33`, the answer does not say "restricted" | the barrier part passes; the facts part: expected failure until 26 |
+| ARS-04 | step 3: `research-q4-public` and `research-q10` in eu-public; no fact or chunk of `DEAL-EU-0001`, no marker, no indicative value of the deal, the answer does not say "restricted" | the barrier part passes; the facts part: expected failure until 26 |
 | ARS-05 | step 3: `research-q4` in eu-rl01 as `rita.research` | expected failure until 26 |
 | ARS-07 | step 3: `ravi.research`'s contexts lack eu-rl01; forcing it is 403 `not_entitled` | passes |
 

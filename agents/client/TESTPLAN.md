@@ -30,7 +30,7 @@ Full plan: `docs/test-plans/agent-client.md`. The cases of the runtime itself ar
 | ACL-05 | step 3: `clara.client` in eu-m001 asks about M-EU-002's client: nothing of it; a follow-up in another context is 409 `conversation_pinned` (shown with `rob.risk`: no client manager holds both mandates) |
 | ACL-06 | step 4: `clara.client` at the US portal: no EU context; a turn for eu-m001 refused |
 | ACL-10 | step 3: `client-q3` cites the stand-in regulation `REG-EU-01` |
-| ACL-14 | step 3 (the answer) and step 6 (both Client builds of serving-db-eu hold no `WALLMARK-RLEU01-D8T5`; the Research rl01 build does; no Client build's walls hold a restricted list) |
+| ACL-14 | step 3 (the answer) and step 6 (both Client builds of serving-db-eu hold no text marker of the deal event `DEAL-EU-0001`; the Research rl01 build does; no Client build's walls hold a restricted list) |
 | ACL-15 | step 5: as `agent-client-m001-eu` itself: a Research operation and an operation outside the contract are 404 `not_found`, the own operation answers |
 
 ## Later (written, expected to fail)

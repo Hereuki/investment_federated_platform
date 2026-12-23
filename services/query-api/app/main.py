@@ -9,8 +9,9 @@ keys, generated files. The server listens only after that, so /healthz answers 2
 the start-up work is done; release.loaded is written in the background afterwards, retried
 until audit-service takes it.
 
-The modes steward (branch 31) and xregion (branch 34) are still the skeleton stub: /healthz
-and /readyz answer 200, every other path 501 not_implemented.
+Mode steward (steward-query-<cell>, branch 31) is the steward route of section 8
+(app/steward.py), with the same start-up rule. The mode xregion (branch 34) is still the
+skeleton stub: /healthz and /readyz answer 200, every other path 501 not_implemented.
 """
 
 from ifp_common.stub import create_stub_app
@@ -27,5 +28,9 @@ elif settings.query_api_mode == "systems":
     from app.systems import build_systems_app
 
     app = build_systems_app(settings)
+elif settings.query_api_mode == "steward":
+    from app.steward import build_steward_app
+
+    app = build_steward_app(settings)
 else:
     app = create_stub_app(settings)

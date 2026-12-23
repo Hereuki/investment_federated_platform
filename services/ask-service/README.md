@@ -21,7 +21,7 @@ Image `ifp/ask-service`, container `ask-service-<cell>`, part of the default sta
 | 5.6 | `GET /v1/turns/{turn_id}` | for an answered turn: a fresh session (no run), `GET /v1/answers/{ref}?purpose=reopen`, every envelope's signature, `restriction_check` at query-api, ask-service's own `answer.reopened` (`shown`, `restricted_since`, `erased`), the session closed. Any other status: no session, no content |
 | 5.7 | `POST /v1/turns/{turn_id}/feedback` | `feedback.recorded` (rating up/down, category, incident); `feedback_incident` log line for `should_not_see` |
 | 5.8 | `GET /healthz`, `GET /readyz` | checks `db`, `keys`, `generated`, `identity`, `session_service`, `registry`, `query_api`, `llm_gateway`, `audit`; `local_model` for information only |
-| 5.9 | `/v1/steward/...`, `/v1/oversight/...` | **branch 31**: the credentials are checked, then 501 `not_implemented` until oversight-service exists |
+| 5.9 | `/v1/steward/...`, `/v1/oversight/...` | built in branch 31 (`app/passthrough.py`): after the portal's assertion and the person's token, passed on to oversight-service unchanged (method, raw path, query string, body, the person's token, `X-IFP-Request-Id`; a new assertion of ask-service); the answer unchanged; 503 `oversight_service_unavailable` when it cannot be reached within `RELAY_TIMEOUT_SECONDS` (a connection is tried again for 5 s; an answer is never asked again). Nothing is stored |
 
 The life of a turn (contract section 6, `app/turns.py`): view (for a fixed time pair: resolve,
 else refuse or ask `request_build` and follow the request at the registry), staleness, history for
@@ -59,8 +59,7 @@ xfail):
 
 - cross-region questions (branch 34): the context's `cross_region` list is `[]`, so a turn with
   `cross_region` is refused (503 `xregion_broker_unavailable` while the broker does not answer,
-  else 422 without the header, else 403 `not_entitled`);
-- the pass-through to oversight-service (branch 31).
+  else 422 without the header, else 403 `not_entitled`).
 
 ## How it runs
 

@@ -32,7 +32,7 @@ def error_code(response) -> str | None:
     return code if isinstance(code, str) else None
 
 
-def call(request, method: str, path: str, *, body: bytes | None = None, query: dict | None = None,
+def call(request, method: str, path: str, *, body: bytes | None = None, query: dict | list | None = None,
          remote_cell: str | None = None, timeout: float | None = None):
     for attempt in range(2):
         force = attempt == 1

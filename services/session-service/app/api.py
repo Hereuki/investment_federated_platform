@@ -6,11 +6,10 @@ app.main gives it the real ones.
 
 Who may call what is written once, in CALLERS, next to the section of the contract.
 
-Built in this branch (17): 5.1 JWKS, 5.2 contexts, 5.3 agent sessions, 5.6 build-test
-sessions, 5.7 cross-region sessions (the side of the cell that is asked), 5.8 state, 5.9
-close and the expiry sweep. Built in branch 33: 5.5 system sessions (app/systems.py). Not
-built yet, answered with 501 not_implemented after the caller's assertion is checked: 5.4
-steward sessions and 5.10 approvals (branch 31).
+Built in branch 17: 5.1 JWKS, 5.2 contexts, 5.3 agent sessions, 5.6 build-test sessions, 5.7
+cross-region sessions (the side of the cell that is asked), 5.8 state, 5.9 close and the expiry
+sweep. Built in branch 31, in app/approvals.py: 5.4 steward sessions and 5.10 approvals. Built
+in branch 33: 5.5 system sessions (app/systems.py).
 """
 
 from __future__ import annotations
@@ -78,7 +77,6 @@ NOT_ENTITLED_MESSAGE = "You are not entitled to this working context with this a
 POLICY_DENIED_MESSAGE = "The access policy does not allow this session."
 NOT_FOUND_MESSAGE = "Nothing was found at this address."
 BUDGET_MESSAGE = "The cross-region questions of today are used up. Try again tomorrow."
-NOT_BUILT_MESSAGE = "This path of the session service is not built yet."
 
 _RUN = re.compile(r"^run_[0-9a-f]{32}$")
 _CNV = re.compile(r"^cnv_[0-9a-f]{32}$")
@@ -549,40 +547,13 @@ async def sweeper(rt: Runtime, sleep=asyncio.sleep) -> None:
         await sleep(SWEEP_EVERY_SECONDS)
 
 
-# ---- not built in this branch: the caller's assertion is checked, then 501.
-
-
-def _not_built() -> IfpError:
-    return IfpError(501, "not_implemented", NOT_BUILT_MESSAGE)
-
-
-@v1.post("/steward-sessions")
-async def steward_sessions(request: Request, caller: Caller = Depends(require_caller(*CALLERS["steward_sessions"]))):
-    raise _not_built()  # 5.4, branch 31 feat/steward-route-and-oversight
+# ---- 5.5 system sessions (branch 33); 5.4 and 5.10 are app/approvals.py (branch 31)
 
 
 @v1.post("/system-sessions", status_code=201)
 async def system_sessions(request: Request, caller: Caller = Depends(require_caller(*CALLERS["system_sessions"]))):
     """5.5: a session for a registered system, always the "no wall" scope (app/systems.py)."""
     return await open_system_session(runtime_of(request), request, caller)
-
-
-# 5.10, branch 31 feat/steward-route-and-oversight
-@v1.api_route("/approvals", methods=["GET", "POST"])
-async def approvals(request: Request, caller: Caller = Depends(require_caller(*CALLERS["approvals"]))):
-    raise _not_built()
-
-
-@v1.get("/approvals/{approval_id}")
-async def approval(approval_id: str, request: Request,
-                   caller: Caller = Depends(require_caller(*CALLERS["approvals"]))):
-    raise _not_built()
-
-
-@v1.post("/approvals/{approval_id}/{action}")
-async def approval_action(approval_id: str, action: str, request: Request,
-                          caller: Caller = Depends(require_caller(*CALLERS["approvals"]))):
-    raise _not_built()
 
 
 # ------------------------------------------------------------------ release.loaded, the application
@@ -635,6 +606,9 @@ def create_session_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
     if rt.keyset is not None:
         app.state.keyset = rt.keyset
     app.include_router(v1)
+    from app import approvals  # 5.4 and 5.10 (branch 31); imported here: it imports this module
+
+    app.include_router(approvals.router)
 
     inner = app.router.lifespan_context
 

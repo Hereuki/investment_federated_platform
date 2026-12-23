@@ -27,10 +27,6 @@ def test_case_32_other_region_answers_a_home_envelope(instance):
     assert response.status_code == 200 and response.json()["body"]["origin"] is not None
 
 
-@until("31 feat/steward-route-and-oversight")
-def test_qry_24_case_28_31_the_steward_instance(start):
-    client = start("steward")
-    assert client.post("/v1/steward/sparql", json={}).status_code != 501
 
 
 @until("34 feat/xregion-broker")

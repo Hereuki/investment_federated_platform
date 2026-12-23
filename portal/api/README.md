@@ -37,7 +37,7 @@ Both run as user 10001 with a read-only root file system. The image declares no 
 | `ask` | - | create a turn, the event stream relay, cancel, read a turn |
 | `conversations` | `conversations_conversation`, `conversations_turnpointer` | the index: pointers and the generated title |
 | `feedback`, `library` | `feedback_feedback`, `library_pin` | tables made now; the paths answer 501 until branch 32 |
-| `stewardship`, `oversight` | - | `/api/v1/steward|oversight/<rest>`: the path is checked, then 501 until branch 31 |
+| `stewardship`, `oversight` | - | `/api/v1/steward|oversight/<rest>`: the path is checked, then relayed to ask-service path for path (branch 31) |
 | `platform_client` | - | the ONLY module that calls out: `ask.py` (assertion + exchanged token on every call) and `keycloak.py` (Authlib for the PKCE pair and the sign-in address; the token calls) |
 
 A test fails if another module imports an HTTP client library (`tests/test_static.py`, PRT-15).
@@ -82,7 +82,7 @@ Idle 30 minutes or 8 hours after sign-in: the row is deleted, the cookie cleared
 | `POST /api/v1/turns`, `GET /api/v1/turns/{id}`, `GET /api/v1/turns/{id}/events`, `POST /api/v1/turns/{id}/cancel` | asking |
 | `GET /api/v1/conversations`, `GET|PATCH /api/v1/conversations/{id}` | the index |
 | `PUT /api/v1/turns/{id}/feedback`, `/api/v1/library/pins[/{id}]` | 501 `not_implemented` until branch 32 (feedback's body is already checked) |
-| `/api/v1/steward/<rest>`, `/api/v1/oversight/<rest>` | path checked (404 outside the allowed set), then 501 until branch 31 |
+| `/api/v1/steward/<rest>`, `/api/v1/oversight/<rest>` | built in branch 31 (`stewardship/relay.py`): path checked on the raw path (404 outside the allowed set), then GET, POST, DELETE relayed to ask-service unchanged (query string, body, the portal's assertion and the exchanged token; `RELAY_TIMEOUT_SECONDS`); the answer unchanged; nothing stored. One view per method, so each has its own operationId (`stewardship_api_steward_get`, ...): the web client needs no renaming |
 | `GET /api/openapi.json` | the document, with a session; `/api/docs` only with `PORTAL_DEV_DOCS=true` |
 
 Errors always have `{"error": {"code", "message", "audit_ref"}}`. The portal's own codes:

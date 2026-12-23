@@ -10,7 +10,8 @@ Where each case runs in full:
 - ACL-03 to ACL-06, ACL-10, ACL-14, ACL-15 (L4): agents/_runtime/checks/teams/stack_check.sh on the running
   platform, as clara.client (M-EU-001), chen.client (M-EU-002) and rob.risk through ask-service,
   and as the agent itself for ACL-15. Here: the test data those cases rely on.
-- ACL-07, ACL-08 (personal data encrypted, a key destroyed): branch 31; ACL-09: branch 29;
+- ACL-07, ACL-08 (personal data encrypted, a key destroyed): services/oversight-service/checks/stack_check.sh
+  (L4, branch 31; ACL-08 only with ACL08=1, it destroys a key for good); ACL-09: branch 29;
   ACL-11: branch 35; ACL-12, ACL-13: branch 32.
 """
 
@@ -23,7 +24,7 @@ import pytest
 import yaml
 
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
-UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
+STACK_31 = pytest.mark.skip(reason="L4 on the running platform since branch 31: services/oversight-service/checks/stack_check.sh (with the stub model); not run in this image")
 UNTIL_32 = pytest.mark.xfail(strict=True, reason="expected to fail until 32 feat/portal-history-and-reopen")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
@@ -169,12 +170,12 @@ def _stack(path: str):
     return httpx.get("http://ask-service-eu:8000" + path, timeout=5)
 
 
-@UNTIL_31
+@STACK_31
 def test_acl07_the_audit_payload_of_an_answer_naming_a_client_person_is_encrypted():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_31
+@STACK_31
 def test_acl08_a_destroyed_key_makes_the_answer_unreadable_and_the_chain_still_verifies():
     assert _stack("/v1/turns").status_code == 200
 

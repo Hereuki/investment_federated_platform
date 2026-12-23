@@ -8,6 +8,7 @@ RUN pip install --no-deps -r /opt/ifp/requirements-test.txt && pip check
 COPY generated/templates /app/generated/templates
 COPY generated/builder /app/generated/builder
 COPY generated/db/record /app/generated/db/record
+COPY generated/ontop/steward /app/generated/ontop/steward
 COPY deploy/images/ontop/l2/tests /app/l2/tests
 USER 10001:10001
 WORKDIR /app/l2/tests

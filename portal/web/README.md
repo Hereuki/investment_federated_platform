@@ -43,7 +43,7 @@ shows progress lines only.
 | `/ask` | Ask: question box, agent chip, time chip, model route line above Send, suggested questions | yes; the cross-region switch is branch 34 (`cross_region: null` is sent) |
 | `/c/:conversationId` | Answer: progress, agent chip with "change", Cancel, the answer with sentence shading and marker links, Evidence tabs Facts, Graph, Time, Withheld, Receipt; stored turns by `content_state` | yes; Graph, follow-up, feedback and pin are later branches |
 | `/history`, `/library` | placeholders | branch 32 |
-| `/steward/...`, `/oversight/...` | placeholders | branch 31 |
+| `/steward/...`, `/oversight/...` | built in branch 31 (`src/screens/stewardship/`): the steward screens of 5.8 (glossary, data products and one product with its lineage, contracts, live views, feedback queue, query console with the all-walls switch, "My requests") and the oversight screens of 5.9 (approval requests with Approve/Refuse only on another person's request, restrictions with Add and Lift, audit look-up, the erasure form); every call through the relay (`src/api/relay.ts`). Tables are plain HTML tables (TanStack Table is not a dependency of this build) |
 | `/help` | "How to read an answer" (fixed text, no call) | yes |
 | any other | "There is no such page" | yes |
 
@@ -120,6 +120,11 @@ docker run --rm -v "$PWD/portal:/w" -w /w/web node:26-alpine sh -c "npm ci && np
 client is committed.
 
 ## Measured
+
+Branch 31: `--target test`: 116 unit tests in 8 files pass (the 21 new ones in
+`src/screens/stewardship/stewardship.test.tsx`); oxlint 0 warnings, 0 errors; WEB-02: the committed
+client (78 files) equals the generated one. `--target build`: the dist check passes (the
+ontology namespace `https://ifp.example` is on its list of names that are never requested).
 
 On one machine (Windows 11, Docker Desktop), 23 Dec 2026, branch 23 on main cba36f3.
 

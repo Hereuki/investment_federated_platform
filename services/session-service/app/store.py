@@ -1,4 +1,5 @@
 """The database of session-service: table ses.session (data-model.md, 5.3), as session_app.
+The approval records (ses.approval) are in app/approval_store.py.
 
     store = PgStore(connector(...))
     audit_ref = await store.open_session(row, write_event)   # row + session.opened, one transaction
@@ -30,6 +31,8 @@ from psycopg.rows import dict_row
 
 from ifp_common.errors import IfpError
 from ifp_common.logging import log_event
+
+from app.approval_store import PgApprovals
 
 UNAVAILABLE_CODE = "platform_db_unavailable"
 UNAVAILABLE_MESSAGE = "The session database cannot be used at the moment. Try again later."
@@ -69,8 +72,9 @@ def connector(*, host: str, port: int, dbname: str, user: str, password: str) ->
     return connect
 
 
-class PgStore:
-    """At most MAX_CONNECTIONS connections; idle ones are kept and used again."""
+class PgStore(PgApprovals):
+    """At most MAX_CONNECTIONS connections; idle ones are kept and used again. The approval
+    records (ses.approval) are handled by the methods of app.approval_store.PgApprovals."""
 
     def __init__(self, connect: Connect, max_connections: int = MAX_CONNECTIONS):
         self._connect = connect

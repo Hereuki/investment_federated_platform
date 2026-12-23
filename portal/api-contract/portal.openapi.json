@@ -2351,8 +2351,8 @@
     },
     "/api/v1/oversight/{rest}": {
       "delete": {
-        "description": "Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "oversight_api_oversight",
+        "description": "Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "oversight_api_oversight_delete",
         "parameters": [
           {
             "in": "path",
@@ -2365,6 +2365,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2395,7 +2419,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2403,7 +2427,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2414,16 +2458,26 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Oversight area relay",
+        "summary": "Oversight area relay (DELETE)",
         "tags": [
           "oversight"
         ]
       },
       "get": {
-        "description": "Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "oversight_api_oversight",
+        "description": "Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "oversight_api_oversight_get",
         "parameters": [
           {
             "in": "path",
@@ -2436,6 +2490,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2466,7 +2544,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2474,7 +2552,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2485,16 +2583,26 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Oversight area relay",
+        "summary": "Oversight area relay (GET)",
         "tags": [
           "oversight"
         ]
       },
       "post": {
-        "description": "Relayed path for path to ask-service /v1/oversight/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "oversight_api_oversight",
+        "description": "Relayed path for path to ask-service /v1/oversight/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "oversight_api_oversight_post",
         "parameters": [
           {
             "in": "path",
@@ -2507,6 +2615,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2537,7 +2669,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2545,7 +2677,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2556,9 +2708,19 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Oversight area relay",
+        "summary": "Oversight area relay (POST)",
         "tags": [
           "oversight"
         ]
@@ -2566,8 +2728,8 @@
     },
     "/api/v1/steward/{rest}": {
       "delete": {
-        "description": "Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "stewardship_api_steward",
+        "description": "Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "stewardship_api_steward_delete",
         "parameters": [
           {
             "in": "path",
@@ -2580,6 +2742,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2610,7 +2796,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2618,7 +2804,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2629,16 +2835,26 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Steward area relay",
+        "summary": "Steward area relay (DELETE)",
         "tags": [
           "steward"
         ]
       },
       "get": {
-        "description": "Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "stewardship_api_steward",
+        "description": "Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "stewardship_api_steward_get",
         "parameters": [
           {
             "in": "path",
@@ -2651,6 +2867,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2681,7 +2921,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2689,7 +2929,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2700,16 +2960,26 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Steward area relay",
+        "summary": "Steward area relay (GET)",
         "tags": [
           "steward"
         ]
       },
       "post": {
-        "description": "Relayed path for path to ask-service /v1/steward/<rest> (contract of oversight-service). GET, POST, DELETE; POST and DELETE need the CSRF header. Not built in this branch: 501 not_implemented.",
-        "operationId": "stewardship_api_steward",
+        "description": "Relayed path for path to ask-service /v1/steward/<rest>, which passes it to oversight-service (contract of oversight-service, section 5). Query string and JSON body unchanged; the answer, status and body, unchanged. POST and DELETE need the CSRF header.",
+        "operationId": "stewardship_api_steward_post",
         "parameters": [
           {
             "in": "path",
@@ -2722,6 +2992,30 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -2752,7 +3046,7 @@
             },
             "description": "Not Found"
           },
-          "501": {
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2760,7 +3054,27 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -2771,9 +3085,19 @@
               }
             },
             "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
           }
         },
-        "summary": "Steward area relay",
+        "summary": "Steward area relay (POST)",
         "tags": [
           "steward"
         ]

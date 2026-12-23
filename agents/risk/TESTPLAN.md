@@ -49,5 +49,5 @@ routing entry still wins).
 
 ## Later (written, expected to fail)
 
-ARK-08: branch 27; ARK-09, ARK-14: the barrier suite (35); ARK-11: branch 29; ARK-12: branch 28
+ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09, ARK-14: the barrier suite (35); ARK-11: branch 29; ARK-12: branch 28
 (`tests/test_risk.py`).

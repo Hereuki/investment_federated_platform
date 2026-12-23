@@ -110,7 +110,7 @@ ENV_OF_MODE = {
 }
 
 MODES = list(ENV_OF_MODE)
-STUB_MODES = ["steward", "xregion"]  # systems: tests/test_systems.py (branch 33)
+STUB_MODES = ["xregion"]  # systems: tests/test_systems.py (33); steward: tests/test_steward.py (31)
 
 # Variables Python and pytest need themselves; everything else is removed before a test.
 _KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")

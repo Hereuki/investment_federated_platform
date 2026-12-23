@@ -16,7 +16,8 @@ Where each case runs in full:
   rob.risk in eu-m001 and eu-m002 through ask-service (branch 25). Here: the test data and the
   guided plans those cases rely on. The US cell's containers run the same image and settings;
   their stack cases wait for the US suites of branch 36.
-- ARK-08: branch 27 (builds on request); ARK-09, ARK-14: branch 35 (the barrier suite);
+- ARK-08 (L4): built in branch 27 (builds on request); services/ask-service/checks/
+  build_on_request_check.sh on the full stack, so the placeholder stays marked "L4 only"; ARK-09, ARK-14: branch 35 (the barrier suite);
   ARK-11: branch 29 (the hosted route and its fake); ARK-12: the llama route, branch 28;
   ARK-13: the builder's spec (here the spec side).
 """
@@ -30,7 +31,8 @@ import pytest
 import yaml
 
 UNTIL_21 = pytest.mark.xfail(strict=True, reason="expected to fail until 21 feat/agents-ask-service")
-UNTIL_27 = pytest.mark.xfail(strict=True, reason="expected to fail until 27 feat/serving-builds-on-request")
+STACK_27 = pytest.mark.xfail(strict=True, reason="L4 only (integration): built in branch 27; runs on the platform in "
+                             "services/ask-service/checks/build_on_request_check.sh, not in this image build")
 UNTIL_28 = pytest.mark.xfail(strict=True, reason="expected to fail until 28 feat/access-local-model")
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-suite")
@@ -190,7 +192,7 @@ def test_ark10_the_slice_question_is_planned_to_factor_exposure_changes():
         ("factor_exposure_changes", {"portfolio": "PRT-EU-M001"})]
 
 
-@UNTIL_27
+@STACK_27
 def test_ark08_an_earlier_date_without_a_build_offers_one_and_answers_from_it():
     assert _stack("/api/v1/turns").status_code == 200
 

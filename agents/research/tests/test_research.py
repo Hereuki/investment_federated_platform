@@ -14,7 +14,8 @@ Where each case runs in full:
   The Research agent calls the query API over MCP, which answers since branch 26.
 - ARS-06 (L3, services/query-api), ARS-09 and ARS-10 (L4, stack_check.sh step 5b; L3), ARS-15
   (L4, entry research-q9): here the image's and the data's part of each;
-  ARS-08: branch 31; ARS-12, ARS-13: branch 29; ARS-11, ARS-14: branch 35 (the full suites).
+  ARS-08: services/oversight-service/checks/stack_check.sh (L4, branch 31); ARS-12, ARS-13: branch 29;
+  ARS-11, ARS-14: branch 35 (the full suites).
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import pytest
 import yaml
 
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
-UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
+STACK_31 = pytest.mark.skip(reason="L4 on the running platform since branch 31: services/oversight-service/checks/stack_check.sh (with the stub model); not run in this image")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
 AGENT, SURFACE, SCOPES = "research", "mcp", ("public", "rl01")
@@ -192,7 +193,7 @@ def test_ars06_the_deal_note_profile_is_about_a_walled_class_only():
     assert "deal_note" in tool["inputSchema"]["properties"]["profile"]["enum"]
 
 
-@UNTIL_31
+@STACK_31
 def test_ars08_a_new_restriction_removes_the_issuer_from_an_earlier_build():
     assert _stack("/v1/turns").status_code == 200
 

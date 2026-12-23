@@ -36,7 +36,7 @@ Full plan: `docs/test-plans/agent-research.md`. The cases of the runtime itself 
 
 ## Later (written, expected to fail)
 
-ARS-08: branch 31; ARS-12, ARS-13: branch 29;
+ARS-08: `services/oversight-service/checks/stack_check.sh` (L4, written in branch 31, not run yet - integration; skipped in the image); ARS-12, ARS-13: branch 29;
 ARS-11, ARS-14: branch 35 (`tests/test_research.py`). The US cell's suites: branch 36.
 
 ## Measured (branch 25)

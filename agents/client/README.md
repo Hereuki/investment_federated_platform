@@ -60,5 +60,5 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
 - No demo client manager holds both mandates (`deploy/keycloak/demo-users.yaml`), so the
   pinning part of ACL-05 (a new context starts a new conversation) is shown with `rob.risk`,
   who does; the other part with `clara.client`.
-- Not here: ACL-07, ACL-08 (branch 31), ACL-09 (29), ACL-11 (35), ACL-12, ACL-13 (32). The US
+- Not here: ACL-07, ACL-08 (L4 in `services/oversight-service/checks/stack_check.sh`, branch 31), ACL-09 (29), ACL-11 (35), ACL-12, ACL-13 (32). The US
   containers start healthy and ready with the same image; their stack cases wait for branch 36.

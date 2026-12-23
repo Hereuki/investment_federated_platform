@@ -1,22 +1,17 @@
-"""Cases whose paths come with later branches. Each test is written as the contract wants it and
-is marked "expected to fail until <branch>" (strict: when the path is built the mark must go).
+"""Cases whose paths came with later branches, written as the contract wants them; the marks
+"expected to fail until <branch>" went with the branches that built the paths.
 
-    SES-10 to SES-13, contract cases 17 to 24: steward sessions (5.4) and approvals (5.10),
-        branch 31 feat/steward-route-and-oversight
+    SES-10 to SES-13, contract cases 17, 18, 21, 24: steward sessions (5.4) and approvals (5.10),
+        built in branch 31 feat/steward-route-and-oversight (more cases: tests/test_approvals.py)
 
-(System sessions, 5.5, are built: tests/test_systems.py.)
+(System sessions, 5.5, are built in branch 33: tests/test_systems.py.)
 
-Until then each of these paths checks the caller's assertion against its allow-list and then
-answers 501 not_implemented.
+Every path is built now; the allow-lists are still checked here.
 """
 
 from __future__ import annotations
 
-import pytest
-
 from conftest import SUBS, decode, error_code
-
-UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
 
 
 def approvals(call, person, method="POST", path="/v1/approvals", json=None, **token):
@@ -29,17 +24,13 @@ def request_restriction(call, person="carl.compliance", **token):
                      **token)
 
 
-def test_the_paths_of_later_branches_check_the_caller_and_answer_501(call):
+def test_the_paths_of_later_branches_check_the_caller(call):
     token = call.parts.realm.token("carl.compliance")
-    assert error_code(call("oversight-service", "POST", "/v1/steward-sessions", json={}, bearer=token)) \
-        == "not_implemented"
-    assert error_code(call("oversight-service", "GET", "/v1/approvals", bearer=token)) == "not_implemented"
     assert error_code(call("ask-service", "POST", "/v1/steward-sessions", json={}, bearer=token)) \
         == "caller_not_allowed"
     assert error_code(call("ask-service", "POST", "/v1/approvals", json={})) == "caller_not_allowed"
 
 
-@UNTIL_31
 def test_ses10_approval_with_requester_equal_to_approver(call, parts):
     record = request_restriction(call).json()
     response = approvals(call, "carl.compliance", path=f"/v1/approvals/{record['approval_id']}/decision",
@@ -48,7 +39,6 @@ def test_ses10_approval_with_requester_equal_to_approver(call, parts):
     assert parts.audit.of_type("approval.refused")
 
 
-@UNTIL_31
 def test_ses11_the_approvers_sign_in_is_too_old(call, parts):
     from ifp_common import clock
 
@@ -59,7 +49,6 @@ def test_ses11_the_approvers_sign_in_is_too_old(call, parts):
     assert (response.status_code, error_code(response)) == (403, "fresh_sign_in_required")
 
 
-@UNTIL_31
 def test_ses12_an_approved_all_walls_steward_session(call, parts):
     record = approvals(call, "stella.steward", json={"kind": "all_walls_session", "target": {},
                                                      "reason_code": "investigation"}).json()
@@ -74,14 +63,12 @@ def test_ses12_an_approved_all_walls_steward_session(call, parts):
     assert raw["wall_scope"] == "eu-all" and raw["exp"] <= raw["flags"]["all_walls_exp"]
 
 
-@UNTIL_31
 def test_ses13_a_steward_without_approval(call, parts):
     response = approvals(call, "stella.steward", path="/v1/steward-sessions",
                          json={"all_walls": True, "approval_id": None})
     assert (response.status_code, error_code(response)) == (403, "all_walls_not_approved")
 
 
-@UNTIL_31
 def test_case17_steward_session_not_all_walls(call, parts):
     response = approvals(call, "stella.steward", path="/v1/steward-sessions", json={"all_walls": False,
                                                                                    "approval_id": None})
@@ -91,7 +78,6 @@ def test_case17_steward_session_not_all_walls(call, parts):
     assert error_code(response) == "not_entitled"
 
 
-@UNTIL_31
 def test_case18_compliance_officer_alone(call, parts):
     from ifp_common import clock
 
@@ -106,7 +92,6 @@ def test_case18_compliance_officer_alone(call, parts):
     assert error_code(response) == "fresh_sign_in_required"
 
 
-@UNTIL_31
 def test_case21_carl_requests_cora_approves(call, parts):
     record = request_restriction(call).json()
     response = approvals(call, "cora.compliance", path=f"/v1/approvals/{record['approval_id']}/decision",
@@ -116,7 +101,6 @@ def test_case21_carl_requests_cora_approves(call, parts):
     assert parts.audit.of_type("approval.requested") and parts.audit.of_type("approval.decided")
 
 
-@UNTIL_31
 def test_case24_the_approval_token_once(call, parts):
     record = request_restriction(call).json()
     approvals(call, "cora.compliance", path=f"/v1/approvals/{record['approval_id']}/decision",

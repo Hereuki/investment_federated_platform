@@ -10,7 +10,7 @@ Contract: `docs/contracts/api/llm-gateway.md`; the routing decision: `docs/contr
 section 7; envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4. Test
 plan: `docs/test-plans/llm-gateway.md` and `TESTPLAN.md` here.
 
-## What is built (branch 19) and what is not yet
+## What is built (branches 19 and 29) and what is not yet
 
 | Part | State |
 |---|---|
@@ -23,7 +23,7 @@ plan: `docs/test-plans/llm-gateway.md` and `TESTPLAN.md` here.
 | 5.3 the routing rule through `opa`, at open and before every step | built |
 | 7.1 the `stub` backend (`LOCAL_ROUTE=stub`) | built |
 | 7.2 the `llama` backend (`LOCAL_ROUTE=llama`) | **branch 28** `feat/access-local-model`. Now: a step on it is 501 `not_implemented` and ends the run as `failed`; `/readyz` already asks `GET /health` of the llama.cpp server |
-| 7.3 the `anthropic` backend (hosted route) | **branch 29** `feat/access-hosted-route-and-fake`. Now: without `ANTHROPIC_API_KEY` the route is "not configured" and never chosen (the only case in the platform's start). With a key it can be chosen, and a step on it is 501 `not_implemented` |
+| 7.3 the `anthropic` backend (hosted route) | built in branch 29 (`app/hosted.py`): the vendor's official SDK (`anthropic` 2.25.0), streaming, strict tools, `tool_choice` auto, `output_config.effort`, the server-side refusal fallback, every request through `llm-egress`; the outcome table of 7.3. Without `ANTHROPIC_API_KEY` the route is "not configured", never chosen, and no hosted client is made |
 | 9 the audit events: `release.loaded`, `run.opened`, `model.call.opened`, `model.call.closed`, `run.closed`, `call.refused` | built |
 | the sweep: runs whose session closed or expired end with `session_ended`; finished runs are forgotten after `RUN_KEEP_SECONDS` | built (every 30 s) |
 
@@ -106,6 +106,37 @@ fact of the envelope, and `citations` lists the facts' ids in that order. In `mo
 slice question names the mandate (`M-EU-001`), not the portfolio id (`PRT-EU-M001`): the stub
 asks for no tool and answers "Nothing was found in this view.".
 
+### The hosted route (branch 29)
+
+On only when `ANTHROPIC_API_KEY` is set. The request each step sends is built in
+`AnthropicBackend.prepare()` and recorded whole (without the key, which the SDK adds as a header)
+as the `prompt` payload of `model.call.opened` before the call:
+
+| Field | Value |
+|---|---|
+| `model`, `max_tokens` | `HOSTED_MODEL` (`claude-opus-5-5`), `HOSTED_MAX_TOKENS` (4096) |
+| `system`, `messages` | the transcript (5.2): every envelope as `{"envelope": <body without sig>, "refs": {...}}`; the model's blocks (thinking included) passed back unchanged; all tool results of one step in one user message |
+| `tools`, `tool_choice` | `model` mode only: `name`, `description`, `input_schema`, `strict: true`; `{"type": "auto"}` |
+| `output_config` | `{"effort": HOSTED_EFFORT}` (`medium`) |
+| `fallbacks` | `"default"` with the header `anthropic-beta: server-side-fallback-2026-07-01` (`HOSTED_REFUSAL_FALLBACK=off`: neither) |
+| `stream` | `true`; the SDK assembles the message |
+| never | `temperature`, `top_p`, `top_k`, `thinking`, a forced `tool_choice`, a last assistant message |
+
+How a step ends on the hosted route: `end_turn` final; `tool_use` tool requests; `refusal` a
+`refused` step (category from `stop_details`); `max_tokens` one repair, then 502
+`model_output_invalid`; 429 and 5xx after the SDK's two retries, a time-out
+(`HOSTED_TIMEOUT_SECONDS` for the whole call) or a cut stream: 503 `hosted_model_overloaded`;
+another 4xx or a body that is not the vendor's: 502 `hosted_model_error` (the vendor's status and
+error type only in `model.call.closed`); the proxy unreachable or refusing (its `egress_*` codes):
+503 `llm_egress_unavailable`. A hosted failure never moves the run to the local route.
+
+For a stack with the hosted route against the fake (no real key anywhere):
+
+```
+ANTHROPIC_API_KEY=fake-key IFP_HOSTED_BASE_URL=http://fake-anthropic:8000 \
+IFP_EGRESS_ALLOW=fake-anthropic:8000 IFP_LOCAL_ROUTE=stub docker compose --profile test up --build -d
+```
+
 ### Starting the stack for the slice
 
 `LOCAL_ROUTE` comes from `IFP_LOCAL_ROUTE`, default `llama` (`topology.yaml`). Until branch 28
@@ -135,7 +166,7 @@ first fourteen; the others take their defaults (`HOSTED_EFFORT` `medium`, `HOSTE
 | `LOCAL_ROUTE` | `${IFP_LOCAL_ROUTE:-llama}`: `llama` or `stub` |
 | `LOCAL_LLM_URL` | `http://local-llm-<cell>:8000` |
 | `LOCAL_PLAN_MODE`, `HOSTED_PLAN_MODE` | `guided`, `model` |
-| `ANTHROPIC_API_KEY` | `${ANTHROPIC_API_KEY:-}`: empty = the hosted route is "not configured" |
+| `ANTHROPIC_API_KEY` | `${ANTHROPIC_API_KEY:-}`: empty = the hosted route is "not configured"; tests use `fake-key` only |
 | `HOSTED_BASE_URL`, `HOSTED_MODEL`, `HOSTED_PROXY_URL` | `https://api.anthropic.com`, `claude-opus-5-5`, `http://llm-egress-<cell>:8000` |
 | `CELL_SYNTHETIC_DEMO` | `false` in eu, `true` in us |
 
@@ -157,7 +188,19 @@ From the repository root, Docker only.
 ```
 docker build -f services/llm-gateway/Dockerfile --target test .     # L1
 sh services/llm-gateway/checks/l2.sh                                 # L2 (containers)
+sh services/llm-gateway/checks/l2_hosted.sh                          # L2, the hosted route (branch 29)
+sh services/llm-gateway/checks/l3_hosted_agent.sh                    # L3, an agent in plan mode model
+COMPOSE="docker compose -p ifp-main" sh services/llm-gateway/checks/hosted_stack_check.sh   # L4, running stack
 ```
+
+Branch 29 adds to L1 `tests/test_hosted.py`: the test stage copies the programs of
+`tests/fake-anthropic/app` and `services/llm-egress/app`, and the tests start both on 127.0.0.1
+(the proxy allowing the fake's address), so every hosted case sends the vendor's SDK through the
+real proxy to the real fake. `l2_hosted.sh` (project `ifp-t29-gateway`) runs the images as the cell
+runs them under profile test; `l3_hosted_agent.sh` (project `ifp-t29`) drives
+`agent-research-public-eu` in plan mode `model` against the fake on the real platform around the
+query API; `hosted_stack_check.sh` is the L4 check of the running stack (EU cell). The L2, L3 and
+L4 checks of branch 29 are written and not run yet (integration).
 
 L1 runs the unit tests while the image builds: the application with stand-ins for
 session-service and audit-service, test keys, and the real policy engine (the opa binary and
@@ -201,11 +244,27 @@ Places where the contract was silent or said two things.
    list of README 4.4, and `xregion_leg_unknown`, `transcript_too_large` (named by the agent
    runtime's contract). Any other text: `operation_failed`.
 10. **Request id of a stub tool request**: `toolu_stub_<step>_01`.
+11. **The API key travels as `Authorization: Bearer`** (branch 29). The SDK 2.x (`anthropic`
+    2.25.0, API version 2026-10-21) sends `ANTHROPIC_API_KEY` in that header, not `x-api-key`
+    as 7.3 said. The fake reads either header, as the vendor does; the contract is corrected.
+12. **`HOSTED_TIMEOUT_SECONDS` bounds the whole call**, the SDK's two retries included (and each
+    attempt in the SDK). A step on the hosted route is never held longer than that.
+13. **The proxy's own refusals** are told apart by their body (`error.code` starting with
+    `egress_`, api/llm-egress.md 5): 503 `llm_egress_unavailable`, `vendor_error_type` = that
+    code. A connection that cannot be made at all is the proxy's too (every hosted request goes
+    to it first). A stream that breaks after it started is `hosted_model_overloaded`.
+14. **A body that is not the vendor's** (not JSON, events out of order) is 502
+    `hosted_model_error`, `vendor_status` 200, `vendor_error_type` `malformed_response:<type>`.
+15. **Not configured**: without a key the hosted backend is `NotConfigured`; a step that reached
+    it through a fault would be 403 `no_model_permitted`, and nothing is sent.
+16. **`eager_input_streaming`** is not set on the tools: 7.3 lists the tool fields exactly
+    (`name`, `description`, `input_schema`, `strict`).
 
 ## Not yet
 
-- The `llama` backend (branch 28) and the `anthropic` backend (branch 29); their cases are
-  written and marked expected to fail (`tests/test_later_branches.py`).
-- The US cell is not run in this branch's tests. LLM-13 and LLM-14 run on an EU gateway with
+- The `llama` backend (branch 28); its cases are written and marked expected to fail
+  (`tests/test_later_branches.py`).
+- The US cell is not built (EU-only scope); LLM-28's US half, ARS-12 and AOP-10's US half are
+  not run. The US cell is not run in this branch's tests. LLM-13 and LLM-14 run on an EU gateway with
   `CELL_SYNTHETIC_DEMO=true`, the US cell's setting; the US cell's own scopes, keys and
   synthetic builds are not exercised.

@@ -1,0 +1,118 @@
+# The hosted route in containers (level L2, branch 29), laid over compose.test.yaml:
+#
+#     sh services/llm-gateway/checks/l2_hosted.sh
+#
+# What it adds, as deploy/compose/cell-eu.yaml runs it under profile test:
+#
+#   llm-egress-eu        the image under test (ifp/llm-egress): on llm-out with the gateway only,
+#                        and on egress; EGRESS_ALLOW=fake-anthropic:8000; 64 MiB
+#   fake-anthropic-eu    the image under test (ifp/fake-anthropic): on egress only, alias
+#                        fake-anthropic; 96 MiB
+#   llm-gateway-eu       the same gateway image, now with ANTHROPIC_API_KEY=fake-key (no real key
+#                        anywhere), HOSTED_BASE_URL=http://fake-anthropic:8000, and on llm-out.
+#                        T29_HOSTED_KEY= (empty) restarts it without a key, for LLM-16
+#   test                 the runner also joins egress, to read the fake's record (it is a test
+#                        container; the gateway never shares a network with the fake)
+#
+# Difference from the cell, on purpose: the egress network is internal here, so nothing in this
+# throw-away project can reach the internet (the cell's egress network is the route out).
+# Project name, no published port, named volumes only, no bind mount: as compose.test.yaml.
+
+x-service-hosted: &service-hosted
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+
+services:
+  image-llm-egress:
+    image: ${L2_PROJECT:-ifp-t29-gateway}/llm-egress
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: services/llm-egress/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+
+  image-fake-anthropic:
+    image: ${L2_PROJECT:-ifp-t29-gateway}/fake-anthropic
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: tests/fake-anthropic/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    scale: 0
+    network_mode: none
+
+  llm-egress-eu:
+    <<: *service-hosted
+    image: ${L2_PROJECT:-ifp-t29-gateway}/llm-egress
+    mem_limit: 64m
+    memswap_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: llm-egress
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      EGRESS_ALLOW: "fake-anthropic:8000"
+    networks: [llm-out, egress]
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-llm-egress: {condition: service_started}
+
+  fake-anthropic-eu:
+    <<: *service-hosted
+    image: ${L2_PROJECT:-ifp-t29-gateway}/fake-anthropic
+    mem_limit: 96m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: fake-anthropic
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks:
+      egress: {aliases: [fake-anthropic]}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-fake-anthropic: {condition: service_started}
+
+  llm-gateway-eu:
+    environment:
+      ANTHROPIC_API_KEY: "${T29_HOSTED_KEY-fake-key}"
+      HOSTED_BASE_URL: "http://fake-anthropic:8000"
+    networks: [test, llm-out]
+    depends_on:
+      llm-egress-eu: {condition: service_healthy}
+
+  test:
+    environment:
+      FAKE_URL: "http://fake-anthropic:8000"
+      EGRESS_URL: "http://llm-egress-eu:8000"
+    networks: [test, egress]
+
+networks:
+  llm-out:
+    internal: true
+  egress:
+    internal: true

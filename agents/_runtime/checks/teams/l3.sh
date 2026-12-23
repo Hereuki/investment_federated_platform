@@ -19,7 +19,9 @@
 #      variable more: AGENT_IMAGE=<agent>
 #   1  the project starts; first-builds-eu makes the eight EU builds; the five agents are healthy
 #   2  /readyz of each agent: keys, generated, query_api, llm_gateway all true
-#   3  one answered run per new team on the real services, three in a row on the same container
+#   3  one answered run per new team on the real services, three in a row on the same container,
+#      strictly one after another (one agent, one question at a time, each run followed to its end;
+#      no runs of two agents overlap: concurrency is measured only by the L4 check's step 7)
 #      (checks/run_check.py in the test client playing ask-service); since branch 26 the MCP
 #      surface answers, so the Research and Ops runs are checked like the REST ones (a run refused
 #      with exactly 501 over MCP would still be printed xfail)

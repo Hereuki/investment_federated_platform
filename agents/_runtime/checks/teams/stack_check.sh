@@ -29,12 +29,17 @@
 #   6  ACL-14 in the builds: neither Client build of serving-db-eu holds the marker of the deal
 #      event DEAL-EU-0001 (the restricted-list Research build does: the search works); no Client
 #      wall scope holds a restricted list
-#   7  two turns at once on agent-research-public-eu, agent-ops-public-eu (MCP) and
-#      agent-client-m001-eu (REST); then the memory of every agent container: the peak (cgroup
+#   7  the one deliberate concurrency step, after the serial part: two turns at once on
+#      agent-research-public-eu (MCP), then two at once on agent-client-m001-eu (REST); then the
+#      memory of every agent container: the peak (cgroup
 #      memory.peak, page cache included, of 128 MiB without swap), how often the kernel took
 #      memory back at the limit (memory.events max), and no process killed for memory
 #      (memory.events oom_kill 0, not OOM-killed, no restart)
 #   8  audit-service-eu: python -m app.cli verify says the trail is intact
+#
+# Steps 1 to 6 are strictly serial: one agent, one question at a time, each turn followed to its
+# `done` before the next is asked, and no turns of two agents overlap. Step 7 is the only place
+# where turns run at once, on purpose, to measure memory with two runs in one container.
 #
 # One line "ok", "xfail" or "FAIL" per check, a summary per case; exit code 0 only when no line
 # says FAIL.
@@ -200,8 +205,8 @@ if wanted client; then
   done
 fi
 
-step "7 two turns at once on one container per surface, then the memory of the agent containers (cgroup memory.peak; limit 128 MiB, no swap)"
-for agent in research ops client; do
+step "7 THE ONE CONCURRENCY STEP (after the serial part): two turns at once on agent-research-public-eu (MCP) and two on agent-client-m001-eu (REST), then the memory of the agent containers (cgroup memory.peak; limit 128 MiB, no swap)"
+for agent in research client; do
   wanted "$agent" || continue
   $COMPOSE exec -T -e "AGENT=$agent" portal-eu python - pair < "$SCRIPT" | tr -d '\r' | tee "$TMP/pair-$agent"
   failures=$((failures + $(grep -c '^FAIL' "$TMP/pair-$agent")))

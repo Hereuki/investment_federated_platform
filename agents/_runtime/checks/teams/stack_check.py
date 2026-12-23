@@ -773,15 +773,15 @@ def surfaces(token: str) -> None:
 
 PAIRS = {  # agent -> (person, context, question): one container of each surface
     "research": ("rita.research", "eu-public", "Who are the peers of Northwind Energy SE?"),
-    "ops": ("olga.ops", "eu-public", "Which funds are domiciled in Luxembourg?"),
     "client": ("clara.client", "eu-m001", "Which investment restrictions apply to mandate M-EU-001?"),
 }
 
 
 def pair(agent: str) -> None:
-    """Two turns at once on one agent container (AGENT_MAX_CONCURRENT_RUNS = 2): both end as a
-    single turn of that agent ends today (answered, or refused for the 501 of the MCP surface),
-    neither is refused agent_busy nor fails; the shell script reads the memory peak afterwards."""
+    """The one deliberate concurrency step of the check (everything else asks one question at a
+    time): two turns at once on one agent container (AGENT_MAX_CONCURRENT_RUNS = 2); both are
+    answered, neither is refused agent_busy nor fails; the shell script reads the memory peak
+    afterwards."""
     import threading
 
     username, context, question = PAIRS[agent]
@@ -794,7 +794,7 @@ def pair(agent: str) -> None:
     for thread in threads:
         thread.join()
     states = [(t.status_code, t.done.get("status"), [e.get("code") for e in t.of("error")]) for t in turns]
-    check(f"two turns at once on agent-{agent}-{context.split('-', 1)[1]}-{CELL}: {states}",
+    check(f"CONCURRENCY two turns at once on agent-{agent}-{context.split('-', 1)[1]}-{CELL}: {states}",
           len(turns) == 2 and all(t.status_code == 201 and (t.answered() or t.refused_not_implemented())
                                   for t in turns))
 

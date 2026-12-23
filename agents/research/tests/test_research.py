@@ -15,7 +15,7 @@ Where each case runs in full:
   check marks an operation refused with `not_implemented` over MCP as expected to fail, and
   passes on its own once branch 26 is merged.
 - ARS-06, ARS-09, ARS-10, ARS-15: branch 26 (MCP surface, semantic_search, catalog_lookup);
-  ARS-08: branch 31; ARS-12, ARS-13: branch 29; ARS-11, ARS-14: branch 35 (the full suites).
+  ARS-08: services/oversight-service/checks/stack_check.sh (L4, branch 31); ARS-12, ARS-13: branch 29; ARS-11, ARS-14: branch 35 (the full suites).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import yaml
 
 UNTIL_26 = pytest.mark.xfail(strict=True, reason="expected to fail until 26 feat/access-query-api-mcp-and-platform-ops")
 UNTIL_29 = pytest.mark.xfail(strict=True, reason="expected to fail until 29 feat/access-hosted-route-and-fake")
-UNTIL_31 = pytest.mark.xfail(strict=True, reason="expected to fail until 31 feat/steward-route-and-oversight")
+STACK_31 = pytest.mark.skip(reason="L4 on the running platform since branch 31: services/oversight-service/checks/stack_check.sh (with the stub model); not run in this image")
 UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
 
 AGENT, SURFACE, SCOPES = "research", "mcp", ("public", "rl01")
@@ -186,7 +186,7 @@ def test_ars06_semantic_search_in_the_public_scope_finds_no_deal_note():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_31
+@STACK_31
 def test_ars08_a_new_restriction_removes_the_issuer_from_an_earlier_build():
     assert _stack("/v1/turns").status_code == 200
 

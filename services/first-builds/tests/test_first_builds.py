@@ -1,5 +1,6 @@
 """first-builds against a stand-in registry (docs/test-plans/job-first-builds.md, JFB-01 to JFB-05;
-api/jobs.md, test cases 26 to 32). JFB-06 needs the whole stack: expected to fail until branch 25.
+api/jobs.md, test cases 26 to 32). JFB-06 needs the whole stack: it runs in
+agents/_runtime/checks/teams/stack_check.sh (branch 25); here it stays an expected failure.
 """
 
 from __future__ import annotations
@@ -209,7 +210,8 @@ def test_a_missing_setting_stops_the_job(env, monkeypatch):
     assert result.returncode != 0 and "REGISTRY_URL" in result.stderr
 
 
-@pytest.mark.xfail(reason="expected to fail until branch 25: JFB-06 needs a clean start of the whole stack "
-                          "(8 builds live per cell, 16 in all; 8 slots assigned, 2 idle)", strict=True)
+@pytest.mark.xfail(reason="L4 only: JFB-06 runs on a clean start of the whole stack in "
+                          "agents/_runtime/checks/teams/stack_check.sh, step 2 (since branch 25: 8 builds live "
+                          "per cell, 16 in all; 8 slots assigned, 2 idle)", strict=True)
 def test_jfb_06_clean_start_sixteen_builds():
     raise AssertionError("L4: run on the full stack")

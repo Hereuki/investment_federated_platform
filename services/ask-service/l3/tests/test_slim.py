@@ -245,12 +245,14 @@ def restrict_by_two_people(subject: dict) -> str:
     return response.json()["restriction_id"]
 
 
-def lift(restriction_id: str) -> None:
+def lift(restriction_id: str) -> httpx.Response:
+    """The restriction lifted by two people (kind restriction_remove, target {restriction_id}:
+    tokens.md 5.2; registry-api.md 5.5), as oversight-service does it (oversight-service.md 5.10)."""
     approval = _approved_token("restriction_remove", {"restriction_id": restriction_id})
     path = f"/v1/restrictions/{restriction_id}"
     headers = {"X-IFP-Assertion": signer("oversight-service").make("registry-api", "DELETE", path),
                "X-IFP-Approval": approval}
-    httpx.delete("http://registry-api-eu:8000" + path, headers=headers, timeout=60, trust_env=False)
+    return httpx.delete("http://registry-api-eu:8000" + path, headers=headers, timeout=60, trust_env=False)
 
 
 def open_session(person: str, context_id: str, agent: str) -> str:
@@ -336,7 +338,10 @@ def test_ask17_ask19_after_a_restriction_on_a_cited_fact(person, slice_turn, fol
         assert events[-1][2]["status"] == "answered"
         assert (history_turns(third.json()["turn_id"]) or 0) <= still_shown
     finally:
-        lift(restriction_id)
+        lifted = lift(restriction_id)
+    # the lift is checked too: a restriction left in force would change the cases after this one
+    assert lifted.status_code == 200, lifted.text
+    assert sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()["content_state"] == "shown"
 
 
 def test_qry21_aud08_aud09_the_audit_service_releases_a_stored_answer_to_its_owner_only(person, slice_turn):

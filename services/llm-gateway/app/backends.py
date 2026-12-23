@@ -7,18 +7,16 @@ Every backend gets the run (read-only) and the exact request the gateway built
 IfpError with the code of section 7: the step fails, the run ends, and nothing is sent to
 another route.
 
-Built in this branch (19): `stub` (7.1). Not built yet: `llama` (7.2, branch 28
-feat/access-local-model) and `anthropic` (7.3, branch 29 feat/access-hosted-route-and-fake);
-a step on either is 501 not_implemented and ends the run as failed. Without an API key the
-hosted route is never chosen at all ("not configured").
+Built here: `stub` (7.1, branch 19). The `llama` backend (7.2, branch 28
+feat/access-local-model) is its own module, app/llama.py. Not built yet: `anthropic` (7.3,
+branch 29 feat/access-hosted-route-and-fake); a step on it is 501 not_implemented and ends the
+run as failed. Without an API key the hosted route is never chosen at all ("not configured").
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-
-import httpx
 
 from ifp_common.errors import IfpError
 
@@ -195,25 +193,6 @@ class NotBuiltBackend(Backend):
     async def call(self, run: Run, request: dict) -> ModelOutput:
         raise IfpError(501, "not_implemented",
                        f"The {self.name} route of the gateway is built in a later branch ({self.branch}).")
-
-
-class LlamaPlaceholder(NotBuiltBackend):
-    """LOCAL_ROUTE=llama before branch 28: steps are 501, but /readyz still asks the llama.cpp
-    server's GET /health (6.7), so the ready check says what the contract says."""
-
-    def __init__(self, base_url: str, *, transport: httpx.AsyncBaseTransport | None = None):
-        super().__init__("llama", "Qwen3-4B-Q4_K_M", "28 feat/access-local-model")
-        self._health = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=3.0, follow_redirects=False,
-                                         trust_env=False, transport=transport)
-
-    async def ready(self) -> bool:
-        try:
-            return (await self._health.get("/health")).status_code == 200
-        except httpx.HTTPError:
-            return False
-
-    async def aclose(self) -> None:
-        await self._health.aclose()
 
 
 def hosted_placeholder(model: str) -> NotBuiltBackend:

@@ -3,8 +3,9 @@
 Full plans: `docs/test-plans/tick-ingest.md` (TIN), `docs/test-plans/db-live.md` (DBL); contract
 cases: `docs/contracts/api/stream.md`, section 8 (cases 7 to 21). Built in branch 30.
 
-State: L1 run and passing (143 tests). L2, L3 and L4 are written and **not run yet - integration**
-(the owner's decision for branch 30).
+State: L1 run and passing (143 tests). L2 passes (integration of phase D: all steps ok, 278 s;
+tick-ingest 52 MiB of 128, live-db 28 of 128, kafka 335 of 512). L3 and L4 run on the running
+platform and are **not run yet - integration** (full stack).
 
 ## L1 - `docker build -f services/tick-ingest/Dockerfile --target test .`
 
@@ -43,25 +44,25 @@ and catalog-api (`l2/fake_control.py`), the image under test as the platform run
 
 | Case | Where | Result |
 |---|---|---|
-| DBL-03: not ready during the first start, then healthy | step 0 | not run yet - integration |
-| case 20: `release.loaded`; migrations applied once; `live.wall`, `live.cell`; `/readyz` | step 1, `test_case20_*` | not run yet - integration |
-| case 7, TIN-01 (25 and 1,000 ticks), TIN-05 | `test_case7_*`, `test_tin01_*` | not run yet - integration |
-| cases 8 to 11, TIN-04 | `test_case8_*` to `test_case11_*`, `test_tin04_*` | not run yet - integration |
-| case 12, TIN-02; case 13, TIN-03; TIN-08 | `test_case12_*`, `test_case13_*`, `test_tin08_*` | not run yet - integration |
-| TIN-06: a US tick refused by the database | `test_tin06_*` | not run yet - integration |
-| TIN-10, case 18: `tick_writer` cannot change history or read build sources | `test_tin10_*` | not run yet - integration |
-| DBL-01, DBL-04, DBL-05 (version) | `test_dbl01_*`, `test_dbl04_*`, `test_dbl05_*` | not run yet - integration |
-| DBL-06 to DBL-08, case 17: no setting no row; `{}`; `{M-EU-001}`; the M-EU-002 row hidden | `test_dbl06_*` to `test_dbl08_*` | not run yet - integration |
-| DBL-09, case 18: the reader cannot write or switch the filter off; the writer cannot change the wall list or region | `test_dbl09_*` | not run yet - integration |
-| DBL-10: newer stays when an older follows (upsert and plain update) | `test_dbl10_*` | not run yet - integration |
-| DBL-11: walls NULL, other residency, unknown wall, unsorted walls, other source refused | `test_dbl11_*` | not run yet - integration |
-| freshness reported to catalog-api | `test_freshness_*` | not run yet - integration |
-| case 14, TIN-09: audit down, then back | step 3 | not run yet - integration |
-| case 16: live-db down, then back | step 4 | not run yet - integration |
-| case 15, TIN-07: killed after the record commit | step 5 | not run yet - integration |
-| TIN-14: the broker restarted | step 6 | not run yet - integration |
-| case 20, DBL-02: restarts; migrations once; first-start scripts once | step 7 | not run yet - integration |
-| case 21, TIN-15 (logs); DBL-05 (128 MiB, never killed for memory) | step 8 | not run yet - integration |
+| DBL-03: not ready during the first start, then healthy | step 0 | pass (integration of phase D) |
+| case 20: `release.loaded`; migrations applied once; `live.wall`, `live.cell`; `/readyz` | step 1, `test_case20_*` | pass (integration of phase D) |
+| case 7, TIN-01 (25 and 1,000 ticks), TIN-05 | `test_case7_*`, `test_tin01_*` | pass (integration of phase D) |
+| cases 8 to 11, TIN-04 | `test_case8_*` to `test_case11_*`, `test_tin04_*` | pass (integration of phase D) |
+| case 12, TIN-02; case 13, TIN-03; TIN-08 | `test_case12_*`, `test_case13_*`, `test_tin08_*` | pass (integration of phase D) |
+| TIN-06: a US tick refused by the database | `test_tin06_*` | pass (integration of phase D) |
+| TIN-10, case 18: `tick_writer` cannot change history or read build sources | `test_tin10_*` | pass (integration of phase D) |
+| DBL-01, DBL-04, DBL-05 (version) | `test_dbl01_*`, `test_dbl04_*`, `test_dbl05_*` | pass (integration of phase D) |
+| DBL-06 to DBL-08, case 17: no setting no row; `{}`; `{M-EU-001}`; the M-EU-002 row hidden | `test_dbl06_*` to `test_dbl08_*` | pass (integration of phase D) |
+| DBL-09, case 18: the reader cannot write or switch the filter off; the writer cannot change the wall list or region | `test_dbl09_*` | pass (integration of phase D) |
+| DBL-10: newer stays when an older follows (upsert and plain update) | `test_dbl10_*` | pass (integration of phase D) |
+| DBL-11: walls NULL, other residency, unknown wall, unsorted walls, other source refused | `test_dbl11_*` | pass (integration of phase D) |
+| freshness reported to catalog-api | `test_freshness_*` | pass (integration of phase D) |
+| case 14, TIN-09: audit down, then back | step 3 | pass (integration of phase D) |
+| case 16: live-db down, then back | step 4 | pass (integration of phase D) |
+| case 15, TIN-07: killed after the record commit | step 5 | pass (integration of phase D) |
+| TIN-14: the broker restarted | step 6 | pass (integration of phase D) |
+| case 20, DBL-02: restarts; migrations once; first-start scripts once | step 7 | pass (integration of phase D) |
+| case 21, TIN-15 (logs); DBL-05 (128 MiB, never killed for memory) | step 8 | pass (integration of phase D) |
 
 ## L3 - `sh services/tick-ingest/checks/l3.sh` (on the running platform)
 

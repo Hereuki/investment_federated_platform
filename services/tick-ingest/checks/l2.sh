@@ -22,7 +22,7 @@
 #   7  tick-ingest-eu and live-db-eu restarted: migrations once, first-start scripts once (case 20, DBL-02)
 #   8  the logs of tick-ingest-eu hold no tick value (case 21, TIN-15); memory within 128 MiB (DBL-05)
 #
-# Written in branch 30; not run yet (the owner's decision: L2 runs at integration).
+# Written in branch 30; first run at the integration of phase D: all steps ok (278 s).
 set -u
 export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /paths in arguments
 

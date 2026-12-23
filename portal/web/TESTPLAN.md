@@ -1,39 +1,79 @@
 # Test plan: portal/web
 
-Unit tests with `vitest`, in `src/cell.test.ts` and `src/App.test.tsx`. They run in a build
-stage, together with the TypeScript type check:
+The cases of `docs/test-plans/web-app.md` (WEB-xx) and of `docs/contracts/api/web.md`, section 11
+(Wxx, WBx), as far as branch 23 delivers them. Unit and component tests use Vitest with Testing
+Library and jsdom, against a mocked `fetch` and a fake `EventSource` (`src/test/fakes.tsx`); the
+example bodies are those of `portal.md` (`src/test/fixtures.ts`).
 
 ```
-docker build -f portal/web/Dockerfile --target test .
+docker build -f portal/web/Dockerfile --target test .     # WEB-01, WEB-02 and every unit test
+docker build -f portal/web/Dockerfile --target build .    # production build + WB9
+COMPOSE="docker compose -p ifp-main" sh portal/web/checks/slice_browser.sh   # the slice in Chromium (author's L4 smoke)
 ```
 
-The same tests run again when the front door is built
-(`docker build -f deploy/images/edge/Dockerfile --target test .`).
+The type check and the unit tests also run when the front door is built
+(`docker build -f deploy/images/edge/Dockerfile --target test .`, stage `web-test`).
 
-## What it must do
+## Acceptance of branch 23 (WEB-01 to WEB-06)
+
+| Id | What | Where | Result |
+|---|---|---|---|
+| WEB-01 | Type check (`tsc --noEmit`, TypeScript 7.1.2), lint (`oxlint --deny-warnings`, 188 rules), unit tests (`vitest run`) in the Node build stage; the build fails otherwise | `Dockerfile`, stage `test` | pass |
+| WEB-02 | The client written again from `portal/api-contract/portal.openapi.json` equals the committed `src/api/generated` byte for byte | `scripts/api-check.mjs` (`npm run api:check`), stage `test` | pass (66 files). Also shown to fail: one edited generated file, and a changed document (`maxItems` 2 -> 3), each exit 1 with the file named |
+| WEB-03 | Event-stream reader: events in order; a dropped connection resumes with the last event id and draws nothing twice; an `error` event becomes a visible event and `done` closes the source; `stream_interrupted` is not shown; lost after five reconnects; one stream per tab | `src/api/turnStream.test.ts` (10 tests) | pass |
+| WEB-04 | A sentence with no citation, and one whose only citation is not verified, is shaded "not backed by a cited fact" | `src/answer/answer.test.tsx`, "AnswerText" | pass |
+| WEB-05 | Time tab with as-of 18 Dec 2026 and known-at 21 Dec 2026: "True as of 18 Dec 2026, as known on 21 Dec 2026" | `src/answer/answer.test.tsx`, "TimeTab" | pass |
+| WEB-06 | Withheld with count 12 and the standing flag: "12 items are outside your view..." and the standing notice, nothing else, even when the event carries per-answer, per-type or per-entity fields | `src/answer/answer.test.tsx`, "WithheldTab" | pass |
+
+## What it must do (web.md 11)
 
 | # | Case | Test |
 |---|---|---|
-| 1 | Port 8080 is the EU portal. | `cellFromPort` - knows the EU portal port |
-| 2 | Port 8081 is the US portal. | `cellFromPort` - knows the US portal port |
-| 3 | The page names the EU cell and says the stack is a skeleton. | the placeholder page - names the EU cell and says the stack is a skeleton |
-| 4 | The page names the US cell. | the placeholder page - names the US cell |
-| 5 | The code passes the TypeScript type check. | `npm run typecheck` in the same stage |
+| W3 | Facts, Time, Withheld, Receipt drawn from the example of portal.md 7.4 (Graph: later build) | `answer.test.tsx`: FactsTab, TimeTab, WithheldTab, ReceiptTab, AnswerView |
+| W4 | sentence without a marker; sentence whose only citation is not verified | `answer.test.tsx`: AnswerText |
+| W8 | stream drops after event 5 and comes back: no event drawn twice, the turn completes | `turnStream.test.ts`; `conversation.test.tsx` "draws no event twice" |
+| W9 | `done` without `text`: `GET /api/v1/turns/{id}` is read and the turn drawn | `conversation.test.tsx` |
+| W12 | every changing request carries the CSRF header with the cookie's value | `http.test.ts`; Cancel and Sign out in the screen tests |
+| WB1 | the model route line is on the page before Send is enabled; `shown_model_routes` equals the routes named | `text.test.ts` (every case of section 7); `screens.test.tsx` (the request body) |
+| WB2 | no model permitted: Send disabled, no `POST /api/v1/turns` | `screens.test.tsx`; `text.test.ts` |
+| WB3 | nothing in browser storage | lint rule `no-restricted-globals` (localStorage, sessionStorage, indexedDB, caches); `localStorage`/`sessionStorage` empty after the Ask and Answer tests; in Chromium: `checks/slice_browser.mjs` |
+| WB5 | no question text in an address | `screens.test.tsx` (every request address); Chromium |
+| WB7 | Withheld renders the sentences of 5.5 and nothing else | `answer.test.tsx` |
+| WB9 | the built files contain no 8080, 8081, localhost address or service name; only `index.html`, `favicon.svg`, `assets/<name>.<hash>.js|css` | `scripts/check-dist.mjs`, stage `build` |
+| 5.1 | sign-in: cell badge, sentence, plain link with a safe `next`; signed-in person sent on | `screens.test.tsx` "sign-in" |
+| 4.3 | frame: cell badge and switch (EU and US), person, menu by `me.areas`, context band (last used after a reload) | `screens.test.tsx` "the frame" |
+| 5.2 | context picker: cards, last used, `PUT /api/v1/contexts/last`, opens Ask | `screens.test.tsx` |
+| 5.3 | Ask: Automatic / Latest by default, suggestion fills without sending, Enter sends and Shift+Enter does not, agent and time pair as chosen, a date in the future keeps Send disabled, counter from 1800 and at most 2000, refusal keeps the text | `screens.test.tsx` "Ask" |
+| 5.4 | progress lines replaced by each new one; no answer text before `done` (fix A3); "Evidence verified" from the receipt; Cancel; "The connection was lost" and "Reload answer"; "change" shows each alternative's model route, cancels, sends the same question to the named agent | `conversation.test.tsx` |
+| - | the typed client builds only paths under `/api/v1`; `next` and the events address are never another site | `generated.test.ts` |
+| - | sign-out: `POST /api/v1/auth/logout` with CSRF, data dropped, sign-in screen | `screens.test.tsx` |
+| 10 | `me` fails: "The portal cannot be reached" with "Try again"; unknown route: "There is no such page" | `screens.test.tsx` |
 
-## What it must refuse
+## Each refusal (web.md 11)
 
 | # | Case | Test |
 |---|---|---|
-| 10 | Any other port gives no cell: 8082, 5173, an empty or missing port, and a name such as `toString` that every object has. | `cellFromPort` - refuses to guess for any other port |
-| 11 | On an unknown address the page does not claim a cell. | the placeholder page - does not claim a cell on an unknown address |
+| W20 | the sentence, reference and action are the same as HTTP error and as `error` event | `screens.test.tsx` (HTTP 403 with reference); `conversation.test.tsx` (event with reference and "Try again"); one component, `RefusalPanel` |
+| W21 | a code missing from the table: its `message` and "(code: ...)" | `text.test.ts` |
+| - | every code of portal.md 6, 7.4, 7.7 and 8.4 has an entry in `src/text/refusals.ts` | `text.test.ts` |
+| W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (the build flow itself: branch 27, WEB-14) |
+| W23 | 401 on any call: data dropped, `/signin?next=<route>` | `http.test.ts`; `screens.test.tsx` |
+| W25 | 403 `csrf_failed`: one `GET /api/v1/me`, one retry, then the error | `http.test.ts` |
+| W26 | `/signin?error=` each of the four codes | `screens.test.tsx` |
+| W27 | stored turn `restricted_since`, `erased`, `none`; 403 `not_entitled`; also `shown` without a receipt (not shown, never as verified) and `pending` (the stream opens) | `conversation.test.tsx` |
+| W29 | empty context list: the sentence of 5.2; Ask cannot be reached | `screens.test.tsx` |
 
-## Served pages
+## Not in this branch
 
-That the built page is served on ports 8080 and 8081, that unknown paths get the page, and
-that its files are cached correctly is tested with the front door:
-`deploy/images/edge/TESTPLAN.md`, cases 5 to 7.
+| Case | Delivered by |
+|---|---|
+| WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
+| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14; 31: WEB-20, WEB-21; 32: WEB-15, 16, 19, 22; 36: the rest) |
+| W5, W6, W7 (follow-up, feedback, pin, History, Library) | branch 32; the screens are placeholders here |
+| W11, W15, W16, W24, W28 (steward and oversight) | branch 31 |
+| W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |
+| Graph tab | a later branch (React Flow with elkjs); the tab says so |
 
-## Not tested
+## Measured
 
-- The page in a real browser*.
-- Live reload of the development server (`ifp/web-dev`)*.
+See `README.md`, "Measured".

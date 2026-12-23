@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "react-perf", "import", "jsx-a11y", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      { "name": "localStorage", "message": "Nothing is stored in the browser (web.md 4.2)." },
+      { "name": "sessionStorage", "message": "Nothing is stored in the browser (web.md 4.2)." },
+      { "name": "indexedDB", "message": "Nothing is stored in the browser (web.md 4.2)." },
+      { "name": "caches", "message": "Nothing is stored in the browser (web.md 4.2)." }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "react-perf/jsx-no-new-function-as-prop": "off",
+    "react-perf/jsx-no-new-object-as-prop": "off",
+    "react-perf/jsx-no-new-array-as-prop": "off",
+    "react-perf/jsx-no-jsx-as-prop": "off",
+    "import/no-unassigned-import": "off"
+  },
+  "ignorePatterns": ["src/api/generated/**", "dist/**", "node_modules/**"]
+}

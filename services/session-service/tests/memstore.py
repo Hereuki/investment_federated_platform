@@ -11,11 +11,13 @@ import datetime
 from ifp_common.errors import IfpError
 
 from app.store import UNAVAILABLE_CODE, UNAVAILABLE_MESSAGE, BudgetExhausted
+from memapprovals import MemApprovals
 
 
-class MemoryStore:
+class MemoryStore(MemApprovals):
     def __init__(self):
         self.rows: dict[str, dict] = {}
+        self.approval_rows: dict[str, dict] = {}
         self.up = True
         self.rolled_back = 0
         self.closed = False

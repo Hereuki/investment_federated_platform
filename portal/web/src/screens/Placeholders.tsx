@@ -1,5 +1,6 @@
-// Screens beyond the slice (web.md 5.6 to 5.9). They are listed in the menu, so they exist,
-// but they make no call and hold no data in this build. Each names the branch that builds it.
+// Screens beyond the slice (web.md 5.6, 5.7; the steward and oversight areas of 5.8 and 5.9 are in
+// screens/stewardship/). They are listed in the menu, so they exist, but they make no call and
+// hold no data in this build. Each names the branch that builds it.
 
 import { Link } from "react-router";
 
@@ -17,8 +18,6 @@ function NotYet({ title, branch }: { title: string; branch: string }) {
 
 export const History = () => <NotYet title="History" branch="the history branch (32)" />;
 export const Library = () => <NotYet title="Library" branch="the history branch (32)" />;
-export const Steward = () => <NotYet title="Steward area" branch="the steward and oversight branch (31)" />;
-export const Oversight = () => <NotYet title="Oversight area" branch="the steward and oversight branch (31)" />;
 
 export function NotFound() {
   return (

@@ -11,7 +11,9 @@ import { Frame } from "./components/Frame";
 import { Ask } from "./screens/Ask";
 import { ContextPicker } from "./screens/ContextPicker";
 import { Conversation } from "./screens/Conversation";
-import { Help, History, Library, NotFound, Oversight, Steward } from "./screens/Placeholders";
+import { Help, History, Library, NotFound } from "./screens/Placeholders";
+import { Oversight } from "./screens/stewardship/Oversight";
+import { Steward } from "./screens/stewardship/Steward";
 import { SignIn } from "./screens/SignIn";
 import { useMemory } from "./state/memory";
 import { dropSession, useChosenContext, useMe } from "./state/queries";
@@ -86,8 +88,8 @@ export function App() {
         <Route path="/c/:conversationId" element={guarded(<Conversation me={m} />)} />
         <Route path="/history" element={guarded(<History />)} />
         <Route path="/library" element={guarded(<Library />)} />
-        <Route path="/steward/*" element={guarded(<Steward />)} />
-        <Route path="/oversight/*" element={guarded(<Oversight />)} />
+        <Route path="/steward/*" element={guarded(<Steward me={m} />)} />
+        <Route path="/oversight/*" element={guarded(<Oversight me={m} />)} />
         <Route path="*" element={guarded(<NotFound />)} />
       </Routes>
     </Frame>

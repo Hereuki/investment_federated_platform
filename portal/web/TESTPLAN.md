@@ -63,14 +63,23 @@ The type check and the unit tests also run when the front door is built
 | W27 | stored turn `restricted_since`, `erased`, `none`; 403 `not_entitled`; also `shown` without a receipt (not shown, never as verified) and `pending` (the stream opens) | `conversation.test.tsx` |
 | W29 | empty context list: the sentence of 5.2; Ask cannot be reached | `screens.test.tsx` |
 
+## Branch 31: the steward and oversight areas
+
+| Case | What | Where | State |
+|---|---|---|---|
+| W11 | each steward table loads through its relayed path, same-origin, no Authorization header | `stewardship.test.tsx` "the steward area" | passes; the e2e half (real sign-ins) is branch 36 |
+| W15, WEB-20 | without an approved window the "All walls" switch asks for a second person and sends nothing; with one, a countdown shows the time left, the approval id is sent and walled rows appear; entity addresses shown as opaque ids; "My requests" asks with a reason from the list and cancels | `stewardship.test.tsx` "all walls for a data steward" | passes (L1); WEB-20 as L4 with the real platform: `services/oversight-service/checks/stack_check.sh` (API path) and branch 36 (browser), not run yet - integration |
+| W16, WEB-21 | the forms post the bodies of 5.9 (add, lift with `reason_code` in the query, erasure), no free-text field; the screen says a second person must decide, offers no Approve on one's own request, and shows the platform's `same_person` refusal when bypassed; the execution in words | `stewardship.test.tsx` "the oversight area" | passes (L1); L4 half as WEB-20 |
+| W24 | 403 `fresh_sign_in_required`: "Sign in again" loads `/api/v1/auth/login?fresh=1&next=<route>` | `stewardship.test.tsx` | passes |
+| W28 | an area opened by its address without the role: the refusal panel, no table, no menu entry | `stewardship.test.tsx` | passes |
+
 ## Not in this branch
 
 | Case | Delivered by |
 |---|---|
 | WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
-| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14; 31: WEB-20, WEB-21; 32: WEB-15, 16, 19, 22; 36: the rest) |
+| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14; 32: WEB-15, 16, 19, 22; 36: the rest). WEB-20, WEB-21 (branch 31): see below |
 | W5, W6, W7 (follow-up, feedback, pin, History, Library) | branch 32; the screens are placeholders here |
-| W11, W15, W16, W24, W28 (steward and oversight) | branch 31 |
 | W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |
 | Graph tab | a later branch (React Flow with elkjs); the tab says so |
 

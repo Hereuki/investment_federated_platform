@@ -26,7 +26,6 @@ Exit code 0 only when every check is ok. When this file is fed to Python after b
 stream on stdin), the browser's names are already defined.
 """
 
-from __future__ import annotations
 
 import datetime
 import json

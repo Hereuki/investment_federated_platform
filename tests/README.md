@@ -94,9 +94,12 @@ network at all): `sh tests/embedding/check.sh`. Every line must start with `ok`;
 
 `sh tests/skeleton/check.sh` checked the empty skeleton: all containers healthy, the five ports,
 barriers between the networks from 12 places, the front door's placeholder pages and stub answers,
-no Keycloak administrator. **It no longer fits the finished platform**: its front-door part expects
-the placeholder pages and "not built yet" (501) answers, and it reads only the project `ifp`. What
-it checked is now covered, from every container and in more depth, by the barrier suite (parts 2
-and 3: networks, ports, the front door's paths, Keycloak's admin console), the front-door check
-(`deploy/images/edge/checks/stack_check.sh`) and the Keycloak check
-(`deploy/images/keycloak/tests/stack.sh`).
+no Keycloak administrator. **As a whole it no longer fits the finished platform**: its front-door
+part expects the placeholder pages and "not built yet" (501) answers, and it reads only the project
+`ifp`. Parts 2 to 6 are covered, from every container and in more depth, by the barrier suite
+(parts 2 and 3: networks, ports, the front door's paths, Keycloak's admin console), the front-door
+check (`deploy/images/edge/checks/stack_check.sh`) and the Keycloak check
+(`deploy/images/keycloak/tests/stack.sh`). Part 1 (every container healthy or ended 0, every
+volume named, the running containers the same as the Compose file's) is still the only running-stack
+check of CPS-06, CPS-23 and CPS-29 (`tests/compose/TESTPLAN.md`). Its probe image is also used by
+`deploy/images/opa/tests/stack/compose.yaml`.

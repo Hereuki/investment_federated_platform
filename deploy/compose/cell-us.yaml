@@ -299,6 +299,7 @@ services:
       keys-init-us: {condition: service_completed_successfully}
       platform-db-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "us"}
 
   # [access] service. Dynamic state only: builds, slots and what is live; the build-request queue;
@@ -387,6 +388,7 @@ services:
       keys-init-us: {condition: service_completed_successfully}
       platform-db-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: access, ifp.cell: "us"}
 
   # [access] service. People's way in. Lists working contexts, proposes the agent, obtains the
@@ -1029,6 +1031,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1075,6 +1078,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1121,6 +1125,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1167,6 +1172,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1213,6 +1219,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1259,6 +1266,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1305,6 +1313,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1351,6 +1360,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1397,6 +1407,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
@@ -1443,6 +1454,7 @@ services:
       volumes-init-us: {condition: service_completed_successfully}
       keys-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "us"}
 
   # [serving] service. Turns text into 384-number vectors with one shared model (bge-small-en-v1.5),
@@ -1765,6 +1777,7 @@ services:
       image-tick-replay: {condition: service_started}
       kafka-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "us"}
 
   # [stream] service. Latest tick values only, in a small database of its own, under row-level
@@ -1853,6 +1866,7 @@ services:
       ingest-batch-us: {condition: service_completed_successfully}
       audit-service-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "us"}
 
   # [steward] service. The query API image in steward mode: free-form read-only SPARQL for stewards
@@ -2082,6 +2096,7 @@ services:
       keys-init-us: {condition: service_completed_successfully}
       volumes-init-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "us"}
 
   # [systems] service. The separate door for other internal systems, on 127.0.0.1. Forwards three
@@ -2114,6 +2129,7 @@ services:
     depends_on:
       image-api-door: {condition: service_started}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "us"}
 
   # [systems] service. A tiny registered system (sample-dashboard). Every 60 seconds it signs in
@@ -2157,6 +2173,7 @@ services:
       keys-init-us: {condition: service_completed_successfully}
       api-door-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: systems, ifp.cell: "us"}
 
   # [audit] service. The audit trail: hash-chained events, encrypted payloads, per-person keys.
@@ -2275,6 +2292,7 @@ services:
       audit-db-us: {condition: service_healthy}
       audit-anchor-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: audit, ifp.cell: "us"}
 
   # [xregion] service. The query API image in xregion mode: answers the cross-region broker with

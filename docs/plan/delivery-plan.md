@@ -543,6 +543,8 @@ All of these start from S1 and can be built in parallel, except where noted.
 - **Depends on**: 35, 36. **Parallel with**: nothing.
 - **Acceptance checks**: the definition of done below, item by item.
 - **Merge gate**: the definition of done.
+- **Status**: built. The clean run, its figures and the checks run are in `docs/runbook.md`; the open points
+  it found are in `docs/design/left-out.md`, section 6.
 
 ## 5. The branches at a glance
 
@@ -597,12 +599,12 @@ is widened, and the real models come after the stub has carried the first answer
 | # | Risk | What we do about it |
 |---|---|---|
 | 1 | **The skeleton is harder than it looks**: 121 containers (102 standing, 19 jobs) and 72 networks with explicit address ranges, health checks for images with no shell, start order with one-shot jobs. If it is wrong, every later branch suffers | It is the first branch and has its own test plan (`compose-files.md`). The network table and call matrix are tested against the files from day one |
-| 2 | **The machine is too small.** The memory limits of the default start add up to exactly 49,152 MiB (48 GiB) and the minimum is 32 GB; the idle skeleton was measured at about 9.2 GiB, the real services are not measured yet* | Limits on every service; `preflight` warning; `LOCAL_ROUTE=stub` for weak machines; measure after branches 01, 16 and 28, not only at the end |
+| 2 | **The machine is too small.** The memory limits of the default start add up to exactly 49,152 MiB (48 GiB) and the minimum is 32 GB; the idle skeleton was measured at about 9.2 GiB; the whole platform with the real local model at about 19 GiB (branch 37, `docs/runbook.md`) | Limits on every service; `preflight` warning; `LOCAL_ROUTE=stub` for weak machines; measure after branches 01, 16 and 28, not only at the end |
 | 3 | **The Ontop supervisor is our own and untested***: stopping and starting Java in place, the admission check, memory under load | Branch 14 comes early in the slice; ONT-06 to ONT-17 at L2; the fallback "translate at build time" is kept alive (QRY-29) |
 | 4 | **The small local model cannot plan tool calls** or is too slow on a processor* | The `guided` plan mode; the stub carries all barrier tests; branch 28 records time and pass rate; the owner sets the pass mark |
 | 5 | **The token chain is new.** A mistake is a wall breach | Formats written once (branch 02), implemented once (branch 03), with the refusal cases as unit tests before any service uses them; the hostile agent |
 | 6 | **Parallel branches collide** in the cell template, `generated/` and the shared services touched in phase D | Small separate commits in shared files; re-render and regenerate after every merge; the "generated files are current" gate |
-| 7 | **The first start is very long** (image builds, a 2.33 GB download, data generation, sixteen builds with embeddings on a processor), so the start check slows every merge* | The stub route and a slim cell for most gates; Docker's build cache; first builds do not block the stack; the full default start is required only at milestones |
+| 7 | **The first start is very long** (image builds, a 2.33 GB download, data generation, sixteen builds with embeddings on a processor), so the start check slows every merge: measured in branch 37, 518 s from the built images to the banner, 13.6 minutes from nothing | The stub route and a slim cell for most gates; Docker's build cache; first builds do not block the stack; the full default start is required only at milestones |
 | 8 | **Browser tests cannot reach `localhost` doors from inside a container*** (sign-in redirects name `localhost:8082`) | Solved in branch 36 with a host mapping in the runner; flagged now so the door rules in branch 24 do not make it harder |
 | 9 | **Versions read from documents turn out not to fit together*** (Django with its test tools, the typed-client generator, the MCP library) | Exact pins in lock files in the branch that first builds each image; the design page is corrected in the same branch |
 | 10 | **The cross-region slice is not ready for a review in time** | Nothing depends on branch 34; it can be left out and listed |

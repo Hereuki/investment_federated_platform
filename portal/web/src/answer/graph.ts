@@ -3,8 +3,10 @@
 // `subject.class`); for each entry of a cited fact's `values` whose value is a string that equals
 // another node's id, or is shaped like an id, a node for that id and a link from the subject,
 // labelled with the column name. A fact of a total (subject id null) draws nothing.
+// Branch 38: the kind of each node (its colour and shape), and what the details panel says.
 
 import type { Citation, EvidenceItem } from "../api/content";
+import { kindOf, type NodeKind } from "../theme/palette";
 
 export const ID_SHAPE = /^[A-Z]{2,4}(-[A-Z0-9]+)+$/;
 
@@ -48,18 +50,96 @@ export function graphOf(evidence: EvidenceItem[], citations: Citation[]): Graph 
   return { nodes: [...nodes.values()], links: [...links.values()] };
 }
 
-const COLOURS = ["#1f4e79", "#2e7d32", "#8e24aa", "#c62828", "#ef6c00", "#00838f", "#5d4037", "#3949ab"];
+// ---------------------------------------------------------------------------------------------
+// Branch 38: colour and shape by kind of node (palette.ts, NODE_LOOKS). A subject's kind comes from
+// its ontology class; a node that is only a value (no class) gets the kind its id names by its
+// prefix in the demo world's ids (FND-..., ISS-...), or "other".
+// ---------------------------------------------------------------------------------------------
 
-/** A colour per ontology class, the same for the same class in every answer. */
-export function colourOf(cls: string | null): string {
-  if (!cls) return "#6b7280";
-  let h = 0;
-  for (const ch of cls) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLOURS[h % COLOURS.length];
+const PREFIX_KINDS: Record<string, NodeKind> = {
+  MND: "mandate",
+  MDT: "mandate",
+  PRT: "portfolio",
+  FND: "fund",
+  HLD: "holding",
+  INS: "instrument",
+  VEN: "instrument",
+  ISS: "issuer",
+  SEC: "issuer",
+  FAC: "factor",
+  FEX: "factor",
+  BMK: "benchmark",
+  MAC: "benchmark",
+  CLI: "client",
+  CCT: "client",
+  PER: "person",
+  REG: "regulation",
+  JUR: "regulation",
+  ESG: "esg",
+  EST: "esg",
+  DEAL: "event",
+};
+
+export function nodeKind(node: GraphNode): NodeKind {
+  if (node.cls) return kindOf(node.cls);
+  const prefix = /^([A-Z]{2,4})-/.exec(node.id)?.[1] ?? "";
+  return PREFIX_KINDS[prefix] ?? "other";
 }
 
-export const NODE_HEIGHT = 36;
+/** The agent best placed to say more about a kind of node (role_agents.yaml's agents). */
+export const KIND_AGENTS: Record<NodeKind, string | null> = {
+  mandate: "client",
+  portfolio: "risk",
+  fund: "ops",
+  holding: "risk",
+  instrument: "trading",
+  issuer: "research",
+  factor: "risk",
+  benchmark: "risk",
+  client: "client",
+  person: "research",
+  regulation: "client",
+  esg: "research",
+  event: "research",
+  other: null,
+};
+
+export interface NodeDetails {
+  /** The markers of the cited facts that name the node (as subject or as a value). */
+  markers: number[];
+  /** The first of those facts: "Show in Facts" opens the Facts tab at it. */
+  firstFactId: string | null;
+  sources: string[];
+  linksOut: GraphLink[];
+  linksIn: GraphLink[];
+}
+
+export function nodeDetails(graph: Graph, evidence: EvidenceItem[], citations: Citation[], id: string): NodeDetails {
+  const facts = new Map(evidence.flatMap((item) => item.envelope.facts).map((f) => [f.fact_id, f]));
+  const markers: number[] = [];
+  const sources = new Set<string>();
+  let firstFactId: string | null = null;
+  for (const c of [...citations].sort((a, b) => a.marker - b.marker)) {
+    const f = facts.get(c.fact_id);
+    if (!f) continue;
+    const names = f.subject.id === id || Object.values(f.values).some((v) => v === id);
+    if (!names) continue;
+    if (!markers.includes(c.marker)) markers.push(c.marker);
+    firstFactId ??= f.fact_id;
+    if (f.provenance.data_product) sources.add(f.provenance.data_product);
+  }
+  return {
+    markers,
+    firstFactId,
+    sources: [...sources],
+    linksOut: graph.links.filter((l) => l.from === id),
+    linksIn: graph.links.filter((l) => l.to === id),
+  };
+}
+
+/** A node: the kind's name on a first line, the label under it. */
+export const NODE_HEIGHT = 56;
 const MAX_LABEL = 32;
 /** The text drawn in a node: a long label is cut (the whole label is in the node's title). */
 export const shortLabel = (label: string) => (label.length > MAX_LABEL ? `${label.slice(0, MAX_LABEL - 1)}\u2026` : label);
-export const nodeWidth = (label: string) => Math.max(80, 7.6 * shortLabel(label).length + 24);
+export const nodeWidth = (label: string) => Math.max(150, Math.round(7.4 * shortLabel(label).length + 32));

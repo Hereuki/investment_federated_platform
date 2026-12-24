@@ -3,10 +3,20 @@
 // suggested questions and the recent conversations, and nothing new is asked of the platform.
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ContextList } from "../api/generated/model";
 import { mockApi, ok, renderApp } from "../test/fakes";
-import { CONTEXTS, ME_EU, SUGGESTIONS, TURN_CREATED } from "../test/fixtures";
+import { askAboutQuestion } from "../answer/GraphTab";
+import {
+  CONTEXTS,
+  CONVERSATION_ID,
+  conversation,
+  ME_EU,
+  SUGGESTIONS,
+  TURN_CREATED,
+  TURN_ID,
+  turnRead,
+} from "../test/fixtures";
 import { AGENT_ICON_PATHS } from "../theme/icons";
 
 const RISK = CONTEXTS.items[0].agents[0];
@@ -129,5 +139,35 @@ describe("one look per agent on Ask (branch 38)", () => {
     const option = list.getByRole("button", { name: /^Compliance agent/ });
     expect(option.getAttribute("data-agent")).toBe("automatic");
     expect(iconPath(option)).toBe(AGENT_ICON_PATHS.automatic);
+  });
+});
+
+describe('"Ask the <agent> about it" on the Graph tab (branch 38)', () => {
+  it("opens Ask in the conversation's context with that agent and the question in the box, and sends nothing", async () => {
+    vi.stubGlobal(
+      "DOMMatrixReadOnly",
+      class {
+        m22 = 1;
+      },
+    );
+    const { calls } = mockApi({
+      "GET /api/v1/me": ok(ME_EU),
+      "GET /api/v1/contexts": ok(TWO_AGENTS),
+      "GET /api/v1/contexts/eu-m001/suggestions": ok(SUGGESTIONS),
+      "GET /api/v1/conversations?archived=false&context_id=eu-m001": ok({ items: [], next_cursor: null }),
+      [`GET /api/v1/conversations/${CONVERSATION_ID}`]: ok(conversation("answered")),
+      [`GET /api/v1/turns/${TURN_ID}`]: ok(turnRead()),
+    });
+    renderApp(`/c/${CONVERSATION_ID}`);
+    fireEvent.click(await screen.findByRole("tab", { name: "Graph" }));
+    const panel = await screen.findByRole("complementary", { name: "Selected node" });
+    fireEvent.change(within(panel).getByRole("combobox", { name: "Thing shown here" }), { target: { value: "PRT-EU-M001" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask the Risk agent about it" }));
+    const box = (await screen.findByRole("textbox", { name: "Your question" })) as HTMLTextAreaElement;
+    expect(box.value).toBe(askAboutQuestion("PRT-EU-M001"));
+    expect((screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement).value).toBe("risk");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    // the question is in no address
+    expect(calls.every((c) => !c.url.includes("know"))).toBe(true);
   });
 });

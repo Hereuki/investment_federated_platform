@@ -64,6 +64,8 @@ function schemeVariables(scheme: Scheme): Record<string, string> {
     "--ifp-danger-text": s.dangerText,
     "--ifp-danger-bg": s.dangerBg,
     "--ifp-danger-border": s.dangerBorder,
+    "--ifp-graph-link": scheme === "light" ? "#868e96" : "#8a8a8a",
+    "--ifp-graph-dots": scheme === "light" ? "#dee2e6" : "#3b3b3b",
   };
   for (const agent of AGENT_IDS) {
     const t = agentTokens(agent, scheme);

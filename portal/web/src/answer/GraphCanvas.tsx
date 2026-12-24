@@ -4,8 +4,17 @@
 // elkjs are one chunk, loaded when the tab is first opened (GraphTab.tsx).
 //
 // Each node carries data-node-id; each link data-from, data-to and data-label.
+//
+// Branch 38 (the approved mock-up "Answer, Graph tab"): each node shows its kind and its label in
+// the kind's colour and shape (box, pill, dashed box; palette.ts), links carry their labels, a
+// link to or from a factor is drawn in the factor colour, the background is dotted, the zoom and
+// fit buttons sit bottom left, and the chosen node (click, or Enter on a focused node) is ringed
+// and shown in the details panel beside the picture. Light and dark come from the theme's CSS
+// variables (styles.css), not from React Flow's own colour modes.
 
 import {
+  Background,
+  BackgroundVariant,
   BaseEdge,
   Controls,
   getSmoothStepPath,
@@ -13,6 +22,7 @@ import {
   MarkerType,
   Position,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type EdgeProps,
   type Node,
@@ -20,23 +30,36 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import { useEffect, useState } from "react";
-import { colourOf, NODE_HEIGHT, nodeWidth, shortLabel, type Graph, type GraphNode } from "./graph";
+import { useEffect, useState, type CSSProperties } from "react";
+import { NODE_LOOKS } from "../theme/palette";
+import { NODE_HEIGHT, nodeKind, nodeWidth, shortLabel, type Graph, type GraphNode } from "./graph";
 
 type EntityNode = Node<{ entity: GraphNode }, "entity">;
-type LinkEdge = Edge<{ from: string; to: string; label: string }, "link">;
+type LinkEdge = Edge<{ from: string; to: string; label: string; factor: boolean }, "link">;
 
-function EntityBox({ data, width, height }: NodeProps<EntityNode>) {
+function EntityBox({ data, width, height, selected }: NodeProps<EntityNode>) {
   const { entity } = data;
+  const kind = nodeKind(entity);
+  const look = NODE_LOOKS[kind];
+  const style = {
+    width,
+    height,
+    "--node-colour": `var(--ifp-node-${kind}-colour)`,
+    "--node-fill": `var(--ifp-node-${kind}-fill)`,
+  } as CSSProperties;
   return (
     <div
       className="graph-node"
       data-node-id={entity.id}
+      data-kind={kind}
+      data-shape={look.shape}
+      data-selected={selected ? "true" : undefined}
       title={entity.cls ? `${entity.label} (${entity.cls} ${entity.id})` : entity.id}
-      style={{ background: colourOf(entity.cls), width, height }}
+      style={style}
     >
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      {shortLabel(entity.label)}
+      <span className="graph-node-kind">{look.label}</span>
+      <span className="graph-node-label">{shortLabel(entity.label)}</span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
   );
@@ -45,17 +68,21 @@ function EntityBox({ data, width, height }: NodeProps<EntityNode>) {
 function LinkLine(props: EdgeProps<LinkEdge>) {
   const { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd } = props;
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const colour = data?.factor ? "var(--ifp-node-factor-colour)" : "var(--ifp-graph-link)";
   return (
     <g className="graph-link" data-from={data?.from} data-to={data?.to} data-label={data?.label}>
       <BaseEdge
         id={id}
         path={path}
         markerEnd={markerEnd}
+        style={{ stroke: colour, strokeWidth: 1.5 }}
         label={data?.label}
         labelX={labelX}
         labelY={labelY}
-        labelBgPadding={[4, 2]}
-        labelBgBorderRadius={3}
+        labelStyle={{ fill: data?.factor ? "var(--ifp-node-factor-colour)" : "var(--ifp-dimmed)", fontSize: 11 }}
+        labelBgStyle={{ fill: "var(--ifp-card)", stroke: "var(--ifp-border)" }}
+        labelBgPadding={[6, 2]}
+        labelBgBorderRadius={6}
       />
     </g>
   );
@@ -72,7 +99,7 @@ export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "RIGHT",
-      "elk.spacing.nodeNode": "24",
+      "elk.spacing.nodeNode": "28",
       "elk.layered.spacing.nodeNodeBetweenLayers": "90",
     },
     children: graph.nodes.map((n) => ({ id: n.id, width: nodeWidth(n.label), height: NODE_HEIGHT })),
@@ -80,6 +107,7 @@ export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges
   };
   const laid = await elk.layout(input);
   const at = new Map((laid.children ?? []).map((c) => [c.id, c]));
+  const kinds = new Map(graph.nodes.map((n) => [n.id, nodeKind(n)]));
   const nodes: EntityNode[] = graph.nodes.map((n) => {
     const w = nodeWidth(n.label);
     return {
@@ -95,20 +123,41 @@ export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges
         { type: "source", position: Position.Right, x: w, y: NODE_HEIGHT / 2, width: 1, height: 1 },
       ],
       connectable: false,
+      ariaLabel: `${NODE_LOOKS[kinds.get(n.id) ?? "other"].label}: ${n.label}`,
     };
   });
-  const edges: LinkEdge[] = graph.links.map((l, i) => ({
-    id: `link-${i}`,
-    type: "link",
-    source: l.from,
-    target: l.to,
-    data: { from: l.from, to: l.to, label: l.label },
-    markerEnd: { type: MarkerType.ArrowClosed },
-  }));
+  const edges: LinkEdge[] = graph.links.map((l, i) => {
+    const factor = kinds.get(l.from) === "factor" || kinds.get(l.to) === "factor";
+    return {
+      id: `link-${i}`,
+      type: "link",
+      source: l.from,
+      target: l.to,
+      data: { from: l.from, to: l.to, label: l.label, factor },
+      markerEnd: { type: MarkerType.ArrowClosed, color: factor ? "var(--ifp-node-factor-colour)" : "var(--ifp-graph-link)" },
+    };
+  });
   return { nodes, edges };
 }
 
-export default function GraphCanvas({ graph }: { graph: Graph }) {
+/** Keeps React Flow's selection the same as the details panel's (a choice made in the list). */
+function SelectionSync({ selected }: { selected: string | null }) {
+  const flow = useReactFlow();
+  useEffect(() => {
+    flow.setNodes((nodes) => nodes.map((n) => (n.selected === (n.id === selected) ? n : { ...n, selected: n.id === selected })));
+  }, [flow, selected]);
+  return null;
+}
+
+export default function GraphCanvas({
+  graph,
+  selected = null,
+  onSelect,
+}: {
+  graph: Graph;
+  selected?: string | null;
+  onSelect?: (id: string | null) => void;
+}) {
   // The layout of one graph (by its key); a layout of another graph is not shown.
   const key = JSON.stringify(graph);
   const [result, setResult] = useState<{ key: string; laid: Awaited<ReturnType<typeof layout>> | null } | null>(null);
@@ -124,8 +173,8 @@ export default function GraphCanvas({ graph }: { graph: Graph }) {
     };
   }, [key]);
 
-  if (result?.key !== key) return <p>Drawing the picture...</p>;
-  if (!result.laid) return <p>The picture could not be drawn. The list below says the same.</p>;
+  if (result?.key !== key) return <p className="graph-wait">Drawing the picture...</p>;
+  if (!result.laid) return <p className="graph-wait">The picture could not be drawn. The list below says the same.</p>;
   return (
     <figure
       className="graph"
@@ -138,11 +187,14 @@ export default function GraphCanvas({ graph }: { graph: Graph }) {
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         nodesConnectable={false}
+        onSelectionChange={({ nodes }) => onSelect?.(nodes[0]?.id ?? null)}
         fitView
         minZoom={0.2}
         maxZoom={3}
       >
-        <Controls showInteractive={false} />
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+        <Controls showInteractive={false} position="bottom-left" />
+        <SelectionSync selected={selected} />
       </ReactFlow>
     </figure>
   );

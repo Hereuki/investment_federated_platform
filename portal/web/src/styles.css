@@ -1335,29 +1335,159 @@ form.follow-up {
   margin: 0.6rem 0;
 }
 
-/* The Graph tab (src/answer/GraphCanvas.tsx): React Flow draws inside this box. */
+/* ---------------------------------------------------------------- the Graph tab (web.md 5.4, GraphCanvas.tsx) */
+
+.graph-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  font-size: 0.75rem;
+  color: var(--ifp-text);
+}
+
+.graph-legend-title {
+  font-weight: 600;
+}
+
+.graph-legend ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+}
+
+.graph-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.graph-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  background: var(--node-colour);
+}
+
+.graph-swatch[data-shape="pill"] {
+  border-radius: 999px;
+}
+
+.graph-swatch[data-shape="dashed"] {
+  background: transparent;
+  border: 1.5px dashed var(--node-colour);
+}
+
+.graph-area {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+.graph-canvas {
+  flex: 999 1 30rem;
+  min-width: 0;
+  border-right: 1px solid var(--ifp-border);
+}
+
 .graph {
   margin: 0;
-  height: 420px;
-  border: 1px solid #d0d7de;
-  border-radius: 6px;
+  height: 32rem;
+}
+
+.graph-wait {
+  margin: 0;
+  padding: 1rem;
+  color: var(--ifp-dimmed);
+}
+
+.graph .react-flow__background {
+  background: var(--ifp-raised);
+}
+
+.graph .react-flow__background circle {
+  fill: var(--ifp-graph-dots);
 }
 
 .graph-node {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: center;
+  gap: 0.125rem;
   box-sizing: border-box;
-  padding: 0 8px;
-  border-radius: 6px;
-  color: #fff;
-  font-size: 0.85rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--node-colour);
+  background: var(--node-fill);
+  color: var(--ifp-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   white-space: nowrap;
+  overflow: hidden;
 }
 
-/* The page's button padding would hide the icons of React Flow's zoom buttons. */
+.graph-node[data-shape="pill"] {
+  border-radius: 999px;
+  padding-left: 1.125rem;
+}
+
+.graph-node[data-shape="dashed"] {
+  border-style: dashed;
+}
+
+.graph-node[data-selected="true"] {
+  border-width: 3px;
+  box-shadow: 0 0 0 4px var(--ifp-action-soft), 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.graph-node-kind {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--node-colour);
+}
+
+.graph-node-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph .react-flow__node:focus-visible .graph-node {
+  outline: 2px solid var(--ifp-action);
+  outline-offset: 2px;
+}
+
+.graph .react-flow__controls {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--ifp-border);
+  box-shadow: none;
+}
+
 .graph .react-flow__controls-button {
-  padding: 4px;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.5rem;
+  background: var(--ifp-card);
+  color: var(--ifp-text);
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.graph .react-flow__controls-button svg {
+  fill: currentColor;
 }
 
 /* Nodes cannot be connected by hand: their connection points are not shown. */
@@ -1365,6 +1495,90 @@ form.follow-up {
   opacity: 0;
 }
 
+.graph .react-flow__attribution {
+  background: transparent;
+}
+
+.graph .react-flow__attribution a {
+  color: var(--ifp-dimmed);
+}
+
+.graph-details {
+  flex: 1 1 16rem;
+  max-width: 22rem;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.graph-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.graph-kind-badge {
+  align-self: flex-start;
+  color: var(--node-colour) !important;
+  background: var(--node-fill) !important;
+  border: 1px solid var(--node-colour);
+}
+
+.graph-details-title {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.graph-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.graph-fact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0.75rem;
+}
+
+.graph-fact-row dt {
+  color: var(--ifp-dimmed);
+}
+
+.graph-fact-row dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.graph-details-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 48em) {
+  .graph-canvas {
+    border-right: none;
+    border-bottom: 1px solid var(--ifp-border);
+  }
+
+  .graph-details {
+    max-width: none;
+  }
+
+  .graph {
+    height: 24rem;
+  }
+}
+
 .graph-list {
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+  color: var(--ifp-dimmed);
+  margin: 0;
+  padding-left: 1.1rem;
 }

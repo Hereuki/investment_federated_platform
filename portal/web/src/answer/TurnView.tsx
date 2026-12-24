@@ -110,6 +110,21 @@ function useTurnActions(sent: SentQuestion | undefined) {
   return { onAction, send, sendError: error, sending };
 }
 
+/**
+ * "Ask the <agent> about it" (the Graph tab, branch 38): the conversation's context is chosen, the
+ * agent and a question about the entity go into the Ask screen's box (memory only), Ask opens.
+ */
+function useAskAbout(context: Context | null) {
+  const navigate = useNavigate();
+  const { chooseContext, setAskDraft } = useMemory();
+  if (!context) return undefined;
+  return (agent: string, question: string) => {
+    chooseContext(context.context_id);
+    setAskDraft({ agent, question });
+    navigate("/ask");
+  };
+}
+
 // ---------------------------------------------------------------------------------------
 // The agent chip of a turn, with "change"
 // ---------------------------------------------------------------------------------------
@@ -244,6 +259,7 @@ function LiveTurn({
   const eventsUrl = trustedEventsUrl(sent?.created.events_url, turnId);
   const question = sent?.request.question ?? null;
   const { onAction } = useTurnActions(sent);
+  const askAbout = useAskAbout(context);
 
   useEffect(() => {
     const c: Collected = { evidence: [], text: null, citations: [], withheld: null, receipt: null, error: null };
@@ -359,6 +375,7 @@ function LiveTurn({
           agent={agent}
           head={chip}
           context={context}
+          onAskAbout={askAbout}
           footer={<TurnActions turnId={turnId} />}
         />
       )}
@@ -399,6 +416,7 @@ function ReadTurn({
     staleTime: 0,
   });
   const { onAction } = useTurnActions(sent);
+  const askAbout = useAskAbout(context);
   const contentState = query.data?.turn.content_state;
 
   useEffect(() => {
@@ -467,6 +485,7 @@ function ReadTurn({
             agent={agent}
             head={chip || undefined}
             context={context}
+            onAskAbout={askAbout}
             footer={<TurnActions turnId={turnId} pinned={query.data.pinned} feedback={query.data.feedback} />}
           />
         </div>

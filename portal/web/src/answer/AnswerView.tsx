@@ -85,6 +85,7 @@ export function AnswerView({
   head,
   footer,
   context = null,
+  onAskAbout,
 }: {
   filed: FiledAnswer;
   idPrefix: string;
@@ -96,6 +97,8 @@ export function AnswerView({
   footer?: ReactNode;
   /** The conversation's context: which agents "Ask the <agent> about it" may offer. */
   context?: Context | null;
+  /** "Ask the <agent> about it" on the Graph tab; without it the button is not offered. */
+  onAskAbout?: (agent: string, question: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("Facts");
   const [focusFactId, setFocusFactId] = useState<string | null>(null);
@@ -166,6 +169,7 @@ export function AnswerView({
                 agent={agent}
                 context={context}
                 onShowFact={showFact}
+                onAskAbout={onAskAbout}
               />
             </Tabs.Panel>
             <Tabs.Panel value="Time" className="evidence-panel">

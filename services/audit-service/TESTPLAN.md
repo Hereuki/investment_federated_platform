@@ -41,7 +41,7 @@ Counts: unit form 136 passed, 18 skipped; L2 form 110 passed, 44 skipped.
 | AUD-12 | `test_aud_12_case_33_opened_events_without_closed_are_findings` | both |
 | AUD-13 | `test_aud_13_release_loaded_from_three_services_keeps_each_fingerprint` | both |
 | AUD-14 | `test_case_17_aud_14_filing_gives_a_receipt_with_the_place_in_the_chain` | both |
-| AUD-15, AUD-16 | not here: they need `ask-service` and the model path (L3) | - |
+| AUD-15, AUD-16 | not here: they need `ask-service` and the model path (L3). AUD-15 since branch 39: `services/ask-service/checks/l3.sh` step 3c (`test_slim.py::test_aud15_*`); AUD-16 is shown by WEB-15 "not recorded" | - |
 | AUD-17 | not here: the network layout of the whole platform (L4) | - |
 | AUD-18 | `test_aud_18_case_30_the_anchor_holds_the_chains_last_hash`; check 3 of `checks/stack.sh` | both; script part 4 |
 | AUD-19 | `test_aud_02_aud_19_changed_and_deleted_event_are_found_by_verify`, `test_aud_19_head_prints_position_hash_and_newest_anchor`; `docker compose exec audit-service python -m app.cli verify` and `head` | L2, both; script part 3 |

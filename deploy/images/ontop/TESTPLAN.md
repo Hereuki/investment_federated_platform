@@ -55,6 +55,7 @@ of `query-api`, `projection-builder`, `steward-query` and `session-service`.
 | ONT-17 | L2 | `test_ont17_fifty_queries_in_a_row_keep_the_slot_serving`, then `run.sh` reads `memory.peak` of the slot's cgroup and its OOM flag |
 | ONT-18 | L2 | `test_ont18_c25_ontop_steward_sees_only_rows_behind_no_wall` |
 | ONT-19 to ONT-23 | L4 | not here: the cell's networks (branch of the L4 suites). L2 checks part of ONT-19: `test_c19_ontops_own_port_is_closed_from_outside` |
+| ONT-21 | L4 | branch 39: `services/query-api/checks/ont21_check.sh` (with `ont21_check.py`): the registry's live entry of the Risk view of eu-m001 pointed at eu-m002's build and slot (no fact, nothing of M-EU-002, `build_identity_alarm` form `sql`), then at eu-m001's build on eu-m002's slot (B's supervisor refuses A's session, `admission_refused` `slot_assignment_mismatch`; the alarm form `slot`); rows written back, answered again, audit verify. Written, not run: it needs the full stack (the gate) |
 | ONT-24 | L1 | `test_ont24_the_base_image_is_referenced_by_fingerprint`, `test_ont24_the_accepted_alerts_are_listed` |
 | ONT-25 | L2 | `test_ont25_quotes_and_braces_stay_a_literal_and_the_query_keeps_its_shape` |
 | CMP-16 | L2 | `l2/tests/test_cmp16.py`: every contract's generated mapping (research, risk, client, trading, ops, sys-sample-dashboard) loads and answers all its graph templates |

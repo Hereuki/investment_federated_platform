@@ -24,6 +24,9 @@
 #  3b  ASK-20 phase 2 (branch 32): a temporary Keycloak administrator (the operator action of
 #      api/keycloak-realm.md 9.5) removes rob.risk from /mandates/M-EU-001; the reopen of phase 1's
 #      turn is then refused (403 not_entitled); the administrator is deleted again
+#  3c  AUD-15 (branch 39): audit-service-eu stopped; the slice question is refused (503
+#      audit_unavailable), no turn, no agent run; no run opened at the gateway, no request to
+#      query-api (their logs); audit-service-eu started again and healthy
 #   4  ASK-24 in small: no question, answer text, fact value or token in ask-service's log
 #   5  memory under 256 MiB, no restart; ask-service-eu stops with exit code 0
 set -u
@@ -140,6 +143,26 @@ else
   [ -n "$admin" ] && kc delete "users/$admin" -r master $kcfg >/dev/null 2>&1
   check "the temporary administrator is deleted again" sh -c "[ -n '$admin' ]"
 fi
+
+step "3c AUD-15: the audit service stopped before a question (branch 39)"
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+$C stop audit-service-eu >/dev/null 2>&1
+audit="$($C ps -a -q audit-service-eu | head -n 1)"
+check "audit-service-eu is stopped ($(docker inspect -f '{{.State.Status}}' "$audit"))" \
+  test "$(docker inspect -f '{{.State.Status}}' "$audit")" = exited
+$C --progress quiet --profile test run --rm --no-deps -T -e AUD15_PHASE=1 slim \
+  python -m pytest -q -p no:cacheprovider -rxXs -k aud15 > "$TMP/aud15" 2>&1
+aud15=$?
+grep -v '^{"time"' "$TMP/aud15" | tail -n 6 | sed 's/^/     | /'
+check "AUD-15: the question is refused (503 audit_unavailable), no turn, the agent gets no run" \
+  sh -c "test '$aud15' = '0' && grep -q '1 passed' '$TMP/aud15'"
+gateway="$($C ps -q llm-gateway-eu | head -n 1)"; query="$($C ps -q query-api-eu | head -n 1)"
+check "AUD-15: no run opened at the gateway meanwhile (no run_opened in llm-gateway-eu's log)" \
+  sh -c "! docker logs --since '$since' '$gateway' 2>&1 | grep -q '\"event\": \"run_opened\"'"
+check "AUD-15: no request to query-api meanwhile (no POST in query-api-eu's request log)" \
+  sh -c "! docker logs --since '$since' '$query' 2>&1 | grep '\"event\": \"http.request\"' | grep -q '\"method\": \"POST\"'"
+docker start "$audit" >/dev/null 2>&1
+check "audit-service-eu is healthy again" healthy audit-service-eu 300
 
 step "4 ASK-24 in small: ask-service's log"
 logs="$($C logs --no-log-prefix ask-service-eu 2>/dev/null)"

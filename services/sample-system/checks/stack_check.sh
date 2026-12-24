@@ -75,7 +75,10 @@ probe() {
     -e "SYSTEM_CLIENT_SECRET=$secret" --entrypoint python "$image" - "$@" < "$here/probe.py"
 }
 # status <url> [curl options...]: the status code of a request from the host (000: no answer).
-status() { local url="$1"; shift; curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" "$url" 2>/dev/null || echo 000; }
+# The status line is read from the response (as in deploy/images/edge/checks/stack_check.sh), not
+# with -o /dev/null: under MSYS_NO_PATHCONV=1 a native Windows curl cannot open /dev/null, exits 23
+# after printing the code, and the code became "404000".
+status() { local url="$1"; shift; curl -s -i --max-time 10 "$@" "$url" 2>/dev/null | head -n 1 | cut -d' ' -f2 | tr -d '\r' | grep . || echo 000; }
 
 if want door; then
   step "door: the door that runs is the door that was tested"
@@ -158,9 +161,12 @@ fi
 
 if want JKI-12; then
   step "JKI-12 the sample system's private key folder"
+  # The EU cell's key volume (the one sample-system-eu mounts): sample-system-us mounts the same
+  # sub-path of the US cell's own volume, which is another identity's key.
   mounted=""
+  eu_keys="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run/ifp/keys/own"}}{{.Name}}{{end}}{{end}}' "$sample")"
   for id in $(docker ps -aq --filter "label=com.docker.compose.project=$project"); do
-    if docker inspect -f '{{json .HostConfig.Mounts}}' "$id" | grep -q '"private/sys-sample-dashboard"'; then
+    if docker inspect -f '{{json .HostConfig.Mounts}}' "$id" | grep -Eq "\"Source\":\"$eu_keys\"[^}]*\"private/sys-sample-dashboard\""; then
       mounted="$mounted $(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$id")"
     fi
   done

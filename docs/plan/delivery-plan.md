@@ -634,8 +634,24 @@ section 6. Fourteen confirm an assumption or wait for compliance; these six are 
   - **22, the platform database's superuser**: `deploy/db/platform/` gets the local-only superuser rule the
     other databases have (`02_superuser_local_only.sql`); DBP-04 passes (no longer a strict expected failure) in
     the L2 suites of `registry-api` and `catalog-api`.
+  - Added by the owner on 2026-12-24, after `tom.trader` asked the Research agent "how many issuers do you have
+    in the database ?" and got "Nothing was found in this view." (no operation was chosen in `guided` mode, none
+    was called; the EU cell holds 60 issuers):
+    - **A, an honest reply when no operation fits**: when a run chooses no operation (`guided`) or asks for no
+      tool (`model`), the turn ends with a new refusal, not the "nothing found" sentence, saying that the agent
+      has no approved query for this kind of question, that nothing was looked up, and what it can answer
+      (from the agent's own description). The code, its sentence and where it is decided are written into
+      `api/web.md` (refusal table), `api/agent-runtime.md` (guided mode) and `api/llm-gateway.md` first.
+      "Nothing was found in this view." stays for an operation that ran and returned no fact.
+    - **B, count operations**: approved query templates that count issuers, instruments and funds in the
+      view, in total and by sector or country, offered to the Research and Ops agents with routing entries
+      ("how many issuers ...", "count all issuers"), each answer citing its count as a fact.
+    - **C, plural-tolerant matching**: the `guided` planner's word match treats plain variants (a trailing
+      "s", "es") as the same word, so "issuers" matches "issuer"; the local model's LLC checks and every
+      agent's routing tests are run again and must still meet the owner's marks.
 - **Folders**: the query templates and routing sources (and what `compiler/` generates from them under
-  `generated/`), `agents/research/`, `services/llm-gateway/`, every `Dockerfile` with a third-party base,
+  `generated/`), `agents/research/`, `agents/ops/`, `agents/_runtime/`, `services/llm-gateway/`, every
+  `Dockerfile` with a third-party base,
   `docs/contracts/topology.yaml` (rendered again), `deploy/db/platform/`, the test folders of the six cases.
 - **Depends on**: D1. **Parallel with**: nothing.
 - **Rules**: contracts first (a new template, routing entry or gateway state is written into its contract
@@ -643,8 +659,9 @@ section 6. Fourteen confirm an assumption or wait for compliance; these six are 
   answers of the other agents and questions do not change (the local model's LLC checks still meet the
   owner's marks: at least 0.75, warm answers within 30 s).
 - **Acceptance checks**: L1 of every element changed; L2 of `registry-api` and `catalog-api` (DBP-04 passes);
-  the compiler's and renderer's tests; ARS-11 and ATR-05 answered at L3 or on the stack; WEB-15's
-  "no model permitted" case caused on purpose; then the standard gate from a clean start (every base image
+  the compiler's and renderer's tests; ARS-11 and ATR-05 answered at L3 or on the stack; "how many issuers
+  do you have in the database ?" answered with the count, and a question no operation fits refused with the
+  new code; WEB-15's "no model permitted" case caused on purpose; then the standard gate from a clean start (every base image
   pulled by its digest), the local model check on the default route, and the audit trails intact.
 - **Merge gate**: the standard gate + the acceptance checks above.
 

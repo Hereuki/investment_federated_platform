@@ -161,7 +161,7 @@ check "the audit stand-in serves catalog-api again" audit_mode ok
 code="$(exit_code first-builds-eu 1200)"
 check "first-builds-eu ended with exit code 0 ($code)" test "$code" = "0"
 $C $ALL logs --no-log-prefix first-builds-eu 2>/dev/null | grep -v '^{' | sed 's/^/     | /'
-check "the L3 suite: slice check, BLD-15, BLD-18/19 (branch 27), DBS-17/18 (expected to fail until 35)" tests l3
+check "the L3 suite: slice check, BLD-15, BLD-18/19 (branch 27), DBS-17/18 (L4 in tests/wall/check.sh part 4; non-strict xfail here)" tests l3
 out="$($C $ALL exec -T projection-builder-eu python - < services/projection-builder/checks/slice_check.py 2>&1)"; code=$?
 printf '%s\n' "$out" | sed 's/^/     | /'
 check "checks/slice_check.py, the slice check of the running stack, exits 0 ($code)" test "$code" -eq 0

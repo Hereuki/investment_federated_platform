@@ -25,7 +25,7 @@ the systems path are in `systems/TESTPLAN.md`.
 | - | settings: a missing or wrong one is named; another `IFP_SERVICE` refused; the secret not printed; no key: exit 1 with one plain line | L1 | `test_settings.py` |
 | S2 | after the start, `last_round_ok` true within 3 minutes of `first-builds-<cell>` | L3; L4 | `services/sample-system/checks/l3.sh` step 3; `services/sample-system/checks/stack_check.sh` (EDG-13) |
 | S3 | `session.issued` (the trail's `session.opened`) with `sub` `system:sample-dashboard`, scope `<cell>-public` | L3; L4 | `services/sample-system/checks/l3.sh` step 5; `stack_check.sh` |
-| S4 | the program with another identity's key: step 2 refused | L3 (an assertion in the system's name signed with another key: 401 `assertion_invalid`); the run with another registered identity belongs to `wall-tests-<cell>` | `services/sample-system/checks/probe.py`; branch 35 |
+| S4 | the program with another identity's key: step 2 refused | L3 (an assertion in the system's name signed with another key: 401 `assertion_invalid`); the run with another registered identity belongs to `wall-tests-<cell>` | `services/sample-system/checks/probe.py`; with another identity: `tests/wall/check.sh` part 3 (check `systems`, both cells: 403, code `caller_not_allowed`, see the branch 35 notes) |
 | S5 | step 3 with `fund_holding_weight` of contract `risk`: refused, no fact | L3; L4 | `services/sample-system/checks/probe.py` (D6) |
 
 ## Runs

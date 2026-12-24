@@ -40,7 +40,7 @@ Levels and where they run:
 | BLD-21 extraction flag on: the local route; shipped: skipped | L1 | `tests/test_worker.py::test_bld_21_*` | pass |
 | BLD-22 withheld count = selected without wall filter minus selected | L2 | `test_l2.py::test_bld_22_...` | pass |
 | BLD-23 stopped in the middle of a build: dropped, claimed again, nothing half made live | L1, L3 | `tests/test_worker.py::test_case_24_...`, `checks/l2.sh` step 9 + `test_l3.py::test_bld_23_...` | pass |
-| BLD-24 no route to an agent, the portal, the internet | L4 | not this branch (network suite, branch 35) | - |
+| BLD-24 no route to an agent, the portal, the internet | L4 | `tests/wall/check.sh` part 2 (cases "BLD-24", both cells) | passes (branch 35) |
 | BLD-25 ranking and communities by hand | L1 | `tests/test_analysis.py::test_bld_25_*` | pass |
 | DBS-01 serving roles only | L2 | `test_l2.py::test_dbs_01_...` | pass |
 | DBS-02 restart: scripts not again, builds intact | L2 | `checks/l2.sh` step 4 + `test_dbs_02_...` | pass |
@@ -49,9 +49,9 @@ Levels and where they run:
 | DBS-05 200 connections, 256 MB shared memory, pgvector | L2 | step 0 and `test_dbs_05_...` | pass |
 | DBS-06 to DBS-13, DBS-15 | L2 | `test_l2.py::test_dbs_*`, `test_bld_08_dbs_06_07_...`, `test_bld_09_dbs_08_...` | pass |
 | DBS-14 47 connections of a full cell | L2 | `test_l2.py::test_dbs_14_...` | pass |
-| DBS-16 no route from tick-ingest, portal, agents | L4 | not this branch (branch 35) | - |
-| DBS-17 every reader refused on every other build | L4 | `test_l3.py::test_dbs_17_...` | expected to fail until branch 35 (`xfail`, not strict; runs on the L3 project) |
-| DBS-18 no marker outside any build's scope | L4 | `test_l3.py::test_dbs_18_...` | expected to fail until branch 35 (`xfail`, not strict) |
+| DBS-16 no route from tick-ingest, portal, agents | L4 | `tests/wall/check.sh` part 2 (cases "DBS-16", both cells) | passes (branch 35) |
+| DBS-17 every reader refused on every other build | L4 | `tests/wall/check.sh` part 4 (each live build's own reader, both cells); L3 form `test_l3.py::test_dbs_17_...` | passes on the running platform (branch 35); the L3 form stays a non-strict xfail |
+| DBS-18 no marker outside any build's scope | L4 | `tests/wall/check.sh` part 4 (every build schema as `build_verifier`, both cells); L3 form `test_l3.py::test_dbs_18_...` | passes on the running platform (branch 35); the L3 form stays a non-strict xfail |
 | contract case 5 `ifp.walls` not set: no row | L2 | `test_l2.py::test_case_5_...` | pass |
 | contract case 7 no US row in an EU build | L2 | `test_l2.py::test_case_7_...` | pass |
 | contract cases 11, 12, 14, 15, 18, 19, 19a, 20, 21, 22, 24, 25, 28, 29, 40 | L1 (+L3 for 22, 25, 40) | `tests/test_worker.py`, `checks/l2.sh` steps 7, 10 | pass |

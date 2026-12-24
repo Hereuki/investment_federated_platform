@@ -138,7 +138,9 @@ def test_other_builds_are_live_or_reported_failed():
 
 
 @pytest.mark.l3
-@pytest.mark.xfail(reason="expected to fail until branch 35: DBS-17 is an L4 case of the full stack", strict=False)
+@pytest.mark.xfail(reason="DBS-17 is an L4 case: it passes in the barrier suite on the full platform (tests/wall/check.sh "
+                          "part 4, every live build of both cells); the slim L3 cell may hold fewer than two builds",
+                   strict=False)
 def test_dbs_17_every_reader_is_refused_on_every_other_build():
     builds = [b for b in store.list_builds(SETTINGS) if b["locked"]]
     creds = {b["build_id"]: json.loads(open(f"/run/ifp/build-creds/{b['build_id']}.json").read())
@@ -154,7 +156,8 @@ def test_dbs_17_every_reader_is_refused_on_every_other_build():
 
 
 @pytest.mark.l3
-@pytest.mark.xfail(reason="expected to fail until branch 35: DBS-18 is an L4 case of the full stack", strict=False)
+@pytest.mark.xfail(reason="DBS-18 is an L4 case: it passes in the barrier suite on the full platform (tests/wall/check.sh "
+                          "part 4, every build schema of both cells)", strict=False)
 def test_dbs_18_no_marker_outside_the_scope_of_any_build():
     for b in store.list_builds(SETTINGS):
         with serving("build_verifier") as db:

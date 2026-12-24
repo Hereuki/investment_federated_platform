@@ -5,7 +5,7 @@ container agent-risk-m001-eu, audit-service). The runner plays the portal.
 
 Test plan cases ASK-11, ASK-12, ASK-16; branch 32: ASK-17, ASK-18, ASK-19, ASK-20 (two phases, see
 checks/l3.sh), QRY-21, AUD-08, AUD-09 on the real services; the restriction step needs branch 31
-(strict xfail "needs 31"); ASK-24 belongs to branch 35 (strict xfail).
+(strict xfail "needs 31"); ASK-24 (L4) passes in the barrier suite, tests/wall/check.sh part 6 (strict xfail here).
 """
 
 from __future__ import annotations
@@ -386,7 +386,8 @@ def test_ask20_phase_2_after_the_entitlement_is_removed_in_keycloak_the_reopen_i
     assert sc.QUESTION not in response.text
 
 
-@pytest.mark.xfail(strict=True, reason="branch 35 feat/proof-barrier-and-contract-tests: the search of every "
-                                       "log after the suites (checks/l3.sh searches ask-service's log in small)")
+@pytest.mark.xfail(strict=True, reason="L4: the search of every log after the suites is part 6 of the barrier "
+                                       "suite tests/wall/check.sh on the running platform (ASK-24 passes there); "
+                                       "checks/l3.sh searches ask-service's log in small")
 def test_ask24_no_marker_value_or_test_question_in_any_log_after_the_suites():
     assert os.path.exists("/logs/all.txt")

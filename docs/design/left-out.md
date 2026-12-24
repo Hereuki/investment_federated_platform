@@ -194,7 +194,9 @@ compliance before real data.
     llama.cpp are by digest):
     a clean build on another day may get other patch levels (this run pulled a newer `python:3.13-slim` than
     the one cached before). Pin by digest, or accept. **Decided 2026-12-24: to build:** every base image
-    pinned by digest; digests are changed on purpose when upgrading.
+    pinned by digest; digests are changed on purpose when upgrading. **Built in branch 39:** every
+    `FROM`, `COPY --from` and test `image:` names `<tag>@<digest>` (`topology.yaml`
+    `images.base_images`, Kafka and the embedding server `pin: digest`), checked by CPS-31.
 20. **Test cases the inventory found without their own test** (`python tools/test_inventory.py`, branch 37;
     definition of done, item 8). Not left out on purpose, not written: CPS-09 (every allowed call has a
     shared network) and CPS-16 (what `docker compose up portal-eu ask-service-eu` starts); AUD-15 (the audit

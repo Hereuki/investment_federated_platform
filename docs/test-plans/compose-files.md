@@ -74,6 +74,7 @@ the build, so they run on every change.
 | CPS-28 | L4 | Start with port 8080 taken | A plain error naming the port; the runbook says what to do | hand-over |
 | CPS-29 | L4 | Count the running containers after a clean start and compare with design section 2 | Equal; the design's counts are corrected if the files are right and the page is wrong | shape 8 |
 | CPS-30 | L4 | Measure: total memory in use, disk used by images and volumes, cold and warm start time | Recorded in `docs/runbook.md` | shape 8 |
+| CPS-31 | L1 | Read every `FROM` and `COPY --from` of every Dockerfile, every `image:` of every Compose file of the repository, and `images` of `topology.yaml` (branch 39) | Every third-party image is named `<tag>@<digest>`, with the digest the contract gives for that tag (`images.third_party` with `pin: digest`, `images.base_images`) | left-out.md 6, item 19 |
 
 ## Test data
 
@@ -90,5 +91,5 @@ docker build -f tools/render.Dockerfile --target test .
 
 The `test` stage of `tools/render.Dockerfile` renders the Compose files inside the container (the repository
 is copied in at build time), compares them with the committed ones and runs the tests of `tests/compose/`
-(CPS-01 to CPS-22). CPS-23 to CPS-30 run in `wall-tests`
+(CPS-01 to CPS-22, CPS-31). CPS-23 to CPS-30 run in `wall-tests`
 and in the final clean-state run.

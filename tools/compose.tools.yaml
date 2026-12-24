@@ -106,7 +106,7 @@ services:
   # data, nothing kept: its data folder is a memory file system).
   translate-db:
     profiles: [translate]
-    image: "pgvector/pgvector:1.0.0-pg18"
+    image: "pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d"
     read_only: true
     tmpfs: [/tmp, /var/run/postgresql, /var/lib/postgresql]
     cap_drop: [ALL]

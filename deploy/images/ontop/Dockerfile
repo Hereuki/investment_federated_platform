@@ -15,7 +15,7 @@
 # ---------------------------------------------------------------------------
 # The ifp_common wheel, built as in deploy/images/python-base. Nothing of it stays.
 # ---------------------------------------------------------------------------
-FROM python:3.13-slim AS wheel
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS wheel
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 PIP_ROOT_USER_ACTION=ignore
 COPY libs/ifp_common/pyproject.toml /src/ifp_common/pyproject.toml
 COPY libs/ifp_common/ifp_common /src/ifp_common/ifp_common

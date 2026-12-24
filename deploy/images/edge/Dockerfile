@@ -11,7 +11,7 @@
 # files are copied to the same places and the same commands run. The test stage below checks
 # that the two files still agree (case W1 of TESTPLAN.md), so the two copies cannot drift apart.
 # ---------------------------------------------------------------------------
-FROM node:26-alpine AS web-deps
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web-deps
 WORKDIR /web
 COPY portal/web/package.json portal/web/package-lock.json portal/web/.npmrc ./
 RUN npm ci
@@ -40,7 +40,7 @@ RUN npm run build && node scripts/check-dist.mjs
 # ---------------------------------------------------------------------------
 # The door
 # ---------------------------------------------------------------------------
-FROM caddy:2.11 AS runtime-base
+FROM caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS runtime-base
 # The stock binary carries a file capability (bind low ports). The door listens on
 # 8080-8082 and runs as an ordinary user with "no new privileges", where such a
 # binary cannot start. A plain copy has no capability.

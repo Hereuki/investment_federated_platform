@@ -239,7 +239,14 @@ The llama.cpp image is pinned by digest. Tag `server` was
 multi-platform index). The digest is in `docs/contracts/topology.yaml`, in the image's entry
 under `images.third_party` (`pin: digest`, `digest`, `digest_resolved`). To move to a newer
 build: `docker buildx imagetools inspect ghcr.io/ggml-org/llama.cpp:server`, change the two
-fields, render again. The other third-party images are pinned by version tag.
+fields, render again. Since branch 39 every other third-party image is pinned by digest too
+(the owner's decision on `docs/design/left-out.md` 6, item 19): `apache/kafka:4.4.0` and the
+embedding server under `images.third_party`, and the images the Dockerfiles start from or copy
+from (`python:3.13-slim`, `node:26-alpine`, `caddy:2.11`, `pgvector/pgvector:1.0.0-pg18`,
+`openpolicyagent/opa:1.23.3`, `quay.io/keycloak/keycloak:26.8.4`, `ontop/ontop:5.5.0`) under
+`images.base_images`. Each `FROM` and `COPY --from` line names `<tag>@<digest>`, the tag for
+the reader; `tests/compose` fails when a line and the contract differ. The digests are those of
+the images the last gate ran on. They are changed on purpose when upgrading.
 
 ### 6.1 Health checks
 

@@ -466,7 +466,7 @@ services:
   # volume is external: mounted read-only, never written, never removed by "down -v". Another
   # volume: IFP_MODELS_VOLUME=<name>.
   embedding-eu:
-    image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+    image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f"
     command: ["--model-id", /models/embedding/bge-small-en-v1.5, "--hostname", "0.0.0.0", "--port", "8000"]
     user: "10001:10001"
     read_only: true

@@ -510,7 +510,7 @@ services:
         "ifp/agent-runtime": "service:agent-runtime"
     scale: 0
     network_mode: none
-    profiles: [test]
+    profiles: [hostile]
     labels: {ifp.kind: image}
 
   # Builds ifp/wall-tests (starts from ifp/python-base). Never runs.

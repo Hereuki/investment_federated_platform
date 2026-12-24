@@ -1599,7 +1599,10 @@ cell:
         - {volume: <cell>-keys, subpath: private/agent-client-m001, mount: /run/ifp/keys/own, ro: true}
         - {volume: <cell>-keys, subpath: public, mount: /run/ifp/keys/public, ro: true}
       ports: []
-      profile: test
+      # A profile of its own (owner's decision, branch 37): in the profile test, "docker compose
+      # --profile test up" started it beside the real Client agent, under the same network name,
+      # and it took part of the Client turns. Only tests/wall/hostile.sh starts it.
+      profile: hostile
       env:
         IFP_SERVICE: agent-client-m001
         AGENT_ID: client

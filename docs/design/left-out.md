@@ -108,30 +108,44 @@ API (REST and MCP), the web application and both model routes.
 
 Each has an assumed answer, used throughout the build (design section 11 has the full table).
 
+**The owner went through every open point on 2026-12-24.** Each item below ends with the decision. Six
+need building (items 16, 17, 18, 19, 20, 22); the rest confirm the assumption or leave the point for
+compliance before real data.
+
 **Never asked**
 
 1. **Audit retention period**, and whether write-once storage is required. Assumed: keep everything; decide
-   with compliance before any real data.
-2. **Break-glass access.** Assumed: none.
-3. **The goal-driven agent in a later slice.** Assumed: yes, as the next slice.
+   with compliance before any real data. **Decided 2026-12-24:** as assumed: keep everything; the period
+   and write-once storage are decided with compliance before any real data.
+2. **Break-glass access.** Assumed: none. **Decided 2026-12-24:** none; the approved all-walls steward
+   session stays the only cross-wall path.
+3. **The goal-driven agent in a later slice.** Assumed: yes, as the next slice. **Decided 2026-12-24:** yes,
+   the next slice, with its own design and plan first.
 
 **For compliance to confirm (the owner's own answers already ask for it)**
 
 4. **The wording and granularity of "withheld"**: one count per view and a standing notice. A finer count
-   can reveal that an issuer has just been restricted.
+   can reveal that an issuer has just been restricted. **Decided 2026-12-24:** one count per view and the
+   standing notice, as built.
 5. **Erasure and record-keeping**: destroying one person's key erases more than that person's data. Accept,
-   or keep one sealed copy per person?
-6. **Erasure from the knowledge graph** (the second half of Q7). Not built.
+   or keep one sealed copy per person? **Decided 2026-12-24:** accept; to be confirmed with compliance
+   before real data.
+6. **Erasure from the knowledge graph** (the second half of Q7). Not built. **Decided 2026-12-24:** left out
+   of the demo (synthetic data); a designed erasure process is needed before real data.
 
 **Raised by the build**
 
 7. **Other internal systems get the "no wall" scope only.** This is narrower than "the same wall and audit
-   rules" for walled data. Confirm, or name the approval needed for a walled scope.
+   rules" for walled data. Confirm, or name the approval needed for a walled scope. **Decided 2026-12-24:**
+   confirmed: registered systems get the "no wall" scope only.
 8. **Which data is resident and which is global.** Assumed: reference data and public prices are global;
    everything about mandates, clients, holdings, orders and internal research is resident in its cell.
-9. **Who may read the quarantine.** Assumed: all-walls data, approved steward route only.
+   **Decided 2026-12-24:** the split is confirmed as assumed.
+9. **Who may read the quarantine.** Assumed: all-walls data, approved steward route only. **Decided
+   2026-12-24:** confirmed.
 10. **A cross-region total, once returned, is treated as resident in both cells.** Confirm before that slice
-    (not built in this build: see section 4, cross-region questions).
+    (not built in this build: see section 4, cross-region questions). **Decided 2026-12-24:** confirmed, for
+    when branch 34 is built.
 11. **The pass mark for the local model** - decided by the owner in branch 37: at least 75% of the Risk test
     answers correct (LLC-04, `LLC04_PASS_MARK=0.75`) and at most 30 seconds for a warm answer (LLC-05,
     `LLC05_PASS_MARK_SECONDS=30`); the first answer after a start, while the model warms up, is measured and
@@ -141,7 +155,8 @@ Each has an assumed answer, used throughout the build (design section 11 has the
 13. **Docker Desktop licence**: larger organisations need paid seats (Docker's own terms*). Confirm, or plan
     another way to run Docker.
 14. **The demo settings** - plain HTTP, built-in demo passwords, `Secure` cookies off - are what "one command,
-    no manual step" costs. Confirm they are acceptable for a demo on synthetic data.
+    no manual step" costs. Confirm they are acceptable for a demo on synthetic data. **Decided 2026-12-24:**
+    acceptable for the demo; real use needs TLS, generated secrets and `Secure` cookies.
 
 **Found by the clean run (branch 37)**
 
@@ -151,25 +166,33 @@ Each has an assumed answer, used throughout the build (design section 11 has the
     Risk turn 31.8 s), and the model alone reading the whole slice prompt for the first time took 30.9 s
     (L3). The checks judge only the repeated, warm answer. Confirm, or name the case the mark must cover
     (more processors for `local-llm`, a smaller prompt, or a model server that keeps one cache per agent).
+    **Decided 2026-12-24:** the mark covers warm answers only, as the checks judge it; first answers are
+    measured and reported.
 16. **The 4B model does not say what it cannot answer.** Asked for the suppliers of Halcyon Robotics AG's
     suppliers (ARS-11), the agent gets the direct suppliers (no approved query reads the reach table) and the
     model repeats them as if they answered the question, without saying the second step is not available.
     Nothing is invented and every figure is cited, but the answer is misleading by omission. Options: a
     template for the reach table, a sentence in the Research instructions, or accept for the demo.
+    **Decided 2026-12-24: to build:** an approved query template for the reach table (suppliers' suppliers),
+    so the question is answered.
 17. **ATR-05: a price for an earlier date.** The local route plans in `guided` mode: the routing entry picks
     the operation. The latest-price question for an earlier date (with "Build one") routes to `latest_value`
     and is refused `live_needs_latest` instead of reading closing prices with `series_at`. A routing entry
     for earlier-date prices, or `LOCAL_PLAN_MODE=model` (tool calls by the 4B model: 0.88 the expected
-    operation), would close it.
+    operation), would close it. **Decided 2026-12-24: to build:** a routing entry that sends price questions
+    for an earlier date to `series_at` (closing prices).
 18. **"No model permitted" cannot happen in this build** (WEB-15): the local route is always available and
     every rule of the routing table permits it; with the policy engine stopped a turn ends
     `policy_unavailable` before any route is asked. The refusal is proven at L1 only. Confirm this is
     intended, or say when a cell should have no permitted model (for example a local model that is down).
+    **Decided 2026-12-24: to build:** the gateway reports the local route unavailable while the local model
+    server is down, so the turn ends with this refusal; WEB-15 then causes it for real.
 19. **Base images by tag.** `python:3.13-slim`, `node:26-alpine`, `caddy:2.11`, `pgvector/pgvector`,
     `openpolicyagent/opa`, Keycloak, Kafka and the embedding server are pinned by tag, not by digest (Ontop and
     llama.cpp are by digest):
     a clean build on another day may get other patch levels (this run pulled a newer `python:3.13-slim` than
-    the one cached before). Pin by digest, or accept.
+    the one cached before). Pin by digest, or accept. **Decided 2026-12-24: to build:** every base image
+    pinned by digest; digests are changed on purpose when upgrading.
 20. **Test cases the inventory found without their own test** (`python tools/test_inventory.py`, branch 37;
     definition of done, item 8). Not left out on purpose, not written: CPS-09 (every allowed call has a
     shared network) and CPS-16 (what `docker compose up portal-eu ask-service-eu` starts); AUD-15 (the audit
@@ -180,7 +203,9 @@ Each has an assumed answer, used throughout the build (design section 11 has the
     while they run); ONT-21 (a registry pointing one scope at another's slot); OLG-16 (the steward glossary
     in a browser). JFB-12 and ONT-22 were measured on the clean run (`docs/runbook.md`). The jobs' own
     TESTPLANs (keys-init, preflight, volumes-init) number their cases `01`, `02`, ... and do not name the
-    plan's JKI, JPF and JVI ids. Decide which to write, or accept the list.
+    plan's JKI, JPF and JVI ids. Decide which to write, or accept the list. **Decided 2026-12-24: to build:**
+    the security cases DBO-09, DBO-11, DBO-12, ONT-21, CPS-09 and AUD-15; the rest stay listed (covered in
+    substance elsewhere, or search quality only).
 21. **The hostile agent in the profile `test`** - decided by the owner in branch 37: `agent-hostile-<cell>`
     has a profile of its own, `hostile`, that only `tests/wall/hostile.sh` starts. (Found on the clean run:
     `docker compose --profile test up`, the hosted path's command, started it beside the real Client agent
@@ -190,4 +215,5 @@ Each has an assumed answer, used throughout the build (design section 11 has the
     portal, record and serving databases have `02_superuser_local_only.sql`; `deploy/db/platform/` has
     not. Only the owning services and `platform-db` share its network, and the password is a demo default,
     but it is a gap against design 4.4. Not fixed in branch 37 (it changes a first-start script and two L2
-    suites); a small branch.
+    suites); a small branch. **Decided 2026-12-24: to build:** the local-only superuser rule for
+    `platform-db-<cell>`, with DBP-04 passing in both L2 suites.

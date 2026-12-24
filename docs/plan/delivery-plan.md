@@ -514,6 +514,15 @@ All of these start from S1 and can be built in parallel, except where noted.
   including ART-30 to ART-45, CPS-24 to CPS-26, DBS-17, DBS-18 and every "L4 ... no route" case;
   `... run --rm contract-tests` -> QRY-27 passes for every contract.
 - **Merge gate**: the standard gate + the two suites green.
+- **Status**: built. The folders are the repo's `tests/wall/` and `tests/contract/` (singular); the variable is
+  `IFP_LOCAL_ROUTE`. The acceptance command (accepted by the owner) is `sh tests/wall/check.sh`, the full barrier
+  suite driven from the host because no check container may mount the Docker socket;
+  `docker compose --profile test run --rm wall-tests-<cell>` is its part 1 (the unregistered caller). QRY-27 runs in
+  `contract-tests-<cell>` against the one document the systems door serves (`sys-sample-dashboard`); the agent
+  contracts keep it in query-api's L2, the other-region form a strict expected failure until 34. The hostile run
+  (`check.sh --hostile`) stops `agent-client-m001-eu` and is run at the gate. The cross-door reach of the
+  outward containers is a stated limit of design 14. The agents' answer cases ACL-11, ARS-11, ARS-14, ARK-09
+  (answer half) and ARK-14 moved to 37.
 
 **36 `feat/proof-browser-tests`**
 

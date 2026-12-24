@@ -11,6 +11,7 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | L2 | `sh portal/api/checks/l2.sh` | project `ifp-t22-portal` (`compose.test.yaml`): PostgreSQL 18 (`ifp/postgres`, kind `portal`, EU and US), the real Keycloak with the realm file, two migration jobs at once, `portal-eu` twice and `portal-us`, a stand-in of ask-service that checks with the platform's library code (`l2/fake_ask.py`), the scripted browser (`checks/browser.py`) in the runner |
 | L3 | `sh portal/api/checks/l3.sh` | project `ifp-t22`: the slim cell of branch 21 (real Keycloak, session-service, OPA, query-api, gateway, agent, ask-service, audit, the eight EU builds) with the real portal; the browser runs `checks/slice_check.py` |
 | stack | `COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh` | the running platform, through `edge` (the browser in the network view of `edge`: `localhost:8080` and `:8082` as on the host) |
+| stack (branch 35) | `COMPOSE="docker compose -p ifp-main" sh portal/api/checks/slice_check.sh` | all ok in 32 s; PRT-16/PRT-17 and PRT-22 are now counted and hold (no route from `portal-eu` to the 15 probed services, databases, agent, slot or the other cell; 3,155 log lines without question, answer, fact value, token or secret) |
 
 ## Cases of the plan
 
@@ -31,13 +32,13 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | PRT-13 | L1, L2 | `test_prt13_*`: 20 s left: one refresh then the exchange, new tokens stored (the real Keycloak in L2); refresh refused (L2: the Keycloak sign-in ended from another window): 401, row deleted, cookie cleared | pass |
 | PRT-14 | L1, L2 | `test_prt14_*`: idle 31 minutes, 8 hours old: 401, row deleted; `last_seen_at` written at most once a minute | pass |
 | PRT-15 | L1 | `test_static.py::test_prt15_*`: only `platform_client` imports an HTTP client library; no model library imported or installed; no database driver used directly; no address in the code but the settings' defaults; no Django auth, admin, sessions | pass |
-| PRT-16 | stack | `checks/slice_check.sh`: from inside `portal-eu`, connections to the other services, databases, an agent, an Ontop slot, the other cell | written; reported, not counted (branch 35) |
-| PRT-17 | stack | the same probe (`session-service-eu` cannot be reached) | written; reported, not counted (branch 35) |
+| PRT-16 | stack | `checks/slice_check.sh`: from inside `portal-eu`, connections to the other services, databases, an agent, an Ontop slot, the other cell; and `tests/wall/check.sh` part 2 (every name and address the portal shares no network with, both cells) | counted since branch 35; passes (barrier suite run of branch 35, `tests/wall/TESTPLAN.md`) |
+| PRT-17 | stack | the same probe (`session-service-eu` cannot be reached); `tests/wall/check.sh` part 3: the portal's own key at `session-service` is 403 `caller_not_allowed` | counted since branch 35; passes |
 | PRT-18 | L1 | `test_prt18_*`: `portal/api-contract/portal.openapi.json` equals the document of the code, byte for byte; the paths of the contract are in it | pass |
 | PRT-19 | L1, L2 | `test_prt19_there_is_no_admin_site` | pass |
 | PRT-20 | L1, L2 | `test_prt20_*`: the EU cookie at the US portal (a second Django process in L1; `portal-us` with its own database in L2): not signed in | pass |
 | PRT-21 | L2 | `l2.sh` step 1 (two migration jobs at once: one applies, one finds nothing; advisory lock) and `test_prt21_*` (two portal containers serve the same sessions) | pass |
-| PRT-22 | stack | `checks/slice_check.sh`: the portal's log searched for the question, answer, fact values, tokens, the secret | written; reported, not counted (branch 35) |
+| PRT-22 | stack | `checks/slice_check.sh`: the portal's log searched for the question, answer, fact values, tokens, the secret; `tests/wall/check.sh` part 6 (both portals, every marker value and test question) | counted since branch 35; passes |
 | PRT-23 | L2 | `l2/tests/test_l2.py::test_prt23_*` (branch 31): against the real Keycloak and the strict stand-in of ask-service (its 5.9 route echoes what arrived) | pass (integration of phase D) |
 | PRT-23 | L1 | `test_stewardship.py::test_prt23_*` (branch 31): relayed like any other call with the assertion and the exchanged token, body byte for byte, query and repeated parameters kept, error answers unchanged, CSRF on POST and DELETE, no web session no call, ask-service down 503, the relay time limit, nothing stored, the path check (404), another method 405; one operationId per operation | passes |
 | PRT-24 | L1, L2 | `test_prt24_*`: row deleted, cookie cleared, Keycloak's logout called with the refresh token; in L2 the next sign-in asks for the password again | pass |

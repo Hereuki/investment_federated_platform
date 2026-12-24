@@ -3,4 +3,6 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+# None: the responses are checked with the query API's own JSON Schema checker
+# (services/query-api/app/schema.py, copied in at build time), which covers exactly what the
+# compiler writes into the documents.

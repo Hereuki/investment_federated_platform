@@ -3,4 +3,4 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+PyYAML==6.0.5

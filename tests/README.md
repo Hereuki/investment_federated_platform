@@ -30,9 +30,9 @@ Then add `--build-context ifp/python-base=docker-image://ifp/python-base` to the
 | `skeleton/` | `ifp/skeleton-checks` | its own Compose file, not part of the platform | Checks the running skeleton: barriers between the networks, the front door, a demo sign-in. |
 | `embedding/` | `ifp/embedding-checks` | its own Compose file, not part of the platform | Checks the real embedding server on the fetched model files: 384 numbers, the same text gives the same vector, limits, no network, read-only volume. |
 | `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` | Stands in for the hosted model API, so the hosted route is tested without a key (built in branch 29; `tests/fake-anthropic/README.md`). |
-| `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` | Will be an agent that breaks the rules on purpose. It takes the place of `agent-client-m001-<cell>`. |
-| `wall/` | `ifp/wall-tests` | `wall-tests-<cell>` | Will hold the barrier tests: an unregistered caller tries every forbidden path and expects a refusal. |
-| `contract/` | `ifp/contract-tests` | `contract-tests-<cell>` | Will send generated requests against the OpenAPI documents of the systems door. |
+| `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` | An agent that breaks the rules on purpose. It takes the place of `agent-client-m001-<cell>` (`sh tests/wall/check.sh --hostile`). |
+| `wall/` | `ifp/wall-tests` | `wall-tests-<cell>` | The barrier suite: the job (an unregistered caller on control and front) and `check.sh`, which also probes every container from inside, searches every store and log for the markers and runs the hostile agent. |
+| `contract/` | `ifp/contract-tests` | `contract-tests-<cell>` | Generated requests against the OpenAPI documents an outside system reaches through the systems door (QRY-27). |
 | `e2e/` | `ifp/e2e` | `e2e` | Will hold the browser tests through the real front door. |
 
 ## Skeleton checks

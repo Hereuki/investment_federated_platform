@@ -18,8 +18,8 @@
 # It changes nothing but what two sign-ins and one turn change (web sessions of rob.risk and
 # clara.client, signed out again; one conversation in rob.risk's index; the turn's trail).
 #
-# Then, reported and not counted (expected failures; the cases belong to branch 35,
-# feat/proof-barrier-and-contract-tests, which owns the barrier suite):
+# Then, counted (branch 35 made them real checks; the barrier suite tests/wall/check.sh runs them
+# too, from inside every container and over every log):
 #   PRT-16/PRT-17  from inside portal-eu: no route to the platform's other services and databases
 #   PRT-22         the portal's log holds no question, answer, fact value or token
 # Last: audit-service-eu verify (the trail of the turn is intact).
@@ -53,10 +53,10 @@ question="Which factor exposures moved most this week in mandate M-EU-001?"
 rm -f "$TMP"
 [ -n "$turn_id" ] || { echo "FAIL  no turn"; code=1; }
 
-# ---- PRT-16, PRT-17, PRT-22: written here, reported, not counted (branch 35)
+# ---- PRT-16, PRT-17, PRT-22 (counted since branch 35; also parts 2 and 6 of tests/wall/check.sh)
 xreport() { # case, holds (0/1), what
-  if [ "$2" = "0" ]; then echo "XPASS $1: $3 (expected to fail until 35 feat/proof-barrier-and-contract-tests; that branch removes the mark)"
-  else echo "xfail $1: $3 (until 35 feat/proof-barrier-and-contract-tests)"; fi
+  if [ "$2" = "0" ]; then echo "ok    $1: $3"
+  else echo "FAIL  $1: $3"; code=1; fi
 }
 probe() { # host port -> connected | no-name | refused | no-route | timeout
   $COMPOSE exec -T portal-eu python -c "

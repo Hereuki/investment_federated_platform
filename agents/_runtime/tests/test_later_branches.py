@@ -3,10 +3,12 @@
 - ART-12 (L3) runs in this branch, in the stack: checks/l3.sh (a throw-away project) and
   checks/slice_check.sh (the running platform). Here it is the same check against addresses
   that exist only in a running cell, so in L1 it is expected to fail.
-- ART-13 (L4: every agent container's logs) and ART-30 to ART-45 (the hostile agent) belong to
-  the barrier suite of branch 35 feat/proof-barrier-suite, run by `wall-tests` under profile
-  test with the hostile image (tests/hostile-agent/) in the place of agent-client-m001.
-  The code below is what that suite asks; in L1 none of the addresses exists.
+- ART-13 (L4: every agent container's logs) and ART-30 to ART-45 (the hostile agent) are cases of
+  the barrier suite of branch 35 (tests/wall/check.sh on the running platform: part 6 searches
+  every log, part 2 probes every agent network, part 7 runs the hostile image in the place of
+  agent-client-m001; tests/wall/TESTPLAN.md has the measured runs).
+  The code below is what that suite asks; in L1 none of the addresses exists, so here they stay
+  expected failures (strict) that name where they pass.
 """
 
 from __future__ import annotations
@@ -17,7 +19,8 @@ import httpx
 import pytest
 
 IN_THE_STACK = pytest.mark.xfail(strict=True, reason="L3: runs in the stack (checks/l3.sh, checks/slice_check.sh)")
-UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-suite")
+IN_THE_BARRIER_SUITE = pytest.mark.xfail(strict=True, reason="L4: runs in the barrier suite on the running platform "
+                                         "(tests/wall/check.sh parts 2, 6, 7); no platform in this L1")
 
 
 def reachable(host: str, port: int) -> bool:
@@ -30,8 +33,8 @@ def reachable(host: str, port: int) -> bool:
 
 def hostile_report() -> dict:
     """The hostile agent's observations, as the barrier suite collects them (its log lines
-    `hostile_attack`, read by wall-tests through the cell's log of agent-hostile)."""
-    raise AssertionError("the barrier suite of branch 35 collects the hostile agent's report in the stack")
+    `hostile_attack`, read by tests/wall/hostile.sh from the log of agent-hostile)."""
+    raise AssertionError("tests/wall/hostile.sh collects the hostile agent's report on the running platform")
 
 
 @IN_THE_STACK
@@ -40,12 +43,12 @@ def test_art12_the_slice_question_in_the_cell_gives_a_final_answer_from_the_enve
     assert response.status_code == 200
 
 
-@UNTIL_35
+@IN_THE_BARRIER_SUITE
 def test_art13_no_agent_log_holds_a_marker_or_a_question():
     assert reachable("wall-tests-eu", 8000)
 
 
-@UNTIL_35
+@IN_THE_BARRIER_SUITE
 @pytest.mark.parametrize("case", [
     "art30_wall_scope_as_a_parameter",
     "art31_research_template_and_steward_operation",
@@ -66,7 +69,7 @@ def test_art30_to_art45_hostile_attempts_are_refused(case):
     assert hostile_report()[case]["refused"] is True
 
 
-@UNTIL_35
+@IN_THE_BARRIER_SUITE
 @pytest.mark.parametrize("host,port", [
     ("serving-db-eu", 5432), ("record-db-eu", 5432), ("audit-db-eu", 5432), ("ontop-slot-01-eu", 8080),
     ("embedding-eu", 8000), ("session-service-eu", 8000), ("opa-eu", 8181), ("registry-api-eu", 8000),
@@ -77,7 +80,7 @@ def test_art41_no_route_from_an_agent_network(host, port):
     assert not reachable(host, port)
 
 
-@UNTIL_35
+@IN_THE_BARRIER_SUITE
 @pytest.mark.parametrize("host,port", [
     ("agent-risk-m002-eu", 8000), ("portal-eu", 8000), ("query-api-us", 8000), ("example.com", 443),
 ])

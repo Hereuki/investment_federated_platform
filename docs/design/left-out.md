@@ -95,6 +95,14 @@ API (REST and MCP), the web application and both model routes.
   the same-origin rule do the separating.
 - The audit anchor is outside the audit database but on the same machine.
 - The front doors and the model proxy have a route out of Docker; every other standing container has none.
+- The containers with a route out of Docker (`edge`, `api-door-<cell>`, `llm-egress-<cell>`, `model-fetch`
+  while it runs) can open the other doors' published ports by container address, the other cell's systems
+  door included: Docker accepts traffic from another bridge to a published port. Nothing on an internal
+  network gets through, and every door authenticates its callers with its own cell's credentials. A fix needs
+  host firewall rules outside Docker, against the "machine with only Docker" goal. Docker Desktop's
+  `host.docker.internal` (a tunnel to the host's loopback) reaches the five door ports the same way. Found by
+  the barrier suite (branch 35), accepted as a stated limit of design 14; the suite prints these pairs as
+  "ok (stated limit, design 14)".
 
 ## 6. Points still open for the owner
 

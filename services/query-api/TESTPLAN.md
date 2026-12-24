@@ -116,7 +116,7 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 | Id / case | Until |
 |---|---|
 | case 29, 32; QRY-27 for `*/other-region` (and the MCP tool `<op>__other_region`) | 34 `feat/xregion-broker` |
-| QRY-23, QRY-30 (full), QRY-27 for every contract in `contract-tests` | 35 `feat/proof-barrier-and-contract-tests` |
+| QRY-23, QRY-30 (full), QRY-27 for every contract in `contract-tests` | done in 35: QRY-23 is a named case of `tests/wall/check.sh` part 2 (both cells), QRY-30 its part 6 (the four instances' logs, both cells), QRY-27 through the systems door `tests/contract/` (`contract-tests-<cell>`: the one document served there; the five agent contracts are not served at the door and keep their QRY-27 here, in L2): all pass |
 
 ## Branch 33: the systems instance
 

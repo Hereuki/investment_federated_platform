@@ -1628,7 +1628,11 @@ cell:
         - {volume: <cell>-keys, subpath: public, mount: /run/ifp/keys/public, ro: true}
       ports: []
       profile: test
-      env: {IFP_SERVICE: sys-sample-dashboard}
+      env:
+        IFP_SERVICE: sys-sample-dashboard
+        DOOR_URL: "http://localhost:<systems_port>"
+        SYSTEM_CLIENT_ID: sys-sample-dashboard
+        SYSTEM_CLIENT_SECRET: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD}"
 
   networks:
     # Every network is internal (no route out of Docker) unless internal: false.

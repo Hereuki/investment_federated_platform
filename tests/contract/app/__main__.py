@@ -1,18 +1,18 @@
-"""contract-tests: skeleton stub job. Run with: python -m app
+"""contract-tests: generated requests against every OpenAPI document an outside system can reach
+(app/suite.py). Run with: python -m app
 
-It reads its settings, logs one line ("skeleton: nothing to do yet") and exits with code 0.
+It reads its settings first; a missing or wrong setting stops the start with a plain message.
+One line per check; exit code 0 when every check holds.
 """
 
 import sys
 
-from ifp_common.stub import run_stub_job
-
 from app.config import load_settings
+from app.suite import run
 
 
 def main() -> int:
-    settings = load_settings()
-    return run_stub_job(settings)
+    return run(load_settings())
 
 
 if __name__ == "__main__":

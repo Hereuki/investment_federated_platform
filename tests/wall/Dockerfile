@@ -13,6 +13,13 @@ USER root
 COPY tests/wall/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY tests/wall/app /app/app
+# What the suite compares the platform with, copied from their single sources:
+#   the planted marker values (the seed data's own module), the question lists, the Compose
+#   files rendered from the topology, and the scripted browser of the portal's checks.
+COPY data-products/_lib/seedlib/planted.py /app/app/data/planted.py
+COPY generated/questions/ /app/app/data/questions/
+COPY deploy/compose/global.yaml deploy/compose/cell-eu.yaml deploy/compose/cell-us.yaml /app/app/data/compose/
+COPY portal/api/checks/browser.py /app/app/data/browser.py
 RUN python -m compileall -q /app/app
 USER 10001:10001
 CMD ["python", "-m", "app"]

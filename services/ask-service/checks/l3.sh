@@ -20,7 +20,7 @@
 #      l3/tests/test_build_on_request.py); branch 32: ASK-17 (history at the gateway, none at the
 #      agent), ASK-18, ASK-19 first half, QRY-21 / AUD-08 / AUD-09 on the real audit-service,
 #      ASK-20 phase 1; the restriction step (ASK-17, ASK-19 second half, two compliance officers
-#      as in branch 31); ASK-24 strict xfail (branch 35)
+#      as in branch 31); ASK-24 strict xfail (its L4 form passes in tests/wall/check.sh part 6)
 #  3b  ASK-20 phase 2 (branch 32): a temporary Keycloak administrator (the operator action of
 #      api/keycloak-realm.md 9.5) removes rob.risk from /mandates/M-EU-001; the reopen of phase 1's
 #      turn is then refused (403 not_entitled); the administrator is deleted again

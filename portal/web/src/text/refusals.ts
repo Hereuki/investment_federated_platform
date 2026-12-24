@@ -120,3 +120,72 @@ export function refusalText(code: string, message: string): RefusalText {
   const text = message.trim() ? `${message.trim()} (code: ${code})` : `(code: ${code})`;
   return { sentence: text, action: null };
 }
+
+// ---------------------------------------------------------------------------------------------
+// The title of a refusal notice (branch 38). The sentence above stays the platform's word for
+// word; the title only says what kind of refusal it is.
+// ---------------------------------------------------------------------------------------------
+
+export const REFUSAL_TITLES = {
+  access: "Not allowed here",
+  unavailable: "Not available right now",
+  view: "No view for this",
+  request: "Check the question",
+  stopped: "No answer this time",
+  cancelled: "You stopped this question",
+  signIn: "Sign-in needed",
+  other: "This could not be done",
+} as const;
+
+const ACCESS = new Set([
+  "not_entitled",
+  "policy_denied",
+  "no_agent_for_context",
+  "oversight_session_required",
+  "not_found",
+  "aggregate_only",
+  "no_model_permitted",
+  "same_person",
+  "forbidden",
+]);
+const VIEW = new Set([
+  "no_build_for_time_pair",
+  "build_too_stale",
+  "build_failed",
+  "build_not_ready",
+  "row_cap_exceeded",
+  "time_pair_not_allowed",
+  "live_needs_latest",
+]);
+const BUSY = new Set(["no_free_slot", "queue_cap_reached", "too_many_turns", "turn_in_progress", "xregion_budget_exhausted"]);
+const REQUEST = new Set([
+  "validation_failed",
+  "model_route_not_shown",
+  "transcript_too_large",
+  "conversation_pinned",
+  "turn_not_answered",
+  "method_not_allowed",
+  "payload_too_large",
+  "csrf_failed",
+  "turn_finished",
+]);
+const STOPPED = new Set([
+  "run_interrupted",
+  "run_failed",
+  "answer_not_recorded",
+  "model_refused",
+  "xregion_remote_invalid",
+  "xregion_leg_unknown",
+  "internal_error",
+]);
+
+export function refusalTitle(code: string): string {
+  if (code === "cancelled") return REFUSAL_TITLES.cancelled;
+  if (code === "fresh_sign_in_required" || code === "unauthenticated") return REFUSAL_TITLES.signIn;
+  if (ACCESS.has(code)) return REFUSAL_TITLES.access;
+  if (VIEW.has(code)) return REFUSAL_TITLES.view;
+  if (BUSY.has(code) || code.endsWith("_unavailable")) return REFUSAL_TITLES.unavailable;
+  if (REQUEST.has(code)) return REFUSAL_TITLES.request;
+  if (STOPPED.has(code)) return REFUSAL_TITLES.stopped;
+  return REFUSAL_TITLES.other;
+}

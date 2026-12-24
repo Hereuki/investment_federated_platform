@@ -16,17 +16,18 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { signInUrl } from "../api/base";
 import type { Context, Me, TurnRequest, TurnRequestAgent } from "../api/generated/model";
 import { listConversations } from "../api/portal";
+import { ModelRouteLine } from "../components/ModelRouteLine";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
 import { formatDate } from "../lib/dates";
-import { modelRouteView, type ModelRouteView } from "../lib/modelRoute";
+import { modelRouteView } from "../lib/modelRoute";
 import { timeProblem, timeRequest, type TimeChoice } from "../lib/timeChoice";
 import { useMemory } from "../state/memory";
 import { useChosenContext, useContexts, useSuggestions } from "../state/queries";
 import { asApiError, useSendTurn } from "../state/sendTurn";
 import type { RefusalAction } from "../text/refusals";
 import { agentLook, agentStyle } from "../theme/agents";
-import { AgentIcon, IconBlock, IconChat, IconCloud, IconLock } from "../theme/icons";
+import { AgentIcon, IconChat } from "../theme/icons";
 
 export const QUESTION_MAX = 2000;
 export const COUNTER_FROM = 1800;
@@ -34,17 +35,6 @@ export const COUNTER_FROM = 1800;
 export const AUTOMATIC_DESCRIPTION =
   "The platform reads your question and hands it to the agent of your role that fits it best.";
 export const RECENT_EMPTY = "No conversation with this agent here yet.";
-
-/** The model route line (web.md 7) with an icon for where the question goes. */
-export function ModelRouteLine({ route }: { route: ModelRouteView }) {
-  const where = !route.permitted ? "none" : route.routes.includes("hosted") ? "hosted" : "local";
-  return (
-    <p className="model-route" data-permitted={route.permitted} data-where={where}>
-      {where === "none" ? <IconBlock size={16} /> : where === "hosted" ? <IconCloud size={16} /> : <IconLock size={16} />}
-      {route.line}
-    </p>
-  );
-}
 
 /** One entry of the agent list: icon tile, name and short line, pressed when chosen. */
 function AgentOption({

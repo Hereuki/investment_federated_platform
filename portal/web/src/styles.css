@@ -769,6 +769,533 @@ form.ask {
   color: var(--ifp-dimmed);
 }
 
+/* ---------------------------------------------------------------- the conversation and its answers (web.md 5.4) */
+
+.mantine-Badge-root {
+  text-transform: none;
+}
+
+.conversation {
+  max-width: 60rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.crumbs {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ifp-dimmed);
+}
+
+.conversation-title {
+  font-size: 1.5rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.conversation-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.conversation-meta p {
+  margin: 0;
+}
+
+.conversation-time {
+  color: var(--ifp-dimmed);
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+/* The question as a bubble on the right, in the action blue. */
+.question {
+  align-self: flex-end;
+  max-width: 38.75rem;
+  margin: 0;
+  background: var(--ifp-action);
+  color: #ffffff;
+  border-radius: 16px 16px 4px 16px;
+  padding: 0.875rem 1.125rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.turn-card {
+  overflow: hidden;
+}
+
+.turn-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.turn-card-chip {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.turn-card-right {
+  margin-left: auto;
+}
+
+.turn-card-body {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.answer-card .turn-card-body {
+  padding: 0;
+  gap: 0;
+}
+
+.turn-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: flex-start;
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--ifp-border);
+  background: var(--ifp-raised);
+}
+
+.agent-chip-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: baseline;
+}
+
+.agent-chip-line .chip {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.agent-chip-line .reason {
+  color: var(--ifp-dimmed);
+}
+
+.alternatives {
+  flex-basis: 100%;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.alternatives li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+.banner {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.banner-verified {
+  color: var(--ifp-ok-text);
+}
+
+.banner-incomplete {
+  color: var(--ifp-warn-text);
+  background: var(--ifp-warn-bg);
+  border-radius: var(--mantine-radius-sm);
+  padding: 0.25rem 0.5rem;
+}
+
+.answer-left {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.answer-text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.sentence.unbacked {
+  background: var(--ifp-warn-bg);
+  border-radius: 3px;
+}
+
+.unbacked-note {
+  font-style: italic;
+  color: var(--ifp-dimmed);
+}
+
+/* A citation: a small number in the agent's colour that opens the fact. */
+.marker {
+  vertical-align: super;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 1.1rem;
+  padding: 0.1rem 0.25rem !important;
+  margin: 0 0.1rem;
+  border: none !important;
+  border-radius: 4px !important;
+  color: var(--agent-ink, var(--ifp-link)) !important;
+  background: var(--agent-soft, var(--ifp-action-soft)) !important;
+}
+
+.answer-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.answer-label {
+  font-weight: 500;
+  color: var(--ifp-dimmed);
+}
+
+.evidence-tabs .mantine-Tabs-list {
+  padding: 0 1rem;
+}
+
+.evidence-tabs .mantine-Tabs-tab {
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.75rem;
+}
+
+.evidence-tabs .mantine-Tabs-tab[data-active] {
+  font-weight: 600;
+  color: var(--ifp-action-ink);
+}
+
+.tab-count {
+  font-size: 0.75rem;
+  color: var(--ifp-dimmed);
+  background: var(--ifp-raised);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.mantine-Tabs-tab[data-active] .tab-count {
+  color: var(--ifp-action-ink);
+  background: var(--ifp-action-soft);
+}
+
+.evidence-panel {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.empty-note {
+  margin: 0;
+  padding: 0.75rem 0.25rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table.facts {
+  min-width: 52rem;
+  font-size: 0.875rem;
+}
+
+table.facts thead th {
+  background: var(--ifp-raised);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ifp-dimmed);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+table.facts td {
+  vertical-align: top;
+}
+
+table.facts tr.focused {
+  background: var(--agent-soft, var(--ifp-action-soft));
+  outline: 2px solid var(--agent-accent, var(--ifp-action));
+  outline-offset: -2px;
+}
+
+.fact-marker {
+  font-weight: 700;
+  color: var(--agent-ink, var(--ifp-link));
+}
+
+.fact-statement {
+  font-weight: 500;
+}
+
+.source-label {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--agent-ink, var(--ifp-action-ink));
+  background: var(--agent-soft, var(--ifp-action-soft));
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+}
+
+.source-owner {
+  font-size: 0.75rem;
+  color: var(--ifp-dimmed);
+}
+
+.values {
+  margin: 0;
+}
+
+.values div {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.values dt {
+  color: var(--ifp-dimmed);
+}
+
+.values dt::after {
+  content: ":";
+}
+
+.values dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.marks {
+  white-space: nowrap;
+}
+
+.mark {
+  margin: 0 0.25rem 0.25rem 0;
+}
+
+.tab-line {
+  margin: 0 0 0.625rem;
+  line-height: 1.55;
+}
+
+.tab-line-strong {
+  font-weight: 600;
+}
+
+.notice-line,
+.note {
+  color: var(--ifp-warn-text);
+}
+
+.receipt {
+  margin: 0;
+}
+
+.receipt div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.receipt div:last-child {
+  border-bottom: none;
+}
+
+.receipt dt {
+  color: var(--ifp-dimmed);
+  font-size: 0.875rem;
+}
+
+.receipt dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.receipt ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 36em) {
+  .receipt div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.progress p {
+  margin: 0;
+  flex: 1 1 14rem;
+}
+
+.answer-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.notice {
+  margin: 0;
+  color: var(--ifp-warn-text);
+}
+
+.status-words {
+  margin: 0;
+  font-weight: 600;
+}
+
+.folded {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--ifp-card);
+  color: var(--ifp-text);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.folded:hover {
+  border-color: var(--ifp-action);
+}
+
+.feedback {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.feedback-thanks {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ifp-ok-text);
+}
+
+.reasons {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.5rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.pin {
+  margin-left: auto;
+}
+
+form.follow-up {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.follow-up-busy {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ifp-dimmed);
+}
+
+.conversation-elsewhere {
+  margin: 0;
+}
+
+/* Refusal notices: the parts (the box is above, with the sign-in styles). */
+.refusal-icon {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.refusal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.refusal-body p {
+  margin: 0;
+}
+
+.refusal-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.refusal-sentence {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ifp-text);
+}
+
+.refusal-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--ifp-dimmed);
+}
+
+.refusal-action {
+  margin-top: 0.375rem;
+}
+
+.notice-plain {
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- screens not yet restyled */
 
 .question-box {
@@ -785,162 +1312,7 @@ form.ask {
   border-radius: 1rem;
 }
 
-.progress {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.question {
-  font-weight: 600;
-}
-
-.answer-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 1.5rem;
-}
-
-@media (max-width: 60rem) {
-  .answer-columns {
-    grid-template-columns: 1fr;
-  }
-}
-
-.banner {
-  padding: 0.3rem 0.6rem;
-  border-radius: 0.3rem;
-  font-weight: 600;
-}
-
-.banner-verified {
-  color: var(--ok);
-  border: 1px solid var(--ok);
-}
-
-.banner-incomplete {
-  color: var(--warn);
-  border: 1px solid var(--warn);
-}
-
-.sentence.unbacked {
-  background: var(--shade);
-}
-
-.unbacked-note {
-  font-style: italic;
-}
-
-.marker {
-  font-size: 0.75rem;
-  padding: 0 0.3rem;
-  vertical-align: super;
-}
-
-[role="tablist"] {
-  display: flex;
-  gap: 0.3rem;
-  border-bottom: 1px solid var(--line);
-}
-
-[role="tab"][aria-selected="true"] {
-  font-weight: 600;
-  border-bottom: 3px solid var(--accent);
-}
-
-.facts {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 0.9rem;
-}
-
-.facts th,
-.facts td {
-  border-bottom: 1px solid var(--line);
-  padding: 0.3rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-.facts tr.focused {
-  background: #2b7bd822;
-}
-
-.values {
-  margin: 0;
-}
-
-.values div {
-  display: flex;
-  gap: 0.3rem;
-}
-
-.values dt::after {
-  content: ":";
-}
-
-.values dd {
-  margin: 0;
-}
-
-.mark {
-  display: inline-block;
-  margin-right: 0.3rem;
-  padding: 0 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  font-size: 0.8rem;
-}
-
-.mark.verified {
-  color: var(--ok);
-}
-
-.receipt div {
-  display: grid;
-  grid-template-columns: 10rem 1fr;
-  gap: 0.6rem;
-  margin-bottom: 0.4rem;
-}
-
-.receipt dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.folded {
-  display: block;
-  margin: 0.4rem 0;
-}
-
-.alternatives {
-  list-style: none;
-  padding-left: 0;
-}
-
 /* Branch 32: feedback and pin under an answer, the follow-up box, History and Library. */
-.turn-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  align-items: flex-start;
-  margin: 0.6rem 0 1rem;
-}
-
-.reasons {
-  list-style: none;
-  padding-left: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.follow-up {
-  border-top: 1px solid var(--line);
-  margin-top: 1rem;
-  padding-top: 0.8rem;
-}
-
 .history-group ul,
 .library ul {
   list-style: none;
@@ -961,12 +1333,6 @@ form.ask {
   display: flex;
   gap: 1rem;
   margin: 0.6rem 0;
-}
-
-.feedback {
-  border: none;
-  padding: 0;
-  margin: 0;
 }
 
 /* The Graph tab (src/answer/GraphCanvas.tsx): React Flow draws inside this box. */

@@ -6,7 +6,11 @@
 // GET /api/v1/turns/{turn_id}. A refusal takes the place of the answer.
 //
 // A finished turn is read with GET /api/v1/turns/{turn_id} and drawn by content_state.
+//
+// Branch 38: every turn is a card in its agent's look (TurnCard): the agent chip in its head, a
+// spinner, the progress line and placeholder lines while it runs, the refusal notice or the answer.
 
+import { Button, Loader, Skeleton, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -31,6 +35,7 @@ import { cancelTurn, readTurn } from "../api/portal";
 import { openTurnStream } from "../api/turnStream";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { modelRouteView } from "../lib/modelRoute";
+import { ModelRouteLine } from "../components/ModelRouteLine";
 import { useMemory, type SentQuestion } from "../state/memory";
 import { useContexts, useMe } from "../state/queries";
 import { asApiError, useSendTurn } from "../state/sendTurn";
@@ -38,6 +43,7 @@ import type { RefusalAction } from "../text/refusals";
 import { progressLine, routeChip, routeReason } from "../text/status";
 import { AnswerView } from "./AnswerView";
 import { TurnActions } from "./TurnActions";
+import { TurnCard } from "./TurnCard";
 
 export const RUNNING_STATUSES: ReadonlySet<string> = new Set(["received", "running", "filing"]);
 
@@ -175,14 +181,15 @@ function AgentChip({
             const view = modelRouteView(context, o.agent, me.region);
             return (
               <li key={o.agent}>
-                <p className="model-route">{view.line}</p>
-                <button
-                  type="button"
+                <ModelRouteLine route={view} />
+                <Button
+                  size="xs"
+                  variant="default"
                   disabled={!view.permitted || sending}
                   onClick={() => void change(o.agent, view.routes)}
                 >
                   Ask the {o.display_name} instead
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -215,11 +222,13 @@ function LiveTurn({
   sent,
   onRead,
   onFinished,
+  context,
 }: {
   turnId: string;
   sent: SentQuestion | undefined;
   onRead: () => void;
   onFinished?: () => void;
+  context: Context | null;
 }) {
   const [progress, setProgress] = useState<string | null>(null);
   const [route, setRoute] = useState<Route | null>(sent?.created.route ?? null);
@@ -309,36 +318,52 @@ function LiveTurn({
   };
 
   const running = outcome === null && !lost;
+  const agent = route?.agent ?? sent?.request.agent ?? null;
+  const chip = route ? <AgentChip route={route} turnId={turnId} sent={sent} running={running} /> : undefined;
   return (
     <div className="turn">
-      {route && <AgentChip route={route} turnId={turnId} sent={sent} running={running} />}
-      {outcome === null && question !== null && <p className="question">{question}</p>}
+      {outcome?.kind !== "filed" && question !== null && <p className="question">{question}</p>}
       {running && (
-        <div className="progress">
-          <p aria-live="polite">{progress ?? "Sending your question..."}</p>
-          <button type="button" onClick={() => void cancel()}>
-            Cancel
-          </button>
-        </div>
+        <TurnCard agent={agent} head={chip ?? <Text fw={600}>Your question is on its way</Text>} className="turn-running">
+          <div className="progress">
+            <Loader size="sm" aria-hidden="true" />
+            <p aria-live="polite">{progress ?? "Sending your question..."}</p>
+            <Button variant="default" size="xs" onClick={() => void cancel()}>
+              Cancel
+            </Button>
+          </div>
+          <div className="answer-placeholder" aria-hidden="true">
+            <Skeleton height={12} radius="xl" />
+            <Skeleton height={12} radius="xl" width="92%" />
+            <Skeleton height={12} radius="xl" width="64%" />
+          </div>
+        </TurnCard>
       )}
       {lost && outcome === null && (
-        <div className="refusal" role="alert">
-          <p>{CONNECTION_LOST}</p>
-          <button type="button" onClick={onRead}>
-            Reload answer
-          </button>
-        </div>
+        <TurnCard agent={agent} head={chip}>
+          <div className="refusal" role="alert">
+            <div className="refusal-body">
+              <p className="refusal-sentence">{CONNECTION_LOST}</p>
+              <Button size="xs" variant="default" onClick={onRead}>
+                Reload answer
+              </Button>
+            </div>
+          </div>
+        </TurnCard>
       )}
       {cancelError && <RefusalPanel code={cancelError.code} message={cancelError.message} auditRef={cancelError.auditRef} />}
       {outcome?.kind === "filed" && (
-        <>
-          <AnswerView filed={outcome.filed} idPrefix={turnId} />
-          <TurnActions turnId={turnId} />
-        </>
+        <AnswerView
+          filed={outcome.filed}
+          idPrefix={turnId}
+          agent={agent}
+          head={chip}
+          context={context}
+          footer={<TurnActions turnId={turnId} />}
+        />
       )}
       {outcome?.kind === "refused" && (
-        <>
-          {question !== null && <p className="question">{question}</p>}
+        <TurnCard agent={agent} head={chip}>
           <RefusalPanel
             code={outcome.refusal.code}
             message={outcome.refusal.message}
@@ -346,7 +371,7 @@ function LiveTurn({
             onAction={onAction}
             allow={(a) => a !== "build_one" || outcome.refusal.can_build}
           />
-        </>
+        </TurnCard>
       )}
     </div>
   );
@@ -356,7 +381,17 @@ function LiveTurn({
 // A stored turn
 // ---------------------------------------------------------------------------------------
 
-function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuestion | undefined; onPending: () => void }) {
+function ReadTurn({
+  turnId,
+  sent,
+  onPending,
+  context,
+}: {
+  turnId: string;
+  sent: SentQuestion | undefined;
+  onPending: () => void;
+  context: Context | null;
+}) {
   const query = useQuery({
     queryKey: ["turn", turnId],
     queryFn: () => readTurn(turnId),
@@ -370,7 +405,18 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
     if (contentState === "pending") onPending();
   }, [contentState, onPending]);
 
-  if (query.isPending) return <p className="turn">Opening the answer...</p>;
+  if (query.isPending) {
+    return (
+      <div className="turn">
+        <TurnCard agent={sent?.request.agent ?? null} head={<Text fw={600}>Opening the answer...</Text>}>
+          <div className="answer-placeholder" aria-hidden="true">
+            <Skeleton height={12} radius="xl" />
+            <Skeleton height={12} radius="xl" width="80%" />
+          </div>
+        </TurnCard>
+      </div>
+    );
+  }
   if (query.isError) {
     const err = asApiError(query.error);
     return (
@@ -387,6 +433,7 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
   }
 
   const turn = query.data.turn;
+  const agent = turn.route && typeof turn.route.agent === "string" ? turn.route.agent : null;
   const chip = turn.route && typeof turn.route.display_name === "string" && (
     <AgentChip route={turn.route} turnId={turnId} sent={sent} running={false} />
   );
@@ -398,9 +445,10 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
       if (!answer || !receipt) {
         return (
           <div className="turn">
-            {chip}
             {turn.question !== null && <p className="question">{turn.question}</p>}
-            <p className="refusal">{NO_RECEIPT}</p>
+            <TurnCard agent={agent} head={chip || undefined}>
+              <p className="refusal notice-plain">{NO_RECEIPT}</p>
+            </TurnCard>
           </div>
         );
       }
@@ -413,43 +461,62 @@ function ReadTurn({ turnId, sent, onPending }: { turnId: string; sent: SentQuest
       };
       return (
         <div className="turn">
-          {chip}
-          <AnswerView filed={filed} idPrefix={turnId} />
-          <TurnActions turnId={turnId} pinned={query.data.pinned} feedback={query.data.feedback} />
+          <AnswerView
+            filed={filed}
+            idPrefix={turnId}
+            agent={agent}
+            head={chip || undefined}
+            context={context}
+            footer={<TurnActions turnId={turnId} pinned={query.data.pinned} feedback={query.data.feedback} />}
+          />
         </div>
       );
     }
     case "pending":
-      return <p className="turn">Being answered...</p>;
+      return (
+        <div className="turn">
+          <TurnCard agent={agent} head={chip || undefined}>
+            <div className="progress">
+              <Loader size="sm" aria-hidden="true" />
+              <p>Being answered...</p>
+            </div>
+          </TurnCard>
+        </div>
+      );
     case "restricted_since":
       return (
         <div className="turn">
           {turn.question !== null && <p className="question">{turn.question}</p>}
-          <p className="notice">{RESTRICTED_SINCE}</p>
+          <TurnCard agent={agent} head={chip || undefined}>
+            <p className="notice">{RESTRICTED_SINCE}</p>
+          </TurnCard>
         </div>
       );
     case "erased":
       return (
         <div className="turn">
-          <p className="notice">{ERASED}</p>
+          <TurnCard agent={agent}>
+            <p className="notice">{ERASED}</p>
+          </TurnCard>
         </div>
       );
     default: {
       const refusal = readRefusal(turn.refusal);
       return (
         <div className="turn">
-          {chip}
           {turn.question !== null && <p className="question">{turn.question}</p>}
-          <p className="status-words">{statusWords(turn.status)}</p>
-          {refusal && (
-            <RefusalPanel
-              code={refusal.code}
-              message={refusal.message}
-              auditRef={refusal.audit_ref}
-              onAction={onAction}
-              allow={(a) => a !== "build_one" || refusal.can_build}
-            />
-          )}
+          <TurnCard agent={agent} head={chip || undefined}>
+            <p className="status-words">{statusWords(turn.status)}</p>
+            {refusal && (
+              <RefusalPanel
+                code={refusal.code}
+                message={refusal.message}
+                auditRef={refusal.audit_ref}
+                onAction={onAction}
+                allow={(a) => a !== "build_one" || refusal.can_build}
+              />
+            )}
+          </TurnCard>
         </div>
       );
     }
@@ -462,11 +529,14 @@ export function TurnView({
   turnId,
   pointerStatus,
   onFinished,
+  context = null,
 }: {
   turnId: string;
   pointerStatus: string;
   /** Called when the stream of a running turn reaches `done` (the conversation is read again). */
   onFinished?: () => void;
+  /** The conversation's context (the Graph tab's "Ask the <agent> about it"). */
+  context?: Context | null;
 }) {
   const { sentQuestion } = useMemory();
   const sent = sentQuestion(turnId);
@@ -483,8 +553,8 @@ export function TurnView({
   }, []);
 
   return mode === "live" ? (
-    <LiveTurn turnId={turnId} sent={sent} onRead={toRead} onFinished={onFinished} />
+    <LiveTurn turnId={turnId} sent={sent} onRead={toRead} onFinished={onFinished} context={context} />
   ) : (
-    <ReadTurn turnId={turnId} sent={sent} onPending={toLive} />
+    <ReadTurn turnId={turnId} sent={sent} onPending={toLive} context={context} />
   );
 }

@@ -26,6 +26,10 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // A test may take 20 s, not 5 s: the first test of a file renders the whole application cold,
+    // with Mantine (branch 38), and the build machine is often loaded. Waits inside a test stay at
+    // 5 s (src/test/setup.ts).
+    testTimeout: 20_000,
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
   },

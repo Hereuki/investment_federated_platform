@@ -8,11 +8,23 @@
 
 import { lazy, Suspense } from "react";
 import type { Citation, EvidenceItem } from "../api/content";
+import type { Context } from "../api/generated/model";
 import { graphOf } from "./graph";
 
 const GraphCanvas = lazy(() => import("./GraphCanvas"));
 
-export function GraphTab({ evidence, citations }: { evidence: EvidenceItem[]; citations: Citation[] }) {
+export interface GraphTabProps {
+  evidence: EvidenceItem[];
+  citations: Citation[];
+  /** The agent that answered (the conversation's), and its context: "Ask the <agent> about it". */
+  agent?: string | null;
+  context?: Context | null;
+  /** "Show in Facts": open the Facts tab at a fact. */
+  onShowFact?: (factId: string | null) => void;
+}
+
+export function GraphTab(props: GraphTabProps) {
+  const { evidence, citations } = props;
   const graph = graphOf(evidence, citations);
   if (graph.nodes.length === 0) return <p>None of the cited facts names an entity, so there is nothing to draw.</p>;
   return (

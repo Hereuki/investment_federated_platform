@@ -5,6 +5,7 @@
 // "I should not be able to see this" the screen says that compliance has been told: the
 // platform raises an incident for it. "Pin" / "Unpin" put the answer in the Library.
 
+import { Button, Group } from "@mantine/core";
 import { useState } from "react";
 import type { FeedbackRequest } from "../api/generated/model";
 import { ApiError } from "../api/http";
@@ -49,28 +50,37 @@ function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown 
 
   return (
     <fieldset className="feedback">
-      <legend>Feedback</legend>
+      <legend className="visually-hidden">Feedback</legend>
       {given ? (
         <p className="feedback-thanks">{given.category === "should_not_see" ? THANKS_INCIDENT : THANKS}</p>
       ) : (
         <>
-          <button type="button" disabled={sending} onClick={() => void send({ rating: 1, category: "helpful" })}>
-            Helpful
-          </button>{" "}
-          <button type="button" disabled={sending} aria-expanded={asking} onClick={() => setAsking(!asking)}>
-            Not helpful
-          </button>
+          <Group gap="xs">
+            <Button
+              variant="default"
+              size="xs"
+              disabled={sending}
+              onClick={() => void send({ rating: 1, category: "helpful" })}
+            >
+              Helpful
+            </Button>
+            <Button variant="default" size="xs" disabled={sending} aria-expanded={asking} onClick={() => setAsking(!asking)}>
+              Not helpful
+            </Button>
+          </Group>
           {asking && (
             <ul className="reasons" aria-label="Why was it not helpful?">
               {REASONS.map((r) => (
                 <li key={r.category}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="light"
+                    color="gray"
+                    size="xs"
                     disabled={sending}
                     onClick={() => void send({ rating: -1, category: r.category })}
                   >
                     {r.label}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -102,9 +112,9 @@ function Pin({ turnId, initial }: { turnId: string; initial: boolean }) {
 
   return (
     <div className="pin">
-      <button type="button" disabled={busy} aria-pressed={pinned} onClick={() => void toggle()}>
+      <Button variant="subtle" size="xs" disabled={busy} aria-pressed={pinned} onClick={() => void toggle()}>
         {pinned ? "Unpin" : "Pin"}
-      </button>
+      </Button>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
     </div>
   );

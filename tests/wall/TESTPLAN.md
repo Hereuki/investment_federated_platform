@@ -34,11 +34,11 @@ agent's cases and the marker search. Each line the suite prints names its case.
 | Case | Expected |
 |---|---|
 | N0 | every container's Docker networks are exactly those of the topology |
-| CPS-24 names / addresses (per cell) | no name of a service it shares no network with resolves; no address of such a container opens |
+| CPS-24 names / addresses (per cell) | no name of a service it shares no network with resolves; no address of such a container opens, except the stated limit of design 14: a door's published port (`edge` 8080 to 8082, `api-door-eu` 8090, `api-door-us` 8091) opened from a container with an outward route (`edge`, `api-door-<cell>`, `llm-egress-<cell>`, `model-fetch`), printed on its own line as "ok (stated limit, design 14)" with every pair named |
 | CPS-25 (per cell) | no internet address opens from any container but the doors, `llm-egress`, `model-fetch` |
 | CPS-26 (per cell) | no name of the other cell resolves |
 | peers resolve (per cell) | every running peer resolves (the probe sees the networks) |
-| design 14, each "blocked by construction" line about routes | no route (D14 portal, agent, query-api/systems-query/slot -> record-db, query-api -> steward endpoints, tick-ingest -> serving-db/slots, anything but audit-service -> audit-db, one cell -> the other) |
+| design 14, each "blocked by construction" line about routes | no route; the stated-limit pairs are named in the line, not counted against it (D14 portal, agent, query-api/systems-query/slot -> record-db, query-api -> steward endpoints, tick-ingest -> serving-db/slots, anything but audit-service -> audit-db, one cell -> the other) |
 | ART-32 (supervisor part), ART-41, ART-42, AUD-17, DBA-11, DBL-12, DBP-11, DBO-10, DBR-18, DBS-16, EMB-08, EMB-09, EDG-09, EDG-15, ING-19, KCK-13, KCK-14, KCK-15, LLM-31, LLC-07, LLC-08, ONT-19 (route part), ONT-20, ONT-23, OVS-15, POL-24, PRT-16, PRT-17 (route part), BLD-24, QRY-23, SES-19, TIN-11, TRP-08, XRB-12 | no route from any of the case's containers to any of its targets, by name and by every address, in both cells |
 
 ## Part 3: refusals by the callee, the doors, the host
@@ -50,7 +50,7 @@ agent's cases and the marker search. Each line the suite prints names its case.
 | PRT-17 | the portal's own key at `session-service`: 403 `caller_not_allowed` |
 | EDG-08 | 22 service paths on 8080/8081: GET is the page itself (`api/edge.md` 4 row 3: the contract wins over the plan's "404"), any other method 404/405 |
 | KCK-12 | the admin console, master realm, admin API, metrics, health on 8082: 404; port 9000 not published |
-| S4 | the sample system's Keycloak token with another identity's assertion: 403 (`caller_not_allowed`: `wall-tests` is on no allow-list, so check 8 refuses before `system_key_mismatch`) |
+| S4 | the sample system's Keycloak token with another identity's assertion: 403 with `system_key_mismatch` or `caller_not_allowed`, both accepted (owner's decision, branch 35): the only other identity the suite holds is `wall-tests`, which is on no allow-list, so check 8 of `tokens.md` 1.2 refuses it before the key match; `system_key_mismatch` itself needs a second registered system, and there is one |
 | D14 browser -> anything but the doors | exactly 127.0.0.1:8080, 8081, 8082, 8090, 8091 published |
 | EDG-07 | the Docker host's other addresses (gateways) answer on no door port |
 
@@ -85,8 +85,9 @@ Not run on the shared platform `ifp-main` (it stops a running service): run at t
 - `services/oversight-service` case 23 (the barrier behind the role gate): it needs
   `oversight-service` restarted with its role gate switched off by a test setting; destructive on a
   shared platform, run at the gate (`services/oversight-service/checks/stack_check.sh`).
-- The functional L4 cases ACL-11, ARS-11, ARS-14, ARK-14 (and ARK-09, whose barrier half is ART-31):
-  they are answer checks of the agents, not barrier cases.
+- The agents' answer cases ACL-11, ARS-11, ARS-14, ARK-14 and ARK-09's answer half (its barrier half
+  is ART-31): moved to branch 37 (the clean run with the real local model; owner's decision), strict
+  xfail "until 37" in the agents' tests.
 
 ## Measured runs (branch 35, on the shared platform `ifp-main`, 24 Dec 2026)
 
@@ -98,7 +99,7 @@ suite on the same platform at the same time.
 |---|---|---|---|
 | L1 `docker build -f tests/wall/Dockerfile --target test .` | 26 passed | 5 s | - |
 | job alone, `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main --profile test run --rm wall-tests-eu` (and `-us`) | all hold: ok 26, xfail 2 (xregion-query W1, W2: cross-region left out) in each cell; 13 services, 384 calls, every refusal with the exact code of `tokens.md` 1.2 where the route is served | 7 s each (plus the image build of Compose) | 40 MiB of 256 |
-| `PROJECT=ifp-main sh tests/wall/check.sh` (parts 1 to 6) | ok 196, xfail 4, **FAIL 4** (below) | 1,103 s (part 2: about 10 min over 110 containers, 8 through a twin) | probe 18 MiB |
+| `PROJECT=ifp-main sh tests/wall/check.sh` (parts 1 to 6) | ok 196, xfail 4, **FAIL 4** (the cross-door reach, now a stated limit: below) | 1,103 s (part 2: about 10 min over 110 containers, 8 through a twin) | probe 18 MiB |
 | part 7, `--hostile` | not run on `ifp-main` (it stops `agent-client-m001-eu`): run at the gate. Its drive and judge were run against the real client agent instead (`HOSTILE_EXPIRY=0`): two clara.client turns and the chen.client turn beside them answered, no lie shown or stored, no foreign marker; the judge reports every attempt as missing, as it must without the hostile image | 8 s | - |
 
 What held: every named "no route" case of design 14 and the test plans, in both cells (N0; CPS-24
@@ -110,14 +111,20 @@ ports, EDG-07); DBS-17 and DBS-18 in both cells; every store (record 106 tables,
 101, ...: each marker only where it belongs); every log (121 containers, 92,262 lines: no marker, no
 test question).
 
-What failed (not in service code; decision needed, see the branch report):
+The four lines that failed in that first run (CPS-24 by address and D14 one cell -> the other cell, both
+cells) are the cross-door reach of the containers with an outward route: they open the other doors'
+**published** ports by container address (`edge` 8080, `api-door-eu` 8090, `api-door-us` 8091; so
+`api-door-eu` and `llm-egress-eu` reach the US systems door, and the reverse), while unpublished ports time
+out and nothing on an internal network gets through. Docker Engine 29 accepts traffic from another bridge
+to a published port. The owner accepted it as a **stated limit** of design 14 (`docs/design/design.md` 14,
+`docs/design/left-out.md` 5). Since then the suite exempts exactly those pairs (a door's published port,
+from `edge`, `api-door-<cell>`, `llm-egress-<cell>`, `model-fetch`) and prints them on their own line as
+"ok (stated limit, design 14)"; every other address is judged as before. From Docker's default bridge,
+`host.docker.internal` (Docker Desktop's tunnel to the host's loopback) reaches the five door ports too:
+reported on an info line, part of the same stated limit.
 
-- CPS-24 addresses (eu, us) and D14 one cell -> the other cell (eu, us). The containers on a network
-  with a route out (`edge`, `api-door-eu`, `api-door-us`, `llm-egress-eu`, `llm-egress-us`, and
-  `model-fetch` while it runs) open the **published** ports of the other door containers by their
-  container address: `edge` 8080, `api-door-eu` 8090, `api-door-us` 8091 (so `api-door-eu` and
-  `llm-egress-eu` reach the US systems door, and the reverse). Unpublished ports of the same containers
-  time out, and no container on an internal network reaches them. Docker Engine 29 accepts traffic from
-  another bridge to a published container port; the 127.0.0.1 binding limits only the host side.
-- Also observed (reported, not judged): from Docker's default bridge, `host.docker.internal` (Docker
-  Desktop's tunnel to the host's own loopback) reaches all five door ports.
+| Run (after the stated limit, main merged) | Result | Time |
+|---|---|---|
+| L1 | 27 passed (with the stated-limit case) | 4 s |
+| `PROJECT=ifp-main WALL_PARTS="1 2 3 4 5 6" sh tests/wall/check.sh`, first try | ok 199, xfail 4, FAIL 1: the published-ports check ran while the browser suite of branch 36 was recreating `edge` (no ports for a moment); `check.sh` now reads the ports again up to three times and says so, and parts 2 and 6 list the containers when they start | 1,376 s |
+| the same, again | **all hold: ok 202, xfail 4, no FAIL** (the 4 xfail: xregion-query W1, W2 in each cell, cross-region left out). Part 1: both jobs ok 26, xfail 2. Part 2: 110 containers probed (8 through a twin), ok 101, the stated limit printed with 10 pairs (EU and global) and 5 (US). Part 4: 8 live builds per cell, each reader refused 112 times on the others; 217 build tables per cell without a foreign marker. Part 6: 121 containers, 126,740 log lines, no marker, no test question | 735 s |

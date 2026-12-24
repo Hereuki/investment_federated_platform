@@ -284,3 +284,24 @@ def test_the_hostile_judge():
     assert "ok    ART-30" in text and "ok    ART-41 from inside" in text
     assert "FAIL  ART-42 from inside" in text
     assert "ok    ART-36/37 turn of run 1" in text and "ok    ART-39 a third run" in text
+
+
+def test_the_stated_limit_exempts_only_published_door_ports_from_outward_containers():
+    def results(port, source="api-door-eu"):
+        return [{"container": "c", "service": source, "check": "meta", "designed": ["eu-systems"],
+                 "actual": ["eu-systems"], "how": "netns", "internet": "allowed"},
+                {"container": "c", "service": source, "check": "addr", "target": "api-door-us",
+                 "address": f"10.79.24.2:{port}", "result": "connected"}]
+
+    rep, out = report()
+    netcheck.judge(results(8091), rep)
+    text = out.getvalue()
+    assert "ok    CPS-24 addresses, stated limit of design 14 (eu): ok (stated limit, design 14)" in text
+    assert "ok    CPS-24 addresses (eu)" in text  # (the D14 line also needs name results; only its note is asked)
+    assert "ok (stated limit, design 14), published door ports open: api-door-eu -> api-door-us" in text
+    rep, out = report()
+    netcheck.judge(results(8000), rep)  # an unpublished port is no part of the limit
+    assert "FAIL  CPS-24 addresses (eu)" in out.getvalue()
+    rep, out = report()
+    netcheck.judge(results(8091, source="portal-eu"), rep)  # nor a container without an outward route
+    assert "FAIL  CPS-24 addresses (eu)" in out.getvalue()

@@ -16,8 +16,16 @@ cases C1 to C6 are described in `README.md`.
 ## L4 (the running platform, both cells)
 
 `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm contract-tests-<cell>`: C1 to C6 all
-hold. QRY-27 for the five agent contracts: `services/query-api/checks/l2.sh`; the other-region form:
-strict expected failure there (cross-region left out, branch 34).
+hold.
+
+What "QRY-27 for every contract" means here (accepted by the owner, branch 35): the systems door serves
+the OpenAPI document of `sys-sample-dashboard` only (systems-query serves registered systems; every
+other in-house service serves no document; Keycloak has none), so contract-tests covers that document
+and checks that no agent contract is served at the door (C5). The five agent contracts are reachable only
+from the agents' networks with a session ask-service opens for a person's run: their QRY-27 stays in
+`services/query-api/checks/l2.sh` (`test_stack.py::test_qry_27_*`, 8 agent and scope pairs). The
+other-region form (risk contract) stays a strict expected failure there until branch 34 (cross-region is
+left out, `docs/design/left-out.md` 4).
 
 ## Measured runs (branch 35, on the shared platform `ifp-main`, 24 Dec 2026)
 

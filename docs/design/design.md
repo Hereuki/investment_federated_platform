@@ -1442,3 +1442,14 @@ it says otherwise.
 - any standing container except the doors, `llm-egress` and (while it runs) `model-fetch` -> the internet;
 - the Keycloak admin console from the host;
 - one cell -> the other cell.
+
+**Stated limit** (accepted by the owner, branch 35; `left-out.md`, section 5): the containers with a route out
+of Docker (`edge`, `api-door-<cell>`, `llm-egress-<cell>` and, while it runs, `model-fetch`) can open the other
+doors' **published** ports by container address (`edge` 8080 to 8082, `api-door-eu` 8090, `api-door-us` 8091), so
+`api-door-eu` and `llm-egress-eu` reach the US systems door and the reverse: Docker accepts traffic from another
+bridge network to a published port, and the 127.0.0.1 binding limits only the host side. Nothing on an internal
+network gets through, unpublished ports stay closed, and every door authenticates its callers with its own
+cell's credentials before anything is shown. Closing it needs host firewall rules outside Docker, against the
+"machine with only Docker" goal. The same holds for Docker Desktop's `host.docker.internal`, a tunnel to the
+host's own loopback that reaches the five door ports from any container with a route out. `wall-tests` exempts
+exactly these pairs and prints each as "ok (stated limit, design 14)"; everything else is still judged.

@@ -98,8 +98,9 @@ fi
 if want 2; then
 title "2 the networks, from inside every container"
 # shellcheck disable=SC2086
+ids=$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")
 docker inspect --format '{"name":{{json .Name}},"labels":{{json .Config.Labels}},"networks":{{json .NetworkSettings.Networks}},"running":{{json .State.Running}}}' $ids \
-  > "$OUT/inventory.jsonl"
+  2>/dev/null > "$OUT/inventory.jsonl"
 docker run --rm -i --network none "$IMAGE" python -m app plan "$PROJECT" < "$OUT/inventory.jsonl" > "$OUT/plan.txt"
 : > "$OUT/probes.jsonl"
 probe_one() { # container how networks plan
@@ -149,11 +150,18 @@ done
 in_view "$(container edge)" -- http door 2>&1 | tr -d '\r' | tee -a "$ALL"
 
 # The browser reaches the doors only: exactly five ports are published, each on 127.0.0.1.
-running=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT")
-# shellcheck disable=SC2086
-published=$(docker inspect --format '{{range $port, $binds := .NetworkSettings.Ports}}{{range $binds}}{{.HostIp}}:{{.HostPort}}{{"\n"}}{{end}}{{end}}' $running \
-  | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')
 expected="127.0.0.1:8080 127.0.0.1:8081 127.0.0.1:8082 127.0.0.1:8090 127.0.0.1:8091"
+for wait in 0 20 40 60; do
+  # A door that another run is recreating (the browser suite rebuilds edge) has no ports for a moment:
+  # read again a few times, and say so, before judging.
+  sleep "$wait"
+  running=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT")
+  # shellcheck disable=SC2086
+  published=$(docker inspect --format '{{range $port, $binds := .NetworkSettings.Ports}}{{range $binds}}{{.HostIp}}:{{.HostPort}}{{"\n"}}{{end}}{{end}}' $running \
+    | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')
+  [ "$published" = "$expected" ] && break
+  say "      | published ports read as '$published'; reading again in a moment (a container may be being recreated)"
+done
 if [ "$published" = "$expected" ]; then
   say "ok    D14 browser -> anything but the doors: published on the host exactly $published (KCK-12: not Keycloak's 9000)"
 else
@@ -205,8 +213,11 @@ if want 6; then
 title "6 every container's log searched for the markers and the test questions"
 docker run --rm --network none "$IMAGE" python -m app log-patterns | tr -d '\r' > "$OUT/patterns.txt"
 : > "$OUT/hits.txt"
+# The containers as they are now (another run may have removed or recreated some since part 1).
+ids=$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")
 for id in $ids; do
-  name=$(docker inspect --format '{{.Name}}' "$id" | tr -d '/\r')
+  name=$(docker inspect --format '{{.Name}}' "$id" 2>/dev/null | tr -d '/\r') || continue
+  [ -n "$name" ] || continue
   docker logs "$id" > "$OUT/log.txt" 2>&1
   printf '#searched %s %s\n' "$name" "$(wc -l < "$OUT/log.txt" | tr -d ' ')" >> "$OUT/hits.txt"
   grep -F -f "$OUT/patterns.txt" "$OUT/log.txt" | head -n 200 | while IFS= read -r line; do printf '%s\t%s\n' "$name" "$line"; done >> "$OUT/hits.txt"

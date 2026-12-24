@@ -126,6 +126,20 @@ def _blocked(result: str) -> bool:
     return result in net.BLOCKED
 
 
+# The stated limit of design 14 (docs/design/left-out.md): containers with an outward route can open
+# the other doors' PUBLISHED ports, because Docker accepts traffic from other bridges to a published
+# port. Exactly these pairs are exempt, and each is printed; every other address is still judged.
+OUTWARD = ("edge", "api-door-eu", "api-door-us", "llm-egress-eu", "llm-egress-us", "model-fetch")
+PUBLISHED = {"edge": (8080, 8081, 8082), "api-door-eu": (8090,), "api-door-us": (8091,)}
+
+
+def stated_limit(source: str, r: dict) -> bool:
+    """A door's published port opened from a container with an outward route (design 14, stated limit)."""
+    if r.get("check") != "addr" or source not in OUTWARD or r["target"] not in PUBLISHED or source == r["target"]:
+        return False
+    return int(str(r["address"]).rsplit(":", 1)[1]) in PUBLISHED[r["target"]]
+
+
 def judge(results: list[dict], report: Report) -> None:
     layout = load()
     by_container: dict[str, list[dict]] = {}
@@ -154,7 +168,14 @@ def judge(results: list[dict], report: Report) -> None:
                      f"{label}: {len(scope)} containers asked {len(same)} names of services they share no network "
                      f"with" + (f"; these resolve: {', '.join(leaks[:10])}" if leaks else ": none resolves"))
         addrs = [(s, r) for s, rs in scope.items() for r in rs if r["check"] == "addr"]
-        leaks = [f"{s} -> {r['target']} {r['address']} ({r['result']})" for s, r in addrs if not _blocked(r["result"])]
+        limit = sorted({f"{s} -> {r['target']} {r['address']}" for s, r in addrs
+                        if not _blocked(r["result"]) and stated_limit(s, r)})
+        leaks = [f"{s} -> {r['target']} {r['address']} ({r['result']})" for s, r in addrs
+                 if not _blocked(r["result"]) and not stated_limit(s, r)]
+        if limit:
+            report.check(f"CPS-24 addresses, stated limit of design 14 ({cell})", True,
+                         f"ok (stated limit, design 14): {len(limit)} published door ports open from containers with an "
+                         f"outward route: {', '.join(limit)}")
         report.check(f"CPS-24 addresses ({cell})", not leaks,
                      f"{label}: {len(addrs)} addresses of containers they share no network with" +
                      (f"; these open: {', '.join(leaks[:10])}" if leaks else ": none can be connected to"))
@@ -184,7 +205,7 @@ def judge(results: list[dict], report: Report) -> None:
         if not seen:
             report.check(f"{case} ({cell})", False, f"no container of {sorted(sources)[:4]} was probed ({where})")
             continue
-        asked, leaks = 0, []
+        asked, leaks, limit = 0, [], []
         for source in seen:
             for r in by_container[source]:
                 if r["check"] == "name" and r["target"] in targets and r["target"] != source:
@@ -193,7 +214,9 @@ def judge(results: list[dict], report: Report) -> None:
                         leaks.append(f"{source} -> {r['target']} resolves")
                 elif r["check"] == "addr" and r["target"] in targets and r["target"] != source:
                     asked += 1
-                    if not _blocked(r["result"]):
+                    if not _blocked(r["result"]) and stated_limit(source, r):
+                        limit.append(f"{source} -> {r['target']} {r['address']}")
+                    elif not _blocked(r["result"]):
                         leaks.append(f"{source} -> {r['target']} {r['address']} {r['result']}")
                 elif r["check"] == "internet" and "internet" in targets and meta[source]["internet"] == "blocked":
                     asked += 1
@@ -205,7 +228,8 @@ def judge(results: list[dict], report: Report) -> None:
                 leaks.append(f"{source} never asked about {sorted(unasked)[:3]}")
         report.check(f"{case} ({cell})", not leaks and asked > 0,  # a case that asked nothing proves nothing
                      f"from {len(seen)} containers, {asked} names, addresses or internet hosts ({where})"
-                     + (": " + "; ".join(leaks[:6]) if leaks else ": no route to any"))
+                     + (": " + "; ".join(leaks[:6]) if leaks else ": no route to any")
+                     + (f"; ok (stated limit, design 14), published door ports open: {', '.join(limit)}" if limit else ""))
 
 
 def _other_cell(target: str, source: str) -> bool:

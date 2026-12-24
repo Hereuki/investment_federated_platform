@@ -1,0 +1,239 @@
+/* The login theme "ifp" (branch 38): Keycloak's login pages (keycloak.v2) in the portal's look,
+   after the approved mock-up "Sign in form": a navy page, the product's mark and name with the
+   cell badge above a white card, Inter, the action blue and the demo password hint.
+   Loaded after keycloak.v2's own css/styles.css. Every url() below is a file of this theme:
+   nothing is fetched from another address (the fonts are copied in when the image is built). */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/inter-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/inter-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/inter-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --ifp-navy: #0f2a4a;
+  --ifp-action: #1971c2;
+  --ifp-action-hover: #1864ab;
+  --ifp-text: #212529;
+  --ifp-dimmed: #495057;
+  --ifp-border: #ced4da;
+  --keycloak-bg-logo-url: none;
+  --keycloak-card-top-color: transparent;
+  --pf-v5-global--FontFamily--text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pf-v5-global--FontFamily--text--vf: var(--pf-v5-global--FontFamily--text);
+  --pf-v5-global--FontFamily--heading--vf: var(--pf-v5-global--FontFamily--heading);
+  --pf-v5-global--primary-color--100: var(--ifp-action);
+  --pf-v5-global--primary-color--200: var(--ifp-action-hover);
+  --pf-v5-global--link--Color: #1864ab;
+  --pf-v5-global--link--Color--hover: #0b4a8a;
+  --pf-v5-global--Color--100: var(--ifp-text);
+}
+
+.login-pf body {
+  background: var(--ifp-navy);
+  color: var(--ifp-text);
+  font-family: var(--pf-v5-global--FontFamily--text);
+}
+
+/* One column: the brand above the card, both centred. */
+.pf-v5-c-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+}
+
+.pf-v5-c-login__container {
+  display: grid;
+  grid-template-columns: minmax(0, 26.25rem);
+  grid-template-areas: "header" "main";
+  justify-content: center;
+  row-gap: 1.75rem;
+  padding-inline: 0;
+  max-width: 26.25rem;
+}
+
+.pf-v5-c-login__header {
+  margin: 0;
+  padding-inline: 0;
+}
+
+/* The product's mark, its name and the cell badge (template.ftl, the "ifp" header). */
+#kc-header-wrapper.ifp-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.3;
+  color: #ffffff !important;
+}
+
+.ifp-mark {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  background: url("../img/ifp-mark.svg") no-repeat center / contain;
+}
+
+.ifp-cell {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ifp-navy);
+  background: #a5d8ff;
+  border-radius: 999px;
+  padding: 0.25rem 0.625rem;
+}
+
+/* The card. */
+.pf-v5-c-login__main {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
+  margin: 0;
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+  border-top: none;
+  padding: 2.5rem 2.5rem 0;
+}
+
+#kc-page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ifp-text);
+}
+
+.pf-v5-c-login__main-body {
+  padding: 1.125rem 2.5rem 0;
+}
+
+.pf-v5-c-form__label-text {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ifp-text);
+}
+
+/* Inputs: one plain border, 44 px high, a blue ring on focus. */
+.pf-v5-c-form-control {
+  min-height: 44px;
+  border: 1px solid var(--ifp-border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border: none !important;
+}
+
+.pf-v5-c-form-control > input {
+  font-size: 0.9375rem;
+  color: var(--ifp-text);
+  padding-inline: 0.75rem;
+}
+
+.pf-v5-c-form-control:focus-within {
+  outline: 2px solid var(--ifp-action);
+  outline-offset: 1px;
+  border-color: var(--ifp-action);
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: #c92a2a;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  border-radius: 0 8px 8px 0;
+}
+
+/* The Sign in button: the action blue, 48 px high. */
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--ifp-action);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--ifp-action-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--ifp-action-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--ifp-action-hover);
+  min-height: 48px;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-primary:focus-visible {
+  outline: 2px solid var(--ifp-action);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-alert {
+  border-radius: 10px;
+}
+
+/* The demo password hint (footer.ftl). */
+.ifp-demo-hint {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  margin: 1.125rem 2.5rem 2.5rem;
+  padding: 0.75rem 0.875rem;
+  background: #fff9db;
+  border-radius: 10px;
+  color: #5c3c00;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.ifp-hint-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+  background: url("../img/ifp-info.svg") no-repeat center / contain;
+}
+
+@media (max-width: 30em) {
+  .pf-v5-c-login__main-header {
+    padding: 1.75rem 1.5rem 0;
+  }
+
+  .pf-v5-c-login__main-body {
+    padding: 1rem 1.5rem 0;
+  }
+
+  .ifp-demo-hint {
+    margin: 1rem 1.5rem 1.75rem;
+  }
+}

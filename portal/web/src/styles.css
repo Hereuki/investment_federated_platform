@@ -224,13 +224,129 @@ button.link {
   }
 }
 
-/* ---------------------------------------------------------------- screens not yet restyled */
+/* ---------------------------------------------------------------- sign-in (web.md 5.1) */
+
+.signin-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3rem 4rem;
+  padding: 2rem 0 1rem;
+}
+
+.signin-intro {
+  flex: 1 1 32rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ifp-link);
+}
+
+.signin-headline {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  max-width: 38rem;
+}
+
+.signin-lead {
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.6;
+  max-width: 35rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 40rem;
+}
+
+@media (max-width: 36em) {
+  .features {
+    grid-template-columns: 1fr;
+  }
+}
+
+.feature-icon {
+  color: var(--ifp-action);
+}
+
+.feature-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.signin {
+  flex: 0 1 27.5rem;
+  min-width: 0;
+  padding: 2.5rem;
+}
+
+.signin-title {
+  font-size: 1.75rem;
+}
+
+.signin-cell-note {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--ifp-raised);
+  border-radius: var(--mantine-radius-md);
+  padding: 0.75rem 0.875rem;
+  color: var(--ifp-text);
+}
+
+.signin-error {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.signin-error p {
+  margin: 0;
+}
+
+.signin-button {
+  min-height: 3rem;
+}
+
+.signin-footer {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  border-top: 1px solid var(--ifp-border);
+  padding-top: 1rem;
+}
+
+/* ---------------------------------------------------------------- refusal notices (web.md 6) */
 
 .refusal {
-  border-left: 4px solid var(--warn);
-  padding: 0.4rem 0.8rem;
-  margin: 0.8rem 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  background: var(--ifp-danger-bg);
+  border: 1px solid var(--ifp-danger-border);
+  color: var(--ifp-danger-text);
+  border-radius: var(--mantine-radius-lg);
+  padding: 0.875rem 1rem;
+  margin: 0.75rem 0;
 }
+
+/* ---------------------------------------------------------------- screens not yet restyled */
 
 .cards {
   list-style: none;

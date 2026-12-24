@@ -535,6 +535,7 @@
       ]
     }
   ],
+  "loginTheme": "ifp",
   "loginWithEmailAllowed": false,
   "realm": "ifp",
   "registrationAllowed": false,

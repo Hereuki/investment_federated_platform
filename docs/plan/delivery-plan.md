@@ -60,6 +60,7 @@ test plan; cases that depend on a later branch are marked "expected to fail unti
 | **W1 - widened** | branches 25 to 34 | Five agents on eight wall scopes in both cells; the local model for real; the hosted route against the fake server; ticks; the steward route; other systems; cross-region totals |
 | **P1 - proven** | branches 35 to 37 | Barrier, contract and browser suites green; a clean-state run of the one command recorded with measured figures |
 | **D1 - designed** | branch 38 | The portal and the sign-in page have the approved look (Mantine): one look per agent, answers as tables and a drawn graph, every suite still green |
+| **O1 - owner's points closed** | branch 39 | The six open points the owner chose to build (`docs/design/left-out.md` 6: items 16 to 20 and 22) are built and tested |
 
 ## 3. What can be built in parallel
 
@@ -84,6 +85,7 @@ Branches in the same row do not depend on each other. A row can start when the r
 | D' | 34 | 25, 33, and a written threat-model review |
 | E | 35, 36 in parallel; then 37 | W1 |
 | F | 38 | P1 |
+| G | 39 | D1 |
 
 Two people or two agents working at once should take branches of the same wave. Branches of one wave touch
 different folders (listed per branch), so they merge without conflict; the two shared places are the cell
@@ -604,6 +606,48 @@ platform changes.
   EPL-2.0 (both the owner's decisions of 2026-12-24). The owner looked at the screenshots
   (`portal/web/checks/design_browser.sh`) and approved the merge on 2026-12-24.
 
+### Phase G - the owner's open points
+
+Added by the owner on 2026-12-24, after going through every open point of `docs/design/left-out.md`,
+section 6. Fourteen confirm an assumption or wait for compliance; these six are built.
+
+**39 `fix/owner-open-points`**
+
+- **Delivers** (each item numbered as in `left-out.md` 6):
+  - **16, suppliers' suppliers**: an approved query template that reads the reach table (the second supplier
+    step), offered to the Research agent, with a routing entry for that question, so ARS-11 ("the suppliers of
+    Halcyon Robotics AG's suppliers") is answered from cited facts instead of repeating the direct suppliers.
+  - **17, a price for an earlier date**: a routing entry that sends a price question with an earlier date
+    (ATR-05, with "Build one") to `series_at` (closing prices) instead of `latest_value`, so it is answered
+    rather than refused `live_needs_latest`.
+  - **18, a down local model**: `llm-gateway` reports the local route unavailable while `local-llm-<cell>`
+    does not answer its health check, so a turn ends with the existing refusal "No language model is permitted,
+    or the permitted one is not running" (`no_model_permitted`); it comes back by itself when the model does.
+    The case of WEB-15 that is skipped today can then be caused on purpose (stop `local-llm-<cell>`).
+  - **19, base images by digest**: every third-party base image pinned by digest (as Ontop and llama.cpp
+    already are), in the Dockerfiles and `docs/contracts/topology.yaml`, with the tag kept beside it for the
+    reader; the digests are the ones the last gate ran on.
+  - **20, the security test cases**: DBO-09, DBO-11, DBO-12 (the portal database's dump searched for tokens),
+    ONT-21 (a registry entry pointing one scope at another scope's slot is refused), CPS-09 (every allowed call
+    of the call matrix has a shared network), AUD-15 (the audit service stopped before a question: the turn is
+    refused, nothing is answered unrecorded), each at the level its test plan names.
+  - **22, the platform database's superuser**: `deploy/db/platform/` gets the local-only superuser rule the
+    other databases have (`02_superuser_local_only.sql`); DBP-04 passes (no longer a strict expected failure) in
+    the L2 suites of `registry-api` and `catalog-api`.
+- **Folders**: the query templates and routing sources (and what `compiler/` generates from them under
+  `generated/`), `agents/research/`, `services/llm-gateway/`, every `Dockerfile` with a third-party base,
+  `docs/contracts/topology.yaml` (rendered again), `deploy/db/platform/`, the test folders of the six cases.
+- **Depends on**: D1. **Parallel with**: nothing.
+- **Rules**: contracts first (a new template, routing entry or gateway state is written into its contract
+  before the code); every change has its test case in the element's TESTPLAN with the measured result; the
+  answers of the other agents and questions do not change (the local model's LLC checks still meet the
+  owner's marks: at least 0.75, warm answers within 30 s).
+- **Acceptance checks**: L1 of every element changed; L2 of `registry-api` and `catalog-api` (DBP-04 passes);
+  the compiler's and renderer's tests; ARS-11 and ATR-05 answered at L3 or on the stack; WEB-15's
+  "no model permitted" case caused on purpose; then the standard gate from a clean start (every base image
+  pulled by its digest), the local model check on the default route, and the audit trails intact.
+- **Merge gate**: the standard gate + the acceptance checks above.
+
 ## 5. The branches at a glance
 
 | # | Branch | Phase | Depends on |
@@ -646,6 +690,7 @@ platform changes.
 | 36 | `feat/proof-browser-tests` | E | W1 |
 | 37 | `feat/proof-clean-run-and-runbook` | E | 35, 36 |
 | 38 | `feat/portal-design-mantine` | F | P1 |
+| 39 | `fix/owner-open-points` | G | D1 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to
 08; step 3 = 10 to 12; step 4 = 13 to 16; step 5 = 17 to 19 and 28, 29; step 6 = 20, 21, 25; step 7 = 09, 22

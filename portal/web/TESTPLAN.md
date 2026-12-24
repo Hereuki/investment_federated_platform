@@ -143,6 +143,37 @@ application rendered cold) failed twice in four runs at 1.5 s.
 
 The L4 cases of the earlier branches (WEB-07 to WEB-25) are now the e2e job: `tests/e2e/TESTPLAN.md`.
 
+## Branch 38 (feat/portal-design-mantine): the look
+
+Presentation only (Mantine 9, the owner's mock-ups). The tests of the earlier branches pass
+unchanged except where a screen's structure changed, each updated in the same commit as its screen
+and never loosened: the five tabs are found by their names, one by one (a count now stands beside
+three of them), a fact's data product and owner are two pieces of one cell, a graph node's label is
+read from its label element (the kind's name stands above it), and the graph's colour is by kind,
+no longer a hash of the class. The test time limit is 20 s per test (the first test of a file
+renders the whole application cold with Mantine; waits inside a test stay at 5 s).
+
+| Id | What | Where | Result |
+|---|---|---|---|
+| D1 | Contrast: every text colour on its background, light and dark, at least 4.5:1: text, secondary text, links, errors and placeholders on page, card and raised bands; white on the action blue and on each agent's accent; each agent's ink on its pale background and on a card; Mantine's light variant of each agent colour; the demo banner, the ok, warning and refusal colours; each graph node kind's name and label on its fill; the sign-in page's note on its navy. The colours of the mock-ups (blue `#1971c2`, the five agents, text `#212529`, secondary `#495057`) | `src/theme/theme.test.tsx` | pass (87 pairs in each scheme) |
+| D2 | Light and dark: the switch in the frame changes `data-mantine-color-scheme` on the page; the choice is kept in memory only (no storage, no cookie) | `src/theme/theme.test.tsx` | pass |
+| D3 | One look per agent on Ask: only the agents of the person's context, Automatic first (rob.risk: Risk and Research; a person with one agent: that one); each with its colour and its icon; choosing one (in the list or in the Agent chip) gives its card ("Ask the Research agent", its description, what it reads), its colour on Send, its suggested questions and its recent conversations; an unknown agent id looks like Automatic; the screen makes only its calls (me, contexts, suggestions, the conversations of the context) | `src/screens/askLook.test.tsx` | pass (5 tests) |
+| D4 | "Ask the <agent> about it" on the Graph tab opens Ask in the conversation's context with that agent and a question about the node in the box; nothing is sent; the question is in no address | `src/screens/askLook.test.tsx` | pass |
+| D5 | The refusal notice: title by kind, the table's sentence word for word, the reference with its copy button, at most one action; no reference line without a reference; an unknown code: its message and code; every code of the table has a title | `src/components/refusalPanel.test.tsx` | pass (4 tests) |
+| D6 | The answer: the tab names, the counts beside Facts, Graph and Withheld and their descriptions ("1 fact", "117 items outside your view"); the dates and the model as labels | `src/answer/answer.test.tsx` | pass |
+| D7 | The graph: node kinds from the class, or from an id's prefix for a value-only node (the class wins); each node's kind name, label, colour variable and shape; the legend lists the kinds drawn once each with their shape; zoom in, zoom out and fit; the details panel (kind, label, id, citing facts, links, source), "Show in Facts" opens the first citing fact, "Ask the <agent> about it" names the agent for the kind if the context offers it, else the answering agent | `src/answer/graph.test.tsx` | pass (10 tests) |
+| D8 | Accessibility, L1: axe-core 4.14.1 (WCAG 2.0 and 2.1, A and AA, plus `tabindex`) on 26 screens and states, each in light and dark: sign-in (and with an error), context picker, Ask (and with a refusal and fixed dates), the answer on its five tabs (the graph with a node chosen), the feedback reasons, a running turn, History, Library, Help, an unknown address, the menu's drawer, the seven steward screens, the three oversight screens; no positive tabindex; every button has a name. Contrast: D1 (jsdom computes no colour) | `src/a11y/a11y.test.tsx` | pass (55 tests: 26 screens x 2 schemes, a running turn x 2, keyboard order and names). It found two faults, fixed: the drawer's close button had no name; the graph's selection handler was unstable and made React Flow loop once a node was chosen from the list |
+| D9 | No address of another site in any of those screens (src, href, styles): only React Flow's attribution, the other cell's portal and a glossary term's FIBO link, which are links and never fetched; no img, script, iframe, link or source from elsewhere | `src/a11y/a11y.test.tsx` | pass (26 tests) |
+| D10 | The built files: the fonts are bundled (`assets/inter-*.woff2`); no style sheet has an `@import` or a `url()` of another site; the rest of WB9 as before (Mantine's error-message link `https://mantine.dev` is a name, never requested) | `scripts/check-dist.mjs`, stage `build` | pass (14 files, 8 of them fonts) |
+| D11 | The front door serves the bundled font: 200, `font/woff2`, cached for a year; `/srv/web` holds the font and nothing else new | `deploy/images/edge/tests/run-tests.sh` (EDG-17, E4) | pass (162 route tests) |
+| D12 | In Chromium on the running platform: the screens in light and dark as screenshots for the owner (sign-in, Keycloak's form, Ask with the Risk agent, the Facts and Graph tabs, History, Library, the narrow menu, a steward and an oversight table), Keycloak's form with the demo hint and the cell badge, Inter loaded, every request listed and none to another site (fonts included) | `checks/design_browser.sh` | written; not run in this branch (the running platform was branch 37's); the gate runs it |
+
+The browser suites (`tests/e2e`, `checks/slice_browser.sh`, `checks/history_browser.sh`,
+`deploy/images/edge/checks/s1_browser.sh`): no selector had to change. Every role, name, label and
+class they use is still drawn (see README, "The look"); the legend and the details panel of the graph
+sit outside `figure.graph`, so its node and link selectors and the pan from its top left corner
+still hold; the Agent and Time chips are still native selects. To be run by the gate after P1.
+
 ## Not in this branch
 
 | Case | Delivered by |

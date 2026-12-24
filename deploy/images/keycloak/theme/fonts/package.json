@@ -1,0 +1,9 @@
+{
+  "name": "ifp-keycloak-theme-fonts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Inter for the login theme ifp: the same pin as portal/web (test_login_theme.py checks it).",
+  "dependencies": {
+    "@fontsource/inter": "5.3.2"
+  }
+}

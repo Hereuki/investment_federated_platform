@@ -1,15 +1,20 @@
 // The context picker (web.md 5.2): "Where are you working?", one card per context.
 // Choosing a card keeps the choice in memory, calls PUT /api/v1/contexts/last and opens /ask.
+// Branch 38: cards in the Mantine look, the barrier as a badge and each agent with its icon.
 
+import { Badge, Paper, Text, Title, UnstyledButton } from "@mantine/core";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { Me } from "../api/generated/model";
 import { rememberContext } from "../api/portal";
-import { barrierLabel, CellSwitch } from "../components/Frame";
+import { BarrierBadge, CellSwitch } from "../components/Frame";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { Waiting } from "../components/Waiting";
 import { useMemory } from "../state/memory";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
+import { agentLook, agentStyle } from "../theme/agents";
+import { AgentIcon } from "../theme/icons";
 
 export function ContextPicker({ me }: { me: Me }) {
   const contexts = useContexts({ refetchOnMount: "always" });
@@ -32,7 +37,7 @@ export function ContextPicker({ me }: { me: Me }) {
     navigate("/ask");
   };
 
-  if (contexts.isPending) return <p>Loading your working contexts...</p>;
+  if (contexts.isPending) return <Waiting text="Loading your working contexts..." />;
   if (contexts.isError) {
     const err = asApiError(contexts.error);
     return (
@@ -43,27 +48,49 @@ export function ContextPicker({ me }: { me: Me }) {
   const items = contexts.data.items;
   return (
     <section className="contexts">
-      <h1>Where are you working?</h1>
+      <Title order={1} className="page-title">
+        Where are you working?
+      </Title>
+      <Text c="dimmed" className="page-lead">
+        Choose a working context. Every question is checked against it.
+      </Text>
       {items.length === 0 ? (
-        <div className="empty">
+        <Paper withBorder radius="lg" p="lg" className="empty">
           <p>
             You have no working context in the {me.region} cell. Your entitlements are managed in the sign-in
             service.
           </p>
           <CellSwitch me={me} />
-        </div>
+        </Paper>
       ) : (
         <ul className="cards">
           {items.map((c) => (
             <li key={c.context_id}>
-              <button type="button" className="card" disabled={busy} onClick={() => void choose(c.context_id)}>
-                <span className="card-title">{c.label}</span>
-                {c.last_used && <span className="last-used">last used</span>}
-                <span className="card-line">
-                  Region {c.region} - <span className={`barrier barrier-${c.barrier}`}>{barrierLabel(c.barrier)}</span>
+              <UnstyledButton className="card" disabled={busy} onClick={() => void choose(c.context_id)}>
+                <span className="card-head">
+                  <span className="card-title">{c.label}</span>
+                  {c.last_used && (
+                    <Badge component="span" variant="light" color="ops" radius="sm" className="last-used">
+                      last used
+                    </Badge>
+                  )}
                 </span>
-                <span className="card-line">Agents: {c.agents.map((a) => a.display_name).join(", ")}</span>
-              </button>
+                <span className="card-line">
+                  Region {c.region} - <BarrierBadge barrier={c.barrier} />
+                </span>
+                <span className="card-line card-agents">
+                  Agents:{" "}
+                  {c.agents.map((a, i) => (
+                    <span key={a.agent} className="card-agent" style={agentStyle(a.agent)}>
+                      <span className="agent-dot" aria-hidden="true">
+                        <AgentIcon agent={agentLook(a.agent).id} size={12} stroke={2.4} />
+                      </span>
+                      {a.display_name}
+                      {i < c.agents.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                </span>
+              </UnstyledButton>
             </li>
           ))}
         </ul>

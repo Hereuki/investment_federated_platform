@@ -5,8 +5,10 @@ model route shown before sending, and read the answer with its Facts, Time, With
 Contract: `docs/contracts/api/web.md`. It talks only to the portal API of its own cell
 (`docs/contracts/api/portal.md`), on its own origin, under `/api/v1`.
 
-React 19.3, Vite 8, TypeScript 7, TanStack Query 5, React Router 8. Every package is pinned to an
-exact version in `package.json` and `package-lock.json`. Node.js runs only inside containers.
+React 19.3, Vite 8, TypeScript 7, TanStack Query 5, React Router 8, Mantine 9 (components and
+theme, since branch 38), React Flow 13 with elkjs (the Graph tab). Every package is pinned to an
+exact version in `package.json` and `package-lock.json`; their licences are listed below. Node.js
+runs only inside containers.
 
 ## What it holds: nothing
 
@@ -17,6 +19,38 @@ exact version in `package.json` and `package-lock.json`. Node.js runs only insid
   address outside `/api/v1`. The front door's content security policy enforces the same.
 - One build for both cells: no setting, no environment variable, no address. The cell comes from
   `GET /api/v1/me` (`cell`, `region`, `cells`, `csrf`).
+
+## The look (branch 38)
+
+Mantine components with one theme, after the five mock-ups the owner approved (the portal's
+sign-in page, the sign-in service's form, Ask with one look per agent, the Facts tab, the Graph
+tab). Presentation only: no route, call or check changed, except that Ask also lists the person's
+recent conversations with the chosen agent (`GET /api/v1/conversations?context_id=`, titles only;
+web.md section 5).
+
+| Part | File |
+|---|---|
+| The colours: one blue for actions (`#1971c2`), one colour per agent (risk `#c2410c`, research `#6741d9`, client `#364fc7`, trading `#0b7285`, ops `#2b7a3b`, Automatic the action blue), the frame's colours, the graph's node kinds, each for light and dark; the contrast function | `src/theme/palette.ts` |
+| The Mantine theme (Inter, primary shade 8 in both schemes) and the CSS variables made from the palette (`--ifp-*`); the light/dark choice kept in memory only (it follows the system until the person switches) | `src/theme/theme.ts`, `src/theme/PortalTheme.tsx` |
+| One look per agent from its id (colour, icon, short line, what it reads, the box's hint); an unknown id looks like Automatic | `src/theme/agents.ts` |
+| The line icons (the mock-ups' paths; no icon font or file) | `src/theme/icons.tsx` |
+| The layout of the frame and the screens | `src/styles.css` |
+| Inter, bundled with the page (`@fontsource/inter`, Latin, weights 400 to 700): `assets/inter-latin-<weight>-normal.<hash>.woff2` (and a `.woff` fallback a current browser never asks for) | `src/main.tsx` |
+
+The frame: product mark, cell badge, menu, light/dark switch, the person with role and Sign out,
+the demo banner, and the working context as a band with its barrier badge and "Change context". On
+a screen narrower than 62em the menu folds behind a menu button into a drawer; wide tables scroll.
+
+The wording the tests and contracts rely on is unchanged, and so are the classes the browser
+suites read (`.cell-badge`, `.person-name`, `.card`, `.card-title`, `.model-route`, `.refusal`,
+`.refusal-sentence`, `.banner-verified`, `.answer-text .marker`, `table.facts`, `.mark.verified`,
+`.receipt`, `.conversation-header`, `.history-item`, `.library-item`, `.help`, `.console-answer`,
+`.second-person`, `.countdown`, `figure.graph`, `[data-node-id]`, `[data-from]`, ...). The Agent and
+Time chips stay native selects (`combobox`), the tab names stay the accessible names of the tabs
+(a count beside Facts, Graph and Withheld is their description, not part of the name).
+
+The Keycloak login theme of the same look is part of the Keycloak image
+(`deploy/images/keycloak/theme/ifp`, see that image's README).
 
 ## How it calls the API
 
@@ -59,7 +93,9 @@ Fixed texts live in small files, so compliance can change them without touching 
 | `index.html`, `src/main.tsx`, `src/App.tsx` | The entry, the routes and their guards |
 | `src/screens/` | The screens |
 | `src/answer/` | A turn (`TurnView.tsx`), the answer and its Evidence tabs |
-| `src/components/` | Frame, refusal panel, copy button, error boundary |
+| `src/components/` | Frame, refusal notice, copy button, model route line, loading line, error boundary |
+| `src/theme/` | The look of branch 38: palette, Mantine theme, per-agent looks, icons (and the contrast test) |
+| `src/a11y/` | The accessibility check of every screen, light and dark, and the search for addresses of other sites |
 | `src/state/` | Query hooks, the in-memory choice of context and sent questions, sending a turn |
 | `src/lib/` | Dates, the sentence rule, the model route, the time chip |
 | `src/test/` | Fixtures from `portal.md`, a mocked portal, a fake `EventSource` |
@@ -68,6 +104,7 @@ Fixed texts live in small files, so compliance can change them without touching 
 | `scripts/api-check.mjs` | WEB-02: the committed client equals a fresh one |
 | `scripts/check-dist.mjs` | WB9: the built files name no address and are the same for both cells |
 | `checks/slice_browser.sh`, `checks/slice_browser.mjs` | The slice in Chromium on the running platform (author's smoke check) |
+| `checks/design_browser.sh`, `checks/design_browser.mjs` | Branch 38 in Chromium on the running platform: the screens in light and dark as screenshots for the owner (into a folder outside the repository), Keycloak's form in the "ifp" theme, Inter loaded, every request listed (nothing from another site) |
 | `checks/history_browser.sh`, `checks/history_browser.mjs` | Branch 32 in Chromium on the running platform: follow-up, feedback, pin and Library, History and reopen, a forced context id refused, Help (passes on the full stack: integration of phase D) |
 | `.oxlintrc.json` | Lint rules |
 | `Dockerfile` | Stages `lock`, `test`, `build`, `dist`, and the development server `ifp/web-dev` |
@@ -95,11 +132,11 @@ front door needs from this folder (for branch 24):
 |---|---|
 | Files to copy into the build stage | `package.json`, `package-lock.json`, `.npmrc`, `index.html`, `tsconfig.json`, `vite.config.ts`, `src/`, `public/` (the favicon). For the full test stage also `orval.config.mjs`, `.oxlintrc.json`, `scripts/` and `portal/api-contract/portal.openapi.json` at `/api-contract/` |
 | Build | `npm run build`, then `node scripts/check-dist.mjs` |
-| Output | `dist/`: `index.html`, `favicon.svg`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css` |
+| Output | `dist/`: `index.html`, `favicon.svg`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, and since branch 38 the bundled fonts `assets/<name>.<hash>.woff2` / `.woff` |
 | Or | `COPY --from` the stage `dist` of this Dockerfile, which holds only those files at `/` |
 | Page fallback | every GET path that is not a file and not `/api/*` answers `index.html`; a missing `/assets/*` is a 404 |
 | Cache | `/assets/*`: `public, max-age=31536000, immutable`; `index.html` (and the fallback) and `favicon.svg`: `no-cache` |
-| Headers | the content security policy of `edge.md` 5.3 is enough: the page uses no inline script, no `eval`, no other origin; inline `style` is not used either |
+| Headers | the content security policy of `edge.md` 5.3 is enough: the page uses no inline script, no `eval`, no other origin. Since branch 38 Mantine sets inline styles and adds its CSS variables in a `style` element, which `style-src 'self' 'unsafe-inline'` allows; fonts come from `/assets/` (`default-src 'self'`) |
 
 ## Changing a package
 
@@ -121,7 +158,44 @@ docker run --rm -v "$PWD/portal:/w" -w /w/web node:26-alpine sh -c "npm ci && np
 `portal/web` (ignored by git and by the build context). The test stage fails until the new
 client is committed.
 
+## Third-party packages and their licences
+
+Every package of the built files (dependencies, direct and indirect, from `package-lock.json`):
+
+| Package | Version | Licence | Why |
+|---|---|---|---|
+| react, react-dom, scheduler | 19.3.1, 19.3.1, 0.28.0 | MIT | the screens |
+| react-router (with @remix-run/route-pattern, cookie-es) | 8.5.5 (0.22.1, 3.1.1) | MIT | the routes |
+| @tanstack/react-query, @tanstack/query-core | 5.108.9 | MIT | the data, in memory |
+| @mantine/core, @mantine/hooks | 9.9.2 | MIT | components and theme (branch 38) |
+| @floating-ui/core, dom, react, react-dom, utils | 1.8.1, 1.8.1, 0.27.20, 2.1.10, 0.2.13 | MIT | Mantine's popovers and tooltips |
+| clsx, react-number-format, react-remove-scroll, react-remove-scroll-bar, react-style-singleton, use-callback-ref, use-sidecar, detect-node-es, get-nonce, tabbable | 2.1.1, 5.4.5, 2.7.2, 2.3.9, 2.2.3, 1.3.3, 1.1.3, 1.1.0, 1.0.1, 6.5.3 | MIT | used by Mantine |
+| tslib | 2.9.1 | 0BSD | used by Mantine's dependencies |
+| @fontsource/inter | 5.3.2 | OFL-1.1 (the font) | Inter, bundled (branch 38) |
+| @xyflow/react, @xyflow/system, classcat, zustand | 13.1.0, 1.0.2, 5.0.5, 5.1.1 | MIT | the Graph tab (branch 36) |
+| d3-color, d3-dispatch, d3-drag, d3-interpolate, d3-selection, d3-timer, d3-transition, d3-zoom; d3-ease | 3.x | ISC; BSD-3-Clause | used by React Flow |
+| elkjs | 0.12.2 | EPL-2.0 (chosen of EPL-2.0 OR GPL-3.0-or-later) | the graph's layout (branch 36). Used unmodified under EPL-2.0, the owner's decision of 2026-12-24; its source is https://github.com/kieler/elkjs and its licence text ships in the package |
+| react-compiler-runtime, type-fest, tagged-tag, csstype, @types/* | | MIT (type-fest MIT OR CC0-1.0) | types and a small runtime of dependencies |
+
+Tools used only to build and test (never in the built files), as far as branch 38 added them:
+
+| Package | Version | Licence | Why |
+|---|---|---|---|
+| axe-core | 4.14.1 | MPL-2.0 | the accessibility check (`src/a11y/a11y.test.tsx`); a weak copyleft licence, test-only |
+
+The Keycloak login theme copies the same `@fontsource/inter` 5.3.2 (OFL-1.1) into the Keycloak
+image, with the font's licence (`OFL.txt`).
+
 ## Measured
+
+Branch 38 (`feat/portal-design-mantine`), 24 Dec 2026, on one machine (Windows 11, Docker Desktop),
+L1 only (the running platform belonged to branch 37): `--target test`: type check clean; oxlint 0
+warnings, 0 errors on 76 files (188 rules); 253 unit tests in 15 files pass (34.8 s of tests on a
+loaded machine; the stage 47 s with a warm package cache); WEB-02: the committed client (78 files)
+equals the generated one. `--target build`: 14 files (index.html, favicon.svg, two scripts, two
+style sheets, 8 font files); the main script 617 kB (192 kB gzip), its style sheet 295 kB (44 kB
+gzip), the Graph chunk unchanged at 1.71 MB (538 kB gzip), each used font file 24 kB; the dist
+check passes. The browser checks were not run (the gate runs them).
 
 Branch 31: `--target test`: 116 unit tests in 8 files pass (the 21 new ones in
 `src/screens/stewardship/stewardship.test.tsx`); oxlint 0 warnings, 0 errors; WEB-02: the committed

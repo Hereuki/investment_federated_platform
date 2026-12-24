@@ -1,6 +1,9 @@
 // The Facts tab (web.md 5.4): one row per fact of every envelope, cited facts first.
 // A fact of a total names no entity and no record: "-" for source, owner, dates and quality.
+// Branch 38: a Mantine table that scrolls on a narrow screen, the marker in the agent's colour,
+// the source data product as a label with its owner beside it, the marks as badges.
 
+import { Badge, Table, Text } from "@mantine/core";
 import { useEffect, useRef } from "react";
 import type { Citation, EvidenceItem, Fact } from "../api/content";
 import { formatDate, formatDateTime } from "../lib/dates";
@@ -71,57 +74,84 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
     row?.focus();
   }, [focusFactId]);
 
-  if (rows.length === 0) return <p>No facts were used for this answer.</p>;
+  if (rows.length === 0) {
+    return (
+      <Text c="dimmed" className="empty-note">
+        No facts were used for this answer.
+      </Text>
+    );
+  }
   return (
-    <table className="facts" ref={tableRef}>
-      <thead>
-        <tr>
-          <th scope="col">#</th>
-          <th scope="col">Statement</th>
-          <th scope="col">Values</th>
-          <th scope="col">Source</th>
-          <th scope="col">Valid</th>
-          <th scope="col">Known at</th>
-          <th scope="col">Quality</th>
-          <th scope="col">Freshness</th>
-          <th scope="col">Marks</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ fact, marker, verified, totalFrom }) => {
-          const p = fact.provenance;
-          const total = fact.subject.id === null && p.data_product === null;
-          return (
-            <tr
-              key={fact.fact_id}
-              id={factDomId(fact.fact_id)}
-              tabIndex={-1}
-              className={focusFactId === fact.fact_id ? "focused" : undefined}
-            >
-              <td>{marker ?? ""}</td>
-              <td>
-                {fact.statement}
-                {totalFrom && <span className="label"> total from the {totalFrom} cell</span>}
-              </td>
-              <td>
-                <Values values={fact.values} />
-              </td>
-              <td>
-                {total ? "-" : `${p.data_product ?? "-"} (owner ${p.owner ?? "-"})`}
-              </td>
-              <td>{total ? "-" : `${formatDate(p.valid_from)} to ${p.valid_to ? formatDate(p.valid_to) : "now"}`}</td>
-              <td>{total ? "-" : formatDateTime(p.known_at)}</td>
-              <td>{total || p.quality_score === null ? "-" : p.quality_score}</td>
-              <td>{p.freshness_ok ? "fresh" : "stale"}</td>
-              <td className="marks">
-                {verified && <span className="mark verified">verified</span>}
-                {fact.live && <span className="mark live">live</span>}
-                {p.synthetic && <span className="mark synthetic">synthetic</span>}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="table-scroll">
+      <Table className="facts" ref={tableRef} verticalSpacing="sm" horizontalSpacing="sm">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Statement</th>
+            <th scope="col">Values</th>
+            <th scope="col">Source</th>
+            <th scope="col">Valid</th>
+            <th scope="col">Known at</th>
+            <th scope="col">Quality</th>
+            <th scope="col">Freshness</th>
+            <th scope="col">Marks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ fact, marker, verified, totalFrom }) => {
+            const p = fact.provenance;
+            const total = fact.subject.id === null && p.data_product === null;
+            return (
+              <tr
+                key={fact.fact_id}
+                id={factDomId(fact.fact_id)}
+                tabIndex={-1}
+                className={focusFactId === fact.fact_id ? "focused" : undefined}
+              >
+                <td>{marker !== null && <span className="fact-marker">{marker}</span>}</td>
+                <td className="fact-statement">
+                  {fact.statement}
+                  {totalFrom && <span className="label"> total from the {totalFrom} cell</span>}
+                </td>
+                <td>
+                  <Values values={fact.values} />
+                </td>
+                <td>
+                  {total ? (
+                    "-"
+                  ) : (
+                    <>
+                      <span className="source-label">{p.data_product ?? "-"}</span>{" "}
+                      <span className="source-owner">(owner {p.owner ?? "-"})</span>
+                    </>
+                  )}
+                </td>
+                <td>{total ? "-" : `${formatDate(p.valid_from)} to ${p.valid_to ? formatDate(p.valid_to) : "now"}`}</td>
+                <td>{total ? "-" : formatDateTime(p.known_at)}</td>
+                <td>{total || p.quality_score === null ? "-" : p.quality_score}</td>
+                <td>{p.freshness_ok ? "fresh" : "stale"}</td>
+                <td className="marks">
+                  {verified && (
+                    <Badge component="span" variant="light" color="ops" radius="sm" className="mark verified">
+                      verified
+                    </Badge>
+                  )}
+                  {fact.live && (
+                    <Badge component="span" variant="light" color="trading" radius="sm" className="mark live">
+                      live
+                    </Badge>
+                  )}
+                  {p.synthetic && (
+                    <Badge component="span" variant="light" color="gray" radius="sm" className="mark synthetic">
+                      synthetic
+                    </Badge>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    </div>
   );
 }

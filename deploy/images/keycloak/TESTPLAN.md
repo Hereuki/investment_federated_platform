@@ -9,6 +9,7 @@ image (A.. and B..). Four sets of tests:
 | KCK file checks | L1 | `deploy/keycloak/tests/test_kck_files.py` | the same command |
 | B. Sign-in, and the L2 KCK cases | L2 | `tests/signin_test.py`, `tests/l2.sh`, `compose.test.yaml`, `compose.host-port.yaml` | `sh deploy/images/keycloak/tests/l2.sh` |
 | KCK on the running platform | L3, L4 | `tests/stack.sh`, `tests/stack_test.py` | `sh deploy/images/keycloak/tests/stack.sh` (the platform must run) |
+| C. The login theme (branch 38) | L1 | `tests/test_login_theme.py` | `docker build -f deploy/images/keycloak/Dockerfile --target test .` |
 
 `l2.sh` uses its own project (`KC_TEST_PROJECT`, default `ifp-kc-l2`) and removes it at
 the end. It publishes one port, `127.0.0.1:18082` (`KCK12_HOST_PORT`), for the host half
@@ -87,6 +88,26 @@ is the test name in plain words.
 | A29 | Refuses a template with users or without a group. |
 | A30 | The template is sorted json with lf. |
 | A28 | Check mode passes on a fresh file. |
+
+## C. The login theme "ifp" (branch 38)
+
+In the image's test stage, with the theme's sources, the theme as the image holds it, Keycloak's own
+theme jar (for keycloak.v2) and portal/web's package.json.
+
+| # | Case | Result |
+|---|---|---|
+| T1 | The realm's `loginTheme` is `ifp` (also A06); the theme's parent is `keycloak.v2`, with keycloak.v2's style sheets plus `css/ifp.css`, the common ones unchanged, one light look | pass |
+| T2 | `template.ftl` is keycloak.v2's template of Keycloak 26.8.4 except the marked header block (product mark and name, the cell from the client id `-eu` / `-us`); a new Keycloak version with another header makes this fail | pass |
+| T3 | The form is keycloak.v2's own (no `login.ftl`, `field.ftl` or `buttons.ftl` of ours): `kc-form-login`, `username`, `password`, `kc-login` stay; the footer the template imports holds the hint | pass |
+| T4 | The wording: the demo password hint, "Sign in", the product, "EU cell" and "US cell"; the page title stays Keycloak's "Sign in to your account" | pass |
+| T5 | Nothing from another address: no `http(s)://` address and no `@import` in our files (the SVG namespace aside; in the template only our block is ours, the rest is T2's); every `url()` of `ifp.css` is a file the image holds | pass |
+| T6 | The font is Inter of the same version as portal/web (5.3.2, OFL-1.1 in the lock file), four weights as WOFF2 files in the image, with the SIL Open Font License | pass |
+
+Not run in branch 38 (no stack may start during branch 37's measurements): the sign-in through the
+themed pages in a browser. `signin_test.py` (L2) drives the form by its id and field names, which T3
+shows unchanged; the gate's browser suites sign in through it (`#username`, `#password`,
+`#kc-login`), and `portal/web/checks/design_browser.sh` checks the hint and the cell badge and takes
+its screenshots.
 
 ## B. Sign-in - what it must do
 

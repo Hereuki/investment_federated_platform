@@ -2,6 +2,7 @@
 // Nothing typed is sent anywhere.
 
 // The error is kept in the page only; nothing is reported to any address.
+import { Button, Paper, Stack, Text } from "@mantine/core";
 import { Component, type ReactNode } from "react";
 
 interface State {
@@ -18,12 +19,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="full-page" role="alert">
-        <p>Something went wrong on this screen</p>
-        <button type="button" onClick={() => window.location.reload()}>
-          Reload
-        </button>
-      </div>
+      <Paper withBorder radius="lg" p="xl" className="full-page" role="alert">
+        <Stack gap="md" align="flex-start">
+          <Text component="p" fw={600} m={0}>
+            Something went wrong on this screen
+          </Text>
+          <Button onClick={() => window.location.reload()}>Reload</Button>
+        </Stack>
+      </Paper>
     );
   }
 }

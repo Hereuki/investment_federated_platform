@@ -1,7 +1,9 @@
 // What the steward and oversight screens share: a table, the relayed reads (TanStack Query, in
 // memory only and never kept after the screen closes), the refusal panel with its actions, the
 // six reason codes of tokens.md 5.2, and the countdown of an all-walls window.
+// Branch 38: the tables are Mantine tables that scroll sideways on a narrow screen.
 
+import { NativeSelect, Table, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -21,28 +23,36 @@ export function DataTable<T>({ columns, rows, rowKey, empty, label }: {
   empty: string;
   label: string;
 }) {
-  if (rows.length === 0) return <p className="empty">{empty}</p>;
+  if (rows.length === 0) {
+    return (
+      <Text c="dimmed" className="empty">
+        {empty}
+      </Text>
+    );
+  }
   return (
-    <table className="data-table" aria-label={label}>
-      <thead>
-        <tr>
-          {columns.map((c) => (
-            <th key={c.title} scope="col">
-              {c.title}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={rowKey(row)}>
-            {columns.map((c) => (
-              <td key={c.title}>{c.render(row)}</td>
+    <div className="table-scroll">
+      <Table className="data-table" aria-label={label} highlightOnHover verticalSpacing="sm">
+        <thead>
+          <tr>
+            {columns.map((c, i) => (
+              <th key={c.title || `column-${i}`} scope="col">
+                {c.title || <span className="visually-hidden">Actions</span>}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={rowKey(row)}>
+              {columns.map((c, i) => (
+                <td key={c.title || `column-${i}`}>{c.render(row)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </div>
   );
 }
 
@@ -95,16 +105,15 @@ export function reasonLabel(code: string): string {
 
 export function ReasonSelect({ id, value, onChange }: { id: string; value: string; onChange: (code: string) => void }) {
   return (
-    <>
-      <label htmlFor={id}>Reason</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-        {REASONS.map((r) => (
-          <option key={r.code} value={r.code}>
-            {r.label}
-          </option>
-        ))}
-      </select>
-    </>
+    <NativeSelect
+      id={id}
+      label="Reason"
+      size="sm"
+      className="reason-select"
+      value={value}
+      data={REASONS.map((r) => ({ value: r.code, label: r.label }))}
+      onChange={(e) => onChange(e.currentTarget.value)}
+    />
   );
 }
 

@@ -25,6 +25,29 @@ synthetic data only.
 The default command is `start --import-realm`. The image runs as user 1000, like the base
 image.
 
+## The login theme "ifp" (branch 38)
+
+The sign-in pages in the portal's look (the owner's mock-up "Sign in form"): a navy page, the
+product's mark and name with the cell badge of the calling portal ("EU cell" for `ifp-portal-eu`,
+"US cell" for `ifp-portal-us`) above a white card, Inter, the action blue on "Sign in", and the
+hint "Demonstration users are listed in the welcome text. Each password is demo- followed by the
+username." The realm names it (`loginTheme: ifp`).
+
+| File | What |
+|---|---|
+| `theme/ifp/login/theme.properties` | parent `keycloak.v2` (Keycloak's own login theme of 26.8.4), its style sheets plus `css/ifp.css`; one light look |
+| `theme/ifp/login/template.ftl` | keycloak.v2's template, only its header block replaced (marked `ifp (begin)` / `ifp (end)`) |
+| `theme/ifp/login/footer.ftl` | the card's footer: the demo password hint |
+| `theme/ifp/login/messages/messages_en.properties` | the wording above, and "Sign in" on the button |
+| `theme/ifp/login/resources/css/ifp.css`, `resources/img/` | the look; the mark and the hint's icon |
+| `theme/fonts/package.json`, `package-lock.json` | Inter (`@fontsource/inter` 5.3.2, OFL-1.1, the same pin as portal/web), copied into `resources/fonts/` with its licence when the image is built (stage `theme-fonts`) |
+
+The form keeps Keycloak's own fields and ids (`kc-form-login`, `username`, `password`,
+`kc-login`), which the sign-in tests drive. Every file the pages load is served by Keycloak itself
+under `/resources/`: no font, script or style comes from another address. A realm imported before
+this branch keeps the theme it had (Keycloak skips the import of an existing realm): the theme shows
+after a start with new identity volumes.
+
 ## Settings
 
 Keycloak reads its own `KC_*` variables. The values are fixed in
@@ -116,6 +139,9 @@ on Keycloak's own network only (the door does not forward `master`).
 ## Measured
 
 - L1: 54 tests pass (33 of the script, 21 KCK file checks).
+- L1, branch 38 (24 Dec 2026): 60 tests pass (33 of the script, 21 KCK file checks and the 6
+  cases of the login theme, T1 to T6); the stage took 24 s with the Keycloak build cached. L2 was
+  not run in branch 38 (no stack may start during branch 37's measurements).
 - L2 (`tests/l2.sh`, once on one machine): every step holds; the main phase makes 121
   checks. On an empty database the health probe turned ready about 30 seconds after the
   watcher started, and never before realm `ifp` answered. Keycloak 26.8.4 opens its ports

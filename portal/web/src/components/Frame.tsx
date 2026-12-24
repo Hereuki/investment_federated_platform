@@ -1,15 +1,37 @@
 // The frame around every screen (web.md 4.3): cell badge, cell switch, context band, demo
 // banner, menu and person. The menu hides areas a person cannot use; that is presentation
 // only, every call is checked by the platform.
+//
+// Branch 38 (Mantine): a top bar with the product, the cell badge, the menu, the light/dark
+// switch and the person with their role and Sign out; the demo banner under it; the working
+// context as a band with its barrier badge and "Change context". On a narrow screen the menu
+// folds behind a menu button and opens in a drawer.
 
+import {
+  ActionIcon,
+  Anchor,
+  Avatar,
+  Badge,
+  Burger,
+  Button,
+  Container,
+  Drawer,
+  Group,
+  Stack,
+  Text,
+  Tooltip,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useNavigate } from "react-router";
 import type { Context, Me } from "../api/generated/model";
 import { ApiError } from "../api/http";
 import { signOut } from "../api/portal";
 import { useMemory } from "../state/memory";
 import { dropSession, useChosenContext } from "../state/queries";
+import { IconMoon, IconSun, LogoMark } from "../theme/icons";
 import { RefusalPanel } from "./RefusalPanel";
 
 export function cellLabel(region: string): string {
@@ -26,11 +48,28 @@ export function barrierLabel(barrier: string): string {
   return BARRIERS[barrier] ?? barrier;
 }
 
+const BARRIER_COLOURS: Record<string, string> = { mandate: "research", restricted_list: "risk", none: "gray" };
+
+/** The barrier of a context as a small badge ("Mandate", "Restricted list", "No barrier"). */
+export function BarrierBadge({ barrier }: { barrier: string }) {
+  return (
+    <Badge
+      component="span"
+      variant="light"
+      radius="sm"
+      color={BARRIER_COLOURS[barrier] ?? "gray"}
+      className={`barrier barrier-${barrier}`}
+    >
+      {barrierLabel(barrier)}
+    </Badge>
+  );
+}
+
 export function CellBadge({ me }: { me: Me }) {
   return (
-    <span className="cell-badge" data-cell={me.cell}>
+    <Badge component="span" variant="light" radius="xl" className="cell-badge" data-cell={me.cell}>
       {cellLabel(me.region)}
-    </span>
+    </Badge>
   );
 }
 
@@ -41,9 +80,9 @@ export function CellSwitch({ me }: { me: Me }) {
   return (
     <span className="cell-switch">
       {others.map((c) => (
-        <a key={c.cell} href={c.url}>
+        <Anchor key={c.cell} href={c.url} size="sm">
           Go to the {c.region} cell
-        </a>
+        </Anchor>
       ))}
     </span>
   );
@@ -54,9 +93,8 @@ export function ContextBand({ me, context }: { me: Me; context: Context | null }
     <div className="context-band" aria-label="Working context">
       {context ? (
         <>
-          <span className="context-label">{context.label}</span>{" "}
-          <span className={`barrier barrier-${context.barrier}`}>{barrierLabel(context.barrier)}</span>{" "}
-          <span>- {cellLabel(me.region)}</span>
+          <span className="context-label">{context.label}</span> <BarrierBadge barrier={context.barrier} />{" "}
+          <span className="context-cell">- {cellLabel(me.region)}</span>
         </>
       ) : (
         <span>No working context chosen</span>
@@ -65,12 +103,33 @@ export function ContextBand({ me, context }: { me: Me; context: Context | null }
   );
 }
 
-function Person({ me }: { me: Me }) {
+/** The first agent of a job role (policy/role_agents.yaml): the colour of the person's initials. */
+const ROLE_AGENT: Record<string, string> = {
+  "research-analyst": "research",
+  "risk-analyst": "risk",
+  "client-manager": "client",
+  trader: "trading",
+  "ops-analyst": "ops",
+  "data-steward": "ops",
+  "compliance-officer": "ops",
+};
+
+function initials(name: string): string {
+  const parts = name.split(/[\s.]+/).filter(Boolean);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function Person({ me, onDone }: { me: Me; onDone?: () => void }) {
   const queryClient = useQueryClient();
   const { forgetAll } = useMemory();
   const navigate = useNavigate();
   const [error, setError] = useState<ApiError | null>(null);
   if (!me.user) return null;
+  const name = me.user.display_name ?? me.user.username ?? me.user.sub;
+  const colour = ROLE_AGENT[me.user.job_roles[0] ?? ""] ?? "blue";
 
   const onSignOut = async () => {
     setError(null);
@@ -82,6 +141,7 @@ function Person({ me }: { me: Me }) {
         return;
       }
     }
+    onDone?.();
     forgetAll();
     dropSession(queryClient);
     navigate("/signin", { replace: true });
@@ -89,55 +149,137 @@ function Person({ me }: { me: Me }) {
 
   return (
     <div className="person">
-      <span className="person-name">{me.user.display_name ?? me.user.username ?? me.user.sub}</span>
-      {me.user.job_roles.length > 0 && <span className="person-roles">{me.user.job_roles.join(", ")}</span>}
-      <button type="button" onClick={() => void onSignOut()}>
+      <Avatar color={colour} variant="light" radius="xl" size={34} aria-hidden="true">
+        {initials(name)}
+      </Avatar>
+      <span className="person-text">
+        <span className="person-name">{name}</span>
+        {me.user.job_roles.length > 0 && <span className="person-roles">{me.user.job_roles.join(", ")}</span>}
+      </span>
+      <Button variant="default" size="xs" onClick={() => void onSignOut()}>
         Sign out
-      </button>
+      </Button>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
     </div>
   );
 }
 
-function Menu({ me }: { me: Me }) {
+function Menu({ me, vertical = false, onNavigate }: { me: Me; vertical?: boolean; onNavigate?: () => void }) {
+  const entries: [string, string][] = [
+    ["/ask", "Ask"],
+    ["/history", "History"],
+    ["/library", "Library"],
+    ["/help", "Help"],
+  ];
+  if (me.areas.steward) entries.push(["/steward", "Steward"]);
+  if (me.areas.oversight) entries.push(["/oversight", "Oversight"]);
   return (
-    <nav className="menu" aria-label="Menu">
-      <NavLink to="/ask">Ask</NavLink>
-      <NavLink to="/history">History</NavLink>
-      <NavLink to="/library">Library</NavLink>
-      <NavLink to="/help">Help</NavLink>
-      {me.areas.steward && <NavLink to="/steward">Steward</NavLink>}
-      {me.areas.oversight && <NavLink to="/oversight">Oversight</NavLink>}
+    <nav className={vertical ? "menu menu-vertical" : "menu"} aria-label="Menu">
+      {entries.map(([to, title]) => (
+        <NavLink key={to} to={to} className="menu-link" onClick={onNavigate}>
+          {title}
+        </NavLink>
+      ))}
     </nav>
   );
 }
 
-function SignedInParts({ me }: { me: Me }) {
+/** Light or dark, kept in memory only; it starts as the system's. */
+export function SchemeSwitch() {
+  const { setColorScheme } = useMantineColorScheme();
+  const dark = useComputedColorScheme("light") === "dark";
+  const label = dark ? "Use the light look" : "Use the dark look";
+  return (
+    <Tooltip label={label} withArrow>
+      <ActionIcon
+        variant="default"
+        size={34}
+        radius="md"
+        aria-label={label}
+        className="scheme-switch"
+        onClick={() => setColorScheme(dark ? "light" : "dark")}
+      >
+        {dark ? <IconSun size={18} /> : <IconMoon size={18} />}
+      </ActionIcon>
+    </Tooltip>
+  );
+}
+
+function ContextBar({ me }: { me: Me }) {
   const { context } = useChosenContext();
   return (
-    <>
-      <div className="frame-row">
-        <Menu me={me} />
-        <Person me={me} />
-      </div>
-      <ContextBand me={me} context={context} />
-    </>
+    <div className="context-bar">
+      <Container size={1280} className="context-bar-inner">
+        <Text span size="sm" c="dimmed">
+          Working context
+        </Text>
+        <ContextBand me={me} context={context} />
+        <Anchor component={Link} to="/contexts" size="sm" className="change-context">
+          Change context
+        </Anchor>
+      </Container>
+    </div>
   );
 }
 
 export function Frame({ me, children }: { me: Me; children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const signedIn = me.signed_in;
   return (
     <div className="frame">
       <header className="frame-header">
-        <div className="frame-row">
-          <span className="product">Investment federated platform</span>
+        <Container size={1280} className="frame-bar">
+          {signedIn && (
+            <Burger
+              hiddenFrom="md"
+              size="sm"
+              opened={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={menuOpen ? "Close the menu" : "Open the menu"}
+            />
+          )}
+          <span className="product-mark">
+            <LogoMark />
+            <span className="product">Investment federated platform</span>
+          </span>
           <CellBadge me={me} />
+          {signedIn && (
+            <div className="menu-wide">
+              <Menu me={me} />
+            </div>
+          )}
+          <span className="frame-spacer" />
           <CellSwitch me={me} />
-        </div>
+          <SchemeSwitch />
+          {signedIn && (
+            <div className="person-wide">
+              <Person me={me} />
+            </div>
+          )}
+        </Container>
         <p className="demo-banner">Demonstration: all data is synthetic</p>
-        {me.signed_in && <SignedInParts me={me} />}
       </header>
-      <main className="frame-main">{children}</main>
+      {signedIn && <ContextBar me={me} />}
+      {signedIn && (
+        <Drawer
+          opened={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title="Menu"
+          size="xs"
+          hiddenFrom="md"
+          closeButtonProps={{ "aria-label": "Close the menu" }}
+        >
+          <Stack gap="lg">
+            <Menu me={me} vertical onNavigate={() => setMenuOpen(false)} />
+            <Group>
+              <Person me={me} onDone={() => setMenuOpen(false)} />
+            </Group>
+          </Stack>
+        </Drawer>
+      )}
+      <main className="frame-main">
+        <Container size={1280}>{children}</Container>
+      </main>
     </div>
   );
 }

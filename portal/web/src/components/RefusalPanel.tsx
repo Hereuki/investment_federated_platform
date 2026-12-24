@@ -1,8 +1,13 @@
 // A refusal is a panel, not a route (web.md, section 6): one plain sentence, the audit
 // reference when there is one (with a copy button), and at most one action. A refusal that
 // arrives as an HTTP error and one that arrives as an `error` event look the same.
+//
+// Branch 38: a notice with a title (the kind of refusal), the platform's sentence word for word,
+// the reference, and the next step as a button.
 
-import { ACTION_LABELS, refusalText, type RefusalAction } from "../text/refusals";
+import { Button } from "@mantine/core";
+import { ACTION_LABELS, refusalText, refusalTitle, type RefusalAction } from "../text/refusals";
+import { IconAlert } from "../theme/icons";
 import { CopyButton } from "./CopyButton";
 
 interface Props {
@@ -24,17 +29,23 @@ export function RefusalPanel({ code, message, auditRef, onAction, allow, sentenc
     action !== null && action !== "reload_contexts" && onAction !== undefined && (allow ? allow(action) : true);
   return (
     <div className="refusal" role="alert" data-code={code}>
-      <p className="refusal-sentence">{sentence ?? text.sentence}</p>
-      {auditRef && (
-        <p className="refusal-ref">
-          Reference: <code>{auditRef}</code> <CopyButton value={auditRef} />
-        </p>
-      )}
-      {showAction && (
-        <button type="button" onClick={() => onAction(action)}>
-          {ACTION_LABELS[action]}
-        </button>
-      )}
+      <span className="refusal-icon">
+        <IconAlert size={20} />
+      </span>
+      <div className="refusal-body">
+        <p className="refusal-title">{refusalTitle(code)}</p>
+        <p className="refusal-sentence">{sentence ?? text.sentence}</p>
+        {auditRef && (
+          <p className="refusal-ref">
+            Reference: <code>{auditRef}</code> <CopyButton value={auditRef} />
+          </p>
+        )}
+        {showAction && (
+          <Button size="xs" variant="default" className="refusal-action" onClick={() => onAction(action)}>
+            {ACTION_LABELS[action]}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

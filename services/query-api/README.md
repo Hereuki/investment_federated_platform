@@ -6,13 +6,13 @@ envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4; the 
 `docs/contracts/api/opa-policy.md`, section 6. Test plan: `docs/test-plans/query-api.md` and
 `TESTPLAN.md` here.
 
-## What is built (branches 18, 26) and what is not yet
+## What is built (branches 18, 26, 27, 30, 31, 33) and what is not yet
 
 | Container (`QUERY_API_MODE`, `IFP_SERVICE`) | State |
 |---|---|
-| `query-api-<cell>` (`agents`, `query-api`) | **real**: REST and MCP surfaces, the platform operations `semantic_search`, `series_at`, `catalog_lookup` (below) |
-| `steward-query-<cell>` (`steward`, `steward-query`) | stub: `/healthz`, `/readyz` 200, everything else 501. Branch 31 |
-| `systems-query-<cell>` (`systems`, `systems-query`) | stub. Branch 33 |
+| `query-api-<cell>` (`agents`, `query-api`) | **real**: REST and MCP surfaces, the platform operations `semantic_search`, `series_at`, `catalog_lookup` (26), `request_build` (27), `latest_value` (30) (below) |
+| `steward-query-<cell>` (`steward`, `steward-query`) | **real** (branch 31, `app/steward.py`, `app/sparql_check.py`): `POST /v1/steward/sparql`, `GET /v1/steward/restrictions` (below) |
+| `systems-query-<cell>` (`systems`, `systems-query`) | **real** (branch 33): the same sequence for the registered systems (below, "The systems instance") |
 | `xregion-query-<cell>` (`xregion`, `xregion-query`, profile `xregion`) | stub. Branch 34 |
 
 Paths of the agents instance:
@@ -20,13 +20,35 @@ Paths of the agents instance:
 | Path | State |
 |---|---|
 | `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4; with `QUERY_ENGINE=translated_sql` the template's stored SQL instead of the slot (branch 26) |
-| the same path, a platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6). 501 `not_implemented` after the credential checks (steps 1 to 5): `request_build` branch 27; `latest_value` branch 30 |
-| `POST /v1/_platform/restriction_check` (5.5) | built |
+| `POST /v1/<contract>/request_build` (6.4) | **built in branch 27** (`app/build_requests.py`): agents and `ask-service`, on REST and as the MCP tool `request_build`; see "Branch 27, builds on request" |
+| the same path, `latest_value` (6.3) | built in branch 30, in `app/live.py` (below); on REST and as the MCP tool `latest_value` |
+| the same path, another platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6) |
+| `POST /v1/_platform/restriction_check` (5.5) | built. It is the query API's part of reopening a stored answer (design 4.5 calls it `reopen_answer`; the contracts split it: ask-service fetches the answer from audit-service, which checks owner and wall scope itself, then asks this path with the reopen session, which has no run). There is no `/v1/<contract>/reopen_answer` (QRY-21, branch 32) |
 | `GET /openapi/<contract>.json` (5.3) | built |
 | `POST /mcp/<contract>` (5.2), `GET /.well-known/oauth-protected-resource/mcp/<contract>` (5.4) | built (branch 26): the official MCP Python SDK (`mcp==2.4.0`, the agents' version), stateless, revision 2026-07-28, plain JSON; `tools/call` runs the same function as REST (`app/mcp_surface.py`) |
 | `POST /v1/<contract>/<operation>/other-region` (9.1) | 501 after the credential checks, for a total (another operation: 404). Branch 34 |
 | `GET /healthz`, `GET /readyz` (5.7) | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry`, `build_creds`, `live_db` |
 | `release.loaded` at every start | built, in the background, retried (1 s, doubling, at most 30 s) until audit-service takes it |
+
+## The systems instance (branch 33)
+
+`systems-query-<cell>` runs the same application (`app/api.py`) with the profile of mode
+`systems` (`app.api.PROFILES`) and the few differences of `app/systems.py`:
+
+| | agents (`query-api`) | systems (`systems-query`) |
+|---|---|---|
+| identity, audience, envelope signer | `query-api` | `systems-query` (kid `<cell>.systems-query.envelope`) |
+| session kind | `agent` | `system` |
+| callers | `agent-*` (and `ask-service` for `request_build`) | `sys-*`, and only the token's holder (check 6) |
+| contracts served | the five agent contracts | the system contracts (`caller.kind = "system"`): `sys-sample-dashboard`; any other contract or operation 404 `not_found` |
+| `GET /v1/keys/envelope` (5.6) | - | its public envelope key; the assertion of a `sys-*` identity, no session |
+| `restriction_check`, `/other-region` | built / 501 | not offered (404) |
+| `/readyz` checks | ... and `live_db` | `keys`, `generated`, `session_service`, `policy`, `audit`, `registry`, `build_creds` |
+| MCP and its metadata document | 501 until branch 26 | the same routes with the `sys-*` allow-list; 501 until branch 26 |
+
+The registered systems reach it only through `api-door-<cell>` (`docs/contracts/api/api-door.md`).
+Its policy input carries `instance = "systems-query"`; the policy holds it to session kind
+`system`, request kinds `template` and `platform`, and caller = holder.
 
 ## The sequence of a request (section 4)
 
@@ -157,7 +179,48 @@ and any other refusal (a defect here) -> 500 `internal_error`.
 - The session must stay open until the agent's calls are done: a closed session is 401
   `session_closed` on the next call (QRY-06).
 
+### Branch 27, builds on request (`request_build`, api/query-api.md 6.4)
+
+`app/build_requests.py`; `app/api.py` hands the path `POST /v1/<contract>/request_build` to it
+before the template path (one `if` in `operation_route`).
+
+- Callers: the agent that holds the session, and `ask-service` (with the turn's session token).
+  Body `{"as_of": "YYYY-MM-DD", "known_at": "YYYY-MM-DDTHH:MM:SSZ"}`, nothing else (the input
+  schema of the contract's OpenAPI document); `known_at` not in the future and `as_of` not
+  after its UTC date, else 422 `validation_failed`. The session's own time pair does not matter.
+- Steps 1 to 5, `query.opened` (the body as the encrypted payload), the parameters, the policy
+  (kind `platform`, no build), then `POST /v1/build-requests` at registry-api with
+  `kind: requested`, `time_mode: fixed`, the token's `projection` and `wall_scope`, and
+  `requested_by` = the token's `sub` (it already reads `person:<Keycloak sub>`). No build is
+  resolved or read.
+- Answer (not an envelope): 202 while the request is `queued` or `claimed` (or `failed` /
+  `refused`), 200 once it is `done`: `{request_id, status, projection, wall_scope, time_pair:
+  {mode: fixed, as_of, known_at}, build_id, refusal_code, audit_ref}`; `refusal_code` is the
+  registry's `refusal_code`, else its `failure_code`. `audit_ref` is the `query.opened` event.
+- Calling again with the same pair returns the same request while it is open or its build is
+  live (the registry de-duplicates); that is how a caller follows it. A request that was refused
+  or failed is not returned again: a new call makes a new request (and counts against the cap).
+  ask-service follows a request at the registry (`GET /v1/build-requests/{id}`) instead.
+- Refusals: 429 `queue_cap_reached` (3 requests of one person in 24 hours) and 503
+  `no_free_slot` (fewer than 2 idle slots), passed on from the registry; 422
+  `validation_failed`; 403 `policy_denied`; 503 `registry_api_unavailable`, `audit_unavailable`.
+- Audit: the `query.opened`/`query.closed` pair, and `build.requested` (assertion + session
+  token; `fields`: `request_id`, `projection`, `time_mode`) only when the registry made a new
+  request (201). `query.closed` carries `build_id` once the request has one.
+- On the MCP surface (integration with branch 26): the tool `request_build` runs
+  `build_requests.perform`, the same steps with surface `mcp`; the tool result is the status
+  document.
+
 ## Settings
+
+Paths of the steward instance (branch 31; caller `oversight-service` with a session token of kind
+`steward`):
+
+| Path | State |
+|---|---|
+| `POST /v1/steward/sparql` (8) | built: assertion, session (open), kind `steward`, `query.opened` (`operation` `steward/sparql`, `fields.kind` `steward_sparql`, the body as an encrypted payload), the body (`query`, `all_walls`, `limit` 1 to `STEWARD_ROW_LIMIT`, default 200), the read-only check (`app/sparql_check.py`: SELECT or ASK, no update keyword, no `SERVICE`, no `*` or `+` path; 422 `query_not_allowed`), the all-walls claim (403 `all_walls_not_approved`), opa (`steward_sparql`), the query on `ontop-steward` or `ontop-steward-allwalls` (`sparql_rejected` becomes `query_not_allowed`; not reachable: 503 `ontop_steward_unavailable`; other refusals passed on), the restriction filter for a session that is not all walls (a row with the address of a restricted entity is removed), the envelope (`signer` `steward-query`, `build` null, one fact per row, no provenance), `query.closed` |
+| `GET /v1/steward/restrictions` (8.1) | built: as above up to the kind, then `flags.oversight` (403 `oversight_session_required`, `call.refused`), `query.opened`, `state` `active` or `all`, opa (`restriction_list`), the registry's answer unchanged plus `audit_ref`, `query.closed` |
+| `GET /healthz`, `GET /readyz` | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry` |
 
 Environment variables only (`app/config.py`); the topology sets the first group, the others take
 their defaults. A missing or wrong setting stops the start with a plain message that names it
@@ -172,12 +235,13 @@ and never shows a value.
 | `EMBEDDING_URL` | agents | set by Compose | `semantic_search` (the embedding server, no credential: its network protects it) |
 | `LIVE_DB_HOST`, `LIVE_DB_NAME`, `IFP_PW_LIVE_READER`, `XREGION_URL` | agents | set by Compose | `live_db` of `/readyz`; the rest used by branches 30, 34 |
 | `SLOT_URL_TEMPLATE`, `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the slots (`{nn}` two digits), the build tables, the credential files |
-| `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | branch 31 |
+| `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | the two steward Ontop endpoints |
+| `STEWARD_ROW_LIMIT` | steward | `1000` | most rows of one steward query (1 to 10000) |
 | `QUERY_TIMEOUT_SECONDS` | all | `20` | time limit of one operation (1 to 120) |
-| `QUERY_ENGINE` | agents | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
-| `BUILD_DB_POOL_MAX` | agents | `4` | connections per build at most (1 to 4) |
-| `LIVE_FRESH_SECONDS` | agents | `60` | read; used by branch 30 |
-| `MCP_ALLOWED_HOSTS` | agents | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
+| `QUERY_ENGINE` | agents, systems | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
+| `BUILD_DB_POOL_MAX` | agents, systems | `4` | connections per build at most (1 to 4) |
+| `LIVE_FRESH_SECONDS` | agents | `60` | a live value older than this has `freshness_ok` false (branch 30) |
+| `MCP_ALLOWED_HOSTS` | agents, systems | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
 
 ## Start-up and health
 
@@ -194,6 +258,23 @@ request before the request is refused.
 
 `/readyz` without `live-db` reports `live_db: false` (and 503): live-db is part of the platform
 from branch 01, its contents from branch 30.
+
+### `latest_value` (branch 30, `app/live.py`)
+
+The steps of section 4 for the platform operation `latest_value`: `query.opened`; the parameters
+(the contract's input schema); the "latest only" rule (a token whose `tp.mode` is not `latest`:
+409 `live_needs_latest`, nothing is read); the session's live build found, its labels and age
+checked, `opa` asked with request kind `platform` and the build, the SQL identity probe as the
+build's reader (no slot call); then `live.latest_value` read as `live_reader` in one transaction
+that starts with `set_config('ifp.walls', <the token's walls as a text[] literal>, true)` (the
+`SET LOCAL` of api/stream.md 7, bound as a parameter). The row's walls are checked again in code
+(`SessionClaims.sees`; a failure is the log alarm `live_wall_alarm` and no fact); a restricted
+subject is removed. Envelope `kind` `live`, `template_version` `platform`, one fact with
+`live: true` or none (hidden and absent look the same). The value is written without trailing
+zeros with at least two decimals; `freshness_ok` = the row's `known_at` at most
+`LIVE_FRESH_SECONDS` old. live-db that cannot be reached, refuses `live_reader` or has no table
+yet: 503 `live_db_unavailable`, never an empty answer. One connection per request, with the
+statement limit `QUERY_TIMEOUT_SECONDS`. `app/api.py` only hands the operation over.
 
 ## Data it owns
 
@@ -317,6 +398,14 @@ Where the contract was silent or two readings were possible:
     says); `provenance.freshness_ok` false. A product is required for the first four kinds and
     refused for the others; a term only for `glossary_term` (422). List kinds read every page
     of the catalog (at most 500 products).
+19. **`request_build` and its `build.requested` event** (branch 27): the request is made at the
+    registry before the event is written. If audit-service fails between the two, the answer is
+    503 `audit_unavailable`, the request stays queued, and a second call returns it as existing
+    without an event (the registry writes `build.requested` only for requests by a service).
+    The event is not written with the registry's transaction, which query-api does not hold.
+    The status of a `refused` or `failed` request is answered 202, as "not live". As an MCP
+    tool (merged at integration with branch 26) it runs the same steps with surface `mcp`, and
+    its tool result is the status document, not an envelope.
 
 ## Measured
 

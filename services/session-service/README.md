@@ -10,20 +10,74 @@ Contract: `docs/contracts/api/session-service.md`; token formats: `docs/contract
 `docs/contracts/data-model.md`, 5.3. Test plan: `docs/test-plans/session-service.md` and
 `TESTPLAN.md` here.
 
-## What is built (branch 17) and what is not yet
+## What is built (branches 17 and 31) and what is not yet
 
 | Path | Callers | State |
 |---|---|---|
 | 5.1 `GET /v1/keycloak/jwks` | `ask-service`, `oversight-service` | built |
 | 5.2 `GET /v1/contexts` | `ask-service` | built, with `other_cell_contexts` |
 | 5.3 `POST /v1/sessions` | `ask-service` | built |
-| 5.4 `POST /v1/steward-sessions` | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31 |
-| 5.5 `POST /v1/system-sessions` | `sys-*` | 501 `not_implemented` after the assertion check: branch 33 |
+| 5.4 `POST /v1/steward-sessions` | `oversight-service` | built in branch 31 (`app/approvals.py`): `<cell>-public`, or all walls for a compliance officer alone (1800 s after the sign-in) or a data steward with an approved window of their own |
+| 5.5 `POST /v1/system-sessions` | `sys-*` | built in branch 33 (`app/systems.py`): always the "no wall" scope `<cell>-public`; see "How a system session is issued" |
 | 5.6 `POST /v1/build-test-sessions` | `projection-builder` | built |
 | 5.7 `POST /v1/xregion-sessions` | `xregion-broker` | built: the side of the cell that is asked (entitlement, `azp` of either portal, the daily budget of 20 from `caps`) |
 | 5.8 `GET /v1/sessions/{sid}/state` | the four query API instances, `llm-gateway` | built |
 | 5.9 `POST /v1/sessions/{sid}/close` | `ask-service`, `oversight-service`, `projection-builder`, `xregion-broker` | built, and the sweep that closes expired sessions once a minute |
-| 5.10 approvals | `oversight-service` | 501 `not_implemented` after the assertion check: branch 31. The table `ses.approval` exists already |
+| 5.10 approvals | `oversight-service` | built in branch 31 (`app/approvals.py`, `app/approval_store.py`): request, list, read, decision, cancel (revokes the sessions of the window), the one-use approval token |
+
+## Two-person approvals and steward sessions (5.4, 5.10; branch 31)
+
+- Who may act is read from the acting person's own Keycloak token only: a `data-steward`
+  requests `all_walls_session`; a `compliance-officer` requests the three other kinds and
+  approves every kind (`tokens.md`, 5.1); both hold this cell's region; both signed in at most
+  `APPROVAL_MAX_AUTH_AGE_SECONDS` ago. Requester = approver: 403 `same_person` (the table's
+  check `approval_two_people` refuses it as well).
+- Every change of a record is written with its event in one transaction
+  (`approval.requested`, `approval.decided` with `step` `decided`, `cancelled` or
+  `token_issued`); a refusal is `approval.refused` (best effort). Events carry the target as
+  `target_count` only.
+- A pending record older than `APPROVAL_PENDING_SECONDS`, or an approved one past
+  `valid_until`, becomes `expired` when it is next touched (410 `approval_expired`, audited as
+  `approval.decided` with `decision = expired`, actor the requester). There is no sweep for
+  approvals.
+- A cancel closes every open session issued under the approval, reason `revoked`, and writes
+  `session.closed` for each after the commit (`closed_by = session-service`).
+- The approval token (`ifp_common.session.sign_approval_token`): `aud` `registry-api` for the
+  restriction kinds, `audit-service` for `erasure`; the record is `used` before the token is
+  returned; a second request is 409 `approval_already_used`.
+- Steward session token: `kind = steward`, `aud` = `steward-query`, `ontop-steward`,
+  `catalog-api`, `audit-service` (+ `ontop-steward-allwalls` for all walls), `flags.oversight`
+  for a role with `oversight: true`, `purpose` `compliance_oversight` for a compliance officer
+  else `stewardship`, `exp` never later than `flags.all_walls_exp`. The row keeps
+  `approval_id`, so a cancel finds the sessions of a window.
+
+## How a system session is issued (5.5, branch 33)
+
+`app/systems.py`. Reached only through `api-door-<cell>` (`/session/v1/system-sessions`). In
+this order:
+
+1. The assertion: checks 1 to 8, allow-list `sys-*` (any other caller: 403
+   `caller_not_allowed`).
+2. The Keycloak token: every check of `tokens.md` 2.5, with only the registered system clients
+   (`sys-<system>` of every contract with `caller.kind = "system"`) allowed. A person's token
+   (`azp` `ifp-portal-<cell>`): 403 `keycloak_client_not_allowed` (audited as `call.refused`).
+3. The token carries `ifp_system` and its client is `sys-<ifp_system>`; otherwise 403
+   `keycloak_client_not_allowed`.
+4. The body is exactly `{}`. A request cannot name a scope, a contract or anything else: any
+   field, a list, no body or not JSON is 422 `validation_failed` (SES-15).
+5. The assertion's `iss` is `sys-<ifp_system>`: an assertion of another identity with the
+   system's token is 403 `system_key_mismatch`.
+6. The system's contract (`caller.system = <ifp_system>`) gives `projection`, `contract` and
+   `purpose`; the scope is always `<cell>-public` (`walls = []`); `holder = sys-<system>`,
+   `sub = system:<system>`, `aud = [systems-query, ontop-slot, catalog-api, audit-service]`,
+   `tp = latest`, no run ids.
+7. opa (`ifp/session/allow`, kind `system`; the policy refuses a walled scope to a system with
+   `system_scope_not_public`, the second barrier), then the row and `session.opened` (actor
+   `system:<system>`, `asked_by` the system) in one transaction, then the token: the same
+   `issue` as every other kind.
+
+Refusals of steps 3, 5 and 7 are written as `session.refused` (best effort, actor
+`system:<system>`). Nobody can close a system session; it ends at `expires_at` (600 s).
 
 ## How a session is issued (5.3)
 
@@ -91,7 +145,7 @@ the first twelve; the others take their defaults.
 | `SESSION_TTL_SECONDS` | `600` | at most 600 |
 | `BUILD_TEST_TTL_SECONDS` | `900` | at most 900 |
 | `KEYCLOAK_JWKS_CACHE_SECONDS` | `600` | |
-| `APPROVAL_MAX_AUTH_AGE_SECONDS`, `APPROVAL_PENDING_SECONDS`, `APPROVAL_USE_SECONDS`, `ALL_WALLS_WINDOW_SECONDS`, `APPROVAL_TOKEN_TTL_SECONDS` | `900`, `1800`, `600`, `1800`, `120` | read now, used by branch 31 |
+| `APPROVAL_MAX_AUTH_AGE_SECONDS`, `APPROVAL_PENDING_SECONDS`, `APPROVAL_USE_SECONDS`, `ALL_WALLS_WINDOW_SECONDS`, `APPROVAL_TOKEN_TTL_SECONDS` | `900`, `1800`, `600`, `1800`, `120` | the approval rules (5.4, 5.10) |
 
 ## Start-up and health
 
@@ -131,7 +185,8 @@ and KCK-10). The cases: `TESTPLAN.md`.
 
 ## Measured
 
-- L1: 133 tests pass, 11 are expected to fail (branches 31 and 33), about 26 seconds.
+- L1: 198 tests pass, 3 are expected to fail (branch 33), about 56 seconds (branch 31).
+- L2 of branch 31 (`l2/tests/test_approvals_l2.py`): passes (integration of phase D).
 - L2 (`checks/l2.sh`, three runs on one machine): every step ok; the main suite about 52
   seconds (the expiry case waits for the minute sweep). After the whole suite each instance
   used about 52 MiB of its 160 MiB limit (`docker stats`).
@@ -152,5 +207,5 @@ and KCK-10). The cases: `TESTPLAN.md`.
   id, so that free text never lands in the trail.
 - The cross-region budget is counted per person and UTC day under a lock per person, so two
   instances never give a 21st session.
-- The steward, system and approval paths answer 501 after the assertion check until their
-  branches; their test cases are written and marked expected to fail.
+- The steward and approval paths answer 501 after the assertion check until branch 31; their
+  test cases are written and marked expected to fail.

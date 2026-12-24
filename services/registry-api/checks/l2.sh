@@ -16,7 +16,7 @@
 #   4  REG-18: the service stopped (SIGTERM) during a switch, started again
 #   5  REG-18: the service killed (SIGKILL) during a switch, started again
 #   6  checks/stack.sh against this project (the slice check, all lines ok)
-#   7  checks/stack.sh against the image as the platform builds it today (expected: FAIL lines)
+#   7  checks/stack.sh against the image without release.json, target bare (expected: FAIL lines)
 set -u
 export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /paths in arguments
 
@@ -27,7 +27,7 @@ PROJECT="${L2_PROJECT:-b13-registry}"
 export L2_PROJECT="$PROJECT"   # compose.test.yaml names the project and its images with it
 FILE=services/registry-api/compose.test.yaml
 C="docker compose -p $PROJECT -f $FILE"
-IMAGES="$PROJECT/test $PROJECT/fake-audit $PROJECT/registry-api-demo $PROJECT/registry-api
+IMAGES="$PROJECT/test $PROJECT/fake-audit $PROJECT/registry-api-demo $PROJECT/registry-api-bare $PROJECT/registry-api
 $PROJECT/keys-init $PROJECT/volumes-init $PROJECT/postgres $PROJECT/python-base"
 
 down() {
@@ -124,15 +124,17 @@ check "an empty registry" tests reset_only
 COMPOSE="$C" CELL=eu "$here/stack.sh"; stack_code=$?
 if [ "$stack_code" -eq 0 ]; then ok "checks/stack.sh: every line ok, exit code 0"; else fail "checks/stack.sh (exit code $stack_code)"; fi
 
-step "7 checks/stack.sh against the image as the platform builds it today (FAIL lines are expected here)"
+step "7 checks/stack.sh against the image without release.json (target bare; FAIL lines are expected here)"
 bare_out="$(COMPOSE="$C" CELL=eu REGISTRY_SERVICE=registry-api-bare-eu "$here/stack.sh")"; bare_code=$?
 printf '%s\n' "$bare_out" | sed 's/^/     | /'
 bare_fail="$(printf '%s\n' "$bare_out" | grep -c '^FAIL ')"
 bare_ok="$(printf '%s\n' "$bare_out" | grep -c '^ok   ')"
-if [ "$bare_code" -eq 1 ] && [ "$bare_fail" -eq 15 ] && [ "$bare_ok" -eq 4 ]; then
-  ok "without policy data and release.json: 4 lines ok, 15 lines FAIL, exit code 1, nothing changed"
+# The image holds the generated policy data (5 scopes, 5 projections: one ok line more than
+# before the compiler wrote it); only release.json is taken away.
+if [ "$bare_code" -eq 1 ] && [ "$bare_fail" -eq 14 ] && [ "$bare_ok" -eq 5 ]; then
+  ok "without release.json: 5 lines ok, 14 lines FAIL, exit code 1, nothing changed"
 else
-  fail "without policy data and release.json: expected 4 ok and 15 FAIL, got $bare_ok ok and $bare_fail FAIL (exit code $bare_code)"
+  fail "without release.json: expected 5 ok and 14 FAIL, got $bare_ok ok and $bare_fail FAIL (exit code $bare_code)"
 fi
 
 echo

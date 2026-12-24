@@ -1,0 +1,105 @@
+# One agent run in plan mode `model` on the hosted route (level L3, branch 29). Run with
+#
+#     sh services/llm-gateway/checks/l3_hosted_agent.sh
+#
+# Laid over services/query-api/compose.test.yaml (the real platform around the query API, the
+# eight EU builds), agents/_runtime/compose.test.yaml (the real gateway with LOCAL_ROUTE=stub,
+# the test client `ask` that plays ask-service) and agents/_runtime/checks/teams/compose.test.yaml
+# (agent-research-public-eu among the team containers). This file adds, as
+# deploy/compose/cell-eu.yaml runs them under profile test:
+#
+#   llm-egress-eu       on llm-out (with the gateway only) and egress; EGRESS_ALLOW=fake-anthropic:8000
+#   fake-anthropic-eu   on egress only, alias fake-anthropic
+#   llm-gateway-eu      ANTHROPIC_API_KEY=fake-key (no real key anywhere), HOSTED_BASE_URL=http://fake-anthropic:8000,
+#                       and on llm-out
+#   ask                 the test client also joins egress, to read the fake's record
+#
+# The egress network is internal here (nothing in the project reaches the internet).
+# Paths are relative to services/query-api/ (the first file's folder). Project name, no published
+# port, named volumes only, no bind mount, no Docker socket: as the first file.
+
+x-hosted-hardened: &hosted-hardened
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+
+x-hosted-health: &hosted-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+services:
+  image-llm-egress:
+    image: ${L2_PROJECT:-ifp-t29}/llm-egress
+    pull_policy: build
+    build: {context: ../.., dockerfile: services/llm-egress/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+
+  image-fake-anthropic:
+    image: ${L2_PROJECT:-ifp-t29}/fake-anthropic
+    pull_policy: build
+    build: {context: ../.., dockerfile: tests/fake-anthropic/Dockerfile,
+            additional_contexts: {"ifp/python-base": "service:python-base"}}
+    scale: 0
+    network_mode: none
+
+  llm-egress-eu:
+    <<: *hosted-hardened
+    image: ${L2_PROJECT:-ifp-t29}/llm-egress
+    mem_limit: 64m
+    memswap_limit: 64m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: llm-egress
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      EGRESS_ALLOW: "fake-anthropic:8000"
+    networks: [llm-out, egress]
+    healthcheck: *hosted-health
+    depends_on:
+      image-llm-egress: {condition: service_started}
+
+  fake-anthropic-eu:
+    <<: *hosted-hardened
+    image: ${L2_PROJECT:-ifp-t29}/fake-anthropic
+    mem_limit: 96m
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: fake-anthropic
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+    networks:
+      egress: {aliases: [fake-anthropic]}
+    healthcheck: *hosted-health
+    depends_on:
+      image-fake-anthropic: {condition: service_started}
+
+  llm-gateway-eu:
+    environment:
+      ANTHROPIC_API_KEY: "fake-key"
+      HOSTED_BASE_URL: "http://fake-anthropic:8000"
+    networks: [test, agent, llm-out]
+
+  ask:
+    environment:
+      FAKE_URL: "http://fake-anthropic:8000"
+    networks: [test, agent, egress]
+
+networks:
+  llm-out:
+    internal: true
+  egress:
+    internal: true

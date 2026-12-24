@@ -1,0 +1,384 @@
+# The L2 tests of tick-ingest and of the live database server: TIN-01 to TIN-10 and TIN-14 of
+# docs/test-plans/tick-ingest.md, DBL-01 to DBL-11 of docs/test-plans/db-live.md, and cases 7 to
+# 18, 20 and 21 of docs/contracts/api/stream.md, section 8.
+#
+# A throw-away Compose project: its own name, no fixed subnet, no published port, named volumes
+# only, no bind mount, no Docker socket. Run it with
+#
+#     services/tick-ingest/checks/l2.sh
+#
+# which builds, starts, runs every step and removes everything again (README, "Build and test").
+#
+# What runs (the service names are those of the platform's cell "eu"):
+#   volumes-init-eu, keys-init-eu    the platform's own jobs: real volume layout, real keys
+#   kafka-eu                         the broker of the platform (apache/kafka:4.4.0, single node)
+#   record-db-eu                     the record server of the platform's image
+#   record-prepare-eu                what ingest-batch has done before tick-ingest starts (the
+#                                    record migrations, ctl.wall, ctl.data_product) and the topic
+#   live-db-eu                       the live server of the platform's image, first start with
+#                                    deploy/db/live/
+#   audit-service-eu, catalog-api-eu stand-ins (l2/fake_control.py) that can be told to fail
+#   tick-ingest-eu                   the image under test, as deploy/compose/cell-eu.yaml runs it
+#   test                             pytest and the Kafka client (profile "test"; started with "run")
+#
+# The passwords below are for this throw-away project only. They protect nothing: no port is
+# published and "down --volumes" deletes the databases.
+#
+# Written in branch 30; not run yet (the owner's decision: L2 runs at integration).
+
+name: ${L2_PROJECT:-ifp-t30}
+
+x-base-context: &base-context
+  context: ../..
+  additional_contexts:
+    "ifp/python-base": "service:python-base"
+
+x-passwords: &passwords
+  IFP_PW_RECORD_OWNER: throw-away-record-owner
+  IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+  IFP_PW_TICK_WRITER: throw-away-tick-writer
+  IFP_PW_BUILDER_READER: throw-away-builder-reader
+  IFP_PW_STEWARD_RO: throw-away-steward-ro
+  IFP_PW_STEWARD_ALLWALLS: throw-away-steward-allwalls
+  IFP_PW_LIVE_OWNER: throw-away-live-owner
+  IFP_PW_LIVE_WRITER: throw-away-live-writer
+  IFP_PW_LIVE_READER: throw-away-live-reader
+
+x-db: &db
+  image: ${L2_PROJECT:-ifp-t30}/postgres
+  pull_policy: never
+  read_only: true
+  tmpfs: [/tmp, /var/run/postgresql]
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+  healthcheck:
+    test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+    interval: 30s
+    timeout: 5s
+    retries: 4
+    start_period: 120s
+    start_interval: 2s
+  depends_on:
+    image-postgres: {condition: service_started}
+
+x-http-health: &http-health
+  test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+  interval: 30s
+  timeout: 5s
+  retries: 4
+  start_period: 120s
+  start_interval: 2s
+
+x-service: &service
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+  stop_grace_period: 30s
+  networks: [test]
+
+x-cell-env: &cell-env
+  IFP_CELL: eu
+  IFP_REGION: EU
+  IFP_KEYS_DIR: /run/ifp/keys
+  IFP_LOG_LEVEL: info
+
+services:
+  # ---- images (never run)
+  python-base:
+    image: ${L2_PROJECT:-ifp-t30}/python-base
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-postgres:
+    image: ${L2_PROJECT:-ifp-t30}/postgres
+    pull_policy: build
+    build:
+      context: ../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-keys-init:
+    image: ${L2_PROJECT:-ifp-t30}/keys-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/keys-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-volumes-init:
+    image: ${L2_PROJECT:-ifp-t30}/volumes-init
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/volumes-init/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-tick-ingest:
+    image: ${L2_PROJECT:-ifp-t30}/tick-ingest
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/tick-ingest/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-fake-control:
+    image: ${L2_PROJECT:-ifp-t30}/fake-control
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/tick-ingest/l2/Dockerfile
+      target: fake-control
+    scale: 0
+    network_mode: none
+
+  image-runner:
+    image: ${L2_PROJECT:-ifp-t30}/runner
+    pull_policy: build
+    build:
+      <<: *base-context
+      dockerfile: services/tick-ingest/l2/Dockerfile
+      target: runner
+    scale: 0
+    network_mode: none
+
+  # ---- the volumes and keys, made by the platform's own jobs
+  volumes-init-eu:
+    image: ${L2_PROJECT:-ifp-t30}/volumes-init
+    pull_policy: never
+    user: "0:0"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      <<: *cell-env
+      IFP_SERVICE: volumes-init
+      VOLUMES_INIT_SCOPE: cell
+      VOLUMES_INIT_SLOTS: "10"
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /vol/keys}
+      - {type: volume, source: slots, target: /vol/slots}
+      - {type: volume, source: build-creds, target: /vol/build-creds}
+      - {type: volume, source: landing, target: /vol/landing}
+      - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
+      - {type: volume, source: status, target: /vol/status}
+    depends_on:
+      image-volumes-init: {condition: service_started}
+
+  keys-init-eu:
+    image: ${L2_PROJECT:-ifp-t30}/keys-init
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 64m
+    environment:
+      <<: *cell-env
+      IFP_SERVICE: keys-init
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+    depends_on:
+      image-keys-init: {condition: service_started}
+      volumes-init-eu: {condition: service_completed_successfully}
+
+  # ---- the broker, as topology.yaml has kafka-<cell>
+  kafka-eu:
+    image: "apache/kafka:4.4.0"
+    tmpfs: [/etc/kafka/secrets, /mnt/shared/config]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: 30s
+    mem_limit: 512m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-eu:9092"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka-eu:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "24"
+    networks: [test]
+    volumes:
+      - {type: volume, source: kafka-data, target: /var/lib/kafka/data}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/9092 && printf '\\0\\0\\0\\012\\0\\022\\0\\0\\0\\0\\0\\001\\377\\377' >&3 && [ \"$$(head -c 8 <&3 | tail -c 4 | od -An -tx1 | tr -d ' \\n')\" = 00000001 ]"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 300s
+      start_interval: 2s
+
+  # ---- the databases
+  record-db-eu:
+    <<: *db
+    mem_limit: 512m
+    shm_size: 256m
+    environment:
+      <<: *passwords
+      POSTGRES_PASSWORD: throw-away-pg-record
+      IFP_DB_ROLE: record
+      IFP_REGION: EU
+    volumes:
+      - {type: volume, source: record-data, target: /var/lib/postgresql}
+
+  live-db-eu:
+    <<: *db
+    mem_limit: 128m
+    environment:
+      <<: *passwords
+      POSTGRES_PASSWORD: throw-away-pg-live
+      IFP_DB_ROLE: live
+    volumes:
+      - {type: volume, source: live-data, target: /var/lib/postgresql}
+
+  record-prepare-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t30}/runner
+    mem_limit: 256m
+    command: ["python", "/app/l2/prepare_record.py"]
+    environment:
+      <<: [*cell-env, *passwords]
+      IFP_SERVICE: record-prepare
+      RECORD_DB_HOST: record-db-eu
+      KAFKA_BOOTSTRAP: "kafka-eu:9092"
+      TICK_TOPIC: "ifp.eu.ticks.v1"
+    depends_on:
+      image-runner: {condition: service_started}
+      record-db-eu: {condition: service_healthy}
+      kafka-eu: {condition: service_healthy}
+
+  # ---- the stand-ins
+  audit-service-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t30}/fake-control
+    mem_limit: 128m
+    environment:
+      <<: *cell-env
+      IFP_SERVICE: audit-service
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-control: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  catalog-api-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t30}/fake-control
+    mem_limit: 128m
+    environment:
+      <<: *cell-env
+      IFP_SERVICE: catalog-api
+      IFP_LOG_LEVEL: warning
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-fake-control: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+
+  # ---- the service under test, as deploy/compose/cell-eu.yaml runs tick-ingest-eu
+  tick-ingest-eu:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t30}/tick-ingest
+    mem_limit: 128m
+    environment:
+      <<: *cell-env
+      IFP_SERVICE: tick-ingest
+      KAFKA_BOOTSTRAP: "kafka-eu:9092"
+      TICK_TOPIC: "ifp.eu.ticks.v1"
+      TICK_GROUP_ID: "tick-ingest-eu"
+      RECORD_DB_HOST: record-db-eu
+      RECORD_DB_NAME: record
+      IFP_PW_TICK_WRITER: throw-away-tick-writer
+      LIVE_DB_HOST: live-db-eu
+      LIVE_DB_NAME: live
+      IFP_PW_LIVE_OWNER: throw-away-live-owner
+      IFP_PW_LIVE_WRITER: throw-away-live-writer
+      AUDIT_URL: "http://audit-service-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      TICK_FRESHNESS_SECONDS: "10"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/tick-ingest}}
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+    healthcheck: *http-health
+    depends_on:
+      image-tick-ingest: {condition: service_started}
+      keys-init-eu: {condition: service_completed_successfully}
+      kafka-eu: {condition: service_healthy}
+      record-db-eu: {condition: service_healthy}
+      live-db-eu: {condition: service_healthy}
+      record-prepare-eu: {condition: service_completed_successfully}
+      audit-service-eu: {condition: service_healthy}
+      catalog-api-eu: {condition: service_healthy}
+
+  # ---- the tests
+  test:
+    <<: *service
+    image: ${L2_PROJECT:-ifp-t30}/runner
+    profiles: [test]
+    mem_limit: 512m
+    environment:
+      <<: [*cell-env, *passwords]
+      IFP_SERVICE: tick-ingest-l2
+      KAFKA_BOOTSTRAP: "kafka-eu:9092"
+      TICK_TOPIC: "ifp.eu.ticks.v1"
+      TICK_GROUP_ID: "tick-ingest-eu"
+      RECORD_DB_HOST: record-db-eu
+      LIVE_DB_HOST: live-db-eu
+      LIVE_PG_PASSWORD: throw-away-pg-live
+      AUDIT_URL: "http://audit-service-eu:8000"
+      CATALOG_URL: "http://catalog-api-eu:8000"
+      TICK_INGEST_URL: "http://tick-ingest-eu:8000"
+      TEST_STATE_DIR: /state
+    volumes:
+      - {type: volume, source: state, target: /state}
+    depends_on:
+      image-runner: {condition: service_started}
+
+networks:
+  test: {}
+
+volumes:
+  keys: {}
+  slots: {}
+  build-creds: {}
+  landing: {}
+  audit-anchor: {}
+  status: {}
+  kafka-data: {}
+  record-data: {}
+  live-data: {}
+  state: {}

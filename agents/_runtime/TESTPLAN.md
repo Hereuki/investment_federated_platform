@@ -29,6 +29,7 @@ is a real process.
 | routing entries of platform operations (branch 25) | `test_plan.py::test_every_team_layer_loads_with_its_platform_operation_entries`, `test_a_platform_operation_entry_is_chosen_by_the_same_question_only`, `test_a_routing_entry_naming_an_operation_outside_the_contract_is_still_refused` |
 | failure behaviour (section 9) | `test_runs.py`: gateway unreachable, query API unreachable, session closed, time limit, `max_steps`, cross region, 413 in both modes |
 | settings, health | `test_settings.py` |
+| guided mode with the real local model (branch 28): the step time-out is longer than the gateway's local step limit; one step plus the operations fit the run and turn limits; the hand-back comes before the one step | `test_local_route.py` |
 
 ## L2 and L3 - `sh agents/_runtime/checks/l3.sh`
 
@@ -41,7 +42,11 @@ is a real process.
 | ART-13, in small | 6: the agent's log |
 | start order, stop | 7, 8 |
 
-On the running platform: `sh agents/_runtime/checks/slice_check.sh` (ART-12).
+On the running platform: `sh agents/_runtime/checks/slice_check.sh` (ART-12), with either local
+route (branch 28): `stub` checks every statement in order; `llama` checks LLM-32 and ARK-12 on the
+real model's answer (model record, citations in the envelope, every figure in its facts). The
+llama run passes on the full stack (integration of phase D; `tests/local-model/checks/stack_check.sh` calls
+it too).
 
 ## The five teams (branch 25) - `checks/teams/`
 

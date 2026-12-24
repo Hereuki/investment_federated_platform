@@ -1,24 +1,23 @@
 """What stands behind a route (api/llm-gateway.md, section 7).
 
-    output = await backend.call(run, request)
+    body = backend.prepare(request)
+    output = await backend.call(run, body)
 
-Every backend gets the run (read-only) and the exact request the gateway built
-(app.transcript.Run.request) and returns a ModelOutput. A backend that cannot answer raises
-IfpError with the code of section 7: the step fails, the run ends, and nothing is sent to
-another route.
+Every backend gets the run (read-only) and the request the gateway built
+(app.transcript.Run.request). prepare() turns it into the exact body the backend sends (that
+body is the audit payload `prompt` of model.call.opened, written before the call); call()
+sends it and returns a ModelOutput. A backend that cannot answer raises IfpError with the code
+of section 7: the step fails, the run ends, and nothing is sent to another route.
 
-Built in this branch (19): `stub` (7.1). Not built yet: `llama` (7.2, branch 28
-feat/access-local-model) and `anthropic` (7.3, branch 29 feat/access-hosted-route-and-fake);
-a step on either is 501 not_implemented and ends the run as failed. Without an API key the
-hosted route is never chosen at all ("not configured").
+Built: `stub` (7.1, branch 19), `llama` (7.2, branch 28, its own module app/llama.py) and
+`anthropic` (7.3, branch 29, app.hosted). Without an API key the hosted route is never chosen
+at all ("not configured") and no hosted client is made.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-
-import httpx
 
 from ifp_common.errors import IfpError
 
@@ -46,6 +45,10 @@ class ModelOutput:
 
 class Backend:
     name = "backend"
+
+    def prepare(self, request: dict) -> dict:
+        """The exact body this backend sends for the gateway's request (default: unchanged)."""
+        return request
 
     async def call(self, run: Run, request: dict) -> ModelOutput:  # pragma: no cover - interface
         raise NotImplementedError
@@ -181,7 +184,7 @@ class StubBackend(Backend):
                            input_tokens=max(1, size_in // 4), output_tokens=max(1, size_out // 4), **kw)
 
 
-# ------------------------------------------------------------------ 7.2 and 7.3: later branches
+# ------------------------------------------------------------------ 7.2: a later branch
 
 
 class NotBuiltBackend(Backend):
@@ -197,24 +200,31 @@ class NotBuiltBackend(Backend):
                        f"The {self.name} route of the gateway is built in a later branch ({self.branch}).")
 
 
-class LlamaPlaceholder(NotBuiltBackend):
-    """LOCAL_ROUTE=llama before branch 28: steps are 501, but /readyz still asks the llama.cpp
-    server's GET /health (6.7), so the ready check says what the contract says."""
+class NotConfigured(Backend):
+    """The hosted route without ANTHROPIC_API_KEY. It is never chosen (5.3: available.hosted is
+    false), so a step can only reach it through a fault; it then refuses and sends nothing."""
 
-    def __init__(self, base_url: str, *, transport: httpx.AsyncBaseTransport | None = None):
-        super().__init__("llama", "Qwen3-4B-Q4_K_M", "28 feat/access-local-model")
-        self._health = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=3.0, follow_redirects=False,
-                                         trust_env=False, transport=transport)
+    name = "anthropic"
 
-    async def ready(self) -> bool:
-        try:
-            return (await self._health.get("/health")).status_code == 200
-        except httpx.HTTPError:
-            return False
+    def __init__(self, model: str):
+        self.model = model
 
-    async def aclose(self) -> None:
-        await self._health.aclose()
+    async def call(self, run: Run, request: dict) -> ModelOutput:
+        from app.routing import no_model
+
+        raise no_model()
 
 
-def hosted_placeholder(model: str) -> NotBuiltBackend:
-    return NotBuiltBackend("anthropic", model, "29 feat/access-hosted-route-and-fake")
+def make_backends(settings, *, local_transport: httpx.AsyncBaseTransport | None = None) -> dict:
+    """The two backends of the settings: the local route (stub or llama, app.llama.local_backend)
+    and the hosted route (the vendor's SDK when a key is set, NotConfigured otherwise)."""
+    from app.llama import local_backend  # app.llama imports this module
+
+    local = local_backend(settings, transport=local_transport)
+    if settings.hosted_configured():
+        from app.hosted import AnthropicBackend
+
+        hosted: Backend = AnthropicBackend(settings)
+    else:
+        hosted = NotConfigured(settings.hosted_model)
+    return {"local": local, "hosted": hosted}

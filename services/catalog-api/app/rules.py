@@ -678,8 +678,11 @@ def decode_cursor(text: str):
 
 
 def page(items: list, key, values: dict) -> dict:
-    """A page of a list ordered by `key` (ascending), after the cursor."""
+    """A page of a list ordered by `key` (ascending), after the cursor. The list is sorted here, in
+    Python's order (code points), the order the cursor is compared in: the database's ORDER BY
+    follows its collation, in which "ifp:assesses" comes before "ifp:Issuer"."""
     limit = limit_of(values)
+    items = sorted(items, key=key)
     if "cursor" in values:
         after = decode_cursor(values["cursor"])
         if not isinstance(after, str):

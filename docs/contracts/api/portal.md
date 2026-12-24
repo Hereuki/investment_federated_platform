@@ -264,7 +264,7 @@ Error codes the portal itself produces (all others come from `ask-service` uncha
 | 413 | `payload_too_large` | body over 64 KiB |
 | 422 | `validation_failed` | wrong shape, unknown field, question empty or too long |
 | 500 | `internal_error` | a defect |
-| 501 | `not_implemented` | a path whose app a later branch of the delivery plan builds (in this build: feedback and the library until branch 32, the steward and oversight relay until branch 31). The body of `PUT .../feedback` and the relay's `<rest>` are checked first |
+| 501 | `not_implemented` | a path whose app a later branch of the delivery plan builds. Reserved: in this build no path answers it (feedback and the library came with branch 32, the steward and oversight relay with branch 31) |
 | 503 | `identity_unavailable` | Keycloak cannot be reached for a refresh or an exchange |
 | 503 | `ask_service_unavailable` | `ask-service` cannot be reached or timed out |
 | 503 | `portal_db_unavailable` | the portal's database cannot be reached |
@@ -1155,6 +1155,7 @@ what it receives). Stack tests run in profile `test` from `e2e`.
   Keycloak's exact answers. The ID token is checked with PyJWT against Keycloak's keys.
 - Branch 22: a path built by a later branch answers 501 `not_implemented` (section 6); the tables
   of `feedback` and `library` are made now, so that the later branch changes no schema.
+- Branches 31 and 32: the relay, feedback and the library are built; no path answers 501 any more.
 - After the review: relayed steward and oversight calls get 150 seconds (`RELAY_TIMEOUT_SECONDS`);
   the relay path allows upper-case letters and `%`; `/api/readyz` reports `local_model` for
   information; `built_at` is the view's `published_at` everywhere; a model's refusal ends the

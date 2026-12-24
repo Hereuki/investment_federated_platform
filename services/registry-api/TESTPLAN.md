@@ -32,7 +32,9 @@ marker (steps 2 to 5).
 | REG-06 | L2 | `test_reg_06_two_builders_claim_the_same_request_at_once_and_exactly_one_gets_it` (200 rounds, 6 claims at once from 14 processes), `test_reg_06_claims_at_once_with_several_requests_queued_give_one_claim_at_a_time` | `l2/tests/test_races.py` |
 | REG-07 | L2 | per person: `test_reg_07_contract_07a_the_fourth_requested_build_of_one_person_in_a_day_is_refused_with_the_cap_named`; row cap: `test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named` (the manifest counts more rows than `caps.build_row_cap`: 422 `row_cap_exceeded`; exactly at the cap: live); what the builder reports: `test_reg_07_a_refused_request_records_the_code_of_the_cap` (README, "Choices", item 19) | `l2/tests/test_lifecycle.py` |
 | REG-07 | L1 | `test_reg_07_a_manifest_at_the_row_cap_is_accepted_and_one_row_more_is_refused_with_the_cap_named`, `test_reg_07_the_rows_that_count_are_those_of_the_capped_tables`, `test_reg_07_a_manifest_that_does_not_count_its_rows_is_validation_failed`, `test_reg_07_only_the_manifest_of_this_build_with_passed_tests_is_measured`, `test_reg_07_a_build_above_the_row_cap_is_not_switched_and_the_cap_is_named` | `tests/test_manifest.py`, `tests/test_api.py` |
+| REG-07 | L1 (branch 27) | `test_reg_07_the_daily_cap_of_one_person_is_429_queue_cap_reached_and_nothing_is_audited`, `test_reg_07_fewer_than_two_idle_slots_is_503_no_free_slot`, `test_reg_07_a_request_the_builder_refused_for_a_cap_carries_the_code`, `test_a_session_caller_reads_a_request_only_with_its_wall_scope` | `tests/test_requested_builds.py` |
 | REG-08 | L2 | `test_reg_08_contract_20_a_requested_build_past_its_lifetime_is_expired_and_its_slot_is_freed` | `l2/tests/test_lifecycle.py` |
+| REG-08 | L1 (branch 27) | `test_reg_08_expire_ends_the_life_of_a_live_requested_build_now`, `test_reg_08_a_requested_build_past_its_lifetime_is_listed_for_the_builder_to_retire`, `test_reg_08_only_the_builder_may_expire_or_list_what_is_due` | `tests/test_requested_builds.py` |
 | REG-09 | L1 | `test_reg_09_a_scope_of_one_mandate_lists_builds_of_that_mandate_and_of_no_wall_only`, `test_reg_09_the_sql_filter_is_left_out_only_for_the_builder_and_the_all_walls_scope`, `test_reg_09_one_build_and_the_build_of_a_slot_outside_the_scope_do_not_exist` | `tests/test_api.py` |
 | REG-09 | L2 | `test_reg_09_a_session_lists_the_builds_inside_its_walls_and_no_other` (the real SQL filter) | `l2/tests/test_walls.py` |
 | REG-10 | L1 | `test_reg_10_the_restriction_list_is_refused_to_everything_but_the_query_api_instances` (every identity that has a key), `test_reg_10_the_names_the_test_plan_lists_are_among_the_refused` | `tests/test_api.py` |
@@ -47,6 +49,16 @@ marker (steps 2 to 5).
 | REG-16 | L1 | `test_reg_16_a_call_without_an_assertion_is_refused`, `test_reg_16_an_expired_assertion_is_refused`, `test_reg_16_an_assertion_for_another_service_is_refused`, `test_reg_16_a_replayed_assertion_is_refused`, `test_reg_16_an_assertion_signed_with_another_key_or_for_another_request_is_refused` | `tests/test_api.py` |
 | REG-17 | L2 | `test_reg_17_three_instances_started_against_one_database_apply_the_migration_once`, `test_reg_17_a_start_writes_release_loaded_before_a_route_is_served`, `test_reg_17_a_second_start_against_the_same_database_applies_nothing_and_keeps_the_state` | `l2/tests/test_first_start.py`, `l2/tests/test_database.py` |
 | REG-18 | L2, phase | `test_reg_18_prepare_a_switch_that_waits_for_its_audit_event`, `test_reg_18_after_the_stop_during_the_switch_the_state_is_fully_old`, `test_reg_18_after_the_restart_the_service_serves_the_old_build_and_the_switch_can_be_made`; run twice by `checks/l2.sh`: stopped with SIGTERM (step 4) and killed with SIGKILL (step 5) | `l2/tests/test_phases.py` |
+
+## Branch 27 (builds on request)
+
+The registry's part of builds on request was built in branch 13 (5.6 with the two early
+refusals, 5.7, 5.14, `expires_at` at the switch); branch 27 changes no route and adds the L1 tests
+above. Results of branch 27: L1 928 passed (the image's `test` stage). REG-07 and REG-08 at L2
+were run in branch 13 and are not run again here; on the full stack they are part of
+`services/ask-service/checks/build_on_request_check.sh` (a person's cap 429, an expired build
+gives its slot back) and of step 7b of `services/query-api/checks/l2.sh` (passes, integration
+of phase D). Registry L2 at the integration of phase D: all steps ok (203 passed, 1 xfailed).
 
 ## DBP cases that concern the registry
 

@@ -29,7 +29,10 @@ from app.events import CODE
 from app.team import OTHER_REGION
 
 CONNECT_RETRY_SECONDS = 5.0
-STEP_TIMEOUT_SECONDS = 330.0  # the local model may take LOCAL_TIMEOUT_SECONDS (300) for one step
+# The local model may take LOCAL_TIMEOUT_SECONDS (300) for one step: the gateway's llama route
+# bounds the whole step by it, its one repair attempt included (branch 28). 30 s more for the
+# gateway's own work (routing, two audit events). tests/test_local_route.py keeps the order.
+STEP_TIMEOUT_SECONDS = 330.0
 QUERY_TIMEOUT_SECONDS = 60.0  # the query API's own limit is 20 s, plus its retries
 MCP_PROTOCOL = "2026-07-28"  # api/query-api.md, 5.2
 

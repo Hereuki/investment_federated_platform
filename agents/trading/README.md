@@ -54,6 +54,9 @@ COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check
   4.5 allows them for `routing`), see `agents/_runtime/README.md`. The stack check marks
   exactly those 501 refusals as expected failures.
 - `trading-q1-other` (the other mandate's portfolio, no fact) is a routing entry too.
-- Not here: ATR-04 to ATR-08 and ATR-13 (branch 30), ATR-12 (29), ATR-09, ATR-10 (36: the demo
+- Branch 30 built `latest_value` (trading-q3) and the live store; ATR-04 to ATR-07 run on the
+  platform in `services/tick-ingest/checks/stack_check.sh` (they pass on the full stack, integration
+  of phase D; ATR-05's series half is an expected failure on the stub route), and so does ATR-08
+  (series_at, 26) in its step 7. Not here: ATR-13 (projection-builder), ATR-12 (29), ATR-09, ATR-10 (36: the demo
   has no EU trader without M-EU-001 or with M-EU-002 only). The US container starts healthy and
   ready; its stack cases wait for branch 36.

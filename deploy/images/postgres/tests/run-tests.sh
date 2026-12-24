@@ -306,6 +306,10 @@ for kind in identity record serving live platform audit portal; do
           test "$(as steward_ro test-steward-ro record 'SHOW statement_timeout')" = "1min"
   fi
   if [ "$kind" = "serving" ]; then serving_function_tests; fi
+  if [ "$kind" = "live" ]; then
+    refuse "46 [live] the superuser cannot sign in over the network, not even with its password" \
+           as postgres test-superuser postgres 'SELECT 1'
+  fi
   if [ "$kind" = "portal" ]; then
     check "7 [portal] portal_owner can create a table in schema public" \
           as portal_owner test-portal-owner portal "CREATE TABLE public.t_probe (id int); DROP TABLE public.t_probe;"

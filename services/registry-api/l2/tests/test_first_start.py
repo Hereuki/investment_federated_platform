@@ -37,7 +37,7 @@ def test_reg_17_three_instances_started_against_one_database_apply_the_migration
     assert first_start["migrations"] == [{"version": "0001", "name": "0001_registry.sql"}]
     assert len(first_start["slots"]) == 10
     loaded = [event for event in first_start["events"] if event["event_type"] == "release.loaded"]
-    assert len(loaded) == 2  # registry-api-eu and its twin; the third image holds no release.json
+    assert len(loaded) == 2  # registry-api-eu and its twin; the bare image holds no release.json
     for base in (reg.REGISTRY, reg.TWIN):
         ready = httpx.get(base + "/readyz", timeout=10)
         assert ready.status_code == 200
@@ -52,9 +52,9 @@ def test_reg_17_a_start_writes_release_loaded_before_a_route_is_served():
 
 
 def test_the_image_as_the_platform_builds_it_today_starts_and_serves_no_route():
-    """The third container is the image exactly as the Dockerfile makes it from the repository:
-    the policy data is the placeholder and generated/release.json does not exist yet. It is
-    healthy (so the stack starts), not ready, and answers 503 on every /v1/ route."""
+    """The third container is the image as the Dockerfile makes it from the repository, with
+    generated/release.json taken away (l2/Dockerfile, target bare). It is healthy (so the stack
+    starts), not ready, and answers 503 on every /v1/ route."""
     assert httpx.get(reg.BARE + "/healthz", timeout=10).json() == {"status": "ok", "service": "registry-api",
                                                                  "cell": "eu"}
     ready = httpx.get(reg.BARE + "/readyz", timeout=10)

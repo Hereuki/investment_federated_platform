@@ -3,8 +3,9 @@ ask-service with rob.risk's REAL Keycloak token, on the real platform of the cel
 opa, registry, builds, Ontop slots, query-api, llm-gateway with the stub model, the agent
 container agent-risk-m001-eu, audit-service). The runner plays the portal.
 
-Test plan cases ASK-11, ASK-12, ASK-16; ASK-17, ASK-19, ASK-20 and ASK-24 belong to later branches
-(strict xfail).
+Test plan cases ASK-11, ASK-12, ASK-16; branch 32: ASK-17, ASK-18, ASK-19, ASK-20 (two phases, see
+checks/l3.sh), QRY-21, AUD-08, AUD-09 on the real services; the restriction step needs branch 31
+(strict xfail "needs 31"); ASK-24 belongs to branch 35 (strict xfail).
 """
 
 from __future__ import annotations
@@ -177,43 +178,212 @@ def test_another_person_cannot_read_the_turn(slice_turn):
     assert response.status_code == 404 and response.json()["error"]["code"] == "not_found"
 
 
-# ------------------------------------------------------------------ later branches
+# ------------------------------------------------------------------ branch 32: follow-ups, reopening, the release
+
+AUDIT_URL = "http://audit-service-eu:8000"
+FOLLOW_UP = "And which of these factor exposures moved least this week in mandate M-EU-001?"
 
 
-def _restrict(fact_entity: str) -> httpx.Response:
-    """Add a restriction on one entity: a two-person action through oversight-service (branch 31)."""
-    return as_("oversight-service", "registry-api", "POST", "http://registry-api-eu:8000", "/v1/restrictions",
-               body={"entities": [{"class": "ifp:FactorExposure", "id": fact_entity}], "reason_code": "correction"})
+def audit_query(sql: str, params: tuple) -> list[dict]:
+    with psycopg.connect(host="audit-db-eu", dbname="audit", user="audit_owner",
+                         password=os.environ["AUDIT_DB_PASSWORD"], row_factory=dict_row, connect_timeout=10) as db:
+        return list(db.execute(sql, params).fetchall())
 
 
-@pytest.mark.xfail(strict=True, reason="branch 32 feat/portal-history-and-reopen (restrictions: branch 31)")
-def test_ask17_a_follow_up_gets_history_from_ask_service_without_facts_restricted_since(person, slice_turn):
-    made, arrived = slice_turn
-    restricted = _restrict("FXP-PRT-EU-M001-FAC-MOMENTUM")
-    assert restricted.status_code == 201, restricted.text
-    follow = sc.ask("POST", "/v1/turns", person, sc.turn_body("And which moved least?", made["conversation_id"]))
-    assert follow.status_code == 201
-    events, _ = sc.follow(person, follow.json()["turn_id"])
-    assert events[-1][2]["status"] == "answered"
+def history_turns(turn_id: str) -> int | None:
+    """run.opened of the turn's run (written by llm-gateway): how many history turns it received."""
+    rows = audit_query("SELECT fields->>'history_turns' AS h FROM aud.event WHERE event_type = 'run.opened' "
+                       "AND turn_id = %s ORDER BY seq DESC LIMIT 1", (turn_id,))
+    return int(rows[0]["h"]) if rows and rows[0]["h"] is not None else None
 
 
-@pytest.mark.xfail(strict=True, reason="branch 32 feat/portal-history-and-reopen (restrictions: branch 31)")
-def test_ask19_a_reopened_answer_shows_only_the_notice_after_a_restriction(person, slice_turn):
+def ask_row(turn_id: str) -> dict:
+    with psycopg.connect(host="platform-db-eu", dbname="ask", user="ask_app",
+                         password=os.environ["ASK_DB_PASSWORD"], row_factory=dict_row, connect_timeout=10) as db:
+        return db.execute("SELECT session_id, run_id, answer_ref FROM ask.turn WHERE turn_id = %s",
+                          (turn_id,)).fetchone()
+
+
+def cited_subject(stored: dict) -> dict | None:
+    """The subject of the first verified cited fact of a stored turn (5.6)."""
+    cited = [c["fact_id"] for c in (stored.get("answer") or {}).get("citations", []) if c.get("verified")]
+    for item in stored.get("evidence") or []:
+        for fact in item["envelope"].get("facts") or []:
+            if fact["fact_id"] in cited and (fact.get("subject") or {}).get("id"):
+                return {"class": fact["subject"]["class"], "id": fact["subject"]["id"]}
+    return None
+
+
+def _approved_token(kind: str, target: dict) -> str:
+    """Branch 31, as oversight-service does it (api/oversight-service.md 5.8, 5.10): carl.compliance
+    requests at session-service, cora.compliance approves, the one-use approval token is issued.
+    Each person acts with their own sign-in; the slim cell has no oversight-service container, so
+    this test makes oversight-service's calls with its assertion key."""
+    carl, cora = sc.signin("carl.compliance"), sc.signin("cora.compliance")
+    asked = as_("oversight-service", "session-service", "POST", SESSION_URL, "/v1/approvals", bearer=carl,
+                body={"kind": kind, "target": target, "reason_code": "correction"})
+    assert asked.status_code == 201, asked.text
+    approval_id = asked.json()["approval_id"]
+    decided = as_("oversight-service", "session-service", "POST", SESSION_URL,
+                  f"/v1/approvals/{approval_id}/decision", bearer=cora, body={"decision": "approve"})
+    assert decided.status_code == 200, decided.text
+    token = as_("oversight-service", "session-service", "POST", SESSION_URL, f"/v1/approvals/{approval_id}/token",
+                bearer=cora)
+    assert token.status_code == 201, token.text
+    return token.json()["approval_token"]
+
+
+def restrict_by_two_people(subject: dict) -> str:
+    """A restriction on one entity, executed at registry-api with the approval token."""
+    approval = _approved_token("restriction_add", {"entities": [subject]})
+    path = "/v1/restrictions"
+    headers = {"X-IFP-Assertion": signer("oversight-service").make("registry-api", "POST", path),
+               "X-IFP-Approval": approval}
+    response = httpx.post("http://registry-api-eu:8000" + path, json={"entities": [subject], "reason_code": "correction"},
+                          headers=headers, timeout=60, trust_env=False)
+    assert response.status_code == 201, response.text
+    return response.json()["restriction_id"]
+
+
+def lift(restriction_id: str) -> httpx.Response:
+    """The restriction lifted by two people (kind restriction_remove, target {restriction_id}:
+    tokens.md 5.2; registry-api.md 5.5), as oversight-service does it (oversight-service.md 5.10)."""
+    approval = _approved_token("restriction_remove", {"restriction_id": restriction_id})
+    path = f"/v1/restrictions/{restriction_id}"
+    headers = {"X-IFP-Assertion": signer("oversight-service").make("registry-api", "DELETE", path),
+               "X-IFP-Approval": approval}
+    return httpx.delete("http://registry-api-eu:8000" + path, headers=headers, timeout=60, trust_env=False)
+
+
+def open_session(person: str, context_id: str, agent: str) -> str:
+    """A session without a run, as ask-service opens one to reopen a stored answer (5.6 step 2)."""
+    body = {"context_id": context_id, "agent": agent, "time_pair": {"mode": "latest"}, "conversation_id": None,
+            "turn_id": None, "run_id": None, "question_hash": None}
+    response = as_("ask-service", "session-service", "POST", SESSION_URL, "/v1/sessions", bearer=person, body=body)
+    assert response.status_code == 201, response.text
+    return response.json()["session_token"]
+
+
+@pytest.fixture(scope="module")
+def follow_up(person, slice_turn):
+    made, _ = slice_turn
+    created = sc.ask("POST", "/v1/turns", person, sc.turn_body(FOLLOW_UP, made["conversation_id"]))
+    assert created.status_code == 201, created.text
+    follow = created.json()
+    events, _ = sc.follow(person, follow["turn_id"])
+    return follow, events
+
+
+def test_ask17_the_gateway_receives_history_built_by_ask_service_and_the_agent_no_earlier_turn(slice_turn, follow_up):
+    import hashlib
+
+    made, _ = slice_turn
+    follow, events = follow_up
+    assert follow["conversation_id"] == made["conversation_id"] and follow["seq"] == 2
+    assert events[-1][1] == "done" and events[-1][2]["status"] == "answered", events[-1:]
+    # the gateway received the earlier turn, rebuilt by ask-service from the audit store
+    assert (history_turns(follow["turn_id"]) or 0) >= 1
+    # the history was fetched for that purpose: answer.reopened, purpose history, stage released
+    first_ref = ask_row(made["turn_id"])["answer_ref"]
+    released = audit_query("SELECT fields FROM aud.event WHERE event_type = 'answer.reopened' "
+                           "AND fields->>'answer_ref' = %s AND fields->>'purpose' = 'history'", (first_ref,))
+    assert released, "no answer.reopened with purpose history for the earlier turn"
+    # the agent received this turn's question only: no history field, no earlier question
+    run_id = ask_row(follow["turn_id"])["run_id"]
+    tapped = [entry for entry in httpx.get(TAP_URL + "/_tap/tokens", timeout=10).json() if entry["run_id"] == run_id]
+    assert len(tapped) == 1
+    assert tapped[0]["keys"] == ["cross_region", "plan_mode", "question", "run_id", "time_pair"]
+    assert tapped[0]["question_sha256"] == hashlib.sha256(FOLLOW_UP.encode()).hexdigest()
+
+
+def test_ask18_a_follow_up_naming_another_context_is_pinned(person, slice_turn):
+    made, _ = slice_turn
+    body = sc.turn_body(FOLLOW_UP, made["conversation_id"])
+    body["context_id"] = "eu-m002"
+    response = sc.ask("POST", "/v1/turns", person, body)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "conversation_pinned"
+
+
+def test_ask19_first_half_a_reopened_answer_opens_and_leaves_two_events(person, slice_turn):
+    made, _ = slice_turn
+    read = sc.ask("GET", f"/v1/turns/{made['turn_id']}", person)
+    assert read.status_code == 200 and read.json()["content_state"] == "shown"
+    ref = read.json()["receipt"]["audit_ref"]
+    rows = audit_query("SELECT service, fields FROM aud.event WHERE event_type = 'answer.reopened' "
+                       "AND fields->>'answer_ref' = %s ORDER BY seq", (ref,))
+    released = [r for r in rows if r["service"] == "audit-service" and r["fields"].get("purpose") == "reopen"]
+    states = [r["fields"].get("state") for r in rows if r["service"] == "ask-service"]
+    assert released and "shown" in states
+
+
+def test_ask17_ask19_after_a_restriction_on_a_cited_fact(person, slice_turn, follow_up):
+    made, _ = slice_turn
+    stored = sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()
+    subject = cited_subject(stored)
+    assert subject is not None
+    restriction_id = restrict_by_two_people(subject)
+    try:
+        # ASK-19: the text is not shown, only the question (the screen adds the "since restricted" notice)
+        after = sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()
+        assert after["content_state"] == "restricted_since" and after["question"] == sc.QUESTION
+        assert after["answer"] is None and after["evidence"] == []
+        assert subject["id"] not in json.dumps(after)
+        # ASK-17: a later follow-up's history leaves out every earlier turn that cites the fact
+        follow, _ = follow_up
+        still_shown = sum(sc.ask("GET", f"/v1/turns/{t}", person).json()["content_state"] == "shown"
+                          for t in (made["turn_id"], follow["turn_id"]))
+        third = sc.ask("POST", "/v1/turns", person, sc.turn_body(sc.QUESTION + " Once more.", made["conversation_id"]))
+        assert third.status_code == 201, third.text
+        events, _ = sc.follow(person, third.json()["turn_id"])
+        assert events[-1][2]["status"] == "answered"
+        assert (history_turns(third.json()["turn_id"]) or 0) <= still_shown
+    finally:
+        lifted = lift(restriction_id)
+    # the lift is checked too: a restriction left in force would change the cases after this one
+    assert lifted.status_code == 200, lifted.text
+    assert sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()["content_state"] == "shown"
+
+
+def test_qry21_aud08_aud09_the_audit_service_releases_a_stored_answer_to_its_owner_only(person, slice_turn):
+    """QRY-21 at L3 and AUD-08/AUD-09 on the real services: audit-service's own check of owner and
+    wall scope, behind ask-service's ownership check (which answers 404 first: ASK-03)."""
+    made, _ = slice_turn
+    ref = ask_row(made["turn_id"])["answer_ref"]
+    path = f"/v1/answers/{ref}"
+
+    def release(token: str | None):
+        headers = {"X-IFP-Assertion": signer("ask-service").make("audit-service", "GET", path)}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        return httpx.get(AUDIT_URL + path, params={"purpose": "reopen"}, headers=headers, timeout=30, trust_env=False)
+
+    owner = release(open_session(person, "eu-m001", "risk"))
+    assert owner.status_code == 200, owner.text                                      # AUD-08, QRY-21 owner
+    assert owner.json()["answer"]["text"] and owner.json()["envelopes"]
+    other = sc.signin("clara.client")                                                # same wall scope, M-EU-001
+    refused = release(open_session(other, "eu-m001", "client"))
+    assert refused.status_code == 404 and refused.json()["error"]["code"] == "not_found"   # QRY-21 other, AUD-09
+    assert release(None).status_code in (401, 403)                                   # AUD-09: assertion only
+    elsewhere = release(open_session(person, "eu-m002", "risk"))                     # AUD-09: another wall scope
+    assert elsewhere.status_code == 404
+
+
+def test_ask20_phase_1_the_turn_that_is_reopened_after_the_entitlement_change(person, slice_turn):
+    """ASK-20 runs in two phases (checks/l3.sh step 3b): this one prints the turn; l3.sh then removes
+    rob.risk from /mandates/M-EU-001 with a temporary Keycloak administrator (an operator action,
+    api/keycloak-realm.md 9.5) and runs phase 2 with ASK20_TURN_ID."""
     made, _ = slice_turn
     assert sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()["content_state"] == "shown"
-    restricted = _restrict("FXP-PRT-EU-M001-FAC-VALUE")
-    assert restricted.status_code == 201, restricted.text
-    assert sc.ask("GET", f"/v1/turns/{made['turn_id']}", person).json()["content_state"] == "restricted_since"
+    print(f"ASK20_TURN {made['turn_id']}")
 
 
-@pytest.mark.xfail(strict=True, reason="branch 32 feat/portal-history-and-reopen: the entitlement changed in "
-                                       "Keycloak by the realm's administration")
-def test_ask20_a_reopen_after_the_entitlement_is_removed_in_keycloak_is_refused(person, slice_turn):
-    made, _ = slice_turn
-    admin = os.environ.get("KEYCLOAK_ADMIN_PASSWORD")
-    assert admin, "no administration of the realm in this test"
-    response = sc.ask("GET", f"/v1/turns/{made['turn_id']}", person)
-    assert response.status_code == 403
+@pytest.mark.skipif(not os.environ.get("ASK20_TURN_ID"), reason="phase 2 of ASK-20: run by checks/l3.sh step 3b")
+def test_ask20_phase_2_after_the_entitlement_is_removed_in_keycloak_the_reopen_is_refused():
+    turn_id = os.environ["ASK20_TURN_ID"]
+    person = sc.signin("rob.risk")  # a new token: the group /mandates/M-EU-001 is gone
+    response = sc.ask("GET", f"/v1/turns/{turn_id}", person)
+    assert response.status_code == 403 and response.json()["error"]["code"] == "not_entitled", response.text
+    assert sc.QUESTION not in response.text
 
 
 @pytest.mark.xfail(strict=True, reason="branch 35 feat/proof-barrier-and-contract-tests: the search of every "

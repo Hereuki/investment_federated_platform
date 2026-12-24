@@ -1,6 +1,7 @@
 """Skeleton cases of query-api (see TESTPLAN.md). The settings cases run for all four modes; the
-health and 501 cases for the three modes that are still stubs (steward, systems, xregion). The
-agents mode is the real service: tests/test_agents.py."""
+health and 501 cases for the mode that is still a stub (xregion). The agents mode is the real
+service: tests/test_agents.py; the systems mode (branch 33): tests/test_systems.py; the steward
+mode (branch 31): tests/test_steward.py."""
 
 import os
 import re
@@ -43,7 +44,7 @@ def test_every_other_path_answers_501_with_the_standard_error_body(start, mode, 
 
 
 def test_the_request_id_is_returned(start):
-    client = start("steward")
+    client = start("xregion")
     made = client.get("/healthz").headers["X-IFP-Request-Id"]
     assert re.fullmatch(r"[0-9a-f]{32}", made)
     given = "0f3b6c1d2e4a49b5a7c8d9e0f1a2b3c4"

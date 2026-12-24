@@ -1,6 +1,6 @@
 """L2: the portal image on its own database, with the real Keycloak and a strict stand-in of
 ask-service. Test plan cases: DBO-01, DBO-04 to DBO-07, PRT-01 to PRT-06, PRT-08 to PRT-10,
-PRT-12 to PRT-14, PRT-19 to PRT-21, PRT-24 (DBO-02, DBO-03 and the migration half of PRT-21 are
+PRT-12 to PRT-14, PRT-19 to PRT-21, PRT-24; branch 32: PRT-07, PRT-11 and the library (DBO-02, DBO-03 and the migration half of PRT-21 are
 steps of checks/l2.sh).
 """
 
@@ -189,6 +189,33 @@ def test_prt05_without_a_session_nothing_is_passed_on(ask):
     browser.cookies[(SESSION, "/api")] = ("A" * 43, {})
     assert browser.api("GET", "/api/v1/contexts").status == 401
     assert received() == []
+
+
+# ---------------------------------------------------------------- PRT-23 (branch 31)
+
+
+def test_prt23_steward_and_oversight_calls_pass_like_any_other_and_nothing_is_kept(ask):
+    browser = signed_in("rob.risk")
+    got = browser.api("GET", "/api/v1/steward/glossary/ifp:Issuer?q=a%20b&limit=5")
+    assert got.status == 200, got.text()
+    assert got.json()["echo"] == "/v1/steward/glossary/ifp:Issuer" and "limit=5" in got.json()["query"]
+    raw = json.dumps({"kind": "erasure", "target": {"subject_id": "person:x"}, "reason_code": "correction"},
+                     indent=2).encode()
+    assert browser.api("POST", "/api/v1/oversight/approvals", raw).status == 201
+    refused = browser.api("POST", "/api/v1/oversight/approvals/apr_" + "1" * 32 + "/decision",
+                          json.dumps({"decision": "approve"}).encode())
+    assert refused.status == 403 and refused.json()["error"]["code"] == "same_person"
+    assert browser.api("DELETE", "/api/v1/oversight/restrictions/rst_" + "1" * 32 + "?reason_code=correction"
+                       ).status == 201
+    calls = received("/v1/steward") + received("/v1/oversight")
+    assert [call["method"] for call in calls] == ["GET", "POST", "POST", "DELETE"]
+    posted = [call for call in calls if call["path"] == "/v1/oversight/approvals"][0]
+    assert posted["body"].encode() == raw
+    assert posted["assertion"] == {"iss": "portal", "aud": "ask-service", "cell": "eu", "mth": "POST",
+                                   "pth": "/v1/oversight/approvals"}
+    assert posted["person"]["aud"] == "ifp-platform-eu" and posted["other_headers"] == [] and not posted["cookie"]
+    # the pattern goes as a parameter: psycopg reads every % of the text as a placeholder
+    assert not query("SELECT 1 FROM information_schema.tables WHERE table_name ILIKE %s", ("%approval%",))
 
 
 # ---------------------------------------------------------------- PRT-06, PRT-09 (and K4)
@@ -420,3 +447,53 @@ def test_after_db_restart_the_session_survived(ask):
     browser.cookies[(CSRF, "/")] = (csrf, {})
     assert browser.api("GET", "/api/v1/me").json()["signed_in"] is True
     assert browser.api("POST", "/api/v1/turns", turn_body()).status == 201
+
+
+# ---------------------------------------------------------------- branch 32: PRT-07, PRT-11, the library
+
+
+def test_prt07_follow_up_cancel_reopen_and_feedback_each_carry_the_persons_token(ask):
+    browser = signed_in("rob.risk")
+    made = browser.api("POST", "/api/v1/turns", turn_body()).json()
+    follow = browser.api("POST", "/api/v1/turns", turn_body(conversation_id=made["conversation_id"])).json()
+    assert browser.api("POST", f"/api/v1/turns/{follow['turn_id']}/cancel").status == 200
+    assert browser.api("GET", f"/api/v1/turns/{made['turn_id']}").status == 200
+    assert browser.api("PUT", f"/api/v1/turns/{made['turn_id']}/feedback",
+                       {"rating": 1, "category": "helpful"}).status == 200
+    calls = received()
+    assert [c["method"] for c in calls] == ["POST", "POST", "POST", "GET", "POST"]
+    for call in calls:
+        assert call["person"]["username"] == "rob.risk" and call["person"]["azp"] == "ifp-portal-eu"
+        assert call["assertion"]["mth"] == call["method"] and call["assertion"]["pth"] == call["path"]
+
+
+def test_prt11_feedback_is_a_rating_and_a_category_and_a_comment_is_rejected(ask):
+    browser = signed_in("rob.risk")
+    made = browser.api("POST", "/api/v1/turns", turn_body()).json()
+    path = f"/api/v1/turns/{made['turn_id']}/feedback"
+    refused = browser.api("PUT", path, {"rating": -1, "category": "stale", "comment": "QMARK-L2-COMMENT"})
+    assert refused.status == 422 and refused.json()["error"]["code"] == "validation_failed"
+    assert browser.api("PUT", path, {"rating": -1, "category": "should_not_see"}).status == 200
+    assert browser.api("PUT", path, {"rating": -1, "category": "stale"}).status == 200
+    # this turn's rows only: an earlier test (PRT-07) left rob.risk's feedback on another turn
+    rows = query("SELECT turn_id, rating, category FROM feedback_feedback WHERE turn_id = %s", (made["turn_id"],))
+    assert rows == [(made["turn_id"], -1, "stale")]  # one row per person and turn, the newer one
+    dump = json.dumps(query("SELECT * FROM feedback_feedback"), default=str)
+    assert "QMARK-L2" not in dump
+    sent = [c for c in received() if c["path"].endswith("/feedback")]
+    assert [json.loads(c["body"]) for c in sent] == [{"rating": -1, "category": "should_not_see"},
+                                                     {"rating": -1, "category": "stale"}]
+
+
+def test_the_library_on_postgresql(ask):
+    browser = signed_in("rob.risk")
+    made = browser.api("POST", "/api/v1/turns", turn_body()).json()
+    pinned = browser.api("PUT", f"/api/v1/library/pins/{made['turn_id']}")
+    assert pinned.status == 200 and pinned.json()["pinned"] is True
+    items = browser.api("GET", "/api/v1/library/pins").json()["items"]
+    assert [(i["turn_id"], i["title"]) for i in items] == [(made["turn_id"], made["title"])]
+    other = signed_in("clara.client")
+    assert other.api("DELETE", f"/api/v1/library/pins/{made['turn_id']}").status == 404
+    assert browser.api("DELETE", f"/api/v1/library/pins/{made['turn_id']}").json()["pinned"] is False
+    assert query("SELECT count(*) FROM library_pin") == [(0,)]
+    assert not any(c["path"].startswith("/v1/library") for c in received())

@@ -66,6 +66,7 @@ Cases 1 to 9 run once for each of the seven kinds.
 | 43 | A `record` server with a wrong `IFP_REGION`: exit 64. |
 | 44 | Data without the first-start marker: exit 65, and the health check reports not ready. |
 | 45 | Data of another server kind: exit 66. |
+| 46 | Kind `live`: the superuser cannot sign in over the network, not even with its password (`deploy/db/live/02_superuser_local_only.sql`; `docs/test-plans/db-live.md`, DBL-04). |
 
 ## Checked by hand (not in the build)
 

@@ -616,23 +616,6 @@ def test_a_timed_out_operation_is_504(instance):
 # ------------------------------------------------------------------ what is answered 501 until its branch
 
 
-@pytest.mark.parametrize("operation,body,branch", [
-    ("request_build", {"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}, "27"),
-])
-def test_platform_operations_answer_501_after_the_credentials_until_their_branch(instance, operation, body, branch):
-    response = instance.ask(operation, body)
-    assert response.status_code == 501 and code_of(response) == "not_implemented"
-    assert branch in error_of(response)["message"]
-    assert instance.audit.of_type("query.opened") == []
-
-
-def test_latest_value_answers_501_until_branch_30(instance):
-    token, claims = instance.session(agent="trading", scope="eu-m001", holder="agent-trading-m001")
-    response = instance.ask("latest_value", {"series": "TICK-INS-GL-0001"}, contract="trading", token=token,
-                            claims=claims)
-    assert response.status_code == 501 and "30" in error_of(response)["message"]
-
-
 def test_other_region_answers_501_until_branch_34(instance):
     token, claims = instance.session()
     response = instance("agent-risk-m001", "POST", "/v1/risk/holding_totals/other-region", json={}, bearer=token)

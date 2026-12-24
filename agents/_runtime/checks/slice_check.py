@@ -61,8 +61,39 @@ REGISTRY_URL = os.environ.get("REGISTRY_URL", "http://registry-api-eu:8000")
 GATEWAY_URL = os.environ.get("LLM_GATEWAY_URL", "http://llm-gateway-eu:8000")
 AGENT_URL = os.environ.get("AGENT_URL", "http://agent-risk-m001-eu:8000")
 STAGES = ("started", "planning", "calling_model", "calling_operation", "handing_back", "writing_answer")
+# The gateway's local route (slice_check.sh passes LOCAL_ROUTE): the stub's answer is every
+# statement in order; the real model's is checked by citations and figures (branch 28).
+ROUTE = os.environ.get("LOCAL_ROUTE", "stub")
+_FIGURE = re.compile(r"(?<![\w.-])[+-]?\d+(?:[.,]\d+)?%?(?![\w-])")
+_MARKER = re.compile(r"\[\d+\]")
 
 failures = 0
+
+
+def _norm(number: str) -> str:
+    number = number.replace(",", ".").rstrip("%").lstrip("+")
+    negative = number.startswith("-")
+    digits = number.lstrip("-")
+    if "." in digits:
+        digits = digits.rstrip("0").rstrip(".") or "0"
+    digits = digits.lstrip("0") or "0"
+    if digits.startswith("."):
+        digits = "0" + digits
+    return ("-" if negative and digits != "0" else "") + digits
+
+
+def figures(text: str) -> set[str]:
+    """The figures of a text (0.10 = 0.1, +0.08 = 0.08), citation markers left out."""
+    return {_norm(m) for m in _FIGURE.findall(_MARKER.sub(" ", (text or "").replace("\u2212", "-")))}
+
+
+def allowed_figures(facts: list[dict]) -> set[str]:
+    """What the real model may write: the figures of the facts' statements (and their size),
+    of the question, and counts up to the number of facts."""
+    allowed = set().union(*(figures(f["statement"]) for f in facts)) if facts else set()
+    allowed |= figures(QUESTION)
+    allowed |= {value.lstrip("-") for value in allowed}
+    return allowed | {str(n) for n in range(1, len(facts) + 1)}
 
 
 def check(what: str, holds: bool, detail: str = "") -> bool:
@@ -273,12 +304,26 @@ def turn(person_token: str) -> None:
     check("the envelope's facts are the expected answer of risk-slice, in its order", got == EXPECTED, json.dumps(got))
     text_of_record = (record.get("answer") or {}).get("text") or ""
     citations = (record.get("answer") or {}).get("citations") or []
-    check(f"{len(citations)} citations, one per fact, in the facts' order",
-          [c.get("fact_id") for c in citations] == [f["fact_id"] for f in facts])
-    positions = [text_of_record.find(f["statement"]) for f in facts]
-    check("the answer's figures come from the envelope: every statement, in order (MOMENTUM -0.12 from -0.19 to "
-          "-0.31, then SIZE 0.08, then VALUE 0.05)", all(p >= 0 for p in positions) and positions == sorted(positions)
-          and "-0.12" in facts[0]["statement"] and "-0.19" in facts[0]["statement"] and "-0.31" in facts[0]["statement"])
+    if ROUTE == "llama":
+        model = record.get("model") or {}
+        check(f"LLM-32 the answer is the real local model's: backend {model.get('backend')}, model {model.get('model')}",
+              model.get("backend") == "llama" and model.get("model") == "Qwen3-4B-Q4_K_M" and model.get("location") == "in_cell")
+        fact_ids = {f["fact_id"] for f in facts}
+        check(f"LLM-32 {len(citations)} citations, each naming a fact of the envelope",
+              bool(citations) and all(c.get("fact_id") in fact_ids for c in citations))
+        invented = sorted(figures(text_of_record) - allowed_figures(facts))
+        check(f"ARK-12 every figure of the answer is in the envelope's facts (not found: {invented})",
+              bool(text_of_record) and not invented)
+        check(f"unresolved citations removed by the gateway: {(record.get('answer') or {}).get('unresolved_citations')}",
+              isinstance((record.get("answer") or {}).get("unresolved_citations"), int))
+    else:
+        check(f"{len(citations)} citations, one per fact, in the facts' order",
+              [c.get("fact_id") for c in citations] == [f["fact_id"] for f in facts])
+        positions = [text_of_record.find(f["statement"]) for f in facts]
+        check("the answer's figures come from the envelope: every statement, in order (MOMENTUM -0.12 from -0.19 "
+              "to -0.31, then SIZE 0.08, then VALUE 0.05)", all(p >= 0 for p in positions)
+              and positions == sorted(positions) and "-0.12" in facts[0]["statement"]
+              and "-0.19" in facts[0]["statement"] and "-0.31" in facts[0]["statement"])
     check("the stream carried no answer text, no statement, no fact value, no parameter value",
           not any(f["statement"] in text for f in facts) and "PRT-EU-M001" not in text and "-0.31" not in text
           and QUESTION not in text and text_of_record not in text)

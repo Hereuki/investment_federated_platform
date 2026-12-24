@@ -150,12 +150,7 @@ the members. The same pattern as the released record migrations.
 
 ## Not built yet
 
-| What | Why | Until |
-|---|---|---|
-| CMP-17 (steward lenses in Ontop) | needs `ontop-steward` | branch 31 |
-
-These cases are written in `tests/test_l2.py` and `tests/test_release.py` and marked "expected to
-fail until" that branch.
+Nothing of the compiler's own cases: CMP-17 came with branch 31 and `--translate` with branch 26.
 
 ## Tests
 
@@ -171,7 +166,7 @@ name, no published port, removed after the run).
 | CMP-12, CMP-14, CMP-15 | `tests/test_records.py` |
 | CMP-13 | `l2/tests/test_record_db.py` (pointer in `tests/test_l2.py`) |
 | CMP-16 | `deploy/images/ontop/l2/tests/test_cmp16.py`, the L2 project of the Ontop image (pointer in `tests/test_l2.py`) |
-| CMP-17 | `tests/test_l2.py`, expected to fail until branch 31 |
+| CMP-17 | `deploy/images/ontop/l2/tests/test_cmp17.py`, the L2 project of the Ontop image (pointer in `tests/test_l2.py`; branch 31); L1 half in `tests/test_outputs.py` |
 | `translated_sql` (7.5): markers, the stored SQL made of Ontop's text (fixtures of four real answers), the read-back rule, refusals, the command line | `tests/test_translate.py` |
 | `translated_sql` against Ontop (L2): the stored SQL of `fund_holding_weight` (two funds, an address that needs encoding, an end date), `holding_totals` (a total) and `portfolio_overview` gives the rows Ontop gives on a filled build as its reader; a wrong build id, projection, wall scope or region gives no row; a hostile value is bound | `l2/translate/test_translated_sql.py` (`sh compiler/l2/translate.sh`, project `ifp-t26tr-l2`) |
 | CMP-18 | `tests/test_checks.py` (the compiled checks and pySHACL agree on a fixture row set) |

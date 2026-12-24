@@ -16,7 +16,14 @@
 #   1  the project starts; first-builds-eu makes the EU builds; ask-service, gateway, agent healthy
 #   2  /readyz of ask-service: every check of 5.8 true
 #   3  the slim suite (pytest in the runner): ASK-11, ASK-12, ASK-16, the trail of the turn, resume,
-#      another person refused; ASK-17, ASK-19, ASK-20, ASK-24 strict xfail (later branches)
+#      another person refused; case 18 / ARK-08, a build on request (branch 27,
+#      l3/tests/test_build_on_request.py); branch 32: ASK-17 (history at the gateway, none at the
+#      agent), ASK-18, ASK-19 first half, QRY-21 / AUD-08 / AUD-09 on the real audit-service,
+#      ASK-20 phase 1; the restriction step (ASK-17, ASK-19 second half, two compliance officers
+#      as in branch 31); ASK-24 strict xfail (branch 35)
+#  3b  ASK-20 phase 2 (branch 32): a temporary Keycloak administrator (the operator action of
+#      api/keycloak-realm.md 9.5) removes rob.risk from /mandates/M-EU-001; the reopen of phase 1's
+#      turn is then refused (403 not_entitled); the administrator is deleted again
 #   4  ASK-24 in small: no question, answer text, fact value or token in ask-service's log
 #   5  memory under 256 MiB, no restart; ask-service-eu stops with exit code 0
 set -u
@@ -97,11 +104,42 @@ check "/readyz: db, keys, generated, identity, session_service, registry, query_
   sh -c "printf '%s' '$ready' | grep -q '\"status\":\"ready\"'"
 
 step "3 the slim suite (the runner plays the portal)"
-$C --progress quiet --profile test run --rm --no-deps -T slim python -m pytest -q -p no:cacheprovider -rxXs \
+$C --progress quiet --profile test run --rm --no-deps -T slim python -m pytest -q -p no:cacheprovider -rxXsP \
   > "$TMP/slim" 2>&1
 suite=$?
 grep -v '^{"time"' "$TMP/slim" | tail -n 25 | sed 's/^/     | /'
 check "the slim suite: ASK-11, ASK-12, ASK-16 and the rest pass; the later branches' cases xfail" test "$suite" = "0"
+
+step "3b ASK-20: the entitlement removed in Keycloak, then the reopen (branch 32)"
+turn20="$(sed -n 's/.*ASK20_TURN \(trn_[0-9a-f]\{32\}\).*/\1/p' "$TMP/slim" | tail -n 1)"
+if [ -z "$turn20" ]; then
+  fail "ASK-20: phase 1 printed no turn"
+else
+  kc_pw="tmp-admin-$(date +%s)"
+  kcfg="--config /tmp/kcadm.config"
+  kc() { $C exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
+  $C stop keycloak >/dev/null 2>&1
+  $C run --rm --no-deps -T -e TMP_ADMIN_PASSWORD="$kc_pw" keycloak \
+    bootstrap-admin user --username tmp-admin --password:env TMP_ADMIN_PASSWORD > "$TMP/kc" 2>&1
+  check "a temporary Keycloak administrator is made on the stopped server (bootstrap-admin)" test "$?" = "0"
+  $C start keycloak >/dev/null 2>&1
+  check "keycloak is healthy again" healthy keycloak 300
+  kc config credentials --server http://localhost:8080 --realm master --user tmp-admin --password "$kc_pw" $kcfg \
+    >/dev/null 2>&1
+  uid="$(kc get users -r ifp -q username=rob.risk --fields id --format csv --noquotes $kcfg 2>/dev/null | tr -d '\r')"
+  gid="$(kc get group-by-path/mandates/M-EU-001 -r ifp --fields id --format csv --noquotes $kcfg 2>/dev/null | tr -d '\r')"
+  kc delete "users/$uid/groups/$gid" -r ifp $kcfg >/dev/null 2>&1
+  check "rob.risk ($uid) is removed from /mandates/M-EU-001 ($gid)" test -n "$uid" -a -n "$gid"
+  $C --progress quiet --profile test run --rm --no-deps -T -e ASK20_TURN_ID="$turn20" slim \
+    python -m pytest -q -p no:cacheprovider -rxXs -k ask20_phase_2 > "$TMP/ask20" 2>&1
+  phase2=$?
+  grep -v '^{"time"' "$TMP/ask20" | tail -n 8 | sed 's/^/     | /'
+  check "ASK-20: the reopen after the entitlement change is refused (403 not_entitled), the content does not open" \
+    sh -c "test '$phase2' = '0' && grep -q '1 passed' '$TMP/ask20'"
+  admin="$(kc get users -r master -q username=tmp-admin --fields id --format csv --noquotes $kcfg 2>/dev/null | tr -d '\r')"
+  [ -n "$admin" ] && kc delete "users/$admin" -r master $kcfg >/dev/null 2>&1
+  check "the temporary administrator is deleted again" sh -c "[ -n '$admin' ]"
+fi
 
 step "4 ASK-24 in small: ask-service's log"
 logs="$($C logs --no-log-prefix ask-service-eu 2>/dev/null)"

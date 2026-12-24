@@ -13,8 +13,9 @@
 # network view of `edge`. Nothing is mounted or published; every container it starts is removed.
 # It changes what three sign-ins and one turn change.
 #
-# EDG-13 to EDG-15 (the systems doors) belong to branch 33 and EDG-16 (a taken port, the
-# runbook) to branch 37: they are reported as expected failures and not counted.
+# EDG-13 to EDG-15 (the systems door, EU cell) are the cases of services/sample-system/checks/stack_check.sh
+# (branch 33), run from here with ONLY="EDG-13 EDG-14 EDG-15". EDG-16 (a taken port, the
+# runbook) belongs to branch 37: it is reported as an expected failure and not counted.
 #
 # One line "ok" or "FAIL" per check; exit code 0 only when every counted check is ok.
 set -u
@@ -236,6 +237,13 @@ for cell in eu us; do
   check "EDG-18 api-door-$cell is healthy and its upstream names resolve: keycloak, session-service-$cell, systems-query-$cell${unresolved:+ (not:$unresolved)}" [ -z "$unresolved" ]
 done
 
+step "EDG-13 to EDG-15 the systems door, EU cell (services/sample-system/checks/stack_check.sh)"
+COMPOSE="$COMPOSE" ONLY="EDG-13 EDG-14 EDG-15" sh "$root/services/sample-system/checks/stack_check.sh" > "$TMP/systems" 2>&1
+code=$?
+sed 's/^/      | /' "$TMP/systems"
+check "EDG-13 EDG-14 EDG-15 the systems door: the sample system's token and two operations through 8090; agents', portal, Keycloak admin and ask-service paths 404; from api-door-eu only keycloak, session-service-eu, systems-query-eu and the client sample-system-eu resolve" \
+  [ "$code" -eq 0 ]
+
 step "expected failures (other branches): written here, not counted while they fail"
 # xcase <id> <branch> <what> <command...>: the command is the case. While it fails the case is
 # an expected failure; once it passes it is reported as XPASS and counted as a failure, so the
@@ -248,35 +256,12 @@ xcase() {
     echo "xfail $id: $what (until $branch)"
   fi
 }
-edg13() {
-  $COMPOSE exec -T sample-system-eu python -c "
-import json, sys, urllib.request
-status = json.load(urllib.request.urlopen('http://127.0.0.1:8000/v1/status', timeout=5))
-sys.exit(0 if status.get('last_round_ok') is True and status.get('facts_last_round', 0) > 0 else 1)"
-}
-edg14() {
-  local path code
-  for path in /v1/risk/factor_exposure_changes /v1/turns /v1/sessions /mcp/risk /api/v1/me /admin/ /realms/master/ /readyz; do
-    code="$(status "http://127.0.0.1:8090$path" -X POST --max-time 5)"
-    [ "$code" = 404 ] || return 1
-  done
-}
-edg15() {
-  local door name
-  door="$($COMPOSE ps -q api-door-eu)"
-  for name in keycloak portal-eu ask-service-eu query-api-eu platform-db-eu edge; do
-    if docker exec "$door" nslookup "$name" >/dev/null 2>&1; then return 1; fi
-  done
-}
 edg16() {
   local out
   out="$(docker run --rm -p 127.0.0.1:8080:8080 --entrypoint true caddy:2.11 2>&1)"
   printf '%s' "$out" | grep -q 8080 || return 1
   grep -rqsi "port is already allocated" "$root"/docs/runbook*.md "$root"/docs/*/runbook*.md
 }
-xcase EDG-13 "33 feat/systems-door" "the sample system gets a token and calls its two operations through 8090" edg13
-xcase EDG-14 "33 feat/systems-door" "through 8090 the agents' query API, ask-service, the portal and Keycloak admin are 404" edg14
-xcase EDG-15 "33 feat/systems-door" "from api-door-eu nothing but session-service-eu and systems-query-eu resolves" edg15
 xcase EDG-16 "37 feat/proof-clean-run-and-runbook" "a taken host port gives a plain error naming the port, and the runbook says what to do" edg16
 
 echo

@@ -21,7 +21,7 @@ Image `ifp/ask-service`, container `ask-service-<cell>`, part of the default sta
 | 5.6 | `GET /v1/turns/{turn_id}` | for an answered turn: a fresh session (no run), `GET /v1/answers/{ref}?purpose=reopen`, every envelope's signature, `restriction_check` at query-api, ask-service's own `answer.reopened` (`shown`, `restricted_since`, `erased`), the session closed. Any other status: no session, no content |
 | 5.7 | `POST /v1/turns/{turn_id}/feedback` | `feedback.recorded` (rating up/down, category, incident); `feedback_incident` log line for `should_not_see` |
 | 5.8 | `GET /healthz`, `GET /readyz` | checks `db`, `keys`, `generated`, `identity`, `session_service`, `registry`, `query_api`, `llm_gateway`, `audit`; `local_model` for information only |
-| 5.9 | `/v1/steward/...`, `/v1/oversight/...` | **branch 31**: the credentials are checked, then 501 `not_implemented` until oversight-service exists |
+| 5.9 | `/v1/steward/...`, `/v1/oversight/...` | built in branch 31 (`app/passthrough.py`): after the portal's assertion and the person's token, passed on to oversight-service unchanged (method, raw path, query string, body, the person's token, `X-IFP-Request-Id`; a new assertion of ask-service); the answer unchanged; 503 `oversight_service_unavailable` when it cannot be reached within `RELAY_TIMEOUT_SECONDS` (a connection is tried again for 5 s; an answer is never asked again). Nothing is stored |
 
 The life of a turn (contract section 6, `app/turns.py`): view (for a fixed time pair: resolve,
 else refuse or ask `request_build` and follow the request at the registry), staleness, history for
@@ -42,15 +42,24 @@ turn the person's token (to renew a session during a long build wait); Keycloak'
 from session-service. At start, turns left `received`, `running` or `filing` by a restart become
 `interrupted` (`run_interrupted`).
 
+Builds on request (branch 27): a turn for a fixed time pair with no view and `build_if_missing`
+true calls `request_build` at query-api with the turn's session token (202 `queued`; 429
+`queue_cap_reached` and 503 `no_free_slot` end the turn `refused` at once, a 503 `no_free_slot`
+is an answer and is not asked again), sends `status(build_requested)`, then reads the request at
+the registry (`GET /v1/build-requests/{id}?wall_scope=<the context>`, as 5.7 asks of a caller
+that acts for a session) every `BUILD_POLL_SECONDS`, with `status(build_progress)` at each
+change (`queued`, `building`, `testing`, `live`), and answers from the new build once the
+request is `done`; its `sources_left_out` go into `withheld` and the receipt. A request
+`refused` ends the turn with its `refusal_code`, `failed` with `build_failed`, no answer within
+`BUILD_WAIT_MAX_SECONDS` with `build_not_ready`. The full-stack check is
+`checks/build_on_request_check.sh` (below).
+
 Not built here (later branches; the code paths exist as the contract says, their cases are strict
 xfail):
 
 - cross-region questions (branch 34): the context's `cross_region` list is `[]`, so a turn with
   `cross_region` is refused (503 `xregion_broker_unavailable` while the broker does not answer,
-  else 422 without the header, else 403 `not_entitled`);
-- builds on request (branch 27): the flow is written (`request_build`, polling, `build_progress`),
-  query-api answers 501 until then, so such a turn ends `failed` with `query_api_unavailable`;
-- the pass-through to oversight-service (branch 31).
+  else 422 without the header, else 403 `not_entitled`).
 
 ## How it runs
 
@@ -117,6 +126,15 @@ docker build -f services/ask-service/Dockerfile --target test --build-context if
 sh services/ask-service/checks/l2.sh        # L2: own database, stand-in neighbours (throw-away project ifp-t21-ask)
 sh services/ask-service/checks/l3.sh        # L3: the slim cell, every callee real (throw-away project ifp-t21)
 COMPOSE="docker compose -p ifp-main" sh services/ask-service/checks/slice_check.sh   # the running platform
+COMPOSE="docker compose -p ifp-main" sh services/ask-service/checks/build_on_request_check.sh   # branch 27
 ```
+
+`checks/build_on_request_check.sh` (branch 27, cell EU, `IFP_LOCAL_ROUTE=stub`): rob.risk asks the
+restated fund holding (risk-q2) for an earlier time pair: refused with "build one" offered, then
+built and answered from the temporary build with the earlier figure (ARK-08); as ask-service,
+two more pairs and a fourth (429, the per-person cap, QRY-22); the second of the two refused at
+claim with `no_free_slot` while the first is live (BLD-19); every temporary build expired with
+the builder's command (REG-08, case 32); the audit trail intact. It uses rob.risk's three
+requests of the day: run it once per volume set and day.
 
 The cases and the measured runs are in `TESTPLAN.md`.

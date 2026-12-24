@@ -451,6 +451,16 @@ calling in `model` mode). The gateway translates its own transcript to that shap
 Thinking is switched off on the server. A connection failure or a time-out is 503
 `local_llm_unavailable`; any other error of the server is 502 `local_model_error`.
 
+How (branch 28, `app/llama.py`):
+
+| Topic | Rule |
+|---|---|
+| Request | `model` `Qwen3-4B-Q4_K_M`, `messages` (system = 5.2's instructions; a user turn's text blocks joined by an empty line; each tool result a `tool` message after the assistant message that asked for it; an assistant's `tool_use` blocks its `tool_calls`, arguments as JSON text), `max_tokens = LOCAL_MAX_TOKENS`, `stream: false`, `chat_template_kwargs: {"enable_thinking": false}`, `temperature` 0.2, `top_p` 0.8, `top_k` 20, `seed` 42. `model` mode adds `tools` (type `function`, the contract's `inputSchema` as `parameters`) and `tool_choice: "auto"` |
+| Answer | `finish_reason = "length"`: cut off (6.3's repair, then 502 `model_output_invalid`); `tool_calls`: `tool_requests` (an id the server does not give is `toolu_local_<step>_<n>`; arguments that are not a JSON object are unusable output); otherwise `final`. An empty text is unusable output. `reasoning_content` and any `<think>` block are never answer text; `[F1, F2]` is recorded as `[F1] [F2]`. The response as received is the audit payload, unchanged |
+| Server still loading | its 503 is `local_llm_unavailable`. A refused connection or that 503 is tried again for 10 s (services start in any order); a request the server answered is never sent again |
+| Time | `LOCAL_TIMEOUT_SECONDS` holds for a whole step: the repair attempt gets what is left of it; with less than one second left the step is 503 `local_llm_unavailable` without a call. The agent runtime waits 330 s for a step |
+| Usage | `usage.prompt_tokens`, `usage.completion_tokens`; `answered_by_model` is `Qwen3-4B-Q4_K_M` |
+
 ### 7.3 `anthropic` (hosted route)
 
 The vendor's Messages API, called with the vendor's official Python SDK (`anthropic`), never
@@ -459,7 +469,7 @@ with hand-made HTTP.
 | Topic | Rule |
 |---|---|
 | Address | `base_url = HOSTED_BASE_URL`; the SDK's HTTP client uses the proxy `HOSTED_PROXY_URL` for every request |
-| Credential | `ANTHROPIC_API_KEY`, sent by the SDK as the header `x-api-key` |
+| Credential | `ANTHROPIC_API_KEY`, sent by the SDK as a header: the SDK 2.x (API version 2026-10-21) sends `Authorization: Bearer <key>`; the vendor also reads `x-api-key` |
 | Request | `POST /v1/messages` with `model = HOSTED_MODEL`, `max_tokens = HOSTED_MAX_TOKENS`, `system` (5.2), `messages`, and in `model` mode `tools` |
 | Streaming | on (`stream: true`); the gateway lets the SDK assemble the complete message and uses only that |
 | Tools | each tool: `name`, `description`, `input_schema` (the contract's `inputSchema`), `strict: true`. `tool_choice` is `{ "type": "auto" }`; a specific tool is never forced (current models reject that) |
@@ -501,7 +511,7 @@ answers with the vendor's error body
 
 | Request | Answer |
 |---|---|
-| header `x-api-key` missing or not `fake-key` | 401 `authentication_error` |
+| no key `fake-key`, neither in the header `x-api-key` nor as `Authorization: Bearer` | 401 `authentication_error` |
 | header `anthropic-version` missing | 400 `invalid_request_error` |
 | `model`, `max_tokens` or `messages` missing; `messages` empty | 400 `invalid_request_error` |
 | `model` is not `claude-opus-5-5` | 404 `not_found_error` |
@@ -518,7 +528,7 @@ not a tool result). A test writes them into the question; nothing else needs to 
 | Directive in the question | Behaviour |
 |---|---|
 | none | if the request holds envelopes: `end_turn` with `"<statement> [F<n>]"` for every fact, in order; otherwise `end_turn` with `"Nothing was found in this view."` |
-| `[[fake:call <tool> <one-line JSON>]]` (may repeat) | first request: one `tool_use` block per directive, `stop_reason = "tool_use"`. After the results arrive: the default answer above |
+| `[[fake:call <tool> <one-line JSON>]]` (may repeat) | first request: a `thinking` block (signature `fake-signature-<n>`, which the gateway must pass back unchanged), then one `tool_use` block per directive, `stop_reason = "tool_use"`. After the results arrive: the default answer above |
 | `[[fake:refusal]]` | HTTP 200, `stop_reason = "refusal"`, `stop_details = { "category": "cyber", "explanation": "fake refusal" }`, empty `content` |
 | `[[fake:rate_limit <n>]]` | 429 `rate_limit_error` with `retry-after: 0` for the first `n` attempts of this question, then the default behaviour |
 | `[[fake:overloaded <n>]]` | 529 `overloaded_error` for the first `n` attempts, then the default behaviour |
@@ -526,6 +536,7 @@ not a tool result). A test writes them into the question; nothing else needs to 
 | `[[fake:uncited]]` | `end_turn` with a sentence that cites `[F999]` |
 | `[[fake:invent]]` | `end_turn` with the text `"The value is 123456.78."` and no citation |
 | `[[fake:stream_cut]]` | starts the stream, sends `message_start`, then closes the connection |
+| `[[fake:malformed]]` | a body (not streamed) or an event (streamed) that is not JSON (the "malformed body" of LLM-27) |
 | `[[fake:slow <seconds>]]` | waits before answering |
 
 Response shapes are the vendor's. Without `stream`: one JSON message
@@ -557,8 +568,8 @@ session token.
 |---|---|---|---|---|---|
 | `release.loaded` | at every start | assertion | - | `release`, `ontology_version`, `compiler_version`, `parts`, `contract_versions` | - |
 | `run.opened` | 6.2, step 8 | assertion + session | `decision_id` | `route`, `backend`, `model`, `plan_mode`, `rule`, `cell_synthetic_demo`, `history_turns`, `instructions_sha256` | `history` (json: the history as received), when there is one |
-| `model.call.opened` | before every model call | assertion + session | `decision_id` (of this step's routing decision) | `step_no`, `route`, `backend`, `model`, `rule`, `data_resident`, `data_synthetic`, `cell_synthetic_demo`, `envelope_count` | `prompt` (json: the exact request body, without any key) |
-| `model.call.closed` | after every model call | assertion | `pair_of` | `step_no`, `stop_reason`, `answered_by_model`, `input_tokens`, `output_tokens`, `duration_ms`, `vendor_status`, `vendor_error_type` (the last two null off the hosted route); `outcome` `ok`, `refused` (the model declined) or `error`, with `reason_code` | `response` (json: the model's output as received) |
+| `model.call.opened` | before every model call | assertion + session | `decision_id` (of this step's routing decision) | `step_no`, `route`, `backend`, `model`, `rule`, `data_resident`, `data_synthetic`, `cell_synthetic_demo`, `envelope_count` | `prompt` (json: the exact request body the backend sends, without any key; on the `llama` route the chat body of 7.2, which holds floating-point sampling values, so it goes as `text`: its exact JSON text) |
+| `model.call.closed` | after every model call | assertion | `pair_of` | `step_no`, `stop_reason`, `answered_by_model`, `input_tokens`, `output_tokens`, `duration_ms`, `vendor_status`, `vendor_error_type` (the last two null off the hosted route); `outcome` `ok`, `refused` (the model declined) or `error`, with `reason_code` | `response` (json: the model's output as received; an output that holds a floating-point number - the `timings` of a llama.cpp answer - goes as `text`: its exact JSON text) |
 | `run.closed` | the run ends in any way | assertion | `pair_of` = `run.opened` | `status` (`final`, `refused`, `failed`, `cancelled`), `steps`, `envelope_count`, `citation_count`, `unresolved_citations`; `outcome` `ok`, `refused` or `error`, with `reason_code` | - |
 | `call.refused` | a credential fails, or a refusal before the run is open (6.2 steps 2-7) | assertion | - | `caller` (the claimed caller, or null), `path`, `method`; for `model_route_not_accepted` and `no_model_permitted` also `would_route`; `outcome` `refused`, `reason_code` = the code | - |
 

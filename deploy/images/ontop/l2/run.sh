@@ -2,6 +2,7 @@
 # L2 of ifp/ontop: build the throw-away project, run the tests, read the slot's memory figure
 # (ONT-17), then remove everything again. Usage, from the repository root:
 #   sh deploy/images/ontop/l2/run.sh
+export MSYS_NO_PATHCONV=1   # Git Bash: do not rewrite /sys/... in the docker exec argument
 project="${L2_PROJECT:-ifp-t14}"
 file=deploy/images/ontop/compose.test.yaml
 compose() { docker compose -p "$project" -f "$file" --profile test "$@"; }

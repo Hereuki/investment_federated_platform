@@ -7,7 +7,9 @@ so it is skipped here with that pointer.
 CMP-16 needs the real Ontop image with its supervisor: it runs in the L2 project of that image
 (deploy/images/ontop/compose.test.yaml, `sh deploy/images/ontop/l2/run.sh`), in
 deploy/images/ontop/l2/tests/test_cmp16.py, so it is skipped here with that pointer, as CMP-13 is.
-CMP-17 is in the acceptance of branch 31 and is marked expected to fail until then.
+CMP-17 (branch 31) also needs the Ontop image and a record database: it runs in the same L2 project,
+deploy/images/ontop/l2/tests/test_cmp17.py, so it is skipped here with that pointer. Its L1 half
+(one lens per view, keys and non-null columns) is in tests/test_outputs.py.
 """
 
 from __future__ import annotations
@@ -36,11 +38,12 @@ def test_cmp16_a_generated_mapping_loads_in_ontop_and_answers_the_templates():
     See deploy/images/ontop/l2/tests/test_cmp16.py, which this case points at."""
 
 
-@pytest.mark.xfail(reason="expected to fail until branch 31 (feat/steward-route-and-oversight), on the Ontop image "
-                          "of branch 14", strict=True)
+CMP17 = ("L2 case: runs in the Ontop image's L2 project (deploy/images/ontop/l2/run.sh), "
+         "deploy/images/ontop/l2/tests/test_cmp17.py; needs Ontop and a record database")
+
+
+@pytest.mark.skip(reason=CMP17)
 def test_cmp17_steward_lenses_load_in_ontop_and_their_keys_hold():
     """CMP-17 (drawing 04): Ontop starts with ontop/steward/mapping.obda and lenses.json over the stw
-    views; every key a lens declares holds in the data."""
-    import shutil
-
-    assert shutil.which("java"), "needs ontop-steward with the Ontop image"
+    views; every key a lens declares holds in the data. See deploy/images/ontop/l2/tests/test_cmp17.py,
+    which this case points at."""

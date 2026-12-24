@@ -180,11 +180,6 @@ def test_the_other_region_tool_answers_as_its_rest_path_until_branch_34(instance
     assert "34" in result["structuredContent"]["error"]["message"]
 
 
-def test_platform_operations_of_later_branches_are_501_tool_results(instance):
-    result = result_of(instance.call_tool("request_build", {"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}))
-    assert result["isError"] is True and result["structuredContent"]["status"] == 501
-
-
 # ------------------------------------------------------------------ MCP: credentials and headers (5.2)
 
 

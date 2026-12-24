@@ -38,7 +38,7 @@ Rules that hold for every kind:
 - Kind `record`: every sign-in role has `statement_timeout` 60 s, and the database carries the
   setting `ifp.region` (`EU` or `US`).
 
-## Kinds `audit`, `record`, `serving` and `portal`: the superuser signs in through the local socket only
+## Kinds `audit`, `record`, `serving`, `portal` and `live`: the superuser signs in through the local socket only
 
 `audit/02_superuser_local_only.sql` takes the password from the superuser as the last step of
 the first start (`ALTER ROLE ... PASSWORD NULL`). The image's `pg_hba.conf` asks every
@@ -49,10 +49,17 @@ on `record-db-<cell>` (`docs/test-plans/db-record.md`, DBR-04).
 (`docs/test-plans/db-serving.md`, DBS-04).
 `portal/02_superuser_local_only.sql` does the same on `portal-db-<cell>`
 (`docs/test-plans/db-portal.md`, DBO-04; tested in `portal/api/checks/l2.sh`).
+`live/02_superuser_local_only.sql` does the same on `live-db-<cell>`
+(`docs/test-plans/db-live.md`, DBL-04; tested in the build of `ifp/postgres`, case 46, and in
+`services/tick-ingest/checks/l2.sh`).
 `docker compose exec audit-db-<cell> psql -U postgres` still works: the local socket is
-trusted. `POSTGRES_PASSWORD` of `audit-db-<cell>`, `record-db-<cell>`, `serving-db-<cell>` and
-`portal-db-<cell>` is still required by the entrypoint and is not used after the first start.
-The other three kinds keep the superuser's password.
+trusted. `POSTGRES_PASSWORD` of `audit-db-<cell>`, `record-db-<cell>`, `serving-db-<cell>`,
+`portal-db-<cell>` and `live-db-<cell>` is still required by the entrypoint and is not used after
+the first start. The other two kinds keep the superuser's password.
+
+Kind `live`: the table `live.latest_value`, its row-level security and its rights come from the
+migrations of `services/tick-ingest/migrations/`, applied as `live_owner` when `tick-ingest`
+starts (`docs/contracts/data-model.md`, section 4).
 
 The tables of schema `aud`, the triggers that refuse UPDATE, DELETE and TRUNCATE, and the
 rights of `audit_writer` (SELECT and INSERT; UPDATE of four columns of `aud.subject_key`,

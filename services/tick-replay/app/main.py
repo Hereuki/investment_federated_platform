@@ -1,13 +1,14 @@
-"""tick-replay: skeleton stub.
+"""tick-replay: publishes synthetic ticks (docs/contracts/api/stream.md, section 5).
 
-It reads its settings, answers GET /healthz and GET /readyz with 200, and answers every
-other path with 501 not_implemented. The real service replaces create_stub_app() by
-ifp_common.app.create_app() and adds its routes.
+Started with: python -m ifp_common.serve app.main:app
+
+Importing this module reads the settings, loads the generator of market.ticks and creates the
+producer; /healthz answers 200 from then on, also while the broker cannot be reached (the
+producer needs no broker to exist). In the background: the topic is created (tried again, 1 s
+doubling to 10 s, for ever), then the replay runs. /readyz checks "kafka": the last send
+succeeded. Nobody calls tick-replay: every other path answers 404. It writes no audit event.
 """
 
-from ifp_common.stub import create_stub_app
+from app.startup import build_app
 
-from app.config import load_settings
-
-settings = load_settings()
-app = create_stub_app(settings)
+app = build_app()

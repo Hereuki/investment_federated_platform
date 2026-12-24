@@ -4,6 +4,7 @@ The steps are ordered by checks/l2.sh; each marker is one step."""
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import stat
@@ -182,32 +183,84 @@ def as_query_api(method: str, path: str, body: dict) -> httpx.Response:
     return asyncio.run(go())
 
 
+P1_EARLY = {"as_of": "2026-06-30", "known_at": "2026-06-30T23:59:59Z"}   # demo-world.md 7.2: what was known then
+
+
+def ask_for_build(projection: str, wall_scope: str, pair: dict, person: str = "person:l3-test") -> httpx.Response:
+    """A person's request as query-api sends it (api/query-api.md 6.4; registry 5.6)."""
+    return as_query_api("POST", "/v1/build-requests", {
+        "projection": projection, "wall_scope": wall_scope, "kind": "requested", "time_mode": "fixed", **pair,
+        "requested_by": person})
+
+
+def idle_slots() -> set:
+    return {s["slot_no"] for s in registry("GET", "/v1/slots").json()["items"] if s["state"] == "idle"}
+
+
+def expire_and_retire(build_id: str) -> None:
+    """Case 23 and 32: what `python -m app.cli expire --build B` asks of the registry; the
+    builder retires the build in its next round."""
+    assert registry("POST", f"/v1/builds/{build_id}/expire", json={}).status_code == 200
+    wait(lambda: registry("GET", f"/v1/builds/{build_id}").json()["status"] == "retired", timeout=120,
+         what="the expired build retired")
+    assert not os.path.exists(f"/run/ifp/build-creds/{build_id}.json")
+    assert not any(b["build_id"] == build_id for b in store.list_builds(SETTINGS))
+    retired = [e for e in audit_events() if e["event_type"] == "build.retired" and e["ids"].get("build_id") == build_id]
+    assert retired and retired[0]["fields"]["reason"] == "expired"
+
+
 @pytest.mark.l3
-@pytest.mark.xfail(reason="expected to fail until branch 27: a build on request for an earlier time pair "
-                          "(BLD-18) is asked for through the query API", strict=False)
 def test_bld_18_requested_build_for_an_earlier_time_pair():
-    response = as_query_api("POST", "/v1/build-requests", {
-        "projection": "risk", "wall_scope": "eu-m001", "kind": "requested", "time_mode": "fixed",
-        "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z", "requested_by": "person:l3-test"})
-    assert response.status_code in (200, 201), response.text
+    """A temporary build in a spare slot; the source without an availability date is named as
+    left out; only structural tests ran; it lives 24 hours; expired, its slot is idle again."""
+    spare = idle_slots()
+    assert len(spare) >= 2, "the test needs the two spare slots of the cell"
+    response = ask_for_build("client", "eu-m001", P1_EARLY)
+    assert response.status_code == 201, response.text
     state = wait(lambda: finished(response.json()["request_id"]), timeout=300, what="the requested build")
-    assert state["status"] == "done"
+    assert state["status"] == "done", state
     build = registry("GET", f"/v1/builds/{state['build_id']}").json()
-    assert build["kind"] == "requested" and build["expires_at"] and build["manifest"]["publish_tests"]["mode"] == \
-        "structural"
-    registry("POST", f"/v1/builds/{state['build_id']}/expire", json={})
+    assert build["kind"] == "requested" and build["status"] == "live" and build["slot_no"] in spare
+    assert (build["as_of"], build["known_at"]) == (P1_EARLY["as_of"], P1_EARLY["known_at"])
+    live_at = datetime.datetime.fromisoformat(build["live_at"].replace("Z", "+00:00"))
+    expires_at = datetime.datetime.fromisoformat(build["expires_at"].replace("Z", "+00:00"))
+    assert expires_at - live_at == datetime.timedelta(hours=24)
+    manifest = build["manifest"]
+    assert manifest["publish_tests"]["mode"] == "structural" and manifest["publish_tests"]["failed"] == 0
+    assert manifest["sources_left_out"] == build["sources_left_out"] == ["internal.engagements"]
+    assert manifest["time_pair"] == {"mode": "fixed", **P1_EARLY}
+    published = [e for e in audit_events() if e["event_type"] == "build.published"
+                 and e["ids"].get("build_id") == state["build_id"]]
+    assert published and published[0]["fields"]["sources_left_out"] == ["internal.engagements"]
+    assert published[0]["fields"]["publish_tests_mode"] == "structural"
+    expire_and_retire(state["build_id"])
+    wait(lambda: len(idle_slots()) >= 2, timeout=120, what="two idle slots again")
 
 
 @pytest.mark.l3
-@pytest.mark.xfail(reason="expected to fail until branch 27: a build on request when no slot is free (BLD-19)",
-                   strict=False)
 def test_bld_19_requested_build_when_no_slot_is_free():
-    idle = [s for s in registry("GET", "/v1/slots").json()["items"] if s["state"] == "idle"]
-    assert len(idle) < 2, "the test needs a cell with fewer than two idle slots"
-    response = as_query_api("POST", "/v1/build-requests", {
-        "projection": "risk", "wall_scope": "eu-m001", "kind": "requested", "time_mode": "fixed",
-        "as_of": "2026-06-30", "known_at": "2026-06-30T23:59:59Z", "requested_by": "person:l3-test"})
-    assert response.status_code == 503 and response.json()["error"]["code"] == "no_free_slot"
+    """While one requested build is live only one slot is idle: a second request is refused at
+    once, "try later" (503 no_free_slot, no row). The live one answers the earlier figure of P1
+    through its slot (the cut-off rule of fix E4)."""
+    assert len(idle_slots()) >= 2, "the test needs the two spare slots of the cell"
+    response = ask_for_build("risk", "eu-m001", P1_EARLY)
+    assert response.status_code == 201, response.text
+    state = wait(lambda: finished(response.json()["request_id"]), timeout=300, what="the requested build")
+    assert state["status"] == "done", state
+    build = registry("GET", f"/v1/builds/{state['build_id']}").json()
+    assert len(idle_slots()) == 1
+    second = ask_for_build("risk", "eu-m001", {"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"})
+    assert second.status_code == 503 and second.json()["error"]["code"] == "no_free_slot", second.text
+    token, sid = build_test_session("risk", "eu-m001", {"mode": "fixed", **P1_EARLY})
+    try:
+        answer = ask(build, "fund_holding_weight", {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"}, token)
+        assert answer.status_code == 200, answer.text
+        weights = [row["weight_pct"]["value"] for row in answer.json()["results"]["bindings"] if "weight_pct" in row]
+        assert [float(w) for w in weights] == [4.0]                                   # P1, what was known then
+    finally:
+        close_session(sid)
+    expire_and_retire(state["build_id"])
+    wait(lambda: len(idle_slots()) >= 2, timeout=120, what="two idle slots again")
 
 
 # ------------------------------------------------------------------ BLD-17 and case 22: rebuild a live scope

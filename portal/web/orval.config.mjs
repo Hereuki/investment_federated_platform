@@ -18,36 +18,10 @@ import { readFileSync } from "node:fs";
 
 const target = process.env.IFP_API_OUT ?? "src/api/generated";
 
-const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
-
-/**
- * The committed document gives the relay paths of the steward and oversight areas
- * (GET, POST and DELETE on one view) one operationId for three operations, which an
- * OpenAPI validator refuses. Each operationId that is used more than once becomes
- * `<operationId>_<method>`. Nothing else is changed.
- */
-function uniqueOperationIds(doc) {
-  const seen = new Map();
-  for (const item of Object.values(doc.paths ?? {})) {
-    for (const method of METHODS) {
-      const id = item[method]?.operationId;
-      if (id) seen.set(id, (seen.get(id) ?? 0) + 1);
-    }
-  }
-  for (const item of Object.values(doc.paths ?? {})) {
-    for (const method of METHODS) {
-      const op = item[method];
-      if (op?.operationId && seen.get(op.operationId) > 1) {
-        op.operationId = `${op.operationId}_${method}`;
-      }
-    }
-  }
-  return doc;
-}
-
-const doc = uniqueOperationIds(
-  JSON.parse(readFileSync(new URL("../api-contract/portal.openapi.json", import.meta.url), "utf8")),
-);
+// Each operation of the committed document has its own operationId: the steward and oversight
+// relays have one view per method since branch 31 (portal/api/stewardship/api.py), so the
+// document is read as it is, without renaming.
+const doc = JSON.parse(readFileSync(new URL("../api-contract/portal.openapi.json", import.meta.url), "utf8"));
 
 export default {
   portal: {

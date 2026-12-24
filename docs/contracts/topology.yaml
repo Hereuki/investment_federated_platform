@@ -719,6 +719,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it logs every session check of the always-on loops: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs session-service-<cell>" shows them.
+      attach: false
       env:
         PLATFORM_DB_HOST: platform-db-<cell>
         DB_NAME: session
@@ -768,6 +771,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it logs every lookup of the always-on loops: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs catalog-api-<cell>" shows them.
+      attach: false
       env:
         PLATFORM_DB_HOST: platform-db-<cell>
         DB_NAME: catalog
@@ -930,7 +936,13 @@ cell:
         - {volume: models, mount: /models, ro: true}
       ports: []
       profile: ""
-      command: "--model /models/llm/Qwen3-4B-Q4_K_M.gguf --host 0.0.0.0 --port 8000 --jinja --ctx-size 4096 --parallel 1 --threads 4 --reasoning-budget 0"
+      # Thinking off (branch 28; CHANGES-AFTER-REVIEW 4.2 gap 37): "--reasoning-budget 0" alone
+      # still let answers begin with thinking-style prose. "--reasoning off" and the template
+      # switch enable_thinking=false make the Qwen3 template close an empty think block before
+      # the answer; "--reasoning-format deepseek" moves any thought that still appears out of
+      # the answer text (message.reasoning_content), where the gateway never reads it. The
+      # gateway also sends chat_template_kwargs {"enable_thinking": false} with every request.
+      command: "--model /models/llm/Qwen3-4B-Q4_K_M.gguf --host 0.0.0.0 --port 8000 --jinja --ctx-size 4096 --parallel 1 --threads 4 --reasoning off --reasoning-budget 0 --reasoning-format deepseek --chat-template-kwargs '{\"enable_thinking\":false}' --no-webui"
       env: {}
 
     # ---------------------------------------------------------------- agent zone (8 per cell)
@@ -1011,6 +1023,9 @@ cell:
         - {volume: <cell>-slots, subpath: slot-<nn>, mount: /run/ifp/slot, ro: true}
       ports: []
       profile: ""
+      # Always on, it logs every query of the always-on loops to the build it serves: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs ontop-slot-<nn>-<cell>" shows them.
+      attach: false
       env:
         IFP_SERVICE: ontop-slot-<nn>
         ONTOP_MODE: slot
@@ -1213,6 +1228,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it replays the recorded feed, a line for every batch: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs tick-replay-<cell>" shows them.
+      attach: false
       env:
         KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
         TICK_TOPIC: "ifp.<cell>.ticks.v1"
@@ -1258,6 +1276,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it takes ticks every 5 seconds, a line for every batch: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs tick-ingest-<cell>" shows them.
+      attach: false
       env:
         KAFKA_BOOTSTRAP: "kafka-<cell>:9092"
         TICK_TOPIC: "ifp.<cell>.ticks.v1"
@@ -1379,6 +1400,9 @@ cell:
         - {volume: <cell>-build-creds, mount: /run/ifp/build-creds, ro: true}
       ports: []
       profile: ""
+      # Always on, it logs every request of the sample system's round: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs systems-query-<cell>" shows them.
+      attach: false
       env:
         IFP_SERVICE: systems-query
         QUERY_API_MODE: systems
@@ -1404,6 +1428,9 @@ cell:
       volumes: []
       ports: ["127.0.0.1:<systems_port>:<systems_port>"]
       profile: ""
+      # Always on, it logs every request of the sample system's round: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs api-door-<cell>" shows them.
+      attach: false
       env:
         DOOR_PORT: "<systems_port>"
         DOOR_KEYCLOAK: "keycloak:8080"
@@ -1432,6 +1459,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it asks the systems door once a minute: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs sample-system-<cell>" shows them.
+      attach: false
       env:
         IFP_SERVICE: sys-sample-dashboard
         DOOR_URL: "http://api-door-<cell>:<systems_port>"
@@ -1488,6 +1518,9 @@ cell:
       volumes: []
       ports: []
       profile: ""
+      # Always on, it logs every event the always-on loops write: hundreds of lines in the first minutes, which would push
+      # the welcome text off the screen (JWL-08). "docker compose logs audit-service-<cell>" shows them.
+      attach: false
       env:
         AUDIT_DB_HOST: audit-db-<cell>
         AUDIT_DB_NAME: audit

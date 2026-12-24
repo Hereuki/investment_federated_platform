@@ -1,6 +1,7 @@
 """Shared fixtures of the unit tests (level L1: no network but the loopback).
 
 The skeleton fixtures (ENV_OF_MODE, set_env, start) start the instances that are still stubs.
+The systems instance has its own fixtures in tests/test_systems.py.
 The agents instance is built from its parts (app.startup.build_runtime, app.api.create_agents_app)
 with:
 - a key folder as keys-init writes it, new for every test: an assertion key for every caller
@@ -109,7 +110,7 @@ ENV_OF_MODE = {
 }
 
 MODES = list(ENV_OF_MODE)
-STUB_MODES = ["steward", "systems", "xregion"]
+STUB_MODES = ["xregion"]  # systems: tests/test_systems.py (33); steward: tests/test_steward.py (31)
 
 # Variables Python and pytest need themselves; everything else is removed before a test.
 _KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")

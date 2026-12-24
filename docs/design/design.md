@@ -467,10 +467,11 @@ refused. "Purpose" is one of a short list defined in `policy/` (for example "ans
 
 ### 4.5 Reopening an old answer, and follow-up questions
 
-Django asks `ask-service`, which obtains a fresh session token for the same context and calls the query API's
-`reopen_answer` operation. The query API - the only reader of the restriction list - asks `audit-service` for
-the stored answer, presenting the session token; **`audit-service` itself checks owner and wall scope** before
-releasing it (fix B2). The query API then applies today's restrictions. If any cited fact has since been
+Django asks `ask-service`, which obtains a fresh session token for the same context and asks `audit-service`
+for the stored answer, presenting the session token; **`audit-service` itself checks owner and wall scope** before
+releasing it (fix B2). `ask-service` then hands the stored envelopes to the query API's `restriction_check` - the
+query API is the only reader of the restriction list - which names the facts restricted today
+(`api/ask-service.md` 5.6, `api/query-api.md` 5.5). If any cited fact has since been
 restricted, the text is not shown - only "this answer relied on information that has since been restricted;
 ask again". If the person no longer holds the context, the generated title stays in their list and the
 content does not open.

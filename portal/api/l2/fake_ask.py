@@ -279,7 +279,44 @@ async def read_turn(turn_id: str, request: Request, caller: Caller = Depends(POR
             "created_at": "2026-12-21T09:14:40Z", "finished_at": "2026-12-21T09:15:31Z"}
 
 
+FEEDBACK_PAIRS = {(1, "helpful"), (-1, "wrong"), (-1, "stale"), (-1, "missing_source"), (-1, "should_not_see")}
+
+
+@app.post("/v1/turns/{turn_id}/feedback")
+async def feedback(turn_id: str, request: Request, caller: Caller = Depends(PORTAL),
+                   person: KeycloakClaims = Depends(PERSON)):
+    """api/ask-service.md 5.7: the owner, exactly rating and category in one of the five pairs,
+    an answered turn (branch 32)."""
+    await record(request, person)
+    turn = owned(turn_id, person)
+    try:
+        body = json.loads(await request.body())
+    except ValueError:
+        raise refuse(422, "validation_failed") from None
+    if not isinstance(body, dict) or set(body) != {"rating", "category"} or isinstance(body.get("rating"), bool) \
+            or (body.get("rating"), body.get("category")) not in FEEDBACK_PAIRS:
+        raise refuse(422, "validation_failed")
+    if turn.get("final", "answered") != "answered":
+        raise refuse(409, "turn_not_answered")
+    return {"turn_id": turn_id, "rating": body["rating"], "category": body["category"],
+            "created_at": "2026-12-21T09:20:05Z"}
+
+
 # ------------------------------------------------------------------ for the test runner only
+
+
+@app.api_route("/v1/steward/{rest:path}", methods=["GET", "POST", "DELETE"])
+@app.api_route("/v1/oversight/{rest:path}", methods=["GET", "POST", "DELETE"])
+async def steward_and_oversight(rest: str, request: Request, caller: Caller = Depends(PORTAL),
+                                person: KeycloakClaims = Depends(PERSON)):
+    """5.9 of ask-service, as the portal sees it (PRT-23): answered with what arrived, so the runner
+    can compare. A decision is refused as oversight-service would refuse one person deciding alone."""
+    await record(request, person)
+    if rest.endswith("/decision"):
+        raise IfpError(403, "same_person", "A second person must decide; you cannot decide your own request.")
+    status = 201 if request.method in ("POST", "DELETE") else 200
+    return JSONResponse(status_code=status, content={"echo": request.scope["raw_path"].decode("ascii"),
+                                                     "query": request.scope["query_string"].decode("ascii")})
 
 
 @app.get("/_test/requests")

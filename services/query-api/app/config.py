@@ -99,6 +99,10 @@ class StewardSettings(QuerySettings):
     # STEWARD_ALLWALLS_ONTOP_URL: Address of the all-walls steward Ontop endpoint.
     steward_allwalls_ontop_url: str
 
+    # ---- api/query-api.md, section 3, with its default (the topology does not set it)
+    # STEWARD_ROW_LIMIT: most rows of one steward query.
+    steward_row_limit: int = Field(default=1000, ge=1, le=10000)
+
 
 class SystemsSettings(QuerySettings):
     """systems-query-<cell>: the door for other registered internal systems."""
@@ -113,6 +117,15 @@ class SystemsSettings(QuerySettings):
     serving_db_name: str
     # BUILD_CREDS_DIR: Folder with one credential file per live build (tokens.md, section 6).
     build_creds_dir: str
+
+    # ---- api/query-api.md, section 3, with their defaults (the topology does not set them)
+    # QUERY_ENGINE: how a compiled graph template is run: through the build's slot (ontop) or
+    # as the template's stored SQL on serving-db (translated_sql, the reserved fall-back).
+    query_engine: Literal["ontop", "translated_sql"] = "ontop"
+    # BUILD_DB_POOL_MAX: connections per build at most (the build's reader may have 8; the slot takes 4).
+    build_db_pool_max: int = Field(default=4, ge=1, le=4)
+    # MCP_ALLOWED_HOSTS: host names the MCP library answers to.
+    mcp_allowed_hosts: str = "*"
 
 
 class XregionSettings(QuerySettings):

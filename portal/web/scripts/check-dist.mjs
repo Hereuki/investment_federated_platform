@@ -31,8 +31,11 @@ if (!all.some((n) => n.endsWith(".js"))) problems.push("no script in dist/assets
 
 // Strings that name another origin but are never requested: XML namespaces (www.w3.org),
 // links in library error messages (react.dev, reactrouter.com, github.com) and the dummy
-// base React Router parses relative paths against (http://localhost, no port).
+// base React Router parses relative paths against (http://localhost, no port). And the platform's
+// ontology namespace (https://ifp.example, a name, not a host: generated-layout.md), which the
+// steward query console writes in its example query's PREFIX line (branch 31).
 const NEVER_REQUESTED = new Set([
+  "https://ifp.example",
   "http://www.w3.org",
   "https://react.dev",
   "https://reactrouter.com",

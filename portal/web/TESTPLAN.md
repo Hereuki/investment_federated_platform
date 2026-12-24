@@ -56,21 +56,65 @@ The type check and the unit tests also run when the front door is built
 | W20 | the sentence, reference and action are the same as HTTP error and as `error` event | `screens.test.tsx` (HTTP 403 with reference); `conversation.test.tsx` (event with reference and "Try again"); one component, `RefusalPanel` |
 | W21 | a code missing from the table: its `message` and "(code: ...)" | `text.test.ts` |
 | - | every code of portal.md 6, 7.4, 7.7 and 8.4 has an entry in `src/text/refusals.ts` | `text.test.ts` |
-| W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (the build flow itself: branch 27, WEB-14) |
+| W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (false); `buildOne.test.tsx` (true, and the build flow itself, WEB-14) |
 | W23 | 401 on any call: data dropped, `/signin?next=<route>` | `http.test.ts`; `screens.test.tsx` |
 | W25 | 403 `csrf_failed`: one `GET /api/v1/me`, one retry, then the error | `http.test.ts` |
 | W26 | `/signin?error=` each of the four codes | `screens.test.tsx` |
 | W27 | stored turn `restricted_since`, `erased`, `none`; 403 `not_entitled`; also `shown` without a receipt (not shown, never as verified) and `pending` (the stream opens) | `conversation.test.tsx` |
 | W29 | empty context list: the sentence of 5.2; Ask cannot be reached | `screens.test.tsx` |
 
+## Branch 27: "Build one" (WEB-14)
+
+| Id | Level | What | Where | Result |
+|---|---|---|---|---|
+| WEB-14 | L1 (component) | Ask with the Risk agent and an earlier date (as-of and as-known-on 30 Jun 2026): the stream's `no_build_for_time_pair` with `can_build` shows "No view exists for that date." and "Build one (takes minutes)"; the click sends the same question as a new turn (`conversation_id: null`) with `build_if_missing: true` and the same time pair, agent and shown model routes; the new turn's progress lines "Building a view for that date: queued / building / testing / ready. This takes minutes.", each replacing the one before, no answer text before `done`; then "Evidence verified", the Time tab "True as of 30 Jun 2026, as known on 30 Jun 2026", the Withheld tab names `internal.engagements` as left out | `src/screens/buildOne.test.tsx` | pass |
+| WEB-14 | L4 | the same on the platform, in a browser | the server side: `services/ask-service/checks/build_on_request_check.sh`; the browser case: branch 36 (`tests/e2e`) | server side pass (integration of phase D, 52 s); the browser case: branch 36 |
+
+No screen code changed in branch 27: the "Build one" action, the progress lines and the
+left-out sentence were built in branch 23; branch 27 adds the test of the whole flow. Measured
+with the image's `test` stage: type check clean, oxlint 0 warnings and 0 errors, 97 unit tests
+in 8 files pass, WEB-02: the committed client (66 files) equals the generated one.
+
+## Branch 31: the steward and oversight areas
+
+| Case | What | Where | State |
+|---|---|---|---|
+| W11 | each steward table loads through its relayed path, same-origin, no Authorization header | `stewardship.test.tsx` "the steward area" | passes; the e2e half (real sign-ins) is branch 36 |
+| W15, WEB-20 | without an approved window the "All walls" switch asks for a second person and sends nothing; with one, a countdown shows the time left, the approval id is sent and walled rows appear; entity addresses shown as opaque ids; "My requests" asks with a reason from the list and cancels | `stewardship.test.tsx` "all walls for a data steward" | passes (L1); WEB-20 as L4 with the real platform: `services/oversight-service/checks/stack_check.sh` (API path) and branch 36 (browser), not run yet - integration |
+| W16, WEB-21 | the forms post the bodies of 5.9 (add, lift with `reason_code` in the query, erasure), no free-text field; the screen says a second person must decide, offers no Approve on one's own request, and shows the platform's `same_person` refusal when bypassed; the execution in words | `stewardship.test.tsx` "the oversight area" | passes (L1); L4 half as WEB-20 |
+| W24 | 403 `fresh_sign_in_required`: "Sign in again" loads `/api/v1/auth/login?fresh=1&next=<route>` | `stewardship.test.tsx` | passes |
+| W28 | an area opened by its address without the role: the refusal panel, no table, no menu entry | `stewardship.test.tsx` | passes |
+## Branch 32 (feat/portal-history-and-reopen)
+
+WEB-15, WEB-16, WEB-19 and WEB-22 are L4 cases (a browser on the running platform; branch 36's e2e
+job owns the suite). Their L1 parts are unit tests in `src/screens/history.test.tsx`. On the
+running platform: `checks/history_browser.sh` (Chromium: W5, W7, WEB-15's forced context id,
+WEB-16 first half, WEB-19, WEB-22) and `portal/api/checks/history_check.sh` (the API half, with
+the restriction step of WEB-16, possible since branch 31). Both pass on the full stack (integration of
+phase D, `ifp-main`, stub): `history_browser.sh` 23 ok in 10 to 11 s, three runs in a row. Its first
+run failed: the walk waited for "Evidence verified" while the first answer was still on the page and
+clicked that turn's feedback 200 ms before the follow-up folded it away; it now waits until the first
+answer's view is gone.
+
+```
+COMPOSE="docker compose -p ifp-main" sh portal/web/checks/history_browser.sh
+```
+
+| Id / # | What | Test | Result |
+|---|---|---|---|
+| WEB-15 (L1 part) | not entitled (forced context id, as HTTP error on Ask), view too stale, no model permitted, feed not running (`live_db_unavailable`), not recorded: one plain sentence each, with the reference, never an empty answer | `history.test.tsx` "the refusals of WEB-15" (6 tests) | pass; L4 not run yet - integration |
+| WEB-16 (L1 part) | History: open a conversation, the answer reopens (fresh read); after a restriction `restricted_since` shows the question and "This answer relied on information that has since been restricted. Ask again." only, nothing to rate | `history.test.tsx` "History" | pass; L4 (with a real restriction, branch 31 merged) not run yet - integration |
+| WEB-19 (L1 part), W6 | "Helpful" sends `{rating: 1, category: "helpful"}` with CSRF; "Not helpful" offers the four reasons and no text field exists; "Out of date" sends `stale`; "I should not be able to see this" answers "Thank you. Compliance has been told."; a given feedback shows as given; `turn_not_answered` its sentence | `history.test.tsx` "feedback under an answer" | pass; L4 not run yet - integration |
+| WEB-22 (L1 part) | Help explains as-of and known-at, verified, withheld, live, which model answered, and that walls in a view of an earlier date are today's; it makes no call of its own | `history.test.tsx` "Help" | pass; L4 not run yet - integration |
+| W5 | follow-up: the request carries the conversation id, the conversation's agent and its time pair (latest and fixed), the model route line above the box; no agent or time chip; disabled while a turn runs and opened at `done`; no model permitted: Send disabled, nothing sent; `conversation_pinned` keeps the text and shows the sentence | `history.test.tsx` "the follow-up box" | pass |
+| W7 | pin / unpin under an answer (PUT, DELETE); History grouped by context, filter, "Show archived", Archive / Restore (PATCH with CSRF), titles only, no turn read for the list, titles still listed when the platform is down; Library lists pins, Unpin (DELETE with CSRF), a pin opens its conversation at that turn (`?turn=`), no saved questions, no shared links | `history.test.tsx` "History", "Library", "pin under an answer" | pass |
+
 ## Not in this branch
 
 | Case | Delivered by |
 |---|---|
 | WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
-| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14; 31: WEB-20, WEB-21; 32: WEB-15, 16, 19, 22; 36: the rest) |
-| W5, W6, W7 (follow-up, feedback, pin, History, Library) | branch 32; the screens are placeholders here |
-| W11, W15, W16, W24, W28 (steward and oversight) | branch 31 |
+| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14, at L1 above; 36: the rest). WEB-20, WEB-21 (branch 31) and branch 32's WEB-15, 16, 19, 22: above |
 | W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |
 | Graph tab | a later branch (React Flow with elkjs); the tab says so |
 

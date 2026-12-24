@@ -71,6 +71,7 @@ On `ifp-main` (both cells, stub route, shared with the barrier-test writer), Chr
 | `docker run` in the network namespace of a second edge with the new web build (no host ports) | 51 passed, 5 skipped, 1 xfailed | 204 s | 368 MiB (limit 2048 MiB) |
 | `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main --profile test run --rm e2e`, first run (Compose built `ifp/python-base`, `ifp/edge` and `ifp/e2e` and recreated `edge` with the new web build) | 51 passed, 5 skipped, 1 xfailed | 128 s | 359 MiB |
 | the same, second run (nothing built or recreated) | 51 passed, 5 skipped, 1 xfailed | 149 s; 174 s | 287 MiB |
+| the same, third run, on the committed suite (only `ifp/e2e` rebuilt; nothing recreated; the machine busy with the other suite) | 51 passed, 5 skipped, 1 xfailed | 260 s; 304 s | 255 MiB |
 
 Before the Graph tab existed, the first run on the unchanged platform: 49 passed, 2 failed (WEB-24 and
 the WEB-20 race above), 132 s. A question on the stub route is answered in about 2 s.

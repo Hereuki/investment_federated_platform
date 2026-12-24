@@ -25,7 +25,7 @@ key and no stored content.
 | Item | Value |
 |---|---|
 | Source | `portal/web/` |
-| Stack | React 19.3, Vite 8, TypeScript; TanStack Query (data), TanStack Table 9 (tables), React Flow 13 with elkjs (the node-and-link picture); React Router for the routes. Exact versions are pinned in `package-lock.json` |
+| Stack | React 19.3, Vite 8, TypeScript; TanStack Query (data), TanStack Table 9 (tables), React Flow 13 with elkjs (the node-and-link picture); React Router for the routes; Mantine 9 for the components and the theme, with Inter bundled (branch 38). Exact versions are pinned in `package-lock.json` |
 | Built by | stage 1 of `deploy/images/edge/Dockerfile` (`node:26-alpine`): `npm ci`, `npm run build` |
 | Served by | `edge`, from `/srv/web`, on `http://localhost:8080` (EU) and `http://localhost:8081` (US). The same files serve both cells (`edge.md`, section 5) |
 | Development | `web-dev` (`ifp/web-dev`, `portal/web/Dockerfile`, profile `dev`): `npm run dev -- --host 0.0.0.0 --port 5173`, reached through `edge` (`edge.md`, section 10) |

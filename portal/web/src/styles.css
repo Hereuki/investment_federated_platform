@@ -14,6 +14,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Mantine marks a focused field by its border only; the portal shows a ring as on every other
+   control (a visible focus for the keyboard, WEB-25). */
+.mantine-Input-wrapper .mantine-Input-input:focus,
+.mantine-Input-wrapper .mantine-Input-input:focus-visible {
+  outline: 2px solid var(--ifp-action);
+  outline-offset: 1px;
+}
+
 button:not([class*="mantine-"]),
 .button {
   font: inherit;

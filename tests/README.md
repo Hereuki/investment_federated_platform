@@ -1,198 +1,102 @@
 # tests
 
-Tests that do not belong to one service. Everything here runs in containers. Nothing needs
-Python, Node or any other tool on the host.
+Tests that do not belong to one element, and where the other tests are. Everything runs in
+containers. Nothing needs Python, Node or any other tool on the host. Every command runs from the
+repository root.
 
-## Where the tests are
+## The levels
 
-| Tests | Where | How they run |
+`docs/test-plans/README.md`, section 1, defines them. In short:
+
+| Level | What is tested | How it runs |
 |---|---|---|
-| Unit tests of one service | `services/<name>/tests`, `agents/<name>/tests`, `portal/api/tests` | In the `test` stage of that image: `docker build -f <folder>/Dockerfile --target test .` |
-| Unit tests of the shared package | `libs/ifp_common/tests` | `docker build -f deploy/images/python-base/Dockerfile --target test .` |
-| Checks of the Compose files against the topology | `tests/compose` | `docker build -f tools/render.Dockerfile --target test .` |
-| Checks of the running skeleton | `tests/skeleton` | section "Skeleton checks" below |
-| Checks of the real embedding server | `tests/embedding` | section "Embedding checks" below |
-| `model-fetch` against the real model site | `services/model-fetch/checks` | `sh services/model-fetch/checks/real.sh` (`services/model-fetch/README.md`) |
-| Tests of the whole running platform | the five image folders below | Containers of the Compose profile `test` |
+| **L1** unit | One element alone, everything around it faked | In the `test` stage of its image: `docker build -f <folder>/Dockerfile --target test .`. A failed test fails the build |
+| **L2** service with its database | One service against a real database of the right kind | The service's own small Compose file (`<folder>/compose.test.yaml`), in a throw-away project |
+| **L3** one question end to end | The services on one question's path, the stub model, real tokens and audit | The element's `checks/l3.sh`, in a throw-away project |
+| **Stack checks** | One element on the running platform | `<folder>/checks/*.sh` (about twenty folders), after the one command |
+| **L4** full suites | Every barrier, every contract, the browser | The jobs of the Compose profile `test`, and `tests/wall/check.sh` (the folders below) |
 
-Every command runs from the repository root. A failed test fails the build.
+The L1 tests of an in-house Python element need its base image in the local image store: run the
+one command once, or `docker compose build python-base` (for an agent also `agent-runtime`). Then
+add `--build-context ifp/python-base=docker-image://ifp/python-base` (and for an agent
+`--build-context ifp/agent-runtime=docker-image://ifp/agent-runtime`) to the `docker build` command.
 
-The unit tests of a service need the base image in the local image store first:
-`docker compose build python-base` (for an agent also `docker compose build agent-runtime`).
-Then add `--build-context ifp/python-base=docker-image://ifp/python-base` to the
-`docker build` command when the base image is not found.
+## The full suites on the running platform
+
+Start the platform with the stub model and wait for the welcome text:
+
+```
+IFP_LOCAL_ROUTE=stub docker compose up --build -d
+docker compose wait welcome
+```
+
+Every command below carries `IFP_LOCAL_ROUTE=stub`, so Compose does not recreate the services the
+setting changes. Run the suites with `run --rm`: `docker compose --profile test up` would also start
+the run-once jobs at once.
+
+| Order | What | Command | Last measured |
+|---|---|---|---|
+| 1 | The welcome check, **first**, with no browser open on the platform (JWL-08 reads the console as a person sees it) | `sh services/welcome/checks/stack_check.sh` | all ok, about 4 minutes |
+| 2 | The browser suite through the real front door (57 cases, both cells) | `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm e2e` | 52 passed, 4 skipped, 1 expected failure (cross-region), 2 to 4 minutes |
+| 3 | The contract suites of the systems door | `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm contract-tests-eu` (and `-us`) | ok 9 each, under 30 s |
+| 4 | The barrier suite, with the hostile agent | `IFP_LOCAL_ROUTE=stub sh tests/wall/check.sh --hostile` | ok 230, 4 expected failures (cross-region), about 25 minutes |
+| 5 | The audit trail of each cell | `docker compose exec audit-service-eu python -m app.cli verify` (and `-us`) | `intact` |
+
+Another project name: `COMPOSE="docker compose -p <name>"` for the stack checks, `PROJECT=<name>`
+for `tests/wall/check.sh`.
+
+Things to know:
+
+- **`E2E_GATE=true`** adds the browser case that builds a view on request (WEB-14's "Build one"). It
+  uses one of `rob.risk`'s three builds of the day, and the build stays live for 24 hours. The
+  build-on-request check (`services/ask-service/checks/build_on_request_check.sh`) uses all three
+  and needs both spare slots idle, so the two need separate fresh volumes on the same day.
+- **`--hostile`** stops `agent-client-m001-eu` for its run, starts `agent-hostile-eu` in its place
+  (Compose profile `hostile`), and puts the real agent back at the end.
+- **The oversight check destroys a key**: run `ACL08=1 sh services/oversight-service/checks/stack_check.sh`
+  last.
+- The order and results of every stack check at the last clean run are in `docs/runbook.md`,
+  section 4.
 
 ## The folders here
 
 | Folder | Image | Containers | What it does |
 |---|---|---|---|
-| `compose/` | none | none | Compares the Compose files with `docs/contracts/topology.yaml` and the hand-over rules. |
-| `skeleton/` | `ifp/skeleton-checks` | its own Compose file, not part of the platform | Checks the running skeleton: barriers between the networks, the front door, a demo sign-in. |
-| `embedding/` | `ifp/embedding-checks` | its own Compose file, not part of the platform | Checks the real embedding server on the fetched model files: 384 numbers, the same text gives the same vector, limits, no network, read-only volume. |
-| `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` | Stands in for the hosted model API, so the hosted route is tested without a key (built in branch 29; `tests/fake-anthropic/README.md`). |
-| `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` | An agent that breaks the rules on purpose. It takes the place of `agent-client-m001-<cell>` (`sh tests/wall/check.sh --hostile`). |
-| `wall/` | `ifp/wall-tests` | `wall-tests-<cell>` | The barrier suite: the job (an unregistered caller on control and front) and `check.sh`, which also probes every container from inside, searches every store and log for the markers and runs the hostile agent. |
-| `contract/` | `ifp/contract-tests` | `contract-tests-<cell>` | Generated requests against the OpenAPI documents an outside system reaches through the systems door (QRY-27). |
-| `e2e/` | `ifp/e2e` | `e2e` | Will hold the browser tests through the real front door. |
+| `e2e/` | `ifp/e2e` | job `e2e` (profile `test`) | The browser suite: Playwright through the real front door, as the demo users (WEB-07 to WEB-25). `tests/e2e/README.md` |
+| `wall/` | `ifp/wall-tests` | job `wall-tests-<cell>` (profile `test`) | The barrier suite: an unregistered caller on each network; every container's network view probed from inside; refusals; every store and log searched for planted markers; the hostile agent's run. `check.sh` drives all seven parts from the host |
+| `contract/` | `ifp/contract-tests` | job `contract-tests-<cell>` (profile `test`) | Generated requests against every OpenAPI document an outside system reaches through the systems door (QRY-27) |
+| `hostile-agent/` | `ifp/agent-hostile` | `agent-hostile-<cell>` (profile `hostile`) | An agent that breaks the rules on purpose, in the place of `agent-client-m001-<cell>`. Judged by part 7 of the barrier suite |
+| `fake-anthropic/` | `ifp/fake-anthropic` | `fake-anthropic-<cell>` (profile `test`) | Stands in for the hosted model API, so the hosted route is tested with `fake-key`, never a real key |
+| `local-model/` | none (third-party image) | none | Checks of the local model `local-llm-<cell>`: answers, tool calls, speed, the owner's pass marks (`checks/stack_check.sh`) |
+| `semantics/` | none (a build) | none | Checks the semantic source files: the ontology, data products, agents, systems and policies: `docker build -f tests/semantics/Dockerfile --target test .` |
+| `compose/` | none | none | Compares the Compose files with `docs/contracts/topology.yaml` and the hand-over rules: `docker build -f tools/render.Dockerfile --target test .` (and `--target check`) |
+| `embedding/` | `ifp/embedding-checks` | its own Compose file | Checks the real embedding server on the fetched model files (below) |
+| `skeleton/` | `ifp/skeleton-checks` | its own Compose file | The checks of the empty skeleton (branch 01), kept for the record (below) |
 
-## Skeleton checks
-
-Start the platform first and wait for the welcome text. The checks change nothing in the
-platform. They need Docker only. No check container mounts the Docker socket or a folder.
-
-### In one go
-
-With a POSIX shell (Linux, macOS, Git Bash, WSL):
-
-```
-sh tests/skeleton/check.sh
-```
-
-It prints one line per check and ends with `skeleton checks: all hold` and exit code 0, or
-with the number of failed checks and exit code 1. It takes about two minutes*.
-
-| Part | What it shows |
-|---|---|
-| 1 all healthy | every container of the default start exists, every service is running and healthy, every job ended with code 0, no container was restarted or stopped for lack of memory (`docs/contracts/topology.md`, section 5.5); every volume a container uses has a name (section 5.6) |
-| 2 ports | only `127.0.0.1:8080`, `8081`, `8082`, `8090` and `8091` are published |
-| 3 barriers by name | from inside 12 containers: allowed pairs connect, forbidden pairs do not. Every name asked for must be a service of the platform, so a misspelt name fails |
-| 4 barriers by IP address | forbidden pairs do not connect by address either |
-| 5 front door | placeholder pages on 8080 and 8081, sign-in pages of realm `ifp` on 8082, a demo user of each cell signs in, a wrong password is refused, `/admin/` and the master realm are 404 |
-| 6 no administrator | the realm `master` of Keycloak has no user |
-
-### The same with plain docker commands
-
-These work in any shell, also PowerShell.
-
-All healthy. Every line must read `running healthy 0` or `exited  0`:
-
-```
-docker compose ps -a --format "{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}"
-```
-
-All there. The first command lists the services of the start, the second the containers.
-Leave out the `image-` lines of the first list (they only build an image). Then both lists
-must hold the same names:
-
-```
-docker compose config --services
-docker compose ps -a --format "{{.Service}}"
-```
-
-Named volumes only. The command prints one line per container and mount: container, type,
-volume, path. Every volume name must start with `ifp_`. A name of 64 hex digits is a volume
-Docker made by itself, for a volume path an image declares and nothing covers:
-
-```
-docker inspect --format '{{$c := .Name}}{{range .Mounts}}{{println $c .Type .Name .Destination}}{{end}}' $(docker compose ps -a -q)
-```
-
-Published ports. A published port is written with an arrow, for example
-`127.0.0.1:8090->8090/tcp`; a port without an arrow is not published. Only three lines may
-have an arrow: `edge` (8080 to 8082), `api-door-eu` (8090) and `api-door-us` (8091). Each
-must start with `127.0.0.1:`:
-
-```
-docker compose ps --format "{{.Service}} {{.Ports}}"
-```
-
-Barriers and front door. Every line must start with `ok`. Every container must end with
-code 0:
-
-```
-docker compose -f tests/skeleton/compose.yaml up --build
-docker compose -f tests/skeleton/compose.yaml ps -a --format "{{.Service}} {{.ExitCode}}"
-docker compose -f tests/skeleton/compose.yaml down
-```
-
-No administrator. The line for `master` must end with `0`:
-
-```
-docker compose exec -T identity-db psql -U postgres -d keycloak -At -c "select r.name, count(u.id) from realm r left join user_entity u on u.realm_id = r.id group by r.name"
-```
-
-### How the barrier checks work
-
-`tests/skeleton/compose.yaml` holds one small container per place to look from. Each joins
-the network view of one running platform container (`network_mode: "container:..."`). It
-sees the names and the routes that container sees, no more and no fewer. Then
-`netprobe.py` tries to open connections:
-
-- `allow=<host>:<port>` must connect;
-- `deny=<host>:<port>` must not: no name, no route, refused or no answer. The line printed
-  says which. A misspelt name would also give "no name", so `check.sh` first checks that
-  every name in `compose.yaml` is a service of the platform.
-
-The pairs checked are taken from the network tables of `docs/contracts/topology.md`,
-section 3. Among the forbidden ones:
-
-| From | Must not reach |
-|---|---|
-| an agent | any database, another agent, the policy engine, the model servers, Keycloak, the other cell, the internet |
-| the portal | the query API, the session service, the serving and record databases, the other cell, the internet |
-| the query API | the record database, the audit database, the tick stream, the other cell, the internet |
-| an Ontop slot | the record database, the other cell, the internet |
-| the model gateway and the local model | the internet, the other cell |
-| the sample system | everything but its systems door |
-| the cross-region broker | every database |
-
-`1.1.1.1:443` and `example.com:443` stand for "the internet". Only a connection attempt is
-made; nothing is sent. Such a line also holds on a machine with no internet at all.
-
-To try one more pair by hand:
-
-```
-docker compose -f tests/skeleton/compose.yaml run --rm from-agent-eu deny=record-db-eu:5432 allow=query-api-eu:8000
-```
-
-### What these checks do not show
-
-- They show that a connection cannot be opened. They do not show what a service answers to
-  a caller that may connect but is not allowed: the services are stubs.
-- A barrier is checked from 12 places, not from all 102 services. `tests/compose` checks
-  the network list of every service against the topology.
-- The pages are fetched by a small HTTP client, not by a browser*.
+Each folder has its own `README.md` and `TESTPLAN.md`.
 
 ## Embedding checks
 
-They start the real embedding server twice, on the model files that `model-fetch` put into
-the volume `ifp_models`, on a network with no route out, and ask it questions. The platform
-must have been started once (for the volume); it does not have to run. Nothing of the
-platform is changed.
-
-Any shell:
+They start the real embedding server on the model files that `model-fetch` put into the volume
+`ifp_models`, on a network with no route out. The platform must have been started once (for the
+volume); it does not have to run.
 
 ```
 docker compose -f tests/embedding/compose.yaml up --build --abort-on-container-exit --exit-code-from checks
 docker compose -f tests/embedding/compose.yaml down
 ```
 
-With a POSIX shell, and with more checks (no download, no write to the volume, a start with
-no network at all):
+With a POSIX shell, and with more checks (no download, no write to the volume, a start with no
+network at all): `sh tests/embedding/check.sh`. Every line must start with `ok`;
+`tests/embedding/README.md` says what the lines mean.
 
-```
-sh tests/embedding/check.sh
-```
+## The skeleton checks (branch 01)
 
-Every line must start with `ok`. `tests/embedding/README.md` says what the lines mean and
-what the server really answers.
-
-## Skeleton state of the test profile
-
-The five image folders are **stubs** in this branch.
-
-- `hostile-agent` starts, answers `GET /healthz` and `GET /readyz` with 200, and answers 501 on
-  every other path. (`fake-anthropic` is the real stand-in since branch 29.)
-- `wall`, `contract` and `e2e` are jobs. Each logs `skeleton: nothing to do yet` and exits 0.
-  They test nothing yet. An exit code of 0 says only that the image starts.
-
-Each folder has its own `README.md` and `TESTPLAN.md`. The real tests come with later branches.
-
-```
-docker compose --profile test up --build
-```
-
-The hostile agent uses the name and the key of `agent-client-m001-<cell>`. Stop that
-container before the hostile agent is used: `docker compose stop agent-client-m001-<cell>`.
-
-\* Not measured on more than one machine, or not tried.
+`sh tests/skeleton/check.sh` checked the empty skeleton: all containers healthy, the five ports,
+barriers between the networks from 12 places, the front door's placeholder pages and stub answers,
+no Keycloak administrator. **It no longer fits the finished platform**: its front-door part expects
+the placeholder pages and "not built yet" (501) answers, and it reads only the project `ifp`. What
+it checked is now covered, from every container and in more depth, by the barrier suite (parts 2
+and 3: networks, ports, the front door's paths, Keycloak's admin console), the front-door check
+(`deploy/images/edge/checks/stack_check.sh`) and the Keycloak check
+(`deploy/images/keycloak/tests/stack.sh`).

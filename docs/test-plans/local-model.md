@@ -30,8 +30,8 @@
 | LLC-01 | L3 | Start the container with the fetched file | Healthy; the health check turns healthy only after the model is loaded | fix H3 |
 | LLC-02 | L3 | A plain chat request from the gateway's network | An answer in the OpenAI-compatible shape | shape 5 |
 | LLC-03 | L3 | A chat request with one tool defined and a prompt that needs it | A well-formed tool call, or a plain answer; never a malformed response. The rate of well-formed tool calls over the contracts' test questions is **recorded**, not gated* | risk 3 |
-| LLC-04 | L3 | "Write the answer" requests built from the envelopes of the Risk test questions (`guided` mode) | Every figure in the answer appears in the envelopes; citations point at existing facts. The pass rate is recorded and must reach the mark the owner sets* | decision D4 |
-| LLC-05 | L3 | Measure the time to answer the slice question on the processor | The time is recorded in `docs/runbook.md` against the owner's pass mark* | section 11 item 10 |
+| LLC-04 | L3 | "Write the answer" requests built from the envelopes of the Risk test questions (`guided` mode) | Every figure in the answer appears in the envelopes; citations point at existing facts. The pass rate is recorded and must reach the owner's mark: at least 0.75 (decided in branch 37; `LLC04_PASS_MARK`) | decision D4 |
+| LLC-05 | L3 | Measure the time to answer the slice question on the processor | The time is recorded in `docs/runbook.md`; a warm answer must take at most 30 s, the owner's mark (decided in branch 37; `LLC05_PASS_MARK_SECONDS`). The first answer after a start, while the model warms up, is measured and reported, not judged | section 11 item 10 |
 | LLC-06 | L3 | Thinking mode | Off: responses carry no reasoning block | brief, models |
 | LLC-07 | L4 | From `local-llm-eu`: resolve an internet host, `serving-db-eu`, `local-llm-us` | No route | decision Q6 |
 | LLC-08 | L4 | From anything but the gateway: connect to `local-llm-eu` | No route | design 7.2 |

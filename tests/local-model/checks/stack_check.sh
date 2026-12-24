@@ -28,7 +28,8 @@
 #   3  llama: LLM-32, ARK-12, LLC-14, LLC-05 one slice turn through ask-service (checks/
 #      stack_llc.py llama), and the agent runtime's own slice check with the real model
 #      (agents/_runtime/checks/slice_check.sh)
-#   4  llama: LLC-10 ten slice turns in a row; memory.peak of local-llm-eu against 3584 MiB,
+#   4  llama: LLC-10 ten slice turns in a row, LLC-05 each within the owner's mark (30 s, or
+#      LLC05_PASS_MARK_SECONDS; the first turn of step 3 is reported, not judged); memory.peak of local-llm-eu against 3584 MiB,
 #      oom_kill 0, no restart (FIGUREs)
 #   5  llama: LLC-11 stop local-llm-eu; a walled turn fails and goes nowhere else; start again
 #   6  stub: LLC-12 /readyz local_route true; stop local-llm-eu; the slice turn is answered by
@@ -61,7 +62,7 @@ collect() { failures=$((failures + $(grep -c '^FAIL' "$1"))); grep '^FIGURE ' "$
 { sed '/^if __name__ == "__main__":/,$d' "$root/services/ask-service/checks/slice_check.py"
   cat "$here/stack_llc.py"; } > "$TMP/llc.py"
 person() { $COMPOSE exec -T portal-eu python - signin < "$root/services/ask-service/checks/slice_check.py" | tr -d '\r'; }
-turns() { $COMPOSE exec -T -e "PERSON_TOKEN=$PERSON" portal-eu python - "$1" < "$TMP/llc.py" | tr -d '\r'; }
+turns() { $COMPOSE exec -T -e "PERSON_TOKEN=$PERSON" -e "LLC05_PASS_MARK_SECONDS=${LLC05_PASS_MARK_SECONDS:-30}" portal-eu python - "$1" < "$TMP/llc.py" | tr -d '\r'; }
 wait_healthy() {   # wait_healthy <service> <seconds>
   local id status n=0
   id="$(cid "$1")"

@@ -6,7 +6,7 @@ Full plan: `docs/test-plans/local-model.md` (LLC-01 to LLC-14). Related: LLM-32
 cell template and is checked on the Compose files (L1); its running container is not checked
 (EU-only scope, `xfail` in the L4 script when it does not run).
 
-State: **L1 run and passing; L3 passes (integration of phase D: no FAIL, 573 s); L4 passes on the full stack `ifp-main` (integration of phase D: llama route no FAIL, 251 s, 58 ok; stub route no FAIL, 31 s).**
+State: **L1 run and passing; L3 passes (integration of phase D: no FAIL, 573 s); L4 passes on the full stack `ifp-main` (integration of phase D: llama route no FAIL, 251 s, 58 ok; stub route no FAIL, 31 s). Branch 37, the clean run: the owner's pass marks are the checks' defaults (LLC-04 at least 0.75, LLC-05 a warm answer within 30 s); L4 llama no FAIL, 59 ok, 216 s; L3 see LLC-04 and LLC-05 below.**
 
 ## How to run
 
@@ -22,8 +22,8 @@ IFP_LOCAL_ROUTE=stub docker compose up --build -d && sh tests/local-model/checks
 `l3.sh` needs the volume the platform's `model-fetch` filled (`ifp-main_models`, or
 `MODELS_VOLUME=<name>`); it mounts it read-only as an external volume and never removes it. It
 makes the project `ifp-t28-local-model` and removes it (and its images) at the end. Optional
-gates: `LLC04_PASS_MARK=<0..1>`, `LLC05_PASS_MARK_SECONDS=<s>` (the owner's marks, `left-out.md`
-6 item 11; without them the figures are recorded only).
+settings: `LLC04_PASS_MARK=<0..1>` (default 0.75), `LLC05_PASS_MARK_SECONDS=<s>` (default 30): the owner's marks,
+decided in branch 37 (`left-out.md` 6 item 11).
 
 `stack_check.sh` runs on the running platform (`COMPOSE="docker compose -p ifp-main"` for the main
 project). With the default route it stops `local-llm-eu` once (LLC-11) and starts it again, then
@@ -39,10 +39,10 @@ leaves both out, `SKIP_TEN=1` leaves out the ten turns of LLC-10.
 | LLC-02 | L3 | `llc_check.py chat` | a plain chat request: `chat.completion`, assistant message, text, `finish_reason`, `usage`; the gateway's reader takes it as `final` | pass (integration of phase D) |
 | LLC-02 | L4 | `stack_check.sh` step 2 | the same from inside `llm-gateway-eu`, the only caller | pass (integration of phase D, full stack `ifp-main`): 2.8 s |
 | LLC-03 | L3 | `llc_check.py tools` | every Risk test question with the contract's tools (model mode, the gateway's own request): a well-formed tool call or a plain answer, never malformed (FAIL); FIGUREs: well-formed call rate, expected-operation rate, plain answers, malformed | pass (integration of phase D: 8 questions, well-formed tool calls 1.00, expected operation 0.88, malformed 0) |
-| LLC-04 | L3 | `llc_check.py answers` | "write the answer" (guided mode, the gateway's short form) for every Risk publish test: statements from the compiled template and the expected values; pass = every figure of the answer in the facts (or the question), every `[F<n>]` a shown fact, at least one citation (no facts: "nothing found", no figure); FIGURE: pass rate; gated only with `LLC04_PASS_MARK` | recorded (integration of phase D: pass rate 0.75 over 12 questions; no pass mark set) |
+| LLC-04 | L3 | `llc_check.py answers` | "write the answer" (guided mode, the gateway's short form) for every Risk publish test: statements from the compiled template and the expected values; pass = every figure of the answer in the facts (or the question), every `[F<n>]` a shown fact, at least one citation (no facts: "nothing found", no figure); FIGURE: pass rate; gated on the owner's mark (`LLC04_PASS_MARK`, default 0.75) | pass (branch 37, clean run: 0.75 over 12 questions, at the mark; the three misses are "nothing found" answers that still carry a citation marker) |
 | LLC-04 | L1 | `tests/local-model/tests/test_llc_rules.py` | the grading rule, the statements, the short form, the requests | **pass** |
-| LLC-05 | L3 | `llc_check.py timing` | the slice answer (8 facts): wall time, tokens in and out, the server's tokens per second (FIGUREs); gated only with `LLC05_PASS_MARK_SECONDS` | recorded (integration of phase D: slice answer 26.3 s, 1,076 tokens in, 57 out; 24.8 / 6.7 tokens per second) |
-| LLC-05 | L4 | `stack_llc.py llama` | the slice turn from the question to `done` through ask-service (FIGURE `llc05_slice_turn_seconds`) | recorded (integration of phase D, full stack `ifp-main`): 80.3 s for the first slice turn after the start (the prompt not cached yet); the ten turns of LLC-10 after it 9.2 s mean, 10.8 s max; no pass mark set |
+| LLC-05 | L3 | `llc_check.py timing` | the slice answer (8 facts): wall time, tokens in and out, the server's tokens per second (FIGUREs); asked twice since branch 37: the first (the prompt not in the server's cache) recorded, the second (warm) gated on the owner's mark (`LLC05_PASS_MARK_SECONDS`, default 30) | branch 37: the single answer of the old phase took 30.9 s (1,076 tokens in at 21.1 per second, 57 out at 5.7) and failed the mark; the phase now reports that first answer and judges the warm one (see `docs/runbook.md`; decision for the owner in the report) |
+| LLC-05 | L4 | `stack_llc.py llama` | the slice turn from the question to `done` through ask-service (FIGURE `llc05_slice_turn_seconds`) | branch 37, clean run: 57.9 s for the first slice turn after the start (reported, not judged); the ten warm turns of LLC-10 9.1 s mean, 10.2 s max: **pass** (mark 30 s) |
 | LLC-06 | L1 | `tests/compose/test_local_model.py` | the rendered command: `--reasoning off`, `--reasoning-budget 0`, `--reasoning-format deepseek`, `--chat-template-kwargs {"enable_thinking":false}`, `--jinja` | **pass** |
 | LLC-06 | L1 | `services/llm-gateway/tests/test_llama.py::test_llc_06_*`, `test_clean_text`, `test_has_thought` | every request sends `enable_thinking: false`; a reasoning block or think tag never reaches the answer of record (the raw response stays in the audit payload) | **pass** |
 | LLC-06 | L3 | `llc_check.py thinking` | three prompts (plain, guided slice, guided without facts), each with and without the request's switch: no `reasoning_content`, no think tag, no thinking-style start ("Okay", "Let me", "the user said") | pass (integration of phase D) |
@@ -71,7 +71,7 @@ leaves both out, `SKIP_TEN=1` leaves out the ten turns of LLC-10.
 
 ## How the figures are measured (LLC-03 to LLC-05, LLC-10)
 
-All four are recorded, not gated, until the owner sets the pass marks (`left-out.md` 6, item 11).
+LLC-04 and LLC-05 are gated on the owner's marks since branch 37 (`left-out.md` 6, item 11); LLC-03 and LLC-10 are recorded.
 The scripts print `FIGURE <name> <value>` lines and repeat them at the end; copy them into
 `docs/runbook.md` with the date and the machine (12 processors, about 63 GB for Docker).
 

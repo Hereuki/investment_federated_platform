@@ -11,9 +11,12 @@ Phases (argv[1]); the person's token is PERSON_TOKEN (phase signin of slice_chec
                 answered and verified, the model route local/llama shown before, an answer with
                 citations from the real model whose figures are in the verified envelope, every
                 citation verified, the receipt names the local model and its file, the time
-                from the question to done (FIGURE)
+                from the question to done (FIGURE; right after a start this is the first answer,
+                while the model warms up: measured and reported, not judged)
     stub        LLC-12: the same turn with LOCAL_ROUTE=stub: answered, engine stub
-    ten         LLC-10 (L4): ten slice turns in a row, each answered (FIGUREs: times)
+    ten         LLC-10 (L4): ten slice turns in a row, each answered (FIGUREs: times);
+                LLC-05 (L4): each of these warm turns within the owner's mark,
+                LLC05_PASS_MARK_SECONDS, default 30 (branch 37)
     down        LLC-11: with local-llm-eu stopped: the turn fails (run_failed), no text, no
                 citation; the receipt or done never names the hosted route
 """
@@ -23,6 +26,7 @@ import time as _time
 FIGURE_RE = __import__("re").compile(r"(?<![\w.-])[+-]?\d+(?:[.,]\d+)?%?(?![\w-])")
 REF_RE = __import__("re").compile(r"\[\d+\]")
 MODEL_NAME = "Qwen3-4B-Q4_K_M"
+LLC05_PASS_MARK_SECONDS = float(os.environ.get("LLC05_PASS_MARK_SECONDS") or 30)  # the owner's mark, branch 37
 
 
 def _norm(number: str) -> str:
@@ -127,6 +131,8 @@ def phase_ten(person: str) -> None:
     figure("llc10_turn_seconds_mean", f"{sum(times) / len(times):.1f}")
     figure("llc10_turn_seconds_max", f"{max(times):.1f}")
     check(f"LLC-10 ten slice turns in a row, all answered ({answered} of 10)", answered == 10)
+    check(f"LLC-05 every warm turn within the owner's mark of {LLC05_PASS_MARK_SECONDS:g} s (slowest {max(times):.1f} s)",
+          max(times) <= LLC05_PASS_MARK_SECONDS)
 
 
 def phase_down(person: str) -> None:

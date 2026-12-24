@@ -76,11 +76,53 @@ sends the browser back to the portal, which answers "not built yet" (501): the p
 of the sign-in is a stub. A wrong password is refused. This was tried with a command-line
 HTTP client, not with a browser*.
 
-## The logins are demo credentials
+## Demo users
 
 The welcome text prints 16 users with their passwords. **These are demo credentials.** The
-people are invented. Every password is `demo-` plus the user name. The data is synthetic.
-Do not put real data into this system.
+people are invented. Every password is `demo-` plus the user name (for example `rob.risk` /
+`demo-rob.risk`). The data is synthetic. Do not put real data into this system.
+
+Sign in at the portal of the user's cell: EU http://localhost:8080, US http://localhost:8081.
+A user sees only the working contexts their walls allow, and in each context only the agents
+their role may use. In the Ask screen, "Automatic" sends the question to the first agent of the
+role (the first one listed below).
+
+### Users by agent
+
+Each cell runs eight agents: one per agent type and working context.
+
+| Agent | What it answers | EU users (working context) | US users (working context) |
+|---|---|---|---|
+| Research | Issuers with their peers, suppliers, officers, ESG scores and deal events | `rita.research` (Public, Restricted list RL-EU-01); `ravi.research`, `rob.risk`, `tom.trader`, `gina.global` (Public) | `uma.research` (Public, Restricted list RL-US-01); `ulf.risk`, `tess.trader`, `gina.global` (Public) |
+| Risk | Holdings, factor exposures, benchmarks and macro links of a mandate | `rob.risk` (Mandate M-EU-001, M-EU-002); `gina.global` (M-EU-001) | `ulf.risk` (Mandate M-US-001, M-US-002); `gina.global` (M-US-001) |
+| Client | The client, contact, objective, restrictions and regulation of a mandate | `clara.client` (Mandate M-EU-001); `chen.client` (M-EU-002) | `una.client` (Mandate M-US-001) |
+| Trading | Positions of a mandate, instruments, venues, closing prices and live prices | `tom.trader` (Mandate M-EU-001) | `tess.trader` (Mandate M-US-001) |
+| Ops | Funds, their domiciles, regulations and holdings, and the state of data products | `olga.ops`, `stella.steward`, `carl.compliance`, `cora.compliance` (Public) | the same four (Public) |
+
+### Users one by one
+
+| User | Role | Cells | Agents | Working contexts | Also |
+|---|---|---|---|---|---|
+| `rita.research` | research analyst | EU | Research | Public (EU), Restricted list RL-EU-01 | |
+| `ravi.research` | research analyst | EU | Research | Public (EU) | Compare with Rita: no restricted list |
+| `rob.risk` | risk analyst | EU | Risk, Research | Mandate M-EU-001, Mandate M-EU-002, Public (EU) (Research only) | |
+| `clara.client` | client manager | EU | Client | Mandate M-EU-001 | |
+| `chen.client` | client manager | EU | Client | Mandate M-EU-002 | Compare with Clara: the other mandate |
+| `tom.trader` | trader | EU | Trading, Research | Mandate M-EU-001, Public (EU) (Research only) | Live prices |
+| `uma.research` | research analyst | US | Research | Public (US), Restricted list RL-US-01 | |
+| `ulf.risk` | risk analyst | US | Risk, Research | Mandate M-US-001, Mandate M-US-002, Public (US) (Research only) | |
+| `una.client` | client manager | US | Client | Mandate M-US-001 | |
+| `tess.trader` | trader | US | Trading, Research | Mandate M-US-001, Public (US) (Research only) | |
+| `gina.global` | risk analyst | EU, US | Risk, Research | Mandate M-EU-001, Public (EU), Mandate M-US-001, Public (US) | One user in both cells |
+| `olga.ops` | ops analyst | EU, US | Ops | Public (EU), Public (US) | |
+| `stella.steward` | data steward | EU, US | Ops | Public (EU), Public (US) | Steward area: data products; asks for an all-walls session, which Carl or Cora approves |
+| `carl.compliance` | compliance officer | EU, US | Ops | Public (EU), Public (US) | Steward and oversight areas: approves Stella's requests, asks for restrictions that Cora approves |
+| `cora.compliance` | compliance officer | EU, US | Ops | Public (EU), Public (US) | As Carl; approves Carl's requests. Nobody may approve their own request |
+| `nina.none` | none | - | - | - | Can sign in, then sees "You have no working context" |
+
+A user signing in at the other cell's portal, where they have no region, sees "You have no
+working context in this cell". The source of these users is `deploy/keycloak/demo-users.yaml`;
+`docs/contracts/demo-world.md`, section 4, gives the rules behind them.
 
 Keycloak has no administrator account. The other passwords and secrets of the demo have
 built-in default values in the Compose files (`docs/contracts/tokens.md`, section 7).

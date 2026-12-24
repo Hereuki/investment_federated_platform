@@ -147,7 +147,7 @@ In `signin_test.py` each check names its B case and, where it has one, its KCK c
 | 20 | A start without one of the three client secrets exits with code 64 and names the variable. | `docker run --rm ifp/keycloak start` |
 | 21 | On a second start the realm is still there and the import is skipped. | automatic in `tests/l2.sh`, step 4 (KCK-04); in the platform: `docker compose up` again, then `docker compose logs keycloak` |
 | 22 | In the full start a demo user of each cell signs in through the real front door. | `docker compose -f tests/skeleton/compose.yaml up --build front-door` |
-| 23 | The realm `master` has no user: nobody can administer Keycloak. | `sh tests/skeleton/check.sh`, part 6 (or the command of `tests/README.md`) |
+| 23 | The realm `master` has no user: nobody can administer Keycloak. | `sh tests/skeleton/check.sh`, part 6 |
 
 ## Not tested
 

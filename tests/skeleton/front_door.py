@@ -1,4 +1,4 @@
-"""Front-door check for the skeleton. Standard library only.
+"""Front-door check of the running platform (written for the skeleton). Standard library only.
 
 It runs in a container that shares the network view of "edge" (tests/skeleton/compose.yaml,
 service "front-door"), so it uses the same addresses as a person at the keyboard:
@@ -7,7 +7,8 @@ http://localhost:8080, :8081 and :8082.
     docker compose -f tests/skeleton/compose.yaml up --build front-door
 
 What it shows:
-- both portals serve the placeholder page, and /api/ reaches that cell's portal stub;
+- both portals serve the web application, and /api/ reaches that cell's portal: /api/v1/me says
+  "not signed in", a path that needs a session answers 401;
 - the sign-in door serves realm "ifp" and nothing else (no admin console, no master realm);
 - a demo user of each cell signs in on the real sign-in page (authorisation code with PKCE,
   then the code is swapped for tokens with the portal's demo client secret);
@@ -97,7 +98,7 @@ def pages() -> None:
     for cell, settings in CELLS.items():
         portal = settings["portal"]
         status, _, text = fetch(portal + "/")
-        check(f"{cell}: {portal}/ serves the placeholder page", status == 200 and 'id="root"' in text, str(status))
+        check(f"{cell}: {portal}/ serves the web application", status == 200 and 'id="root"' in text, str(status))
         status, _, _ = fetch(portal + "/healthz")
         check(f"{cell}: {portal}/healthz answers 200", status == 200, str(status))
         status, _, text = fetch(portal + "/api/healthz")
@@ -106,8 +107,12 @@ def pages() -> None:
         status, _, _ = fetch(portal + "/api/readyz")
         check(f"{cell}: {portal}/api/readyz answers 200", status == 200, str(status))
         status, _, text = fetch(portal + "/api/v1/me")
-        check(f"{cell}: {portal}/api/v1/... answers 501 not_implemented (stub)",
-              status == 501 and is_error_body(text, "not_implemented"), str(status))
+        me = json.loads(text) if status == 200 else {}
+        check(f"{cell}: {portal}/api/v1/me answers: not signed in, cell {cell}",
+              me.get("signed_in") is False and me.get("cell") == cell, f"{status} {text[:80]}")
+        status, _, text = fetch(portal + "/api/v1/conversations")
+        check(f"{cell}: {portal}/api/v1/conversations without a session answers 401 unauthenticated",
+              status == 401 and is_error_body(text, "unauthenticated"), str(status))
 
 
 def sign_in_door() -> None:

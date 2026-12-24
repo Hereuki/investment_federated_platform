@@ -71,7 +71,7 @@ Things to know:
 | `semantics/` | none (a build) | none | Checks the semantic source files: the ontology, data products, agents, systems and policies: `docker build -f tests/semantics/Dockerfile --target test .` |
 | `compose/` | none | none | Compares the Compose files with `docs/contracts/topology.yaml` and the hand-over rules: `docker build -f tools/render.Dockerfile --target test .` (and `--target check`) |
 | `embedding/` | `ifp/embedding-checks` | its own Compose file | Checks the real embedding server on the fetched model files (below) |
-| `skeleton/` | `ifp/skeleton-checks` | its own Compose file | The checks of the empty skeleton (branch 01), kept for the record (below) |
+| `skeleton/` | `ifp/skeleton-checks` | its own Compose file | Written for the skeleton of branch 01: every container healthy, the ports, barriers from 14 places, the front door, no Keycloak administrator (below) |
 
 Each folder has its own `README.md` and `TESTPLAN.md`.
 
@@ -90,16 +90,26 @@ With a POSIX shell, and with more checks (no download, no write to the volume, a
 network at all): `sh tests/embedding/check.sh`. Every line must start with `ok`;
 `tests/embedding/README.md` says what the lines mean.
 
-## The skeleton checks (branch 01)
+## The skeleton checks
 
-`sh tests/skeleton/check.sh` checked the empty skeleton: all containers healthy, the five ports,
-barriers between the networks from 12 places, the front door's placeholder pages and stub answers,
-no Keycloak administrator. **As a whole it no longer fits the finished platform**: its front-door
-part expects the placeholder pages and "not built yet" (501) answers, and it reads only the project
-`ifp`. Parts 2 to 6 are covered, from every container and in more depth, by the barrier suite
-(parts 2 and 3: networks, ports, the front door's paths, Keycloak's admin console), the front-door
-check (`deploy/images/edge/checks/stack_check.sh`) and the Keycloak check
-(`deploy/images/keycloak/tests/stack.sh`). Part 1 (every container healthy or ended 0, every
-volume named, the running containers the same as the Compose file's) is still the only running-stack
-check of CPS-06, CPS-23 and CPS-29 (`tests/compose/TESTPLAN.md`). Its probe image is also used by
-`deploy/images/opa/tests/stack/compose.yaml`.
+Written for the skeleton of branch 01 and brought up to the finished platform. After the start and
+the welcome check (a few minutes; it changes nothing in the platform):
+
+```
+sh tests/skeleton/check.sh                     # project "ifp"
+PROJECT=ifp-main sh tests/skeleton/check.sh    # another project name
+```
+
+| Part | What it shows |
+|---|---|
+| 1 all healthy | every container of the default start exists and is running and healthy, or ended with code 0; the containers are exactly the services and jobs of `docker compose config`; none restarted or stopped for lack of memory; every volume in use has a name |
+| 2 ports | only `127.0.0.1:8080`, `8081`, `8082`, `8090` and `8091` are published |
+| 3 barriers by name | from inside 14 containers: allowed pairs connect, forbidden pairs do not. Every name asked for must be a service of the platform, so a misspelt name fails |
+| 4 barriers by address | forbidden pairs do not connect by IP address either |
+| 5 front door | both portals serve the web application; `/api/v1/me` says "not signed in", a path that needs a session answers 401; the sign-in door serves realm `ifp` only; a demo user of each cell signs in; a wrong password is refused |
+| 6 no administrator | the realm `master` of Keycloak has no user |
+
+Last run (2026-12-24, stub route): all hold, 28 checks; 121 containers, 102 services healthy, 19
+jobs ended with code 0. Part 1 is the only running-stack check of CPS-06, CPS-23 and CPS-29
+(`tests/compose/TESTPLAN.md`); the barrier suite covers parts 2 to 4 from every container. The probe
+image is also used by `deploy/images/opa/tests/stack/compose.yaml`.

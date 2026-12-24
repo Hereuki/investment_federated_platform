@@ -1,9 +1,10 @@
 #!/bin/sh
-# Skeleton checks in one go. Needs Docker and a POSIX shell (Linux, macOS, Git Bash, WSL).
-# Without a POSIX shell, run the plain docker commands of tests/README.md instead: they
-# show the same facts.
+# The skeleton checks in one go, on the running platform (written for the skeleton of branch 01,
+# kept for part 1, the only running-stack check of CPS-06, CPS-23 and CPS-29). Needs Docker
+# and a POSIX shell (Linux, macOS, Git Bash, WSL).
 #
-#   sh tests/skeleton/check.sh
+#   sh tests/skeleton/check.sh                     project "ifp"
+#   PROJECT=ifp-main sh tests/skeleton/check.sh    another project name
 #
 # Start the platform first and wait for the welcome text. The script changes nothing in the
 # platform. It reads the state of the containers, starts the check containers of
@@ -16,7 +17,8 @@
 #   3  barriers      allowed pairs connect, forbidden pairs do not (by name); every name
 #                    asked for is a service of the platform, so a misspelt name fails
 #   4  barriers      forbidden pairs do not connect by IP address either
-#   5  front door    placeholder pages, sign-in pages of realm ifp, a demo sign-in
+#   5  front door    the web application, the portal API without a session, sign-in pages
+#                    of realm ifp, a demo sign-in
 #   6  no admin      Keycloak has no administrator account
 #
 # Exit code 0 when every check holds, 1 otherwise.
@@ -25,7 +27,10 @@ set -u
 
 cd "$(dirname "$0")/../.." || exit 1
 
-PROJECT=ifp
+PROJECT="${PROJECT:-ifp}"
+PLATFORM="docker compose -p $PROJECT"
+# The check containers join the network views of this project's containers (compose.yaml).
+export IFP_PROJECT="$PROJECT"
 CHECKS="docker compose -f tests/skeleton/compose.yaml"
 EXPECTED_PORTS="127.0.0.1:8080 127.0.0.1:8081 127.0.0.1:8082 127.0.0.1:8090 127.0.0.1:8091"
 
@@ -37,7 +42,7 @@ title() { printf '\n== %s\n' "$1"; }
 # ---------------------------------------------------------------------------------------
 title "1 all healthy"
 
-states=$(docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}')
+states=$($PLATFORM ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}')
 if [ -z "$states" ]; then
     fail "no container of the platform exists. Start it first: docker compose up --build"
     exit 1
@@ -55,7 +60,7 @@ fi
 
 # Every service of the default start must have a container. The image-* services only build
 # an image (scale 0) and never have one.
-expected=$(docker compose config --services | tr -d '\r' | grep -v '^image-' | sort)
+expected=$($PLATFORM config --services | tr -d '\r' | grep -v '^image-' | sort)
 present=$(printf '%s\n' "$states" | cut -d'|' -f1 | sort -u)
 missing=$(printf '%s\n' "$expected" | while read -r name; do
     printf '%s\n' "$present" | grep -qx "$name" || printf '%s\n' "$name"; done)
@@ -69,7 +74,7 @@ else
     [ -z "$extra" ] || printf '%s\n' "$extra" | sed 's/^/        not in the default start: /'
 fi
 
-ids=$(docker compose ps -a -q)
+ids=$($PLATFORM ps -a -q)
 # shellcheck disable=SC2086
 inspected=$(docker inspect --format '{{.Name}} restarts={{.RestartCount}} out_of_memory={{.State.OOMKilled}}' $ids)
 restarted=$(printf '%s\n' "$inspected" | grep -v 'restarts=0 ')
@@ -92,7 +97,7 @@ if [ -z "$unnamed" ]; then ok "every volume in use has a name"; else
 # ---------------------------------------------------------------------------------------
 title "2 published ports"
 
-running=$(docker compose ps -q)
+running=$($PLATFORM ps -q)
 # shellcheck disable=SC2086
 published=$(docker inspect --format '{{range $port, $binds := .NetworkSettings.Ports}}{{range $binds}}{{.HostIp}}:{{.HostPort}}{{"\n"}}{{end}}{{end}}' $running \
     | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')
@@ -175,7 +180,7 @@ deny_by_address from-local-llm-eu local-llm-us:8000 llm-egress-eu:8000
 # ---------------------------------------------------------------------------------------
 title "6 no administrator account in Keycloak"
 
-users=$(docker compose exec -T identity-db psql -U postgres -d keycloak -At -c \
+users=$($PLATFORM exec -T identity-db psql -U postgres -d keycloak -At -c \
     "select r.name || '=' || count(u.id) from realm r left join user_entity u on u.realm_id = r.id group by r.name order by 1" 2>&1 | tr '\n' ' ')
 case "$users" in
     *"master=0"*) ok "users per realm: $users" ;;

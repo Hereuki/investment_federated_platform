@@ -3,30 +3,38 @@ A unified investment knowledge graph feeds for purpose built context and informa
 
 ## What this is
 
-- A platform that answers investment questions from one knowledge graph.
-- The graph is virtual: the facts stay in PostgreSQL and Ontop turns each question into SQL.
-- Each team has its own agent, and each agent sees only the facts its team may see.
+- A platform that answers investment questions from one knowledge graph, through a web portal.
+- The graph is virtual: the facts stay in PostgreSQL, and Ontop turns each question into SQL.
+- Each team has its own agent (Research, Risk, Client, Trading, Ops), and each agent sees only the
+  facts its team may see. The walls are enforced inside the databases and the networks, not by
+  the agents.
 - Two regions (cells), EU and US, run side by side and share no network.
-- Everything runs on one machine with one command, on invented demo data.
+- Every answer shows its evidence: the facts it used (as tables), a graph of them, the dates it is
+  true for, what was withheld, and a receipt that can be checked against the audit trail.
+- Answers are written by a small local model (Qwen3-4B, on the processor) or by a built-in stand-in.
+  A hosted model (Claude) is used only if you give it a key, and only for data behind no wall.
+- Everything runs on one machine with one command. The demo data is invented and generated at
+  start from fixed seeds: nothing to download or import but the two models.
 
-**This branch is the skeleton.** Every container of the design starts, sits on its own
-networks and reports healthy. The databases, Kafka, Keycloak, the policy engine, the two
-model servers and the two front doors run for real. **The in-house services are stubs**:
-each answers its two health paths and says "not built yet" (HTTP 501) to everything else.
-The web page is a placeholder. You can sign in at Keycloak, but no question is answered yet.
+**Status.** The first build of `docs/plan/delivery-plan.md` is complete for the EU cell (releases
+`v1.0.0`, proven by a clean run, and `v1.1.0`, the redesigned portal). The US cell runs the same
+services; the build was checked in depth for the EU cell. Cross-region questions are left out
+(see "Known limits").
 
 ## Start
 
-You need Docker and nothing else. No other tool, no account, no API key, no file to create.
+You need Docker (with Compose) and git. No other tool, no account, no API key, no file to create.
 
 ```
+git clone <this repository>
+cd investment_federated_platform
 docker compose up --build
 ```
 
-Run it in the folder of this file. The first start builds 37 images and downloads two
-models (2.6 GB) from the internet. Wait for the welcome text. It shows the addresses and the
-demo logins. After it the screen stays almost still: a few lines follow while the two model
-servers finish loading, and later lines come only when the system is used.
+The first start builds 35 images, generates the demo data, downloads two models (2.6 GB) from the
+internet, and builds the sixteen standing views (eight per cell). Then the job `welcome` prints the
+banner: the addresses, the model routes, how the views ended, and the demo logins. Nothing logs
+after it.
 
 ```
 ==========================================================================================
@@ -36,19 +44,36 @@ servers finish loading, and later lines come only when the system is used.
          US portal   http://localhost:8081
          Sign-in     http://localhost:8082   (you are sent there automatically)
  Other internal systems:  EU http://localhost:8090   US http://localhost:8091
- ...
+
+ Model routes:  local model: ready
+                hosted model: not configured (set ANTHROPIC_API_KEY)
+
+ Views built:   EU 8 of 8 live    US 8 of 8 live
+
  USER             PASSWORD              ROLE                CELLS   WORKING CONTEXTS
  rita.research    demo-rita.research    research-analyst    EU      Public (EU);
  ...
 ```
 
-To see it again: `docker compose logs welcome`.
-
-In the skeleton the welcome text also says `local model: not ready` and
-`0 of 8 live (failed: ...)`. That is the true state: the services that would use the model
-and build the views are stubs.
+To see it again: `docker compose logs welcome`. Then open http://localhost:8080 and sign in as
+`rob.risk` with the password `demo-rob.risk` (all users: "Demo users" below).
 
 A later start downloads nothing and needs no internet.
+
+### Model routes
+
+Set these in the environment of the start command. Every later `docker compose` command against a
+running platform needs the same settings, or Compose recreates the services they change.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `IFP_LOCAL_ROUTE` | `llama` | `llama`: the local model writes the answers. `stub`: a fixed answer writer, for machines with less memory and for the test suites |
+| `ANTHROPIC_API_KEY` | empty | Empty: the hosted route says "not configured" and is never used. Set: the hosted Claude route may answer data behind no wall; walled and resident data stay on the local model |
+
+```
+docker compose up --build                          # the real local model, no key
+IFP_LOCAL_ROUTE=stub docker compose up --build     # the stand-in model
+```
 
 ## Addresses
 
@@ -56,25 +81,23 @@ Only these five ports are open, and only on this machine (`127.0.0.1`).
 
 | Address | What |
 |---|---|
-| http://localhost:8080 | EU portal (a placeholder page in the skeleton) |
-| http://localhost:8081 | US portal (a placeholder page in the skeleton) |
-| http://localhost:8082 | Sign-in (Keycloak, realm `ifp`). Only the sign-in pages are served here; `/` answers 404. See "Try a sign-in" below. |
-| http://localhost:8090 | Door for other internal systems, EU. `/healthz` answers `ok`. |
-| http://localhost:8091 | Door for other internal systems, US. `/healthz` answers `ok`. |
+| http://localhost:8080 | EU portal |
+| http://localhost:8081 | US portal |
+| http://localhost:8082 | Sign-in (Keycloak, realm `ifp`, with the platform's own theme). The portals send you there. |
+| http://localhost:8090 | Door for other internal systems, EU (a registered system's REST and MCP calls) |
+| http://localhost:8091 | Door for other internal systems, US |
 
-### Try a sign-in
+## The portal
 
-The real portal will send you to the sign-in page. The skeleton's portal cannot do that yet.
-To see the sign-in page now, open this address (one line):
-
-```
-http://localhost:8082/realms/ifp/protocol/openid-connect/auth?client_id=ifp-portal-eu&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fapi%2Fv1%2Fauth%2Fcallback&response_type=code&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
-```
-
-Sign in as `rita.research` with the password `demo-rita.research`. Keycloak accepts it and
-sends the browser back to the portal, which answers "not built yet" (501): the portal's side
-of the sign-in is a stub. A wrong password is refused. This was tried with a command-line
-HTTP client, not with a browser*.
+- **Ask**: pick a working context and an agent (or "Automatic"), type a question or choose a
+  suggested one. "Latest" asks about today's view; "Choose dates" asks about an earlier date, and
+  if no view exists for it, "Build one" builds one in a few minutes (three a day per person).
+- **The answer**: the text with numbered citations, then five tabs: Facts, Graph, Time, Withheld,
+  Receipt. Rate it, pin it, or ask a follow-up.
+- **History** and **Library**: your past conversations and pinned answers; reopen any of them.
+- **Steward** and **Oversight** areas, for the data steward and the compliance officers: the state
+  of the data products, all-walls sessions and restrictions, each approved by a second person.
+- Light and dark mode; a menu for narrow screens.
 
 ## Demo users
 
@@ -124,66 +147,59 @@ A user signing in at the other cell's portal, where they have no region, sees "Y
 working context in this cell". The source of these users is `deploy/keycloak/demo-users.yaml`;
 `docs/contracts/demo-world.md`, section 4, gives the rules behind them.
 
-Keycloak has no administrator account. The other passwords and secrets of the demo have
-built-in default values in the Compose files (`docs/contracts/tokens.md`, section 7).
-No real secret is in this repository.
+Keycloak's administrator console is not reachable from this machine's browser. The other passwords
+and secrets of the demo have built-in default values in the Compose files
+(`docs/contracts/tokens.md`, section 7). No real secret is in this repository.
 
 ## The machine you need
 
-| | Minimum | Measured on the build machine |
-|---|---|---|
-| Memory for Docker | 32 GB | The memory limits of all containers add up to exactly 48 GiB (49,152 MiB). The idle skeleton used 12.0 GB in the first measurement and 9.1 to 9.4 GiB in the later ones (the sum over the 102 containers that `docker stats` shows). The real services will use more*. |
-| Free disk for Docker | 30 GB | About 5.5 GB of images (shared layers counted once) and 3.6 GB of volumes, of which 2.6 GB are the models. The build cache comes on top*. |
-| Processors | not stated | 12 were there. The idle skeleton now keeps 0.2 to 1.4 of them busy (17 samples, mean about 0.7; other work ran on the machine at the same time). Before the health checks were changed it kept 1.6 to 10.5 busy (7 samples, mean 6.6): about 80 containers each started a small Python every 10 seconds. The checks are now one line of shell every 30 seconds (`deploy/README.md`, section 6.1). |
-| Internet | first start only | 2.6 GB of models, and the base images if they are not on the machine yet. |
+Measured on 2026-12-24 on Windows 11 with Docker Desktop (12 processors, about 63 GB for Docker),
+Docker Engine 29.10.2, Compose v5.8.1. Details in `docs/runbook.md`, section 3.
 
-The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk,
-and goes on.
-
-Measured on Windows 11 with Docker Desktop (Linux containers, 12 processors,
-62 GB for Docker, swap on), Docker Engine 29.10.2, Compose v5.8.1:
-
-| What | Time |
+| | Measured |
 |---|---|
-| Building all 37 images with no build cache (base images already on the machine) | 1 minute 11 seconds |
-| First start, from the command to the end of the welcome text (images built, models downloaded) | 7 minutes 26 seconds in one run, 14 minutes 52 seconds in another |
-| Of that, the model download | 6 minutes 16 seconds and 13 minutes 9 seconds; this depends on the internet line |
-| Second start, from the command to the end of the welcome text | 2 minutes 17 seconds |
-| Second start with `docker compose up --build -d`, until the command returns (the welcome job is started then) | 2 minutes 43 seconds with the first health checks, nothing else running on the machine. With the present ones 3 minutes 4 seconds, and 5 minutes 1 second in a run that also made every container anew; other work ran on the machine during both. A comparison under equal conditions was not made* |
-| `docker compose stop` | 46 seconds; every container had ended before its grace period of 30 seconds was over (no exit code 137) |
-| `docker compose down` | 55 seconds in one run, 73 seconds in another; 28 seconds after a `stop` |
+| Memory | The containers' limits add up to 48 GiB. In use: about 18.8 GB at rest with the local model loaded, at most 19.6 GB while answering. With `IFP_LOCAL_ROUTE=stub` the two models (about 6 GB) stay idle; below about 24 GB for Docker, use it |
+| Disk | About 14.6 GB in all: 5.3 GB of base images, 1.7 GB of the platform's images, 1.75 GB of build cache, 5.9 GB of volumes (2.7 GB of them the models). Give Docker at least 30 GB free |
+| From nothing on a new machine | About 13.6 minutes: base images 96 s, build 201 s, first start 518 s (of which the model download 282 s; depends on the internet line) |
+| A later start | 342 s with the local model, 261 s with the stub |
+| Answers with the local model | The first answer after a start about a minute (the model reads its instructions); then about 10 s (9.1 s mean, 10.2 s slowest over ten) |
+| Internet | First start only: the base images and 2.6 GB of models |
 
-Not measured*: a machine with exactly 32 GB, a machine without swap, macOS, Linux without
-Docker Desktop, the download of the base images.
+The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk, and
+goes on. Not measured: macOS, Linux without Docker Desktop, a machine without swap.
 
-Docker Desktop: companies above a certain size need a paid Docker subscription to use it.
-At the time of writing the limit was 250 employees or 10 million US dollars of yearly
-revenue. Check Docker's current terms. Docker Engine on Linux has no such condition.
+Docker Desktop: companies above a certain size need a paid Docker subscription to use it. Check
+Docker's current terms. Docker Engine on Linux has no such condition.
 
 ## Stop and reset
 
 | Want | Command |
 |---|---|
-| Stop, keep the data and the models | Ctrl+C, then `docker compose down` |
-| Stop and delete all data, keys and models | `docker compose down -v` |
+| Stop, keep the data, keys, views and models | Ctrl+C, then `docker compose down` |
+| Stop and delete everything, the models too | `docker compose down -v` |
 
-After `down -v` the next start is a first start again.
+After `down -v` the next start is a first start again. To start one stopped container again, use
+`docker start <container>` (`docker compose start <service>` does not work with this project).
+`docs/runbook.md`, section 5, lists what to do when something goes wrong.
 
 ## Tests
 
-Everything runs in containers. Commands run in the folder of this file.
+Everything runs in containers, from the folder of this file.
 
 | What | Command |
 |---|---|
-| Checks of the running skeleton: all healthy, open ports, barriers between networks, front door, a demo sign-in | `sh tests/skeleton/check.sh` (or the plain docker commands in `tests/README.md`) |
-| Compose files against the topology and the hand-over rules | `docker build -f tools/render.Dockerfile --target test .` |
-| Unit tests of one image | `docker build -f <folder>/Dockerfile --target test .` |
-| The real embedding server on the fetched model files | `sh tests/embedding/check.sh` (or the Compose command in `tests/README.md`) |
-| The model download against the real model site, alone (downloads 2.6 GB again) | `sh services/model-fetch/checks/real.sh` |
-| Sign-in against a real Keycloak behind the real front door, alone | see `deploy/images/keycloak/README.md` |
+| Unit tests of one image | `docker build -f <folder>/Dockerfile --target test .` (the Python images also take `--build-context ifp/python-base=docker-image://ifp/python-base`, after the first start has built that image) |
+| The Compose files against the topology | `docker build -f tools/render.Dockerfile --target test .` |
+| The welcome check, first after a start (keep the browser closed until it ends) | `sh services/welcome/checks/stack_check.sh` |
+| The browser suite through the real front door | `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm e2e` |
+| The barrier suite (walls, networks, a hostile agent) | `IFP_LOCAL_ROUTE=stub sh tests/wall/check.sh --hostile` |
+| The contract suites of the systems door | `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm contract-tests-eu` (and `-us`) |
+| The audit trail of a cell | `docker compose exec audit-service-eu python -m app.cli verify` |
 
-`tests/README.md` says more. Each folder with a Dockerfile has a `README.md` and a
-`TESTPLAN.md`.
+Each element has its own checks on the running platform under `<folder>/checks/`. The order they
+ran in at the last clean run, with results and times, is in `docs/runbook.md`, section 4. Each
+folder with a Dockerfile has a `README.md` and a `TESTPLAN.md`; `docs/test-plans/README.md` says
+how the levels fit together.
 
 ## Where things are
 
@@ -191,31 +207,41 @@ Everything runs in containers. Commands run in the folder of this file.
 |---|---|
 | `compose.yaml`, `deploy/compose/` | The one Compose project `ifp`. The files under `deploy/compose/` are generated from `docs/contracts/topology.yaml`; do not edit them. |
 | `deploy/images/`, `deploy/db/`, `deploy/keycloak/` | Images of the third-party parts, database start scripts, the demo people and the Keycloak realm. |
-| `services/`, `agents/`, `portal/` | The in-house services, the agents, the portal (API and web pages). Stubs in this branch. |
+| `ontology/` | The words of the platform: classes, relations, values and their rules. |
+| `data-products/` | The data sets each team publishes, with their contracts and the generators of the demo data. |
+| `policy/` | Walls, roles and their agents, purposes, model routing, caps, and the policy engine's rules. |
+| `compiler/` | Derives every file under `generated/` from the ontology, the contracts and the policy. |
+| `generated/` | What the compiler writes: Ontop mappings, query templates, OpenAPI and MCP files, the policy bundle. |
+| `services/` | The in-house services: ask, query API, sessions, audit, projection builder, model gateway, ingest, oversight and more. |
+| `agents/` | The agent runtime and the five agents. |
+| `portal/` | The portal: its API (`portal/api`) and web application (`portal/web`, React with Mantine). |
+| `systems/` | The registered internal systems (one sample). |
 | `libs/ifp_common/` | The shared Python package of the in-house services. |
-| `generated/` | Files a later branch generates from the model (policy bundle, Ontop files). Placeholders now. |
-| `tools/` | Developer tools: the renderer of the Compose files, of the realm, and the model pin tool. |
-| `tests/` | Tests that do not belong to one service. |
-| `docs/`, `architecture/` | Contracts, design, plan, test plans, drawings. `deploy/README.md` says how the Compose files and images are built. |
+| `tools/` | Developer tools: the renderer of the Compose files and the realm, the model pin tool, the test inventory. |
+| `tests/` | Tests that do not belong to one element: browser, barrier, contract, local model, fakes. |
+| `docs/`, `architecture/` | Contracts, design, plan, runbook, test plans, drawings. |
 
-## Known limits of the skeleton
+## Known limits
 
-- No question is answered. Every in-house path but the health paths answers 501.
-- On `docker compose stop` the in-house containers end with exit code 143, not 0. They stop
-  cleanly and in time; the code comes from the way the web server hands the signal back. The
-  fix belongs to the shared package (`docs/contracts/CHANGES-AFTER-REVIEW.md`, section 4.5).
-- `kafka-<cell>` has a writable root file system; every other standing container has a
-  read-only one (`deploy/README.md`, section 6.2).
-- A first start with new volumes was not repeated after the containers were hardened*. The
-  databases, Kafka and Keycloak were tried with new volumes one by one, the whole stack with
-  kept volumes.
+The full list is `docs/design/left-out.md`. In short:
+
+- **It proves the rules, not the scale**: walls, residency, point-in-time reads, the audit trail,
+  contracts and both model routes, on synthetic data and one machine. Not speed at scale, a
+  hardened perimeter or separate machines per cell.
+- **Cross-region questions are left out** (one question across both cells); every turn stays in
+  one cell.
+- **Demo settings**: plain HTTP, built-in demo passwords, one administrator.
+- **The local model is small** (4B, on the processor): about 75% of the Risk test questions fully
+  correct, and it does not always say what it cannot answer.
+- Not built: backups and upgrades, telemetry, a hosted test runner, erasure from the knowledge
+  graph, break-glass access.
 - The fixed network ranges `10.77.x`, `10.78.x` and `10.79.x` must be free in Docker.
-
-\* Not measured.
+- Points still open for the owner: `docs/design/left-out.md`, section 6.
 
 ## Licence
 
 MIT. See `LICENSE`.
 
 The two models that the first start downloads are not part of this repository and have their
-own licences (Apache-2.0 and MIT). See `THIRD-PARTY-MODELS.md`.
+own licences (Apache-2.0 and MIT). See `THIRD-PARTY-MODELS.md`. The web application's packages
+and their licences are listed in `portal/web/README.md`.

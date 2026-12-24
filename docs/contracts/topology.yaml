@@ -480,6 +480,15 @@ global:
         xregion-broker: healthy
         xregion-query-eu: healthy
         xregion-query-us: healthy
+        # The steward endpoints load their mappings for about a minute and log each refused
+        # health probe (503) until they are ready. On a second start the first builds are already
+        # live, so welcome would finish first and those lines would come after the banner
+        # (JWL-08, found on the clean run of branch 37). Waiting for them costs nothing on a
+        # first start: they are ready long before the sixteen builds end.
+        ontop-steward-eu: healthy
+        ontop-steward-allwalls-eu: healthy
+        ontop-steward-us: healthy
+        ontop-steward-allwalls-us: healthy
       healthcheck: null
       mem_mb: 64
       volumes:

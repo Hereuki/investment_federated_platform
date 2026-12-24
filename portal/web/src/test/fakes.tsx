@@ -11,6 +11,7 @@ import type { EventSourceLike } from "../api/turnStream";
 import { setEventSourceFactory } from "../api/turnStream";
 import { MemoryProvider } from "../state/memory";
 import { makeQueryClient } from "../state/queryClient";
+import { PortalTheme } from "../theme/PortalTheme";
 
 export interface Call {
   method: string;
@@ -126,16 +127,18 @@ export class FakeEventSource implements EventSourceLike {
   }
 }
 
-export function renderApp(path: string) {
+export function renderApp(path: string, scheme: "light" | "dark" = "light") {
   const client = makeQueryClient();
   const view = render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <MemoryProvider>
-          <App />
-        </MemoryProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <PortalTheme scheme={scheme} test>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <MemoryProvider>
+            <App />
+          </MemoryProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </PortalTheme>,
   );
   return { ...view, client };
 }

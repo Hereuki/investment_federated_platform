@@ -25,7 +25,8 @@ check EDG-17 "/srv/web holds index.html" [ -s /srv/web/index.html ]
 check EDG-17 "/srv/web holds favicon.svg (portal/web/public)" grep -q '<svg' /srv/web/favicon.svg
 check EDG-17 "/srv/web/assets holds a hashed script" sh -c 'ls /srv/web/assets | grep -Eq "^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.js$"'
 check EDG-17 "/srv/web/assets holds a hashed style sheet" sh -c 'ls /srv/web/assets | grep -Eq "^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.css$"'
-extra="$(cd /srv/web && find . -type f | sed 's|^\./||' | grep -Ev '^(index\.html|favicon\.svg|assets/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.(js|css))$')"
+check EDG-17 "/srv/web/assets holds the bundled Inter font (branch 38)" sh -c 'ls /srv/web/assets | grep -Eq "^inter-[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.woff2$"'
+extra="$(cd /srv/web && find . -type f | sed 's|^\./||' | grep -Ev '^(index\.html|favicon\.svg|assets/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.(js|css|woff2|woff))$')"
 check EDG-17 "/srv/web holds nothing else (no source, no map, no node_modules)${extra:+: $extra}" [ -z "$extra" ]
 check EDG-17 "index.html loads its script from /assets/ of this site" grep -q 'src="/assets/[^"]*\.js"' /srv/web/index.html
 check EDG-17 "no Node.js in the door" sh -c '! command -v node >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1'

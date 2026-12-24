@@ -117,7 +117,7 @@ Row 4 is what keeps Keycloak's administration console (`/admin/*`), the `master`
 
 | Topic | Rule |
 |---|---|
-| Folder | `/srv/web`: `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, `favicon.svg` |
+| Folder | `/srv/web`: `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, `assets/<name>.<hash>.woff2` and `.woff` (the bundled Inter font, branch 38), `favicon.svg` |
 | `/assets/*` | `Cache-Control: public, max-age=31536000, immutable` (the file name changes with the content) |
 | `index.html` (also as fallback) | `Cache-Control: no-cache` |
 | Compression | `gzip` or `zstd` when the browser accepts it |

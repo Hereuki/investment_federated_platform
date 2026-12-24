@@ -1,6 +1,7 @@
 // The Graph tab (web.md 5.4, WEB-24 at L1): nodes and links only from the cited facts of the
 // answer, by the rule of web.md; drawn with React Flow, laid out with elkjs; nothing fetched.
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { render } from "../test/render";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readEvidenceItem, type Citation, type EvidenceItem } from "../api/content";
 import { ENVELOPE, FACT } from "../test/fixtures";

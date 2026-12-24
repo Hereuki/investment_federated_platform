@@ -2,12 +2,14 @@
 // first; every route except /signin and /help needs `me.signed_in`; a 401 on any call drops
 // all loaded data and opens /signin?next=<route>.
 
+import { Button, Paper, Stack, Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import type { Me } from "./api/generated/model";
 import { setUnauthenticatedHandler } from "./api/http";
 import { Frame } from "./components/Frame";
+import { Waiting } from "./components/Waiting";
 import { Ask } from "./screens/Ask";
 import { ContextPicker } from "./screens/ContextPicker";
 import { Conversation } from "./screens/Conversation";
@@ -56,7 +58,7 @@ function RequireSignedIn({ me, children }: { me: Me; children: ReactNode }) {
 /** "/" has no screen: /ask, or /contexts when no context is chosen. */
 function Home() {
   const { context, loading } = useChosenContext();
-  if (loading) return <p>Loading your working contexts...</p>;
+  if (loading) return <Waiting text="Loading your working contexts..." />;
   return <Navigate to={context ? "/ask" : "/contexts"} replace />;
 }
 
@@ -64,16 +66,24 @@ export function App() {
   useUnauthenticatedHandler();
   const me = useMe();
 
-  if (me.isPending) return <p className="full-page">Loading...</p>;
+  if (me.isPending) {
+    return (
+      <div className="full-page">
+        <Waiting text="Loading..." />
+      </div>
+    );
+  }
   if (me.isError) {
     // No screen is drawn from memory.
     return (
-      <div className="full-page" role="alert">
-        <p>{PORTAL_UNREACHABLE}</p>
-        <button type="button" onClick={() => void me.refetch()}>
-          Try again
-        </button>
-      </div>
+      <Paper withBorder radius="lg" p="xl" className="full-page" role="alert">
+        <Stack gap="md" align="flex-start">
+          <Text component="p" fw={600} m={0}>
+            {PORTAL_UNREACHABLE}
+          </Text>
+          <Button onClick={() => void me.refetch()}>Try again</Button>
+        </Stack>
+      </Paper>
     );
   }
 

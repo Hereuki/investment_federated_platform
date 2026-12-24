@@ -1,6 +1,7 @@
 // The answer and its Evidence tabs: WEB-04 (shading), WEB-05 (time pair in words), WEB-06
 // (withheld counts only), and the Facts and Receipt tabs drawn from portal.md 7.4 (W3).
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { render } from "../test/render";
 import { describe, expect, it, vi } from "vitest";
 import { readEvidenceItem, readReceipt, readWithheld, type EvidenceItem, type FiledAnswer } from "../api/content";
 import { analyseAnswer, splitSentences } from "../lib/sentences";

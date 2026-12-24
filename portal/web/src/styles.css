@@ -1,38 +1,41 @@
-/* No font, image or style from another address (web.md 4.2): system fonts only. */
+/* The portal's own styles (branch 38). Mantine draws the controls; this file lays out the frame
+   and the screens. Colours come from CSS variables of the theme (src/theme/theme.ts, made from
+   src/theme/palette.ts) and switch with the light/dark look. No font, image or style from another
+   address (web.md 4.2): Inter is bundled with the page. */
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
-  --line: #8884;
+  --line: var(--ifp-border);
   --shade: #f0b42933;
-  --ok: #1e7b34;
-  --warn: #a35b00;
-  --accent: #1f4e79;
+  --ok: var(--ifp-ok-text);
+  --warn: var(--ifp-warn-text);
+  --accent: var(--ifp-action);
 }
 
 body {
   margin: 0;
+  background: var(--ifp-page);
+  color: var(--ifp-text);
 }
 
 :focus-visible {
-  outline: 3px solid #2b7bd8;
+  outline: 2px solid var(--ifp-action);
   outline-offset: 2px;
 }
 
-button,
+button:not([class*="mantine-"]),
 .button {
   font: inherit;
   padding: 0.3rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  background: transparent;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-default);
   color: inherit;
   cursor: pointer;
   text-decoration: none;
   display: inline-block;
 }
 
-button:disabled {
+button:not([class*="mantine-"]):disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -40,8 +43,18 @@ button:disabled {
 button.link {
   border: none;
   padding: 0;
+  background: none;
   text-decoration: underline;
-  color: inherit;
+  color: var(--ifp-link);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .full-page {
@@ -50,73 +63,168 @@ button.link {
   padding: 0 1.5rem;
 }
 
-.frame-header {
-  padding: 0.6rem 1.5rem;
-  border-bottom: 1px solid var(--line);
+/* ---------------------------------------------------------------- the frame (web.md 4.3) */
+
+.frame {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
-.frame-row {
+.frame-header {
+  background: var(--ifp-card);
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.frame-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.8rem;
-  justify-content: space-between;
+  gap: 0.6rem 0.9rem;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
+.product-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
 }
 
 .product {
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
 .cell-badge {
-  padding: 0.1rem 0.6rem;
-  border: 2px solid var(--accent);
-  border-radius: 1rem;
-  font-weight: 600;
+  text-transform: none;
+  color: var(--ifp-action-ink);
+  background: var(--ifp-action-soft);
 }
 
-.demo-banner {
-  margin: 0.3rem 0;
-  font-size: 0.85rem;
-  color: var(--warn);
+.frame-spacer {
+  flex: 1;
 }
 
 .menu {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: 0.6rem;
 }
 
-.menu a.active {
+.menu-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ifp-text);
+  text-decoration: none;
+  border-radius: var(--mantine-radius-md);
+  padding: 0.5rem 0.75rem;
+}
+
+.menu-link:hover {
+  background: var(--ifp-raised);
+}
+
+.menu-link.active {
   font-weight: 600;
+  color: var(--ifp-action-ink);
+  background: var(--ifp-action-soft);
+}
+
+.menu-vertical {
+  flex-direction: column;
+  margin-left: 0;
+}
+
+.menu-vertical .menu-link {
+  font-size: 1rem;
 }
 
 .person {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   align-items: center;
 }
 
+.person-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.person-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .person-roles {
-  font-size: 0.85rem;
-  opacity: 0.8;
+  font-size: 0.75rem;
+  color: var(--ifp-dimmed);
+}
+
+.demo-banner {
+  margin: 0;
+  background: var(--ifp-banner-bg);
+  color: var(--ifp-banner-text);
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 0.3rem 1rem;
+}
+
+.context-bar {
+  background: var(--ifp-card);
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.context-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+  font-size: 0.875rem;
 }
 
 .context-band {
-  margin-top: 0.4rem;
-  font-size: 0.95rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.context-label {
+  font-weight: 600;
+}
+
+.context-cell {
+  color: var(--ifp-dimmed);
+}
+
+.change-context {
+  margin-left: auto;
 }
 
 .barrier {
-  padding: 0 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  font-size: 0.85rem;
+  text-transform: none;
 }
 
 .frame-main {
-  max-width: 80rem;
-  margin: 1rem auto;
-  padding: 0 1.5rem;
+  flex: 1;
+  padding: 1.75rem 0 3rem;
 }
+
+/* The menu folds on a narrow screen (the menu button opens it in a drawer). */
+@media (max-width: 61.99em) {
+  .menu-wide,
+  .person-wide {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- screens not yet restyled */
 
 .refusal {
   border-left: 4px solid var(--warn);

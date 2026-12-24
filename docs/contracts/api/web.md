@@ -43,7 +43,7 @@ A build that reads an environment variable for an address or a cell is a defect.
 | Fixed value | Where | Value |
 |---|---|---|
 | API base | `src/api/base.ts` | `/api/v1` (relative, so it is always the same origin) |
-| Output folder | `vite.config.ts` | `dist/` with `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, `favicon.svg` |
+| Output folder | `vite.config.ts` | `dist/` with `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, the bundled fonts `assets/<name>.<hash>.woff2` (and `.woff`), `favicon.svg` |
 | Dev server proxy | `vite.config.ts` | none: in profile `dev` the front door still passes `/api/*` to the portal |
 
 ## 4. Rules for every screen

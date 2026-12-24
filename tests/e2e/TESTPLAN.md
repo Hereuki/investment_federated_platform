@@ -49,7 +49,7 @@ from (`app/demo_world.py`), never typed into a test.
 | W28 | `rob.risk` opens `/oversight/approvals` by its address: no menu entry, the refusal panel, no table | `::test_w28_*` | pass |
 | WEB-22 | Help: True as of, As known on, Verified, Withheld, Live, Which model answered and where, walls in a view of an earlier date are today's | `test_web_17_19_22_session.py::test_web_22_*` | pass |
 | WEB-23 | `tom.trader` asks the Trading agent's suggested "What is the latest price of Northwind Energy SE?" in M-EU-001: a Facts row carries the "live" label and its time (Known at, UTC); the Time tab says "Includes live values" | `test_web_23_24_live_and_graph.py::test_web_23_*` | pass |
-| WEB-24 | the Graph tab of a `rob.risk` answer: the drawn nodes (`data-node-id`) and links (`data-from`, `data-to`, `data-label`) equal those the rule of web.md 5.4 gives from the cited facts of the turn as the page reads it; opening the tab fetches nothing | `::test_web_24_*` | pass (after the Graph tab was built, see below) |
+| WEB-24 | the Graph tab of a `rob.risk` answer: the drawn nodes (`data-node-id`) and links (`data-from`, `data-to`, `data-label`) equal those the rule of web.md 5.4 gives from the cited facts of the turn as the page reads it; opening the tab fetches nothing; the picture is React Flow: "Zoom in" changes the view, dragging the background pans it, dragging a node moves it | `::test_web_24_*` | pass (after the Graph tab was built, see below) |
 | WEB-25 | keyboard only: Tab to "Sign in", Enter; the sign-in form by Tab and typing, Enter; Tab to the context card, Enter; Tab to the question box, type, Enter sends; Tab to the Evidence tabs, arrow keys to Receipt; every portal control that took the focus on the way had a visible focus (outline) and a name | `test_web_25_keyboard.py` | pass |
 | W13 | cross-region: `gina.global` looks for "Add totals from the other cell" | `test_w13_cross_region.py` | expected failure (xfail, strict): left out of this build (branch 34) |
 
@@ -57,7 +57,7 @@ from (`app/demo_world.py`), never typed into a test.
 
 | Failure | Cause | Fix | Where |
 |---|---|---|---|
-| WEB-24 failed: no picture on the Graph tab | the web application's Graph tab was still the sentence "not part of this build yet" | the Graph tab, by the rule of web.md 5.4, laid out by elkjs (`portal/web/src/answer/GraphTab.tsx`, L1 `graph.test.tsx`; `portal/web/TESTPLAN.md`, branch 36) | service code (portal/web, served by edge) |
+| WEB-24 failed: no picture on the Graph tab | the web application's Graph tab was still the sentence "not part of this build yet" | the Graph tab, by the rule of web.md 5.4, drawn with React Flow and laid out by elkjs (`portal/web/src/answer/graph.ts`, `GraphTab.tsx`, `GraphCanvas.tsx`, L1 `graph.test.tsx`; `portal/web/TESTPLAN.md`, branch 36) | service code (portal/web, served by edge) |
 | WEB-20 failed once: no "Steward" link | the test looked for the menu while the page was still on `/` after the sign-in | wait for the menu's link before counting | the test |
 | the Graph tab's L1 test failed once in the edge build | the layout library is loaded and run on first use and took 2.2 s under load, more than Testing Library's default 1 s | the test waits up to 15 s for the picture | the test |
 

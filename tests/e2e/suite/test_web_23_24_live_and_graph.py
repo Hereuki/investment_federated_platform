@@ -11,7 +11,8 @@ value that is a string equal to another node's id or shaped like an id (^[A-Z]{2
 a node for that id and a link from the subject, labelled with the column name. A fact of a total
 (no subject id) draws nothing. The expected picture is computed here from the turn as the page
 reads it (GET /api/v1/turns/{turn_id}) and compared with the drawn one (data-node-id on each node,
-data-from, data-to and data-label on each link).
+data-from, data-to and data-label on each link). The picture is React Flow: "Zoom in" changes the
+view, dragging the background pans it, dragging a node moves it.
 """
 
 import re
@@ -71,8 +72,9 @@ def test_web_24_the_graph_is_drawn_only_from_the_cited_facts(signed_in):
 
     requests_before = len(window.seen.requests)
     panel = portal.tab("Graph")
-    graph = panel.locator("svg.graph")
+    graph = panel.locator("figure.graph")
     graph.wait_for()
+    graph.locator(".react-flow__edge [data-from]").first.wait_for(state="attached")
     drawn_nodes = set(graph.locator("[data-node-id]").evaluate_all("(els) => els.map((e) => e.dataset.nodeId)"))
     drawn_links = set(tuple(x) for x in graph.locator("[data-from]").evaluate_all(
         "(els) => els.map((e) => [e.dataset.from, e.dataset.to, e.dataset.label])"))
@@ -80,3 +82,27 @@ def test_web_24_the_graph_is_drawn_only_from_the_cited_facts(signed_in):
     assert drawn_links == links, f"drawn {sorted(drawn_links)}; from the facts {sorted(links)}"
     api_calls = [r["url"] for r in window.seen.requests[requests_before:] if "/api/" in r["url"]]
     assert api_calls == [], f"the Graph tab fetches nothing: {api_calls}"
+
+    # React Flow: the person can zoom, pan and drag a node.
+    page = portal.page
+    viewport = graph.locator(".react-flow__viewport")
+    view = lambda: viewport.evaluate("(e) => e.style.transform")  # noqa: E731
+    before = view()
+    graph.get_by_role("button", name=re.compile("zoom in", re.I)).click()
+    page.wait_for_function("([e, t]) => e.style.transform !== t", arg=[viewport.element_handle(), before])
+    zoomed = view()
+    box = graph.bounding_box()
+    # the background's top left corner: fitView leaves a margin there (the buttons are bottom left)
+    page.mouse.move(box["x"] + 10, box["y"] + 10)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 90, box["y"] + 50, steps=8)
+    page.mouse.up()
+    page.wait_for_function("([e, t]) => e.style.transform !== t", arg=[viewport.element_handle(), zoomed])
+    wrapper = graph.locator(".react-flow__node").first
+    moved_from = wrapper.evaluate("(e) => e.style.transform")
+    node = wrapper.bounding_box()
+    page.mouse.move(node["x"] + node["width"] / 2, node["y"] + node["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(node["x"] + node["width"] / 2 + 60, node["y"] + node["height"] / 2 + 40, steps=8)
+    page.mouse.up()
+    assert wrapper.evaluate("(e) => e.style.transform") != moved_from, "a node can be dragged"

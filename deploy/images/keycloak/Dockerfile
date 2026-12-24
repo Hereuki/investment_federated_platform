@@ -23,6 +23,29 @@ FROM scratch AS realm-export
 COPY --from=realm-render /out/realm-ifp.json /realm-ifp.json
 
 # ---------------------------------------------------------------------------
+# The login theme's font (branch 38): Inter from npm, the same pin as portal/web, copied into
+# the theme "ifp" so that the sign-in pages fetch nothing from another address.
+#
+#   docker build -f deploy/images/keycloak/Dockerfile --target theme-fonts-lock \
+#       --output type=local,dest=deploy/images/keycloak/theme/fonts .
+# ---------------------------------------------------------------------------
+FROM node:26-alpine AS theme-fonts-lock-make
+WORKDIR /fonts
+COPY deploy/images/keycloak/theme/fonts/package.json deploy/images/keycloak/theme/fonts/.npmrc ./
+RUN npm install --package-lock-only
+
+FROM scratch AS theme-fonts-lock
+COPY --from=theme-fonts-lock-make /fonts/package-lock.json /package-lock.json
+
+FROM node:26-alpine AS theme-fonts
+WORKDIR /fonts
+COPY deploy/images/keycloak/theme/fonts/package.json deploy/images/keycloak/theme/fonts/package-lock.json deploy/images/keycloak/theme/fonts/.npmrc ./
+RUN npm ci \
+ && mkdir -p /out/fonts \
+ && for w in 400 500 600 700; do cp "node_modules/@fontsource/inter/files/inter-latin-$w-normal.woff2" /out/fonts/; done \
+ && cp node_modules/@fontsource/inter/LICENSE /out/fonts/OFL.txt
+
+# ---------------------------------------------------------------------------
 # Keycloak, configured at build time for PostgreSQL and the health endpoints,
 # so that a start does not have to rebuild itself.
 # ---------------------------------------------------------------------------
@@ -35,6 +58,9 @@ FROM quay.io/keycloak/keycloak:26.8.4 AS runtime-base
 COPY --from=kc-build /opt/keycloak/lib/quarkus/ /opt/keycloak/lib/quarkus/
 COPY --chown=1000:0 deploy/keycloak/realm-ifp.json /opt/keycloak/data/import/realm-ifp.json
 COPY --chmod=0755 deploy/images/keycloak/ifp-entrypoint.sh /opt/ifp/ifp-entrypoint.sh
+# The login theme "ifp" (branch 38; the realm's loginTheme) with its bundled font.
+COPY --chown=1000:0 deploy/images/keycloak/theme/ifp/ /opt/keycloak/themes/ifp/
+COPY --chown=1000:0 --from=theme-fonts /out/fonts/ /opt/keycloak/themes/ifp/login/resources/fonts/
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true
 USER 1000
@@ -55,8 +81,16 @@ COPY deploy/keycloak/realm-ifp.json ./deploy/keycloak/realm-ifp.json
 COPY policy/walls.yaml policy/role_agents.yaml policy/wall_scopes.yaml ./policy/
 COPY deploy/compose/global.yaml deploy/compose/cell-eu.yaml deploy/compose/cell-us.yaml ./deploy/compose/
 COPY deploy/keycloak/tests/ ./deploy/keycloak/tests/
+# The login theme (branch 38, deploy/images/keycloak/tests/test_login_theme.py): its sources, the
+# theme as the image holds it, Keycloak's own keycloak.v2 theme to compare the template with, and
+# the font pin of portal/web.
+COPY deploy/images/keycloak/theme/ ./deploy/images/keycloak/theme/
+COPY --from=runtime-base /opt/keycloak/themes/ifp/ ./built-theme/ifp/
+COPY --from=runtime-base /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-26.8.4.jar ./kc-themes.jar
+COPY portal/web/package.json ./portal/web/package.json
+COPY deploy/images/keycloak/tests/test_login_theme.py ./deploy/images/keycloak/tests/test_login_theme.py
 RUN python tools/render_realm.py --check \
- && python -m pytest -q -p no:cacheprovider deploy/keycloak/tests
+ && python -m pytest -q -p no:cacheprovider deploy/keycloak/tests deploy/images/keycloak/tests/test_login_theme.py
 
 # signin-test: the image of the "test" service in compose.test.yaml.
 FROM python:3.13-slim AS signin-test

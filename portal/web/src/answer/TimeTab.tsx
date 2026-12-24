@@ -36,11 +36,21 @@ export function TimeTab({ evidence, builds }: Props) {
   const live = evidence.some((e) => e.envelope.facts.some((f) => f.live));
   return (
     <div className="time-tab">
-      {pairs.length === 0 ? <p>No time pair was reported for this answer.</p> : pairs.map((p) => <p key={p}>{p}</p>)}
+      {pairs.length === 0 ? (
+        <p className="tab-line">No time pair was reported for this answer.</p>
+      ) : (
+        pairs.map((p) => (
+          <p key={p} className="tab-line tab-line-strong">
+            {p}
+          </p>
+        ))
+      )}
       {builds.map((b, i) => (
-        <p key={b.build_id ?? i}>{buildWords(b)}</p>
+        <p key={b.build_id ?? i} className="tab-line">
+          {buildWords(b)}
+        </p>
       ))}
-      {live && <p className="note">Includes live values</p>}
+      {live && <p className="note tab-line">Includes live values</p>}
     </div>
   );
 }

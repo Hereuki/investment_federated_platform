@@ -1,12 +1,14 @@
 // The answer and its Evidence tabs: WEB-04 (shading), WEB-05 (time pair in words), WEB-06
 // (withheld counts only), and the Facts and Receipt tabs drawn from portal.md 7.4 (W3).
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { render } from "../test/render";
 import { describe, expect, it, vi } from "vitest";
 import { readEvidenceItem, readReceipt, readWithheld, type EvidenceItem, type FiledAnswer } from "../api/content";
 import { analyseAnswer, splitSentences } from "../lib/sentences";
 import { ENVELOPE, ENVELOPE_ID, FACT, QUESTION, RECEIPT } from "../test/fixtures";
 import { AnswerText, NOT_BACKED } from "./AnswerText";
 import { AnswerView } from "./AnswerView";
+import { graphOf } from "./graph";
 import { FactsTab } from "./FactsTab";
 import { ReceiptTab } from "./ReceiptTab";
 import { TimeTab, timePairWords } from "./TimeTab";
@@ -131,7 +133,9 @@ describe("FactsTab (W3)", () => {
     const cells = within(row as HTMLElement);
     expect(cells.getByText("1")).toBeTruthy();
     expect(cells.getByText("PRT-EU-M001")).toBeTruthy();
-    expect(cells.getByText("derived.factor_exposures (owner risk-data)")).toBeTruthy();
+    // branch 38: the data product as a label, its owner beside it
+    expect(cells.getByText("derived.factor_exposures").className).toContain("source-label");
+    expect(cells.getByText("(owner risk-data)")).toBeTruthy();
     expect(cells.getByText("18 Dec 2026 to now")).toBeTruthy();
     expect(cells.getByText("18 Dec 2026 18:00 UTC")).toBeTruthy();
     expect(cells.getByText("1.000")).toBeTruthy();
@@ -201,7 +205,37 @@ describe("AnswerView", () => {
   it('shows "Evidence verified" from the receipt, and the five tabs', () => {
     render(<AnswerView filed={filed("verified")} idPrefix="t" />);
     expect(screen.getByText("Evidence verified")).toBeTruthy();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Facts", "Graph", "Time", "Withheld", "Receipt"]);
+    // the five tabs in order, each named by its name alone (branch 38: a count beside three of them)
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(5);
+    for (const [i, name] of ["Facts", "Graph", "Time", "Withheld", "Receipt"].entries()) {
+      expect(screen.getByRole("tab", { name })).toBe(tabs[i]);
+    }
+  });
+
+  it("shows the counts beside Facts, Graph and Withheld, and says them to a screen reader (branch 38)", () => {
+    render(<AnswerView filed={filed("verified")} idPrefix="t" />);
+    const count = (name: string) => screen.getByRole("tab", { name }).querySelector(".tab-count")?.textContent ?? null;
+    const drawn = String(graphOf(evidence(), [{ marker: 1, fact_id: FACT.fact_id, verified: true }]).nodes.length);
+    expect([count("Facts"), count("Graph"), count("Time"), count("Withheld"), count("Receipt")]).toEqual([
+      "1",
+      drawn,
+      null,
+      "117",
+      null,
+    ]);
+    const described = (name: string) =>
+      document.getElementById(screen.getByRole("tab", { name }).getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(described("Facts")).toBe("1 fact");
+    expect(described("Withheld")).toBe("117 items outside your view");
+  });
+
+  it("shows the dates and the model as labels under the answer (branch 38)", () => {
+    render(<AnswerView filed={filed("verified")} idPrefix="t" />);
+    const answer = screen.getByRole("region", { name: "Answer" });
+    expect(within(answer).getByText("True as of 18 Dec 2026")).toBeTruthy();
+    expect(within(answer).getByText("As known on 21 Dec 2026")).toBeTruthy();
+    expect(within(answer).getByText("Local model Qwen3-4B-Q4_K_M, ran in the EU cell")).toBeTruthy();
   });
 
   it("shows the amber banner when the evidence is incomplete", () => {

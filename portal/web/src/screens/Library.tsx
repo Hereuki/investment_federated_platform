@@ -3,16 +3,21 @@
 // /c/<conversation_id> at that turn (only ids in the address, never text). There are no saved
 // questions and no shared links in this build (fix B4): they would store typed text or widen
 // who can read an answer.
+// Branch 38: a list of rows in the new look, each with its agent's icon.
 
+import { Button, Paper, Text, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../api/http";
 import { listPins, unpinTurn } from "../api/portal";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { Waiting } from "../components/Waiting";
 import { formatDate } from "../lib/dates";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
+import { agentLook, agentStyle } from "../theme/agents";
+import { AgentIcon } from "../theme/icons";
 
 export const LIBRARY_EMPTY = "You have pinned no answer yet. Use \"Pin\" under an answer to keep it here.";
 export const LIBRARY_NOTE = "Pins are private. Opening a pinned answer checks your access again.";
@@ -36,10 +41,14 @@ export function Library() {
 
   return (
     <section className="library">
-      <h1>Library</h1>
-      <p className="note">{LIBRARY_NOTE}</p>
+      <Title order={1} className="page-title">
+        Library
+      </Title>
+      <Text c="dimmed" className="note page-lead">
+        {LIBRARY_NOTE}
+      </Text>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
-      {query.isPending && <p>Loading your pinned answers...</p>}
+      {query.isPending && <Waiting text="Loading your pinned answers..." />}
       {query.isError && (
         <RefusalPanel
           code={asApiError(query.error).code}
@@ -48,21 +57,33 @@ export function Library() {
           onAction={() => void query.refetch()}
         />
       )}
-      {query.data && query.data.items.length === 0 && <p>{LIBRARY_EMPTY}</p>}
+      {query.data && query.data.items.length === 0 && (
+        <Paper withBorder radius="lg" p="lg" className="empty-card">
+          <Text c="dimmed">{LIBRARY_EMPTY}</Text>
+        </Paper>
+      )}
       {query.data && query.data.items.length > 0 && (
-        <ul>
+        <ul className="row-list">
           {query.data.items.map((pin) => (
-            <li key={pin.turn_id} className="library-item">
-              <Link
-                to={`/c/${encodeURIComponent(pin.conversation_id)}?turn=${encodeURIComponent(pin.turn_id)}`}
-              >
-                {pin.title}
-              </Link>{" "}
-              <span className="context">{labelOf(pin.context_id)}</span>{" "}
-              <span className="when">pinned {formatDate(pin.pinned_at)}</span>{" "}
-              <button type="button" onClick={() => void unpin(pin.turn_id)}>
+            <li key={pin.turn_id} className="library-item row" style={agentStyle(pin.agent)}>
+              <span className="agent-tile agent-tile-small" aria-hidden="true">
+                <AgentIcon agent={agentLook(pin.agent).id} size={16} />
+              </span>
+              <span className="row-main">
+                <Link
+                  className="row-title"
+                  to={`/c/${encodeURIComponent(pin.conversation_id)}?turn=${encodeURIComponent(pin.turn_id)}`}
+                >
+                  {pin.title}
+                </Link>
+                <span className="row-meta">
+                  <span className="context">{labelOf(pin.context_id)}</span>
+                  <span className="when">pinned {formatDate(pin.pinned_at)}</span>
+                </span>
+              </span>
+              <Button variant="default" size="xs" onClick={() => void unpin(pin.turn_id)}>
                 Unpin
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

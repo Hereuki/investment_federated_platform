@@ -1,4 +1,6 @@
+import { ActionIcon, Tooltip } from "@mantine/core";
 import { useState } from "react";
+import { IconCheck, IconCopy } from "../theme/icons";
 
 /** Copies a reference (an audit id) to the clipboard. Nothing else is ever copied. */
 export function CopyButton({ value }: { value: string }) {
@@ -12,8 +14,17 @@ export function CopyButton({ value }: { value: string }) {
     }
   };
   return (
-    <button type="button" className="copy" onClick={() => void copy()} aria-label={`Copy ${value}`}>
-      {copied ? "Copied" : "Copy"}
-    </button>
+    <Tooltip label={copied ? "Copied" : "Copy"} withArrow>
+      <ActionIcon
+        variant="subtle"
+        color="gray"
+        size="sm"
+        className="copy"
+        onClick={() => void copy()}
+        aria-label={`Copy ${value}`}
+      >
+        {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+      </ActionIcon>
+    </Tooltip>
   );
 }

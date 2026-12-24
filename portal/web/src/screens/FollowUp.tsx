@@ -4,16 +4,20 @@
 // sends POST /api/v1/turns with this conversation's id, its agent and its time pair; the
 // earlier turns are not sent: ask-service rebuilds them from the audit store under today's
 // rules and gives them to the language model gateway (fix A5). Disabled while a turn runs.
+// Branch 38: a card in the conversation's agent's look, Send in its colour.
 
+import { Button, Paper, Textarea } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router";
 import type { ConversationDetail, Context, Me, TimeFixed, TimeLatest, TurnRequest, TurnRequestAgent } from "../api/generated/model";
+import { ModelRouteLine } from "../components/ModelRouteLine";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { modelRouteView } from "../lib/modelRoute";
 import { useSendTurn } from "../state/sendTurn";
 import { modelRouteLines } from "../text/modelRoute";
 import type { RefusalAction } from "../text/refusals";
+import { agentLook, agentStyle } from "../theme/agents";
 import { COUNTER_FROM, QUESTION_MAX } from "./Ask";
 
 export const FOLLOW_UP_BUSY = "You can ask a follow-up question when the answer above is finished.";
@@ -84,32 +88,42 @@ export function FollowUp({
     else clearError();
   };
 
+  const look = agentLook(conversation.agent);
   return (
-    <form className="follow-up" onSubmit={onSubmit} aria-label="Follow-up question">
-      <label className="question-box">
-        <span>Ask a follow-up question</span>
-        <textarea
-          value={question}
-          maxLength={QUESTION_MAX}
-          rows={3}
-          disabled={running}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
-      </label>
+    <Paper
+      component="form"
+      withBorder
+      radius="lg"
+      className="follow-up"
+      onSubmit={onSubmit}
+      aria-label="Follow-up question"
+      style={agentStyle(conversation.agent)}
+    >
+      <Textarea
+        label="Ask a follow-up question"
+        value={question}
+        maxLength={QUESTION_MAX}
+        rows={2}
+        disabled={running}
+        placeholder="Ask a follow-up"
+        onChange={(e) => setQuestion(e.currentTarget.value)}
+        onKeyDown={onKeyDown}
+        classNames={{ label: "question-label" }}
+        className="question-box"
+      />
       {question.length >= COUNTER_FROM && (
         <p className="counter" aria-live="polite">
           {question.length} / {QUESTION_MAX}
         </p>
       )}
       {running && <p className="follow-up-busy">{FOLLOW_UP_BUSY}</p>}
-      <p className="model-route" data-permitted={route.permitted}>
-        {route.line}
-      </p>
-      <button type="submit" disabled={!canSend}>
-        {sending ? "Sending..." : "Send"}
-      </button>
+      <div className="send-row">
+        <ModelRouteLine route={route} />
+        <Button type="submit" color={look.colour} disabled={!canSend} className="send">
+          {sending ? "Sending..." : "Send"}
+        </Button>
+      </div>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} onAction={onAction} />}
-    </form>
+    </Paper>
   );
 }

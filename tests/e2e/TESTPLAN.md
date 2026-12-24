@@ -13,6 +13,16 @@ The suite runs Chromium in the job `e2e`, which shares the network namespace of 
 platform"). People, passwords, cells and contexts are read from the files the welcome banner is made
 from (`app/demo_world.py`), never typed into a test.
 
+## Branch 38 (the portal's new look)
+
+No selector of this suite had to change: the screens in Mantine keep every role, name, label and
+class the suite reads (`portal/web/README.md`, "The look"), the Agent and Time chips are still native
+selects, the tab names are still the tabs' names, and the graph's legend and details panel sit outside
+`figure.graph` (its nodes, links and the pan from its top left corner are as before). Keycloak's form
+in the theme "ifp" keeps `#username`, `#password` and `#kc-login`. The suite was not run in branch 38
+(the running platform belonged to branch 37); the gate runs it, with `portal/web/checks/design_browser.sh`
+for the screenshots.
+
 ## Unit cases (built into the image's test stage)
 
 `tests/test_runner.py`, run by `docker build -f tests/e2e/Dockerfile --target test .`.

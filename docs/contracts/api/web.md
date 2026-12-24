@@ -25,7 +25,7 @@ key and no stored content.
 | Item | Value |
 |---|---|
 | Source | `portal/web/` |
-| Stack | React 19.3, Vite 8, TypeScript; TanStack Query (data), TanStack Table 9 (tables), React Flow 13 with elkjs (the node-and-link picture); React Router for the routes. Exact versions are pinned in `package-lock.json` |
+| Stack | React 19.3, Vite 8, TypeScript; TanStack Query (data), TanStack Table 9 (tables), React Flow 13 with elkjs (the node-and-link picture); React Router for the routes; Mantine 9 for the components and the theme, with Inter bundled (branch 38). Exact versions are pinned in `package-lock.json` |
 | Built by | stage 1 of `deploy/images/edge/Dockerfile` (`node:26-alpine`): `npm ci`, `npm run build` |
 | Served by | `edge`, from `/srv/web`, on `http://localhost:8080` (EU) and `http://localhost:8081` (US). The same files serve both cells (`edge.md`, section 5) |
 | Development | `web-dev` (`ifp/web-dev`, `portal/web/Dockerfile`, profile `dev`): `npm run dev -- --host 0.0.0.0 --port 5173`, reached through `edge` (`edge.md`, section 10) |
@@ -43,7 +43,7 @@ A build that reads an environment variable for an address or a cell is a defect.
 | Fixed value | Where | Value |
 |---|---|---|
 | API base | `src/api/base.ts` | `/api/v1` (relative, so it is always the same origin) |
-| Output folder | `vite.config.ts` | `dist/` with `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, `favicon.svg` |
+| Output folder | `vite.config.ts` | `dist/` with `index.html`, `assets/<name>.<hash>.js`, `assets/<name>.<hash>.css`, the bundled fonts `assets/<name>.<hash>.woff2` (and `.woff`), `favicon.svg` |
 | Dev server proxy | `vite.config.ts` | none: in profile `dev` the front door still passes `/api/*` to the portal |
 
 ## 4. Rules for every screen
@@ -97,7 +97,7 @@ The chosen working context is kept in memory. After a page reload it is the item
 | `/signin` | Sign-in | `GET /api/v1/me` |
 | `/` | (no screen) goes to `/ask`, or to `/contexts` when no context is chosen | - |
 | `/contexts` | Context picker | `GET /api/v1/contexts`, `PUT /api/v1/contexts/last` |
-| `/ask` | Ask | `GET /api/v1/contexts`, `GET /api/v1/contexts/{context_id}/suggestions`, `POST /api/v1/turns` |
+| `/ask` | Ask | `GET /api/v1/contexts`, `GET /api/v1/contexts/{context_id}/suggestions`, `GET /api/v1/conversations?context_id=` (the panel "Recent with this agent", branch 38: titles only), `POST /api/v1/turns` |
 | `/c/:conversationId` | Answer (a conversation) | `GET /api/v1/conversations/{id}`, `GET /api/v1/turns/{turn_id}` per finished turn, `GET /api/v1/turns/{turn_id}/events` for a running turn, `POST /api/v1/turns`, `POST /api/v1/turns/{turn_id}/cancel`, `PUT /api/v1/turns/{turn_id}/feedback`, `PUT` / `DELETE /api/v1/library/pins/{turn_id}` |
 | `/history` | History | `GET /api/v1/conversations`, `PATCH /api/v1/conversations/{id}` |
 | `/library` | Library | `GET /api/v1/library/pins`, `DELETE /api/v1/library/pins/{turn_id}` |
@@ -194,9 +194,9 @@ sends `Last-Event-ID`). Events whose `seq` is not greater than the last one seen
 After five reconnects without a new event it closes the source, shows "The connection was lost"
 and a "Reload answer" button (`GET /api/v1/turns/{turn_id}`). At most one stream is open per tab.
 
-**A finished turn** is drawn in two columns.
+**A finished turn** is drawn in one column, in one card: the answer on top, the evidence tabs below it (the owner's decision of 2026-12-24, with the approved mock-ups of branch 38; it was two columns before).
 
-Left: the answer.
+Top: the answer.
 
 - The question, then the answer text. Each marker `[n]` becomes a small numbered link; choosing
   it opens the Facts tab at that fact.
@@ -217,7 +217,7 @@ Left: the answer.
   `conversation_id`. It is disabled while a turn runs. A link "Ask in another context or for
   another date" opens `/ask`.
 
-Right: Evidence, with five tabs.
+Below: Evidence, with five tabs.
 
 | Tab | Content | From |
 |---|---|---|

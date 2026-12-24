@@ -111,6 +111,8 @@ def test_06_realm_basics(realm):
     assert realm["registrationAllowed"] is False
     # docs/contracts/api/keycloak-realm.md, section 5
     assert realm["displayName"] == "Investment federated platform (DEMO)"
+    # branch 38: the sign-in pages in the portal's look (deploy/images/keycloak/theme/ifp)
+    assert realm["loginTheme"] == "ifp"
     assert realm["sslRequired"] == "none" and realm["defaultSignatureAlgorithm"] == "RS256"
     for name in ("resetPasswordAllowed", "rememberMe", "verifyEmail", "loginWithEmailAllowed",
                  "editUsernameAllowed", "bruteForceProtected", "revokeRefreshToken"):

@@ -600,6 +600,9 @@ platform changes.
   - Screenshots of the five approved screens and of History, Library, steward and oversight, light and dark,
     saved by the browser check for the owner to look at (not committed).
 - **Merge gate**: the standard gate + the browser suites green + the owner's look at the screenshots.
+- **Status**: built. Mantine 9 (the current major); the finished turn in one column; elkjs used under
+  EPL-2.0 (both the owner's decisions of 2026-12-24). The owner looked at the screenshots
+  (`portal/web/checks/design_browser.sh`) and approved the merge on 2026-12-24.
 
 ## 5. The branches at a glance
 

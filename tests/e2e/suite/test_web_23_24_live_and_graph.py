@@ -91,7 +91,11 @@ def test_web_24_the_graph_is_drawn_only_from_the_cited_facts(signed_in):
     graph.get_by_role("button", name=re.compile("zoom in", re.I)).click()
     page.wait_for_function("([e, t]) => e.style.transform !== t", arg=[viewport.element_handle(), before])
     zoomed = view()
+    # The mouse acts only inside the window: the whole picture into view first (the answer above it is
+    # taller since branch 38, and the zoom click scrolls its button, low in the picture, to the middle).
+    graph.evaluate("(e) => e.scrollIntoView({ block: 'center' })")
     box = graph.bounding_box()
+    assert box["y"] >= 0, f"the picture's top is in the window: {box}"
     # the background's top left corner: fitView leaves a margin there (the buttons are bottom left)
     page.mouse.move(box["x"] + 10, box["y"] + 10)
     page.mouse.down()

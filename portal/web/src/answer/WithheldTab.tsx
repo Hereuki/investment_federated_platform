@@ -6,13 +6,15 @@ import type { Withheld } from "../api/content";
 import { STANDING_NOTICE, outsideViewSentence, sourceLeftOutSentence } from "../text/withheld";
 
 export function WithheldTab({ withheld }: { withheld: Withheld | null }) {
-  if (!withheld) return <p>Nothing was reported as withheld for this answer.</p>;
+  if (!withheld) return <p className="tab-line">Nothing was reported as withheld for this answer.</p>;
   return (
     <div className="withheld-tab">
-      <p>{outsideViewSentence(withheld.items_outside_view)}</p>
-      {withheld.standing_restriction_notice && <p>{STANDING_NOTICE}</p>}
+      <p className="tab-line tab-line-strong">{outsideViewSentence(withheld.items_outside_view)}</p>
+      {withheld.standing_restriction_notice && <p className="tab-line notice-line">{STANDING_NOTICE}</p>}
       {withheld.sources_left_out.map((dp) => (
-        <p key={dp}>{sourceLeftOutSentence(dp)}</p>
+        <p key={dp} className="tab-line">
+          {sourceLeftOutSentence(dp)}
+        </p>
       ))}
     </div>
   );

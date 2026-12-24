@@ -33,7 +33,7 @@ Full plan: `docs/test-plans/agent-trading.md`. The cases of the runtime itself a
 ATR-04 to ATR-08: built in branches 26 and 30; L4 on the platform in
 `services/tick-ingest/checks/stack_check.sh` (steps 3 to 7; they pass on the full stack, integration of phase D; ATR-05's "price from series_at" half is an expected failure on the stub route, see `services/tick-ingest/TESTPLAN.md`). The
 placeholders in `tests/test_trading.py` stay marked (strict xfail "L4 only (integration)"): they cannot
-run inside the image build. ATR-13: the build's tick slice, projection-builder's L2. ATR-12: branch 29; ATR-09, ATR-10: branch 36.
+run inside the image build. ATR-13: the build's tick slice, projection-builder's L2. ATR-12: branch 29; ATR-09, ATR-10: L4 in `agents/_runtime/checks/teams/answers_check.sh` (branch 37; left to branch 36 and not built there), either route: **pass** (tom.trader is not offered eu-m002; in eu-m002 the Trading agent is not proposed to rob.risk and, asked by name, refused `policy_denied`; no demo trader lacks M-EU-001 or holds M-EU-002 only, so the rule is shown on the mandate the person lacks).
 The US cell's suite: branch 36 (EU-only scope).
 
 ## Measured (branch 25)

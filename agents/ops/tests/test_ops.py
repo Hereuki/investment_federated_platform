@@ -12,7 +12,7 @@ Where each case runs in full:
   ops-q8 lineage; the special cases AOP-05, AOP-06). Since branch 26 the query API answers over
   MCP and catalog_lookup answers. AOP-09 (L4): stack_check.sh step 5b, in the container itself.
   Here: the plans and the data of those cases.
-- AOP-10: branch 29; AOP-11: branch 36.
+- AOP-10: branch 29; AOP-11: L4 since branch 37, agents/_runtime/checks/teams/answers_check.sh.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import pytest
 import yaml
 
 HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
-UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
+STACK_37 = pytest.mark.skip(reason="L4 on the running platform since branch 37: agents/_runtime/checks/teams/answers_check.sh (routing and contexts, either route; left to branch 36 and not built there); not run in this image")
 
 AGENT, SURFACE, SCOPES = "ops", "mcp", ("public",)
 TEMPLATES = f"/opt/test-data/templates/{AGENT}"
@@ -209,7 +209,7 @@ def test_aop10_a_public_build_of_global_rows_may_use_the_hosted_route():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 
 
-@UNTIL_36
+@STACK_37
 def test_aop11_a_risk_question_with_agent_automatic():
     assert _stack("/v1/turns").status_code == 200
 

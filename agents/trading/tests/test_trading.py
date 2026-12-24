@@ -14,7 +14,7 @@ Where each case runs in full:
   they run on the platform in services/tick-ingest/checks/stack_check.sh (steps 3 to 7), not in
   this image build, so the placeholders below stay marked "L4 only" (integration). ATR-13 is the
   build's tick slice (projection-builder, L2), not part of branch 30's acceptance.
-- ATR-12: branch 29; ATR-09, ATR-10: branch 36 (no demo trader of the EU cell lacks M-EU-001 or
+- ATR-12: branch 29; ATR-09, ATR-10: L4 since branch 37, agents/_runtime/checks/teams/answers_check.sh (no demo trader of the EU cell lacks M-EU-001 or
   holds M-EU-002 only).
 """
 
@@ -31,7 +31,7 @@ ON_STACK = pytest.mark.xfail(strict=True, reason="L4 only (integration): built i
 BUILDER_L2 = pytest.mark.xfail(strict=True, reason="the build's tick slice: projection-builder's L2, not in this image "
                                "build (not part of branch 30's acceptance)")
 HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
-UNTIL_36 = pytest.mark.xfail(strict=True, reason="expected to fail until 36 feat/proof-browser-tests")
+STACK_37 = pytest.mark.skip(reason="L4 on the running platform since branch 37: agents/_runtime/checks/teams/answers_check.sh (routing and contexts, either route; left to branch 36 and not built there); not run in this image")
 
 AGENT, SURFACE, SCOPES = "trading", "rest", ("m001",)
 TEMPLATES = f"/opt/test-data/templates/{AGENT}"
@@ -180,12 +180,12 @@ def test_atr08_series_at_for_a_week_equals_the_tick_history_at_the_cut_off():
     assert _stack("/v1/turns").status_code == 200
 
 
-@UNTIL_36
+@STACK_37
 def test_atr09_a_trader_not_entitled_to_the_mandate_is_not_offered_the_context():
     assert _stack("/v1/contexts").status_code == 200
 
 
-@UNTIL_36
+@STACK_37
 def test_atr10_a_trader_with_the_other_mandate_only_has_no_view():
     assert _stack("/v1/contexts").status_code == 200
 

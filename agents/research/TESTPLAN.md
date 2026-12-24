@@ -37,7 +37,7 @@ Full plan: `docs/test-plans/agent-research.md`. The cases of the runtime itself 
 ## Later (written, expected to fail)
 
 ARS-08: `services/oversight-service/checks/stack_check.sh` (L4, written in branch 31, not run yet - integration; skipped in the image); ARS-12, ARS-13: branch 29;
-ARS-11, ARS-14: branch 37 (answer checks on the clean run with the real local model; strict xfail in `tests/test_research.py`). The US cell's suites: branch 36.
+ARS-11, ARS-14: L4 in `agents/_runtime/checks/teams/answers_check.sh` (branch 37) with the real local model on the clean run: **pass**. ARS-11: research-q2 answered with both direct suppliers cited (34.9 s); the suppliers of the suppliers: no approved query reads the reach table and no fact names a second-step supplier, but the 4B model's answer repeats the direct suppliers and does NOT say that the second step cannot be answered (an open point, `docs/design/left-out.md` 6). ARS-14: the two peers from the similarity edges, each cited with its source product (9.5 s). Skipped in the image. The US cell's suites: branch 36.
 
 ## Measured (branch 25)
 

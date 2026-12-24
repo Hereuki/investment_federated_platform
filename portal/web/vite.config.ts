@@ -17,7 +17,9 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         entryFileNames: "assets/[name].[hash].js",
-        chunkFileNames: "assets/[name].[hash].js",
+        // A chunk named after a file with dots in its name (such as elkjs/lib/elk.bundled.js)
+        // keeps the form <name>.<hash>.js: the dots of its name become dashes.
+        chunkFileNames: (chunk) => `assets/${chunk.name.replace(/[^\w-]/g, "-")}.[hash].js`,
         assetFileNames: "assets/[name].[hash][extname]",
       },
     },

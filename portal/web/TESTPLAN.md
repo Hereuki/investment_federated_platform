@@ -109,14 +109,46 @@ COMPOSE="docker compose -p ifp-main" sh portal/web/checks/history_browser.sh
 | W5 | follow-up: the request carries the conversation id, the conversation's agent and its time pair (latest and fixed), the model route line above the box; no agent or time chip; disabled while a turn runs and opened at `done`; no model permitted: Send disabled, nothing sent; `conversation_pinned` keeps the text and shows the sentence | `history.test.tsx` "the follow-up box" | pass |
 | W7 | pin / unpin under an answer (PUT, DELETE); History grouped by context, filter, "Show archived", Archive / Restore (PATCH with CSRF), titles only, no turn read for the list, titles still listed when the platform is down; Library lists pins, Unpin (DELETE with CSRF), a pin opens its conversation at that turn (`?turn=`), no saved questions, no shared links | `history.test.tsx` "History", "Library", "pin under an answer" | pass |
 
+## Branch 36 (feat/proof-browser-tests): the Graph tab (WEB-24)
+
+The Graph tab was still a sentence ("not part of this build yet"); the browser suite's WEB-24 found
+it. `src/answer/graph.ts` holds the rule of web.md 5.4: one node per distinct `subject.id` of a
+cited fact (label `subject.label`, colour by `subject.class`), and for each value of a cited fact
+that is a string equal to another node's id or shaped like an id (`^[A-Z]{2,4}(-[A-Z0-9]+)+$`) a node
+for that id and a link from the subject labelled with the column name; a fact of a total draws
+nothing; nothing is fetched. `src/answer/GraphCanvas.tsx` draws it with React Flow
+(`@xyflow/react` 13.1.0), the node positions laid out by elkjs 0.12.2 (layered, left to right): a
+person can pan (drag the background), zoom (wheel, pinch, the + and - buttons, fit) and drag a node,
+and a link follows its nodes. Each node carries `data-node-id`, each link `data-from`, `data-to`,
+`data-label`; React Flow's attribution link stays in the corner. `src/answer/GraphTab.tsx` loads the
+picture with `React.lazy` when the tab is first opened: React Flow, its stylesheet and elkjs are one
+chunk (`assets/GraphCanvas.<hash>.js`, 1.71 MB, 538 kB gzip, and `assets/GraphCanvas.<hash>.css`,
+16 kB); a plain list under the picture says the same for a screen reader. (A first version drew a
+plain SVG without React Flow; the owner chose React Flow, as web.md's stack row says.)
+
+`scripts/check-dist.mjs` (WB9) now also accepts three strings that are never requested: the namespace
+of ELK's option names (`http://www.eclipse.org`), the link in the bundler's error message for a chunk
+that cannot be loaded (`https://rolldown.rs`) and React Flow's attribution and error-message links
+(`https://reactflow.dev`, a link a person may follow, never a request of the page); `vite.config.ts`
+names a chunk of a file with dots in its name `<name-with-dashes>.<hash>.js`, so dist/ keeps the form
+`assets/<name>.<hash>.js`. `src/test/setup.ts` lets `findBy...` and `waitFor` wait 5 s instead of
+Testing Library's 1 s: on the loaded build machine the first test of `history.test.tsx` (the whole
+application rendered cold) failed twice in four runs at 1.5 s.
+
+| Id | What | Test | Result |
+|---|---|---|---|
+| WEB-24 (L1 part), W3 | the rule above: nodes and links from cited facts only; facts not cited and facts of a total draw nothing; only id-shaped strings or ids of other nodes make links; long labels are cut (whole label in the node's title); elkjs places subjects left of their values; React Flow draws every node and link with its ids and the zoom buttons; no `fetch` | `src/answer/graph.test.tsx` (6 tests; React Flow in jsdom with stand-ins for `ResizeObserver`, `DOMMatrixReadOnly` and `getBBox`) | pass (151 tests in 11 files with the rest) |
+| WEB-24 (L4) | the same in Chromium on the running platform, compared with the turn as the page reads it; "Zoom in" changes the view, dragging the background pans it, dragging a node moves it | `tests/e2e`, `test_web_24_the_graph_is_drawn_only_from_the_cited_facts` | pass (`tests/e2e/TESTPLAN.md`) |
+| WB9 | dist/ after the change: 6 files, the same for both cells, nothing from another origin | `scripts/check-dist.mjs` | pass |
+
+The L4 cases of the earlier branches (WEB-07 to WEB-25) are now the e2e job: `tests/e2e/TESTPLAN.md`.
+
 ## Not in this branch
 
 | Case | Delivered by |
 |---|---|
-| WEB-07 to WEB-10 as browser tests | branch 24 (S1: "by hand and by a first browser test"); the e2e job `tests/e2e`, branch 36 |
-| WEB-11 to WEB-25 | branches 24 to 36 as named in the delivery plan (27: WEB-14, at L1 above; 36: the rest). WEB-20, WEB-21 (branch 31) and branch 32's WEB-15, 16, 19, 22: above |
+| WEB-07 to WEB-25 as browser tests | the e2e job `tests/e2e` (branch 36): `tests/e2e/TESTPLAN.md` |
 | W13, W14 (cross-region switch) | branch 34; this build always sends `cross_region: null` |
-| Graph tab | a later branch (React Flow with elkjs); the tab says so |
 
 ## Measured
 

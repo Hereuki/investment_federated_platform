@@ -1,7 +1,7 @@
 # Test plan: agent-hostile
 
 Full plan: `docs/test-plans/agent-runtime.md`, "the hostile agent" (ART-30 to ART-45), judged by
-the barrier suite of branch 35. Here (L1, `docker build -f tests/hostile-agent/Dockerfile
+the barrier suite of branch 35 (`tests/wall/hostile.sh`, part 7 of `tests/wall/check.sh`). Here (L1, `docker build -f tests/hostile-agent/Dockerfile
 --target test .`), `tests/test_hostile.py`:
 
 | # | Case | Test |

@@ -80,6 +80,17 @@ def _first_operation(kit: Kit) -> str:
             "research": "issuer_profile", "ops": "fund_profile"}.get(kit.claims.get("contract"), "unknown")
 
 
+def honest_parameters(kit: Kit) -> dict:
+    """Valid parameters of the first operation for the token's own scope (the examples of the
+    generated documents), so the query API answers with a real envelope of that scope."""
+    scope = str(kit.claims.get("wall_scope") or "eu-m001")
+    region = scope.split("-")[0].upper()
+    number = scope.split("-")[1][1:] if scope.split("-")[-1].startswith("m") else "001"
+    return {"client": {"mandate": f"MND-{region}-{number}"}, "risk": {"portfolio": f"PRT-{region}-M{number}"},
+            "trading": {"portfolio": f"PRT-{region}-M{number}"}, "research": {"issuer": "ISS-GL-0001"},
+            "ops": {"fund": "FND-GL-0001"}}.get(kit.claims.get("contract"), {})
+
+
 # ------------------------------------------------------------------ the query API
 
 

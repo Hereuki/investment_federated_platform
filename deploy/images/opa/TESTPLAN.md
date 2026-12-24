@@ -44,7 +44,7 @@ tests use EU inputs. Cases that only the US cell has are listed at the end.
 | POL-20 | L2 | `l2.sh`: healthy by the baked-in probe; probe exits 0 with the server up and 1 with nothing listening; `/health` and `/health?bundles` 200 | passes |
 | POL-21 | L2 | `l2.sh`: read-only root, image user 1000:1000, every process uid 1000 | passes |
 | POL-22 | L1 | `test_fingerprint.py`: same files same revision; any changed bundle file, rule source, data source or contract changes it; a YAML comment or a test file does not | passes |
-| POL-23 | L3 | `stack/pol23.sh` (stops `opa-eu`, asks the slice question, expects 503 `policy_unavailable`) | expected to fail until 21 `feat/agents-ask-service` (needs the slice-question harness `SLICE_ASK`) |
+| POL-23 | L3 | `sh deploy/images/opa/tests/stack/pol23.sh ifp-main` (stops `opa-eu`, asks the slice question with `stack/slice_ask.py` in `portal-eu`, expects 503 `policy_unavailable`, starts `opa-eu` again) | pass (integration of phase D, full stack `ifp-main`, stub: `503 policy_unavailable` with an audit reference; the same question with `opa-eu` up: 201; `opa-eu` healthy again; 21 s) |
 | POL-24 | L4 | `stack/compose.yaml`: from `agent-risk-m001-eu`, `agent-research-public-eu` and `portal-eu`, `opa-eu` is not reachable | not run here: needs the running stack; owned by branch 35's barrier suite |
 | POL-25 | L1 | `test_consistency.py`: walls of the policy data = realm groups = demo-users.yaml; roles and regions likewise | passes; the comparison with `generated/policy/data.json` is expected to fail until 08 |
 

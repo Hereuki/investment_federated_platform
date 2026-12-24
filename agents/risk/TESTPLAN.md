@@ -49,7 +49,7 @@ routing entry still wins).
 
 ## Later (written, expected to fail)
 
-ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09, ARK-14: the barrier suite (35); ARK-11: branch 29
+ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09 (answer half), ARK-14: branch 37 (the clean run with the real local model; ARK-09's barrier half is ART-31 of `tests/wall/check.sh --hostile`); ARK-11: branch 29
 (`tests/test_risk.py`).
 
 ## ARK-12 (branch 28, the llama route)

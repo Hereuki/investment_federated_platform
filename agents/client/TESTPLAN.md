@@ -35,7 +35,7 @@ Full plan: `docs/test-plans/agent-client.md`. The cases of the runtime itself ar
 
 ## Later (written, expected to fail)
 
-ACL-07, ACL-08: `services/oversight-service/checks/stack_check.sh` (L4, written in branch 31, not run yet - integration; ACL-08 only with `ACL08=1`; skipped in the image); ACL-09: branch 29; ACL-11: branch 35
+ACL-07, ACL-08: `services/oversight-service/checks/stack_check.sh` (L4, written in branch 31, not run yet - integration; ACL-08 only with `ACL08=1`; skipped in the image); ACL-09: branch 29; ACL-11: branch 37 (answer check on the clean run with the real local model; owner's decision in branch 35)
 (`tests/test_client.py`). The US cell's suites: branch 36.
 
 ACL-12 and ACL-13 (branch 32) are not cases of this image: the feedback and the title belong to the

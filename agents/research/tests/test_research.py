@@ -15,7 +15,7 @@ Where each case runs in full:
 - ARS-06 (L3, services/query-api), ARS-09 and ARS-10 (L4, stack_check.sh step 5b; L3), ARS-15
   (L4, entry research-q9): here the image's and the data's part of each;
   ARS-08: services/oversight-service/checks/stack_check.sh (L4, branch 31); ARS-12, ARS-13: branch 29;
-  ARS-11, ARS-14: branch 35 (the full suites).
+  ARS-11, ARS-14: moved to branch 37 (answer checks on the clean run with the real local model).
 """
 
 from __future__ import annotations
@@ -29,7 +29,8 @@ import yaml
 STACK_31 = pytest.mark.skip(reason="L4 on the running platform since branch 31: services/oversight-service/checks/stack_check.sh (with the stub model); not run in this image")
 HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
 EU_ONLY = pytest.mark.xfail(strict=True, reason="EU-only scope: the US cell is not built (docs/design/left-out.md)")
-UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-and-contract-tests")
+UNTIL_37 = pytest.mark.xfail(strict=True, reason="moved to 37 feat/proof-clean-run-and-runbook: an answer check of the agent "
+                                                   "on the clean run with the real local model (owner's decision, branch 35)")
 
 AGENT, SURFACE, SCOPES = "research", "mcp", ("public", "rl01")
 TEMPLATES = f"/opt/test-data/templates/{AGENT}"
@@ -221,7 +222,7 @@ def test_ars10_the_tool_list_of_the_image_is_the_contract_and_its_platform_opera
     assert {"semantic_search", "series_at", "catalog_lookup"} <= set(compiled["platform_operations"])
 
 
-@UNTIL_35
+@UNTIL_37
 def test_ars11_the_supply_chain_reach_table_and_suppliers_of_suppliers():
     assert _stack("/v1/turns").status_code == 200
 
@@ -236,7 +237,7 @@ def test_ars13_a_restricted_list_question_in_the_eu_cell_stays_local():
     assert httpx.get("http://fake-anthropic:8000/healthz", timeout=5).status_code == 200
 
 
-@UNTIL_35
+@UNTIL_37
 def test_ars14_peers_come_from_the_derived_similarity_edges():
     assert _stack("/v1/turns").status_code == 200
 

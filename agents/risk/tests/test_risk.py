@@ -18,7 +18,8 @@ Where each case runs in full:
   their stack cases wait for the US suites of branch 36.
 - ARK-08 (L4): built in branch 27 (builds on request); services/ask-service/checks/
   build_on_request_check.sh on the full stack, so the placeholder stays marked "L4 only"; ARK-09, ARK-14:
-  branch 35 (the barrier suite); ARK-11: branch 29 (the hosted route and its fake); ARK-12: the llama
+  branch 37 (the clean run with the real local model; ARK-09's barrier half is ART-31 of the
+  hostile run, tests/wall/check.sh --hostile); ARK-11: branch 29 (the hosted route and its fake); ARK-12: the llama
   route (branch 28): its L1 part here, the real model in tests/local-model/checks/stack_check.sh (L4);
   ARK-13: the builder's spec (here the spec side).
 """
@@ -36,7 +37,8 @@ STACK_27 = pytest.mark.xfail(strict=True, reason="L4 only (integration): built i
                              "services/ask-service/checks/build_on_request_check.sh, not in this image build")
 IN_THE_STACK = pytest.mark.xfail(strict=True, reason="L4: the real local model runs in tests/local-model/checks/stack_check.sh")
 HOSTED_L4 = pytest.mark.xfail(strict=True, reason="an L4 case of the hosted route (built in 29): it runs on the stack in services/llm-gateway/checks/hosted_stack_check.sh; no stack in this L1")
-UNTIL_35 = pytest.mark.xfail(strict=True, reason="expected to fail until 35 feat/proof-barrier-suite")
+UNTIL_37 = pytest.mark.xfail(strict=True, reason="moved to 37 feat/proof-clean-run-and-runbook: an answer check of the agent "
+                                                   "on the clean run with the real local model (owner's decision, branch 35)")
 
 TEMPLATES = "/opt/test-data/templates/risk"
 OPERATIONS = ["factor_exposure_changes", "fund_holding_weight", "holding_totals", "portfolio_factor_exposures",
@@ -198,7 +200,7 @@ def test_ark08_an_earlier_date_without_a_build_offers_one_and_answers_from_it():
     assert _stack("/api/v1/turns").status_code == 200
 
 
-@UNTIL_35
+@UNTIL_37
 def test_ark09_a_research_operation_forced_through_a_test_contract_is_refused():
     assert _stack("/api/v1/turns").status_code == 200
 
@@ -230,6 +232,6 @@ def test_ark13_the_spec_side_chain_depths_within_the_platform_cap():
     assert depths and all(1 <= depth <= 4 for depth in depths)  # chain_depth_cap (S-27)
 
 
-@UNTIL_35
+@UNTIL_37
 def test_ark14_a_build_older_than_the_contract_allows_is_refused():
     assert httpx.get("http://wall-tests-eu:8000/healthz", timeout=5).status_code == 200

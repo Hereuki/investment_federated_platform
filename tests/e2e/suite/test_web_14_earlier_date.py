@@ -6,7 +6,8 @@ and, because they may build one, "Build one (takes minutes)". Asking costs nothi
 Confirming builds a view on request, which uses one of the person's three builds a day
 (caps.requested_builds_per_person_per_day). That half runs only at the gate (E2E_GATE=true), as
 E2E_BUILD_USER (default rob.risk): progress lines, then an answer with the earlier time pair in
-words and the sources left out named.
+words, and no source left out (the risk agent reads only products that record when their rows
+became known).
 
 The date: the first month end of 2026 (June first, as in the L1 case) for which no view exists yet. A view built on request lives
 24 hours (caps.requested_build_ttl_hours), so a date built by an earlier run is skipped.
@@ -65,5 +66,11 @@ def test_web_14_build_one_then_the_earlier_answer(signed_in, settings):
     assert portal.page.locator(".answer-text").count() == 1
     time_tab = portal.tab("Time").text_content()
     assert f"True as of {words(day)}, as known on {words(day)}" in time_tab, time_tab
-    withheld = portal.tab("Withheld").text_content()
-    assert "is not part of this view: it does not record when its data became known" in withheld, withheld
+    withheld = portal.tab("Withheld").text_content() or ""
+    # A requested build leaves out the products that do not record when their rows became known
+    # (records_availability false: internal.engagements, market.ticks; projection-builder.md, 4).
+    # The risk agent reads neither, so its build leaves nothing out and the sentence is absent
+    # (build_on_request_check.py says the same: sources_left_out [] for risk). The sentence itself
+    # is checked by portal/web answer.test.tsx.
+    # The question is the risk agent's (CONTEXT, QUESTION), so the build is always a risk build.
+    assert "is not part of this view: it does not record when its data became known" not in withheld, withheld

@@ -71,7 +71,7 @@ export function AnswerView({ filed, idPrefix }: { filed: FiledAnswer; idPrefix: 
           {tab === "Facts" && (
             <FactsTab evidence={filed.evidence} citations={filed.answer.citations} focusFactId={focusFactId} />
           )}
-          {tab === "Graph" && <GraphTab evidence={filed.evidence} citations={filed.answer.citations} idPrefix={idPrefix} />}
+          {tab === "Graph" && <GraphTab evidence={filed.evidence} citations={filed.answer.citations} />}
           {tab === "Time" && <TimeTab evidence={filed.evidence} builds={filed.receipt.builds} />}
           {tab === "Withheld" && <WithheldTab withheld={filed.withheld} />}
           {tab === "Receipt" && <ReceiptTab receipt={filed.receipt} />}

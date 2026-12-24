@@ -112,26 +112,34 @@ COMPOSE="docker compose -p ifp-main" sh portal/web/checks/history_browser.sh
 ## Branch 36 (feat/proof-browser-tests): the Graph tab (WEB-24)
 
 The Graph tab was still a sentence ("not part of this build yet"); the browser suite's WEB-24 found
-it. `src/answer/GraphTab.tsx` draws the rule of web.md 5.4: one node per distinct `subject.id` of a
+it. `src/answer/graph.ts` holds the rule of web.md 5.4: one node per distinct `subject.id` of a
 cited fact (label `subject.label`, colour by `subject.class`), and for each value of a cited fact
 that is a string equal to another node's id or shaped like an id (`^[A-Z]{2,4}(-[A-Z0-9]+)+$`) a node
 for that id and a link from the subject labelled with the column name; a fact of a total draws
-nothing; nothing is fetched. Laid out by elkjs 0.12.2 (layered, left to right), loaded as its own
-chunk (`assets/elk-bundled.<hash>.js`, 1.45 MB, 451 kB gzip) when the tab is first opened, and drawn
-as one SVG (each node carries `data-node-id`, each link `data-from`, `data-to`, `data-label`), with a
-plain list under it for a screen reader. React Flow, named in web.md's stack row, is not a dependency
-of this build (as TanStack Table is not): the picture has no pan, zoom or drag.
+nothing; nothing is fetched. `src/answer/GraphCanvas.tsx` draws it with React Flow
+(`@xyflow/react` 13.1.0), the node positions laid out by elkjs 0.12.2 (layered, left to right): a
+person can pan (drag the background), zoom (wheel, pinch, the + and - buttons, fit) and drag a node,
+and a link follows its nodes. Each node carries `data-node-id`, each link `data-from`, `data-to`,
+`data-label`; React Flow's attribution link stays in the corner. `src/answer/GraphTab.tsx` loads the
+picture with `React.lazy` when the tab is first opened: React Flow, its stylesheet and elkjs are one
+chunk (`assets/GraphCanvas.<hash>.js`, 1.71 MB, 538 kB gzip, and `assets/GraphCanvas.<hash>.css`,
+16 kB); a plain list under the picture says the same for a screen reader. (A first version drew a
+plain SVG without React Flow; the owner chose React Flow, as web.md's stack row says.)
 
-`scripts/check-dist.mjs` (WB9) now also accepts two strings that are never requested: the namespace
-of ELK's option names (`http://www.eclipse.org`) and the link in the bundler's error message for a
-chunk that cannot be loaded (`https://rolldown.rs`); `vite.config.ts` names a chunk of a file with
-dots in its name `<name-with-dashes>.<hash>.js`, so dist/ keeps the form `assets/<name>.<hash>.js`.
+`scripts/check-dist.mjs` (WB9) now also accepts three strings that are never requested: the namespace
+of ELK's option names (`http://www.eclipse.org`), the link in the bundler's error message for a chunk
+that cannot be loaded (`https://rolldown.rs`) and React Flow's attribution and error-message links
+(`https://reactflow.dev`, a link a person may follow, never a request of the page); `vite.config.ts`
+names a chunk of a file with dots in its name `<name-with-dashes>.<hash>.js`, so dist/ keeps the form
+`assets/<name>.<hash>.js`. `src/test/setup.ts` lets `findBy...` and `waitFor` wait 5 s instead of
+Testing Library's 1 s: on the loaded build machine the first test of `history.test.tsx` (the whole
+application rendered cold) failed twice in four runs at 1.5 s.
 
 | Id | What | Test | Result |
 |---|---|---|---|
-| WEB-24 (L1 part), W3 | the rule above: nodes and links from cited facts only; facts not cited and facts of a total draw nothing; only id-shaped strings or ids of other nodes make links; long labels are cut (whole label in the node's title); the SVG is laid out by elkjs and marks each node and link; no `fetch` | `src/answer/graph.test.tsx` (5 tests) | pass (150 tests in 11 files with the rest) |
-| WEB-24 (L4) | the same in Chromium on the running platform, compared with the turn as the page reads it | `tests/e2e`, `test_web_24_the_graph_is_drawn_only_from_the_cited_facts` | pass (`tests/e2e/TESTPLAN.md`) |
-| WB9 | dist/ after the change: 5 files, the same for both cells, nothing from another origin | `scripts/check-dist.mjs` | pass |
+| WEB-24 (L1 part), W3 | the rule above: nodes and links from cited facts only; facts not cited and facts of a total draw nothing; only id-shaped strings or ids of other nodes make links; long labels are cut (whole label in the node's title); elkjs places subjects left of their values; React Flow draws every node and link with its ids and the zoom buttons; no `fetch` | `src/answer/graph.test.tsx` (6 tests; React Flow in jsdom with stand-ins for `ResizeObserver`, `DOMMatrixReadOnly` and `getBBox`) | pass (151 tests in 11 files with the rest) |
+| WEB-24 (L4) | the same in Chromium on the running platform, compared with the turn as the page reads it; "Zoom in" changes the view, dragging the background pans it, dragging a node moves it | `tests/e2e`, `test_web_24_the_graph_is_drawn_only_from_the_cited_facts` | pass (`tests/e2e/TESTPLAN.md`) |
+| WB9 | dist/ after the change: 6 files, the same for both cells, nothing from another origin | `scripts/check-dist.mjs` | pass |
 
 The L4 cases of the earlier branches (WEB-07 to WEB-25) are now the e2e job: `tests/e2e/TESTPLAN.md`.
 

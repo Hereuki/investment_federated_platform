@@ -1,10 +1,12 @@
 // The Graph tab (web.md 5.4, WEB-24 at L1): nodes and links only from the cited facts of the
-// answer, by the rule of web.md; laid out with elkjs; nothing fetched.
+// answer, by the rule of web.md; drawn with React Flow, laid out with elkjs; nothing fetched.
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readEvidenceItem, type Citation, type EvidenceItem } from "../api/content";
 import { ENVELOPE, FACT } from "../test/fixtures";
-import { colourOf, graphOf, GraphTab, ID_SHAPE, shortLabel } from "./GraphTab";
+import { colourOf, graphOf, ID_SHAPE, shortLabel } from "./graph";
+import { layout } from "./GraphCanvas";
+import { GraphTab } from "./GraphTab";
 
 const OTHER = {
   ...FACT,
@@ -70,27 +72,68 @@ describe("the graph rule", () => {
   });
 });
 
+// What React Flow needs from a browser and jsdom lacks.
+class NoResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+class Matrix {
+  m22: number;
+  constructor(transform?: string) {
+    const scale = /scale\(([\d.]+)\)/.exec(transform ?? "");
+    this.m22 = scale ? Number(scale[1]) : 1;
+  }
+}
+
 describe("the Graph tab", () => {
-  it("lays the picture out and marks each node and link with its ids; it fetches nothing", { timeout: 20_000 }, async () => {
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", NoResizeObserver);
+    vi.stubGlobal("DOMMatrixReadOnly", Matrix);
+    // The size of a link's label, which jsdom cannot measure.
+    if (!("getBBox" in SVGElement.prototype)) {
+      Object.defineProperty(SVGElement.prototype, "getBBox", {
+        configurable: true,
+        value: () => ({ x: 0, y: 0, width: 40, height: 12 }),
+      });
+    }
+  });
+
+  it("places every node with elkjs and links them from subject to value", async () => {
+    const laid = await layout(graphOf(evidence(), cite(1, 2)));
+    expect(laid.nodes.map((n) => n.id).sort()).toEqual(["FAC-VALUE", "FEX-PRT-EU-M001-FAC-VALUE", "MDT-EU-M001", "PRT-EU-M001"].sort());
+    const x = Object.fromEntries(laid.nodes.map((n) => [n.id, n.position.x]));
+    expect(x["FEX-PRT-EU-M001-FAC-VALUE"]).toBeLessThan(x["PRT-EU-M001"]);
+    expect(x["PRT-EU-M001"]).toBeLessThan(x["MDT-EU-M001"]);
+    expect(laid.edges.map((e) => [e.source, e.target, e.data?.label])).toContainEqual(["PRT-EU-M001", "MDT-EU-M001", "mandate"]);
+  });
+
+  it("draws the picture with React Flow, each node and link marked with its ids; it fetches nothing", { timeout: 20_000 }, async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const { container } = render(<GraphTab evidence={evidence()} citations={cite(1, 2)} idPrefix="t1" />);
-    // The layout library is loaded and run on first use: allow it more than the default second.
-    const picture = await screen.findByRole("img", { name: "Picture of the cited facts: 4 things and 3 links" }, { timeout: 15_000 });
-    expect(picture.getAttribute("class")).toBe("graph");
+    const { container } = render(<GraphTab evidence={evidence()} citations={cite(1, 2)} />);
+    // The chunk (React Flow and elkjs) is loaded and laid out on first use: allow it time.
+    await screen.findByRole("figure", { name: /^Picture of the cited facts: 4 things and 3 links/ }, { timeout: 15_000 });
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-node-id]")).toHaveLength(4), { timeout: 5_000 });
+    expect(container.querySelector(".react-flow")).not.toBeNull();
     const nodes = [...container.querySelectorAll("[data-node-id]")].map((e) => e.getAttribute("data-node-id"));
     expect(nodes.sort()).toEqual(["FAC-VALUE", "FEX-PRT-EU-M001-FAC-VALUE", "MDT-EU-M001", "PRT-EU-M001"].sort());
+    expect(container.querySelector('[data-node-id="PRT-EU-M001"]')?.textContent).toBe("M-EU-001 portfolio");
+    await vi.waitFor(() => expect(container.querySelectorAll("[data-from]")).toHaveLength(3), { timeout: 5_000 });
     const links = [...container.querySelectorAll("[data-from]")].map((e) =>
       [e.getAttribute("data-from"), e.getAttribute("data-to"), e.getAttribute("data-label")].join(" "),
     );
-    expect(links).toContain("PRT-EU-M001 MDT-EU-M001 mandate");
-    expect(container.querySelectorAll("polyline")).toHaveLength(3);
+    expect(links.sort()).toEqual([
+      "FEX-PRT-EU-M001-FAC-VALUE FAC-VALUE factor",
+      "FEX-PRT-EU-M001-FAC-VALUE PRT-EU-M001 portfolio",
+      "PRT-EU-M001 MDT-EU-M001 mandate",
+    ]);
+    expect(screen.getByRole("button", { name: /zoom in/i })).toBeTruthy();
     expect(screen.getByText("M-EU-001 portfolio - mandate - MDT-EU-M001")).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
   });
 
   it("says so when no cited fact names an entity", () => {
-    render(<GraphTab evidence={evidence()} citations={cite(4)} idPrefix="t2" />);
+    render(<GraphTab evidence={evidence()} citations={cite(4)} />);
     expect(screen.getByText("None of the cited facts names an entity, so there is nothing to draw.")).toBeTruthy();
   });
 });

@@ -378,3 +378,37 @@ button.link {
   padding: 0;
   margin: 0;
 }
+
+/* The Graph tab (src/answer/GraphCanvas.tsx): React Flow draws inside this box. */
+.graph {
+  margin: 0;
+  height: 420px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+
+.graph-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* The page's button padding would hide the icons of React Flow's zoom buttons. */
+.graph .react-flow__controls-button {
+  padding: 4px;
+}
+
+/* Nodes cannot be connected by hand: their connection points are not shown. */
+.graph .react-flow__handle {
+  opacity: 0;
+}
+
+.graph-list {
+  font-size: 0.9rem;
+}

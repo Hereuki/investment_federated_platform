@@ -35,8 +35,9 @@ if (!all.some((n) => n.endsWith(".js"))) problems.push("no script in dist/assets
 // ontology namespace (https://ifp.example, a name, not a host: generated-layout.md), which the
 // steward query console writes in its example query's PREFIX line (branch 31). And, since the
 // Graph tab (branch 36): the namespace of the ELK layout library's own option names
-// (http://www.eclipse.org) and the link in the bundler's error message for a chunk that cannot be
-// loaded (https://rolldown.rs).
+// (http://www.eclipse.org), the link in the bundler's error message for a chunk that cannot be
+// loaded (https://rolldown.rs), and React Flow's attribution link and the links in its error
+// messages (https://reactflow.dev): a link a person may follow, never a request of the page.
 const NEVER_REQUESTED = new Set([
   "https://ifp.example",
   "http://www.w3.org",
@@ -46,6 +47,7 @@ const NEVER_REQUESTED = new Set([
   "http://localhost",
   "http://www.eclipse.org",
   "https://rolldown.rs",
+  "https://reactflow.dev",
 ]);
 const FORBIDDEN = [
   [/localhost:\d+/i, "a localhost address with a port"],

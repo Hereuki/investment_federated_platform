@@ -34,4 +34,4 @@ the systems path are in `systems/TESTPLAN.md`.
 |---|---|
 | L1, branch 33 | `39 passed` (`docker build ... --target test`, base image `ifp-t33/python-base` built from this branch) |
 | L3 | passes (integration of phase D: all steps ok, 420 s; memory sample-system 46 MiB of 64, systems-query 82 of 160, api-door 13 of 64) |
-| L4 | not run yet - integration (full stack) |
+| L4 | all ok on the full stack `ifp-main` (integration of phase D, stub, after a clean start: 38 ok, 1 xfail for the US path, 769 s, most of it EDG-15's name look-ups; memory after the full gate: sample-system-eu peak 56 MiB of 64, systems-query-eu 90 of 160, api-door-eu 23 of 64, oom_kill 0). Its first run failed twice in the check: EDG-14's host requests used `curl -o /dev/null`, which a native Windows curl cannot open under `MSYS_NO_PATHCONV=1` (every code read "404000"); JKI-12 counted `sample-system-us`, which mounts the same sub-path of the US cell's own key volume. Both fixed |

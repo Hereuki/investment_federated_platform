@@ -45,7 +45,8 @@ is a real process.
 On the running platform: `sh agents/_runtime/checks/slice_check.sh` (ART-12), with either local
 route (branch 28): `stub` checks every statement in order; `llama` checks LLM-32 and ARK-12 on the
 real model's answer (model record, citations in the envelope, every figure in its facts). The
-llama run is not run yet - integration (`tests/local-model/checks/stack_check.sh` calls it).
+llama run passes on the full stack (integration of phase D; `tests/local-model/checks/stack_check.sh` calls
+it too).
 
 ## The five teams (branch 25) - `checks/teams/`
 

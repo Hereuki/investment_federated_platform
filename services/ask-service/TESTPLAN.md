@@ -58,7 +58,7 @@ L3 cases above and these:
 | ASK-18 on the real stack | L3 | `test_slim.py::test_ask18_a_follow_up_naming_another_context_is_pinned` | pass (integration of phase D) |
 | QRY-21, AUD-08, AUD-09 on the real audit-service | L3 | `test_slim.py::test_qry21_aud08_aud09_*`: sessions without a run opened at session-service as ask-service; rob.risk's own: 200 with text and envelopes; clara.client's of the same wall scope: 404; the assertion alone: refused; rob.risk's of `eu-m002`: 404 | pass (integration of phase D) |
 | ACL-12 (ask-service's part) | L1 | `test_turn_paths.py::test_case23_feedback` (`should_not_see`: `feedback.recorded` with `incident` true and the `feedback_incident` log line) | pass (branch 21) |
-| the portal's and the platform's half together | stack | `portal/api/checks/history_check.sh` | written, not run yet - integration |
+| the portal's and the platform's half together | stack | `portal/api/checks/history_check.sh` | pass (integration of phase D, full stack `ifp-main`) |
 
 `l3/tap.py` also keeps, per run, the names of the request's fields and the SHA-256 of its
 question (for ASK-17), never text.
@@ -82,7 +82,7 @@ the broker stopped passes, the leg itself is strict xfail (branch 34).
 |---|---|---|---|
 | case 18, ARK-08 (L1 part) | L1 | `tests/test_turn_paths.py::test_case18_ark08_an_earlier_date_built_on_request_is_answered` (the strict xfail of branch 21 is gone): `request_build` with the turn's session, `build_requested`, `build_progress` queued, building, testing, live, the request read with the turn's wall scope, answered, `sources_left_out` passed on; `test_case18_a_requested_build_that_is_refused_or_fails_ends_the_turn_refused` (3 variants: `no_free_slot`, `time_pair_not_allowed`, `build_failed`; no run opened), `test_case18_a_requested_build_not_ready_in_time_is_build_not_ready`, `test_case18_no_free_slot_at_request_build_ends_the_turn_refused` (asked once) | pass |
 | case 18, ARK-08 | L3 | `l3/tests/test_build_on_request.py` (slim cell, real query-api, registry, builder, slots, gateway, agent): refused with `can_build`; then built and answered with the earlier figure of P1, the fixed time pair, structural tests only; the build expired again | pass (integration of phase D) |
-| ARK-08, QRY-22, BLD-19, REG-08 on the full stack | L4 | `checks/build_on_request_check.sh` | not run yet - integration |
+| ARK-08, QRY-22, BLD-19, REG-08 on the full stack | L4 | `checks/build_on_request_check.sh` | pass (integration of phase D, full stack `ifp-main`): about 52 s; two slots idle before and after |
 
 Found while writing it: the poll of a request at the registry carried no `wall_scope`; the
 registry answers 422 to a session caller without it (5.7), so every build-one turn would have

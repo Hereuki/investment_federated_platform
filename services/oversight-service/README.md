@@ -80,5 +80,9 @@ stack check plays the portal with real sign-ins of the demo users (`checks/stack
 ## Measured
 
 - L1: 78 tests pass in about 25 seconds.
-- The stack check: written, not run yet - integration. Memory against the 128 MiB limit: to be
-  measured at integration.
+- The stack check (`ACL08=1`, after a clean start with the stub model, integration of phase D):
+  `branch 31 stack check: all ok`, 45 ok in 35 s; the trail verifies intact. Its first run failed
+  one line, "the glossary names ifp:Issuer": catalog-api paged the glossary in the database's
+  collation and compared its cursor in code points, so q=issuer, limit 5 left ifp:Issuer out
+  (fixed in catalog-api). Memory after the full gate: oversight-service-eu peak 54 MiB of 128,
+  steward-query-eu 74 of 160, ontop-steward-eu 391 of 1,024, oom_kill 0.

@@ -31,7 +31,7 @@ Full plan: `docs/test-plans/agent-trading.md`. The cases of the runtime itself a
 ## Later (written, expected to fail)
 
 ATR-04 to ATR-08: built in branches 26 and 30; L4 on the platform in
-`services/tick-ingest/checks/stack_check.sh` (steps 3 to 7; written, not run yet - integration). The
+`services/tick-ingest/checks/stack_check.sh` (steps 3 to 7; they pass on the full stack, integration of phase D; ATR-05's "price from series_at" half is an expected failure on the stub route, see `services/tick-ingest/TESTPLAN.md`). The
 placeholders in `tests/test_trading.py` stay marked (strict xfail "L4 only (integration)"): they cannot
 run inside the image build. ATR-13: the build's tick slice, projection-builder's L2. ATR-12: branch 29; ATR-09, ATR-10: branch 36.
 The US cell's suite: branch 36 (EU-only scope).

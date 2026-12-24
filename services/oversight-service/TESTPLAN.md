@@ -12,21 +12,21 @@ in `docs/contracts/api/oversight-service.md`, section 10 ("case n" here).
 
 | Id | Level | Test | State (branch 31) |
 |---|---|---|---|
-| OVS-01 | L1, stack | `test_case10_ovs01_*`; stack step "window" | L1 passes; stack not run yet - integration |
+| OVS-01 | L1, stack | `test_case10_ovs01_*`; stack step "window" | L1 passes; stack pass (integration of phase D, full stack `ifp-main`, stub) |
 | OVS-02 | L1 | `services/session-service/tests/test_approvals.py::test_case20_*` (the steward cannot decide at all: `test_case5_*` here) | passes |
 | OVS-03 | L1 | `test_case5_ovs03_*` (gate); `session-service` `test_case23_*` (a data steward deciding: 403) | passes |
 | OVS-04 | L1 | `test_case4_ovs04_*` (passed on); `session-service` `test_case22_*` | passes |
 | OVS-05 | L1 | `services/query-api/tests/test_steward.py::test_all_walls_needs_*`, `session-service` `test_case19_after_valid_until_*`; the supervisor's check 10 (ONT L2) | passes in L1; L2 of the supervisor already in branch 14 |
-| OVS-06 | L1, stack | `test_case1_ovs06_*`; stack step "restrict" | L1 passes; stack not run yet - integration |
+| OVS-06 | L1, stack | `test_case1_ovs06_*`; stack step "restrict" | L1 passes; stack pass (integration of phase D, full stack `ifp-main`, stub) |
 | OVS-07 | L1 | `test_case2_ovs07_*`; `session-service` `test_case20_*` | passes |
-| OVS-08 | L1, stack | `test_case6_ovs08_*`; stack step "lift" | L1 passes; stack not run yet - integration |
-| OVS-09 | L1, stack | `test_case18_ovs09_*`; stack step "erasure" | L1 passes; stack not run yet - integration |
+| OVS-08 | L1, stack | `test_case6_ovs08_*`; stack step "lift" | L1 passes; stack pass (integration of phase D, full stack `ifp-main`, stub) |
+| OVS-09 | L1, stack | `test_case18_ovs09_*`; stack step "erasure" | L1 passes; stack pass (integration of phase D, full stack `ifp-main`, stub) |
 | OVS-10 | L1 | `test_case19_ovs10_*` (portal, an agent, query-api, steward-query, wall-tests) | passes |
 | OVS-11 | L1 | `test_ovs11_*`: the acting person is the token's subject; a body naming another person is refused by session-service | passes |
-| OVS-12 | L1, stack | `test_case17_ovs12_*`; stack step "restrict" (the event look-up by carl, refused for stella) | L1 passes; stack not run yet - integration |
+| OVS-12 | L1, stack | `test_case17_ovs12_*`; stack step "restrict" (the event look-up by carl, refused for stella) | L1 passes; stack pass (integration of phase D, full stack `ifp-main`, stub) |
 | OVS-13 | L1 | `services/session-service/tests/test_approvals.py::test_case23_a_request_older_than_1800_seconds_expires` (expired, audited, refused later) | passes |
-| OVS-14 | stack | stack step "window" through the portal's API path (the browser half: WEB-20, branch 36's e2e) | written; not run yet - integration |
-| OVS-15 | stack | `stack_check.sh`: no route from `portal-eu` to `oversight-service-eu` | written; not run yet - integration |
+| OVS-14 | stack | stack step "window" through the portal's API path (the browser half: WEB-20, branch 36's e2e) | pass (integration of phase D, full stack `ifp-main`, stub) |
+| OVS-15 | stack | `stack_check.sh`: no route from `portal-eu` to `oversight-service-eu` | pass (integration of phase D, full stack `ifp-main`, stub) |
 | OVS-16 | L1 | `test_release_loaded_is_written`, `test_with_its_keys_and_files_the_service_starts` | passes; see the gap below |
 | case 7 | L1 | `test_case7_*` (registry stopped: failed, used, nothing changed, a new request succeeds; a refusal with its code) | passes |
 | case 8 | L1 | `test_case8_*` | passes |
@@ -35,11 +35,11 @@ in `docs/contracts/api/oversight-service.md`, section 10 ("case n" here).
 | case 20, 21 | L1, stack | `test_case20_*`, `test_case21_*`; stack step "screens" | L1 passes |
 | case 22 | L1 | `test_case22_*` | passes |
 | case 23 | L1 | `test_case23_*` (`ROLE_GATE=off`) | passes; the stack's `wall-tests` run is branch 35 |
-| case 24 | stack | the relay limit of 150 s (portal and ask-service) | written in portal and ask-service; not run yet - integration |
-| ARS-08 | stack | `stack_check.sh` "turn" phase (research-q2 while the restriction is in force; needs the stub model) | written; not run yet - integration |
-| QRY-24 | stack | stack step "console" and "window" | written; not run yet - integration |
-| ACL-07 | stack | "client" phase: client-q2 by clara.client, then no name of the client or the contact in a `pg_dump` of schema `aud` (needs the stub model) | written; not run yet - integration |
-| ACL-08 | stack | "erase-contact" phase, only with `ACL08=1` (it destroys the key of `CCT-EU-0001` for good): two people erase the contact, the answer of ACL-07 can no longer be read; the trail still verifies | written; not run yet - integration |
+| case 24 | stack | the relay limit of 150 s (portal and ask-service) | written in portal and ask-service; not run on the stack (no check makes a relay wait 150 s) |
+| ARS-08 | stack | `stack_check.sh` "turn" phase (research-q2 while the restriction is in force; needs the stub model) | pass (integration of phase D, full stack `ifp-main`, stub) |
+| QRY-24 | stack | stack step "console" and "window" | pass (integration of phase D, full stack `ifp-main`, stub) |
+| ACL-07 | stack | "client" phase: client-q2 by clara.client, then no name of the client or the contact in a `pg_dump` of schema `aud` (needs the stub model) | pass (integration of phase D, full stack `ifp-main`, stub) |
+| ACL-08 | stack | "erase-contact" phase, only with `ACL08=1` (it destroys the key of `CCT-EU-0001` for good): two people erase the contact, the answer of ACL-07 can no longer be read; the trail still verifies | pass (integration of phase D, full stack `ifp-main`, stub) |
 
 ## Gap settled
 

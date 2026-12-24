@@ -50,7 +50,7 @@ section 3 of the contract, H = headers, S = stream, L = log, F = a service is do
 | # | Case | How |
 |---|---|---|
 | D1 | Both doors answer `/healthz` on their own port. | `docker compose -f tests/skeleton/compose.yaml up --build systems-door-eu systems-door-us` |
-| D10 | The doors are published on `127.0.0.1` only. | `sh tests/skeleton/check.sh`, part 2 (or the commands of `tests/README.md`) |
+| D10 | The doors are published on `127.0.0.1` only. | `sh tests/skeleton/check.sh`, part 2 |
 | 20 | The container runs as user 10001 with a read-only root and no capabilities, and is healthy. | `docker compose ps api-door-eu api-door-us` in a full start |
 
 ## Not tested

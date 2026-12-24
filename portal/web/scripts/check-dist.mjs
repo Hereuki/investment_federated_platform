@@ -33,7 +33,10 @@ if (!all.some((n) => n.endsWith(".js"))) problems.push("no script in dist/assets
 // links in library error messages (react.dev, reactrouter.com, github.com) and the dummy
 // base React Router parses relative paths against (http://localhost, no port). And the platform's
 // ontology namespace (https://ifp.example, a name, not a host: generated-layout.md), which the
-// steward query console writes in its example query's PREFIX line (branch 31).
+// steward query console writes in its example query's PREFIX line (branch 31). And, since the
+// Graph tab (branch 36): the namespace of the ELK layout library's own option names
+// (http://www.eclipse.org) and the link in the bundler's error message for a chunk that cannot be
+// loaded (https://rolldown.rs).
 const NEVER_REQUESTED = new Set([
   "https://ifp.example",
   "http://www.w3.org",
@@ -41,6 +44,8 @@ const NEVER_REQUESTED = new Set([
   "https://reactrouter.com",
   "https://github.com",
   "http://localhost",
+  "http://www.eclipse.org",
+  "https://rolldown.rs",
 ]);
 const FORBIDDEN = [
   [/localhost:\d+/i, "a localhost address with a port"],

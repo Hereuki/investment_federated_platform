@@ -1,0 +1,7 @@
+# Used only by checks/case23_check.sh: oversight-service-eu with its role gate switched off, for
+# contract case 23 (api/oversight-service.md, 13: the barrier behind the gate). Never part of a
+# start; the check puts the service back with the plain Compose files at its end.
+services:
+  oversight-service-eu:
+    environment:
+      ROLE_GATE: "off"

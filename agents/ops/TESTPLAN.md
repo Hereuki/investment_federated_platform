@@ -37,7 +37,7 @@ Full plan: `docs/test-plans/agent-ops.md`. The cases of the runtime itself are i
 
 ## Later (written, expected to fail)
 
-AOP-10: branch 29; AOP-11: branch 36
+AOP-10: branch 29; AOP-11: L4 in `agents/_runtime/checks/teams/answers_check.sh` (branch 37; left to branch 36 and not built there), either route: **pass** (olga.ops, a Risk question with agent automatic in Public (EU): routed to the Ops agent by rule, no Risk operation, answered "Nothing was found in this view."); skipped in the image
 (`tests/test_ops.py`). The US cell's suite: branch 36.
 
 ## Measured (branch 25)

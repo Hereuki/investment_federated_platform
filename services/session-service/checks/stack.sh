@@ -50,8 +50,13 @@ except OSError:
 [ "$resolved" = "no route" ] && ok "SES-19 from portal-$CELL the name $service does not resolve" \
   || fail "SES-19 from portal-$CELL: $resolved"
 
-xfail "SES-17 a session token of one cell refused in the other (expected to fail until 18 feat/access-query-api-rest; the US cell is not tested in this build)"
-xfail "SES-18 an entitlement removed in Keycloak is refused after the token's 300 seconds (expected to fail until 22 feat/portal-django-bff)"
+# Branch 37: neither is a stack check of its own yet. SES-17 is covered in part: the shared
+# library refuses a token signed with the other cell's key (LIB-09, L1) and the barrier suite
+# refuses another cell's service assertion at every service (tests/wall/check.sh part 3, 403
+# wrong_cell). SES-18 is covered by ASK-20 (services/ask-service/checks/l3.sh step 3b: the
+# entitlement removed in Keycloak by a temporary administrator, then refused not_entitled).
+xfail "SES-17 a session token of one cell presented in the other: no stack check of its own (EU-only scope; LIB-09 and the barrier suite's other-cell assertions cover the rule)"
+xfail "SES-18 an entitlement removed in Keycloak: no stack check of its own; ASK-20 in services/ask-service/checks/l3.sh proves the refusal"
 
 if [ "$failures" -eq 0 ]; then echo "session-service stack checks: no FAIL"; exit 0; fi
 echo "session-service stack checks: $failures FAIL"

@@ -34,7 +34,7 @@ in `docs/contracts/api/oversight-service.md`, section 10 ("case n" here).
 | case 17 | L1 | `test_case17_ovs12_*` | passes |
 | case 20, 21 | L1, stack | `test_case20_*`, `test_case21_*`; stack step "screens" | L1 passes |
 | case 22 | L1 | `test_case22_*` | passes |
-| case 23 | L1 | `test_case23_*` (`ROLE_GATE=off`) | passes; the stack form needs oversight-service restarted with `ROLE_GATE=off`: not run on the shared platform in branch 35 (left for the gate) |
+| case 23 | L1; L4 | `test_case23_*` (`ROLE_GATE=off`); `checks/case23_check.sh` (branch 37: oversight-service-eu recreated with `checks/role-gate-off.yaml`, stella.steward lists the restrictions and looks up a `restriction.added` event, then the service is put back with the plain Compose files) | L1 passes; L4 **pass** on the clean run (branch 37, 36 s): 403 `oversight_session_required` from steward-query and from audit-service, no restricted entity; the restriction added for it lifted again; the gate back on |
 | case 24 | stack | the relay limit of 150 s (portal and ask-service) | written in portal and ask-service; not run on the stack (no check makes a relay wait 150 s) |
 | ARS-08 | stack | `stack_check.sh` "turn" phase (research-q2 while the restriction is in force; needs the stub model) | pass (integration of phase D, full stack `ifp-main`, stub) |
 | QRY-24 | stack | stack step "console" and "window" | pass (integration of phase D, full stack `ifp-main`, stub) |

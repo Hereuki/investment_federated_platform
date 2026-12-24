@@ -36,10 +36,10 @@ PACKED = [(scope, ident) for ident in BATCH for scope in dplib.scopes_of(ident)]
 PACKED_IDS = [f"{scope}:{ident}" for scope, ident in PACKED]
 
 NEEDS_JOBS = (
-    "expected to fail until branch 12: needs the jobs ref-publish and seed-data-<cell> "
-    "(services/seed-data), which are not written yet"
+    "runs as the jobs ref-publish and seed-data-<cell> (their tests: services/seed-data/tests/test_seed_data.py, "
+    "test_04 a second run changes nothing; run in every start); not in this checker (relabelled in branch 37)"
 )
-NEEDS_STACK = "expected to fail until branch 37: needs the whole stack after a clean start"
+NEEDS_STACK = ("runs in the ingestion L2 (services/ingest/l2/tests/test_main.py, test_ing01_record_rows_per_product_are_the_budget_of_demo_world, after a load into empty databases) and was seen on the clean run of branch 37 (ingest-batch-eu: 4,038 rows read, 4,033 accepted, 5 refused); not in this checker")
 
 SCALES = semlib.scales(semlib.terms_graph())
 

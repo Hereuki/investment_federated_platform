@@ -174,7 +174,11 @@ def test_profiles(expected, rendered):
     for name, entry in expected.services.items():
         want = [entry["profile"]] if entry.get("profile") else None
         assert rendered.services[name].get("profiles") == want, name
-    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev"}
+    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile"}
+    # The hostile agent answers to the Client agent's network name: never started with the test
+    # profile, only by tests/wall/hostile.sh (branch 37).
+    assert {n for n, e in expected.services.items() if e.get("profile") == "hostile"} == {
+        "agent-hostile-eu", "agent-hostile-us"}
 
 
 def test_command(expected, rendered):

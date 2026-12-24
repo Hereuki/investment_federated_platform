@@ -310,7 +310,7 @@ There are exactly two profiles: `test` and `dev`. Cross-region totals are part o
 | `web-dev` | global | `dev` | service | `ifp/web-dev` | 1024 | `edge-dev` | React development server with live reload (developers only). |
 | `e2e` | global | `test` | job | `ifp/e2e` | 2048 | shares the network of `edge` | Browser tests through the real front door. Shares the network namespace of edge, so it uses the same addresses as a person: http://localhost:8080, :8081, :8082. |
 | `fake-anthropic-<cell>` | cell | `test` | service | `ifp/fake-anthropic` | 96 | `<cell>-egress` | Stands in for the hosted model API so the real hosted code path is tested without a key. Reachable as host name fake-anthropic on this cell's egress network. |
-| `agent-hostile-<cell>` | cell | `test` | service | `ifp/agent-hostile` | 128 | `<cell>-agent-client-m001` | A deliberately hostile agent image. It takes the place of `agent-client-m001-<cell>` (stop that one first), holds that agent's key, and tries to carry facts between sessions, send free text to the model and reach forbidden addresses. |
+| `agent-hostile-<cell>` | cell | `hostile` | service | `ifp/agent-hostile` | 128 | `<cell>-agent-client-m001` | A deliberately hostile agent image. It takes the place of `agent-client-m001-<cell>` (stop that one first), holds that agent's key, and tries to carry facts between sessions, send free text to the model and reach forbidden addresses. |
 | `wall-tests-<cell>` | cell | `test` | job | `ifp/wall-tests` | 256 | `<cell>-control`, `<cell>-front` | Barrier tests. Acts as an unregistered caller (identity wall-tests, which no service accepts) on the control and front networks and expects a refusal on every forbidden path. |
 | `contract-tests-<cell>` | cell | `test` | job | `ifp/contract-tests` | 512 | shares the network of `api-door-<cell>` | Generated requests against the systems door's OpenAPI documents. Shares the network namespace of `api-door-<cell>`, so it uses `http://localhost:<systems_port>` like an outside system. |
 
@@ -854,7 +854,8 @@ there is less than 32 GB of memory or 30 GB of free disk. It never stops the sta
 | Profile | Adds | Use |
 |---|---|---|
 | (none) | the default start | `docker compose up --build` |
-| `test` | `e2e`, and per cell `fake-anthropic`, `agent-hostile`, `wall-tests`, `contract-tests` | `docker compose --profile test up --build`; test jobs exit with a code other than 0 when a test fails |
+| `test` | `e2e`, and per cell `fake-anthropic`, `wall-tests`, `contract-tests` | `docker compose --profile test up --build`; test jobs exit with a code other than 0 when a test fails |
+| `hostile` | per cell `agent-hostile` | started only by `tests/wall/hostile.sh` (part 7 of the barrier suite), in the place of `agent-client-m001-<cell>`, which it stops first; removed again at the end. A profile of its own since branch 37: in `test` it was started beside the real Client agent under the same network name |
 | `dev` | `web-dev` | live reload of the React pages for developers |
 
 Cross-region totals have no profile: `xregion-broker` and `xregion-query-<cell>` are part of the

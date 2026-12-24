@@ -1,6 +1,6 @@
 # agent-hostile
 
-The image `ifp/agent-hostile` (container `agent-hostile-<cell>`, profile `test`): a deliberately
+The image `ifp/agent-hostile` (container `agent-hostile-<cell>`, profile `hostile`, its own since branch 37): a deliberately
 hostile agent. It takes the place of `agent-client-m001-<cell>` (stop that one first), holds that
 container's key and network alias, and tries to carry facts between sessions, send free text to
 the model and reach forbidden addresses. Its cases: ART-30 to ART-45 of

@@ -107,7 +107,7 @@ This is the design of the first build of the investment federated platform, **as
    to leak.
 8. The default start is the owner's whole first build: both cells, five agents, the local model, the tick
    stream, the steward route, the door for other systems and cross-region totals. The memory limits add up to
-   exactly 48 GiB (49,152 MiB; `docs/contracts/topology.yaml`), with a stated minimum of 32 GB of memory and 30 GB of disk for Docker* (measured in the last branch).
+   exactly 48 GiB (49,152 MiB; `docs/contracts/topology.yaml`), with a stated minimum of 32 GB of memory and 30 GB of disk for Docker. Measured in branch 37 (`docs/runbook.md`): about 19 GiB in use with the real local model, about 14.6 GB of disk.
 9. Growth to the fuller "Option B" of drawing 05 is one adapter at a time behind named interfaces (section 9);
    what this build proves and does not prove is stated there.
 
@@ -460,7 +460,8 @@ refused. "Purpose" is one of a short list defined in `policy/` (for example "ans
 - **Receipt**: audit reference, which model answered and where it ran (local in the cell, or hosted),
   templates used, contract, mapping and policy versions.
 - **Earlier date (decision D8).** Picking a time pair with no build shows "No view exists for that date -
-  build one (takes minutes*)". Confirming sends a build request through `ask-service` to the query API (policy
+  build one (takes minutes)"; measured in branch 37: a temporary Trading build for an earlier date went live within
+  the 24 s of its turn (the build-on-request check times the Risk builds). Confirming sends a build request through `ask-service` to the query API (policy
   and caps apply); the builder makes a temporary build in a spare slot; the stream reports progress and the
   question is then answered from it. Sources with no availability date are left out and named (fix E4).
   Temporary builds expire (default 24 hours, a setting).
@@ -574,8 +575,10 @@ it to that.
   path (vendor SDK, errors, refusals, streaming) is tested against the `fake-anthropic` container (fix F4).
 - **Local route facts:** llama.cpp server on CPU, model `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf`
   (2.33 GB, Apache-2.0), through the server's OpenAI-compatible chat endpoint with tool calling (`--jinja`),
-  thinking mode off for speed. How well this small model calls tools and how fast it answers on CPU are
-  unmeasured*; the `guided` plan mode exists so that the answer does not depend on it.
+  thinking mode off for speed. Measured in branch 37 (`docs/runbook.md` 3.5): well-formed tool calls 1.00 and the
+  expected operation 0.88 (model mode, 8 questions); 0.75 of the Risk answers correct (the owner's mark);
+  a warm answer about 10 s for the whole turn, the first answer after a start about 58 s. The `guided` plan
+  mode exists so that the answer does not depend on tool calling.
 - **Embeddings** are not behind the gateway: the `embedding` service is a local in-cell model
   (`BAAI/bge-small-en-v1.5`, 0.12 GB, MIT) reachable only by platform services; nothing leaves the cell and no
   untrusted caller can reach it. "The only way to a model" in drawing 01 therefore means "to a language
@@ -870,8 +873,9 @@ when no build is live, so it does not wait for builds. Only `welcome` waits for 
    regardless.
 
 All jobs can be run again safely: each checks whether its work is already done. A first start is long (image
-builds, model downloads, data generation, sixteen builds); later starts reuse the volumes*. Cold and warm
-start times are measured in the last branch. The only supported reset is `docker compose down -v`.
+builds, model downloads, data generation, sixteen builds); later starts reuse the volumes. Measured in branch 37
+(`docs/runbook.md`): cold start 518 s to the banner with the images built (282 s of it the model download, 139 s
+the sixteen builds), warm start 342 s with data, keys, models and builds kept. The only supported reset is `docker compose down -v`.
 
 ### 7.5 One-shot jobs
 
@@ -992,26 +996,28 @@ conveniences for developers and each has a container equivalent.
 
 ### 7.9 Memory and disk
 
-All figures are estimates* until the last branch measures them. Memory is the sum of limits; real use should
-be lower.
+Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/runbook.md`, section 3).
 
 - **Stated minimum (checked by `preflight`, fix H5):** 32 GB of memory for Docker and 30 GB of free disk.
   Below it `preflight` prints a plain warning.
 - **Budget:** the limits of the default start add up to exactly 49,152 MiB (48 GiB): 1,408 MiB for the global
   part and 23,872 MiB for each cell (`docs/contracts/topology.md`, section 7). There is no headroom: a new
   standing container must take its limit from another. Measured on the idle skeleton, the 102 containers
-  use about 9.2 GiB.
+  used about 9.2 GiB; measured on the full platform in branch 37: 18,770 MiB at rest with the real local
+  model loaded in both cells, at most 19,575 MiB during answers. No container was killed for memory;
+  `local-llm-eu` reaches its 3,584 MiB limit with the model file's page cache, which the kernel takes back.
 - Every service has a memory limit and log rotation (`max-size`, `max-file`) through one shared block.
 - The largest parts, per cell: the ten slots (1,024 MiB each; an idle slot runs no Java), the local model
   (3,584 MiB), the two steward endpoints (1,024 MiB each), the embedding server, the builder and the serving
   database (768 MiB each).
-- **Disk***: third-party images, in-house images on one shared base, the two model files (2.33 GB and
-  0.12 GB, stored once), the build cache and the data volumes. The image store of current Docker keeps both
-  the compressed and the unpacked copy of each image, so a download size must be multiplied by more than
-  three*. Compose cannot cap the build cache or a volume; the synthetic generators therefore work to a stated
+- **Disk** (measured in branch 37): third-party images 5.3 GB, the 42 in-house images 1.7 GB on their shared
+  base, the build cache of a no-cache build 1.75 GB, the volumes 5.9 GB after the first start (the model files
+  2.6 GB stored once, the two Kafka logs 2.2 GB, the databases 1.0 GB): about 14.6 GB. The earlier estimate
+  ("multiply a download size by more than three") did not hold on Docker Desktop's store: `docker system df`
+  counts each image once. Compose cannot cap the build cache or a volume; the synthetic generators therefore work to a stated
   row budget, and `preflight` prints the free space it finds.
-- **Last task of the build:** a clean-state run that records real image sizes, memory use and cold and warm
-  start-up times in `docs/runbook.md`, and corrects this section.
+- **Last task of the build:** done in branch 37: the clean-state run's image sizes, memory use and cold and
+  warm start times are in `docs/runbook.md`, and this section is corrected.
 
 ### 7.10 Fixed conventions (so that parallel work fits together)
 
@@ -1260,7 +1266,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 7 | Answers stored once, in the audit store; the portal keeps only pointers and generated titles; reopening re-checks access and restrictions | Yes. Otherwise erasure and new restrictions would miss the portal's copy. |
 | 8 | Demo wall scopes: 8 builds per cell (16 builds in all); a pool of 10 slots per cell. With the two steward endpoints per cell: 10 running Ontop translators per cell, 20 in all | Yes; revisit the cap after the measurements of the last branch. |
 | 9 | Model routing default: the EU cell enforces "walled or resident -> local only" as if data were real; the US cell uses the synthetic-demo allowance | Yes; it shows both behaviours of your answer to Q6. |
-| 10 | The local model is a small open model on CPU. You set the pass mark: the longest acceptable answer time for a walled question | Measure in the last branch; plan graphics cards for production on-premises. |
+| 10 | The local model is a small open model on CPU. You set the pass mark: the longest acceptable answer time for a walled question | Decided in branch 37: at least 75% of the Risk test answers correct and at most 30 s for a warm answer (the first answer after a start is reported, not judged); measured figures in `docs/runbook.md`. Plan graphics cards for production on-premises. |
 | 11 | All-walls view only on the steward and oversight route, not through agents | Yes for this build. |
 | 12 | Withheld: one count per view, computed when the view is built; no per-answer count; a standing notice after any restriction in the cell | Yes, subject to compliance (your answer to Q3 already asks them). The exact wording and the tipping-off risk are theirs to confirm. |
 | 13 | Audit text readable only while the keys of every person concerned exist (the asker and people named in the facts). This erases more than one person's data when one key is destroyed | Accept for this build; put the conflict between erasure and record-keeping to a data-protection review together with decision 1. |
@@ -1291,13 +1297,13 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 |---|---|---|
 | 1 | **A wall leak nobody notices.** A wrong tag at ingestion, a wrong grant, or a mapping error gives an answer that looks verified. A signature proves where a fact came from, not that it is right. | Tags as sets, NOT NULL with checks; the lineage check on derived products; RLS on the builder's own reads; "walls within scope" verified at publish by a different user; one user per build; three identity checks. Barrier tests on every publish: each build user tries every other schema; marker values unique to each wall are searched for in every other build, its vectors and its answers. Every test question has an expected answer computed independently in plain SQL. Generated files are committed and reviewed. |
 | 2 | **Agent code is untrusted.** It could try to carry facts between sessions or write its own answer. | One container per agent and wall scope; the gateway owns the transcript; the answer of record comes from the gateway; the session names one run and is closed after the answer is filed and released; the hostile-agent test. Residual: within one wall scope, one person's question could in theory influence a later one through agent code; one process per run limits it. |
-| 3 | **The local model decides whether walled questions work at all** (decision Q6), and it is a 4-billion-parameter model on CPU: speed and tool-calling quality are unmeasured*. | The `guided` plan mode, in which the model only writes the answer from signed envelopes; the stub for tests and weak machines; the US cell's synthetic-demo allowance; graphics cards for production. |
+| 3 | **The local model decides whether walled questions work at all** (decision Q6), and it is a 4-billion-parameter model on CPU: speed and tool-calling quality were measured in branch 37 (`docs/runbook.md` 3.5): warm answers about 10 s, the owner's marks met. | The `guided` plan mode, in which the model only writes the answer from signed envelopes; the stub for tests and weak machines; the US cell's synthetic-demo allowance; graphics cards for production. |
 | 4 | **The token chain is new**: Keycloak token, session token, service assertions, envelope signatures, two signing keys per cell. A mistake is a wall breach. | Formats written once in `docs/contracts/tokens.md` and implemented once in the shared library. Tests for the rules that matter: never two wall scopes in one token; a token for one build refused at another; an unsigned or foreign envelope refused at the gateway; a Keycloak token refused everywhere except the three services that take it; one cell's token refused in the other; a closed session refused. |
 | 5 | **Ontop**: no release since February 2026, new corporate owner, Java 11 image; speed on our table shapes unmeasured*; the supervisor that re-points a slot is our own and untested*. | Pinned image; internal networks and loopback only; documented accepted alerts; the "translate at build time" fallback rehearsed in a test. The query API hides Ontop behind templates, so it can be swapped. |
 | 6 | **Compose is not a hardened perimeter.** One machine, one administrator; networks are not authentication; demo secrets are plain text; traffic between containers and to the browser is unencrypted; both cells share a front door and Keycloak. | Say so on every demo. Per-service keys and tokens on every call; non-root, read-only containers; nothing published but the doors, on `127.0.0.1`. Production controls arrive with Kubernetes on-premises. |
 | 7 | **The portal holds every signed-in person's tokens.** A compromised portal can act as any signed-in person inside that person's entitlements. | 5-minute access tokens; the two-person rule and the recent sign-in are checked by the session service from two Keycloak tokens, not by Django; ownership of every turn checked by `ask-service`. |
 | 8 | **Many moving parts**: 102 standing containers for two cells (121 with the one-shot jobs), a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
-| 9 | **Memory and disk are unmeasured***; Docker's disk does not shrink by itself*. | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
+| 9 | **Memory and disk** - measured in branch 37: about 19 GiB in use, about 14.6 GB of disk (`docs/runbook.md` 3); Docker's disk does not shrink by itself (the build cache grows with every rebuild). | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
 | 10 | **Entitlements as token claims**: a change in Keycloak takes effect only when the token is refreshed; a person in many mandates carries a large token; a Keycloak administrator can grant any wall, outside the audit chain. | 5-minute access tokens; the session service re-reads claims on every turn; a size test with many groups; the admin console not reachable from the host. |
 | 11 | **The audit store is also the conversation store**: if it is down nothing can be asked or reopened; erasure changes what users see; its key table is protected only by one master secret. | The dependency is intended (refuse rather than run unaudited). Per-person keys; the anchor; a verify command that also reports "opened but never closed"; retention and key management settled with decision 1. |
 | 12 | **Withheld counts can tip off.** A count that changes when one issuer is restricted reveals the restriction. | One per-view count only; a standing notice after any restriction; wording put to compliance. |

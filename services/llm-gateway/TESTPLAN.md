@@ -18,6 +18,12 @@ L2 every step ok, about 4 minutes including the image builds. Branch 28 (the lla
 163 passed, 14 expected to fail (13 of branch 29, 1 the real model in the stack), about 170
 seconds of tests.
 
+Branch 37, the clean run (stub route, the fake key, profile test, after the hostile agents were
+removed): `checks/hosted_stack_check.sh` all checks ok (68 ok, the US halves xfail), 125 s. Fixed on
+the way: step 3 passed the whole log text as one argument and hung on a platform that had run for
+hours; the logs now go to files. The first try failed ACL-09 because `--profile test up` had started
+`agent-hostile-eu` beside the real Client agent (now profile `hostile`).
+
 Measured (branch 29, Windows 11, Docker Desktop, the full stack of another branch running beside
 it): **L1 155 passed, 2 expected to fail** (LLM-32 and C20, branch 28), 111 seconds of tests;
 `pip install --no-deps` of the SDK and `pip check`: no broken requirements. Integration of phase D:

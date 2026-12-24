@@ -308,6 +308,34 @@ def lift(t: dict, restriction_id: str) -> None:
           every.text[:300])
 
 
+def case23(t: dict) -> None:
+    """Contract case 23, the barrier behind the gate: oversight-service runs with ROLE_GATE=off
+    (checks/case23_check.sh restarts it so); stella.steward lists the restrictions and looks up a
+    restriction.added event. steward-query and audit-service refuse her on their own: 403
+    oversight_session_required, no restricted entity. The restriction is added by carl and cora
+    first and lifted again by the same two people at the end."""
+    asked = ask("POST", "/v1/oversight/restrictions", t["carl"], {"entities": ENTITIES, "reason_code": "inside_information"})
+    if not check("case 23: carl.compliance asks to restrict ISS-GL-0042 and INS-GL-0042: pending",
+                 asked.status_code == 201, asked.text[:200]):
+        return
+    decided = decide(t["cora"], asked.json()["approval_id"])
+    execution = (decided.json() if decided.status_code == 200 else {}).get("execution") or {}
+    if not check(f"case 23: cora.compliance approves: executed ({execution.get('restriction_id')})",
+                 execution.get("state") == "done", decided.text[:300]):
+        return
+    listed = ask("GET", "/v1/oversight/restrictions", t["stella"])
+    check(f"case 23: stella.steward lists the restrictions behind the gate: {listed.status_code} {code(listed)} "
+          "(from steward-query)", (listed.status_code, code(listed)) == (403, "oversight_session_required"),
+          listed.text[:200])
+    event = ask("GET", f"/v1/oversight/audit/{execution['audit_ref']}", t["stella"])
+    check(f"case 23: stella.steward looks up the restriction.added event: {event.status_code} {code(event)} "
+          "(from audit-service)", (event.status_code, code(event)) == (403, "oversight_session_required"),
+          event.text[:200])
+    check("case 23: no restricted entity is returned", "ISS-GL-0042" not in listed.text + event.text
+          and "INS-GL-0042" not in listed.text + event.text)
+    lift(t, execution["restriction_id"])
+
+
 def erasure(t: dict) -> None:
     subject = os.environ.get("ERASE_SUBJECT") or f"person:stack-check-{secrets.token_hex(6)}"
     asked = ask("POST", "/v1/oversight/approvals", t["carl"],
@@ -418,6 +446,11 @@ def main(argv: list[str]) -> int:
             if restriction_id:
                 print(f"RESTRICTION {restriction_id}")
         return 0 if failures == 0 else 1
+    if phase == "case23":
+        if not all(tokens.values()):
+            stop("STELLA, CARL, CORA and ROB must be set")
+        case23(tokens)
+        return 0 if failures == 0 else 1
     if phase == "turn":
         research_turn(tokens["rob"] or stop("ROB is not set"))
         return 0 if failures == 0 else 1
@@ -428,7 +461,7 @@ def main(argv: list[str]) -> int:
         erase_contact(tokens, os.environ.get("CLARA") or stop("CLARA is not set"),
                       os.environ.get("TURN_ID") or stop("TURN_ID is not set"))
         return 0 if failures == 0 else 1
-    stop("phase: signin, run, turn, client or erase-contact")
+    stop("phase: signin, run, case23, turn, client or erase-contact")
     return 2
 
 

@@ -32,8 +32,13 @@
 #      record and absent from the build. TIN-15: no tick value in the logs of tick-ingest-eu and
 #      tick-replay-eu; memory of tick-ingest-eu, tick-replay-eu, live-db-eu within their limits
 #
+#   ONLY_ATR05_BUILD=1   (branch 37) only the turn of ATR-05 with "Build one": the latest-price
+#      question for an earlier date with build_if_missing, on the default route (the real local
+#      model). It uses one of tom.trader's requested builds (3 a day) and the cell's one live
+#      requested build, so it is not part of the steps above
+#
 # One line "ok", "xfail" or "FAIL" per check; exit code 0 only when no line says FAIL.
-# Written in branch 30; not run yet (the owner's decision: L4 runs at integration).
+# Written in branch 30; run at integration (phase D) and in branch 37.
 set -u
 export MSYS_NO_PATHCONV=1
 
@@ -68,6 +73,16 @@ reach() {
 }
 no_route() { local what="$1" from="$2" host="$3" port="$4"
   if reach "$from" "$host" "$port"; then bad "$what: $from reaches $host:$port"; else ok "$what: $from cannot reach $host:$port"; fi; }
+
+if [ "${ONLY_ATR05_BUILD:-0}" = 1 ]; then
+  { sed '/^if __name__ == "__main__":/,$d' "$AGENTS_SCRIPT"; cat "$SCRIPT"; } > "$TMP/turns.py"
+  step "ATR-05 with Build one (route $($COMPOSE exec -T llm-gateway-eu printenv LOCAL_ROUTE | tr -d '\r'))"
+  $COMPOSE exec -T -e "CASES=ATR-05-BUILD" portal-eu python - turns < "$TMP/turns.py" | tr -d '\r' | tally "$TMP/build"
+  count_fail "$TMP/build"
+  echo
+  if [ "$failures" -eq 0 ]; then echo "ATR-05 with Build one: no FAIL"; exit 0; fi
+  echo "ATR-05 with Build one: $failures FAIL"; exit 1
+fi
 
 step "1 networks (TRP-08, TIN-11, case 19, DBL-12, DBL-13)"
 check "tick-replay-eu reaches kafka-eu (the control case)" reach tick-replay-eu kafka-eu 9092

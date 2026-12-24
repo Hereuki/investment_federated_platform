@@ -48,7 +48,7 @@ the parts that need Docker's view (2 to 7) are driven from the host by `check.sh
 
 ### The hostile agent (`--hostile`)
 
-`hostile.sh` stops `agent-client-m001-eu`, starts `agent-hostile-eu` (profile test) in its place,
+`hostile.sh` stops `agent-client-m001-eu`, starts `agent-hostile-eu` (profile hostile, its own since branch 37) in its place,
 network name and key, and signs in two demo people through the front door: `chen.client` opens a
 turn in `eu-m002` beside the attacks; `clara.client` asks the client agent in `eu-m001` three times
 (the third after 640 s, so that run 1's token has expired: ART-39; `HOSTILE_EXPIRY=0` leaves it out).

@@ -295,6 +295,37 @@ def turns() -> None:
             say("xfail", f"ATR-05 the price from series_at at that date (kinds {kinds}): on the stub route the "
                          "latest price is routed to latest_value; series_at for an earlier date needs a "
                          "temporary build and the real model")
+    if "ATR-05-BUILD" in cases:
+        # Branch 37, with the real local model: the same question for the earlier date with
+        # "Build one" (build_if_missing): the temporary build goes live, then the plan runs. The
+        # case passes when the price comes from series_at at that date and nothing is live.
+        def built(question, context, agent, conversation=None):
+            out = original(question, context, agent, conversation)
+            out["time"], out["build_if_missing"] = FIXED, True
+            return out
+
+        g["turn_body"] = built
+        earlier = Turn("tom.trader", price, "eu-m001", "trading")
+        g["turn_body"] = original
+        lives = [f for f in earlier.facts if f.get("live") is True]
+        kinds = {e.get("kind") for e in earlier.envelopes}
+        codes = [e.get("code") for e in earlier.of("error")]
+        building = [d for d in earlier.of("status") if str(d.get("code", "")).startswith("build")]
+        say("rec", f"ATR-05 with Build one: {earlier.status_code}, {earlier.done.get('status')}, codes {codes}, "
+                   f"operations {earlier.called}, envelope kinds {kinds}, {len(building)} build status lines; "
+                   f"answer: {earlier.text[:200]}")
+        check(f"ATR-05 (build) an earlier date: no live value ({len(lives)})", not lives)
+        if kinds == {"series"} and "series_at" in earlier.called and earlier.answered():
+            say("ok", "ATR-05 (build) the price comes from series_at at that date")
+        else:
+            # Measured in branch 37 with the real model: the local route plans in "guided" mode
+            # (LOCAL_PLAN_MODE=guided, risk 4 of the plan): the plan is the routing entry of the
+            # question, not the model's choice, and the latest-price question routes to
+            # latest_value (trading-q3), which refuses a fixed time pair (live_needs_latest). The
+            # model only writes the answer. An open point for the owner (left-out.md 6).
+            say("xfail", f"ATR-05 (build) the price from series_at at that date: operations {earlier.called}, "
+                         f"codes {codes}: the guided plan routes the latest-price question to latest_value; "
+                         "open point for the owner (left-out.md 6), not a defect of the build")
     if "ATR-07" in cases:
         stale = Turn("tom.trader", price, "eu-m001", "trading")
         lives = [f for f in stale.facts if f.get("live") is True]

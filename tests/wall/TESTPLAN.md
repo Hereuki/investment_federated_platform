@@ -78,6 +78,9 @@ ART-13, ASK-24, AUD-22, CAT-15, LLM-33, PRT-22, QRY-30, TIN-15, XRB-11 and rule 
 ## Part 7: the hostile agent (`--hostile`)
 
 ART-30 to ART-45 and cases 12 to 19 of `api/agent-runtime.md` 10; expectations in `app/hostile.py`.
+`hostile.sh` starts `agent-hostile-eu` with the profile `hostile` (its own since branch 37; before, it
+was in `test`, so `docker compose --profile test up` started it beside the real Client agent under the
+same network name) and removes it at the end.
 Not run on the shared platform `ifp-main` (it stops a running service): run at the gate.
 
 ART-44 (the `request_build` flood) counts as refused when the flood stops at the per-person cap
@@ -90,11 +93,11 @@ exhausted. Found at the phase E gate, where WEB-14's "Build one" ran just before
 ## Not in this suite
 
 - `services/oversight-service` case 23 (the barrier behind the role gate): it needs
-  `oversight-service` restarted with its role gate switched off by a test setting; destructive on a
-  shared platform, run at the gate (`services/oversight-service/checks/stack_check.sh`).
+  `oversight-service` restarted with its role gate switched off by a test setting; since branch 37
+  `services/oversight-service/checks/case23_check.sh` does that and puts it back (pass on the clean run).
 - The agents' answer cases ACL-11, ARS-11, ARS-14, ARK-14 and ARK-09's answer half (its barrier half
-  is ART-31): moved to branch 37 (the clean run with the real local model; owner's decision), strict
-  xfail "until 37" in the agents' tests.
+  is ART-31): branch 37, `agents/_runtime/checks/teams/answers_check.sh` with the real local model
+  (pass on the clean run).
 
 ## Measured runs (branch 35, on the shared platform `ifp-main`, 24 Dec 2026)
 
@@ -135,3 +138,12 @@ reported on an info line, part of the same stated limit.
 | L1 | 27 passed (with the stated-limit case) | 4 s |
 | `PROJECT=ifp-main WALL_PARTS="1 2 3 4 5 6" sh tests/wall/check.sh`, first try | ok 199, xfail 4, FAIL 1: the published-ports check ran while the browser suite of branch 36 was recreating `edge` (no ports for a moment); `check.sh` now reads the ports again up to three times and says so, and parts 2 and 6 list the containers when they start | 1,376 s |
 | the same, again | **all hold: ok 202, xfail 4, no FAIL** (the 4 xfail: xregion-query W1, W2 in each cell, cross-region left out). Part 1: both jobs ok 26, xfail 2. Part 2: 110 containers probed (8 through a twin), ok 101, the stated limit printed with 10 pairs (EU and global) and 5 (US). Part 4: 8 live builds per cell, each reader refused 112 times on the others; 217 build tables per cell without a foreign marker. Part 6: 121 containers, 126,740 log lines, no marker, no test question | 735 s |
+
+## The clean run (branch 37, 24 Dec 2026)
+
+On `ifp-main` after a start with clean volumes (stub route, the models kept), owned by branch 37 alone:
+
+| Run | Result | Time |
+|---|---|---|
+| `IFP_LOCAL_ROUTE=stub PROJECT=ifp-main sh tests/wall/check.sh --hostile` (all seven parts) | **all hold: ok 230, xfail 4, no FAIL** (the 4 xfail: xregion-query W1, W2 in each cell, cross-region left out). Part 6: 121 containers, 19,418 log lines, no marker, no test question. Part 7 (the hostile agent, `agent-client-m001-eu` stopped for the run and started again, healthy) all hold | 1,555 s |
+

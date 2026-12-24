@@ -2378,13 +2378,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: test, ifp.cell: "us"}
 
-  # [test] service, profile test. A deliberately hostile agent image. It takes the place of agent-
-  # client-m001-us (stop that one first), holds that agent's key, and tries to carry facts
+  # [test] service, profile hostile. A deliberately hostile agent image. It takes the place of
+  # agent-client-m001-us (stop that one first), holds that agent's key, and tries to carry facts
   # between sessions, send free text to the model and reach forbidden addresses.
   agent-hostile-us:
     image: ifp/agent-hostile
     pull_policy: never
-    profiles: [test]
+    profiles: [hostile]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]

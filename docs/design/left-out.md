@@ -218,4 +218,6 @@ compliance before real data.
     not. Only the owning services and `platform-db` share its network, and the password is a demo default,
     but it is a gap against design 4.4. Not fixed in branch 37 (it changes a first-start script and two L2
     suites); a small branch. **Decided 2026-12-24: to build:** the local-only superuser rule for
-    `platform-db-<cell>`, with DBP-04 passing in both L2 suites.
+    `platform-db-<cell>`, with DBP-04 passing in both L2 suites. **Built in branch 39:**
+    `deploy/db/platform/02_superuser_local_only.sql`; DBP-04 passes in both L2 suites, case 47 of
+    `ifp/postgres`.

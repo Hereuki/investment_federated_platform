@@ -38,7 +38,7 @@ Rules that hold for every kind:
 - Kind `record`: every sign-in role has `statement_timeout` 60 s, and the database carries the
   setting `ifp.region` (`EU` or `US`).
 
-## Kinds `audit`, `record`, `serving`, `portal` and `live`: the superuser signs in through the local socket only
+## Kinds `audit`, `record`, `serving`, `portal`, `live` and `platform`: the superuser signs in through the local socket only
 
 `audit/02_superuser_local_only.sql` takes the password from the superuser as the last step of
 the first start (`ALTER ROLE ... PASSWORD NULL`). The image's `pg_hba.conf` asks every
@@ -52,10 +52,15 @@ on `record-db-<cell>` (`docs/test-plans/db-record.md`, DBR-04).
 `live/02_superuser_local_only.sql` does the same on `live-db-<cell>`
 (`docs/test-plans/db-live.md`, DBL-04; tested in the build of `ifp/postgres`, case 46, and in
 `services/tick-ingest/checks/l2.sh`).
+`platform/02_superuser_local_only.sql` does the same on `platform-db-<cell>` (branch 39;
+`docs/test-plans/db-platform.md`, DBP-04; tested in the build of `ifp/postgres`, case 47, and in
+the L2 suites of `services/registry-api` and `services/catalog-api`).
 `docker compose exec audit-db-<cell> psql -U postgres` still works: the local socket is
-trusted. `POSTGRES_PASSWORD` of `audit-db-<cell>`, `record-db-<cell>`, `serving-db-<cell>`,
-`portal-db-<cell>` and `live-db-<cell>` is still required by the entrypoint and is not used after
-the first start. The other two kinds keep the superuser's password.
+trusted, and so is the loopback address inside the container (`psql -h 127.0.0.1`, as the check
+scripts use on `platform-db-<cell>`). `POSTGRES_PASSWORD` of `audit-db-<cell>`,
+`record-db-<cell>`, `serving-db-<cell>`, `portal-db-<cell>`, `live-db-<cell>` and
+`platform-db-<cell>` is still required by the entrypoint and is not used after the first start.
+The other kind, `identity`, keeps the superuser's password.
 
 Kind `live`: the table `live.latest_value`, its row-level security and its rights come from the
 migrations of `services/tick-ingest/migrations/`, applied as `live_owner` when `tick-ingest`

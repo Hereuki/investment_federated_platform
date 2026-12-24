@@ -49,7 +49,7 @@ between two steps; `checks/l2.sh` runs them by marker.
 | DBP-01 | L2 | `test_dbp_01_the_first_start_made_the_catalog_database_its_two_roles_and_an_empty_schema` | `l2/tests/test_database.py` |
 | DBP-02 | L2, phase | `test_dbp_02_after_the_database_restart_the_data_is_intact_and_the_service_goes_on_by_itself` (step 3) | `l2/tests/test_phases.py` |
 | DBP-03 | L2 | the health check of `platform-db-eu` in `compose.test.yaml` (`pg_isready`); `checks/l2.sh` waits for it: line "platform-db-eu is healthy" | - |
-| DBP-04 | L2 | `test_dbp_04_the_superuser_does_not_sign_in_over_the_network`, **expected to fail** (strict) until the database image is changed (README, Choices 12) | `l2/tests/test_database.py` |
+| DBP-04 | L2 | `test_dbp_04_the_superuser_does_not_sign_in_over_the_network`: refused with `POSTGRES_PASSWORD`, to `postgres` and `catalog` (`deploy/db/platform/02_superuser_local_only.sql`, branch 39; before: a strict expected failure, README Choices 12). Branch 39: pass (L2, main suite 40 passed, 0 xfailed; every step ok; 302 s) | `l2/tests/test_database.py` |
 | DBP-05 | L2 | `test_dbp_05_the_server_is_postgresql_18` | `l2/tests/test_database.py` |
 | DBP-06 | L2 | `test_dbp_06_the_catalog_roles_connect_to_their_database_and_the_owner_creates_a_table` | `l2/tests/test_database.py` |
 | DBP-07 | L2 | `test_dbp_07_no_catalog_role_reaches_another_database_and_no_other_role_reaches_the_catalog` (16 refusals: the catalog's part of the 20) | `l2/tests/test_database.py` |

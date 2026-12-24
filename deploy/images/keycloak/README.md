@@ -102,8 +102,12 @@ these flags (step 5 of `tests/l2.sh` runs it):
 docker compose stop keycloak
 docker compose run --rm --no-deps -e TMP_ADMIN_USER -e TMP_ADMIN_PASSWORD keycloak \
     bootstrap-admin user --username:env TMP_ADMIN_USER --password:env TMP_ADMIN_PASSWORD --no-prompt
-docker compose start keycloak
+docker start "$(docker compose ps -aq keycloak)"
 ```
+
+`docker start`, not `docker compose start keycloak`: Compose (v5.8.1) refuses `start` for every
+service of the project, because each service depends on its image builder, which has scale 0
+("no such service: image-keycloak").
 
 The account lives in realm `master`; its token comes from
 `http://keycloak:8080/realms/master/protocol/openid-connect/token` with client `admin-cli`,

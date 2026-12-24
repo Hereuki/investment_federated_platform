@@ -65,12 +65,14 @@
 ## How to run
 
 ```
-docker build --target test portal/web
-LOCAL_ROUTE=stub docker compose --profile test run --rm e2e
+docker build -f portal/web/Dockerfile --target test .
+IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm e2e
+IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm -e E2E_GATE=true e2e    # with WEB-14's build
 ```
 
 The browser runs in the `e2e` container and reaches the application through the front door, with the same
-paths a person uses. One thing must be solved by the browser-test branch*: inside a container, `localhost`
-is the container itself, yet sign-in redirects name `http://localhost:8082`. The runner therefore maps
-`localhost:8080`, `:8081` and `:8082` to the front door (a browser host-mapping rule or a small forwarder in
-the runner container).
+paths a person uses. Inside a container `localhost` is the container itself, yet sign-in redirects name
+`http://localhost:8082`; the browser-test branch (36) solved it by giving the job the network namespace of
+`edge` (`network_mode: service:edge` in the topology): there `localhost:8080`, `:8081` and `:8082` are the
+front door's own ports, so nothing is mapped or forwarded. The cases, their tests and the measured results:
+`tests/e2e/TESTPLAN.md`.

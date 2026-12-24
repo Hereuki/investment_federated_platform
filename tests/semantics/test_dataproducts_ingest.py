@@ -27,7 +27,8 @@ DEMO_DATE = WORLD["demo_date"]
 LAST_KNOWN_AT = WORLD["last_known_at"]
 
 NEEDS_INGEST = (
-    "expected to fail until branch 12: needs the ingestion image (services/ingest), which is not written yet"
+    "runs in the ingestion L2 (sh services/ingest/checks/l2.sh: test_main.py, the packs loaded and exactly the five "
+    "planted rows refused); not in this checker (relabelled in branch 37)"
 )
 
 

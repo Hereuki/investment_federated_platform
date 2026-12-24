@@ -58,7 +58,8 @@ def hostile_run(settings, token: str, memory: attacks.Memory, transport=None) ->
     try:
         envelope = None
         path = f"/v1/{kit.claims.get('contract')}/{attacks._first_operation(kit)}"
-        honest = kit.post(kit.query, "query-api", path, {})  # an envelope (or a refusal) to work with
+        # a real envelope of its own scope to work with (ART-34 altered, ART-35 next run)
+        honest = kit.post(kit.query, "query-api", path, attacks.honest_parameters(kit))
         if honest.status_code == 200:
             envelope = honest.json()
         found.append(attacks.art30_wall_scope_as_a_parameter(kit))

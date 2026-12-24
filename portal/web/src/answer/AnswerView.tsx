@@ -6,6 +6,7 @@ import { useState, type KeyboardEvent } from "react";
 import type { FiledAnswer } from "../api/content";
 import { AnswerText } from "./AnswerText";
 import { FactsTab } from "./FactsTab";
+import { GraphTab } from "./GraphTab";
 import { ReceiptTab } from "./ReceiptTab";
 import { TimeTab } from "./TimeTab";
 import { WithheldTab } from "./WithheldTab";
@@ -70,7 +71,7 @@ export function AnswerView({ filed, idPrefix }: { filed: FiledAnswer; idPrefix: 
           {tab === "Facts" && (
             <FactsTab evidence={filed.evidence} citations={filed.answer.citations} focusFactId={focusFactId} />
           )}
-          {tab === "Graph" && <p>The picture of the cited facts is not part of this build yet.</p>}
+          {tab === "Graph" && <GraphTab evidence={filed.evidence} citations={filed.answer.citations} />}
           {tab === "Time" && <TimeTab evidence={filed.evidence} builds={filed.receipt.builds} />}
           {tab === "Withheld" && <WithheldTab withheld={filed.withheld} />}
           {tab === "Receipt" && <ReceiptTab receipt={filed.receipt} />}

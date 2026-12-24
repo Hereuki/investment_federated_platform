@@ -2477,6 +2477,9 @@ services:
       IFP_SERVICE: sys-sample-dashboard
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
+      DOOR_URL: "http://localhost:<systems_port>"
+      SYSTEM_CLIENT_ID: sys-sample-dashboard
+      SYSTEM_CLIENT_SECRET: "${IFP_KC_SECRET_SYS_SAMPLE_DASHBOARD:-demo-sample-dashboard-secret}"  # DEMO
     network_mode: "service:api-door-<cell>"
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/sys-sample-dashboard}}

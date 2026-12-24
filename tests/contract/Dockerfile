@@ -13,6 +13,10 @@ USER root
 COPY tests/contract/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY tests/contract/app /app/app
+# The JSON Schema checker the query API itself uses for the compiler's schemas, and the generated
+# documents (the served one is compared with its source; the agent ones must not be served).
+COPY services/query-api/app/schema.py /app/app/schema.py
+COPY generated/openapi/ /app/app/data/openapi/
 RUN python -m compileall -q /app/app
 USER 10001:10001
 CMD ["python", "-m", "app"]

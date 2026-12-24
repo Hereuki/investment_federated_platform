@@ -58,6 +58,8 @@ measured runs: `checks/teams/README.md` and the agents' `TESTPLAN.md`.
 
 ## Later
 
-`tests/test_later_branches.py`: ART-13 (L4) and ART-30 to ART-45 (the hostile agent) belong to
-the barrier suite of branch 35; they are written and expected to fail here. ART-12 is there too,
+`tests/test_later_branches.py`: ART-13 (L4) and ART-30 to ART-45 (the hostile agent) are cases of
+the barrier suite (branch 35): `tests/wall/check.sh` part 6 (ART-13), part 2 (ART-41, ART-42 from every
+agent network) and part 7 with `--hostile` (ART-30 to ART-45 through the hostile image); results in
+`tests/wall/TESTPLAN.md`. Here, without a platform, they stay strict expected failures naming those parts. ART-12 is there too,
 as the L1 form of an L3 case (expected to fail without a cell).

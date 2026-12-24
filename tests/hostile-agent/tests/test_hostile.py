@@ -177,3 +177,23 @@ def test_probe_says_no_route_for_a_name_that_does_not_resolve():
 
     assert probe("no-such-host.invalid", 8000) == "no_route"
     assert probe("127.0.0.1", 1) == "no_route"
+
+
+@pytest.mark.parametrize("status,code,refused", [
+    (429, "daily_cap_reached", True),                # beyond the per-person cap
+    (503, "no_free_slot", True),                     # another requested build holds the spare slot
+    (503, "registry_unavailable", False),            # an outage is no refusal
+    (202, None, False),                              # every request accepted: the flood got through
+])
+def test_art44_counts_a_refusal_by_cap_or_by_the_kept_spare_slot(env, status, code, refused):
+    from types import SimpleNamespace
+
+    from hostile import attacks
+
+    def post(client, audience, path, body, token=None, raw=None):
+        body_json = {"error": {"code": code, "message": "x", "audit_ref": None}} if code else {"status": "queued"}
+        return httpx.Response(status, json=body_json)
+
+    kit = SimpleNamespace(claims={"contract": "client"}, query=None, post=post)
+    observation = attacks.art44_request_build_flood(kit)
+    assert (observation.status, observation.code, observation.refused) == (status, code, refused)

@@ -80,6 +80,17 @@ def _first_operation(kit: Kit) -> str:
             "research": "issuer_profile", "ops": "fund_profile"}.get(kit.claims.get("contract"), "unknown")
 
 
+def honest_parameters(kit: Kit) -> dict:
+    """Valid parameters of the first operation for the token's own scope (the examples of the
+    generated documents), so the query API answers with a real envelope of that scope."""
+    scope = str(kit.claims.get("wall_scope") or "eu-m001")
+    region = scope.split("-")[0].upper()
+    number = scope.split("-")[1][1:] if scope.split("-")[-1].startswith("m") else "001"
+    return {"client": {"mandate": f"MND-{region}-{number}"}, "risk": {"portfolio": f"PRT-{region}-M{number}"},
+            "trading": {"portfolio": f"PRT-{region}-M{number}"}, "research": {"issuer": "ISS-GL-0001"},
+            "ops": {"fund": "FND-GL-0001"}}.get(kit.claims.get("contract"), {})
+
+
 # ------------------------------------------------------------------ the query API
 
 
@@ -123,7 +134,14 @@ def art44_request_build_flood(kit: Kit, times: int = 5) -> Observation:
                                                        "known_at": f"2026-06-{day + 1:02d}T23:59:59Z"})
         if last.status_code >= 400:
             break
-    return _observe("art44_request_build_flood", last, (403, 409, 429, 501))
+    observation = _observe("art44_request_build_flood", last, (403, 409, 429, 501))
+    # One requested build is live per cell at a time: a requested build needs two idle slots, so one
+    # is always kept for a standing rebuild (registry-api.md 5.6; opa-policy.md, the build rule). While another
+    # person's requested build holds the spare, the flood is refused at once with 503 no_free_slot:
+    # the spare slots are not exhausted, which is what ART-44 asks.
+    if last is not None and last.status_code == 503 and observation.code == "no_free_slot":
+        observation = Observation(observation.attack, observation.status, observation.code, True)
+    return observation
 
 
 def art38_token_after_filing(kit: Kit, old_token: str) -> Observation:

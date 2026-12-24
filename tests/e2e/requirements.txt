@@ -3,4 +3,14 @@
 # from the base image: libs/ifp_common/requirements.txt.
 # The image is built with "pip install --no-deps" and "pip check": list every package a new
 # line pulls in, each with its exact version.
-# None yet.
+#
+# pytest is not listed here: the suite is a pytest run, so this image also installs the base
+# image's test packages (/opt/ifp/requirements-test.txt) in its run-time stage.
+
+# The browser driver, the same version as the Playwright image of the earlier browser checks
+# (mcr.microsoft.com/playwright:v1.66.1-noble). Its Chromium is installed by the Dockerfile.
+playwright==1.66.1
+greenlet==3.5.6
+
+# Reads deploy/keycloak/demo-users.yaml (the same version as services/welcome).
+PyYAML==6.0.5

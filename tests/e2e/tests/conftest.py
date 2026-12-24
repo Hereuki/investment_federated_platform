@@ -14,7 +14,7 @@ ENV = {
 }
 
 # Variables Python and pytest need themselves; everything else is removed before a test.
-_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")
+_KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_", "PLAYWRIGHT_")
 
 
 @pytest.fixture

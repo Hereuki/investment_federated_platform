@@ -79,6 +79,6 @@ in-process fakes of Keycloak and ask-service (`portal/api/tests/`), and in the t
 `ifp-t22-portal` against PostgreSQL 18, the real Keycloak and a stand-in of ask-service that checks
 the portal's assertion and the exchanged token with the platform's own library code
 (`portal/api/l2/`). PRT-07 passes in L1 already; PRT-11 (branch 32) and PRT-23 (branch 31) are
-written as strict expected failures; PRT-16, PRT-17 and PRT-22 (L4, branch 35) are written in
-`portal/api/checks/slice_check.sh` and reported there, not counted. Cases and measured runs:
+written as strict expected failures; PRT-16, PRT-17 and PRT-22 (L4) are counted checks of
+`portal/api/checks/slice_check.sh` and of the barrier suite `tests/wall/check.sh` (branch 35). Cases and measured runs:
 `portal/api/TESTPLAN.md`.

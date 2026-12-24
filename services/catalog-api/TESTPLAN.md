@@ -40,7 +40,7 @@ between two steps; `checks/l2.sh` runs them by marker.
 | CAT-13 | L2 | `test_cat_13_glossary_a_term_with_its_definition_and_fibo_link` | `l2/tests/test_catalog.py` |
 | CAT-13 | L1 | `test_cat_13_a_term_with_its_definition_domain_and_fibo_link` | `tests/test_glossary.py` |
 | CAT-14 | L2 | first start of two instances: `test_cat_14_two_instances_started_on_one_database_apply_the_migration_once`; a second start: `test_cat_14_a_second_start_against_the_same_database_applies_nothing`; a restart: `test_cat_14_a_restart_applies_no_migration_and_writes_release_loaded_again` (step 4) | `l2/tests/test_catalog.py`, `l2/tests/test_database.py`, `l2/tests/test_phases.py` |
-| CAT-15 | L4 | not here: the log search of the full suites (branch 35) | - |
+| CAT-15 | L4 | `tests/wall/check.sh` part 6: both catalog-api logs searched for every marker value and test question | passes (branch 35) |
 
 ## DBP cases (the catalog's part)
 

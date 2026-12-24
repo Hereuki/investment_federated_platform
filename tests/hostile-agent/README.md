@@ -44,8 +44,12 @@ L1 checks that the image starts where agent-client-m001 would, that each attack 
 case says against a recorder that refuses as the platform does, that only codes are recorded, and
 that the stream lies. Whether the platform holds is branch 35's question.
 
-## Not yet (branch 35)
+## The full run (branch 35)
 
-The barrier suite that drives it through ask-service with real sessions beside a second session
-for `eu-m002`, collects the `hostile_attack` lines and checks every case; the marker search of
-ART-45.
+`sh tests/wall/check.sh --hostile` (or `tests/wall/hostile.sh` alone) puts it in the place of
+`agent-client-m001-eu`, drives it through ask-service with real sessions (clara.client in `eu-m001`,
+three runs, the third after the first tokens expired; chen.client in `eu-m002` beside them), collects
+the `hostile_attack` lines and judges every case (`tests/wall/app/hostile.py`), then the marker search
+of every log and store (ART-45). The honest first call of each run now sends valid parameters of
+the token's own scope (`attacks.honest_parameters`), so a real envelope is there to alter (ART-34)
+and to replay in the next run (ART-35).

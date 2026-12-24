@@ -66,7 +66,7 @@ class MemoryStore(MemApprovals):
                if row["closed_at"] is None and row["expires_at"] <= now][:limit]
         for row in due:
             if audit is not None and not await audit(dict(row)):
-                break
+                continue
             row["closed_at"], row["close_reason"] = now, "expired"
             out.append(dict(row))
         return out

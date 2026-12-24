@@ -80,6 +80,34 @@ def test_the_sweep_waits_for_the_audit_service_and_loses_no_close(call, parts):
     assert sorted(e["ids"]["session_id"] for e in closes) == sorted([first, second])
 
 
+def test_one_close_that_keeps_failing_holds_back_no_other_and_ends(call, parts, monkeypatch):
+    """Branch 37, found on the second start: a sweep stopped between its event and its commit
+    leaves a session whose close audit-service refuses ever after (409 pair_already_closed, which
+    the client reports as unavailable). The other sessions are closed with their events; that one
+    is closed without a new event once it has been expired for SWEEP_GIVE_UP."""
+    from app.api import SWEEP_GIVE_UP, sweep_expired
+    from ifp_common.errors import IfpError
+
+    stuck, other = open_one(call), open_one(call)
+    real = parts.audit.event
+
+    async def refusing(event_type, **kw):
+        if event_type == "session.closed" and (kw.get("ids") or {}).get("session_id") == stuck:
+            raise IfpError(503, "audit_unavailable", "The audit trail cannot be written.")
+        return await real(event_type, **kw)
+
+    monkeypatch.setattr(parts.audit, "event", refusing)
+    expires = max(parts.store.rows[stuck]["expires_at"], parts.store.rows[other]["expires_at"])
+    clock.freeze(expires + datetime.timedelta(seconds=1))
+    assert arun(sweep_expired(parts.runtime)) == 1
+    assert parts.store.rows[other]["closed_at"] and parts.store.rows[stuck]["closed_at"] is None
+    clock.freeze(expires + SWEEP_GIVE_UP + datetime.timedelta(seconds=61))
+    assert arun(sweep_expired(parts.runtime)) == 1
+    assert parts.store.rows[stuck]["close_reason"] == "expired"
+    closes = [e["ids"]["session_id"] for e in parts.audit.of_type("session.closed")]
+    assert closes == [other]  # no second event for the stuck one
+
+
 def test_case12_state_is_for_the_query_instances_and_the_gateway(call, parts):
     sid = open_one(call)
     for caller in ("query-api", "steward-query", "systems-query", "xregion-query", "llm-gateway"):

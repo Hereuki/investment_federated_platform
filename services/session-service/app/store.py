@@ -219,8 +219,8 @@ class PgStore(PgApprovals):
         """Close open sessions past expires_at with reason expired. Each is returned by exactly
         one caller, also when two instances sweep at the same time (the rows stay locked until
         the transaction ends). With `audit`, each row is closed only after audit(row) said True
-        (its session.closed is stored); at the first False the sweep stops and the rest stay
-        open for the next round. An expired session gives no access any more, so waiting for
+        (its session.closed is stored); a row whose audit(row) says False stays open for the
+        next round and the others go on. An expired session gives no access any more, so waiting for
         the audit service takes nothing away (branch 37: on a second start session-service
         sweeps before audit-service is up, and closes committed first lost their event)."""
         async with self.transaction() as conn:
@@ -231,7 +231,7 @@ class PgStore(PgApprovals):
             closed = []
             for row in due:
                 if audit is not None and not await audit(dict(row)):
-                    break
+                    continue
                 cursor = await conn.execute(
                     "UPDATE ses.session SET closed_at = %s, close_reason = 'expired' WHERE sid = %s"
                     f" RETURNING {STATE_COLUMNS}", (now, row["sid"]))

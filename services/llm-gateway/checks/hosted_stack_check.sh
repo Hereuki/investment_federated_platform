@@ -169,13 +169,15 @@ check "LLM-27: the gateway read the cut stream as hosted_model_overloaded" \
 echo "xfail ARS-12, AOP-10 (US cell), LLM-28 (US walled synthetic question): the US cell is out of the EU-only scope (docs/design/left-out.md)"
 
 step "3 logs"
-logs="$($COMPOSE logs --no-log-prefix llm-gateway-eu llm-egress-eu agent-research-public-eu agent-research-rl01-eu \
-  agent-client-m001-eu agent-trading-m001-eu agent-risk-m001-eu agent-ops-public-eu 2>/dev/null)"
-check "LLM-33: the question marker $MARK is in no log line of the gateway, the proxy or the agents" \
-  sh -c "! printf '%s' \"\$1\" | grep -q \"\$2\"" _ "$logs" "$MARK"
-all="$logs$($COMPOSE logs --no-log-prefix fake-anthropic-eu ask-service-eu audit-service-eu 2>/dev/null)"
-check "case 23: the key 'fake-key' is in no log line (gateway, proxy, fake, agents, ask-service, audit-service)" \
-  sh -c "! printf '%s' \"\$1\" | grep -q 'fake-key'" _ "$all"
+# The logs go to files and are searched there: passed as an argument (as before branch 37) the
+# text of a platform that has run for hours is too long for one command line and the check hung.
+$COMPOSE logs --no-log-prefix llm-gateway-eu llm-egress-eu agent-research-public-eu agent-research-rl01-eu \
+  agent-client-m001-eu agent-trading-m001-eu agent-risk-m001-eu agent-ops-public-eu > "$TMP/logs" 2>/dev/null
+check "LLM-33: the question marker $MARK is in no log line of the gateway, the proxy or the agents ($(wc -l < "$TMP/logs" | tr -d ' ') lines)" \
+  sh -c "! grep -q \"\$1\" '$TMP/logs'" _ "$MARK"
+$COMPOSE logs --no-log-prefix fake-anthropic-eu ask-service-eu audit-service-eu > "$TMP/more" 2>/dev/null
+check "case 23: the key 'fake-key' is in no log line (gateway, proxy, fake, agents, ask-service, audit-service; $(cat "$TMP/logs" "$TMP/more" | wc -l | tr -d ' ') lines)" \
+  sh -c "! grep -q 'fake-key' '$TMP/logs' '$TMP/more'"
 
 step "4 memory"
 for pair in "llm-egress-eu 67108864" "fake-anthropic-eu 100663296" "llm-gateway-eu 268435456"; do

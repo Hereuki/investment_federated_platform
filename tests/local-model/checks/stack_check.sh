@@ -40,6 +40,10 @@ set -u
 export MSYS_NO_PATHCONV=1
 
 COMPOSE="${COMPOSE:-docker compose}"
+# start_again <service>: start the stopped container with docker start. "docker compose start"
+# refuses every service of this project ("no such service: image-<name>", Compose v5): each one
+# depends on its image builder, which has scale 0.
+start_again() { docker start "$($COMPOSE ps -a -q "$1" | head -n 1)" >/dev/null 2>&1; }
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 TMP="$(mktemp -d)"
@@ -171,7 +175,7 @@ EOF
     $COMPOSE stop local-llm-eu >/dev/null 2>&1
     turns down | tee "$TMP/down"
     collect "$TMP/down"
-    $COMPOSE start local-llm-eu >/dev/null 2>&1
+    start_again local-llm-eu
     check "local-llm-eu is healthy again (at most 10 minutes)" wait_healthy local-llm-eu 600
   fi
 else
@@ -184,7 +188,7 @@ else
   turns stub | tee "$TMP/stub"
   collect "$TMP/stub"
   check "LLC-12 /readyz still says local_route true" test "$(readyz_local)" = True
-  if [ "${SKIP_DOWN:-0}" != 1 ]; then $COMPOSE start local-llm-eu >/dev/null 2>&1; rec "local-llm-eu started again"; fi
+  if [ "${SKIP_DOWN:-0}" != 1 ]; then start_again local-llm-eu; rec "local-llm-eu started again"; fi
 fi
 
 echo

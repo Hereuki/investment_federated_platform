@@ -261,7 +261,14 @@ export function Frame({ me, children }: { me: Me; children: ReactNode }) {
       </header>
       {signedIn && <ContextBar me={me} />}
       {signedIn && (
-        <Drawer opened={menuOpen} onClose={() => setMenuOpen(false)} title="Menu" size="xs" hiddenFrom="md">
+        <Drawer
+          opened={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          title="Menu"
+          size="xs"
+          hiddenFrom="md"
+          closeButtonProps={{ "aria-label": "Close the menu" }}
+        >
           <Stack gap="lg">
             <Menu me={me} vertical onNavigate={() => setMenuOpen(false)} />
             <Group>

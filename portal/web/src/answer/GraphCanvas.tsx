@@ -30,7 +30,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { NODE_LOOKS } from "../theme/palette";
 import { NODE_HEIGHT, nodeKind, nodeWidth, shortLabel, type Graph, type GraphNode } from "./graph";
 
@@ -144,7 +144,9 @@ export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges
 function SelectionSync({ selected }: { selected: string | null }) {
   const flow = useReactFlow();
   useEffect(() => {
-    flow.setNodes((nodes) => nodes.map((n) => (n.selected === (n.id === selected) ? n : { ...n, selected: n.id === selected })));
+    // Only when React Flow's selection differs: an unchanged list would update its store for nothing.
+    const differs = flow.getNodes().some((n) => Boolean(n.selected) !== (n.id === selected));
+    if (differs) flow.setNodes((nodes) => nodes.map((n) => ({ ...n, selected: n.id === selected })));
   }, [flow, selected]);
   return null;
 }
@@ -161,6 +163,12 @@ export default function GraphCanvas({
   // The layout of one graph (by its key); a layout of another graph is not shown.
   const key = JSON.stringify(graph);
   const [result, setResult] = useState<{ key: string; laid: Awaited<ReturnType<typeof layout>> | null } | null>(null);
+  // React Flow asks for a stable selection handler (a new one each render makes it loop).
+  const select = useRef(onSelect);
+  useEffect(() => {
+    select.current = onSelect;
+  }, [onSelect]);
+  const onSelectionChange = useCallback(({ nodes }: { nodes: Node[] }) => select.current?.(nodes[0]?.id ?? null), []);
 
   useEffect(() => {
     let live = true;
@@ -187,7 +195,7 @@ export default function GraphCanvas({
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         nodesConnectable={false}
-        onSelectionChange={({ nodes }) => onSelect?.(nodes[0]?.id ?? null)}
+        onSelectionChange={onSelectionChange}
         fitView
         minZoom={0.2}
         maxZoom={3}

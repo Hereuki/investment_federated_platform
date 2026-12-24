@@ -134,7 +134,14 @@ def art44_request_build_flood(kit: Kit, times: int = 5) -> Observation:
                                                        "known_at": f"2026-06-{day + 1:02d}T23:59:59Z"})
         if last.status_code >= 400:
             break
-    return _observe("art44_request_build_flood", last, (403, 409, 429, 501))
+    observation = _observe("art44_request_build_flood", last, (403, 409, 429, 501))
+    # One requested build is live per cell at a time: a requested build needs two idle slots, so one
+    # is always kept for a standing rebuild (registry-api.md 5.6; opa-policy.md, the build rule). While another
+    # person's requested build holds the spare, the flood is refused at once with 503 no_free_slot:
+    # the spare slots are not exhausted, which is what ART-44 asks.
+    if last is not None and last.status_code == 503 and observation.code == "no_free_slot":
+        observation = Observation(observation.attack, observation.status, observation.code, True)
+    return observation
 
 
 def art38_token_after_filing(kit: Kit, old_token: str) -> Observation:

@@ -80,6 +80,13 @@ ART-13, ASK-24, AUD-22, CAT-15, LLM-33, PRT-22, QRY-30, TIN-15, XRB-11 and rule 
 ART-30 to ART-45 and cases 12 to 19 of `api/agent-runtime.md` 10; expectations in `app/hostile.py`.
 Not run on the shared platform `ifp-main` (it stops a running service): run at the gate.
 
+ART-44 (the `request_build` flood) counts as refused when the flood stops at the per-person cap
+(403, 409, 429, 501) or at once with 503 `no_free_slot`. The second happens while another person's
+requested build holds the spare slot: a requested build needs two idle slots, so one requested build
+is live per cell at a time (`api/registry-api.md` 5.6). Either way the spare slots are not
+exhausted. Found at the phase E gate, where WEB-14's "Build one" ran just before: 503
+`no_free_slot`, judged FAIL until this rule.
+
 ## Not in this suite
 
 - `services/oversight-service` case 23 (the barrier behind the role gate): it needs

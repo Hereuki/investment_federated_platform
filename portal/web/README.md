@@ -174,7 +174,7 @@ Every package of the built files (dependencies, direct and indirect, from `packa
 | @fontsource/inter | 5.3.2 | OFL-1.1 (the font) | Inter, bundled (branch 38) |
 | @xyflow/react, @xyflow/system, classcat, zustand | 13.1.0, 1.0.2, 5.0.5, 5.1.1 | MIT | the Graph tab (branch 36) |
 | d3-color, d3-dispatch, d3-drag, d3-interpolate, d3-selection, d3-timer, d3-transition, d3-zoom; d3-ease | 3.x | ISC; BSD-3-Clause | used by React Flow |
-| elkjs | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | the graph's layout (branch 36); a copyleft licence in the built files, listed for the owner |
+| elkjs | 0.12.2 | EPL-2.0 (chosen of EPL-2.0 OR GPL-3.0-or-later) | the graph's layout (branch 36). Used unmodified under EPL-2.0, the owner's decision of 2026-12-24; its source is https://github.com/kieler/elkjs and its licence text ships in the package |
 | react-compiler-runtime, type-fest, tagged-tag, csstype, @types/* | | MIT (type-fest MIT OR CC0-1.0) | types and a small runtime of dependencies |
 
 Tools used only to build and test (never in the built files), as far as branch 38 added them:

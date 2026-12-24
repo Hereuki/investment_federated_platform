@@ -194,9 +194,9 @@ sends `Last-Event-ID`). Events whose `seq` is not greater than the last one seen
 After five reconnects without a new event it closes the source, shows "The connection was lost"
 and a "Reload answer" button (`GET /api/v1/turns/{turn_id}`). At most one stream is open per tab.
 
-**A finished turn** is drawn in two columns.
+**A finished turn** is drawn in one column, in one card: the answer on top, the evidence tabs below it (the owner's decision of 2026-12-24, with the approved mock-ups of branch 38; it was two columns before).
 
-Left: the answer.
+Top: the answer.
 
 - The question, then the answer text. Each marker `[n]` becomes a small numbered link; choosing
   it opens the Facts tab at that fact.
@@ -217,7 +217,7 @@ Left: the answer.
   `conversation_id`. It is disabled while a turn runs. A link "Ask in another context or for
   another date" opens `/ask`.
 
-Right: Evidence, with five tabs.
+Below: Evidence, with five tabs.
 
 | Tab | Content | From |
 |---|---|---|

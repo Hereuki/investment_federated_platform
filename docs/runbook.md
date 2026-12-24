@@ -196,6 +196,14 @@ a person sees it), and keep the browser closed meanwhile:
 sh services/welcome/checks/stack_check.sh            # COMPOSE="docker compose -p <project>" for another name
 ```
 
+Two checks spend the same day's quota and cannot both pass on one set of volumes on one day: the
+build-on-request check (`services/ask-service/checks/build_on_request_check.sh`) uses all three of
+rob.risk's builds of the day and needs both spare slots idle; the e2e suite with `E2E_GATE=true`
+(WEB-14's "Build one") uses one of rob.risk's builds and leaves that build live in a slot for 24 hours.
+Run them on separate fresh volumes (the P1 merge gate did: the build check after the welcome check on
+the first set, then the e2e suite with `E2E_GATE=true` first on a second set: 52 passed, 4 skipped,
+1 xfailed).
+
 Then the checks of the elements. What ran on the clean run of branch 37, in this order, with its result
 and time (the commands as in each script's header; `COMPOSE="docker compose -p ifp-main"` here):
 

@@ -59,6 +59,7 @@ test plan; cases that depend on a later branch are marked "expected to fail unti
 | **S1 - the slice** | branches 10 to 24 | The slice question is answered end to end in the browser with the stub model; L3 exists and passes |
 | **W1 - widened** | branches 25 to 34 | Five agents on eight wall scopes in both cells; the local model for real; the hosted route against the fake server; ticks; the steward route; other systems; cross-region totals |
 | **P1 - proven** | branches 35 to 37 | Barrier, contract and browser suites green; a clean-state run of the one command recorded with measured figures |
+| **D1 - designed** | branch 38 | The portal and the sign-in page have the approved look (Mantine): one look per agent, answers as tables and a drawn graph, every suite still green |
 
 ## 3. What can be built in parallel
 
@@ -82,6 +83,7 @@ Branches in the same row do not depend on each other. A row can start when the r
 | D | 25, 26, 27, 28, 29, 30, 31, 32, 33 | S1 (and 31 before the restriction parts of 32) |
 | D' | 34 | 25, 33, and a written threat-model review |
 | E | 35, 36 in parallel; then 37 | W1 |
+| F | 38 | P1 |
 
 Two people or two agents working at once should take branches of the same wave. Branches of one wave touch
 different folders (listed per branch), so they merge without conflict; the two shared places are the cell
@@ -546,6 +548,59 @@ All of these start from S1 and can be built in parallel, except where noted.
 - **Status**: built. The clean run, its figures and the checks run are in `docs/runbook.md`; the open points
   it found are in `docs/design/left-out.md`, section 6.
 
+### Phase F - design
+
+Added by the owner on 2026-12-24, after the build: the portal works but its look is plain (one hand-written
+style sheet). The owner chose the Mantine component library over Bootstrap and approved mock-ups of five
+screens (the portal's sign-in page, the sign-in service's form, Ask with one look per agent, an answer's Facts
+tab, an answer's Graph tab). This phase changes presentation only: no contract, route, call or check of the
+platform changes.
+
+**38 `feat/portal-design-mantine`**
+
+- **Delivers**:
+  - **Mantine** in `portal/web` (exact pins in the lock file, licences listed with the others): a theme with
+    one blue for actions and one colour and icon per agent (risk orange, research violet, client indigo,
+    trading teal, ops green), the Inter font **bundled** with the page (no font or script fetched from the
+    internet at run time), and a dark mode.
+  - **The frame**: a top bar with the product, the cell badge, the menu, the person, their role and Sign out;
+    the demo banner; the working context as a band with its barrier badge and "Change context".
+  - **Sign in**: the portal's sign-in page as a landing page (what the platform does, the cell, the Sign in
+    button), and a **Keycloak login theme** in the same look, built into the Keycloak image, with the demo
+    password hint.
+  - **One look per agent on Ask**: the person's agents (only those of their role and context, as today) as a
+    list with icon and colour; for the chosen agent a card with its description and the data it reads, the
+    question box, the agent and time controls, the model route line beside Send, suggested questions as cards,
+    and recent conversations with that agent. The look comes from the agent's id: nothing new is asked of the
+    platform.
+  - **The answer**: numbered citations in the text; the dates and the model as labels; "Evidence verified";
+    real tabs (Facts, Graph, Time, Withheld, Receipt) with counts; facts as a table with a source label per row;
+    refusals as notices with a title, the platform's sentence, the reference and the next step as a button;
+    loading and empty states while an answer streams or a build is requested.
+  - **The graph** (still React Flow and elkjs, branch 36): node colour and shape by kind (mandate, fund,
+    holding, issuer, factor, and the other classes of the ontology), edge labels, a legend, zoom and fit
+    controls, and a details panel for the selected node, with "Show in Facts" and "Ask the <agent> about it".
+  - **The other screens in the same look**: History and Library as lists, Help, the steward and oversight
+    screens as tables, a narrow-screen layout (the menu folds, wide tables scroll).
+- **Folders**: `portal/web/`, `deploy/images/keycloak/` (the login theme), `portal/web/checks/`, `tests/e2e/`
+  (selectors only).
+- **Depends on**: P1. **Parallel with**: nothing (it needs the stack for the browser suite).
+- **Rules**: the wording the tests and the contracts rely on stays (Sign in, "You are about to sign in to the
+  EU cell.", Your question, Send, the tab names, the refusal sentences); a test that finds an element by its
+  role or text is updated in the same commit as the screen it tests, never loosened; the menu still hides what a
+  person cannot use, and every call is still checked by the platform; no new library without its licence in the
+  list.
+- **Acceptance checks**:
+  - L1: `portal/web` type check, lint, unit tests and build green; the Keycloak image's tests green.
+  - An accessibility check on every screen, light and dark (contrast at least 4.5:1, keyboard order, labels on
+    icon buttons), with the tool chosen in the branch and its licence checked.
+  - The page fetches nothing from outside the platform (a browser check that lists every request).
+  - `IFP_LOCAL_ROUTE=stub docker compose --profile test run --rm e2e` green; `slice_browser.sh`,
+    `history_browser.sh` and `s1_browser.sh` green; the welcome check first, as always.
+  - Screenshots of the five approved screens and of History, Library, steward and oversight, light and dark,
+    saved by the browser check for the owner to look at (not committed).
+- **Merge gate**: the standard gate + the browser suites green + the owner's look at the screenshots.
+
 ## 5. The branches at a glance
 
 | # | Branch | Phase | Depends on |
@@ -587,6 +642,7 @@ All of these start from S1 and can be built in parallel, except where noted.
 | 35 | `feat/proof-barrier-and-contract-tests` | E | W1 |
 | 36 | `feat/proof-browser-tests` | E | W1 |
 | 37 | `feat/proof-clean-run-and-runbook` | E | 35, 36 |
+| 38 | `feat/portal-design-mantine` | F | P1 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to
 08; step 3 = 10 to 12; step 4 = 13 to 16; step 5 = 17 to 19 and 28, 29; step 6 = 20, 21, 25; step 7 = 09, 22

@@ -50,6 +50,17 @@ def test_freshness_ok_is_false_without_a_load_and_true_up_to_the_target():
     assert rules.freshness_ok(60, now - datetime.timedelta(seconds=61), now) is False
 
 
+def test_a_page_is_in_code_point_order_whatever_order_the_store_gave():
+    # The database orders by its collation (ifp:assesses before ifp:Issuer); the cursor compares
+    # code points. Found on the full stack: q=issuer, limit 5 left ifp:Issuer out.
+    rows = [{"term": t} for t in ("ifp:assesses", "ifp:classifiedAs", "ifp:Issuer", "ifp:DealEvent", "ifp:peerOf")]
+    first = rules.page(rows, lambda row: row["term"], {"limit": "2"})
+    assert [row["term"] for row in first["items"]] == ["ifp:DealEvent", "ifp:Issuer"]
+    rest = rules.page(rows, lambda row: row["term"], {"limit": "5", "cursor": first["next_cursor"]})
+    assert [row["term"] for row in rest["items"]] == ["ifp:assesses", "ifp:classifiedAs", "ifp:peerOf"]
+    assert rest["next_cursor"] is None
+
+
 def test_a_cursor_is_opaque_and_round_trips():
     for value in ("internal.holdings", ["2026-12-21T08:12:44+00:00", "x:COMPLETE"]):
         text = rules.encode_cursor(value)

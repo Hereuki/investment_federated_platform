@@ -6,7 +6,7 @@ Full plan: `docs/test-plans/local-model.md` (LLC-01 to LLC-14). Related: LLM-32
 cell template and is checked on the Compose files (L1); its running container is not checked
 (EU-only scope, `xfail` in the L4 script when it does not run).
 
-State: **L1 run and passing; L3 passes (integration of phase D: no FAIL, 573 s); L4 not run yet - integration (full stack).**
+State: **L1 run and passing; L3 passes (integration of phase D: no FAIL, 573 s); L4 passes on the full stack `ifp-main` (integration of phase D: llama route no FAIL, 251 s, 58 ok; stub route no FAIL, 31 s).**
 
 ## How to run
 
@@ -35,38 +35,38 @@ leaves both out, `SKIP_TEN=1` leaves out the ten turns of LLC-10.
 | Case | Level | Where | What is checked | State |
 |---|---|---|---|---|
 | LLC-01 | L3 | `l3.sh` step 2, `llc_check.py loading` | `/health` 503 or no answer while the model loads, then 200; at the first 200 a chat request is answered at once; the container's health `starting` then `healthy`; seconds to ready (FIGURE) | pass (integration of phase D: health 200 after 6.2 s, healthy after 14 s) |
-| LLC-01 | L4 | `stack_check.sh` step 2 | `local-llm-eu` healthy; the gateway's `/readyz` `local_route` true; the banner says `local model: ready` | not run yet - integration |
+| LLC-01 | L4 | `stack_check.sh` step 2 | `local-llm-eu` healthy; the gateway's `/readyz` `local_route` true; the banner says `local model: ready` | pass (integration of phase D, full stack `ifp-main`) |
 | LLC-02 | L3 | `llc_check.py chat` | a plain chat request: `chat.completion`, assistant message, text, `finish_reason`, `usage`; the gateway's reader takes it as `final` | pass (integration of phase D) |
-| LLC-02 | L4 | `stack_check.sh` step 2 | the same from inside `llm-gateway-eu`, the only caller | not run yet - integration |
+| LLC-02 | L4 | `stack_check.sh` step 2 | the same from inside `llm-gateway-eu`, the only caller | pass (integration of phase D, full stack `ifp-main`): 2.8 s |
 | LLC-03 | L3 | `llc_check.py tools` | every Risk test question with the contract's tools (model mode, the gateway's own request): a well-formed tool call or a plain answer, never malformed (FAIL); FIGUREs: well-formed call rate, expected-operation rate, plain answers, malformed | pass (integration of phase D: 8 questions, well-formed tool calls 1.00, expected operation 0.88, malformed 0) |
 | LLC-04 | L3 | `llc_check.py answers` | "write the answer" (guided mode, the gateway's short form) for every Risk publish test: statements from the compiled template and the expected values; pass = every figure of the answer in the facts (or the question), every `[F<n>]` a shown fact, at least one citation (no facts: "nothing found", no figure); FIGURE: pass rate; gated only with `LLC04_PASS_MARK` | recorded (integration of phase D: pass rate 0.75 over 12 questions; no pass mark set) |
 | LLC-04 | L1 | `tests/local-model/tests/test_llc_rules.py` | the grading rule, the statements, the short form, the requests | **pass** |
 | LLC-05 | L3 | `llc_check.py timing` | the slice answer (8 facts): wall time, tokens in and out, the server's tokens per second (FIGUREs); gated only with `LLC05_PASS_MARK_SECONDS` | recorded (integration of phase D: slice answer 26.3 s, 1,076 tokens in, 57 out; 24.8 / 6.7 tokens per second) |
-| LLC-05 | L4 | `stack_llc.py llama` | the slice turn from the question to `done` through ask-service (FIGURE `llc05_slice_turn_seconds`) | not run yet - integration (measurement) |
+| LLC-05 | L4 | `stack_llc.py llama` | the slice turn from the question to `done` through ask-service (FIGURE `llc05_slice_turn_seconds`) | recorded (integration of phase D, full stack `ifp-main`): 80.3 s for the first slice turn after the start (the prompt not cached yet); the ten turns of LLC-10 after it 9.2 s mean, 10.8 s max; no pass mark set |
 | LLC-06 | L1 | `tests/compose/test_local_model.py` | the rendered command: `--reasoning off`, `--reasoning-budget 0`, `--reasoning-format deepseek`, `--chat-template-kwargs {"enable_thinking":false}`, `--jinja` | **pass** |
 | LLC-06 | L1 | `services/llm-gateway/tests/test_llama.py::test_llc_06_*`, `test_clean_text`, `test_has_thought` | every request sends `enable_thinking: false`; a reasoning block or think tag never reaches the answer of record (the raw response stays in the audit payload) | **pass** |
 | LLC-06 | L3 | `llc_check.py thinking` | three prompts (plain, guided slice, guided without facts), each with and without the request's switch: no `reasoning_content`, no think tag, no thinking-style start ("Okay", "Let me", "the user said") | pass (integration of phase D) |
-| LLC-06 | L4 | `stack_check.sh` step 2 | the same from `llm-gateway-eu` | not run yet - integration |
+| LLC-06 | L4 | `stack_check.sh` step 2 | the same from `llm-gateway-eu` | pass (integration of phase D, full stack `ifp-main`) |
 | LLC-07 | L1 | `test_local_model.py::test_llc_07_llc_08_*` | `local-llm-<cell>` on `<cell>-llm-local` only; that network is internal; no port | **pass** |
-| LLC-07 | L3 / L4 | `l3.sh` step 6; `stack_check.sh` step 1 | from `local-llm-eu`: no route to `huggingface.co:443`, `serving-db-eu`, `local-llm-us`, `query-api-eu` | L3 pass (integration of phase D); L4 not run yet |
+| LLC-07 | L3 / L4 | `l3.sh` step 6; `stack_check.sh` step 1 | from `local-llm-eu`: no route to `huggingface.co:443`, `serving-db-eu`, `local-llm-us`, `query-api-eu` | L3 pass (integration of phase D); L4 pass (both routes) |
 | LLC-08 | L1 | `test_local_model.py::test_llc_07_llc_08_*` | the members of `<cell>-llm-local` are exactly the gateway and the model | **pass** |
-| LLC-08 | L3 / L4 | `l3.sh` step 7 (a runner on another network); `stack_check.sh` step 1 (from `agent-risk-m001-eu`, `query-api-eu`, `portal-eu`, `embedding-eu`) | no connection to `local-llm-eu:8000` | L3 pass (integration of phase D); L4 not run yet |
+| LLC-08 | L3 / L4 | `l3.sh` step 7 (a runner on another network); `stack_check.sh` step 1 (from `agent-risk-m001-eu`, `query-api-eu`, `portal-eu`, `embedding-eu`) | no connection to `local-llm-eu:8000` | L3 pass (integration of phase D); L4 pass (both routes) |
 | LLC-09 | L1 | `test_local_model.py::test_llc_09_*` | both cells mount the volume `models` read-only at `/models`; only `model-fetch` (and `volumes-init`, which prepares it) write it | **pass** |
-| LLC-09 | L3 / L4 | `l3.sh` step 5; `stack_check.sh` step 1 | `docker inspect`: read-only mount of the one volume; writing fails; `local-llm-us` the same volume when it runs (else xfail, EU-only scope) | L3 pass (integration of phase D); L4 not run yet |
+| LLC-09 | L3 / L4 | `l3.sh` step 5; `stack_check.sh` step 1 | `docker inspect`: read-only mount of the one volume; writing fails; `local-llm-us` the same volume when it runs (else xfail, EU-only scope) | L3 pass (integration of phase D); L4 pass (both routes; `local-llm-us` runs and mounts it read-only) |
 | LLC-10 | L3 | `l3.sh` steps 3 to 4 and 8 | ten slice answers in a row while `memory.current` is sampled; `memory.peak` against 3,584 MiB, `oom_kill` 0, no restart (FIGUREs) | pass (integration of phase D: 10 of 10, 8.8 s mean; memory.peak 3,584 of 3,584 MiB, the model file's page cache included, at the limit 11,390 times, oom_kill 0, not killed, no restart) |
-| LLC-10 | L4 | `stack_check.sh` step 4 | ten slice turns through ask-service; the same memory figures on the platform | not run yet - integration (measurement) |
+| LLC-10 | L4 | `stack_check.sh` step 4 | ten slice turns through ask-service; the same memory figures on the platform | pass (integration of phase D, full stack `ifp-main`): 10 of 10, 9.2 s mean, 10.8 s max; memory.peak 2,423 of 3,584 MiB (page cache included), at the limit 0 times, oom_kill 0, not killed, no restart |
 | LLC-11 | L1 | `test_llama.py::test_case_20_local_model_stopped`, `test_the_errors_of_7_2_*` | a stopped server: 503 `local_llm_unavailable`, run `failed`, the hosted backend never called | **pass** |
-| LLC-11 | L4 | `stack_check.sh` step 5 (`stack_llc.py down`) | `local-llm-eu` stopped: the walled turn fails, no text, no citation, the route stays local; the model is started again and healthy | not run yet - integration |
+| LLC-11 | L4 | `stack_check.sh` step 5 (`stack_llc.py down`) | `local-llm-eu` stopped: the walled turn fails, no text, no citation, the route stays local; the model is started again and healthy | pass (integration of phase D, full stack `ifp-main`): failed `local_llm_unavailable` in 11.8 s, route local; healthy again (the check starts it with `docker start`: `docker compose start` refuses every service of the project) |
 | LLC-12 | L1 | `test_local_model.py::test_llc_12_*`, `test_the_gateway_route_defaults_*` | no service depends on `local-llm-*`; `LOCAL_ROUTE=${IFP_LOCAL_ROUTE:-llama}` | **pass** |
-| LLC-12 | L4 | `stack_check.sh` step 6 (stub) | `/readyz` `local_route` true; `local-llm-eu` stopped: the slice turn is answered by the stub; still ready | not run yet - integration |
+| LLC-12 | L4 | `stack_check.sh` step 6 (stub) | `/readyz` `local_route` true; `local-llm-eu` stopped: the slice turn is answered by the stub; still ready | pass (integration of phase D, full stack `ifp-main`): answered by the stub in 1.7 s |
 | LLC-13 | L1 | `test_local_model.py::test_llc_13_*` | the image is `ghcr.io/ggml-org/llama.cpp:server@<digest of topology.yaml>` in both cells | **pass** |
-| LLC-13 | L4 | `stack_check.sh` step 1 | the running container's image is that digest | not run yet - integration |
+| LLC-13 | L4 | `stack_check.sh` step 1 | the running container's image is that digest | pass (integration of phase D, full stack `ifp-main`) |
 | LLC-14 | L1 | `test_llama.py::test_the_route_record_and_preview_name_the_model_file` | open and `run.opened`: route local, backend llama, model `Qwen3-4B-Q4_K_M`, location `in_cell` | **pass** |
-| LLC-14 | L4 | `stack_llc.py llama` | the route shown before sending is local/llama; the receipt's model is local, engine llama, name `Qwen3-4B-Q4_K_M` | not run yet - integration |
+| LLC-14 | L4 | `stack_llc.py llama` | the route shown before sending is local/llama; the receipt's model is local, engine llama, name `Qwen3-4B-Q4_K_M` | pass (integration of phase D, full stack `ifp-main`) |
 | LLM-32 | L1 | `test_llama.py::test_llm_32_guided_slice_through_the_llama_backend_*` | guided slice through the real backend and a fake server: final, citations mapped to the facts, model record, usage, nothing hosted | **pass** |
-| LLM-32 | L4 | `stack_llc.py llama`; `agents/_runtime/checks/slice_check.sh` (route llama) | an answer with citations from the real model, all verified | not run yet - integration |
+| LLM-32 | L4 | `stack_llc.py llama`; `agents/_runtime/checks/slice_check.sh` (route llama) | an answer with citations from the real model, all verified | pass (integration of phase D, full stack `ifp-main`): 1 citation, verified, in both checks; the audit holds `model.call.opened` / `model.call.closed` for every llama call (14 each, prompt and response payloads stored, the float bodies as `text`) and verifies intact |
 | ARK-12 | L1 | `agents/risk/tests/test_risk.py::test_ark12_the_slice_envelope_fits_*` | the slice's 8 facts all fit the local short form (12); the guided plan; citations required | **pass** |
-| ARK-12 | L4 | `stack_llc.py llama`; `slice_check.sh` (route llama) | every citation names a fact of the verified envelope; every figure of the answer is in its facts | not run yet - integration |
+| ARK-12 | L4 | `stack_llc.py llama`; `slice_check.sh` (route llama) | every citation names a fact of the verified envelope; every figure of the answer is in its facts | pass (integration of phase D, full stack `ifp-main`) |
 | case 20 | L1 | `test_llama.py::test_case_20_local_model_stopped` | 503 `local_llm_unavailable`; nothing to the hosted route | **pass** |
 
 ## How the figures are measured (LLC-03 to LLC-05, LLC-10)

@@ -61,6 +61,25 @@ def test_the_sweep_closes_expired_sessions_once(call, parts):
     assert expired[0]["ids"] == {"session_id": first} and expired[0]["fields"] == {"closed_by": "session-service"}
 
 
+def test_the_sweep_waits_for_the_audit_service_and_loses_no_close(call, parts):
+    """Branch 37, found on the second start of the clean run: session-service is up before
+    audit-service and sweeps the sessions that expired while the platform was down. A session is
+    closed only once its session.closed is stored; while the event fails it stays open (it gives
+    no access: SES-09) and the next sweep closes it with its event."""
+    from app.api import sweep_expired
+
+    first, second = open_one(call), open_one(call)
+    clock.freeze(parts.store.rows[second]["expires_at"] + datetime.timedelta(seconds=1))
+    parts.audit.fail_types = {"session.closed"}
+    assert arun(sweep_expired(parts.runtime)) == 0
+    assert parts.store.rows[first]["closed_at"] is None and parts.store.rows[second]["closed_at"] is None
+    assert state(call, first).json()["open"] is False  # expired: no access, closed or not
+    parts.audit.fail_types = set()
+    assert arun(sweep_expired(parts.runtime)) == 2
+    closes = [e for e in parts.audit.of_type("session.closed") if e["reason_code"] == "expired"]
+    assert sorted(e["ids"]["session_id"] for e in closes) == sorted([first, second])
+
+
 def test_case12_state_is_for_the_query_instances_and_the_gateway(call, parts):
     sid = open_one(call)
     for caller in ("query-api", "steward-query", "systems-query", "xregion-query", "llm-gateway"):

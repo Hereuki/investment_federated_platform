@@ -12,7 +12,8 @@ row is committed only when audit-service has stored session.opened. If the event
 written, write_event raises (503 audit_unavailable) and the row is rolled back
 (api/session-service.md, 5.3, step 6). A close is the other way round: it is committed first
 and audited afterwards, because closing only ever takes access away and must never wait for
-the audit service (5.9).
+the audit service (5.9). The expiry sweep is the exception: an expired session gives no access
+any more, so close_expired() closes a session only once its session.closed is stored.
 
 A database that cannot be reached, or does not answer in time, is 503 platform_db_unavailable
 (section 10). The unit tests use a stand-in with the same methods (tests/memstore.py).
@@ -213,13 +214,26 @@ class PgStore(PgApprovals):
                 (now, reason, sid))
             return await cursor.fetchone(), True
 
-    async def close_expired(self, now: datetime.datetime, limit: int = SWEEP_BATCH) -> list[dict]:
+    async def close_expired(self, now: datetime.datetime, limit: int = SWEEP_BATCH,
+                            audit: Callable[[dict], Awaitable[bool]] | None = None) -> list[dict]:
         """Close open sessions past expires_at with reason expired. Each is returned by exactly
-        one caller, also when two instances sweep at the same time."""
+        one caller, also when two instances sweep at the same time (the rows stay locked until
+        the transaction ends). With `audit`, each row is closed only after audit(row) said True
+        (its session.closed is stored); at the first False the sweep stops and the rest stay
+        open for the next round. An expired session gives no access any more, so waiting for
+        the audit service takes nothing away (branch 37: on a second start session-service
+        sweeps before audit-service is up, and closes committed first lost their event)."""
         async with self.transaction() as conn:
             cursor = await conn.execute(
-                "UPDATE ses.session SET closed_at = %s, close_reason = 'expired' WHERE sid IN ("
-                " SELECT sid FROM ses.session WHERE closed_at IS NULL AND expires_at <= %s"
-                " ORDER BY expires_at LIMIT %s FOR UPDATE SKIP LOCKED)"
-                f" RETURNING {STATE_COLUMNS}", (now, now, limit))
-            return await cursor.fetchall()
+                f"SELECT {STATE_COLUMNS} FROM ses.session WHERE closed_at IS NULL AND expires_at <= %s"
+                " ORDER BY expires_at LIMIT %s FOR UPDATE SKIP LOCKED", (now, limit))
+            due = await cursor.fetchall()
+            closed = []
+            for row in due:
+                if audit is not None and not await audit(dict(row)):
+                    break
+                cursor = await conn.execute(
+                    "UPDATE ses.session SET closed_at = %s, close_reason = 'expired' WHERE sid = %s"
+                    f" RETURNING {STATE_COLUMNS}", (now, row["sid"]))
+                closed.append(await cursor.fetchone())
+            return closed

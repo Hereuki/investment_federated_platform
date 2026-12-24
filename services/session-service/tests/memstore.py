@@ -59,13 +59,16 @@ class MemoryStore(MemApprovals):
         row["closed_at"], row["close_reason"] = now, reason
         return dict(row), True
 
-    async def close_expired(self, now: datetime.datetime, limit: int = 100) -> list[dict]:
+    async def close_expired(self, now: datetime.datetime, limit: int = 100, audit=None) -> list[dict]:
         self._check()
         out = []
-        for row in sorted(self.rows.values(), key=lambda r: r["expires_at"]):
-            if row["closed_at"] is None and row["expires_at"] <= now and len(out) < limit:
-                row["closed_at"], row["close_reason"] = now, "expired"
-                out.append(dict(row))
+        due = [row for row in sorted(self.rows.values(), key=lambda r: r["expires_at"])
+               if row["closed_at"] is None and row["expires_at"] <= now][:limit]
+        for row in due:
+            if audit is not None and not await audit(dict(row)):
+                break
+            row["closed_at"], row["close_reason"] = now, "expired"
+            out.append(dict(row))
         return out
 
     async def ping(self) -> bool:

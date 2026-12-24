@@ -527,10 +527,14 @@ async def close_session(sid: str, body: CloseBody, request: Request,
 
 async def sweep_expired(rt: Runtime) -> int:
     """Close the open sessions past expires_at (reason expired) and write session.closed for
-    each, closed_by session-service. Returns how many were closed."""
-    closed = await rt.store.close_expired(clock.now())
-    for row in closed:
-        await audit_close(rt, row["sid"], "session-service", "expired")
+    each, closed_by session-service. Returns how many were closed. A session is closed only once
+    its event is stored: while audit-service cannot be reached (on a second start this service
+    is up before it) the expired sessions stay open for the next round, so no session.opened is
+    left without its close in the trail (branch 37)."""
+    async def audited(row: dict) -> bool:
+        return await audit_close(rt, row["sid"], "session-service", "expired") is not None
+
+    closed = await rt.store.close_expired(clock.now(), audit=audited)
     if closed:
         log_event("sessions_expired", count=len(closed))
     return len(closed)

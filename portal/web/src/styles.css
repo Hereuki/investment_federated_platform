@@ -3,14 +3,6 @@
    src/theme/palette.ts) and switch with the light/dark look. No font, image or style from another
    address (web.md 4.2): Inter is bundled with the page. */
 
-:root {
-  --line: var(--ifp-border);
-  --shade: #f0b42933;
-  --ok: var(--ifp-ok-text);
-  --warn: var(--ifp-warn-text);
-  --accent: var(--ifp-action);
-}
-
 body {
   margin: 0;
   background: var(--ifp-page);
@@ -1296,43 +1288,336 @@ form.follow-up {
   margin: 0;
 }
 
-/* ---------------------------------------------------------------- screens not yet restyled */
+/* ---------------------------------------------------------------- History and Library (web.md 5.6) */
 
-.question-box {
-  display: flex;
-  flex-direction: column;
-}
-
-.chip {
-  display: inline-flex;
-  gap: 0.4rem;
-  align-items: center;
-  padding: 0.1rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-}
-
-/* Branch 32: feedback and pin under an answer, the follow-up box, History and Library. */
-.history-group ul,
-.library ul {
-  list-style: none;
-  padding-left: 0;
-}
-
-.history-item,
-.library-item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: baseline;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid var(--line);
+.history,
+.library {
+  max-width: 60rem;
 }
 
 .history-filters {
   display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: flex-end;
+  margin: 0 0 1.25rem;
+}
+
+.history-filters .mantine-NativeSelect-root {
+  min-width: 15rem;
+}
+
+.history-group {
+  margin-bottom: 1.5rem;
+}
+
+.history-group h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ifp-dimmed);
+}
+
+.row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--ifp-card);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--ifp-border);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row:hover {
+  background: var(--ifp-raised);
+}
+
+.agent-tile-small {
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.5rem;
+}
+
+.row-main {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.row-title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--ifp-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-title:hover {
+  color: var(--ifp-link);
+  text-decoration: underline;
+}
+
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.8125rem;
+  color: var(--ifp-dimmed);
+}
+
+.empty-card {
+  max-width: 40rem;
+}
+
+/* ---------------------------------------------------------------- Help (web.md 5.7) and an unknown address */
+
+.help {
+  max-width: 64rem;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: 1rem;
-  margin: 0.6rem 0;
+}
+
+.help-item {
+  background: var(--ifp-card);
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-lg);
+  padding: 1.125rem 1.25rem;
+}
+
+.help-item h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.help-item p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ifp-dimmed);
+}
+
+.not-found {
+  max-width: 36rem;
+}
+
+/* ---------------------------------------------------------------- the steward and oversight areas (web.md 5.8, 5.9) */
+
+.area > h1 {
+  font-size: 1.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.area-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  padding: 0.25rem;
+  background: var(--ifp-raised);
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-md);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.area-menu a {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ifp-text);
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
+  padding: 0.4rem 0.75rem;
+}
+
+.area-menu a.active {
+  background: var(--ifp-card);
+  color: var(--ifp-action-ink);
+  font-weight: 600;
+  box-shadow: var(--mantine-shadow-xs);
+}
+
+.area > div,
+.area > p {
+  background: var(--ifp-card);
+  border: 1px solid var(--ifp-border);
+  border-radius: var(--mantine-radius-lg);
+  padding: 1.25rem 1.5rem;
+}
+
+.area h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.area h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.area form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+}
+
+.area form > h3,
+.area form > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.area label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.area input:not([class*="mantine-"]):not([type="checkbox"]),
+.area select:not([class*="mantine-"]),
+.area textarea:not([class*="mantine-"]) {
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ifp-text);
+  background: var(--mantine-color-default);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  padding: 0.4rem 0.6rem;
+  min-height: 2.25rem;
+}
+
+.area textarea:not([class*="mantine-"]) {
+  display: block;
+  width: 100%;
+  font-family: var(--mantine-font-family-monospace);
+  margin: 0.375rem 0 0.75rem;
+}
+
+.area input[type="checkbox"] {
+  accent-color: var(--ifp-action);
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.15rem;
+}
+
+.request-form {
+  border-top: 1px solid var(--ifp-border);
+  padding-top: 1rem;
+  margin-top: 1.25rem !important;
+}
+
+.second-person {
+  color: var(--ifp-warn-text);
+  background: var(--ifp-warn-bg);
+  border-radius: var(--mantine-radius-md);
+  padding: 0.5rem 0.75rem;
+}
+
+.all-walls {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ifp-action-ink);
+}
+
+.console-answer {
+  margin-top: 1rem;
+}
+
+table.data-table {
+  font-size: 0.875rem;
+}
+
+table.data-table thead th {
+  background: var(--ifp-raised);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ifp-dimmed);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+table.data-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.audit-event {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 0;
+}
+
+.audit-event dt {
+  color: var(--ifp-dimmed);
+}
+
+.audit-event dd {
+  margin: 0;
+}
+
+.detail {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ifp-border);
+}
+
+/* ---------------------------------------------------------------- narrow screens */
+
+@media (max-width: 36em) {
+  .frame-main {
+    padding-top: 1.25rem;
+  }
+
+  .signin {
+    padding: 1.5rem;
+  }
+
+  .agent-card {
+    padding: 1.125rem;
+  }
+
+  form.ask {
+    padding: 1.125rem;
+  }
+
+  .turn-card-head,
+  .answer-left,
+  .turn-card-footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .area > div,
+  .area > p {
+    padding: 1rem;
+  }
 }
 
 /* ---------------------------------------------------------------- the Graph tab (web.md 5.4, GraphCanvas.tsx) */

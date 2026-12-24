@@ -4,7 +4,9 @@
 // Choosing a conversation opens /c/<id>; its content is fetched then, with the platform's fresh
 // check. Titles are generated and content-free (fix B4), so the list shows nothing a person
 // typed; it lists even when the platform is down, because it is the portal's own index.
+// Branch 38: a list of rows in the new look, each with its agent's icon.
 
+import { Button, Checkbox, NativeSelect, Paper, Text, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -12,9 +14,12 @@ import type { ConversationSummary } from "../api/generated/model";
 import { ApiError } from "../api/http";
 import { listConversations, setArchived } from "../api/portal";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { Waiting } from "../components/Waiting";
 import { formatDate } from "../lib/dates";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
+import { agentLook, agentStyle } from "../theme/agents";
+import { AgentIcon } from "../theme/icons";
 
 export const HISTORY_EMPTY = "You have no conversations here yet.";
 export const HISTORY_EMPTY_ARCHIVED = "You have no archived conversations.";
@@ -74,26 +79,28 @@ export function History() {
 
   return (
     <section className="history">
-      <h1>History</h1>
-      <p className="note">{HISTORY_NOTE}</p>
+      <Title order={1} className="page-title">
+        History
+      </Title>
+      <Text c="dimmed" className="note page-lead">
+        {HISTORY_NOTE}
+      </Text>
       <div className="history-filters">
-        <label>
-          Context{" "}
-          <select value={contextId} onChange={(e) => setContextId(e.target.value)}>
-            <option value="">All contexts</option>
-            {[...filterIds].map((id) => (
-              <option key={id} value={id}>
-                {labelOf(id)}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        <label>
-          <input type="checkbox" checked={archived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived
-        </label>
+        <NativeSelect
+          label="Context"
+          size="sm"
+          value={contextId}
+          data={[{ value: "", label: "All contexts" }, ...[...filterIds].map((id) => ({ value: id, label: labelOf(id) }))]}
+          onChange={(e) => setContextId(e.currentTarget.value)}
+        />
+        <Checkbox
+          label="Show archived"
+          checked={archived}
+          onChange={(e) => setShowArchived(e.currentTarget.checked)}
+        />
       </div>
       {changeError && <RefusalPanel code={changeError.code} message={changeError.message} auditRef={changeError.auditRef} />}
-      {query.isPending && <p>Loading your conversations...</p>}
+      {query.isPending && <Waiting text="Loading your conversations..." />}
       {query.isError && (
         <RefusalPanel
           code={asApiError(query.error).code}
@@ -102,20 +109,33 @@ export function History() {
           onAction={() => void query.refetch()}
         />
       )}
-      {query.data && query.data.items.length === 0 && <p>{archived ? HISTORY_EMPTY_ARCHIVED : HISTORY_EMPTY}</p>}
+      {query.data && query.data.items.length === 0 && (
+        <Paper withBorder radius="lg" p="lg" className="empty-card">
+          <Text c="dimmed">{archived ? HISTORY_EMPTY_ARCHIVED : HISTORY_EMPTY}</Text>
+        </Paper>
+      )}
       {query.data &&
         groups(query.data.items, labelOf).map((group) => (
           <section key={group.contextId} className="history-group" aria-label={group.label}>
             <h2>{group.label}</h2>
-            <ul>
+            <ul className="row-list">
               {group.items.map((c) => (
-                <li key={c.conversation_id} className="history-item">
-                  <Link to={`/c/${encodeURIComponent(c.conversation_id)}`}>{c.title}</Link>{" "}
-                  <span className="when">last question {formatDate(c.last_turn_at)}</span>{" "}
-                  <span className="count">{turnsInWords(c.turn_count)}</span>{" "}
-                  <button type="button" onClick={() => void change(c.conversation_id, !c.archived)}>
+                <li key={c.conversation_id} className="history-item row" style={agentStyle(c.agent)}>
+                  <span className="agent-tile agent-tile-small" aria-hidden="true">
+                    <AgentIcon agent={agentLook(c.agent).id} size={16} />
+                  </span>
+                  <span className="row-main">
+                    <Link className="row-title" to={`/c/${encodeURIComponent(c.conversation_id)}`}>
+                      {c.title}
+                    </Link>
+                    <span className="row-meta">
+                      <span className="when">last question {formatDate(c.last_turn_at)}</span>
+                      <span className="count">{turnsInWords(c.turn_count)}</span>
+                    </span>
+                  </span>
+                  <Button variant="default" size="xs" onClick={() => void change(c.conversation_id, !c.archived)}>
                     {c.archived ? "Restore" : "Archive"}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

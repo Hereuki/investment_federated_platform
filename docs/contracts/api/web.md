@@ -97,7 +97,7 @@ The chosen working context is kept in memory. After a page reload it is the item
 | `/signin` | Sign-in | `GET /api/v1/me` |
 | `/` | (no screen) goes to `/ask`, or to `/contexts` when no context is chosen | - |
 | `/contexts` | Context picker | `GET /api/v1/contexts`, `PUT /api/v1/contexts/last` |
-| `/ask` | Ask | `GET /api/v1/contexts`, `GET /api/v1/contexts/{context_id}/suggestions`, `POST /api/v1/turns` |
+| `/ask` | Ask | `GET /api/v1/contexts`, `GET /api/v1/contexts/{context_id}/suggestions`, `GET /api/v1/conversations?context_id=` (the panel "Recent with this agent", branch 38: titles only), `POST /api/v1/turns` |
 | `/c/:conversationId` | Answer (a conversation) | `GET /api/v1/conversations/{id}`, `GET /api/v1/turns/{turn_id}` per finished turn, `GET /api/v1/turns/{turn_id}/events` for a running turn, `POST /api/v1/turns`, `POST /api/v1/turns/{turn_id}/cancel`, `PUT /api/v1/turns/{turn_id}/feedback`, `PUT` / `DELETE /api/v1/library/pins/{turn_id}` |
 | `/history` | History | `GET /api/v1/conversations`, `PATCH /api/v1/conversations/{id}` |
 | `/library` | Library | `GET /api/v1/library/pins`, `DELETE /api/v1/library/pins/{turn_id}` |

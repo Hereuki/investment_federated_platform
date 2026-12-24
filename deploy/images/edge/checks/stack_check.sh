@@ -14,8 +14,9 @@
 # It changes what three sign-ins and one turn change.
 #
 # EDG-13 to EDG-15 (the systems door, EU cell) are the cases of services/sample-system/checks/stack_check.sh
-# (branch 33), run from here with ONLY="EDG-13 EDG-14 EDG-15". EDG-16 (a taken port, the
-# runbook) belongs to branch 37: it is reported as an expected failure and not counted.
+# (branch 33), run from here with ONLY="EDG-13 EDG-14 EDG-15". EDG-16 (CPS-28: a taken port, the
+# runbook) is counted since branch 37: a container asking for 127.0.0.1:8080 while edge holds it
+# gets Docker's plain error naming the port, and docs/runbook.md says what to do.
 #
 # One line "ok" or "FAIL" per check; exit code 0 only when every counted check is ok.
 set -u
@@ -262,7 +263,7 @@ edg16() {
   printf '%s' "$out" | grep -q 8080 || return 1
   grep -rqsi "port is already allocated" "$root"/docs/runbook*.md "$root"/docs/*/runbook*.md
 }
-xcase EDG-16 "37 feat/proof-clean-run-and-runbook" "a taken host port gives a plain error naming the port, and the runbook says what to do" edg16
+check "EDG-16 CPS-28 a taken host port (8080, held by edge) gives a plain error naming the port, and docs/runbook.md says what to do" edg16
 
 echo
 if [ "$failures" -eq 0 ]; then echo "front door on the running platform: all ok"; else echo "front door on the running platform: $failures FAIL"; fi

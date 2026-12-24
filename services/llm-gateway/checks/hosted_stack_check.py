@@ -63,7 +63,8 @@ def do_turn(case: str) -> None:
     created = ask("POST", "/v1/turns", token, body)  # noqa: F821
     data = created.json() if created.headers.get("content-type", "").startswith("application/json") else {}
     result = {"status_code": created.status_code, "code": (data.get("error") or {}).get("code"),
-              "model_route": (data.get("model_route") or {}).get("route"), "events": []}
+              # api/ask-service.md 5.3: the model route is route.model_route of the 201 answer
+              "model_route": ((data.get("route") or {}).get("model_route") or {}).get("route"), "events": []}
     if created.status_code == 201:
         client, stream = ask("GET", f"/v1/turns/{data['turn_id']}/events", token, stream=True, timeout=400)  # noqa: F821
         with client, stream as response:
@@ -78,6 +79,10 @@ def do_turn(case: str) -> None:
             "receipt_ref": done.get("receipt_ref"),
             "receipt_audit_ref": ([d.get("audit_ref") for n, d in events if n == "receipt"] or [None])[0],
             "error_codes": [d.get("code") for n, d in events if n == "error"],
+            # model_refused: the refusal is filed, so error.audit_ref is the receipt reference
+            # (api/ask-service.md 5.4)
+            "refusal_audit_ref": ([d.get("audit_ref") for n, d in events
+                                   if n == "error" and d.get("code") == "model_refused"] or [None])[0],
             "called": [d["detail"]["operation"] for n, d in events
                        if n == "status" and d.get("code") == "calling_operation"],
             "evidence": len([1 for n, _ in events if n == "evidence"]),
@@ -192,10 +197,11 @@ def judge(case: str, result: dict, summary: list[dict]) -> None:
                   shown.startswith('{"envelope"') and '"refs"' in shown and result.get("evidence", 0) >= 1)
     elif case == "LLM-23":
         check(f"{label}: the model declined: done {result.get('done_status')}, codes {result.get('error_codes')}, "  # noqa: F821
-              f"receipt {result.get('receipt_audit_ref')}; one request, no other route",
+              f"receipt {result.get('receipt_audit_ref') or result.get('refusal_audit_ref')}; one request, no other route",
               result.get("done_status") == "refused"
               and "model_refused" in (result.get("error_codes") or []) + [result.get("done_code")]
-              and bool(result.get("receipt_audit_ref") or result.get("receipt_ref")) and len(summary) == 1)
+              and bool(result.get("receipt_audit_ref") or result.get("receipt_ref") or result.get("refusal_audit_ref"))
+              and len(summary) == 1)
     elif case == "LLM-24":
         check(f"{label}: one retry by the SDK ({len(summary)} requests), then answered ({result.get('done_status')})",  # noqa: F821
               len(summary) == 2 and result.get("done_status") == "answered")

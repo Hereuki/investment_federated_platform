@@ -23,7 +23,7 @@ it): **L1 155 passed, 2 expected to fail** (LLM-32 and C20, branch 28), 111 seco
 `pip install --no-deps` of the SDK and `pip check`: no broken requirements. Integration of phase D:
 L2 (`l2.sh`) all steps ok; L2 hosted all steps ok (125 s; llm-egress peak 30 MiB of 64,
 fake-anthropic 42 of 96); L3 hosted agent all steps ok (334 s; 23 ok, 0 xfail; agent peak 104 MiB
-of 128). The L4 check is written, not run yet - integration (full stack).
+of 128). The L4 check passes on the full stack `ifp-main` (profile test, `fake-key`, stub local route; integration of phase D: 116 s, 68 ok, 1 xfail for the US cell; llm-egress peak 31 MiB of 64, fake-anthropic 57 of 96, llm-gateway 139 of 256; both trails verify intact).
 
 ## L1 (tests/)
 
@@ -59,11 +59,11 @@ of 128). The L4 check is written, not run yet - integration (full stack).
 | LLM-28 (EU) | `test_hosted.py::test_llm_28_an_eu_walled_question_with_the_hosted_route_on_sends_the_fake_nothing` (risk, client, trading in eu-m001; research in eu-rl01), `..._resident_data_in_a_public_scope_stays_local` | passes |
 | LLM-28 (US) | - | not built: EU-only scope (the US cell is out of this build, docs/design/left-out.md) |
 | LLM-29 | `test_hosted.py::test_llm_29_the_request_shape_seen_by_the_fake`, `..._without_the_refusal_fallback_no_fallbacks_and_no_beta`, the append-only checks of LLM-21 | passes |
-| LLM-30 | `test_hosted.py::test_llm_30_llm_egress_refuses_another_host` (the real proxy; the gateway pointed at another host gets 503 `llm_egress_unavailable`) | passes; on the stack: `checks/hosted_stack_check.sh` step 1 (not run yet - integration) |
-| LLM-31 | `checks/hosted_stack_check.sh` step 1 (a probe on local-llm's network) | written, not run yet - integration |
+| LLM-30 | `test_hosted.py::test_llm_30_llm_egress_refuses_another_host` (the real proxy; the gateway pointed at another host gets 503 `llm_egress_unavailable`) | passes; on the stack: `checks/hosted_stack_check.sh` step 1 (pass, integration of phase D) |
+| LLM-31 | `checks/hosted_stack_check.sh` step 1 (a probe on local-llm's network) | pass (integration of phase D, full stack) |
 | LLM-32 (L1 part) | `test_llama.py::test_llm_32_guided_slice_through_the_llama_backend_gives_an_answer_with_citations` (the real backend, a fake llama.cpp server) | passes |
-| LLM-32 (the real model, L4) | `test_llama.py::test_llm_32_the_slice_question_with_the_real_local_model` marks it; it runs in `tests/local-model/checks/stack_check.sh` (`stack_llc.py llama`) and `agents/_runtime/checks/slice_check.sh` with `LOCAL_ROUTE=llama` | expected to fail in L1; not run yet - integration |
-| LLM-33 | `test_runs.py::test_llm_33_logs_hold_no_question_prompt_answer_or_fact_value`; hosted: `test_hosted.py::test_case_23_*`; L4: `checks/hosted_stack_check.sh` step 3 | passes in L1; L4 not run yet - integration |
+| LLM-32 (the real model, L4) | `test_llama.py::test_llm_32_the_slice_question_with_the_real_local_model` marks it; it runs in `tests/local-model/checks/stack_check.sh` (`stack_llc.py llama`) and `agents/_runtime/checks/slice_check.sh` with `LOCAL_ROUTE=llama` | expected to fail in L1; L4 pass (integration of phase D, full stack, llama route) |
+| LLM-33 | `test_runs.py::test_llm_33_logs_hold_no_question_prompt_answer_or_fact_value`; hosted: `test_hosted.py::test_case_23_*`; L4: `checks/hosted_stack_check.sh` step 3 | passes in L1; L4 pass (integration of phase D) |
 | LLM-34 | `test_start.py::test_llm_34_release_loaded_carries_the_fingerprints_...`, `..._is_retried_...` | passes |
 | C1 | `test_runs.py::test_case_1_guided_happy_path_on_the_stub` | passes |
 | C2 | `test_hosted.py::test_llm_21_and_case_2_*` | passes |
@@ -152,7 +152,13 @@ agent-research-public-eu. ravi.research signs in; the test client plays ask-serv
 | B (one tool) | `[[fake:call issuer_peers ...]]`: step 1 asks for `issuer_peers`, the agent calls it over MCP and hands back the result, step 2 final; the fake's second request repeats the first, then the model's blocks unchanged (thinking, tool_use), then one user message with the result; no `sig`. Until branch 26 MCP answers 501: the line is `xfail` and the model was shown `the operation was refused: operation_failed` |
 | then | memory peak of llm-egress (64), the agent (128), the fake (96); `fake-key` and the question in no log line; exit code 0 at stop |
 
-## L4 (checks/hosted_stack_check.sh, checks/hosted_stack_check.py) - not run yet - integration
+## L4 (checks/hosted_stack_check.sh, checks/hosted_stack_check.py) - passes (integration of phase D)
+
+First run on the full stack: 12 FAIL, all in the check. It read the model route at the top level
+of the 201 answer (it is `route.model_route`, api/ask-service.md 5.3), and for LLM-23 it looked
+for the receipt only in a `receipt` event or `done.receipt_ref`; a model's refusal is filed and its
+receipt reference is `error.audit_ref` (5.4; the trail holds `answer.filed`, outcome `refused`).
+Fixed; then the L4 check passes on the full stack `ifp-main` (profile test, `fake-key`, stub local route; integration of phase D: 116 s, 68 ok, 1 xfail for the US cell; llm-egress peak 31 MiB of 64, fake-anthropic 57 of 96, llm-gateway 139 of 256; both trails verify intact).
 
 On the running platform started with `--profile test` and the fake key (README, "Tests"). Steps
 0 (settings; it refuses to run with any key but `fake-key`), 1 (LLM-30, egress tests 11 and 12,

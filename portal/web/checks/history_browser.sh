@@ -13,7 +13,7 @@
 # The Playwright package of the same version as the image is installed inside the container.
 #
 # It changes what one sign-in, two turns, one feedback, one pin and unpin change (a web session of
-# rob.risk, signed out again; one conversation in his index; the trail). Not run yet - integration.
+# rob.risk, signed out again; one conversation in his index; the trail).
 set -u
 export MSYS_NO_PATHCONV=1
 

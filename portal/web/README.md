@@ -68,7 +68,7 @@ Fixed texts live in small files, so compliance can change them without touching 
 | `scripts/api-check.mjs` | WEB-02: the committed client equals a fresh one |
 | `scripts/check-dist.mjs` | WB9: the built files name no address and are the same for both cells |
 | `checks/slice_browser.sh`, `checks/slice_browser.mjs` | The slice in Chromium on the running platform (author's smoke check) |
-| `checks/history_browser.sh`, `checks/history_browser.mjs` | Branch 32 in Chromium on the running platform: follow-up, feedback, pin and Library, History and reopen, a forced context id refused, Help (not run yet - integration) |
+| `checks/history_browser.sh`, `checks/history_browser.mjs` | Branch 32 in Chromium on the running platform: follow-up, feedback, pin and Library, History and reopen, a forced context id refused, Help (passes on the full stack: integration of phase D) |
 | `.oxlintrc.json` | Lint rules |
 | `Dockerfile` | Stages `lock`, `test`, `build`, `dist`, and the development server `ifp/web-dev` |
 

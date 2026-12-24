@@ -61,7 +61,7 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | reopen passed on | L1 | `test_history.py::test_a_reopened_turn_is_passed_on_as_the_platform_decides` (`restricted_since`, `erased`, 403 `not_entitled` with the title still listed) | pass |
 | ACL-12 (L1 part) | L1 | `test_history.py::test_acl12_*`: `should_not_see` reaches ask-service (which raises the incident: ask-service case 23); the table has a rating and a category only | pass |
 | ACL-13 (L1 part) | L1 | `test_history.py::test_acl13_*`: the title of a Client agent conversation is agent, context label, date; the question (with a person's name) is nowhere in it | pass |
-| PRT-07, PRT-11, WEB-16 (API half), ACL-12, ACL-13, ASK-17, ASK-19 on the platform | stack (L4) | `checks/history_check.sh` / `checks/history_check.py`: follow-up, reopen, feedback with the `feedback.recorded` incident in the trail, pins, archive, Client agent title; the restriction step (needs branch 31: two compliance officers through `/api/v1/oversight/...`) reported as xfail until it answers | written, not run yet - integration |
+| PRT-07, PRT-11, WEB-16 (API half), ACL-12, ACL-13, ASK-17, ASK-19 on the platform | stack (L4) | `checks/history_check.sh` / `checks/history_check.py`: follow-up, reopen, feedback with the `feedback.recorded` incident in the trail, pins, archive, Client agent title; the restriction step (branch 31: two compliance officers through `/api/v1/oversight/...`), a counted check since the integration of phase D | pass (integration of phase D, `ifp-main`, stub: 19 s, 25 ok; the restriction step had printed XPASS without counting it, now a check) |
 
 The contract's cases are covered by the same files: P1-P2, P8-P9, P20-P27 and B1, B8 in
 `test_signin.py`; P3-P7, P28-P30, P32, P35-P36 and B2-B5, B7 in `test_relay.py`; P11 and B6 in
@@ -77,7 +77,7 @@ test at integration": only L1 was run.
 |---|---|---|
 | L1 | `docker build -f portal/api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .` | 251 passed, 1 xfailed (PRT-23, branch 31) |
 | L1, the document | `docker build -f portal/api/Dockerfile --target openapi --build-context ifp/python-base=docker-image://ifp/python-base -o portal/api-contract .` | written again: feedback and the three library paths lose 501, gain 503 (feedback) and 422 (library); the web client generated again in the same commit |
-| L2, L3, stack | `checks/l2.sh`, `checks/l3.sh`, `checks/history_check.sh` | L2 all steps ok (168 s, 31 passed); L3 all steps ok (300 s, portal-eu peak 87 MiB of 320) - integration of phase D; stack not run yet (full stack) |
+| L2, L3, stack | `checks/l2.sh`, `checks/l3.sh`, `checks/history_check.sh` | L2 all steps ok (168 s, 31 passed); L3 all steps ok (300 s, portal-eu peak 87 MiB of 320) - integration of phase D; stack all ok (19 s, 25 ok) on the full stack |
 
 Branch 22:
 

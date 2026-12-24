@@ -68,7 +68,7 @@ The type check and the unit tests also run when the front door is built
 | Id | Level | What | Where | Result |
 |---|---|---|---|---|
 | WEB-14 | L1 (component) | Ask with the Risk agent and an earlier date (as-of and as-known-on 30 Jun 2026): the stream's `no_build_for_time_pair` with `can_build` shows "No view exists for that date." and "Build one (takes minutes)"; the click sends the same question as a new turn (`conversation_id: null`) with `build_if_missing: true` and the same time pair, agent and shown model routes; the new turn's progress lines "Building a view for that date: queued / building / testing / ready. This takes minutes.", each replacing the one before, no answer text before `done`; then "Evidence verified", the Time tab "True as of 30 Jun 2026, as known on 30 Jun 2026", the Withheld tab names `internal.engagements` as left out | `src/screens/buildOne.test.tsx` | pass |
-| WEB-14 | L4 | the same on the platform, in a browser | the server side: `services/ask-service/checks/build_on_request_check.sh`; the browser case: branch 36 (`tests/e2e`) | not run yet - integration |
+| WEB-14 | L4 | the same on the platform, in a browser | the server side: `services/ask-service/checks/build_on_request_check.sh`; the browser case: branch 36 (`tests/e2e`) | server side pass (integration of phase D, 52 s); the browser case: branch 36 |
 
 No screen code changed in branch 27: the "Build one" action, the progress lines and the
 left-out sentence were built in branch 23; branch 27 adds the test of the whole flow. Measured
@@ -90,7 +90,11 @@ WEB-15, WEB-16, WEB-19 and WEB-22 are L4 cases (a browser on the running platfor
 job owns the suite). Their L1 parts are unit tests in `src/screens/history.test.tsx`. On the
 running platform: `checks/history_browser.sh` (Chromium: W5, W7, WEB-15's forced context id,
 WEB-16 first half, WEB-19, WEB-22) and `portal/api/checks/history_check.sh` (the API half, with
-the restriction step of WEB-16, possible since branch 31). Both written, not run yet - integration.
+the restriction step of WEB-16, possible since branch 31). Both pass on the full stack (integration of
+phase D, `ifp-main`, stub): `history_browser.sh` 23 ok in 10 to 11 s, three runs in a row. Its first
+run failed: the walk waited for "Evidence verified" while the first answer was still on the page and
+clicked that turn's feedback 200 ms before the follow-up folded it away; it now waits until the first
+answer's view is gone.
 
 ```
 COMPOSE="docker compose -p ifp-main" sh portal/web/checks/history_browser.sh

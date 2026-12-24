@@ -75,8 +75,13 @@ try {
   check("the model route line stands above the follow-up box", /inside the EU cell/.test(followLine ?? ""), followLine);
   check("the follow-up box has no agent or time chip", (await followForm.getByRole("combobox").count()) === 0);
   await followForm.getByRole("textbox").fill(FOLLOW_UP);
+  // The first answer's view, which the follow-up folds away. Until it is gone, its "Evidence
+  // verified" and its feedback group are still on the page (measured at integration: the walk
+  // clicked the first turn's feedback 200 ms before it was replaced).
+  const firstView = await page.getByRole("group", { name: "Feedback" }).last().elementHandle();
   await followForm.getByRole("button", { name: "Send" }).click();
   await page.getByText(FOLLOW_UP).first().waitFor({ timeout: 30_000 });
+  await page.waitForFunction((element) => !element.isConnected, firstView, { timeout: 30_000 });
   check("the follow-up is answered in the same conversation (W5)", await answered() && page.url() === conversationUrl, page.url());
   const sent = posts.at(-1) ?? {};
   check(

@@ -12,18 +12,17 @@ checks/browser.py on one stream (stdin), so the browser's names are already defi
     6  History: the conversation with its generated title and two turns; archive, restore (W7)
     7  clara.client asks a suggested Client agent question in eu-m001: the title is
        "Client agent - Mandate M-EU-001 (EU) - <date>": no client name, nothing typed   (ACL-13)
-    8  NEEDS BRANCH 31: carl.compliance asks to restrict the subject of a fact turn 1 cites,
+    8  (branch 31) carl.compliance asks to restrict the subject of a fact turn 1 cites,
        cora.compliance approves (two people, api/oversight-service.md 5.8, 5.10); then turn 1
        reopens as restricted_since with the question only (ASK-19, WEB-16); a third question in the
        conversation is answered and its history leaves the restricted turns out (ASK-17); the
-       restriction is lifted again (two people) so the platform is left as found. While the
-       oversight path does not answer (501, 404, 503) the step is reported "xfail ... needs 31"
-       and not counted.
+       restriction is lifted again (two people) so the platform is left as found. A counted check
+       since the integration of phase D (it was an expected failure until branch 31 was merged).
 
 ASK-20 (the entitlement removed in Keycloak) needs a temporary Keycloak administrator, an operator
 action (api/keycloak-realm.md 9.5); it is in services/ask-service/checks/l3.sh, not here.
 
-Prints one line "ok" / "FAIL" / "xfail" / "XPASS" per check, and lines "TURN1 <id>", "TURN2 <id>",
+Prints one line "ok" / "FAIL" per check, and lines "TURN1 <id>", "TURN2 <id>",
 "TURN3 <id>", "SHOWN_BEFORE_3 <n>" for history_check.sh, which reads the audit trail and the
 portal's database after this script. Exit code 0 only when every counted check is ok.
 """
@@ -41,7 +40,6 @@ THIRD = "Which factor exposures moved most this week in mandate M-EU-001, once m
 CONTEXT = "eu-m001"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 CLIENT_NAMES = ("Vossberg", "Ingrid", "CCT-EU-")  # demo-world: a client contact's name and id form
-NEEDS_31 = "needs 31 feat/steward-route-and-oversight - integration"
 
 failures = 0
 
@@ -55,11 +53,6 @@ def check(what: str, holds, detail: str = "") -> bool:
         print(f"FAIL  {what} {detail}".rstrip())
     sys.stdout.flush()
     return bool(holds)
-
-
-def xreport(what: str, holds: bool, detail: str = "") -> None:
-    print(f"XPASS {what} (marked '{NEEDS_31}'; remove the mark)" if holds else f"xfail {what}: {detail} ({NEEDS_31})")
-    sys.stdout.flush()
 
 
 def date_today() -> str:
@@ -217,10 +210,8 @@ def main() -> int:
         check("turn 1 cites a fact with a subject (needed for the restriction step)", False)
     else:
         restriction_id, what = two_people(subject)
-        if restriction_id is None:
-            xreport("ASK-19, WEB-16, ASK-17: a cited fact restricted by two compliance officers", False, what)
-        else:
-            xreport("ASK-19, WEB-16, ASK-17: a cited fact restricted by two compliance officers", True)
+        if check("ASK-19, WEB-16, ASK-17: a cited fact restricted by two compliance officers",
+                 restriction_id is not None, what):
             after = rob.api("GET", f"/api/v1/turns/{turn1}").json().get("turn", {})
             check("ASK-19/WEB-16: turn 1 reopens as restricted_since: the question only, no answer, no evidence",
                   after.get("content_state") == "restricted_since" and after.get("question") == QUESTION

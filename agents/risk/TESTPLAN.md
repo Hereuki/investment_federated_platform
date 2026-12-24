@@ -49,7 +49,7 @@ routing entry still wins).
 
 ## Later (written, expected to fail)
 
-ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09 (answer half), ARK-14: branch 37 (the clean run with the real local model; ARK-09's barrier half is ART-31 of `tests/wall/check.sh --hostile`); ARK-11: branch 29
+ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_check.sh` (placeholder marked "L4 only", not run yet - integration); ARK-09 (answer half), ARK-14: L4 in `agents/_runtime/checks/teams/answers_check.sh` (branch 37) with the real local model: **pass**. ARK-09: a Research question put to the Risk agent calls no operation, shows no Research fact; the model answers that its approved operations cannot answer (31.8 s); the barrier half is ART-31 of `tests/wall/check.sh --hostile`. ARK-14: with the refresh stopped and the live build's publication moved back 8 days (the check's test step, restored after), refused `build_too_stale` with no text or fact; answered again after the restore; ARK-11: branch 29
 (`tests/test_risk.py`).
 
 ## ARK-12 (branch 28, the llama route)

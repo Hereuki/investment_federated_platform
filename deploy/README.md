@@ -122,7 +122,7 @@ The two base images are built by two jobs of the topology, `python-base` and
 Every other image built here has one Compose service that builds it and never runs. Its
 name is `image-` plus the image name without `ifp/`: `image-postgres`, `image-query-api`
 (`conventions.image_builders` in `topology.yaml`: prefix `image-`, scale 0). All builders are
-in `global.yaml`: 35 in the default start, 41 with both profiles.
+in `global.yaml`: 35 in the default start, 41 with the three profiles (`test`, `dev`, `hostile`).
 
 ```yaml
 image-session-service:
@@ -303,7 +303,7 @@ constants at the top of `tools/render_compose.py`. They are fields of `topology.
 
 | Topic | Where in `topology.yaml` | What it says |
 |---|---|---|
-| Image builders | `conventions.image_builders` | 35 extra Compose services `image-*` at scale 0 (41 with both profiles); section 4 |
+| Image builders | `conventions.image_builders` | 35 extra Compose services `image-*` at scale 0 (41 with the profiles test, dev and hostile); section 4 |
 | Dockerfile and base of every built image | `images.built`, fields `dockerfile` and `from` | the builder gets the base as a named input when `from` is a built image |
 | Hardening | `conventions.in_house_defaults`; `hardening` in every other image entry | section 6.2 |
 | `volumes-init` jobs | `hardening` of `ifp/volumes-init` | user `0:0`, all capabilities dropped, then `CHOWN`, `DAC_OVERRIDE`, `FOWNER` added: the least a root job needs to create folders and hand them to uid 10001, also on a second run |

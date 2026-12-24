@@ -510,7 +510,7 @@ services:
         "ifp/agent-runtime": "service:agent-runtime"
     scale: 0
     network_mode: none
-    profiles: [test]
+    profiles: [hostile]
     labels: {ifp.kind: image}
 
   # Builds ifp/wall-tests (starts from ifp/python-base). Never runs.
@@ -889,6 +889,10 @@ services:
       xregion-broker: {condition: service_healthy}
       xregion-query-eu: {condition: service_healthy}
       xregion-query-us: {condition: service_healthy}
+      ontop-steward-eu: {condition: service_healthy}
+      ontop-steward-allwalls-eu: {condition: service_healthy}
+      ontop-steward-us: {condition: service_healthy}
+      ontop-steward-allwalls-us: {condition: service_healthy}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
 

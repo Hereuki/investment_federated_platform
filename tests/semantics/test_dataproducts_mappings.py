@@ -25,7 +25,7 @@ CLASSES = {semlib.curie(cls) for cls in semlib.all_classes()}
 RELATIONS = {semlib.curie(relation) for relation in semlib.all_relations()}
 PROPERTIES = {semlib.local(prop) for prop in semlib.all_properties()}
 
-NEEDS_COMPILER = "expected to fail until branch 08: needs the schema compiler (compiler/), which is not written yet"
+NEEDS_COMPILER = ("runs in the schema compiler's test image (docker build -f compiler/Dockerfile --target test .: tests/test_outputs.py compiles every real mapping into its ingestion plan); not in this checker (relabelled in branch 37)")
 
 # Ontology datatype -> the logical types of a contract column that can carry it.
 LOGICAL_TYPES = {

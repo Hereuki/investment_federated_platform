@@ -89,11 +89,11 @@ The skipped checks and their reasons:
 
 | Check | Reason |
 |---|---|
-| DPR-02, through the compiler | expected to fail until branch 08: needs the schema compiler |
-| DPR-14, the jobs | expected to fail until branch 12: needs the jobs `ref-publish` and `seed-data-<cell>` |
-| DPR-15 | expected to fail until branch 12: needs the ingestion image |
-| DPR-16 | expected to fail until branch 11: needs the catalog service |
-| DPR-20 | expected to fail until branch 37: needs the whole stack after a clean start |
+| DPR-02, through the compiler | runs in the compiler's test image (`compiler/tests/test_outputs.py` compiles every real mapping); skipped here (relabelled in branch 37) |
+| DPR-14, the jobs | runs as the jobs of every start and in `services/seed-data/tests` (test_04: a second run changes nothing); skipped here |
+| DPR-15 | runs in the ingestion L2 (`services/ingest/l2/tests/test_main.py`: exactly the five planted rows refused); skipped here |
+| DPR-16 | runs in the ingestion L2 (`test_main.py::test_dpr16_*`); skipped here |
+| DPR-20 | runs in the ingestion L2 (`test_main.py::test_ing01_record_rows_per_product_are_the_budget_of_demo_world`); on the clean run of branch 37 the first load read 4,038 rows, accepted 4,033 and refused the 5 planted rows (EU); skipped here |
 
 The branch that brings the missing part replaces the skip with the real
 check.*

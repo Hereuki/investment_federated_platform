@@ -6,7 +6,7 @@
 #   KEEP=1 sh tests/local-model/checks/l3.sh          leave the project running at the end
 #   sh tests/local-model/checks/l3.sh down            only remove the project and its images
 #   MODELS_VOLUME=<volume> sh tests/local-model/checks/l3.sh    another volume holding the model
-#   LLC04_PASS_MARK=0.8 LLC05_PASS_MARK_SECONDS=120 sh ...       gate LLC-04 / LLC-05 on the owner's marks
+#   LLC04_PASS_MARK=0.8 LLC05_PASS_MARK_SECONDS=20 sh ...        other marks than the owner's (0.75, 30 s)
 #
 # Needs Docker with Compose only, and the volume the platform's model-fetch filled (default
 # ifp-main_models), which is mounted read-only and never removed: it is an external volume of

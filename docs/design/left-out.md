@@ -132,11 +132,62 @@ Each has an assumed answer, used throughout the build (design section 11 has the
 9. **Who may read the quarantine.** Assumed: all-walls data, approved steward route only.
 10. **A cross-region total, once returned, is treated as resident in both cells.** Confirm before that slice
     (not built in this build: see section 4, cross-region questions).
-11. **The pass mark for the local model**: the longest acceptable answer time for a walled question. Measured
-    in the last branch of the build.
+11. **The pass mark for the local model** - decided by the owner in branch 37: at least 75% of the Risk test
+    answers correct (LLC-04, `LLC04_PASS_MARK=0.75`) and at most 30 seconds for a warm answer (LLC-05,
+    `LLC05_PASS_MARK_SECONDS=30`); the first answer after a start, while the model warms up, is measured and
+    reported, not judged. These are the checks' defaults. Measured on the clean run: `docs/runbook.md`.
 12. **Keycloak administrator is in effect an all-walls role.** Accepted for the demo; to be closed before
     real data.
 13. **Docker Desktop licence**: larger organisations need paid seats (Docker's own terms*). Confirm, or plan
     another way to run Docker.
 14. **The demo settings** - plain HTTP, built-in demo passwords, `Secure` cookies off - are what "one command,
     no manual step" costs. Confirm they are acceptable for a demo on synthetic data.
+
+**Found by the clean run (branch 37)**
+
+15. **Which answers the 30-second mark covers.** Warm answers meet it (slice turns 9.1 s mean, 10.2 s slowest).
+    Not covered by "first after a start": the first question to each agent after it has been idle takes
+    25 to 35 s (its own instructions not yet in the model's prompt cache; Client 30.6 s, Research 34.9 s, a
+    Risk turn 31.8 s), and the model alone reading the whole slice prompt for the first time took 30.9 s
+    (L3). The checks judge only the repeated, warm answer. Confirm, or name the case the mark must cover
+    (more processors for `local-llm`, a smaller prompt, or a model server that keeps one cache per agent).
+16. **The 4B model does not say what it cannot answer.** Asked for the suppliers of Halcyon Robotics AG's
+    suppliers (ARS-11), the agent gets the direct suppliers (no approved query reads the reach table) and the
+    model repeats them as if they answered the question, without saying the second step is not available.
+    Nothing is invented and every figure is cited, but the answer is misleading by omission. Options: a
+    template for the reach table, a sentence in the Research instructions, or accept for the demo.
+17. **ATR-05: a price for an earlier date.** The local route plans in `guided` mode: the routing entry picks
+    the operation. The latest-price question for an earlier date (with "Build one") routes to `latest_value`
+    and is refused `live_needs_latest` instead of reading closing prices with `series_at`. A routing entry
+    for earlier-date prices, or `LOCAL_PLAN_MODE=model` (tool calls by the 4B model: 0.88 the expected
+    operation), would close it.
+18. **"No model permitted" cannot happen in this build** (WEB-15): the local route is always available and
+    every rule of the routing table permits it; with the policy engine stopped a turn ends
+    `policy_unavailable` before any route is asked. The refusal is proven at L1 only. Confirm this is
+    intended, or say when a cell should have no permitted model (for example a local model that is down).
+19. **Base images by tag.** `python:3.13-slim`, `node:26-alpine`, `caddy:2.11`, `pgvector/pgvector`,
+    `openpolicyagent/opa`, Keycloak, Kafka and the embedding server are pinned by tag, not by digest (Ontop and
+    llama.cpp are by digest):
+    a clean build on another day may get other patch levels (this run pulled a newer `python:3.13-slim` than
+    the one cached before). Pin by digest, or accept.
+20. **Test cases the inventory found without their own test** (`python tools/test_inventory.py`, branch 37;
+    definition of done, item 8). Not left out on purpose, not written: CPS-09 (every allowed call has a
+    shared network) and CPS-16 (what `docker compose up portal-eu ask-service-eu` starts); AUD-15 (the audit
+    service stopped before a question; AUD-16 is shown by WEB-15 "not recorded"); the network-membership
+    cases DBA-12, DBP-12, DBR-19, EMB-10 (covered in substance by the Compose tests and the barrier suite,
+    not by these ids); DBO-09, DBO-11, DBO-12 (the portal database dump searched for tokens); EMB-06 to
+    EMB-08 and EMB-11 to EMB-13 (search quality inside a build); JFB-07 to JFB-11 (the first builds watched
+    while they run); ONT-21 (a registry pointing one scope at another's slot); OLG-16 (the steward glossary
+    in a browser). JFB-12 and ONT-22 were measured on the clean run (`docs/runbook.md`). The jobs' own
+    TESTPLANs (keys-init, preflight, volumes-init) number their cases `01`, `02`, ... and do not name the
+    plan's JKI, JPF and JVI ids. Decide which to write, or accept the list.
+21. **The hostile agent in the profile `test`** - decided by the owner in branch 37: `agent-hostile-<cell>`
+    has a profile of its own, `hostile`, that only `tests/wall/hostile.sh` starts. (Found on the clean run:
+    `docker compose --profile test up`, the hosted path's command, started it beside the real Client agent
+    under the same network name, and ACL-09 of the hosted check failed.)
+22. **The superuser of `platform-db-<cell>` signs in over the network** (DBP-04, a strict expected failure
+    in the L2 of `registry-api` and `catalog-api` since branch 13, "reported to the lead"). The audit, live,
+    portal, record and serving databases have `02_superuser_local_only.sql`; `deploy/db/platform/` has
+    not. Only the owning services and `platform-db` share its network, and the password is a demo default,
+    but it is a gap against design 4.4. Not fixed in branch 37 (it changes a first-start script and two L2
+    suites); a small branch.

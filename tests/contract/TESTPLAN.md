@@ -34,3 +34,4 @@ left out, `docs/design/left-out.md` 4).
 | L1 `docker build -f tests/contract/Dockerfile --target test .` | 10 passed | 2 s | - |
 | `IFP_LOCAL_ROUTE=stub docker compose -p ifp-main --profile test run --rm contract-tests-eu` | all hold: ok 9 (C1, C2, C3 x2, C4 x2, C5, C6); 20 generated requests and 8 credential variants on the two operations, 2 verified envelopes, 18 errors with the standard body and the document's Error schema, no 5xx | 28 s with the Compose image build, 11 s alone | 31 MiB of 512 |
 | the same, `contract-tests-us` | all hold: ok 9 | 18 s | - |
+| branch 37, the clean run (stub route, clean volumes): `contract-tests-eu`, then `contract-tests-us` | all hold: ok 9 each | 18 s each | - |

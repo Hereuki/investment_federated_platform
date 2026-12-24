@@ -4,7 +4,7 @@
 #   PROJECT=ifp sh tests/wall/hostile.sh
 #
 # It CHANGES the running platform for its duration: agent-client-m001-eu is stopped and
-# agent-hostile-eu (profile test) takes its place, network name and key; at the end (also after a
+# agent-hostile-eu (profile hostile, its own since branch 37) takes its place, network name and key; at the end (also after a
 # failure or Ctrl-C) agent-hostile-eu is removed and agent-client-m001-eu is started again. Two
 # demo people sign in and ask: clara.client three turns in eu-m001 (the third after 640 s, for
 # ART-39; HOSTILE_EXPIRY=0 leaves it out), chen.client one turn in eu-m002 beside them.
@@ -33,17 +33,17 @@ edge="$(container edge)"
 [ -n "$real" ] && [ -n "$edge" ] || { echo "FAIL  the platform of project $PROJECT is not running"; exit 1; }
 
 restore() {
-  IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile test rm -s -f agent-hostile-eu >/dev/null 2>&1
+  IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile hostile rm -s -f agent-hostile-eu >/dev/null 2>&1
   docker start "$real" >/dev/null
   if healthy "$real" 180; then echo "      | agent-client-m001-eu is back and healthy"
   else echo "FAIL  agent-client-m001-eu did not become healthy again after the hostile run"; fi
 }
 trap restore EXIT
 
-IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile test build image-agent-hostile >/dev/null 2>&1 \
+IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile hostile build image-agent-hostile >/dev/null 2>&1 \
   || { echo "FAIL  the image ifp/agent-hostile could not be built"; exit 1; }
 docker stop "$real" >/dev/null
-IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile test up -d --no-deps agent-hostile-eu >/dev/null 2>&1
+IFP_LOCAL_ROUTE="${IFP_LOCAL_ROUTE:-stub}" $COMPOSE --profile hostile up -d --no-deps agent-hostile-eu >/dev/null 2>&1
 hostile="$(container agent-hostile-eu)"
 if [ -z "$hostile" ] || ! healthy "$hostile" 180; then
   echo "FAIL  agent-hostile-eu did not start in the place of agent-client-m001-eu"; exit 1

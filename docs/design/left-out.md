@@ -151,9 +151,11 @@ compliance before real data.
     `LLC05_PASS_MARK_SECONDS=30`); the first answer after a start, while the model warms up, is measured and
     reported, not judged. These are the checks' defaults. Measured on the clean run: `docs/runbook.md`.
 12. **Keycloak administrator is in effect an all-walls role.** Accepted for the demo; to be closed before
-    real data.
+    real data. **Decided 2026-12-24:** accepted for the demo; before real data every entitlement change is
+    forwarded into each cell's audit chain (section 2).
 13. **Docker Desktop licence**: larger organisations need paid seats (Docker's own terms*). Confirm, or plan
-    another way to run Docker.
+    another way to run Docker. **Decided 2026-12-24:** noted in the README and the runbook; each user checks
+    their own organisation's terms or uses Docker Engine.
 14. **The demo settings** - plain HTTP, built-in demo passwords, `Secure` cookies off - are what "one command,
     no manual step" costs. Confirm they are acceptable for a demo on synthetic data. **Decided 2026-12-24:**
     acceptable for the demo; real use needs TLS, generated secrets and `Secure` cookies.

@@ -196,6 +196,40 @@ class Templates(SlotCase):
             self.assertEqual((response.status_code, code(response)), (404, "template_not_found"), template)
         self.no_run()
 
+    def test_ont86_a_null_projection_is_accepted_only_for_a_stream_only_similarity(self):
+        import tempfile
+
+        from supervisor.release import load_template
+
+        algo = lambda **over: dict(support.TEMPLATES["risk/communities"], algorithm=dict(support.ALGO, **over))
+        sim = lambda **over: dict(support.TEMPLATES["risk/similar_neighbours"],
+                                  algorithm=dict(support.SIMILAR, **over))
+        cases = {
+            "wcc with a null projection": (algo(project=None, estimate=None), False),
+            "louvain with a null projection": (algo(name="louvain", project=None, estimate=None), False),
+            "wcc with an empty projection": (algo(project=""), False),
+            "jaccard with an estimate and no projection": (sim(estimate="CALL x"), False),
+            "jaccard whose stream names $_graph": (sim(stream=support.B + "CALL gds.x($_graph) // STREAM"), False),
+            "jaccard whose count names $_graph": (sim(count=support.B + "RETURN $_graph // COUNT"), False),
+            "jaccard without a count": (sim(count=None), False),
+            "cosine without a stream": (sim(name="cosine", stream=None), False),
+            "jaccard, the stream-only form": (sim(), True),
+            "cosine, the stream-only form": (sim(name="cosine"), True),
+            "wcc, the projected form": (algo(), True),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, (document, accepted) in cases.items():
+                path = os.path.join(tmp, "t.json")
+                with open(path, "w", encoding="utf-8") as handle:
+                    json.dump(document, handle)
+                with support.captured_stdout() as log:
+                    template = load_template(path, "risk", "t")
+                self.assertEqual(template is not None, accepted, name)
+                if not accepted:
+                    self.assertIn('"template_malformed"', log.getvalue(), name)
+                else:
+                    self.assertEqual(template.projects, document["algorithm"]["project"] is not None, name)
+
     def test_ont27_a_body_with_query_text_is_refused(self):
         for field in ("query", "cypher", "statement"):
             response = self.run_t("risk/fund_holdings", {"fund": "F"}, **{field: "MATCH (n) DETACH DELETE n"})
@@ -335,6 +369,35 @@ class Kinds(SlotCase):
         self.assertIn(self.sup.server.runs[-1]["run_id"], self.sup.server.terminated)
         self.assertEqual(self.sup.server.catalog, set())
         self.assertEqual(self.sup.manager.state, "ready")
+
+    def test_ont84_ont85_a_similarity_runs_its_count_then_its_stream_alone(self):
+        for template in ("risk/similar_neighbours", "risk/similar_embedding"):
+            before = len(self.sup.server.runs)
+            response = self.run_t(template, {"node": "ISS-1"}, [DENY_MARKER])
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["rows"], [["n1", 1]], template)
+            runs = self.sup.server.runs[before:]
+            self.assertEqual([r["text"].split("// ")[-1] for r in runs], ["COUNT", "STREAM"], template)
+            for run in runs:
+                self.assertNotIn("_graph", run["parameters"], template)          # nothing projected
+                self.assertEqual(run["parameters"]["deny"], [DENY_MARKER], template)
+            self.assertEqual(response.json()["engine"]["seed"], 42)
+        self.assertEqual((self.sup.server.dropped, self.sup.server.catalog), ([], set()))
+        self.assertEqual(self.sup.status().json()["open_projections"], 0)
+
+    def test_ont84_a_similarity_above_its_size_rule_or_its_node_cap_is_refused_by_the_count(self):
+        # The count refuses above node_cap, so the stream's LIMIT node_cap never truncates.
+        for template in ("risk/similar_small_rule", "risk/similar_over_cap"):
+            before = len(self.sup.server.runs)
+            response = self.run_t(template, {"node": "ISS-1"}, [])
+            self.assertEqual((response.status_code, code(response)), (413, "algorithm_too_large"), template)
+            self.assertEqual([r["text"].split("// ")[-1] for r in self.sup.server.runs[before:]], ["COUNT"], template)
+
+    def test_ont84_a_similarity_past_the_budget_is_operation_budget_spent_with_nothing_to_drop(self):
+        response = self.run_t("risk/similar_slow", {"node": "ISS-1"}, [], timeout_seconds=1)
+        self.assertEqual((response.status_code, code(response)), (409, "operation_budget_spent"))
+        self.assertIn(self.sup.server.runs[-1]["run_id"], self.sup.server.terminated)
+        self.assertEqual((self.sup.server.dropped, self.sup.status().json()["open_projections"]), ([], 0))
 
     def test_c61_a_look_up_past_its_timeout_is_query_timeout(self):
         self.assertEqual(code(self.run_t("risk/slow", timeout_seconds=1)), "query_timeout")

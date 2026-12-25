@@ -186,8 +186,10 @@ def build_app(settings: Settings, manager: Manager, release: Release) -> fastapi
         graph_name = "g_" + secrets.token_hex(16)
         bound = dict(body["parameters"])
         bound.update(_build_id=body["build_id"], _projection=session.projection, _wall_scope=session.wall_scope,
-                     _region=session.region, _graph=graph_name, deny=body.get("deny", []))
-        if template.kind == "algorithm":
+                     _region=session.region, deny=body.get("deny", []))
+        if template.kind != "algorithm" or template.projects:
+            bound["_graph"] = graph_name
+        if template.projects:   # a stream-only similarity projects nothing: no $_graph, nothing to drop
             manager.track(graph_name)
         future = executor.submit(runner.run, graph, template, bound, timeout=float(timeout), run_id=run_id,
                                  max_bytes=settings.run_max_result_bytes)
@@ -220,7 +222,7 @@ def build_app(settings: Settings, manager: Manager, release: Release) -> fastapi
                                     caller, template)
             return answer_error(502, "neo4j_error", caller, template, neo4j_code=getattr(error, "code", type(error).__name__))
         finally:
-            if template.kind == "algorithm" and manager.serving(snap["generation"]) is graph:
+            if template.projects and manager.serving(snap["generation"]) is graph:
                 await asyncio.to_thread(manager.drop, graph, graph_name)
         after = manager.snapshot()
         if after["state"] != READY or after["generation"] != snap["generation"]:

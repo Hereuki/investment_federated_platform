@@ -8,7 +8,8 @@
     algorithm   count (the size rule: 413 algorithm_too_large, nothing projected), the
                 projection $_graph, the GDS estimate (its memory guard: 413), the stream call with
                 the mapping back; past the budget 409 operation_budget_spent: all or nothing.
-                The caller drops $_graph in finally.
+                The caller drops $_graph in finally. A stream-only similarity (jaccard, cosine):
+                the count, then the stream alone; no $_graph is projected, tracked or dropped.
 
 Every statement runs in a READ transaction (graph.Graph.transaction) whose server-side timeout is
 what is left of the call's time; all transactions of one call carry the call's run id.
@@ -122,10 +123,12 @@ def _algorithm(graph, template, bound, deadline, run_id, max_bytes):
         if nodes > rule.get("max_nodes", nodes) or rels > rule.get("max_relationships", rels) \
                 or (template.node_cap is not None and nodes > template.node_cap):
             raise RunError(413, "algorithm_too_large", reason="size_rule")
-        # (2) the projection, (3) the estimate, (4) the stream call with the mapping back
-        _one(graph, spec["project"], bound, left(), run_id, max_bytes)
-        if spec.get("estimate"):
-            _one(graph, spec["estimate"], bound, left(), run_id, max_bytes)
+        # (2) the projection, (3) the estimate - neither for a stream-only similarity -, (4) the
+        # stream call with the mapping back
+        if template.projects:
+            _one(graph, spec["project"], bound, left(), run_id, max_bytes)
+            if spec.get("estimate"):
+                _one(graph, spec["estimate"], bound, left(), run_id, max_bytes)
         columns, rows = _one(graph, spec["stream"], bound, left(), run_id, max_bytes)
     except g.RunTimeout:
         raise RunError(409, "operation_budget_spent") from None

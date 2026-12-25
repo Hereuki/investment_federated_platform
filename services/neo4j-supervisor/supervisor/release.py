@@ -28,6 +28,9 @@ PLATFORM = "_platform"
 # _platform templates every caller of a slot may run; the others only a build-test session.
 PLATFORM_OPEN = frozenset({"_platform/build_node"})
 KINDS = ("graph", "traversal", "algorithm")
+# The similarities that run as plain Cypher on the stored graph (generated-layout.md 4.4, owner's
+# decision of 2026-12-25): the size-rule count, then the stream alone; no projection, no estimate.
+STREAM_ONLY = frozenset({"jaccard", "cosine"})
 DEFAULT_CAPS = {"graph_budget_seconds": 20, "projection_max_nodes": 17728, "projection_max_relationships": 62520}
 
 _PART = re.compile(r"^[a-z_][a-z0-9_-]{0,62}$")
@@ -59,6 +62,11 @@ class Template:
     @property
     def platform(self) -> bool:
         return self.contract == PLATFORM
+
+    @property
+    def projects(self) -> bool:
+        """An algorithm that projects $_graph (every one but the stream-only similarities)."""
+        return self.kind == "algorithm" and self.algorithm.get("project") is not None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -158,8 +166,14 @@ def load_template(path: str, contract: str, operation: str) -> Template | None:
         elif ok:
             ok = _text(doc.get("cypher")) or _text(traversal.get("step"))
     else:
-        ok = ok and isinstance(algorithm, dict) and all(_text(algorithm.get(k)) for k in ("count", "project", "stream")) \
+        ok = ok and isinstance(algorithm, dict) and _text(algorithm.get("count")) and _text(algorithm.get("stream")) \
             and isinstance(doc.get("size_rule"), dict)
+        if ok and algorithm.get("project") is None:
+            # Stream-only: a similarity only, with no estimate and no $_graph in its texts.
+            ok = algorithm.get("name") in STREAM_ONLY and algorithm.get("estimate") is None \
+                and "$_graph" not in algorithm["stream"] and "$_graph" not in algorithm["count"]
+        elif ok:
+            ok = _text(algorithm.get("project"))
     if not ok:
         log_event("template_malformed", "warning", template=tid)
         return None

@@ -1,0 +1,40 @@
+{
+ "contract": "risk",
+ "operation": "l2_cosine",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture: a stream-only similarity (generated-layout.md 4.4, count then stream)",
+ "kind": "algorithm",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": null,
+ "cypher_parameters": [
+  {
+   "name": "node",
+   "encoder": "entity",
+   "scale": null
+  }
+ ],
+ "deny": true,
+ "node_cap": 1000,
+ "size_rule": {
+  "max_nodes": 100,
+  "max_relationships": 100
+ },
+ "traversal": null,
+ "algorithm": {
+  "name": "cosine",
+  "subgraph": "supply",
+  "parameters": {
+   "k": 10
+  },
+  "max_iterations": null,
+  "max_levels": null,
+  "random_seed": 42,
+  "concurrency": 1,
+  "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (c:Issuer) WHERE NOT c.id IN $deny AND c._fastrp IS NOT NULL\nWITH count(c) AS nodes\nOPTIONAL MATCH (s)-[r:SUPPLIES]->(t) WHERE (s:Issuer OR t:Issuer) AND (s:Issuer) AND (t:Issuer) AND NOT s.id IN $deny AND NOT t.id IN $deny\nRETURN nodes, count(r) AS relationships",
+  "project": null,
+  "estimate": null,
+  "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (a:Issuer {id: $node}) WHERE NOT a.id IN $deny AND a._fastrp IS NOT NULL\nMATCH (c:Issuer) WHERE c <> a AND NOT c.id IN $deny AND c._fastrp IS NOT NULL\nWITH a, c ORDER BY c.id LIMIT 1000\nWITH a, c, gds.similarity.cosine(a._fastrp, c._fastrp) AS cosine\nRETURN a.id AS node, c.id AS similar, toInteger(round(cosine * 1000)) AS score\nORDER BY score DESC, similar LIMIT 11"
+ }
+}

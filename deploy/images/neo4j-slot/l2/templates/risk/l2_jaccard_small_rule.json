@@ -1,0 +1,40 @@
+{
+ "contract": "risk",
+ "operation": "l2_jaccard_small_rule",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture: a stream-only similarity (generated-layout.md 4.4, count then stream)",
+ "kind": "algorithm",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": null,
+ "cypher_parameters": [
+  {
+   "name": "node",
+   "encoder": "entity",
+   "scale": null
+  }
+ ],
+ "deny": true,
+ "node_cap": 1000,
+ "size_rule": {
+  "max_nodes": 3,
+  "max_relationships": 100
+ },
+ "traversal": null,
+ "algorithm": {
+  "name": "jaccard",
+  "subgraph": "supply",
+  "parameters": {
+   "k": 10
+  },
+  "max_iterations": null,
+  "max_levels": null,
+  "random_seed": 42,
+  "concurrency": 1,
+  "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (c:Issuer) WHERE NOT c.id IN $deny\nWITH count(c) AS nodes\nOPTIONAL MATCH (s)-[r:SUPPLIES]->(t) WHERE (s:Issuer OR t:Issuer) AND (s:Issuer) AND (t:Issuer) AND NOT s.id IN $deny AND NOT t.id IN $deny\nRETURN nodes, count(r) AS relationships",
+  "project": null,
+  "estimate": null,
+  "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (a:Issuer {id: $node}) WHERE NOT a.id IN $deny\nWITH a, COLLECT { MATCH (a)-[:SUPPLIES]-(x) WHERE NOT a.id IN $deny AND (x:Issuer) AND NOT x.id IN $deny RETURN DISTINCT id(x) } AS na\nMATCH (c:Issuer) WHERE c <> a AND NOT c.id IN $deny\nWITH a, na, c ORDER BY c.id LIMIT 1000\nWITH a, na, c, COLLECT { MATCH (c)-[:SUPPLIES]-(x) WHERE NOT c.id IN $deny AND (x:Issuer) AND NOT x.id IN $deny RETURN DISTINCT id(x) } AS nc\nWITH a, c, gds.similarity.jaccard(na, nc) AS jaccard WHERE jaccard > 0\nRETURN a.id AS node, c.id AS similar, toInteger(round(jaccard * 1000)) AS score\nORDER BY score DESC, similar LIMIT 11"
+ }
+}

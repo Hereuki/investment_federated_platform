@@ -230,6 +230,8 @@ and with what result.
 | ONT-42 | L1, L2 | an idle assignment: Neo4j stopped, `/slot` empty, no Java process | pass, pass |
 | ONT-43 | L2 | `publish_counts`, `publish_walls`, `publish_residency` on the clean build (0) and the doctored one (1) | pass |
 | ONT-46 | L1 | 12 processors: `taskset -c 4-11` on the import and the server; 4: no `taskset`, one `cpu_sets_shared` | pass |
+| ONT-84, ONT-85 | L1, L2 | stream-only `jaccard` and `cosine`: the count then the stream alone, `$deny` bound, no `$_graph`, nothing dropped; 413 after the count above `size_rule` or `node_cap`; 409 past the budget with nothing to drop (`test_ont84_*`). L2 on the fixture (`l2_jaccard`, `l2_cosine`, `l2_jaccard_small_rule`, `l2_jaccard_over_cap`): ISS-03's scores 500 and 333; with ISS-01 denied it is neither candidate nor neighbour; cosine over every candidate but the denied one; no open projection; 413 above the size rule and above `node_cap` (`test_05b_*`) | pass, pass |
+| ONT-86 | L1 | a null `project` outside the stream-only form (`wcc`, `louvain`, a similarity with an estimate or `$_graph`, no count, no stream): `template_malformed`; the two stream-only forms and a projected `wcc` loaded | pass |
 | ONT-83 | L1 | `export/_manifest.json` in the builder's full form loaded; `manifest.json`, or entries keyed `file`: `assignment_invalid`, check `export_manifest`, no import (`test_c5_the_manifest_is_export_manifest_json_*`) | pass |
 
 \* Not run in branch 42.

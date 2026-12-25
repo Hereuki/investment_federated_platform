@@ -169,6 +169,27 @@ class SlotL2(unittest.TestCase):
         self.assertNotIn(issuers[2], [r[0] for r in rows])
         self.assertEqual(status()["open_projections"], 0)
 
+    def test_05b_ont84_ont85_a_stream_only_similarity_counts_then_streams(self):
+        # The chain ISS-01 -> ... -> ISS-06: ISS-03's neighbours are 02 and 04, so 01 shares one of
+        # two (500) and 05 one of three (333); with 01 denied, 02's neighbours are 03 alone, which
+        # 04 shares of its two (500), and 01 is neither a candidate nor a neighbour.
+        issuers = self.fixture_a["issuers"]
+        response = run("risk/l2_jaccard", {"node": issuers[2]}, deny=MARKERS, timeout=20)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["rows"], [[issuers[2], issuers[0], 500], [issuers[2], issuers[4], 333]])
+        rows = run("risk/l2_jaccard", {"node": issuers[1]}, deny=[issuers[0]], timeout=20).json()["rows"]
+        self.assertEqual(rows, [[issuers[1], issuers[3], 500]])
+        response = run("risk/l2_cosine", {"node": issuers[0]}, deny=[issuers[1]], timeout=20)
+        self.assertEqual(response.status_code, 200, response.text)
+        rows = response.json()["rows"]
+        self.assertEqual(len(rows), len(issuers) - 2)                     # every candidate but the denied one
+        self.assertTrue(all(r[0] == issuers[0] and r[1] not in (issuers[0], issuers[1])
+                            and isinstance(r[2], int) and -1000 <= r[2] <= 1000 for r in rows), rows)
+        self.assertEqual(status()["open_projections"], 0)                  # nothing projected
+        for template in ("risk/l2_jaccard_small_rule", "risk/l2_jaccard_over_cap"):   # 8 issuers: above both
+            response = run(template, {"node": issuers[2]}, deny=[], timeout=20)
+            self.assertEqual((response.status_code, code(response)), (413, "algorithm_too_large"), template)
+
     def test_06_ont35_the_size_rule_refuses_before_the_projection(self):
         response = run("risk/l2_wcc_small_rule", deny=[], timeout=20)
         self.assertEqual((response.status_code, code(response)), (413, "algorithm_too_large"))

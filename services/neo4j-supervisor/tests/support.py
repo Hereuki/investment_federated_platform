@@ -143,6 +143,13 @@ ALGO = {"name": "wcc", "subgraph": "supply", "parameters": {}, "max_iterations":
         "project": B + "WITH gds.graph.project($_graph, _b, null) AS g RETURN g.nodeCount // PROJECT",
         "estimate": "CALL gds.wcc.stream.estimate($_graph, {}) YIELD bytesMax RETURN bytesMax // ESTIMATE",
         "stream": "CALL gds.wcc.stream($_graph) YIELD nodeId RETURN 'n1' AS id, 1 AS component // STREAM"}
+# A stream-only similarity (generated-layout.md 4.4): the size-rule count, then the stream alone;
+# no projection, no estimate, no $_graph.
+SIMILAR = {"name": "jaccard", "subgraph": "supply", "parameters": {"k": 10}, "max_iterations": None, "max_levels": None,
+           "random_seed": 42, "concurrency": 1, "project": None, "estimate": None,
+           "count": B + "MATCH (c:Issuer) WHERE NOT c.id IN $deny WITH count(c) AS nodes RETURN nodes, 4 AS relationships // COUNT",
+           "stream": B + "MATCH (a:Issuer {id: $node}) WHERE NOT a.id IN $deny RETURN 'n1' AS id, 1 AS score // STREAM"}
+NODE = [{"name": "node", "encoder": "entity", "scale": None}]
 TEMPLATES = {
     "risk/fund_holdings": _t(cypher=B + "MATCH (f:Fund {id: $fund}) RETURN f.id AS fund ORDER BY fund LIMIT 101", params=ENTITY),
     "risk/counts": _t(cypher=B + "RETURN $n AS n, $flag AS flag, $ratio AS ratio",
@@ -167,6 +174,17 @@ TEMPLATES = {
                                algorithm=dict(ALGO, estimate="CALL x // OOM")),
     "risk/communities_slow": _t("algorithm", node_cap=1000, size_rule={"max_nodes": 100, "max_relationships": 100},
                                 algorithm=dict(ALGO, stream="CALL x // HANG")),
+    "risk/similar_neighbours": _t("algorithm", params=NODE, node_cap=1000,
+                                  size_rule={"max_nodes": 100, "max_relationships": 100}, algorithm=SIMILAR),
+    "risk/similar_embedding": _t("algorithm", params=NODE, node_cap=1000,
+                                 size_rule={"max_nodes": 100, "max_relationships": 100},
+                                 algorithm=dict(SIMILAR, name="cosine", parameters={"k": 10})),
+    "risk/similar_small_rule": _t("algorithm", params=NODE, node_cap=1000,
+                                  size_rule={"max_nodes": 3, "max_relationships": 100}, algorithm=SIMILAR),
+    "risk/similar_over_cap": _t("algorithm", params=NODE, node_cap=4,
+                                size_rule={"max_nodes": 100, "max_relationships": 100}, algorithm=SIMILAR),
+    "risk/similar_slow": _t("algorithm", params=NODE, node_cap=1000, size_rule={"max_nodes": 100, "max_relationships": 100},
+                            algorithm=dict(SIMILAR, stream=B + "RETURN 1 // HANG")),
     "risk/slow": _t(cypher=B + "RETURN 1 AS one // SLOW"),
     "risk/hang": _t(cypher=B + "RETURN 1 AS one // HANG"),
     "risk/neverends": _t(cypher=B + "RETURN 1 AS one // NEVERENDS"),

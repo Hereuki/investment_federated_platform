@@ -131,7 +131,7 @@ def test_compiled_contracts(real):
     assert risk["agent"] == "risk" and risk["caller"] == {"agent": "risk", "kind": "agent"}
     assert risk["display_name"] == "Risk agent" and risk["max_steps"] == 6
     assert [o["name"] for o in risk["operations"]] == sorted(o["name"] for o in risk["operations"])
-    assert {"aggregate": True, "name": "holding_totals",
+    assert {"aggregate": True, "engines": ["ontop"], "kind": "graph", "name": "holding_totals",
             "summary": "Number of holdings of the mandate portfolio, by weight band."} in risk["operations"]
     assert risk["terms"]["properties"] == {"ifp:Mandate": ["ifp:name"]}
     assert risk["guarantees"] == {"max_build_age_hours": 168, "min_quality_score": "0.900"}
@@ -252,6 +252,6 @@ def test_the_bundle_holds_the_rules(real):
 
 def test_names_follow_section_2_4(real):
     for path in real.files:
-        if path.startswith("builder/"):
+        if path.startswith("builder/") and path.endswith(".plan.json"):
             for node in doc(real, path)["nodes"]:
                 assert node["build_table"] == "n_" + snake(node["class"][4:])

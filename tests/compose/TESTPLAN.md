@@ -1,6 +1,6 @@
 # Test plan: the Compose files
 
-Full plan: `docs/test-plans/compose-files.md` (CPS-01 to CPS-30). The files under test are
+Full plan: `docs/test-plans/compose-files.md` (CPS-01 to CPS-31). The files under test are
 `compose.yaml`, `deploy/compose/global.yaml`, the cell template, the two rendered cell files and
 the renderer `tools/render_compose.py`. The tests read `docs/contracts/topology.yaml` on their own
 and compare it with the committed files; they need no running container.
@@ -19,6 +19,9 @@ with the scripts named in the table.
 
 24 Dec 2026, branch 37: **77 passed in 3.60 s**; the whole build took 25 s (only the Python base
 image was cached). Docker Desktop on Windows.
+
+24 Dec 2026, branch 39: **91 passed in 2.20 s** (77 and the new CPS-09, DBO-11 through the table and
+CPS-31 tests); the whole build took 11 s.
 
 ## Cases
 
@@ -58,9 +61,10 @@ the table says so, and no test asserts the rule on its own.
 | CPS-28 | L4 | `deploy/images/edge/checks/stack_check.sh` (EDG-16, counted since branch 37) | a container that binds 127.0.0.1:8080 while edge holds it gets Docker's error naming the port; `docs/runbook.md` (section 5) says what to do | pass (branch 37) |
 | CPS-29 | L4 | `tests/skeleton/check.sh` part 1; L1 `test_matches_topology.py::test_container_count_of_the_default_start` | the running containers are every service of `docker compose config`; the file says 121. No script compares the running count with design section 2 | partly: L4, see `tests/skeleton/check.sh`; comparison with design section 2 no test |
 | CPS-30 | L4 | the clean run of branch 37, `docs/runbook.md` section 3 | memory in use (`docker stats`, at rest and during answers), disk (images, volumes, build cache), cold and warm start times | measured and recorded (branch 37); a manual procedure, not a script |
+| CPS-31 | L1 | `test_base_images.py` (10 tests; branch 39) | every third-party image of `topology.yaml` has `pin: digest`, a digest and its day, the tag in its name; every `FROM` and `COPY --from` of every Dockerfile (bind mount of the build context, folder `repo-files/`) and every `image:` of every Compose file names `<tag>@<digest>` with the contract's digest; `apache/kafka` and the embedding server are rendered by digest | pass (L1, branch 39) |
 
 ## Not tested
 
-- CPS-09, CPS-16: no test at all. CPS-27 and CPS-30: a manual procedure of the clean run (branch 37), no script.
+- CPS-16: no test at all (CPS-09 since branch 39). CPS-27 and CPS-30: a manual procedure of the clean run (branch 37), no script.
 - CPS-28: counted since branch 37.
 - The parts named "no test" in CPS-01, CPS-03, CPS-04, CPS-15, CPS-18 and CPS-29.

@@ -75,14 +75,17 @@ def hosted_run(person_token: str, label: str, question: str, *, with_tool: bool)
     record = _call("GET", GATEWAY_URL, f"/v1/runs/{run_id}/answer", "llm-gateway", None, token)  # noqa: F821
     answer = record.json() if record.status_code == 200 else {}
     received = fake("GET", "/_test/requests").json()
-    check(f"{label}: the answer of record is final, answered by {answer.get('model', {}).get('model')} on the "  # noqa: F821
-          f"hosted route ({answer.get('status')})",
-          answer.get("status") == "final" and answer.get("model", {}).get("route") == "hosted")
+    # Without a tool the run looked nothing up: refused no_approved_query since branch 39 (6.3).
+    check(f"{label}: the answer of record is {'final' if with_tool else 'refused'}, by "  # noqa: F821
+          f"{answer.get('model', {}).get('model')} on the hosted route ({answer.get('status')})",
+          answer.get("status") == ("final" if with_tool else "refused")
+          and answer.get("model", {}).get("route") == "hosted")
     check(f"{label}: the fake received {len(received)} request(s), the key in none of the records",  # noqa: F821
           len(received) == (2 if with_tool else 1) and "fake-key" not in json.dumps(received))  # noqa: F821
     if not with_tool:
-        check(f"{label}: the answer says {answer.get('answer', {}).get('text')!r}",  # noqa: F821
-              answer.get("answer", {}).get("text") == NOTHING_FOUND)  # noqa: F821
+        check(f"{label}: refused no_approved_query, no text ({answer.get('refusal')})",  # noqa: F821
+              (answer.get("refusal") or {}).get("code") == "no_approved_query"
+              and answer.get("answer", {}).get("text") is None)
     elif len(received) == 2:
         one, two = received
         assistant = two["body"]["messages"][1]["content"]

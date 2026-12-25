@@ -612,6 +612,10 @@ class FakePlatform:
         if mode == "refused":
             run.status, run.record = "refused", self._record(run, "refused", refusal={"category": None})
             return
+        if mode == "nothing_looked_up":  # branch 39: the run looked nothing up (llm-gateway 6.3)
+            run.status, run.record = "refused", self._record(
+                run, "refused", refusal={"category": None, "code": "no_approved_query"})
+            return
         if mode.startswith("failed:"):
             run.status = "failed"
             run.record = self._record(run, "failed", failure_code=mode.split(":", 1)[1])

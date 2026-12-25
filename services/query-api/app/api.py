@@ -762,7 +762,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             base = name[: -len(OTHER_REGION_SUFFIX)]
             template = generated.templates.get((contract, base))
             if generated.operation_kind(contract, base) == "template" and template is not None \
-                    and template.get("aggregate"):
+                    and template.get("aggregate") and template.get("cross_region") is not False:
                 raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 34)")
         if not isinstance(name, str) or not name:
             raise await refuse(request, caller, IfpError(404, "not_found", NOT_FOUND_MESSAGE))
@@ -831,7 +831,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                            session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         kind = await credentials_and_contract(request, caller, session, contract, operation)   # 3, 5
         template = generated.templates.get((contract, operation))
-        if kind != "template" or template is None or not template.get("aggregate"):
+        if kind != "template" or template is None or not template.get("aggregate") \
+                or template.get("cross_region") is False:  # a total that stays in its cell (branch 39)
             raise await refuse(request, caller, IfpError(404, "not_found", NOT_FOUND_MESSAGE))
         raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch 34)")
 

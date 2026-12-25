@@ -8,7 +8,7 @@
 #   3. a guard in front of pg_isready, so "healthy" is only reported after the
 #      first-start scripts have finished.
 
-FROM pgvector/pgvector:1.0.0-pg18 AS runtime-base
+FROM pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d AS runtime-base
 
 COPY deploy/db/ /opt/ifp/db/
 COPY --chmod=0755 deploy/images/postgres/ifp-entrypoint.sh /usr/local/bin/ifp-entrypoint.sh

@@ -41,7 +41,7 @@ CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 FROM service AS test
 USER root
 RUN pip install --no-deps -r /opt/ifp/requirements-test.txt
-COPY --from=openpolicyagent/opa:1.23.3 /opa /usr/local/bin/opa
+COPY --from=openpolicyagent/opa:1.23.3@sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74 /opa /usr/local/bin/opa
 COPY generated/policy/bundle /opt/opa/bundle
 COPY services/session-service/tests /app/tests
 USER 10001:10001

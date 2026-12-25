@@ -390,6 +390,7 @@ Codes that can arrive in `error`, and the status the turn ends with:
 | the cross-region codes of `api/xregion-broker.md`, 6.1 | `refused` |
 | `policy_unavailable`, `audit_unavailable`, `session_state_unavailable`, `<callee>_unavailable` | `failed` |
 | `model_refused` (the model declined to answer; the refusal is filed, so `error.audit_ref` and `refusal.audit_ref` are a receipt reference) | `refused` |
+| `no_approved_query` (branch 39: the answer of record is `refused` with `refusal.code = "no_approved_query"`; filed like `model_refused`, with that reason code; `error.message` is "This agent has no approved query for this kind of question, so nothing was looked up. It can answer: " and the agent's `description`, then a full stop) | `refused` |
 | `run_failed` (the agent or the run broke, or ran longer than `TURN_TIMEOUT_SECONDS`), `transcript_too_large` (this question's own evidence is more than the model on this route can read at once) | `failed` |
 | `answer_not_recorded` | `not_recorded` |
 | `run_interrupted` (`ask-service` restarted during the run) | `interrupted` |

@@ -272,3 +272,115 @@ def test_the_input_to_opa_has_exactly_the_contract_fields(make_gateway, real_opa
     assert set(document) == {"cell", "region", "caller", "session", "data", "cell_synthetic_demo", "available"}
     assert set(document["session"]) == {"sid", "wall_scope", "walls", "all_walls"}
     assert gw.preview("eu-public", GLOBAL_BUILD).json()["rule"] == "public-global"
+
+
+# ------------------------------------------------------------------ case 29: the health check of the local model (branch 39)
+
+
+class Flaky(Backend):
+    """A local backend whose health check answers what `answers` says, one per check: True (200),
+    False (503 while loading, or no answer) or an exception (the check itself breaks)."""
+
+    name = "llama"
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.checks = 0
+
+    async def ready(self) -> bool:
+        self.checks += 1
+        answer = self.answers.pop(0) if self.answers else True
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    async def call(self, run, request):
+        return ModelOutput("final", "stop", "Qwen3-4B-Q4_K_M", [{"type": "text", "text": "Done."}], text="Done.")
+
+
+def test_case_29_a_down_local_model_is_not_available_and_comes_back_by_itself(make_gateway):
+    """api/llm-gateway.md 5.3 and case 29: 503 (loading), then no answer, then 200: available.local
+    false, false, true; the preview has no route while it is down and the local route again after;
+    an open meanwhile is 403 no_model_permitted. One log line per change."""
+    import asyncio
+
+    from app.api import check_local
+
+    local = Flaky([False, OSError("connection refused"), True])
+    gw = make_gateway(LOCAL_ROUTE="llama", backends={"local": local})
+    seen = []
+    for _ in range(3):
+        seen.append(asyncio.run(check_local(gw.rt)))
+        body = gw.preview("eu-m001", RESIDENT_BUILD).json()
+        assert (body["route"], body["refusal_code"]) == (("local", None) if seen[-1] else (None, "no_model_permitted"))
+        if len(seen) == 1:
+            _, claims, response = open_run(gw, build=RESIDENT_BUILD)
+            assert response.status_code == 403 and error_code(response) == "no_model_permitted"
+            assert claims["run"] not in gw.rt.runs
+    assert seen == [False, False, True] and local.checks == 3
+    _, _, response = open_run(gw, build=RESIDENT_BUILD)
+    assert response.status_code == 201 and response.json()["route"] == "local"
+
+
+def test_case_29_a_run_open_when_the_local_model_goes_down_ends_refused_at_its_next_step(make_gateway):
+    """Routing is asked again at every step (6.3): the model down between open and step gives 403
+    no_model_permitted at the step and the run ends refused; nothing reaches the model."""
+    import asyncio
+
+    from app.api import check_local
+
+    local = Flaky([True, False])
+    gw = make_gateway(LOCAL_ROUTE="llama", backends={"local": local})
+    assert asyncio.run(check_local(gw.rt)) is True
+    token, claims, response = open_run(gw, build=RESIDENT_BUILD)
+    assert response.status_code == 201
+    assert asyncio.run(check_local(gw.rt)) is False
+    gw.hand_back(token, claims, [{"request_id": None, "envelope": gw.tokens.envelope(claims), "error_code": None}])
+    step = gw.step(token, claims)
+    assert step.status_code == 403 and error_code(step) == "no_model_permitted"
+    assert gw.rt.runs[claims["run"]].status == "refused"
+    assert not gw.audit.of_type("model.call.opened")
+
+
+def test_case_29_the_watch_asks_at_the_start_and_then_every_interval(make_gateway):
+    import asyncio
+
+    from app.api import local_watch
+
+    local = Flaky([False, False, True])
+    gw = make_gateway(LOCAL_ROUTE="llama", LOCAL_HEALTH_INTERVAL_SECONDS="7", backends={"local": local})
+    pauses = []
+
+    async def sleep(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 3:
+            raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(local_watch(gw.rt, sleep=sleep))
+    assert local.checks == 3 and pauses == [7, 7, 7] and gw.rt.local_available is True
+
+
+def test_case_29_the_stub_is_always_available_and_never_asked(make_gateway):
+    import asyncio
+
+    from app.api import check_local, local_watch
+
+    local = Flaky([False])
+    gw = make_gateway(backends={"local": local}, local_available=False)  # LOCAL_ROUTE=stub
+    asyncio.run(local_watch(gw.rt))
+    assert gw.rt.local_available is True and local.checks == 0
+    assert asyncio.run(check_local(gw.rt)) is True and local.checks == 0
+
+
+def test_case_29_one_log_line_per_change(make_gateway, capsys):
+    import asyncio
+
+    from app.api import check_local
+
+    gw = make_gateway(LOCAL_ROUTE="llama", backends={"local": Flaky([False, False, True, True])})
+    for _ in range(4):
+        asyncio.run(check_local(gw.rt))
+    out = capsys.readouterr()
+    text = out.out + out.err
+    assert text.count('"local_route_unavailable"') == 1 and text.count('"local_route_available"') == 1

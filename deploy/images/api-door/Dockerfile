@@ -2,7 +2,7 @@
 # Build context: the repository root.
 # The port comes from DOOR_PORT (8090 for the EU cell, 8091 for the US cell).
 
-FROM caddy:2.11 AS runtime-base
+FROM caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS runtime-base
 # The stock binary carries a file capability (bind low ports). The door listens on
 # a high port and runs as an ordinary user with "no new privileges", where such a
 # binary cannot start. A plain copy has no capability.

@@ -274,7 +274,7 @@ Request:
 |---|---|---|---|
 | `question_ref` | string | yes | id of the turn's `question.received` event |
 | `outcome` | string | no, default `ok` | `ok`, or `refused` when the model declined (a refusal is filed like an answer, so it has a receipt) |
-| `reason_code` | string or null | with `refused` | `model_refused` (the one value `ask-service` sends: the model declined to answer) |
+| `reason_code` | string or null | with `refused` | `model_refused` (the model declined to answer) or `no_approved_query` (branch 39: the run looked nothing up), the two values `ask-service` sends |
 | `answer` | object | yes | `text` (string, the answer of record; may be empty when `outcome` is `refused`), `citations` (array of `{ "marker": <integer>, "fact_id": "<envelope_id>:<n>" }`) |
 | `envelopes` | array | yes, may be empty | the signed envelopes the answer rests on, complete (`body` and `sig`) |
 | `fields` | object | no | counts and codes about the answer, under the rules of 4.2. `ask-service` sends `evidence_state`, `envelope_count`, `fact_count`, `citation_count`, `evidence_dropped`, `citations_dropped`, `model_route`, `model`, `operations`, `gateway_refs` |

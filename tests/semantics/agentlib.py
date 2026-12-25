@@ -1527,6 +1527,9 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
     for path, value in walk_values(question):
         if isinstance(value, str) and CELL_PLACEHOLDER_RE.search(value):
             out.append(Finding("placeholder", f"{name}{path}: only {{cell}} and {{CELL}} may stand in braces"))
+    if question.get("time") == "fixed" and list(question.get("use") or []) != ["routing"]:
+        # generated-layout.md 4.5 (branch 39): an entry for an earlier date is a routing example only.
+        out.append(Finding("question_rule", f"{name}: an entry with time fixed has use [routing] only"))
 
     expect = question["expect"]
     operation = expect["operation"]

@@ -192,6 +192,10 @@ def test_case_20_local_model_stopped(make_gateway):
     gw = make_gateway(LOCAL_ROUTE="llama", LOCAL_LLM_URL="http://127.0.0.1:9", backends={"hosted": hosted})
     token, claims = gw.session()
     assert gw.open(token, claims).status_code == 201
+    # something looked up, so the step calls the model (a run that looked nothing up is refused
+    # no_approved_query without a model call, 6.3, branch 39)
+    envelope = gw.tokens.envelope(claims, statements=[])
+    gw.hand_back(token, claims, [{"request_id": None, "envelope": envelope, "error_code": None}])
     response = gw.step(token, claims)
     assert response.status_code == 503 and error_code(response) == "local_llm_unavailable"
     answer = gw.answer(token, claims).json()

@@ -23,7 +23,7 @@ const PORTAL_CODES = [
   // 8.4
   "no_build_for_time_pair", "build_too_stale", "build_unavailable", "build_failed", "no_free_slot",
   "queue_cap_reached", "row_cap_exceeded", "no_model_permitted", "build_not_ready", "time_pair_not_allowed",
-  "live_needs_latest", "live_db_unavailable", "model_refused", "xregion_broker_unavailable",
+  "live_needs_latest", "live_db_unavailable", "model_refused", "no_approved_query", "xregion_broker_unavailable",
   "xregion_budget_exhausted", "xregion_remote_invalid", "xregion_leg_unknown", "policy_unavailable",
   "session_state_unavailable", "run_failed", "transcript_too_large", "answer_not_recorded", "run_interrupted",
   "cancelled", "stream_interrupted",
@@ -33,6 +33,17 @@ describe("the refusal table", () => {
   it("has an entry for every code of portal.md sections 6, 7.4, 7.7 and 8.4", () => {
     const missing = PORTAL_CODES.filter((code) => !Object.hasOwn(REFUSALS, code));
     expect(missing).toEqual([]);
+  });
+
+  it("shows the platform's whole sentence for no_approved_query (branch 39), and its own part without it", () => {
+    const whole =
+      "This agent has no approved query for this kind of question, so nothing was looked up. It can answer: Issuers with their peers.";
+    expect(refusalText("no_approved_query", whole)).toEqual({ sentence: whole, action: "new_question" });
+    expect(refusalText("no_approved_query", "")).toEqual({
+      sentence: "This agent has no approved query for this kind of question, so nothing was looked up.",
+      action: "new_question",
+    });
+    expect(refusalText("no_approved_query", "Anything else.").sentence).not.toContain("Anything else");
   });
 
   it("uses the sentences and actions of web.md section 6", () => {

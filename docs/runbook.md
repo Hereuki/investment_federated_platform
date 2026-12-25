@@ -78,7 +78,9 @@ too), every `ifp/*` image removed, no container of the project left.
 
 ### 3.1 Images
 
-**Third-party images**, pulled by `docker pull` before the build (each alone, one after the other):
+**Third-party images**, pulled by `docker pull` before the build (each alone, one after the other).
+Since branch 39 every one is pinned by digest (`docs/contracts/topology.yaml`, `images.third_party`
+and `images.base_images`); a build pulls exactly those digests, whatever the tag names today:
 
 | Image | Size | Pull time |
 |---|---|---|

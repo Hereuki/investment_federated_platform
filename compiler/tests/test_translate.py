@@ -163,7 +163,7 @@ def test_the_empty_schema_has_the_tables_the_mappings_read():
 
 def test_every_graph_template_of_the_release_carries_its_stored_sql(real):
     templates = T.graph_templates(real.files)
-    assert len(templates) == 28
+    assert len(templates) == 35  # 28, and branch 39: suppliers of suppliers, three counts of research, three of ops
     assert all(isinstance(t.get("translated_sql"), dict) for t in templates.values())
 
 
@@ -180,7 +180,7 @@ def _files():
 def test_read_back_keeps_a_member_whose_basis_is_unchanged():
     files = _files()
     kept, notes = T.read_back(files, files)
-    assert len(kept) == 28 and notes == []
+    assert len(kept) == 35 and notes == []  # 28 until branch 39
 
 
 def test_read_back_drops_a_member_when_the_template_changed():
@@ -190,7 +190,7 @@ def test_read_back_drops_a_member_when_the_template_changed():
     template["sparql"] = template["sparql"].replace("ORDER BY ?holding", "ORDER BY DESC(?holding)")
     changed[path] = json.dumps(template).encode("utf-8")
     kept, notes = T.read_back(changed, files)
-    assert path not in kept and len(kept) == 27
+    assert path not in kept and len(kept) == 34
     assert notes == [f"generated/{path}: translated_sql dropped, its template, mapping, ontology or build tables "
                      "changed; write it again with build --translate (compiler/README.md)"]
 
@@ -201,7 +201,7 @@ def test_read_back_drops_the_members_of_a_contract_whose_mapping_or_ontology_cha
     changed = dict(files, **{what: files[what] + b"\n# changed\n"})
     kept, notes = T.read_back(changed, files)
     assert not any(path.startswith("templates/risk/") for path in kept)
-    assert len(notes) == 5 and len(kept) == 23
+    assert len(notes) == 5 and len(kept) == 30
 
 
 def test_read_back_drops_when_the_build_tables_change_and_not_for_other_plan_changes():
@@ -209,7 +209,7 @@ def test_read_back_drops_when_the_build_tables_change_and_not_for_other_plan_cha
     plan = json.loads(files[path])
     plan["chunks"] = []  # no table a mapping reads
     kept, _ = T.read_back(dict(files, **{path: json.dumps(plan).encode("utf-8")}), files)
-    assert len(kept) == 28
+    assert len(kept) == 35
     plan["nodes"][0]["columns"].append({"name": "extra", "type": "text"})
     kept, notes = T.read_back(dict(files, **{path: json.dumps(plan).encode("utf-8")}), files)
     assert not any(p.startswith("templates/risk/") for p in kept) and len(notes) == 5

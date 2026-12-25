@@ -9,9 +9,10 @@ answer.
   cannot cause them, so tests/e2e/checks/web15_refusals.sh causes each on a platform nobody else
   uses, names it in WEB15_CAUSED and runs its case here, then puts the platform back (branch
   37). In any other run they are skipped with that reason.
-- No model permitted cannot be caused on this build at all (the local route is always permitted
-  and available; with opa stopped the turn ends policy_unavailable earlier): skipped with that
-  reason. Their sentences,
+- No model permitted (branch 39): the local model stopped; the gateway's health check reports the
+  local route unavailable, and no other route is permitted or configured. Caused the same way by
+  tests/e2e/checks/web15_refusals.sh (local-llm-eu stopped, the real local model only). Their
+  sentences,
   references and actions are also proven at L1 (portal/web src/screens/history.test.tsx, "the
   refusals of WEB-15", against the platform's own error bodies).
 """
@@ -51,7 +52,7 @@ def test_web_15_not_entitled_forced_context_id(signed_in, world):
     assert portal.question_box().input_value() == question
 
 
-# The four refusals that need a part of the platform old, missing or stopped. A browser cannot
+# The refusals that need a part of the platform old, missing or stopped. A browser cannot
 # cause them, so the operator does it (tests/e2e/checks/web15_refusals.sh, on a platform nobody
 # else uses) and names the case in WEB15_CAUSED; then the case asks and reads the refusal. Without
 # that the case is skipped with its reason (their L1 part: portal/web history.test.tsx).
@@ -66,10 +67,9 @@ CASES = {
     "no_model_permitted": ("rob.risk", "Mandate M-EU-001 (EU)", None, "no_model_permitted",
                            "No language model is permitted for this data in this cell, or the permitted one is not "
                            "running.",
-                           "cannot be caused on this build: the local route is always available (llm-gateway "
-                           "available.local) and every rule of the routing table permits it; stopping opa-<cell> "
-                           "gives policy_unavailable instead (measured in branch 37). The refusal itself: POL-14, "
-                           "the gateway's L1 tests and history.test.tsx"),
+                           "needs the local model of the cell stopped on a platform with the real local model "
+                           "(llm-gateway's health check reports the local route unavailable, branch 39; "
+                           "no_model_permitted)"),
     "feed_not_running": ("tom.trader", "Mandate M-EU-001 (EU)", LIVE_QUESTION, "live_db_unavailable",
                          "The live price feed cannot be read right now.",
                          "needs the live price database of the cell stopped (live_db_unavailable)"),

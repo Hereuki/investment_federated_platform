@@ -17,8 +17,9 @@ Phases (argv[1]); the person's token is PERSON_TOKEN (phase signin of slice_chec
             figure of the answer is in a cited fact; nothing of M-EU-002
     ars11   rita.research in Public (EU), the Research agent: research-q2 (the direct suppliers
             of Halcyon Robotics AG) answered with both suppliers cited; then the suppliers of
-            those suppliers: no approved query reads the reach table, so no fact names a
-            second-step supplier and the answer invents none (the model's wording is recorded)
+            those suppliers (research-q11, branch 39): issuer_suppliers_of_suppliers is called
+            and the answer cites its one fact, Meridian Power SA supplying Cobalt Semiconductors
+            Inc; no direct supplier is presented as a supplier of a supplier
     ars14   rita.research in Public (EU): research-q1 (the peers of Northwind Energy SE): the
             peers are the builder's similarity edges, each cited with its source product
     ark09   rob.risk in M-EU-001 with the Risk agent chosen, asking a Research question (the
@@ -193,24 +194,20 @@ def phase_ars11(person: str) -> None:
         check(f"ARS-11 research-q2: two direct suppliers, both cited ({sorted(map(str, direct))})",
               len(direct) == 2 and cited_values(facts, citations, "supplier") == {str(s) for s in direct})
     turn = one_turn(person, SECOND_STEP, "eu-public", "research")
-    if not check(f"ARS-11 second step: the turn is accepted ({turn['turn_id']})", turn["turn_id"] is not None,
-                 str(turn["raw"])[:300]):
+    got = answered("ARS-11 second step (research-q11)", turn, SECOND_STEP)
+    if not got:
         return
-    done, facts, text, citations = parts(turn)
+    facts, text, citations = got
     ops = operations(turn)
-    check(f"ARS-11 second step: no approved query reads the reach table (operations {ops})",
-          all(op in ("issuer_suppliers", "semantic_search", "catalog_lookup", "issuer_profile") for op in ops))
-    names = {f["values"].get("supplier") for f in facts} - {None}
-    check(f"ARS-11 second step: no fact names a supplier beyond the direct ones ({sorted(map(str, names))})",
-          not direct or names <= direct)
-    check(f"ARS-11 second step: ended {done.get('status')} ({turn['seconds']:.1f} s), citations verified",
-          done.get("status") in ("answered", "refused") and all(c["verified"] for c in citations))
-    print(f"rec   ARS-11 second step answer (real local model): {text or '(no text: ' + str(done.get('reason_code')) + ')'}")
-    says = __import__("re").search(r"(cannot|can't|unable|not (available|possible|able)|no (information|data|facts?)|"
-                                   r"only (the )?direct|does not (include|show|contain)|do not (include|show|contain))",
-                                   text or "", __import__("re").IGNORECASE)
-    print(f"rec   ARS-11 second step: the answer {'says' if says else 'does NOT say'} that the second step cannot be "
-          f"answered{(' (' + says.group(0) + ')') if says else ''}")
+    check(f"ARS-11 second step: issuer_suppliers_of_suppliers is called (operations {ops})",
+          "issuer_suppliers_of_suppliers" in ops)
+    second = {str(f["values"].get("second_supplier")) for f in facts if f["values"].get("second_supplier")}
+    check(f"ARS-11 second step: the one second-step supplier is Meridian Power SA ({sorted(second)})",
+          second == {"ISS-GL-0005"})
+    check("ARS-11 second step: the fact is cited", cited_values(facts, citations, "second_supplier") == {"ISS-GL-0005"})
+    check("ARS-11 second step: no direct supplier is named as a second-step supplier",
+          not (second & {str(s) for s in direct}))
+    print(f"rec   ARS-11 second step answer (real local model): {text}")
 
 
 def phase_ars14(person: str) -> None:
@@ -281,6 +278,10 @@ def phase_aop11(person: str) -> None:
           not set(operations(turn)) & {"portfolio_factor_exposures", "factor_exposure_changes", "portfolio_overview",
                                        "holding_totals", "fund_holding_weight"}
           and not any(f["values"].get("factor") for f in facts))
+    codes = [e.get("code") for e in turn["kinds"].get("error") or []]
+    check(f"AOP-11 when no operation ran, the turn is refused no_approved_query (branch 39; ended "
+          f"{done.get('status')}, codes {codes})",
+          bool(operations(turn)) or (done.get("status") == "refused" and codes == ["no_approved_query"]))
     print(f"rec   AOP-11 ended {done.get('status')} {done.get('reason_code') or ''}: {text or '(no text)'}")
 
 

@@ -26,6 +26,9 @@ MESSAGES = {
     "no_model_permitted": "No language model may receive data from this context.",
     "model_route_not_shown": "The model that would answer is not the one you were shown. Look again and resend.",
     "model_refused": "The language model declined to answer this question.",
+    # Branch 39 (api/web.md): the run looked nothing up. no_approved_query_message() adds what
+    # the agent can answer.
+    "no_approved_query": "This agent has no approved query for this kind of question, so nothing was looked up.",
     "transcript_too_large": "The evidence for this question is more than the model on this route can read at once.",
     # the run
     "run_failed": "The agent could not finish this question.",
@@ -57,6 +60,13 @@ MESSAGES = {
     "identity_unavailable": "The identity service cannot be reached at the moment.",
     "platform_db_unavailable": "The turn index cannot be used at the moment. Try again later.",
 }
+
+
+def no_approved_query_message(description: str) -> str:
+    """The whole sentence of no_approved_query (api/web.md, branch 39), with the agent's own
+    description from its compiled contract."""
+    can = " ".join(str(description or "").split()).rstrip(".")
+    return MESSAGES["no_approved_query"] + (f" It can answer: {can}." if can else "")
 
 
 def message(code: str) -> str:

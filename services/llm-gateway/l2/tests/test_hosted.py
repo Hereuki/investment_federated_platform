@@ -64,9 +64,12 @@ def test_llm_20_a_normal_answer_through_llm_egress(ready):
     token, claims, opened = public_run("What is the profile of issuer ISS-GL-0001?")
     assert (opened["route"], opened["plan_mode"]) == ("hosted", "model")
     step = gw.step(token, claims)
-    assert step.status_code == 200 and step.json()["kind"] == "final", step.text
+    # The fake answers without asking for a tool: since branch 39 the run looked nothing up and
+    # ends refused no_approved_query (api/llm-gateway.md 6.3); the text is not released.
+    assert step.status_code == 200 and step.json()["kind"] == "refused", step.text
     answer = gw.answer(token, claims).json()
-    assert answer["status"] == "final" and answer["answer"]["text"] == NOTHING
+    assert answer["status"] == "refused" and answer["refusal"]["code"] == "no_approved_query"
+    assert answer["answer"]["text"] is None and answer["envelopes"] == []
     received = fake_requests()
     assert len(received) == 1 and received[0]["body"]["model"] == "claude-opus-5-5"
     assert "x-api-key" not in received[0]["headers"] and "authorization" not in received[0]["headers"]

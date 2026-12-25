@@ -13,7 +13,7 @@
 #
 # This image is a developer tool. It is not part of "docker compose up".
 
-FROM python:3.13-slim AS base
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
 WORKDIR /work
 COPY tools/render.requirements.txt tools/render.requirements.txt
@@ -45,4 +45,12 @@ FROM check AS test
 COPY docs/contracts/tokens.md docs/contracts/tokens.md
 COPY .gitattributes .gitignore .dockerignore ./
 COPY tests/compose/ tests/compose/
+# CPS-09 reads the barrier suite's list of blocked pairs; CPS-31 reads every Dockerfile and Compose
+# file of the repository (branch 39). They come from the build context through a mount, as above.
+COPY tests/wall/app/cases.py tests/wall/app/cases.py
+RUN --mount=type=bind,target=/repo cd /repo && \
+    find . \( -name .git -o -name .claude -o -name node_modules \) -prune -o -type f \
+      \( -name Dockerfile -o -name 'Dockerfile.*' -o -name '*.Dockerfile' -o -name 'compose*.yaml' -o -name 'compose*.yml' \) \
+      -print | while read -r f; do mkdir -p "/work/repo-files/$(dirname "$f")" && cp "$f" "/work/repo-files/$f"; done
+ENV IFP_REPO_FILES=/work/repo-files
 RUN python -m pytest -q -p no:cacheprovider tests/compose

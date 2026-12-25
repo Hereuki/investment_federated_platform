@@ -632,6 +632,132 @@
         "summary": "Facts about data products."
       }
     },
+    "/v1/research/instrument_count": {
+      "post": {
+        "description": "Counts the instruments this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+        "operationId": "instrument_count",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of instruments in this view."
+      }
+    },
+    "/v1/research/issuer_count": {
+      "post": {
+        "description": "Counts the issuers this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+        "operationId": "issuer_count",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of issuers in this view."
+      }
+    },
+    "/v1/research/issuer_count_by_sector": {
+      "post": {
+        "description": "Counts the issuers this view holds in each sector node they are classified in (the industry, the third level of the stand-in sector hierarchy), as of the view's time pair, the largest number first. It takes no parameter.",
+        "operationId": "issuer_count_by_sector",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of issuers in this view in each sector."
+      }
+    },
     "/v1/research/issuer_deal_events": {
       "post": {
         "description": "Returns the deal events in this view whose target is the given issuer, with their status (pending, completed or withdrawn), headline and, when known, indicative value. Deal events sit behind a restricted list; a view without that list holds none.",
@@ -1030,6 +1156,56 @@
           }
         },
         "summary": "Suppliers of one issuer."
+      }
+    },
+    "/v1/research/issuer_suppliers_of_suppliers": {
+      "post": {
+        "description": "Returns the issuers that supply the direct suppliers of the given issuer, as of the view's time pair: one row per pair of a direct supplier and one of its own suppliers. The revenue share is the part of the second supplier's revenue that comes from the direct supplier, in percent. A supplier link without a revenue share is not returned. No row means that no direct supplier of the issuer has a supplier recorded in this view.",
+        "operationId": "issuer_suppliers_of_suppliers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Id of the issuer whose supply chain is followed, for example ISS-GL-0042",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Suppliers of the suppliers of one issuer (the second step of its supply chain)."
       }
     },
     "/v1/research/request_build": {

@@ -14,6 +14,23 @@
   "max_steps": 6,
   "operations": [
     {
+      "aggregate": true,
+      "cross_region": false,
+      "name": "instrument_count",
+      "summary": "Number of instruments in this view."
+    },
+    {
+      "aggregate": true,
+      "cross_region": false,
+      "name": "issuer_count",
+      "summary": "Number of issuers in this view."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_count_by_sector",
+      "summary": "Number of issuers in this view in each sector."
+    },
+    {
       "aggregate": false,
       "name": "issuer_deal_events",
       "summary": "Deal events that target one issuer."
@@ -52,6 +69,11 @@
       "aggregate": false,
       "name": "issuer_suppliers",
       "summary": "Suppliers of one issuer."
+    },
+    {
+      "aggregate": false,
+      "name": "issuer_suppliers_of_suppliers",
+      "summary": "Suppliers of the suppliers of one issuer (the second step of its supply chain)."
     }
   ],
   "owner": "research-team",

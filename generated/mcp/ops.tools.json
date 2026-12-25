@@ -41,6 +41,26 @@
       "name": "catalog_lookup"
     },
     {
+      "description": "Number of funds in this view. Counts the funds this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "fund_count"
+    },
+    {
+      "description": "Number of funds in this view by country of domicile. Counts the funds this view holds in each jurisdiction (country) they are domiciled in, as of the view's time pair, the largest number first. It takes no parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "fund_count_by_domicile"
+    },
+    {
       "description": "The holdings of one fund. Returns every holding of the given fund's portfolio with its quantity and its weight (percent of portfolio value), as of the view's time pair, the largest weight first.",
       "inputSchema": {
         "additionalProperties": false,
@@ -111,6 +131,16 @@
         "type": "object"
       },
       "name": "funds_by_domicile"
+    },
+    {
+      "description": "Number of instruments in this view. Counts the instruments this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "instrument_count"
     },
     {
       "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",

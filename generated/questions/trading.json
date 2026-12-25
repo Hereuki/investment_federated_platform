@@ -144,6 +144,28 @@
         "us"
       ],
       "expect": {
+        "operation": "series_at",
+        "parameters": {
+          "limit": 1,
+          "series": "EOD-INS-GL-0001"
+        }
+      },
+      "id": "trading-q3-fixed",
+      "question": "What is the latest price of Northwind Energy SE?",
+      "scopes": [
+        "m001"
+      ],
+      "time": "fixed",
+      "use": [
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "operation": "portfolio_positions",
         "parameters": {
           "portfolio": "PRT-{CELL}-M001"

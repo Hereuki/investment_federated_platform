@@ -253,6 +253,7 @@ schemas:
           provenance_of: { $ref: "#/$defs/variable" }
           limit: { type: integer, minimum: 1, maximum: 1000 }
       aggregate: { type: boolean }
+      cross_region: { const: false }   # branch 39: a total that stays in its cell (layout 4.4)
 
   # 4.5 questions.yaml. "cells": the cells an entry holds for; without it
   # the entry holds in both cells.
@@ -274,7 +275,7 @@ schemas:
             question: { type: string, minLength: 10, maxLength: 300, pattern: "^[^\\n]*$" }
             scopes: { type: array, minItems: 1, uniqueItems: true, items: { $ref: "#/$defs/wall_scope" } }
             cells: { type: array, minItems: 1, uniqueItems: true, items: { enum: [eu, us] } }
-            time: { const: latest }
+            time: { enum: [latest, fixed] }   # fixed: a routing example for an earlier date (layout 4.5, branch 39)
             use:
               type: array
               minItems: 1

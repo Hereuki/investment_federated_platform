@@ -69,11 +69,9 @@ def test_dbp_05_the_server_is_postgresql_18():
     assert scratch("SHOW server_version")[0]["server_version"].startswith("18")
 
 
-@pytest.mark.xfail(strict=True, reason="measured: the platform's database image (deploy/images/postgres) lets "
-                   "'postgres' sign in over the network with POSTGRES_PASSWORD (the same finding as "
-                   "registry-api, README item 21). Not part of catalog-api; expected to fail until the "
-                   "image is changed (branch 37 feat/proof-clean-run-and-runbook or a fix of the image).")
 def test_dbp_04_the_superuser_does_not_sign_in_over_the_network():
+    """deploy/db/platform/02_superuser_local_only.sql (branch 39): the superuser has no password
+    after the first start, so no network sign-in works, not even with POSTGRES_PASSWORD."""
     assert refused("postgres", "postgres", password=os.environ["POSTGRES_PASSWORD"])
     assert refused("postgres", "catalog", password=os.environ["POSTGRES_PASSWORD"])
 

@@ -89,6 +89,131 @@
         "us"
       ],
       "expect": {
+        "fact_count": 1,
+        "facts": [
+          {
+            "values": {
+              "issuer": "ISS-GL-0042",
+              "revenue_share_pct": "4.0",
+              "second_supplier": "ISS-GL-0005",
+              "second_supplier_name": "Meridian Power SA",
+              "supplier": "ISS-GL-0003",
+              "supplier_name": "Cobalt Semiconductors Inc"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-",
+          "ISS-GL-0006"
+        ],
+        "operation": "issuer_suppliers_of_suppliers",
+        "parameters": {
+          "issuer": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q11",
+      "question": "Which suppliers do the suppliers of Halcyon Robotics AG depend on?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_count",
+        "parameters": {}
+      },
+      "id": "research-q12",
+      "question": "How many issuers do you have in the database?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "facts": [
+          {
+            "values": {
+              "sector": "SEC-A1a",
+              "sector_code": "A1a"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "issuer_count_by_sector",
+        "parameters": {}
+      },
+      "id": "research-q14",
+      "question": "How many issuers are there in each sector?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "instrument_count",
+        "parameters": {}
+      },
+      "id": "research-q15",
+      "question": "How many instruments are in the view?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "fact_count": 2,
         "facts": [
           {

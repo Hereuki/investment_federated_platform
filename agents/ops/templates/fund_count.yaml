@@ -1,0 +1,17 @@
+operation: fund_count
+version: 1.0.0
+summary: Number of funds in this view.
+description: >-
+  Counts the funds this view holds, as of the view's time pair: one number for the whole view,
+  behind the same walls as every other answer. It takes no parameter.
+parameters: []
+result:
+  subject: { label: "Funds in this view" }
+  columns:
+    - { name: counted_in, var: counted_in, type: enum, values: [view] }
+    - { name: fund_count, var: fund_count, type: integer }
+    - { name: group_size, var: group_size, type: integer }
+  statement: "This view holds {fund_count} funds."
+  limit: 1
+aggregate: true
+cross_region: false   # a count of this view: it stays in its cell (generated-layout.md 4.4, branch 39)

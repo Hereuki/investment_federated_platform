@@ -139,7 +139,9 @@ def load_team(agent: str, surface: str, team_dir: str = TEAM_DIR) -> Team:
     for item in contract.get("operations") or []:
         if not isinstance(item, dict) or not _NAME.fullmatch(str(item.get("name"))):
             raise TeamProblem("the compiled contract lists an operation without a name")
-        operations[item["name"]] = item.get("aggregate") is True
+        # True for a total that may be asked of the other cell; a total with cross_region false
+        # stays in its cell and has no __other_region form (layout 4.4, branch 39).
+        operations[item["name"]] = item.get("aggregate") is True and item.get("cross_region") is not False
     platform = tuple(sorted(contract.get("platform_operations") or []))
     if not operations:
         raise TeamProblem("the compiled contract lists no operation")

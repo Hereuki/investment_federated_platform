@@ -56,6 +56,7 @@ The type check and the unit tests also run when the front door is built
 | W20 | the sentence, reference and action are the same as HTTP error and as `error` event | `screens.test.tsx` (HTTP 403 with reference); `conversation.test.tsx` (event with reference and "Try again"); one component, `RefusalPanel` |
 | W21 | a code missing from the table: its `message` and "(code: ...)" | `text.test.ts` |
 | - | every code of portal.md 6, 7.4, 7.7 and 8.4 has an entry in `src/text/refusals.ts` | `text.test.ts` |
+| - | branch 39: `no_approved_query` shows the platform's whole sentence (what the agent can answer), its own first part when the message is missing or other; action "New question" | `text.test.ts` "shows the platform's whole sentence for no_approved_query" (L1, branch 39: 254 passed) |
 | W22 | `no_build_for_time_pair`: "Build one" only with `can_build` | `conversation.test.tsx` (false); `buildOne.test.tsx` (true, and the build flow itself, WEB-14) |
 | W23 | 401 on any call: data dropped, `/signin?next=<route>` | `http.test.ts`; `screens.test.tsx` |
 | W25 | 403 `csrf_failed`: one `GET /api/v1/me`, one retry, then the error | `http.test.ts` |

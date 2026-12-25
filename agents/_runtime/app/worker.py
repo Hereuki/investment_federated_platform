@@ -53,6 +53,9 @@ class Run:
         self.question = start["question"]
         self.plan_mode = start["plan_mode"]
         self.cross_region = start["cross_region"] is True
+        # The session token's time mode (tp.mode); it picks among routing entries of the same
+        # question in guided mode (plan.same_time, branch 39).
+        self.time_mode = "fixed" if start.get("time_mode") == "fixed" else "latest"
         self.cell = start["cell"]
         self.scope = start["scope"]
         self.surface = start["surface"]
@@ -128,7 +131,7 @@ class Run:
     async def guided(self) -> str:
         self.stage("planning")
         chosen = plan.choose(self.team, self.question, cell=self.cell, scope=self.scope,
-                             cross_region=self.cross_region, limit=self.max_operations)
+                             cross_region=self.cross_region, limit=self.max_operations, time_mode=self.time_mode)
         results: list[dict] = []
         if chosen.lookups and len(chosen.choices) < self.max_operations:
             parameters = plan.lookup_parameters(self.team, self.question)

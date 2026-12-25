@@ -310,6 +310,12 @@ for kind in identity record serving live platform audit portal; do
     refuse "46 [live] the superuser cannot sign in over the network, not even with its password" \
            as postgres test-superuser postgres 'SELECT 1'
   fi
+  if [ "$kind" = "platform" ]; then
+    refuse "47 [platform] the superuser cannot sign in over the network, not even with its password" \
+           as postgres test-superuser postgres 'SELECT 1'
+    refuse "47 [platform] nor to the registry database" \
+           as postgres test-superuser registry 'SELECT 1'
+  fi
   if [ "$kind" = "portal" ]; then
     check "7 [portal] portal_owner can create a table in schema public" \
           as portal_owner test-portal-owner portal "CREATE TABLE public.t_probe (id int); DROP TABLE public.t_probe;"

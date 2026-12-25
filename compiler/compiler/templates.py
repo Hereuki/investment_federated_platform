@@ -262,6 +262,9 @@ def check(view: ContractView, operation: str, text: str, spec: dict) -> list[tup
     for key in ("summary", "result", "parameters", "aggregate"):
         if key not in spec:
             out.append(("parameter_mismatch", f"the .yaml file needs the key {key}"))
+    if "cross_region" in spec and (spec.get("cross_region") is not False or not spec.get("aggregate")):
+        # generated-layout.md 4.4 (branch 39): a total that stays in its cell says cross_region: false
+        out.append(("aggregate_rule", "cross_region is only written as false, and only on a total (aggregate: true)"))
     if out:
         return out
     params = spec.get("parameters") or []
@@ -575,7 +578,9 @@ def compile_template(view: ContractView, contract: str, operation: str, text: st
                 item[key] = parameter[key]
         parameters.append(item)
     subject = result.get("subject") or {}
+    stays = {"cross_region": False} if total and spec.get("cross_region") is False else {}
     return {
+        **stays,
         "aggregate": total,
         "contract": contract,
         "identity_check": True,

@@ -17,7 +17,7 @@
 # ---------------------------------------------------------------------------
 # render: the bundle from policy/ and the contracts, and the Python test tools
 # ---------------------------------------------------------------------------
-FROM python:3.13-slim AS render
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS render
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -27,7 +27,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/work/libs/ifp_common
 COPY policy/requirements-test.txt /work/policy/requirements-test.txt
 RUN pip install --no-deps -r /work/policy/requirements-test.txt && pip check
-COPY --from=openpolicyagent/opa:1.23.3 /opa /usr/local/bin/opa
+COPY --from=openpolicyagent/opa:1.23.3@sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74 /opa /usr/local/bin/opa
 WORKDIR /work
 COPY policy/ policy/
 COPY agents/ agents/
@@ -53,7 +53,7 @@ COPY --from=render /out/policy/ /
 # ---------------------------------------------------------------------------
 # opa-test: the rule tests, run by the OPA image itself (POL-01). No shell: exec form.
 # ---------------------------------------------------------------------------
-FROM openpolicyagent/opa:1.23.3 AS opa-test
+FROM openpolicyagent/opa:1.23.3@sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74 AS opa-test
 COPY --from=render /out/policy/bundle/ /policy/bundle/
 COPY --from=render /out/rego-tests/ /policy/tests/
 COPY generated/policy/bundle/ /policy/generated-bundle/
@@ -78,7 +78,7 @@ RUN python -m pytest -q -s -rsxX -p no:cacheprovider --basetemp=/tmp/pytest poli
 # client): two steps, so that a closed port leaves the query without a result and exits 1
 # (topology.yaml, healthchecks.opa; timing from healthcheck_timing).
 # ---------------------------------------------------------------------------
-FROM openpolicyagent/opa:1.23.3 AS runtime-base
+FROM openpolicyagent/opa:1.23.3@sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74 AS runtime-base
 USER 1000:1000
 EXPOSE 8181
 HEALTHCHECK --interval=30s --timeout=5s --retries=4 --start-period=120s --start-interval=2s \

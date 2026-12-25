@@ -934,6 +934,7 @@ The portal relays them; it produces only `stream_interrupted`. The wording a per
 | `time_pair_not_allowed` | `refused` | the time pair cannot be built (for example a known-at moment in the future) |
 | `live_needs_latest`, `live_db_unavailable` | `refused` | a live value was needed with a fixed time pair; the live store cannot be reached |
 | `model_refused` | `refused` | the model declined to answer. The refusal is filed: `audit_ref` is a receipt reference |
+| `no_approved_query` | `refused` | (branch 39) the agent has no approved query for this kind of question; nothing was looked up. `message` names what the agent can answer. The refusal is filed: `audit_ref` is a receipt reference |
 | the cross-region codes (`xregion_broker_unavailable`, `xregion_budget_exhausted`, `xregion_remote_invalid`, `xregion_leg_unknown`, and the remote cell's refusal) | `refused` | totals from the other cell could not be added (`xregion-broker.md`, 6.1) |
 | `policy_unavailable`, `audit_unavailable`, `session_state_unavailable`, `<callee>_unavailable` | `failed` | a platform service could not be reached; nothing was done without its check |
 | `run_failed` | `failed` | the agent run broke or ran too long |

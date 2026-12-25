@@ -49,6 +49,24 @@ questions:
       fact_count: 2
       must_not_contain: ["WALLMARK-"]
 
+  # The second step of the supply chain (ARS-11; branch 39): Meridian Power SA
+  # supplies Cobalt Semiconductors Inc, one of the two suppliers of Halcyon
+  # Robotics AG (demo-world.md, 7.1); Tessel Precision KK has no supplier.
+  - id: research-q11
+    question: "Which suppliers do the suppliers of Halcyon Robotics AG depend on?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: issuer_suppliers_of_suppliers
+      parameters: { issuer: ISS-GL-0042 }
+      facts:
+        - values: { issuer: ISS-GL-0042, supplier: ISS-GL-0003, supplier_name: "Cobalt Semiconductors Inc",
+                    second_supplier: ISS-GL-0005, second_supplier_name: "Meridian Power SA",
+                    revenue_share_pct: "4.0" }
+      fact_count: 1
+      must_not_contain: ["WALLMARK-", "ISS-GL-0006"]
+
   - id: research-q3
     question: "Who chairs the board of Northwind Energy SE, and what is its ESG score?"
     scopes: [public, rl01]
@@ -230,3 +248,58 @@ questions:
       facts:
         - values: { term: "ifp:Issuer", kind: class, label: "Issuer" }
       fact_count: 1
+
+  # --- Counts (branch 39, plan item B) ------------------------------------------
+  # One number: the 60 issuers of the demo world (6 planted and 54 coined), all
+  # behind no wall, in both scopes; the sample world of the semantic tests holds
+  # only the planted ones, so the number is checked on the stack. The question
+  # as a trader asked it (the trace of branch 39).
+  - id: research-q12
+    question: "How many issuers do you have in the database?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: issuer_count
+      parameters: {}
+      facts: []
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  - id: research-q13
+    question: "Count all issuers"
+    scopes: [public, rl01]
+    time: latest
+    use: [routing]
+    expect:
+      operation: issuer_count
+      parameters: {}
+      facts: []
+
+  # The sector nodes issuers are classified in; how many issuers each holds is
+  # generated, so no number is fixed. Industry A1a holds the planted issuers of
+  # Northwind Energy SE's peer group.
+  - id: research-q14
+    question: "How many issuers are there in each sector?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: issuer_count_by_sector
+      parameters: {}
+      facts:
+        - values: { sector: SEC-A1a, sector_code: "A1a" }
+      must_not_contain: ["WALLMARK-"]
+
+  # The instruments are generated: one number, no value fixed.
+  - id: research-q15
+    question: "How many instruments are in the view?"
+    scopes: [public, rl01]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: instrument_count
+      parameters: {}
+      facts: []
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]

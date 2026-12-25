@@ -29,14 +29,14 @@ def run_job(extra_env):
 # ---- what it must do
 
 def test_01_enough_memory_and_disk_gives_the_one_ok_line():
-    lines = check.report(int(47.0 * GB), int(112.4 * GB), 12)
+    lines = check.report(int(47.0 * GB), int(112.4 * GB), 12, min_memory_gb=32)
     assert lines == ["preflight: Docker has 47.0 GB of memory, 112.4 GB of free disk, 12 processors. OK."]
 
 
 def test_02_too_little_memory_gives_the_memory_warning_with_both_numbers():
-    lines = check.report(int(15.6 * GB), int(112.4 * GB), 8)
+    lines = check.report(int(15.6 * GB), int(112.4 * GB), 8, min_memory_gb=32)
     assert lines == [
-        "WARNING: Docker has only 15.6 GB of memory. The platform is sized for 48 GB and needs at least 32 GB.",
+        "WARNING: Docker has only 15.6 GB of memory. The platform is sized for 32 GB and needs at least 32 GB.",
         "         Containers may be stopped by the system and answers will be slow.",
         "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
         "preflight: Docker has 15.6 GB of memory, 112.4 GB of free disk, 8 processors. Starting anyway.",
@@ -44,7 +44,7 @@ def test_02_too_little_memory_gives_the_memory_warning_with_both_numbers():
 
 
 def test_03_too_little_disk_gives_the_disk_warning():
-    lines = check.report(int(47.0 * GB), int(12.3 * GB), 8)
+    lines = check.report(int(47.0 * GB), int(12.3 * GB), 8, min_memory_gb=32)
     assert lines == [
         "WARNING: Docker has only 12.3 GB of free disk. At least 30 GB are needed for images, models and data.",
         "         Free space or raise the disk limit in Docker Desktop (Settings > Resources).",
@@ -60,16 +60,17 @@ def test_04_an_unreadable_memory_file_says_could_not_read_and_goes_on(tmp_path):
 
 
 def test_05_both_too_small_gives_both_blocks_then_the_same_last_line():
-    lines = check.report(int(15.6 * GB), int(12.3 * GB), 8)
+    lines = check.report(int(15.6 * GB), int(12.3 * GB), 8, min_memory_gb=32)
     assert [line for line in lines if line.startswith("WARNING:")] == [lines[0], lines[3]]
     assert lines[-1] == "preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway."
     assert len(lines) == 6
 
 
 def test_06_exactly_the_minimum_is_enough_and_one_byte_less_is_not():
-    assert check.report(32 * GB, 30 * GB, 4)[-1].endswith("OK.")
-    assert check.report(32 * GB - 1, 30 * GB, 4)[-1].endswith("Starting anyway.")
-    assert check.report(32 * GB, 30 * GB - 1, 4)[-1].endswith("Starting anyway.")
+    assert check.report(32 * GB, 30 * GB, 4, 32, 30, 4)[-1].endswith("OK.")
+    assert check.report(32 * GB - 1, 30 * GB, 4, 32, 30, 4)[-1].endswith("Starting anyway.")
+    assert check.report(32 * GB, 30 * GB - 1, 4, 32, 30, 4)[-1].endswith("Starting anyway.")
+    assert check.report(32 * GB, 30 * GB, 3, 32, 30, 4)[-1].endswith("Starting anyway.")
 
 
 def test_07_memtotal_is_read_in_bytes_and_gb_means_two_to_the_thirty(tmp_path):
@@ -84,7 +85,7 @@ def test_08_the_real_memory_and_disk_of_this_container_can_be_read():
 
 
 def test_09_the_job_prints_plain_text_only_and_exits_0():
-    result = run_job({"PREFLIGHT_MIN_MEMORY_GB": "1", "PREFLIGHT_MIN_DISK_GB": "1"})
+    result = run_job({"PREFLIGHT_MIN_MEMORY_GB": "1", "PREFLIGHT_MIN_DISK_GB": "1", "PREFLIGHT_MIN_CPUS": "1"})
     assert result.returncode == 0
     assert result.stderr == ""
     lines = result.stdout.splitlines()
@@ -93,9 +94,10 @@ def test_09_the_job_prints_plain_text_only_and_exits_0():
 
 
 def test_10_the_job_exits_0_when_the_machine_is_far_too_small():
-    result = run_job({"PREFLIGHT_MIN_MEMORY_GB": "999999", "PREFLIGHT_MIN_DISK_GB": "999999"})
+    result = run_job({"PREFLIGHT_MIN_MEMORY_GB": "999999", "PREFLIGHT_MIN_DISK_GB": "999999",
+                      "PREFLIGHT_MIN_CPUS": "999999"})
     assert result.returncode == 0
-    assert result.stdout.count("WARNING:") == 2
+    assert result.stdout.count("WARNING:") == 3
     assert result.stdout.rstrip().endswith("Starting anyway.")
 
 
@@ -120,7 +122,8 @@ def test_21_a_memory_file_without_a_number_is_not_a_crash(tmp_path):
 
 
 def test_22_a_disk_that_cannot_be_read_is_not_a_crash(tmp_path):
-    lines = run({}, meminfo(tmp_path, 47 * 1024 * 1024), str(tmp_path / "missing"))
+    lines = run({"PREFLIGHT_MIN_MEMORY_GB": "32", "PREFLIGHT_MIN_CPUS": "1"}, meminfo(tmp_path, 47 * 1024 * 1024),
+                str(tmp_path / "missing"))
     assert lines[0] == check.COULD_NOT_READ_DISK
     assert lines[-1].startswith("preflight: Docker has 47.0 GB of memory, an unknown amount of free disk")
 
@@ -134,3 +137,33 @@ def test_24_the_code_opens_no_network_connection(monkeypatch, tmp_path):
         raise AssertionError("preflight must not open a socket")
     monkeypatch.setattr(socket, "socket", refuse)
     run({}, meminfo(tmp_path, 47 * 1024 * 1024), "/")
+
+
+# ---- from branch 44 (drawing 07): the host figure and the processors (api/jobs.md 1)
+
+def test_30_the_default_minimum_is_the_host_figure_and_the_warning_names_both_figures():
+    assert check.DEFAULT_MIN_MEMORY_GB == 81 and check.DEFAULT_MIN_CPUS == 5
+    lines = check.report(int(62.7 * GB), int(112.4 * GB), 12)
+    assert lines[:4] == [
+        "WARNING: Docker has only 62.7 GB of memory. The platform is sized for 81 GB during the Neo4j",
+        "         migration (73 GB after it) and needs at least 81 GB.",
+        "         Containers may be stopped by the system and answers will be slow.",
+        "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
+    ]
+    assert lines[-1].endswith("Starting anyway.")
+    assert check.report(81 * GB, 112 * GB, 12)[-1].endswith("OK.")
+
+
+def test_31_fewer_than_five_processors_warn_that_the_slots_and_the_model_share_them():
+    lines = check.report(90 * GB, 112 * GB, 4)
+    assert lines[:2] == [
+        "WARNING: Docker has only 4 processors. The Neo4j slots and the local model will share them,",
+        "         so answers that run a graph algorithm will be slower.",
+    ]
+    assert lines[-1] == "preflight: Docker has 90.0 GB of memory, 112.0 GB of free disk, 4 processors. Starting anyway."
+    assert check.report(90 * GB, 112 * GB, None)[-1].endswith("OK.")  # unknown: no warning
+
+
+def test_32_the_minimum_processors_setting(tmp_path):
+    lines = run({"PREFLIGHT_MIN_CPUS": "999"}, meminfo(tmp_path, 90 * 1024 * 1024), "/")
+    assert any("processors. The Neo4j slots" in line for line in lines)

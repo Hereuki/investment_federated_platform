@@ -23,6 +23,7 @@ def run(environ: dict[str, str], meminfo_path: str = MEMINFO_PATH, disk_path: st
         check.read_processors(),
         check.parse_minimum(environ.get("PREFLIGHT_MIN_MEMORY_GB"), check.DEFAULT_MIN_MEMORY_GB),
         check.parse_minimum(environ.get("PREFLIGHT_MIN_DISK_GB"), check.DEFAULT_MIN_DISK_GB),
+        check.parse_minimum(environ.get("PREFLIGHT_MIN_CPUS"), check.DEFAULT_MIN_CPUS),
     )
 
 

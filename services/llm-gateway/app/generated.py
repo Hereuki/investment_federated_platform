@@ -17,7 +17,11 @@ import json
 import os
 from dataclasses import dataclass, field
 
+from ifp_common.caps import CapsProblem, caps_from_policy_data
 from ifp_common.walls import PolicyDataError, WallScopes
+
+# The caps this service reads (policy/caps.yaml; api/llm-gateway.md 3 moved them there).
+LOCAL_CAPS = ("local_facts_per_envelope", "local_results_reserve_chars", "local_prompt_budget_chars")
 
 GENERATED_DIR = "/app/generated"
 AGENTS = ("research", "risk", "client", "trading", "ops")
@@ -29,6 +33,10 @@ ANSWER_RULES = (
     "- Use only the facts shown in this conversation. Never work out, guess or remember a value.\n"
     "- When no fact answers the question, say that nothing was found in this view.\n"
 )
+
+
+class CapsInvalid(Exception):
+    """The caps of the policy data cannot be used (api/llm-gateway.md 3: exit 2, caps_invalid)."""
 
 
 class GeneratedProblem(Exception):
@@ -95,6 +103,8 @@ class Release:
     scopes: WallScopes
     policy_data_ok: bool
     folder: str = GENERATED_DIR
+    # local_facts_per_envelope, local_results_reserve_chars, local_prompt_budget_chars
+    caps: dict = field(default_factory=dict)
 
     @classmethod
     def load(cls, folder: str = GENERATED_DIR) -> "Release":
@@ -122,6 +132,14 @@ class Release:
         except (ValueError, UnicodeDecodeError, PolicyDataError):
             raise GeneratedProblem(f"the policy data {folder}/policy/data.json cannot be used.") from None
         policy_data_ok = files.get("policy/data.json") == _sha256(policy_raw)
+        # The local route's limits: caps of policy/caps.yaml, one source (branch 45).
+        try:
+            caps = caps_from_policy_data(policy, LOCAL_CAPS, source=f"{folder}/policy/data.json")
+        except CapsProblem as problem:
+            raise CapsInvalid(f"{problem}.") from None
+        if caps["local_results_reserve_chars"] >= caps["local_prompt_budget_chars"]:
+            raise CapsInvalid(f"the policy data {folder}/policy/data.json: local_results_reserve_chars must be "
+                              "smaller than local_prompt_budget_chars.")
 
         agents = {}
         for agent in AGENTS:
@@ -149,7 +167,8 @@ class Release:
                 agent=agent, contract=contract_name,
                 instructions=text_raw.decode("utf-8", errors="strict") if text_raw is not None else None,
                 instructions_sha256=sha, registered=registered, tools=tools)
-        return cls(document=document, agents=agents, scopes=scopes, policy_data_ok=policy_data_ok, folder=folder)
+        return cls(document=document, agents=agents, scopes=scopes, policy_data_ok=policy_data_ok, folder=folder,
+                   caps=caps)
 
     def ready(self) -> bool:
         """The ready check "generated" (6.7): every agent's instructions and tool list are

@@ -11,6 +11,11 @@ its own identity (IFP_SERVICE) and its own list of settings:
 
 Names and values: docs/contracts/topology.yaml, the four services above.
 A missing or wrong variable stops the start with a plain message.
+
+The engine switch per contract, QUERY_ENGINE_<CONTRACT> (ontop | neo4j, default ontop), has a
+name per contract, so it is read by app/engine.py, not here. The caps (the budget of a
+traversal or algorithm, the lock's wait, the calls per session and per person) are no setting:
+they come from policy/caps.yaml through generated/policy/data.json.
 """
 
 import os
@@ -52,6 +57,11 @@ class QuerySettings(BaseSettings):
         expected = IDENTITY_OF_MODE[self.query_api_mode]
         if self.ifp_service != expected:
             raise ValueError(f"IFP_SERVICE must be {expected} when QUERY_API_MODE is {self.query_api_mode}")
+        if "graph_slot_url_template" in type(self).model_fields and self.graph_slot_url_template is None:
+            # the settings are frozen: the default is set once, here
+            object.__setattr__(self, "graph_slot_url_template", f"http://neo4j-slot-{{nn}}-{self.ifp_cell}:8000")
+        if getattr(self, "graph_slot_url_template", None) is not None and "{nn}" not in self.graph_slot_url_template:
+            raise ValueError("GRAPH_SLOT_URL_TEMPLATE must hold {nn}, the place of the slot number")
         return self
 
 
@@ -64,6 +74,9 @@ class AgentsSettings(QuerySettings):
     embedding_url: str
     # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
     slot_url_template: str
+    # GRAPH_SLOT_URL_TEMPLATE: Address of a Neo4j slot supervisor; {nn} is replaced by the
+    # two-digit slot number (drawing 07). Default http://neo4j-slot-{nn}-<cell>:8000.
+    graph_slot_url_template: str | None = None
     # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
     serving_db_host: str
     # SERVING_DB_NAME: Name of the serving database.
@@ -129,6 +142,9 @@ class SystemsSettings(QuerySettings):
     catalog_url: str
     # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
     slot_url_template: str
+    # GRAPH_SLOT_URL_TEMPLATE: Address of a Neo4j slot supervisor; {nn} is replaced by the
+    # two-digit slot number (drawing 07). Default http://neo4j-slot-{nn}-<cell>:8000.
+    graph_slot_url_template: str | None = None
     # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
     serving_db_host: str
     # SERVING_DB_NAME: Name of the serving database.
@@ -151,6 +167,9 @@ class XregionSettings(QuerySettings):
 
     # SLOT_URL_TEMPLATE: Address of an Ontop slot; {nn} is replaced by the two-digit slot number.
     slot_url_template: str
+    # GRAPH_SLOT_URL_TEMPLATE: Address of a Neo4j slot supervisor; {nn} is replaced by the
+    # two-digit slot number (drawing 07). Default http://neo4j-slot-{nn}-<cell>:8000.
+    graph_slot_url_template: str | None = None
     # SERVING_DB_HOST: Host name of this cell's serving database server (the build tables).
     serving_db_host: str
     # SERVING_DB_NAME: Name of the serving database.

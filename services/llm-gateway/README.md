@@ -177,9 +177,16 @@ that must last is in the audit trail.
 Environment variables only (`app/config.py`), section 3 of the contract. The topology sets the
 first fourteen; the others take their defaults (`HOSTED_EFFORT` `medium`, `HOSTED_MAX_TOKENS`
 4096, `HOSTED_TIMEOUT_SECONDS` 120, `HOSTED_REFUSAL_FALLBACK` `default`, `LOCAL_MAX_TOKENS` 512,
-`LOCAL_TIMEOUT_SECONDS` 300, `LOCAL_PROMPT_BUDGET_CHARS` 9000, `LOCAL_RESULTS_RESERVE_CHARS`
-3000, `LOCAL_FACTS_PER_ENVELOPE` 12, `MAX_STEPS_PER_RUN` 8, `MAX_ENVELOPES_PER_RUN` 16,
+`LOCAL_TIMEOUT_SECONDS` 300, `MAX_STEPS_PER_RUN` 8, `MAX_ENVELOPES_PER_RUN` 16,
 `RUN_KEEP_SECONDS` 900).
+
+The local route's three limits are caps, not settings (drawing 07, branch 45): the prompt
+budget 9,000 characters, the results reserve 3,000 and 12 facts per envelope are
+`local_prompt_budget_chars`, `local_results_reserve_chars` and `local_facts_per_envelope` in
+`policy/caps.yaml`, read from `generated/policy/data.json` at start (`app.generated.Release.caps`).
+A cap that is missing, or a reserve that is not smaller than the budget, stops the start. The
+variables `LOCAL_PROMPT_BUDGET_CHARS`, `LOCAL_RESULTS_RESERVE_CHARS` and `LOCAL_FACTS_PER_ENVELOPE`
+are gone.
 
 | Variable | Value in the topology |
 |---|---|

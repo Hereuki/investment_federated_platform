@@ -43,7 +43,63 @@ from ifp_common.hashes import question_hash  # noqa: E402
 from ifp_common.keys import KeySet  # noqa: E402
 from ifp_common.walls import WallScopes  # noqa: E402
 
-GENERATED = "/app/generated"
+IMAGE_GENERATED = "/app/generated"
+# The caps of branch 45 (policy/caps.yaml). The phase-H branches are written in parallel and
+# generated/ is regenerated once, on integration/phase-h; until then the image's policy data
+# lacks these caps, and the tests use a copy of the generated files with them added (and the
+# release fingerprint of the copied data.json), exactly as the compiler will write them.
+BRANCH_45_CAPS = {"local_facts_per_envelope": 12, "local_results_reserve_chars": 3000,
+                  "local_prompt_budget_chars": 9000, "agent_guided_max_operations": 4, "graph_budget_seconds": 20,
+                  "algorithms_per_cell": 1, "algorithm_lock_wait_seconds": 3, "projection_max_nodes": 17728,
+                  "projection_max_relationships": 62520, "graph_calls_per_session": 4,
+                  "algorithm_calls_per_person_per_hour": 30}
+
+
+def generated_lacks_the_caps(folder: str = IMAGE_GENERATED) -> bool:
+    try:
+        with open(os.path.join(folder, "policy", "data.json"), "rb") as handle:
+            caps = json.loads(handle.read())["ifp"]["caps"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return "local_facts_per_envelope" not in caps
+
+
+def with_caps(source: str, target: str, caps: dict) -> str:
+    """A copy of the generated folder `source` at `target` whose policy data holds `caps` (added or
+    changed), with the release fingerprint of the new data.json."""
+    import hashlib
+    import tempfile  # noqa: F401
+
+    shutil.copytree(source, target)
+    data_path = os.path.join(target, "policy", "data.json")
+    os.chmod(data_path, 0o644)
+    data = json.load(open(data_path, "rb"))
+    data["ifp"]["caps"].update(caps)
+    raw = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+    with open(data_path, "wb") as handle:
+        handle.write(raw)
+    release_path = os.path.join(target, "release.json")
+    os.chmod(release_path, 0o644)
+    release = json.load(open(release_path, "rb"))
+    release["files"]["policy/data.json"] = "sha256:" + hashlib.sha256(raw).hexdigest()
+    with open(release_path, "w") as handle:
+        json.dump(release, handle)
+    return target
+
+
+if generated_lacks_the_caps():
+    import tempfile
+
+    GENERATED = with_caps(IMAGE_GENERATED, os.path.join(tempfile.mkdtemp(prefix="gateway-generated-"), "generated"),
+                          BRANCH_45_CAPS)
+else:
+    GENERATED = IMAGE_GENERATED
+
+UNTIL_PHASE_H = pytest.mark.xfail(
+    generated_lacks_the_caps(),
+    reason="expected to fail until integration/phase-h regenerates generated/ with the caps of branch 45",
+    strict=True,
+)
 SLICE_QUESTION = "Which factor exposures moved most this week in mandate M-EU-001?"
 
 # The environment of docs/contracts/topology.yaml (llm-gateway-<cell>, cell eu), with the

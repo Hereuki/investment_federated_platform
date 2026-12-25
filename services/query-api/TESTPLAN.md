@@ -141,6 +141,37 @@ does not start).
 | L1 | `docker build -f services/query-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 205 passed, 14 xfailed (12 of other branches, 2 of `test_systems.py` until 26) |
 | L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh services/sample-system/checks/l3.sh` (the systems instance behind the door) | both pass (integration of phase D: query-api L2/L3 all steps ok, 698 s, query-api-eu 68 MiB of 256) |
 
+## Branch 45: the engine switch and the Neo4j path (QRY-32 to QRY-50)
+
+L1 tests in `tests/test_neo4j.py`. The Neo4j slot supervisor (42) and the registry's membership
+route (44) are strict stand-ins there; the compiled Cypher templates (43) are fixtures in the
+layout of `generated-layout.md` 7.5 and 7.13. The policy decision for the new kinds is a stand-in
+that applies `query.rego`'s cap rule until the bundle is regenerated (the rego itself is tested in
+`policy/rego/query_test.rego`, C13-17 and C13-19).
+
+| Id | Level | Test | State |
+|---|---|---|---|
+| QRY-32 | L1 | `test_qry_32_*`: every contract on `ontop` by default; `QUERY_ENGINE_RISK=neo4j` without Cypher templates: exit 2, `template_engine_missing`; a wrong value; `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`; the caps and `graph/deny/<contract>.json` read at start; `GRAPH_SLOT_URL_TEMPLATE` | pass |
+| QRY-33 | L1 in small, L3 | `test_qry_32_every_contract_defaults_to_ontop_and_answers_as_before` (the envelope with `engine` ontop, `completion` null, `marks` [], `walls` null); L3: slice check, JFB-06, `slice_browser.sh` | L1 pass; L3 on integration/phase-h |
+| QRY-34 | L1 (L2 on integration) | `test_qry_34_*`: the request the slot receives (template id, build id, bound parameters only, `timeout_seconds` = `QUERY_TIMEOUT_SECONDS`, no `deny`, audience `graph_slot_identity`); the SQL probe on staging only; parity of the slice with `tests/parity/parity.py` (PAR-05 in small); re-pointed slot; refused values never reach the slot | L1 pass |
+| QRY-35 | L1 (L2 on integration) | `test_qry_35_*`: 45 -> `4.5`, -12 -> `-1.2`, a computed `sum`; `"3.0"` bound as 30; beyond int64 and not exact at the scale: 422; a decimal not a scaled integer: 500 | L1 pass |
+| QRY-36 | L1 (L2 on integration) | `test_qry_36_*`: complete; stopped at the budget and at the node cap with the last fact "Stopped at ..., N steps reached."; a bounded traversal over its budget 409 | L1 pass |
+| QRY-37 | L1 (L2 on integration) | `test_qry_37_*`: communities marked `derived` with `provenance.walls`; 413 `algorithm_too_large`; 409 `operation_budget_spent`, no fact | L1 pass |
+| QRY-38 | L1 in small, L2, L3 | `test_qry_38_*`: two instances on one advisory lock (`hashtextextended('ifp.algorithm.eu', 0)`): 3 s, then 429 `algorithm_busy`; released on the confirmation; without it held 40 s; the serving database down: 503. L2: `checks/lock_check.py` (`checks/compose.lock.yaml`, project `ifp-t45`) on a real PostgreSQL with two unprivileged readers in read-only transactions: 2.9 s then 429, release, the holder's connection gone frees it, another cell's key is another lock. L3 (barrier, the holder killed) | L1 pass; L2 pass (2026-12-25); L3 on integration/phase-h |
+| QRY-39 | L1 (L2 on integration) | `test_qry_39_*`: 409 `derived_withheld` (true and null), 200 after the removal; reach and communities keep answering with the deny list | L1 pass |
+| QRY-40 | L1 (L2 on integration) | `test_qry_40_*`: stored embedding and derived facts withheld through the membership record; null = listed; a derived fact issued after the restriction stays | L1 pass |
+| QRY-41 | L1 in small, L3 | `test_qry_41_in_small_*`: no deny id in the logs or the audit events; L3 on the stack | L1 pass; L3 on integration/phase-h |
+| QRY-42 | L1 | `test_qry_42_*`: the session cap and the per-person-per-hour cap: 429 `graph_call_cap_reached`, no slot call; the counts in the policy input | pass |
+| QRY-43 | L1 | `test_qry_43_*`: a look-up on Neo4j keeps the output filter, no `deny` | pass |
+| QRY-50 | L1 | `test_qry_50_*`: `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached`, `caps` of a look-up, a traversal and an algorithm; no parameter or deny id | pass |
+| step 13 | L1 | `test_step_13_*`: the slot's refusals as this service's codes | pass |
+| C13-17 with the real opa | L1 | `test_the_real_policy_engine_allows_a_traversal` | expected to fail until integration/phase-h regenerates the bundle |
+
+QRY-44 to QRY-47 are branch 46 (steward mode); QRY-48, QRY-49 the switch branches; QRY-51 goes in 54.
+
+L1 result of branch 45: `docker build -f services/query-api/Dockerfile --target test .`: 475 passed, 3 xfailed
+(2 until 34, 1 until integration/phase-h).
+
 ## The skeleton cases (kept)
 
 `tests/test_skeleton.py`: the settings cases for all four modes; health, 501 and the request id

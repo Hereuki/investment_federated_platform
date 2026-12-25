@@ -4,7 +4,12 @@
      instance's own public keys), the own assertion key and the own envelope key;
   2. the generated files of the image (app.generated.Generated), checked for consistency;
   3. QUERY_ENGINE=translated_sql: every graph template carries its stored SQL, otherwise the
-     instance does not start (exit code 2, log event template_without_sql).
+     instance does not start (exit code 2, log event template_without_sql);
+  4. the engine of every contract, QUERY_ENGINE_<CONTRACT> (app/engine.py): every template can
+     run on its contract's engine (exit code 2, log event template_engine_missing); for a
+     contract on neo4j, the caps of the Neo4j path from generated/policy/data.json and the
+     deny expansion (graph/deny/<contract>.json) of every contract with a traversal or
+     algorithm template.
 
 Anything that goes wrong stops the process with one plain sentence and no stack trace (exit
 code 1; 2 for the case of item 3). A key is never part of a message.
@@ -12,16 +17,21 @@ code 1; 2 for the case of item 3). A key is never part of a message.
 
 from __future__ import annotations
 
+import os
 import sys
 
 from ifp_common import keys
+from ifp_common.caps import CapsProblem, caps_from_policy_data
 from ifp_common.audit import AuditClient
 from ifp_common.http import service_client
 from ifp_common.keys import KeySet
 from ifp_common.logging import log_event, setup_logging
 
-from app import clients
+from app import clients, engine
+from app.algolock import AlgorithmLock
 from app.api import Runtime, create_agents_app
+from app.calls import CallCounter
+from app.graph import GraphSlots
 from app.generated import GENERATED_DIR, Generated, GeneratedProblem
 
 
@@ -70,11 +80,44 @@ def read_generated(settings, folder: str = GENERATED_DIR) -> Generated:
     return generated
 
 
+# The caps the Neo4j path reads (policy/caps.yaml, drawing 07 "Caps - final values").
+GRAPH_CAPS = ("graph_budget_seconds", "algorithms_per_cell", "algorithm_lock_wait_seconds", "projection_max_nodes",
+              "projection_max_relationships", "graph_calls_per_session", "algorithm_calls_per_person_per_hour")
+
+
+def read_engines(settings, generated: Generated, environ=None) -> tuple[dict, dict | None]:
+    """Item 4 of the start: the engine of every served contract and, when one is on neo4j, the
+    caps of the Neo4j path."""
+    try:
+        engines, unused = engine.read_engines(os.environ if environ is None else environ, generated.served)
+        if unused:
+            log_event("engine_setting_unused", "warning", settings=unused[:20])
+        served = {key: value for key, value in generated.templates.items() if key[0] in generated.served}
+        engine.check_templates(engines, served)
+    except engine.EngineProblem as problem:
+        log_event("template_engine_missing" if problem.code == 2 else "engine_setting_invalid", "error")
+        raise StartProblem(str(problem), code=problem.code) from None
+    if "neo4j" not in engines.values():
+        return engines, None
+    try:
+        caps = caps_from_policy_data(generated.policy, GRAPH_CAPS)
+        for contract, chosen in sorted(engines.items()):
+            if chosen == "neo4j" and any(template.get("kind") in engine.NEO4J_ONLY_KINDS
+                                         for (name, _), template in generated.templates.items() if name == contract):
+                generated.deny_expansion(contract)
+    except (CapsProblem, GeneratedProblem) as problem:
+        log_event("generated_files_unusable", "error")
+        raise StartProblem(f"{problem}. The generated files are baked into the image.") from None
+    return engines, caps
+
+
 def build_runtime(settings, folder: str = GENERATED_DIR) -> Runtime:
     keyset = read_keys(settings)
     generated = read_generated(settings, folder)
+    engines, graph_caps = read_engines(settings, generated)
     log_event("start_prepared", release=generated.release.get("release"), contracts=sorted(generated.served),
-              engine=settings.query_engine)
+              engine=settings.query_engine,
+              engines=sorted(f"{contract}={chosen}" for contract, chosen in engines.items()))
     return Runtime(
         settings=settings,
         generated=generated,
@@ -88,6 +131,12 @@ def build_runtime(settings, folder: str = GENERATED_DIR) -> Runtime:
         # The systems instance has no network to the embedding server (and no EMBEDDING_URL).
         embedding=clients.Embedding(settings.embedding_url) if getattr(settings, "embedding_url", None) else None,
         catalog=clients.Catalog(settings.catalog_url),
+        engines=engines,
+        graph_caps=graph_caps,
+        graph_slots=GraphSlots(settings.graph_slot_url_template),
+        algorithm_lock=AlgorithmLock(cell=settings.ifp_cell,
+                                     wait_seconds=(graph_caps or {}).get("algorithm_lock_wait_seconds", 3)),
+        graph_calls=CallCounter(),
     )
 
 

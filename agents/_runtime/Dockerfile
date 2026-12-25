@@ -13,6 +13,9 @@ FROM ifp/python-base
 # ---- runtime: the platform-owned agent runtime. The agent images (agents/<agent>/) start from it.
 FROM ifp/python-base AS runtime
 USER root
+# generated/policy/data.json, from branch 45: only its key caps is read
+# (agent_guided_max_operations; api/agent-runtime.md 3)
+COPY generated/policy/data.json /app/generated/policy/data.json
 COPY agents/_runtime/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY agents/_runtime/app /app/app

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 
 import render_bundle
-from conftest import GENERATED, ROOT, UNTIL_08, load_yaml
+from conftest import GENERATED, ROOT, UNTIL_08, UNTIL_PHASE_H, load_yaml
 
 KIND_OF_GROUP = {"mandates": "mandate", "restricted-lists": "restricted_list"}
 
@@ -101,6 +101,7 @@ def test_every_working_context_of_a_demo_user_is_a_scope_the_policy_would_grant(
 
 
 @UNTIL_08
+@UNTIL_PHASE_H
 def test_todo_generated_policy_is_the_rendered_policy():
     # The real generated/policy/data.json and bundle are what the policy sources give.
     assert render_bundle.differences(render_bundle.render(str(ROOT)), str(GENERATED)) == []

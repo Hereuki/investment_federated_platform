@@ -76,9 +76,28 @@ def test_the_data_holds_every_key_of_the_layout(policy_data):
     }
 
 
-def test_caps_are_the_nine_numbers_of_caps_yaml(policy_data):
+def test_caps_are_the_twenty_numbers_of_caps_yaml(policy_data):
     assert policy_data["caps"] == load_yaml("policy/caps.yaml")
-    assert len(policy_data["caps"]) == 9
+    assert len(policy_data["caps"]) == 20
+
+
+def test_the_caps_of_drawing_07_have_the_owners_final_values(policy_data):
+    """Branch 45: one source for the Neo4j path, the gateway's local route and the runtime."""
+    caps = policy_data["caps"]
+    assert (caps["graph_budget_seconds"], caps["algorithms_per_cell"], caps["algorithm_lock_wait_seconds"]) == (20, 1, 3)
+    assert (caps["local_facts_per_envelope"], caps["local_results_reserve_chars"],
+            caps["local_prompt_budget_chars"], caps["agent_guided_max_operations"]) == (12, 3000, 9000, 4)
+    assert (caps["projection_max_nodes"], caps["projection_max_relationships"]) == (17728, 62520)
+    # proposed values, for the owner (generated-layout.md 5)
+    assert (caps["graph_calls_per_session"], caps["algorithm_calls_per_person_per_hour"]) == (4, 30)
+
+
+def test_every_contract_names_the_kind_of_each_operation(policy_data):
+    """From branch 45: operation_kinds, so the policy decides on request.kind (graph for every
+    template that names no kind)."""
+    for name, contract in policy_data["contracts"].items():
+        assert set(contract["operation_kinds"]) == set(contract["operations"]), name
+        assert set(contract["operation_kinds"].values()) <= {"graph", "traversal", "algorithm"}
 
 
 def test_contracts_are_every_agent_and_system_contract(policy_data):
@@ -92,6 +111,9 @@ def test_a_contract_entry_has_the_layout_shape(policy_data):
     risk = policy_data["contracts"]["risk"]
     assert risk == {
         "caller": {"agent": "risk", "kind": "agent"},
+        "operation_kinds": {name: "graph" for name in ("factor_exposure_changes", "fund_holding_weight",
+                                                        "holding_totals", "portfolio_factor_exposures",
+                                                        "portfolio_overview")},
         "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals",
                        "portfolio_factor_exposures", "portfolio_overview"],
         "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
@@ -185,6 +207,8 @@ BROKEN = {
     "last_rule_not_catch_all": ("policy/model_routing.yaml", lambda d: d["rules"].pop()),
     "cap_missing": ("policy/caps.yaml", lambda d: d.pop("build_row_cap")),
     "cap_not_a_number": ("policy/caps.yaml", lambda d: d.update(build_row_cap="many")),
+    "cap_of_the_gateway_missing": ("policy/caps.yaml", lambda d: d.pop("local_facts_per_envelope")),
+    "reserve_not_below_budget": ("policy/caps.yaml", lambda d: d.update(local_results_reserve_chars=9000)),
     "wall_unknown_kind": ("policy/walls.yaml", lambda d: d["walls"][0].update(kind="chinese")),
 }
 

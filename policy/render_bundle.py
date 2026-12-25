@@ -56,6 +56,11 @@ CAPS = {
     "build_row_cap", "chain_depth_cap", "slots_per_cell", "requested_builds_per_person_per_day",
     "requested_build_ttl_hours", "session_ttl_seconds", "xregion_min_group_size",
     "xregion_sessions_per_person_per_day", "xregion_queries_per_session",
+    # drawing 07 (branch 45; generated-layout.md 5)
+    "local_facts_per_envelope", "local_results_reserve_chars", "local_prompt_budget_chars",
+    "agent_guided_max_operations", "graph_budget_seconds", "algorithms_per_cell", "algorithm_lock_wait_seconds",
+    "projection_max_nodes", "projection_max_relationships", "graph_calls_per_session",
+    "algorithm_calls_per_person_per_hour",
 }
 SLUG = re.compile(r"^[a-z0-9]+$")
 NAME = re.compile(r"^[a-z][a-z0-9_-]*$")
@@ -83,6 +88,21 @@ def _keys(entry: dict, allowed: set[str], required: set[str], where: str) -> Non
     _need(not missing, f"{where}: missing keys {sorted(missing)}")
 
 
+OPERATION_KINDS = {"graph", "traversal", "algorithm"}
+
+
+def _operation_kind(folder: str, operation: str, where: str) -> str:
+    """The `kind` of templates/<operation>.yaml next to the contract; `graph` when the file or the
+    key is absent (every template before branch 45 is a look-up)."""
+    path = os.path.join(folder, "templates", f"{operation}.yaml")
+    if not os.path.exists(path):
+        return "graph"
+    document = _load(path) or {}
+    kind = document.get("kind", "graph") if isinstance(document, dict) else "graph"
+    _need(kind in OPERATION_KINDS, f"{where}: templates/{operation}.yaml: kind is graph, traversal or algorithm")
+    return kind
+
+
 def read_contracts(root: str) -> dict:
     files = sorted(glob.glob(os.path.join(root, "agents", "*", "contract.yaml")))
     files += sorted(glob.glob(os.path.join(root, "systems", "*", "contract.yaml")))
@@ -108,6 +128,9 @@ def read_contracts(root: str) -> dict:
         _need(all(isinstance(o, str) and NAME.match(o) for o in ops + platform), f"{where}: operation names")
         out[name] = {
             "caller": dict(caller),
+            # from branch 45: the kind of each operation's template (graph, traversal or
+            # algorithm), so the policy can decide on request.kind (generated-layout.md 7.9)
+            "operation_kinds": {op: _operation_kind(os.path.dirname(path), op, where) for op in sorted(set(ops))},
             "operations": sorted(set(ops)),
             "platform_operations": sorted(set(platform)),
             "projection": c["projection"],
@@ -247,6 +270,8 @@ def policy_data(root: str) -> dict:
     _need(set(caps) == CAPS, f"policy/caps.yaml: the caps are exactly {sorted(CAPS)}")
     _need(all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in caps.values()),
           "policy/caps.yaml: every cap is a positive integer")
+    _need(caps["local_results_reserve_chars"] < caps["local_prompt_budget_chars"],
+          "policy/caps.yaml: local_results_reserve_chars is smaller than local_prompt_budget_chars")
 
     return {
         "ifp": {

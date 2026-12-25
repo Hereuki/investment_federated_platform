@@ -44,6 +44,10 @@ MAX_LIFETIME_SECONDS = 600
 MAX_LIFETIME_BUILD_TEST_SECONDS = 900
 APPROVAL_LIFETIME_SECONDS = 120
 MAX_SESSION_TOKEN_CHARS = 8192
+# The session audience of the slots during its rename (drawing 07, migration 3): a slot
+# supervisor accepts a token that names either, for one token lifetime after session-service
+# switches to graph-slot. "ontop-slot" goes in branch 54.
+SLOT_SESSION_AUDIENCES = ("ontop-slot", "graph-slot")
 
 KINDS = ("agent", "steward", "system", "build_test", "xregion")
 SUB_TYPE_OF_KIND = {"agent": "person", "steward": "person", "xregion": "person",
@@ -370,7 +374,10 @@ def verify_session_token(
 ) -> SessionClaims:
     """Checks 1 to 6 of tokens.md, section 3.3, in that order. Returns the claims.
 
-    `audience` is the verifier's audience name (its identity; "ontop-slot" for every slot).
+    `audience` is the verifier's audience name (its identity; "ontop-slot" for every slot), or
+    a tuple of names during a rename: SLOT_SESSION_AUDIENCES, the session audience of the slots
+    while session-service moves from "ontop-slot" to "graph-slot" (drawing 07, migration 3: the
+    supervisors accept both for one token lifetime).
     `caller` is the checked assertion of the same request: check 6 needs it. `cell` defaults
     to IFP_CELL. Raises IfpError with the code of the first check that fails.
 
@@ -407,8 +414,11 @@ def verify_session_token(
     if claims["cell"] != own_cell or keyset.cell != own_cell:
         raise IfpError(403, "wrong_cell", CELL_MESSAGE)
 
-    # 5: issued for this service
-    if not isinstance(audience, str) or audience not in claims["aud"]:
+    # 5: issued for this service (one of the accepted names, while an audience is renamed)
+    accepted = (audience,) if isinstance(audience, str) else tuple(audience) if isinstance(
+        audience, (tuple, frozenset)) else ()
+    if not accepted or not all(isinstance(name, str) and name for name in accepted) \
+            or not any(name in claims["aud"] for name in accepted):
         raise IfpError(403, "session_wrong_audience", AUDIENCE_MESSAGE)
 
     # 6: an untrusted container may present only its own session

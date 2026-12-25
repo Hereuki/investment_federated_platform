@@ -435,7 +435,8 @@ def test_case_22_quality_below_target(instance):
     assert fact["subject"]["class"] == "ifp:DataProduct" and fact["subject"]["id"] == "alternative.esg_scores"
     assert fact["provenance"] == {"data_product": "alternative.esg_scores", "owner": None, "valid_from": None,
                                   "valid_to": None, "known_at": None, "quality_score": None, "freshness_ok": False,
-                                  "synthetic": True}
+                                  "synthetic": True, "walls": None}  # walls: from branch 45 (tokens.md 4.4)
+    assert fact["marks"] == [] and body["engine"] is None  # a platform operation uses no slot
     closed = instance.audit.of_type("query.closed")[0]
     assert closed["fields"]["kind"] == "catalog" and closed["ids"].get("build_id") is None
     assert instance.registry.calls[-1]["path"] == "/v1/restrictions"  # step 14 without a build
@@ -565,7 +566,9 @@ def test_case_34_translated_sql_gives_the_same_facts_as_ontop(instance, monkeypa
     queries_before = len(instance.slot.queries)
     by_sql = instance.ask(token=token, claims=claims).json()["body"]
     assert len(instance.slot.queries) == queries_before  # the slot was not asked, not even the ASK
-    assert comparable(by_sql) == comparable(by_slot)
+    # The engine field names what answered (tokens.md 4.3): the slot, or no slot for the stored SQL.
+    assert by_slot["engine"]["slot"] == "ontop-slot-03" and by_sql["engine"] is None
+    assert comparable(dict(by_sql, engine=None)) == comparable(dict(by_slot, engine=None))
     bound = instance.build_db.translated[0]
     assert bound["params"][template["translated_sql"]["parameters"].index("portfolio")] == "PRT-EU-M001"
     assert bound["params"][template["translated_sql"]["parameters"].index("_build_id")] == BUILD_ID

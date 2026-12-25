@@ -905,3 +905,25 @@ def test_no_approved_query_model_mode_the_model_asked_for_no_tool(make_gateway):
     assert len(gw.audit.of_type("model.call.opened")) == 1
     answer = gw.answer(token, claims).json()
     assert answer["status"] == "refused" and answer["answer"]["text"] is None
+
+
+def test_branch_45_marks_and_a_stopped_traversals_own_fact_on_the_local_route():
+    """api/llm-gateway.md 6 (branch 45): a fact with marks carries them; a stopped traversal's own
+    last fact is always listed, last, even beyond local_facts_per_envelope."""
+    from types import SimpleNamespace
+
+    from app.transcript import Run
+
+    facts = [{"fact_id": f"env_{'a' * 32}:{n}", "statement": f"Reach {n}.", "marks": ["derived"]} for n in range(1, 6)]
+    facts.append({"fact_id": f"env_{'a' * 32}:6", "statement": "Stopped at the budget, 3 steps reached.", "marks": []})
+    body = {"operation": {"name": "supply_reach"}, "facts": facts,
+            "completion": {"state": "stopped", "reason": "budget", "steps_reached": 3}}
+    run = SimpleNamespace(route=SimpleNamespace(route="local"), facts_per_envelope=2,
+                          refs={f["fact_id"]: f"F{n}" for n, f in enumerate(facts, start=1)})
+    shown = json.loads(Run.envelope_text(run, {"body": body}))
+    assert [f["statement"] for f in shown["facts"]] == ["Reach 1.", "Reach 2.", "Stopped at the budget, 3 steps reached."]
+    assert shown["facts"][0]["marks"] == ["derived"] and "marks" not in shown["facts"][2]
+    assert shown["more_facts_not_shown"] == 3
+    body["completion"] = None                                   # an ordinary envelope: the limit only
+    shown = json.loads(Run.envelope_text(run, {"body": body}))
+    assert len(shown["facts"]) == 2 and shown["more_facts_not_shown"] == 4

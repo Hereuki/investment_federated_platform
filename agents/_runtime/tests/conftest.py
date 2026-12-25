@@ -78,6 +78,13 @@ def team_layer(folder: str, agent: str = "risk") -> str:
     return folder
 
 
+def write_caps(path: str, caps: dict) -> str:
+    """A caps file as the image's build writes it: {"ifp": {"caps": {...}}}."""
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump({"ifp": {"caps": caps}}, handle)
+    return path
+
+
 def tool_schemas(agent: str = "risk") -> dict:
     with open(f"{TEST_DATA}/generated/mcp/{agent}.tools.json", encoding="utf-8") as handle:
         return {tool["name"]: tool["inputSchema"] for tool in json.load(handle)["tools"]}
@@ -109,7 +116,9 @@ class World:
         from app.config import load_settings
 
         self.settings = load_settings()
-        self.runtime = main.Runtime(self.settings, team_dir=self.team_dir)
+        # The caps file the image extracts from generated/policy/data.json (policy/caps.yaml).
+        self.caps_file = write_caps(f"{root}/caps.json", {"agent_guided_max_operations": 4})
+        self.runtime = main.Runtime(self.settings, team_dir=self.team_dir, caps_file=self.caps_file)
         self.app = main.create_runtime_app(self.runtime)
         self.client = TestClient(self.app)
         self.client.__enter__()

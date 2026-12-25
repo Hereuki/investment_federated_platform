@@ -10,19 +10,12 @@ FROM ifp/python-base
 # The run-time image holds the runtime only. The agent images (agents/<agent>/Dockerfile) add
 # the team layer: agent.yaml and five generated files (api/agent-runtime.md, sections 3 and 8).
 
-# ---- caps: the platform caps the runtime reads (agent_guided_max_operations, policy/caps.yaml),
-# only the numbers of generated/policy/data.json: the image holds no other policy data.
-FROM ifp/python-base AS caps
-USER root
-COPY generated/policy/data.json /src/data.json
-RUN mkdir -p /out \
- && python -c "import json; c = json.load(open('/src/data.json'))['ifp']['caps']; json.dump({'ifp': {'caps': c}}, open('/out/caps.json', 'w'), sort_keys=True)" \
- && chmod 444 /out/caps.json
-
 # ---- runtime: the platform-owned agent runtime. The agent images (agents/<agent>/) start from it.
 FROM ifp/python-base AS runtime
 USER root
-COPY --from=caps /out/caps.json /app/generated/policy/caps.json
+# generated/policy/data.json, from branch 45: only its key caps is read
+# (agent_guided_max_operations; api/agent-runtime.md 3)
+COPY generated/policy/data.json /app/generated/policy/data.json
 COPY agents/_runtime/requirements.txt /opt/ifp/service-requirements.txt
 RUN pip install --no-deps -r /opt/ifp/service-requirements.txt && pip check
 COPY agents/_runtime/app /app/app

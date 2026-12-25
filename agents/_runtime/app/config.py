@@ -57,5 +57,17 @@ class Settings(BaseSettings):
         return self.agent_wall_scope[len(self.ifp_cell) + 1:]
 
 
+# Settings that became caps in branch 45 (api/agent-runtime.md 3, case 20): a Compose file that
+# still sets one is refused, the variable named.
+RETIRED = {"AGENT_GUIDED_MAX_OPERATIONS": "agent_guided_max_operations"}
+
+
 def load_settings() -> Settings:
+    import os
+
+    for name, cap in RETIRED.items():
+        if os.environ.get(name, "").strip():
+            raise ifp_settings.SettingsError(
+                f"the agent runtime cannot start: the setting {name} is gone since branch 45; the number is the "
+                f"cap {cap} of policy/caps.yaml.")
     return ifp_settings.load(Settings)

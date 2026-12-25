@@ -113,11 +113,19 @@ def test_the_guided_operations_are_a_cap_not_a_setting(env, monkeypatch, tmp_pat
     from conftest import write_caps
 
     assert "agent_guided_max_operations" not in Settings.model_fields
-    assert CAPS_FILE == "/app/generated/policy/caps.json"
-    monkeypatch.setenv("AGENT_GUIDED_MAX_OPERATIONS", "9")  # a setting of that name changes nothing
-    runtime = Runtime(load_settings(), caps_file=write_caps(str(tmp_path / "caps.json"),
-                                                            {"agent_guided_max_operations": 3}))
-    assert runtime.caps == {"agent_guided_max_operations": 3}
+    assert CAPS_FILE == "/app/generated/policy/data.json"
+    runtime = Runtime(load_settings(), caps_file=write_caps(str(tmp_path / "data.json"),
+                                                            {"agent_guided_max_operations": 2}))
+    assert runtime.caps == {"agent_guided_max_operations": 2}
+
+
+def test_case_20_a_compose_file_that_still_sets_the_variable_stops_the_start(env, monkeypatch):
+    from app.config import load_settings
+
+    monkeypatch.setenv("AGENT_GUIDED_MAX_OPERATIONS", "4")
+    with pytest.raises(SystemExit) as stopped:
+        load_settings()
+    assert "AGENT_GUIDED_MAX_OPERATIONS" in str(stopped.value)
 
 
 def test_without_the_cap_the_container_is_not_ready_and_refuses_runs(env, tmp_path):
@@ -132,17 +140,13 @@ def test_without_the_cap_the_container_is_not_ready_and_refuses_runs(env, tmp_pa
     assert runtime.caps is None
 
 
-def test_the_image_holds_the_caps_and_no_other_policy_data():
-    """The caps file is the numbers of the policy data only (the image holds no wall or scope)."""
+def test_the_image_holds_the_policy_data_the_caps_are_read_from():
     import json
-    import os
 
     from app.main import CAPS_FILE
 
     document = json.load(open(CAPS_FILE, encoding="utf-8"))
-    assert set(document) == {"ifp"} and set(document["ifp"]) == {"caps"}
-    assert all(isinstance(value, int) for value in document["ifp"]["caps"].values())
-    assert not os.path.exists("/app/generated/policy/data.json")
+    assert isinstance(document["ifp"]["caps"], dict)
 
 
 def test_an_agent_image_refuses_another_agent_id(env, monkeypatch, capsys):

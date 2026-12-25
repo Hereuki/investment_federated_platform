@@ -40,9 +40,9 @@ from app.config import Settings, load_settings
 from app.runs import AlreadyStarted, Busy, Supervisor
 
 CALLERS = ("ask-service",)
-# The caps of the image (policy/caps.yaml): only the numbers, extracted from
-# generated/policy/data.json when the image is built, so the image still holds no policy data.
-CAPS_FILE = "/app/generated/policy/caps.json"
+# The caps of the image (policy/caps.yaml), from generated/policy/data.json: only its key caps
+# is read (api/agent-runtime.md 3).
+CAPS_FILE = "/app/generated/policy/data.json"
 RUNTIME_CAPS = ("agent_guided_max_operations",)
 _RUN_ID = re.compile(r"^run_[0-9a-f]{32}$")
 WRONG_CONTAINER_MESSAGE = "This container serves one agent and one wall scope; the session is for another."

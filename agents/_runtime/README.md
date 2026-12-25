@@ -106,8 +106,9 @@ Environment variables only (`app/config.py`). The topology sets the first eight.
 
 The most operations a guided run calls (4, name look-ups included) is no setting since branch
 45: it is the cap `agent_guided_max_operations` of `policy/caps.yaml`. The image's build copies
-only the numbers of `generated/policy/data.json` to `/app/generated/policy/caps.json` (the image
-holds no other policy data); without the cap the container starts, is not ready and refuses runs.
+`generated/policy/data.json` to `/app/generated/policy/data.json` and the runtime reads only its key
+`caps`; without the cap the container starts, is not ready and refuses runs. A Compose file that
+still sets `AGENT_GUIDED_MAX_OPERATIONS` stops the start, the variable named (contract case 20).
 
 ## Build and test
 

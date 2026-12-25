@@ -376,10 +376,14 @@ def facts_hold(expected: list[dict], facts: list[dict]) -> list[int]:
 
 
 def questions_of(agent: str, scope: str) -> list[tuple[str, list[dict]]]:
-    """Question text -> its entries (routing or publish test), in file order."""
+    """Question text -> its entries (routing or publish test), in file order. Every turn here is
+    asked in the latest view, so an entry for a view of an earlier date (time: fixed, branch 39:
+    trading-q3-fixed) is left to its own check (ATR-05, services/tick-ingest/checks)."""
     out: dict[str, list[dict]] = {}
     for entry in entries_of(agent):
         if not holds(entry, scope) or not ({"routing", "publish_test"} & set(entry["use"])):
+            continue
+        if entry.get("time", "latest") != "latest":
             continue
         entry = fill(entry)
         out.setdefault(entry["question"], []).append(entry)

@@ -52,7 +52,7 @@ def generated_lacks_the_caps_of_branch_45() -> bool:
         caps = json.loads((GENERATED / "data.json").read_text(encoding="utf-8"))["ifp"]["caps"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    return "operation_budget_seconds" not in caps
+    return "graph_budget_seconds" not in caps
 
 
 UNTIL_PHASE_H = pytest.mark.xfail(

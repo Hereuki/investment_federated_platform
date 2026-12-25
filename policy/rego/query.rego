@@ -50,16 +50,15 @@ input_valid(inp) if {
 	build_valid(inp.build)
 }
 
-# The request: its five fields; a traversal or algorithm also carries `calls`, the calls of its
-# kind the session and the person made before this one (counted by the query API instance).
+# The request: its five fields; a traversal or algorithm also carries the two counts of
+# api/opa-policy.md 6.1 (counted by the asking instance, this call not counted).
 request_keys_valid(r) if keys_are(r, {"contract", "operation", "kind", "surface", "all_walls"})
 
 request_keys_valid(r) if {
-	keys_are(r, {"contract", "operation", "kind", "surface", "all_walls", "calls"})
+	keys_are(r, {"contract", "operation", "kind", "surface", "all_walls", "graph_calls_in_session", "algorithm_calls_by_person_last_hour"})
 	r.kind in graph_kinds
-	keys_are(r.calls, {"session", "person_today"})
-	is_number(r.calls.session)
-	is_number(r.calls.person_today)
+	is_number(r.graph_calls_in_session)
+	is_number(r.algorithm_calls_by_person_last_hour)
 }
 
 # The kinds of drawing 07 that run on a Neo4j slot only, with their own budget and limits.
@@ -295,18 +294,33 @@ deny contains "live_needs_latest" if {
 # A traversal or algorithm names the calls made before it; without them it is refused.
 deny contains "input_invalid" if {
 	input.request.kind in graph_kinds
-	not is_object(object.get(input.request, "calls", null))
+	not is_number(object.get(input.request, "graph_calls_in_session", null))
 }
 
-deny contains "operation_calls_exceeded" if {
+deny contains "graph_call_cap_reached" if {
 	input.request.kind in graph_kinds
-	input.request.calls.session >= data.ifp.caps.graph_operations_per_session
+	input.request.graph_calls_in_session >= data.ifp.caps.graph_calls_per_session
 }
 
-deny contains "operation_calls_exceeded" if {
-	input.request.kind in graph_kinds
-	input.request.calls.person_today >= data.ifp.caps.graph_operations_per_person_per_day
+deny contains "graph_call_cap_reached" if {
+	input.request.kind == "algorithm"
+	input.request.algorithm_calls_by_person_last_hour >= data.ifp.caps.algorithm_calls_per_person_per_hour
 }
+
+# Only query-api and systems-query send these kinds (an aggregate template is a look-up).
+deny contains "instance_kind_mismatch" if {
+	input.request.kind in graph_kinds
+	not input.instance in {"query-api", "systems-query"}
+}
+
+# The operation's template is of the kind asked for (data.ifp.contracts[c].operation_kinds).
+deny contains "operation_not_in_contract" if {
+	input.request.kind in graph_kinds
+	not steward_mode(input)
+	not operation_kind_holds(input)
+}
+
+operation_kind_holds(inp) if contract(inp).operation_kinds[inp.request.operation] == inp.request.kind
 
 # ---------------------------------------------------------------- instance-specific rules
 

@@ -385,66 +385,110 @@ test_restriction_list_on_query_api_denied if {
 
 # ---------------------------------------------------------------- the graph kinds (drawing 07, branch 45)
 #
-# POL cases for request.kind traversal and algorithm: allowed for an operation of the contract
-# with a build and the calls made before; refused without the calls, above the cap per session
-# or per person, without a build, on xregion-query (aggregate only).
+# api/opa-policy.md 13, cases 17 and 19: request.kind traversal and algorithm, with the counts
+# graph_calls_in_session and algorithm_calls_by_person_last_hour. The fixture contract gets an
+# operation of each kind in data.ifp.contracts[...].operation_kinds.
 
 graph_request(kind, session_calls, person_calls) := json.patch(fx.agent_template, [
 	{"op": "replace", "path": "/request/kind", "value": kind},
-	{"op": "add", "path": "/request/calls", "value": {"session": session_calls, "person_today": person_calls}},
+	{"op": "replace", "path": "/request/operation", "value": graph_operation[kind]},
+	{"op": "add", "path": "/request/graph_calls_in_session", "value": session_calls},
+	{"op": "add", "path": "/request/algorithm_calls_by_person_last_hour", "value": person_calls},
 ])
 
-test_graph_traversal_allowed if {
-	allowed(graph_request("traversal", 0, 0))
+graph_operation := {"traversal": "exposure_reach", "algorithm": "issuer_communities"}
+
+with_graph_operations(contracts) := json.patch(contracts, [
+	{"op": "add", "path": "/risk/operations/-", "value": "exposure_reach"},
+	{"op": "add", "path": "/risk/operations/-", "value": "issuer_communities"},
+	{"op": "add", "path": "/risk/operation_kinds/exposure_reach", "value": "traversal"},
+	{"op": "add", "path": "/risk/operation_kinds/issuer_communities", "value": "algorithm"},
+])
+
+graph_contracts := with_graph_operations(data.ifp.contracts)
+
+g_allowed(inp) if {
+	data.ifp.query.allow with input as inp with data.ifp.contracts as graph_contracts
 }
 
-test_graph_algorithm_allowed_below_both_caps if {
-	allowed(graph_request("algorithm", data.ifp.caps.graph_operations_per_session - 1,
-		data.ifp.caps.graph_operations_per_person_per_day - 1))
+g_deny(inp) := d if {
+	d := data.ifp.query.deny with input as inp with data.ifp.contracts as graph_contracts
 }
 
-test_graph_kind_without_calls_denied if {
-	denied_including(patch(fx.agent_template, "/request/kind", "traversal"), "input_invalid")
+test_c13_17_traversal_and_algorithm_allowed if {
+	g_allowed(graph_request("traversal", 0, 0))
+	g_allowed(graph_request("algorithm", 0, 0))
 }
 
-test_graph_calls_on_a_lookup_denied if {
-	inp := json.patch(fx.agent_template, [{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}}])
-	denied_including(inp, "input_invalid")
+test_c13_17_session_cap_minus_one_allowed_then_cap_refused if {
+	cap := data.ifp.caps.graph_calls_per_session
+	g_allowed(graph_request("traversal", cap - 1, 0))
+	g_deny(graph_request("traversal", cap, 0)) == {"graph_call_cap_reached"}
+	g_deny(graph_request("algorithm", cap, 0)) == {"graph_call_cap_reached"}
 }
 
-test_graph_calls_of_another_shape_denied if {
-	inp := json.patch(graph_request("algorithm", 0, 0), [{"op": "replace", "path": "/request/calls", "value": {"session": 0}}])
-	denied_including(inp, "input_invalid")
+test_c13_17_person_cap_minus_one_allowed_then_cap_refused if {
+	cap := data.ifp.caps.algorithm_calls_per_person_per_hour
+	g_allowed(graph_request("algorithm", 0, cap - 1))
+	g_deny(graph_request("algorithm", 0, cap)) == {"graph_call_cap_reached"}
+	g_allowed(graph_request("traversal", 0, cap)) # the per-person cap counts algorithms only
 }
 
-test_graph_session_cap_reached_denied if {
-	denied_with(graph_request("algorithm", data.ifp.caps.graph_operations_per_session, 0), {"operation_calls_exceeded"})
+test_c13_17_traversal_on_xregion_denied if {
+	inp := json.patch(fx.xregion_aggregate, [
+		{"op": "replace", "path": "/request/kind", "value": "traversal"},
+		{"op": "add", "path": "/request/graph_calls_in_session", "value": 0},
+		{"op": "add", "path": "/request/algorithm_calls_by_person_last_hour", "value": 0},
+	])
+	d := g_deny(inp)
+	"instance_kind_mismatch" in d
+	"aggregate_only" in d
 }
 
-test_graph_person_cap_reached_denied if {
-	denied_with(graph_request("traversal", 0, data.ifp.caps.graph_operations_per_person_per_day), {"operation_calls_exceeded"})
+test_c13_17_algorithm_without_a_build_denied if {
+	"build_required" in g_deny(patch(graph_request("algorithm", 0, 0), "/build", null))
 }
 
-test_graph_kind_needs_a_build if {
-	denied_including(patch(graph_request("traversal", 0, 0), "/build", null), "build_required")
+test_graph_kind_without_the_counts_denied if {
+	"input_invalid" in g_deny(json.patch(fx.agent_template, [
+		{"op": "replace", "path": "/request/kind", "value": "traversal"},
+		{"op": "replace", "path": "/request/operation", "value": "exposure_reach"},
+	]))
 }
 
-test_graph_kind_operation_of_another_contract_denied if {
-	denied_including(patch(graph_request("algorithm", 0, 0), "/request/operation", "no_such_operation"), "operation_not_in_contract")
+test_graph_counts_on_a_lookup_denied if {
+	inp := json.patch(fx.agent_template, [
+		{"op": "add", "path": "/request/graph_calls_in_session", "value": 0},
+		{"op": "add", "path": "/request/algorithm_calls_by_person_last_hour", "value": 0},
+	])
+	"input_invalid" in g_deny(inp)
+}
+
+test_graph_kind_of_another_operation_kind_denied if {
+	# a look-up template asked as an algorithm, an algorithm asked as a traversal
+	inp := json.patch(graph_request("algorithm", 0, 0), [{"op": "replace", "path": "/request/operation", "value": "factor_exposure_changes"}])
+	"operation_not_in_contract" in g_deny(inp)
+	inp2 := json.patch(graph_request("traversal", 0, 0), [{"op": "replace", "path": "/request/operation", "value": "issuer_communities"}])
+	"operation_not_in_contract" in g_deny(inp2)
 }
 
 test_graph_kind_on_the_systems_door_allowed if {
-	inp := json.patch(fx.system_template, [
-		{"op": "replace", "path": "/request/kind", "value": "algorithm"},
-		{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}},
+	contracts := json.patch(data.ifp.contracts, [
+		{"op": "add", "path": "/sys-sample-dashboard/operations/-", "value": "fund_reach"},
+		{"op": "add", "path": "/sys-sample-dashboard/operation_kinds/fund_reach", "value": "traversal"},
 	])
-	allowed(inp)
+	inp := json.patch(fx.system_template, [
+		{"op": "replace", "path": "/request/kind", "value": "traversal"},
+		{"op": "replace", "path": "/request/operation", "value": "fund_reach"},
+		{"op": "add", "path": "/request/graph_calls_in_session", "value": 0},
+		{"op": "add", "path": "/request/algorithm_calls_by_person_last_hour", "value": 0},
+	])
+	data.ifp.query.allow with input as inp with data.ifp.contracts as contracts
 }
 
-test_graph_kind_on_xregion_denied if {
-	inp := json.patch(fx.xregion_aggregate, [
-		{"op": "replace", "path": "/request/kind", "value": "algorithm"},
-		{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}},
-	])
-	denied_including(inp, "aggregate_only")
+test_c13_19_the_caps_come_from_the_data if {
+	inp := graph_request("traversal", 1, 0)
+	d := data.ifp.query.deny with input as inp with data.ifp.contracts as graph_contracts
+		with data.ifp.caps.graph_calls_per_session as 1
+	d == {"graph_call_cap_reached"}
 }

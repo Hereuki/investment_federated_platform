@@ -160,7 +160,7 @@ class Harness:
                            payloads=[{"kind": "question", "text": text}])
 
     def query(self, token: str, claims: dict, *, subjects=(CONTACT,), instance: str = "query-api",
-              statements=(ANSWER,)) -> tuple[str, str, dict]:
+              statements=(ANSWER,), receipt: dict | None = None) -> tuple[str, str, dict]:
         """query.opened, a signed envelope, query.closed. Returns (opened id, closed id, envelope)."""
         opened = self.stored(instance, "query.opened", session=token, ids={"operation": "risk/fund_holding_weight"},
                              fields={"surface": "rest", "caller": "agent-risk-m001", "instance": instance},
@@ -171,7 +171,7 @@ class Harness:
             ids={"build_id": "b_" + new_id("x")[2:], "decision_id": str(uuid.uuid4())},
             fields={"envelope_id": envelope["body"]["envelope_id"], "kind": "graph", "fact_count": len(statements),
                     "truncated": False, "template_version": "1.0.0", "duration_ms": 41,
-                    "standing_restriction_notice": False},
+                    "standing_restriction_notice": False, **(receipt or {})},
             payloads=[{"kind": "envelope", "json": envelope, "subjects": list(subjects)}])
         return opened["event_id"], closed["event_id"], envelope
 

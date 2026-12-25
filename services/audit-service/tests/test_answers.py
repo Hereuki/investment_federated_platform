@@ -23,7 +23,7 @@ def test_case_17_aud_14_filing_gives_a_receipt_with_the_place_in_the_chain(h):
     turn = h.turn()
     receipt = turn.receipt
     assert set(receipt) == {"answer_ref", "question_ref", "seq", "event_time", "chain_hash", "answer_hmac",
-                            "envelope_ids", "anchored", "anchor_seq"}
+                            "envelope_ids", "anchored", "anchor_seq", "queries"}
     assert receipt["question_ref"] == turn.question_ref
     assert receipt["envelope_ids"] == [turn.envelope["body"]["envelope_id"]]
     filed = h.seen(receipt["answer_ref"])
@@ -290,3 +290,40 @@ def test_case_16_payload_with_two_subjects_needs_both_shares():
     assert never_readable.shares[CONTACT].data == b""
     with pytest.raises(crypto.Unreadable):
         crypto.open_payload("pay_3", never_readable.ciphertext, never_readable.nonce, never_readable.shares, keys)
+
+
+# ------------------------------------------------------------------ the receipt's queries (cases 36, 37; branch 45)
+
+RECEIPT = {"engine": "neo4j", "engine_version": "5.26.35", "gds_version": "2.13.16", "slot_identity": "neo4j-slot-03",
+           "seed": 42, "completion_state": "stopped", "steps_reached": 3,
+           "caps": {"budget_seconds": 20, "node_cap": 5000, "size_rule": {"max_nodes": 17728, "max_relationships": 62520}}}
+
+
+def test_case_36_the_receipt_says_how_each_query_was_computed(h):
+    token, claims = h.creds.session(sub=ALICE, wall_scope="eu-m001")
+    asked = h.question(token)
+    opened, closed, envelope = h.query(token, claims, receipt=RECEIPT)
+    filed = h.file(token, h.answer_body(asked["event_id"], [envelope]))
+    assert filed.status_code == 201, filed.text
+    [entry] = filed.json()["queries"]
+    assert entry == {"envelope_id": envelope["body"]["envelope_id"], "operation": "risk/fund_holding_weight",
+                     "kind": "graph", **RECEIPT}
+    again = h.call("ask-service", "GET", f"/v1/receipts/{filed.json()['answer_ref']}", session=token).json()
+    assert again["queries"] == filed.json()["queries"]
+
+
+def test_case_36_a_caps_object_four_levels_deep_is_refused(h):
+    token, claims = h.creds.session(sub=ALICE, wall_scope="eu-m001")
+    deep = dict(RECEIPT, caps={"size_rule": {"max": {"nodes": {"n": 1}}}})
+    with pytest.raises(AssertionError) as refused:
+        h.query(token, claims, receipt=deep)  # the harness asserts 201; audit-service answers 422
+    assert "fields_not_content_free" in str(refused.value)
+
+
+def test_case_37_a_query_recorded_before_branch_45_gives_null_members(h):
+    turn = h.turn()
+    [entry] = turn.receipt["queries"]
+    assert entry["envelope_id"] == turn.envelope["body"]["envelope_id"] and entry["kind"] == "graph"
+    assert entry["operation"] == "risk/fund_holding_weight"
+    assert all(entry[name] is None for name in ("engine", "engine_version", "gds_version", "slot_identity", "seed",
+                                                "caps", "steps_reached", "completion_state"))

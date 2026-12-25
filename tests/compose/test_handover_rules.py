@@ -52,8 +52,9 @@ def test_nothing_widens_a_container(rendered):
         # File ownership and the change of user at start; never a network or system right.
         assert set(service.get("cap_add", [])) <= {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"}, name
         for mount in service.get("tmpfs", []):
-            assert re.fullmatch(r"/[A-Za-z0-9_./-]+(:uid=\d+,gid=\d+)?", mount), f"{name}: {mount}"
-            assert "exec" not in mount, name
+            assert re.fullmatch(r"/[A-Za-z0-9_./-]+(:uid=\d+,gid=\d+|:exec)?", mount), f"{name}: {mount}"
+            # an executable /tmp only for the Neo4j image (left-out 24, decided 2026-12-25: JNA)
+            assert "exec" not in mount or service.get("image") == "ifp/neo4j-slot", name
 
 
 def test_every_running_service_has_a_memory_limit_and_log_rotation(rendered):

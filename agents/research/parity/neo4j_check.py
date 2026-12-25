@@ -15,8 +15,9 @@ run_l2.sh imports one build into the slot, starts it, then calls
     python neo4j_check.py same  --build eu-public      the two runs' records are equal (two loads
                                                        of one build give the same answers)
 
-The Cypher is the stand-in compiler's (standin.py) on the team's templates. A difference is
-printed and the command exits 1.
+With --source standin the Cypher is the stand-in generator's (standin.py) on the team's
+templates; with --source compiled it is the compiler's own output (generated/templates/research,
+branch 43), the text the supervisor runs. A difference is printed and the command exits 1.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ import pathlib
 import sys
 import time
 import uuid
+from datetime import timezone
 
 import yaml
 from neo4j import GraphDatabase
@@ -44,6 +46,18 @@ FASTRP = {"embeddingDimension": 256, "randomSeed": 42, "concurrency": 1, "writeC
           "writeProperty": "_fastrp", "iterationWeights": [0.0, 1.0, 1.0]}  # load step 4 (branch 40's settings)
 EMBEDDING_PROBES = ["ISS-GL-0001", "ISS-GL-0042", "ISS-GL-0020"]
 FAILED: list[str] = []
+COMPILED = pathlib.Path("/app/compiled")
+SOURCE = {"name": "standin"}
+
+
+def compiled(operation: str) -> dict:
+    return json.loads((COMPILED / f"{operation}.json").read_text(encoding="utf-8"))
+
+
+def lookup_query(operation: str) -> str:
+    if SOURCE["name"] == "compiled":
+        return compiled(operation)["cypher"]
+    return standin.lookup(text(operation), spec(operation))
 
 
 def expected() -> dict:
@@ -85,6 +99,16 @@ def fixed(value, scale: int) -> str:
     return f"{abs(number):f}" if number == 0 else f"{number:f}"
 
 
+def text_of(value) -> str:
+    """A date as YYYY-MM-DD, a dateTime as a UTC string with Z (tokens.md 4.1), the rest as text."""
+    if hasattr(value, "to_native") and hasattr(value, "hour"):
+        native = value.to_native()
+        if native.tzinfo is not None:
+            native = native.astimezone(timezone.utc)
+        return native.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return str(value)
+
+
 def as_fact(row: dict, template: dict, scales: dict) -> dict:
     """A Cypher row as a fact: the columns of the template (decimals restored from scaled
     integers at their scale), and the provenance of provenance_of (generated-layout.md 4.5)."""
@@ -95,12 +119,12 @@ def as_fact(row: dict, template: dict, scales: dict) -> dict:
             continue
         if column["type"] == "decimal":
             v = fixed(v, scales[column["name"]])
-        values[column["name"]] = str(v)
+        values[column["name"]] = text_of(v)
     prov = {}
     for key, column in (("data_product", "_prov_source"), ("valid_from", "_prov_valid_from"),
                         ("valid_to", "_prov_valid_to"), ("known_at", "_prov_known_at")):
         if row.get(column) is not None:
-            prov[key] = str(row[column])
+            prov[key] = text_of(row[column])
     return {"values": values, "provenance": prov}
 
 
@@ -146,7 +170,7 @@ def check_lookups(d, exp: dict, build: str) -> int:
             continue
         op = entry["operation"]
         tpl = spec(op)
-        query = standin.lookup(text(op), tpl)
+        query = lookup_query(op)
         rows = run(d, query, {**platform(exp, build), **entry["parameters"]})
         limit = int(tpl["result"]["limit"])
         got = [as_fact(r, tpl, exp["scales"][op]) for r in rows[:limit]]
@@ -156,7 +180,7 @@ def check_lookups(d, exp: dict, build: str) -> int:
         n += 1
     # The identity check: another build id gives nothing.
     other = {**platform(exp, build), "_build_id": "b_" + "0" * 32}
-    if run(d, standin.lookup(text("issuer_count"), spec("issuer_count")), other):
+    if run(d, lookup_query("issuer_count"), other):
         fail(f"[{build}] the :Build match does not hold: another build id answered")
     return n
 
@@ -166,7 +190,8 @@ def walk(d, exp: dict, build: str, operation: str, seed: str, deny: list) -> dic
     level by level, $_frontier and $_visited bound, the column _step added; complete when a level
     finds nothing, stopped at node_cap (the visited set) - the budget is not exercised here."""
     tpl = spec(operation)
-    query = standin.traversal_step(text(operation), tpl)
+    query = (compiled(operation)["traversal"]["step"] if SOURCE["name"] == "compiled"
+             else standin.traversal_step(text(operation), tpl))
     column = tpl["traversal"]["frontier_column"]
     visited, frontier, rows, step = [seed], [seed], [], 0
     while True:
@@ -183,17 +208,24 @@ def walk(d, exp: dict, build: str, operation: str, seed: str, deny: list) -> dic
 
 def algorithm(d, exp: dict, build: str, operation: str, params: dict, deny: list) -> list[dict]:
     tpl, con = spec(operation), contract()
+    if SOURCE["name"] == "compiled":
+        a = compiled(operation)["algorithm"]
+        texts = {"count": a["count"], "project": a["project"], "stream": a["stream"]}
+    else:
+        needs = standin.needs_projection(tpl)
+        texts = {"count": standin.size_count(tpl, con) if needs else None,
+                 "project": standin.projection(tpl, con) if needs else None, "stream": standin.stream(tpl, con)}
     graph = None
     try:
-        if standin.needs_projection(tpl):
-            size = run(d, standin.size_count(tpl, con), {**platform(exp, build), "deny": deny})[0]
+        if texts["project"]:
+            size = run(d, texts["count"], {**platform(exp, build), "deny": deny})[0]
             rule = con["subgraphs"][tpl["algorithm"]["subgraph"]]["size_rule"]
             if (size["nodes"] > min(rule["max_nodes"], int(tpl["node_cap"]))
                     or size["relationships"] > rule["max_relationships"]):
                 raise RuntimeError("413 algorithm_too_large")
             graph = "g_" + uuid.uuid4().hex
-            run(d, standin.projection(tpl, con), {**platform(exp, build), "deny": deny, "_graph": graph})
-        return run(d, standin.stream(tpl, con), {**platform(exp, build), **params, "deny": deny, "_graph": graph})
+            run(d, texts["project"], {**platform(exp, build), "deny": deny, "_graph": graph})
+        return run(d, texts["stream"], {**platform(exp, build), **params, "deny": deny, "_graph": graph})
     finally:
         if graph:
             run(d, "CALL gds.graph.drop($g, false) YIELD graphName RETURN graphName", {"g": graph})
@@ -223,9 +255,10 @@ def check_graph(d, exp: dict, build: str) -> tuple[int, dict]:
             for r in rows:
                 found.setdefault(r["path"], []).append(r)
             got = [[n["node"] for n in sorted(nodes, key=lambda n: n["step"])] for _, nodes in sorted(found.items())]
-            costs = [[n["cost"] for n in nodes] for _, nodes in sorted(found.items())]
-            if got != case["paths"] or any(c != [i * 1000 for i in range(len(c))] for c in costs):
-                fail(f"{label}: {got} {costs} != {case['paths']} (cost = steps, scale 3)")
+            costs = [[fixed(n["cost"], 3) for n in sorted(nodes, key=lambda n: n["step"])]
+                     for _, nodes in sorted(found.items())]
+            if got != case["paths"] or costs != case["costs"]:
+                fail(f"{label}: {got} {costs} != {case['paths']} {case['costs']} (summed weight, scale 3)")
         elif op == "issuer_supply_community":
             rows = algorithm(d, exp, build, op, params, deny)
             mine = [r for r in rows if r["member"] == "ISS-GL-0042"]
@@ -273,8 +306,8 @@ def cmd_check(build: str, run_no: str) -> None:
         lookups = check_lookups(d, exp, build)
         graphs, record = check_graph(d, exp, build)
     RESULTS.mkdir(parents=True, exist_ok=True)
-    (RESULTS / f"{build}-{run_no}.json").write_text(json.dumps(record, indent=1, sort_keys=True))
-    print(f"{build} run {run_no}: {lookups} look-up runs, {graphs} graph cases, {len(FAILED)} differ")
+    (RESULTS / f"{build}-{SOURCE['name']}-{run_no}.json").write_text(json.dumps(record, indent=1, sort_keys=True))
+    print(f"{build} run {run_no} ({SOURCE['name']}): {lookups} look-up runs, {graphs} graph cases, {len(FAILED)} differ")
     if record:
         print(json.dumps({k: v for k, v in record.items() if k.startswith(("embedding", "community"))}, indent=1))
         print("louvain communities:", json.dumps(record["louvain_partition"]))
@@ -283,8 +316,8 @@ def cmd_check(build: str, run_no: str) -> None:
 
 
 def cmd_same(build: str) -> None:
-    one = json.loads((RESULTS / f"{build}-1.json").read_text())
-    two = json.loads((RESULTS / f"{build}-2.json").read_text())
+    one = json.loads((RESULTS / f"{build}-{SOURCE['name']}-1.json").read_text())
+    two = json.loads((RESULTS / f"{build}-{SOURCE['name']}-2.json").read_text())
     if one != two:
         print("DIFFERS: two loads of", build, "give other answers:",
               {k: (one.get(k), two.get(k)) for k in set(one) | set(two) if one.get(k) != two.get(k)})
@@ -298,6 +331,8 @@ if __name__ == "__main__":
     p.add_argument("command", choices=["load", "check", "same"])
     p.add_argument("--build", required=True)
     p.add_argument("--run", default="1")
+    p.add_argument("--source", choices=["standin", "compiled"], default="standin")
     a = p.parse_args()
+    SOURCE["name"] = a.source
     {"load": lambda: cmd_load(a.build), "check": lambda: cmd_check(a.build, a.run),
      "same": lambda: cmd_same(a.build)}[a.command]()

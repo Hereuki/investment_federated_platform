@@ -6,7 +6,8 @@
 #
 # <builds folder>: the output of export.py --out (the four Research builds of the demo data as
 # slot files). For each build: the load sequence's steps 1 to 4 (import with one thread, start,
-# constraints, FastRP), then neo4j_check.py check. eu-public is loaded twice and the two runs'
+# constraints, FastRP), then neo4j_check.py check, once with the stand-in generator's Cypher and
+# once with the compiler's own output (generated/templates/research). eu-public is loaded twice and the two runs'
 # answers compared (two loads of one build give the same answers). The project is removed with
 # its volume at the end, also on failure.
 set -eu
@@ -35,11 +36,15 @@ load() {  # build
 }
 for b in eu-public eu-rl01 us-public us-rl01; do
   load "$b"
-  $C run --rm --no-deps runner check --build "$b" --run 1 || status=1
+  for src in standin compiled; do
+    $C run --rm --no-deps runner check --build "$b" --run 1 --source $src || status=1
+  done
 done
 load eu-public
-$C run --rm --no-deps runner check --build eu-public --run 2 || status=1
-$C run --rm --no-deps runner same --build eu-public || status=1
+for src in standin compiled; do
+  $C run --rm --no-deps runner check --build eu-public --run 2 --source $src || status=1
+  $C run --rm --no-deps runner same --build eu-public --source $src || status=1
+done
 echo "== logs: no deny-list id in any log file of the slot (query log and parameter logging off)"
 $C exec -T slot sh -c 'grep -rl "ISS-GL-0003" /slot/logs/*.log 2>/dev/null && exit 1 || echo "none"' || status=1
 [ $status = 0 ] && echo "RESULT: parity holds" || echo "RESULT: FAILED"

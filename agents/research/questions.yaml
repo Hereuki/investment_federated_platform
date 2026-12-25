@@ -311,7 +311,8 @@ questions:
   # in both scopes). Computed by agents/research/parity/export.py independently of Neo4j and
   # checked on a real slot by parity/run_l2.sh. Every fact is marked derived; the embedding
   # facts also model-derived. A traversal's step is the supervisor's column _step (in the
-  # comments here: it is not a column of the template).
+  # comments here: it is not a column of the template). A traversal has one row per supply link
+  # that reaches a new issuer, so an issuer reached from two issuers of a level has two rows.
   - id: research-q16
     question: "Which issuers are in the supply chain of Halcyon Robotics AG, at any depth?"
     scopes: [public, rl01]
@@ -342,7 +343,7 @@ questions:
       must_not_contain: ["WALLMARK-"]
 
   # A walk whose depth is not known in advance: nine steps up the generated supply network,
-  # 53 issuers reached: every other issuer of that part of the network (54 issuers).
+  # 53 issuers reached (every other issuer of that part of the network) by 62 supply links.
   - id: research-q18
     question: "How deep does the supply chain of Caldova Power SpA go?"
     scopes: [public, rl01]
@@ -351,13 +352,15 @@ questions:
     expect:
       operation: issuer_supplier_reach
       parameters: { issuer: ISS-GL-0020 }
-      facts:   # step 1, and the one issuer of step 9
+      facts:   # step 1, and the one issuer of step 9, reached from two issuers of step 8
         - values: { reached: ISS-GL-0014, via: ISS-GL-0020 }
         - values: { reached: ISS-GL-0054, via: ISS-GL-0027 }
-      fact_count: 53
+        - values: { reached: ISS-GL-0054, via: ISS-GL-0029 }
+      fact_count: 62
       must_not_contain: ["WALLMARK-"]
 
-  # One path: one row per issuer on it, step 0 the source; the cost is the number of steps.
+  # One path: one row per issuer on it, step 0 the source; the cost is the summed weight of the
+  # supply links so far (revenue share / 100: 4.0 percent, then 35.0 percent).
   - id: research-q19
     question: "How do the supplies of Meridian Power SA reach Halcyon Robotics AG?"
     scopes: [public, rl01]
@@ -368,8 +371,8 @@ questions:
       parameters: { source: ISS-GL-0005, target: ISS-GL-0042 }
       facts:
         - values: { path: 1, step: 0, node: ISS-GL-0005, cost: "0.000" }
-        - values: { path: 1, step: 1, node: ISS-GL-0003, cost: "1.000" }
-        - values: { path: 1, step: 2, node: ISS-GL-0042, cost: "2.000" }
+        - values: { path: 1, step: 1, node: ISS-GL-0003, cost: "0.040" }
+        - values: { path: 1, step: 2, node: ISS-GL-0042, cost: "0.390" }
       fact_count: 3
       must_not_contain: ["WALLMARK-"]
 

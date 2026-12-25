@@ -102,10 +102,11 @@ def projection(spec: dict, contract: dict) -> str:
     """The Cypher-aggregation projection from the deny-filtered input, with the :Build match."""
     s = _sub(spec, contract)
     config = ", {undirectedRelationshipTypes: ['*']}" if s["undirected"] else ""
+    weight = ", relationshipProperties: r {.weight}" if s.get("weight") else ""
     return (f"{BUILD_MATCH}\nMATCH (s:{s['label']}) WHERE NOT s.id IN $deny\n"
             f"OPTIONAL MATCH (s)-[r:{s['types']}]->(t:{s['label']}) WHERE NOT t.id IN $deny\n"
             f"WITH gds.graph.project($_graph, s, t, {{sourceNodeLabels: labels(s), targetNodeLabels: labels(t), "
-            f"relationshipType: type(r)}}{config}) AS g\n"
+            f"relationshipType: type(r){weight}}}{config}) AS g\n"
             f"RETURN g.nodeCount AS nodes, g.relationshipCount AS relationships")
 
 
@@ -126,7 +127,7 @@ def stream(spec: dict, contract: dict) -> str:
         return (f"{BUILD_MATCH}\nMATCH (a:{lab} {{id: $source}}), (z:{lab} {{id: $target}})\n"
                 f"WHERE NOT a.id IN $deny AND NOT z.id IN $deny\n"
                 f"CALL gds.shortestPath.yens.stream($_graph, {{sourceNode: a, targetNode: z, k: {_params(spec)['k']}, "
-                f"concurrency: 1}}) YIELD index, nodeIds, costs\n"
+                f"relationshipWeightProperty: 'weight', concurrency: 1}}) YIELD index, nodeIds, costs\n"
                 f"UNWIND range(0, size(nodeIds) - 1) AS i\n"
                 f"WITH index, i, gds.util.asNode(nodeIds[i]) AS n, costs[i] AS cost\n"
                 f"WHERE NOT n.id IN $deny\n"

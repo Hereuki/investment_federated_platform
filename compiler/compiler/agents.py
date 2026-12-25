@@ -8,6 +8,9 @@ from __future__ import annotations
 import datetime
 import re
 
+from . import algorithms as alg
+from . import compiled as cmp
+from . import cypher_check as cyp
 from . import templates as tpl
 from .common import (
     BATCH_SERIES_KINDS,
@@ -150,6 +153,7 @@ def check_contract(sources, name: str, agent) -> list[tuple[str, str]]:
     out += _purpose_problems(sources, document["purpose"], {"agent": name})
     view = tpl.ContractView(sources.ontology, document["terms"])
     out += view.problems()
+    out += alg.check_defining_relations(view, document)  # the deny expansion (4.2, 7.13)
     listed = list(document["operations"] or [])
     if len(set(listed)) != len(listed):
         out.append(("unknown_operation", "operations: a name is listed twice"))
@@ -362,6 +366,7 @@ def check_projection(sources, name: str, agent, caps: dict) -> list:
             out.append(("term_outside_contract", f"series: {series.get('subjects')} is not a node"))
         if not isinstance(series.get("window_days"), int) or series["window_days"] < 1:
             out.append(("syntax", f"series: {series.get('kind')}: window_days is a whole number of at least 1"))
+    out += alg.check_subgraphs(view, agent.contract, spec, caps)  # the approved subgraph types (4.2)
     return out
 
 
@@ -398,14 +403,24 @@ def _weight_problems(onto, view, relation: str, weight: dict) -> list:
 
 
 def check_templates(sources, name: str, agent) -> dict:
-    """Operation -> its problems."""
+    """Operation -> its problems: the .rq rules (until branch 54), the Cypher checker for a .cypher
+    file (drawing 07), the algorithm rules for a template written by the compiler."""
     view = tpl.ContractView(sources.ontology, agent.contract.get("terms"))
+    caps = sources.policy.documents.get("caps.yaml") or {}
     out = {}
     for operation, template in agent.templates.items():
-        problems = tpl.check(view, operation, template.rq, template.spec)
+        problems = []
+        if template.rq is not None:
+            if template.spec.get("kind", "graph") != "graph":
+                problems.append(("pattern_kind", "a template with a .rq file has the kind graph"))
+            problems += tpl.check(view, operation, template.rq, template.spec)
+        if template.cypher is not None:
+            problems += cyp.check(view, operation, template.cypher, template.spec, caps)
+        if template.rq is None and template.cypher is None:
+            problems += alg.check(view, operation, template.spec, agent.contract, caps)
         problems += [p for p in code_findings({k: v for k, v in template.spec.items() if k != "result"})
                      if p[0] == "code_in_spec"]
-        out[operation] = problems
+        out[operation] = list(dict.fromkeys(problems))
     return out
 
 
@@ -477,7 +492,7 @@ def _question_expect(name, agent, contract, question) -> list:
                 problem = encode_problem(declared[parameter], value)
                 if problem:
                     out.append(("parameter_mismatch", f"{qid}: parameter {parameter}: {problem}"))
-    columns = {c.get("name"): c for c in (spec.get("result") or {}).get("columns") or []}
+    columns = {c.get("name"): c for c in cmp.template_columns(agent.templates[operation])}
     for fact in facts:
         for column in (fact.get("values") or {}):
             if column not in columns:
@@ -555,11 +570,11 @@ def check_system(sources, name: str, system) -> list:
 def compiled_templates(sources, contract_name: str, document: dict, owner_agent) -> dict:
     """Operation -> compiled template of one contract (an agent's, or a system's over its projection)."""
     view = tpl.ContractView(sources.ontology, owner_agent.contract.get("terms"))
+    caps = sources.policy.documents.get("caps.yaml") or {}
     out = {}
     for operation in sorted(document.get("operations") or []):
         template = owner_agent.templates[operation]
-        out[operation] = tpl.compile_template(view, contract_name, operation, template.rq, template.spec,
-                                              template.source_bytes)
+        out[operation] = cmp.compile_one(view, contract_name, operation, template, owner_agent.contract, caps)
     return out
 
 
@@ -570,7 +585,8 @@ def compiled_contract(document: dict, owner_agent, settings: dict | None, displa
     operations = []
     for operation in sorted(document.get("operations") or []):
         spec = owner_agent.templates[operation].spec
-        entry = {"aggregate": bool(spec.get("aggregate")), "name": operation, "summary": spec.get("summary")}
+        entry = {"aggregate": bool(spec.get("aggregate")), "engines": cmp.engines_of(owner_agent.templates[operation]),
+                 "kind": spec.get("kind", "graph"), "name": operation, "summary": spec.get("summary")}
         if spec.get("aggregate") and spec.get("cross_region") is False:
             entry["cross_region"] = False  # a total that stays in its cell (layout 4.4, branch 39)
         operations.append(entry)

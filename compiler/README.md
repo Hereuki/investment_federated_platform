@@ -64,6 +64,7 @@ release whose `policy` part differs from the bundle's revision.
 | `catalog/products.json`, `catalog/glossary.json` | 7.11 |
 | `taxonomies/<scheme>.json` | 7.12 |
 | `instructions/<agent>.md`, `questions/<agent>.json`, `questions/<agent>.tests.json` | 4.5, 4.6 |
+| `graph/label_map.json`, `graph/deny/<contract>.json`, `builder/<projection>.export.json` (from branch 43) | 7.13, 7.6 |
 
 `<contract>` is each agent (`research`, `risk`, `client`, `trading`, `ops`) and each system
 (`sys-sample-dashboard`). The generated files hold both cells: nothing the compiler writes is
@@ -113,6 +114,68 @@ with the committed `generated/`. Otherwise the member is dropped, `build` prints
 `check` reports the file. A change of a plan that touches no table (a chunk text, a series) keeps
 the members. The same pattern as the released record migrations.
 
+## Cypher (drawing 07, branch 43)
+
+The contract is `generated-layout.md` 4.2 (`subgraphs`, `defining_relations`), 4.4 "The Cypher
+form" (the closed allow-list, the deny filter, traversal and algorithm templates), 7.5 (the
+members of a compiled template), 7.6 (the export plan), 7.9 (the part `graph`) and 7.13 (the label
+map and the deny expansion); the cases are CMP-23 to CMP-64 of `docs/test-plans/schema-compiler.md`.
+No team template is rewritten in this branch: the switch branches (47 onwards) write the `.cypher`
+files.
+
+| Team file | Kind | `engines` of the compiled template |
+|---|---|---|
+| `<op>.rq` + `<op>.yaml` | `graph` | `["ontop"]` (until branch 54); the Neo4j members null |
+| `<op>.rq` + `<op>.cypher` + `<op>.yaml` | `graph` | `["neo4j", "ontop"]` |
+| `<op>.cypher` + `<op>.yaml` | `graph` or `traversal` (`traversal: {form: stepwise or bounded, seed, frontier_column}`, `node_cap`, no `limit`) | `["neo4j"]` |
+| `<op>.yaml` with `kind: algorithm`, `algorithm: {name, subgraph, parameters}` and `node_cap` | `algorithm` | `["neo4j"]`; `cypher` null, the texts in `algorithm` |
+
+Every compiled template carries `engines`, `cypher`, `cypher_parameters`, `deny`, `node_cap`,
+`size_rule`, `traversal`, `algorithm` and `cypher_source_sha256`; the compiled contract's operations
+carry `kind` and `engines`.
+
+**The checker** (`compiler/cypher_check.py`) parses the `.cypher` file with the shared parser
+`ifp_common.cypher` (the grammar is the closed clause list; `libs/ifp_common/README.md`) and walks the
+tree against the tables of 4.4: no LIMIT (`limit_in_template`); ORDER BY and SKIP after the final
+RETURN only; one label per node pattern, every node labelled or reached by a typed relationship,
+every relationship typed; no map literal outside a pattern, no map projection, no `=~`, no `reduce`,
+no dynamic property, no nested subquery expression (`clause_not_allowed`); a pattern predicate
+outside `EXISTS {}` (`deny_unfilterable`); functions by name (`function_not_allowed`), the
+compiler-only names, `$deny` and `$_...` (`compiler_only_function`; `$_frontier`, `$_visited` only in
+a stepwise traversal, else `pattern_kind`), procedures (`procedure_not_allowed`); `:Build`, `walls`,
+`residency` and `_`-prefixed properties (`label_not_in_contract`); variable-length, quantified and
+shortest-path patterns only in `kind: traversal` (`pattern_kind`) with a literal upper bound of at
+most `caps.chain_depth_cap` (`unbounded_pattern`); the rules of 4.4 under their names
+(`subject_class`, `parameter_mismatch`, `column_type`, `missing_scale`, `aggregate_rule`; the ORDER BY
+rule as `clause_not_allowed`); decimals (`decimal_expression`): a decimal parameter takes the scale of
+the property it is compared with, a decimal literal compared with a decimal property is written
+scaled (`h.weightPct >= 3.0` becomes `>= 30`), computed decimals only `sum`, `+` and `-` at one scale,
+a float literal anywhere else refused. An entity column is `v.id` of a labelled node or an entity
+parameter (`$fund AS fund`).
+
+**The generator** writes the compiled text from the checked tree (`render`, never the team's text):
+the `:Build` match first; for `traversal` the `$deny` filter on every node pattern (unnamed ones get
+`_n1`, `_n2`, ...), `all(_x IN nodes(p) WHERE NOT _x.id IN $deny)` on every variable-length path (named
+`_p1`, ... when the team did not), and the same in pattern comprehensions, COUNT {}, EXISTS {} and
+COLLECT {}; the provenance columns (`source`, `validFrom`, `validTo`, `knownAt`) of `provenance_of`,
+and `_prov_walls` for a traversal; date and dateTime parameters read with `date()` and `datetime()`;
+`LIMIT limit + 1` (`node_cap` for a traversal). Look-ups and totals get no `$deny`.
+
+**Algorithms** (`compiler/algorithms.py`): `louvain`, `leiden`, `wcc`, `bfs`, `dijkstra`, `yens`,
+`jaccard`, `cosine` on a subgraph type of the contract (`subgraphs`, `algorithm_rule`). The compiler
+writes the count (the size rule, left-out item 24 (b): above `size_rule`, at most the caps
+`projection_max_nodes` 17,728 and `projection_max_relationships` 62,520, or above `node_cap`: 413
+`algorithm_too_large`), the Cypher-aggregation projection, the estimate, and the stream call with the
+mapping back (`gds.util.asNode`, `$deny` again, the canonical community id = the smallest member id,
+scores and costs as scaled integers at scale 3, `_prov_walls`). The caps are read from
+`policy/caps.yaml` once branch 45 adds them; until then the compiler uses those two values.
+
+**The ontology on Neo4j** (`compiler/graphmap.py`): `graph/label_map.json`,
+`builder/<projection>.export.json` (only `n_`, `e_` and `build_identity`; the others in
+`not_exported`; sorted by the primary key; `threads: 1`; decimals as `:long` with their scale; the
+FastRP settings) and `graph/deny/<contract>.json` (one SQL step per `defining_relations` entry,
+`rounds` = the number of steps).
+
 ## Choices made here
 
 - **Released migrations are read back.** When `generated/db/record/manifest.json` exists, its
@@ -129,14 +192,16 @@ the members. The same pattern as the released record migrations.
 - **The compiled SPARQL** keeps the team's text with comments removed, white space made single,
   continued lines joined and the lines indented by depth; `?_p_<name>` becomes `{{<name>}}`.
 - `source_sha256` of a compiled template is the SHA-256 of the `.rq` file, a newline, and the
-  `.yaml` file.
+  `.yaml` file (the `.cypher` file in place of the `.rq` when there is none);
+  `cypher_source_sha256` is the SHA-256 of the `.cypher` file (of the `.yaml` for an algorithm).
 - **A system contract** gets its own templates (`templates/sys-sample-dashboard/`, the
   projection's templates with `contract` set to the system's), its own mapping (equal to its
   projection's), and no `__other_region` form. Its registration must name the scope `public`.
 - **Release parts.** Every generated file but `release.json` and the bundle's `.manifest` lies
   in exactly one part, so `release` changes with any of them: `ontology` = the ontology's source
   files; `contracts` = `contracts/`, `openapi/`, `mcp/`, `instructions/`, `questions/`,
-  `builder/`; `mappings` = `ontop/`; `templates` = `templates/`; `policy` = `policy/` without
+  `builder/` (not the export plans); `mappings` = `ontop/`; `graph` = `graph/` and
+  `builder/*.export.json`; `templates` = `templates/`; `policy` = `policy/` without
   `.manifest`; `checks` = `checks/`, `ingest/`, `catalog/`, `taxonomies/`; `record_migrations` =
   `db/record/`. The bundle's revision is the `policy` part (`api/opa-policy.md`, 10).
 - **Codes beyond section 8**: `syntax` (a file that does not parse or misses a key), `wrong_name`
@@ -171,6 +236,9 @@ name, no published port, removed after the run).
 | `translated_sql` against Ontop (L2): the stored SQL of `fund_holding_weight` (two funds, an address that needs encoding, an end date), `holding_totals` (a total) and `portfolio_overview` gives the rows Ontop gives on a filled build as its reader; a wrong build id, projection, wall scope or region gives no row; a hostile value is bound | `l2/translate/test_translated_sql.py` (`sh compiler/l2/translate.sh`, project `ifp-t26tr-l2`) |
 | CMP-18 | `tests/test_checks.py` (the compiled checks and pySHACL agree on a fixture row set) |
 | OLG-15 and the other generated files | `tests/test_outputs.py` |
+| CMP-23 to CMP-47, CMP-51, CMP-62, CMP-64: the Cypher checker, its conformance suite (the hostile cases), the generator, decimals, the slot's allow-list | `tests/test_cypher.py` (fixtures in `tests/fixtures/cypher/`) |
+| CMP-48 to CMP-50, CMP-52, CMP-53, CMP-55, CMP-58, CMP-59: algorithm and traversal templates, label map, deny expansion, export plan, two engines, a whole compile | `tests/test_cypher_algorithms.py` |
+| LIB-26 to LIB-28: the shared parser | `libs/ifp_common/tests/test_lib_26_28_cypher.py` (the base image's test stage) |
 
 Measured on the development machine: the unit tests take about four minutes*, the L2 run about a
 minute after its images are built.

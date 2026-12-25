@@ -245,6 +245,39 @@ that was changed, renamed or removed after it was applied stops the start with a
 Used by the projection builder's publish tests (branch 16) and by the query API (branch 18), so
 a test question and a served question build the same query.
 
+### The Cypher parser (`ifp_common.cypher`, branch 43)
+
+A syntax tree for the closed read-only subset of Neo4j 5 Cypher (drawing 07). The schema
+compiler's checker uses it for team templates, and the steward-mode supervisor (branch 46) uses
+it as guard 1, the closed clause list. It imports only the standard library and nothing else of
+this package, so it can be imported on its own.
+
+| Function | Example |
+|---|---|
+| `parse(text)` | `tree = parse("MATCH (i:Issuer {id: $issuer}) RETURN i.name AS name")`; raises `CypherRefused` (code `clause_not_allowed`: CREATE, INSERT, MERGE, SET, DELETE, DETACH, NODETACH, REMOVE, FOREACH, LOAD CSV, CALL {}, USE, SHOW, TERMINATE, FINISH, UNION, EXPLAIN, PROFILE, CYPHER, every administration command, path selectors and modes, map projections; `procedure_not_allowed`: CALL followed by a procedure name) or `CypherSyntaxError` (code `cypher_syntax`: anything the grammar does not know) |
+| `render(tree)` | the canonical text of the tree, one clause per line: names quoted, strings escaped, parentheses from the tree. A comment or a second statement of the input never survives into it, so the text that runs can be the text that was checked |
+| `walk(tree)`, `nodes` | every node of the tree, depth first; the node classes (`Match`, `With`, `Unwind`, `Return`, `Pattern`, `NodePattern`, `RelPattern`, `QuantifiedPath`, `FuncCall`, `Subquery`, `PatternComp`, ...) |
+| `function_refusal(call)` | `None` when team text may call the function (the function table of `generated-layout.md` 4.4), else `(code, reason)`: `function_not_allowed`, `compiler_only_function` (`gds.graph.project`, `gds.util.asNode`, `gds.util.asNodes`, `gds.similarity.jaccard`, `gds.similarity.cosine`), `procedure_not_allowed` (a GDS procedure name) |
+| `TEAM_FUNCTIONS`, `PATH_FUNCTIONS`, `TEAM_CLAUSES`, `STEWARD_CLAUSES`, `GDS_PROCEDURES`, `GDS_FUNCTIONS`, `SLOT_ALLOWLIST` | the closed lists, by name, lower case, no wildcard; `SLOT_ALLOWLIST` equals `dbms.security.procedures.allowlist` of the slot (CMP-64) |
+
+The grammar: MATCH and OPTIONAL MATCH (with WHERE), WITH (DISTINCT, ORDER BY, SKIP, LIMIT,
+WHERE), UNWIND, RETURN (DISTINCT, ORDER BY, SKIP, LIMIT); one statement that ends with RETURN.
+Patterns with labels `:A:B`, types `:A|B`, variable lengths, quantifiers, quantified path patterns
+between node patterns, `shortestPath` and `allShortestPaths`. Expressions as Neo4j 5 has them, with
+COUNT {}, EXISTS {}, COLLECT {}, list and pattern comprehensions, CASE, `all/any/none/single` and
+`reduce`. Refused although Neo4j has them (fail closed): label expressions (`|`, `&`, `!`, `%`),
+inline WHERE in a pattern, path selectors and match modes, map projections, `!=`, `||`, chained
+comparisons, `IS ::`, hex and octal numbers, names outside ASCII without quotes, and many keywords
+as variable names. Nesting is limited to 40 levels and a text to 100,000 characters.
+
+Grammar source: written for this platform from the openCypher 9 grammar (openCypher
+Implementers Group, Apache License 2.0) and the Neo4j 5 Cypher Manual for the forms openCypher 9
+lacks; no grammar file or generated parser is copied, so no third-party licence comes with it.
+Why not a generated parser: the openCypher ANTLR grammar knows neither COUNT {} nor quantified
+path patterns, Neo4j's own Cypher 5 grammar is GPLv3 and Java, and an ANTLR runtime would add a
+dependency to every image; a hand-written parser of only the allowed subset refuses everything
+else by construction, which is what a closed allow-list needs.
+
 ## Rules the package keeps
 
 - Settings come from environment variables only. An empty value counts as not set.

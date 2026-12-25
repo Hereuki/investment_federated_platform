@@ -108,7 +108,8 @@ def test_cmp20_the_fingerprint_is_stable_and_complete(real):
     for path, digest in release["files"].items():
         assert digest == "sha256:" + hashlib.sha256(real.files[path]).hexdigest(), path
     parts = release["parts"]
-    assert set(parts) == {"ontology", "contracts", "mappings", "templates", "policy", "checks", "record_migrations"}
+    assert set(parts) == {"ontology", "contracts", "mappings", "graph", "templates", "policy", "checks",
+                          "record_migrations"}
     expected = "sha256:" + hashlib.sha256("".join(f"{k} {parts[k]}\n" for k in sorted(parts)).encode()).hexdigest()
     assert release["release"] == expected
     assert release["ontology_version"] == "1.0.0" and release["compiler_version"] == "1.0.0"

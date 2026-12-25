@@ -248,3 +248,68 @@ questions:
         - values: { fund: FND-GL-0001, instrument: INS-GL-0003,
                     quantity: "104000", weight_pct: "4.5" }
       must_not_contain: ["WALLMARK-"]
+
+  # --- Counts (branch 39, plan item B) ------------------------------------------
+  # One number: four global funds (FND-GL-0001 and three coined, demo-world.md
+  # 7.1) and the three regional funds of the cell, seven; checked on the stack.
+  - id: ops-q9
+    question: "How many funds are there?"
+    scopes: [public]
+    time: latest
+    use: [publish_test, routing, suggestion]
+    expect:
+      operation: fund_count
+      parameters: {}
+      facts: []
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]
+
+  - id: ops-q9b
+    question: "Count all funds"
+    scopes: [public]
+    time: latest
+    use: [routing]
+    expect:
+      operation: fund_count
+      parameters: {}
+      facts: []
+
+  # No global fund is domiciled in JUR-LU or JUR-US (demo-world.md 7.1); the two
+  # regional funds of ops-q1 are.
+  - id: ops-q10
+    question: "How many funds are domiciled in each country?"
+    scopes: [public]
+    cells: [eu]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_count_by_domicile
+      parameters: {}
+      facts:
+        - values: { jurisdiction: JUR-LU, fund_count: 2 }
+      must_not_contain: ["WALLMARK-"]
+
+  - id: ops-q10
+    question: "How many funds are domiciled in each country?"
+    scopes: [public]
+    cells: [us]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: fund_count_by_domicile
+      parameters: {}
+      facts:
+        - values: { jurisdiction: JUR-US, fund_count: 2 }
+      must_not_contain: ["WALLMARK-"]
+
+  - id: ops-q11
+    question: "How many instruments are in the view?"
+    scopes: [public]
+    time: latest
+    use: [publish_test, routing]
+    expect:
+      operation: instrument_count
+      parameters: {}
+      facts: []
+      fact_count: 1
+      must_not_contain: ["WALLMARK-"]

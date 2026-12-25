@@ -33,8 +33,11 @@ STACK_37 = pytest.mark.skip(reason="L4 on the running platform since branch 37: 
 
 AGENT, SURFACE, SCOPES = "research", "mcp", ("public", "rl01")
 TEMPLATES = f"/opt/test-data/templates/{AGENT}"
-OPERATIONS = ["issuer_deal_events", "issuer_esg", "issuer_instruments", "issuer_macro_sensitivities",
-              "issuer_officers", "issuer_peers", "issuer_profile", "issuer_suppliers"]
+OPERATIONS = ["instrument_count", "issuer_count", "issuer_count_by_sector",  # branch 39: counts
+              "issuer_deal_events", "issuer_esg", "issuer_instruments", "issuer_macro_sensitivities",
+              "issuer_officers", "issuer_peers", "issuer_profile", "issuer_suppliers",
+              "issuer_suppliers_of_suppliers"]  # branch 39: the second step of the supply chain
+STAYING_TOTALS = ["instrument_count", "issuer_count"]  # cross_region false (generated-layout.md 4.4)
 
 
 def publish_form() -> list[dict]:
@@ -98,8 +101,11 @@ def test_ars01_the_compiled_contract_is_the_source_contract():
 
 
 def test_ars01_no_operation_is_a_total_so_none_crosses_regions():
+    """Since branch 39 the two counts of the view are totals, each with cross_region false: they
+    stay in the cell, so no operation of this agent crosses regions and no __other_region tool exists."""
     compiled = json.load(open(f"/app/generated/contracts/{AGENT}.json", encoding="utf-8"))
-    assert [op["name"] for op in compiled["operations"] if op["aggregate"]] == []
+    assert [op["name"] for op in compiled["operations"] if op["aggregate"]] == STAYING_TOTALS
+    assert all(op.get("cross_region") is False for op in compiled["operations"] if op["aggregate"])
     tools = json.load(open(f"/app/generated/mcp/{AGENT}.tools.json", encoding="utf-8"))["tools"]
     assert sorted(tool["name"] for tool in tools) == sorted(OPERATIONS + compiled["platform_operations"])
 

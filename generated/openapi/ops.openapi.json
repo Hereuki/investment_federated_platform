@@ -632,6 +632,90 @@
         "summary": "Facts about data products."
       }
     },
+    "/v1/ops/fund_count": {
+      "post": {
+        "description": "Counts the funds this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+        "operationId": "fund_count",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of funds in this view."
+      }
+    },
+    "/v1/ops/fund_count_by_domicile": {
+      "post": {
+        "description": "Counts the funds this view holds in each jurisdiction (country) they are domiciled in, as of the view's time pair, the largest number first. It takes no parameter.",
+        "operationId": "fund_count_by_domicile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of funds in this view by country of domicile."
+      }
+    },
     "/v1/ops/fund_holdings": {
       "post": {
         "description": "Returns every holding of the given fund's portfolio with its quantity and its weight (percent of portfolio value), as of the view's time pair, the largest weight first.",
@@ -830,6 +914,48 @@
           }
         },
         "summary": "The funds domiciled in one jurisdiction."
+      }
+    },
+    "/v1/ops/instrument_count": {
+      "post": {
+        "description": "Counts the instruments this view holds, as of the view's time pair: one number for the whole view, behind the same walls as every other answer. It takes no parameter.",
+        "operationId": "instrument_count",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Number of instruments in this view."
       }
     },
     "/v1/ops/request_build": {

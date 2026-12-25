@@ -114,8 +114,14 @@ def test_the_one_aggregate_is_the_cross_region_total():
     """
     aggregates = [
         f"{agent}/{operation}" for agent, operation in TEMPLATES if agentlib.template_spec(agent, operation)["aggregate"]
+        and agentlib.template_spec(agent, operation).get("cross_region") is not False
     ]
     assert aggregates == ["risk/holding_totals"]
+    # Branch 39: the counts of a view are totals that stay in their cell (generated-layout.md 4.4).
+    staying = sorted(f"{agent}/{operation}" for agent, operation in TEMPLATES
+                     if agentlib.template_spec(agent, operation).get("cross_region") is False)
+    assert staying == ["ops/fund_count", "ops/instrument_count", "research/instrument_count", "research/issuer_count"]
+    assert all(agentlib.template_spec(*name.split("/"))["aggregate"] is True for name in staying)
     spec = agentlib.template_spec("risk", "holding_totals")
     assert spec["parameters"] == []
     assert spec["result"]["subject"] == {"label": "Weight band {weight_band}"}

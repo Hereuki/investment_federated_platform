@@ -14,6 +14,17 @@
   "max_steps": 6,
   "operations": [
     {
+      "aggregate": true,
+      "cross_region": false,
+      "name": "fund_count",
+      "summary": "Number of funds in this view."
+    },
+    {
+      "aggregate": false,
+      "name": "fund_count_by_domicile",
+      "summary": "Number of funds in this view by country of domicile."
+    },
+    {
       "aggregate": false,
       "name": "fund_holdings",
       "summary": "The holdings of one fund."
@@ -32,6 +43,12 @@
       "aggregate": false,
       "name": "funds_by_domicile",
       "summary": "The funds domiciled in one jurisdiction."
+    },
+    {
+      "aggregate": true,
+      "cross_region": false,
+      "name": "instrument_count",
+      "summary": "Number of instruments in this view."
     }
   ],
   "owner": "ops-team",

@@ -79,6 +79,7 @@ global:
     - { relation: peerOf, from: ISS-GL-0001, to: ISS-GL-0005 }
     - { relation: suppliesTo, from: ISS-GL-0003, to: ISS-GL-0042, revenueSharePct: "35.0" }
     - { relation: suppliesTo, from: ISS-GL-0006, to: ISS-GL-0042, revenueSharePct: "20.0" }
+    - { relation: suppliesTo, from: ISS-GL-0005, to: ISS-GL-0003, revenueSharePct: "4.0" }
     - { relation: issuedBy, from: INS-GL-0001, to: ISS-GL-0001 }
     - { relation: issuedBy, from: INS-GL-0003, to: ISS-GL-0003 }
     - { relation: issuedBy, from: INS-GL-0042, to: ISS-GL-0042 }

@@ -1,0 +1,10 @@
+# The number of funds in this view domiciled in each jurisdiction (branch 39).
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?jurisdiction ?jurisdiction_name ?fund_count
+WHERE {
+  { SELECT ?jurisdiction (COUNT(DISTINCT ?fund) AS ?fund_count)
+    WHERE { ?fund a ifp:Fund ; ifp:domiciledIn ?jurisdiction . }
+    GROUP BY ?jurisdiction }
+  ?jurisdiction a ifp:Jurisdiction ; ifp:name ?jurisdiction_name .
+}
+ORDER BY DESC(?fund_count) ?jurisdiction

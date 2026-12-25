@@ -54,6 +54,113 @@
         "us"
       ],
       "expect": {
+        "operation": "issuer_suppliers_of_suppliers",
+        "parameters": {
+          "issuer": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q11",
+      "question": "Which suppliers do the suppliers of Halcyon Robotics AG depend on?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_count",
+        "parameters": {}
+      },
+      "id": "research-q12",
+      "question": "How many issuers do you have in the database?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_count",
+        "parameters": {}
+      },
+      "id": "research-q13",
+      "question": "Count all issuers",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_count_by_sector",
+        "parameters": {}
+      },
+      "id": "research-q14",
+      "question": "How many issuers are there in each sector?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "instrument_count",
+        "parameters": {}
+      },
+      "id": "research-q15",
+      "question": "How many instruments are in the view?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "operation": "issuer_suppliers",
         "parameters": {
           "issuer": "ISS-GL-0042"

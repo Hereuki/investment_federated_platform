@@ -92,6 +92,91 @@
         "eu"
       ],
       "expect": {
+        "facts": [
+          {
+            "values": {
+              "fund_count": 2,
+              "jurisdiction": "JUR-LU"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "fund_count_by_domicile",
+        "parameters": {}
+      },
+      "id": "ops-q10",
+      "question": "How many funds are domiciled in each country?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "facts": [
+          {
+            "values": {
+              "fund_count": 2,
+              "jurisdiction": "JUR-US"
+            }
+          }
+        ],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "fund_count_by_domicile",
+        "parameters": {}
+      },
+      "id": "ops-q10",
+      "question": "How many funds are domiciled in each country?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "instrument_count",
+        "parameters": {}
+      },
+      "id": "ops-q11",
+      "question": "How many instruments are in the view?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
         "fact_count": 1,
         "facts": [
           {
@@ -439,6 +524,32 @@
       "use": [
         "publish_test",
         "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "fact_count": 1,
+        "facts": [],
+        "must_not_contain": [
+          "WALLMARK-"
+        ],
+        "operation": "fund_count",
+        "parameters": {}
+      },
+      "id": "ops-q9",
+      "question": "How many funds are there?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
       ]
     }
   ]

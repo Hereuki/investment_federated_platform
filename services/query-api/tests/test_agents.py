@@ -625,6 +625,15 @@ def test_other_region_answers_501_until_branch_34(instance):
     assert response.status_code == 404
 
 
+def test_a_total_that_stays_in_its_cell_has_no_other_region_path(instance):
+    """generated-layout.md 4.4 (branch 39): issuer_count is a total with cross_region false: its
+    other-region path is 404 not_found, never the 501 of the totals that may cross regions."""
+    token, claims = instance.session(agent="research", scope="eu-public", holder="agent-research-public")
+    response = instance("agent-research-public", "POST", "/v1/research/issuer_count/other-region", json={},
+                        bearer=token)
+    assert response.status_code == 404 and error_of(response)["code"] == "not_found", response.text
+
+
 # ------------------------------------------------------------------ restriction_check (5.5; cases 26, 33)
 
 

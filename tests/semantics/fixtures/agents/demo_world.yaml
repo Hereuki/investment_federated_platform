@@ -119,6 +119,15 @@ questions:
       - { supplier: ISS-GL-0003, supplier_name: "Cobalt Semiconductors Inc", revenue_share_pct: "35.0" }
       - { supplier: ISS-GL-0006, supplier_name: "Tessel Precision KK", revenue_share_pct: "20.0" }
     fact_count: 2
+  # The second step of the supply chain (branch 39): Meridian Power SA supplies Cobalt.
+  - id: research-q11
+    agent: research
+    operation: issuer_suppliers_of_suppliers
+    parameters: { issuer: ISS-GL-0042 }
+    scopes: [public]
+    facts:
+      - { second_supplier: ISS-GL-0005, supplier: ISS-GL-0003, revenue_share_pct: "4.0" }
+    fact_count: 1
   - id: research-q3
     agent: research
     operation: issuer_officers
@@ -384,6 +393,14 @@ questions:
     agent: trading
     operation: latest_value
     parameters: { series: TICK-INS-GL-0001 }
+    scopes: [m001]
+    facts: []
+    fact_count: 1
+  # The same question in a view for an earlier date (time fixed, branch 39): the close of that date.
+  - id: trading-q3-fixed
+    agent: trading
+    operation: series_at
+    parameters: { series: EOD-INS-GL-0001, limit: 1 }
     scopes: [m001]
     facts: []
     fact_count: 1

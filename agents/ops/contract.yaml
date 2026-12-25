@@ -14,7 +14,8 @@ terms:
   relations: [ifp:hasPortfolio, ifp:domiciledIn, ifp:governedBy, ifp:heldIn,
               ifp:holdsInstrument, ifp:benchmarkedAgainst]
   properties: {}
-operations: [fund_holdings, fund_profile, fund_regulation, funds_by_domicile]
+operations: [fund_count, fund_count_by_domicile, fund_holdings, fund_profile, fund_regulation, funds_by_domicile,
+             instrument_count]
 platform_operations: [semantic_search, catalog_lookup, request_build]
 guarantees:
   max_build_age_hours: 168

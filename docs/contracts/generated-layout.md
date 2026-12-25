@@ -869,6 +869,13 @@ that may cross regions):
   an objective with its marker) and a date could single out one record. The `SELECT` returns
   exactly the variables of the columns and no other. `label` names `enum` columns only;
   `statement` names columns only.
+- **A total that stays in its cell** (branch 39) says `cross_region: false` beside `aggregate:
+  true`. It follows every rule above, but it is not offered to the other cell: no
+  `<operation>__other_region` form in the tool lists, the compiled contract's operation entry and
+  the compiled template carry `"cross_region": false`, and the query API refuses its other-region
+  path (404 `not_found`). The counts of a view (`issuer_count`, `instrument_count` of `research`,
+  `fund_count`, `instrument_count` of `ops`) are such totals. The key is written only as `false`
+  and only on a total; `holding_totals` stays the one total that may cross regions.
 - The compiler refuses a template that breaks any of these rules (`aggregate_rule`, section 8).
   At run time the query API checks every row of a total again: a value of an `enum` column
   that is not in `values`, or any value that is an address, ends the request with 500
@@ -962,7 +969,7 @@ questions:
 | `id` | unique among the entries that hold in one cell: two entries may share an id only if their `cells` do not overlap. The ids of `demo-world.md`, section 8, are used as they are in both cells; there are no ids with a cell suffix |
 | `scopes` | the wall scope slugs the entry holds for |
 | `cells` | optional: `[eu]` or `[us]`; left out = both cells. Wherever the running cell is not in the list the entry is skipped: by the builder (publish tests), by `ask-service` (suggestions and routing examples) and by the agent runtime (guided mode) |
-| `time` | `latest`; no other value in the first build |
+| `time` | `latest` or `fixed` (branch 39). `latest`: the entry holds for a view of the latest data. `fixed`: a routing example for a run whose time pair is fixed (an earlier date): `use` is exactly `[routing]`, so it is never a publish test (the builder tests the standing build, which is `latest`) nor a suggestion. In `guided` mode, among the entries with the same question text, those whose `time` is the run's time mode are taken; when none of them is, all are taken (`api/agent-runtime.md`, 7). So the latest-price question of `trading-q3` (`latest_value`) has a second entry `trading-q3-fixed` with `time: fixed` that reads the closing price with `series_at` |
 | `use` | any of `publish_test`, `routing`, `suggestion`. `publish_test` is allowed only when `expect.operation` is a template of the contract: platform operations do not go through the builder's test |
 | `expect.operation`, `expect.parameters` | exactly one operation per entry. A question that needs two operations is two entries with the same question text and the ids `<id>` and `<id>b`; both may carry `routing`, only the first carries `suggestion`. The `__other_region` form of an operation is never named |
 | `expect.facts[].values` | column name to expected value: some result row must hold all of them |

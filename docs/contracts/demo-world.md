@@ -246,8 +246,8 @@ example, Northwind Energy SE has exactly the two peers below).
 |---|---|---|
 | `ISS-GL-0001` | Northwind Energy SE | sector `SEC-A1a`; peers: exactly `ISS-GL-0002` and `ISS-GL-0005`; ESG assessment `ESG-GL-0001` total score `62`, valid from `2026-11-30`; exactly one macro sensitivity: `MAC-0005` Stand-in Energy Price Index, sensitivity `0.75` |
 | `ISS-GL-0002` | Brightwater Utilities plc | sector `SEC-A1a`; exactly one peer: `ISS-GL-0001` |
-| `ISS-GL-0003` | Cobalt Semiconductors Inc | sector `SEC-B1a`; supplies `ISS-GL-0042` with revenue share `35.0` percent |
-| `ISS-GL-0005` | Meridian Power SA | sector `SEC-A1a`; exactly one peer: `ISS-GL-0001` |
+| `ISS-GL-0003` | Cobalt Semiconductors Inc | sector `SEC-B1a`; supplies `ISS-GL-0042` with revenue share `35.0` percent; exactly one supplier: `ISS-GL-0005` (branch 39) |
+| `ISS-GL-0005` | Meridian Power SA | sector `SEC-A1a`; exactly one peer: `ISS-GL-0001`; supplies `ISS-GL-0003` with revenue share `4.0` percent, the second step of the supply chain of `ISS-GL-0042` (branch 39) |
 | `ISS-GL-0006` | Tessel Precision KK | sector `SEC-B1b`; supplies `ISS-GL-0042` with revenue share `20.0` percent |
 | `ISS-GL-0042` | Halcyon Robotics AG | sector `SEC-B1b`; suppliers: exactly `ISS-GL-0003` and `ISS-GL-0006`; exactly one instrument, `INS-GL-0042` (no bond); the issuer restricted in case P5; engaged with in `ENG-<R>-0001` (section 7.8) |
 | `INS-GL-0001` | Northwind Energy SE ordinary shares | listed on `VEN-XSTA` (Stand-in Exchange A); currency EUR; closing price `48.20` on `2026-12-18` |
@@ -643,6 +643,7 @@ name of the fund). The name of a global record (an issuer, a global fund) may st
 |---|---|---|---|
 | `research-q1` | Who are the peers of Northwind Energy SE? | `issuer_peers(issuer = ISS-GL-0001)` | exactly 2: peer `ISS-GL-0002` Brightwater Utilities plc; peer `ISS-GL-0005` Meridian Power SA |
 | `research-q2` | Which suppliers does Halcyon Robotics AG depend on? | `issuer_suppliers(issuer = ISS-GL-0042)` | exactly 2: supplier `ISS-GL-0003` Cobalt Semiconductors Inc, revenue share `35.0`; supplier `ISS-GL-0006` Tessel Precision KK, revenue share `20.0` |
+| `research-q11` (branch 39) | Which suppliers do the suppliers of Halcyon Robotics AG depend on? | `issuer_suppliers_of_suppliers(issuer = ISS-GL-0042)` | exactly 1: second supplier `ISS-GL-0005` Meridian Power SA, which supplies `ISS-GL-0003` Cobalt Semiconductors Inc, revenue share `4.0` (7.1); Tessel Precision KK has no supplier (ARS-11) |
 | `research-q3` | Who chairs the board of Northwind Energy SE, and what is its ESG score? | `issuer_officers(issuer = ISS-GL-0001)`, `issuer_esg(issuer = ISS-GL-0001)` | officer `PER-GL-0002` Henrik Daalgaard, role `Chair of the Board`; officer `PER-GL-0001` Ingrid Solberg, role `Chief Executive Officer`; ESG total score `62`, valid from `2026-11-30` |
 | `research-q4` (scope `rl01`) | Is there a pending deal involving Brightwater Utilities plc? | `issuer_deal_events(issuer = ISS-GL-0002)` | 1: deal `DEAL-EU-0001`, status `pending`, headline containing `WALLMARK-RLEU01-D8T5`, indicative value `730001.33` |
 | `research-q4` asked in scope `public` | same question | same operation | 0 facts; "4 items are outside your view" |
@@ -702,6 +703,7 @@ of the asker and of `data_subject:ClientContact/CCT-EU-0001`.
 | `trading-q1` | What is the M-EU-001 position in Northwind Energy SE? | `portfolio_position(portfolio = PRT-EU-M001, instrument = INS-GL-0001)` | 1: quantity `457`, `weight_pct` `3.1` |
 | `trading-q2` | Where is Northwind Energy SE listed and what was its last close? | `instrument_listing(instrument = INS-GL-0001)`, `series_at(series = EOD-INS-GL-0001)` | venue `VEN-XSTA` Stand-in Exchange A; close `48.20` EUR on `2026-12-18` |
 | `trading-q3` | What is the latest price of Northwind Energy SE? | `latest_value(series = TICK-INS-GL-0001)` | 1 fact with `live = true`; value between `43.38` and `53.02`; event time within the last 60 seconds. With a fixed time pair the operation is refused: `live_needs_latest` |
+| `trading-q3-fixed` (time pair fixed, an earlier date; routing only, branch 39) | the same question | `series_at(series = EOD-INS-GL-0001, limit = 1)` | 1: the last closing price on or before the view's date, in EUR, not live (ATR-05) |
 
 ### Ops (scope `public`)
 
@@ -778,8 +780,9 @@ door did not answer within the time limit, the banner is still printed, with a f
 - After the review: every standing build uses the demo date as its as-of date
   (`IFP_DEMO_DATE`); no projection lists `market.ticks`; the stack tests of case P1 use two time
   pairs one after the other, with the first build expired before the second is requested.
-- After the review: the demo has one aggregate operation, `holding_totals` of the `risk`
-  contract, without parameters and with two planted groups per mandate (3 and 17 for `m001`,
+- After the review: the demo has one aggregate operation that may cross regions, `holding_totals` of the `risk`
+  contract (branch 39 adds totals that stay in their cell, `cross_region: false`: the counts of
+  `research` and `ops`, `generated-layout.md` 4.4), without parameters and with two planted groups per mandate (3 and 17 for `m001`,
   6 and 14 for `m002`). The group of 3 is the planted case for the minimum group size. The
   cross-region test question is `risk-x1`, asked by `gina.global`.
 - After the semantics alignment (`CHANGES-AFTER-SEMANTICS.md`): sector nodes have letter codes

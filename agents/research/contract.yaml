@@ -13,8 +13,9 @@ terms:
   relations: [ifp:issuedBy, ifp:classifiedAs, ifp:partOfSector, ifp:peerOf, ifp:suppliesTo,
               ifp:sensitiveTo, ifp:holdsRoleAt, ifp:assesses, ifp:targets]
   properties: {}
-operations: [issuer_deal_events, issuer_esg, issuer_instruments, issuer_macro_sensitivities,
-             issuer_officers, issuer_peers, issuer_profile, issuer_suppliers]
+operations: [instrument_count, issuer_count, issuer_count_by_sector, issuer_deal_events, issuer_esg,
+             issuer_instruments, issuer_macro_sensitivities, issuer_officers, issuer_peers, issuer_profile,
+             issuer_suppliers, issuer_suppliers_of_suppliers]
 platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
 guarantees:
   max_build_age_hours: 168

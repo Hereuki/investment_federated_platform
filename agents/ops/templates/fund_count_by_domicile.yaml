@@ -1,0 +1,17 @@
+operation: fund_count_by_domicile
+version: 1.0.0
+summary: Number of funds in this view by country of domicile.
+description: >-
+  Counts the funds this view holds in each jurisdiction (country) they are domiciled in, as of
+  the view's time pair, the largest number first. It takes no parameter.
+parameters: []
+result:
+  subject: { var: jurisdiction, class: ifp:Jurisdiction, label: "{jurisdiction_name}" }
+  columns:
+    - { name: jurisdiction,      var: jurisdiction,      type: entity }
+    - { name: jurisdiction_name, var: jurisdiction_name, type: string }
+    - { name: fund_count,        var: fund_count,        type: integer }
+  statement: "This view holds {fund_count} funds domiciled in {jurisdiction_name}."
+  provenance_of: jurisdiction
+  limit: 50
+aggregate: false

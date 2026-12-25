@@ -28,7 +28,10 @@ STACK_37 = pytest.mark.skip(reason="L4 on the running platform since branch 37: 
 
 AGENT, SURFACE, SCOPES = "ops", "mcp", ("public",)
 TEMPLATES = f"/opt/test-data/templates/{AGENT}"
-OPERATIONS = ["fund_holdings", "fund_profile", "fund_regulation", "funds_by_domicile"]
+OPERATIONS = ["fund_count", "fund_count_by_domicile",  # branch 39: counts of the view
+              "fund_holdings", "fund_profile", "fund_regulation", "funds_by_domicile",
+              "instrument_count"]  # branch 39
+STAYING_TOTALS = ["fund_count", "instrument_count"]  # cross_region false (generated-layout.md 4.4)
 
 
 def publish_form() -> list[dict]:
@@ -87,7 +90,8 @@ def test_aop01_the_compiled_contract_is_the_source_contract():
     assert compiled["platform_operations"] == sorted(source["platform_operations"])
     assert compiled["surface"] == source["surface"] == SURFACE
     assert compiled["guarantees"] == source["guarantees"]
-    assert [op["name"] for op in compiled["operations"] if op["aggregate"]] == []
+    assert [op["name"] for op in compiled["operations"] if op["aggregate"]] == STAYING_TOTALS  # branch 39
+    assert all(op.get("cross_region") is False for op in compiled["operations"] if op["aggregate"])
     assert "catalog_lookup" in compiled["platform_operations"]
     tools = json.load(open(f"/app/generated/mcp/{AGENT}.tools.json", encoding="utf-8"))["tools"]
     assert sorted(tool["name"] for tool in tools) == sorted(OPERATIONS + compiled["platform_operations"])

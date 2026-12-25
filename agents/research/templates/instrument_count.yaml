@@ -1,0 +1,17 @@
+operation: instrument_count
+version: 1.0.0
+summary: Number of instruments in this view.
+description: >-
+  Counts the instruments this view holds, as of the view's time pair: one number for the whole view,
+  behind the same walls as every other answer. It takes no parameter.
+parameters: []
+result:
+  subject: { label: "Instruments in this view" }
+  columns:
+    - { name: counted_in, var: counted_in, type: enum, values: [view] }
+    - { name: instrument_count, var: instrument_count, type: integer }
+    - { name: group_size, var: group_size, type: integer }
+  statement: "This view holds {instrument_count} instruments."
+  limit: 1
+aggregate: true
+cross_region: false   # a count of this view: it stays in its cell (generated-layout.md 4.4, branch 39)

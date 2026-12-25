@@ -1,0 +1,18 @@
+operation: issuer_count_by_sector
+version: 1.0.0
+summary: Number of issuers in this view in each sector.
+description: >-
+  Counts the issuers this view holds in each sector node they are classified in (the industry,
+  the third level of the stand-in sector hierarchy), as of the view's time pair, the largest
+  number first. It takes no parameter.
+parameters: []
+result:
+  subject: { var: sector, class: ifp:SectorNode, label: "{sector_name}" }
+  columns:
+    - { name: sector,       var: sector,       type: entity }
+    - { name: sector_code,  var: sector_code,  type: string }
+    - { name: issuer_count, var: issuer_count, type: integer }
+  statement: "This view holds {issuer_count} issuers classified in {sector_name} ({sector_code})."
+  provenance_of: sector
+  limit: 50
+aggregate: false

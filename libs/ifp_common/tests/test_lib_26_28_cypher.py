@@ -293,3 +293,29 @@ def test_lib_26_module_imports_only_the_standard_library():
                 continue
             for name in names:
                 assert name.split(".")[0] in allowed, f"{path.name} imports {name}"
+
+
+# ------------------------------------------------------------------ clauses(): guard 1 of the steward route
+
+
+def test_clauses_names_every_clause_nested_ones_included():
+    from ifp_common.cypher import clauses
+
+    assert clauses("MATCH (n) RETURN n") == ["MATCH", "RETURN"]
+    assert clauses("MATCH (i:Issuer)-[:SUPPLIES_TO*1..4]->(j) OPTIONAL MATCH (j)<-[:ISSUED_BY]-(x) "
+                   "WHERE i.id STARTS WITH 'I' WITH i, j, count(x) AS c WHERE c > 0 UNWIND [1] AS k "
+                   "RETURN i.id, c ORDER BY c DESC SKIP 0 LIMIT 10") == [
+        "MATCH", "OPTIONAL MATCH", "WHERE", "WITH", "WHERE", "UNWIND", "RETURN", "ORDER BY", "SKIP", "LIMIT"]
+    assert clauses("MATCH (i) WHERE EXISTS { MATCH (i)-->() } "
+                   "RETURN COUNT { (i)--() } AS d, COLLECT { MATCH (i)--(m) RETURN m.id } AS ms") == [
+        "MATCH", "WHERE", "EXISTS {}", "MATCH", "RETURN", "COUNT {}", "COLLECT {}", "MATCH", "RETURN"]
+
+
+@pytest.mark.parametrize("text", ["SHOW TRANSACTIONS", "TERMINATE TRANSACTIONS 'x'", "CALL dbms.listConfig()",
+                                  "MATCH (n) CALL { RETURN 1 } RETURN n", "MATCH (n) RETURN n {.id}",
+                                  "MATCH (n) RETURN n; MATCH (m) RETURN m"])
+def test_clauses_refuses_what_parse_refuses(text):
+    from ifp_common.cypher import clauses
+
+    with pytest.raises(CypherError):
+        clauses(text)

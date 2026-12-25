@@ -174,7 +174,8 @@ class AllowedQueries(unittest.TestCase):
             "ORDER BY n DESC SKIP 0 LIMIT 10")
         self.assertEqual(checked.clauses, ("MATCH", "OPTIONAL MATCH", "WHERE", "WITH", "UNWIND", "RETURN",
                                            "ORDER BY", "SKIP", "LIMIT"))
-        self.assertEqual(checked.parser, "lexer")
+        # Since integration/phase-h the image holds branch 43's shared parser: both halves pass.
+        self.assertEqual(checked.parser, "lexer+shared-parser")
 
     def test_subquery_expressions(self):
         checked = clauses.check("MATCH (i:Issuer) WHERE EXISTS { MATCH (i)-[:SUPPLIES_TO]->() } "
@@ -197,14 +198,22 @@ class AllowedQueries(unittest.TestCase):
 
     def test_property_keys_named_like_refused_words(self):
         for text in ("MATCH (n) RETURN n.set, n.call, n.show, n.delete",
-                     "MATCH (n) RETURN n {.set, .use, .load}",
+                     "MATCH (n) RETURN n.use, n.load",
                      "MATCH (n)-[r]->(m) RETURN r.create, (n).show, [n][0].call"):
             with self.subTest(text):
                 clauses.check(text)
 
+    def test_forms_off_the_shared_grammar_are_refused(self):
+        # The lexer reads these; branch 43's parser does not take map projections or hex
+        # literals, and a text the parser cannot take is refused (api/neo4j-supervisor.md 6.2).
+        why = refused("MATCH (n) RETURN n {.set, .use, .load}")
+        self.assertEqual((why.rule, why.reason), ("shared_parser_refused", "clause_not_allowed"))
+        why = refused("RETURN 0x1F AS h")
+        self.assertEqual((why.rule, why.reason), ("syntax", "parse_failed"))
+
     def test_functions_and_parameters(self):
         clauses.check("MATCH (n) WHERE n.id IN $ids RETURN toLower(n.name), size(labels(n)), elementId(n)")
-        clauses.check("RETURN date('2026-12-25') AS d, duration('P1D') AS p, 0x1F AS h, 1.5e3 AS f")
+        clauses.check("RETURN date('2026-12-25') AS d, duration('P1D') AS p, 31 AS h, 1.5e3 AS f")
 
 
 class SharedParserAdapter(unittest.TestCase):

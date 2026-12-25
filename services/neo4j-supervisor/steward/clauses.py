@@ -290,6 +290,9 @@ def clauses_from_shared_parser(text: str) -> tuple[str, ...] | None:
 
     Until integration/phase-h this is a thin adapter: if the module is absent the lexer stands
     alone. If the module is there but does not offer this interface, everything is refused.
+    Integration/phase-h added clauses() to ifp_common.cypher (cypher/outline.py) on branch 43's
+    parse(); a form that parser leaves out raises its CypherRefused (shared_parser_refused,
+    reason clause_not_allowed), so the steward route accepts no more than the closed grammar.
     """
     try:
         from ifp_common import cypher as shared  # type: ignore[attr-defined]
@@ -299,11 +302,16 @@ def clauses_from_shared_parser(text: str) -> tuple[str, ...] | None:
     syntax_error = getattr(shared, "CypherSyntaxError", None)
     if not callable(clauses) or not (isinstance(syntax_error, type) and issubclass(syntax_error, Exception)):
         raise Refused("shared_parser_interface")
+    # Branch 43's parser also refuses forms off its closed grammar (CALL, a map projection, ...)
+    # with CypherRefused: a clause or form not allowed, not a crash.
+    refused_error = getattr(shared, "CypherRefused", None)
     try:
         found = clauses(text)
     except syntax_error:
         raise Refused("syntax") from None
-    except Exception:
+    except Exception as error:
+        if isinstance(refused_error, type) and isinstance(error, refused_error):
+            raise Refused("shared_parser_refused") from None
         raise Refused("shared_parser_failed") from None
     if not isinstance(found, (list, tuple)) or not all(isinstance(c, str) for c in found):
         raise Refused("shared_parser_interface")

@@ -1,11 +1,12 @@
 """Start of the supervisor:  python -m supervisor  (working folder /opt/ifp).
 
-Order: the settings (a wrong one stops the start with exit code 64); public/keys.json, waited
-for until keys-init has written it; the slot manager (the assignment file, the load sequence)
-and the projection sweeper; then the listener on port 8000.
+Order (api/neo4j-supervisor.md, section 8): the settings (a wrong one stops the start with exit
+code 2); public/keys.json, waited for until keys-init has written it; the release (templates, export
+plans, caps); the slot manager (the assignment file, the load sequence) and the projection
+sweeper; then the listener on port 8000.
 
 On SIGTERM the launcher of ifp_common stops the listener; the Neo4j server is stopped here
-(SIGTERM, SIGKILL after 60 seconds) before the process ends with exit code 0.
+(SIGTERM, SIGKILL after 10 seconds) before the process ends with exit code 0.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from ifp_common.logging import log_event, setup_logging
 from ifp_common.serve import serve
 from ifp_common.settings import SettingsError, load
 
-EXIT_BAD_SETTINGS = 64
+EXIT_BAD_SETTINGS = 2
 KEYS_RETRY_SECONDS = 2
 
 

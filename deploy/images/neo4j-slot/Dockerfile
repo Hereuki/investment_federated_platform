@@ -107,8 +107,12 @@ COPY --chmod=0644 deploy/images/neo4j-slot/neo4j.conf /opt/ifp/neo4j-slot/neo4j.
 FROM neo4j-base AS runtime-base
 COPY services/neo4j-supervisor/supervisor/ /opt/ifp/supervisor/
 # The release: the compiled templates (their Cypher, from branch 43 on) are the only queries a
-# slot runs. Regenerating generated/ and rebuilding the image is how a template changes.
+# slot runs (api/neo4j-supervisor.md 6.1). Regenerating generated/ and rebuilding the image is how a template changes.
 COPY generated/templates/ /opt/ifp/generated/templates/
+# The export plans (generated/builder/<projection>.export.json, from branch 43): the files, labels,
+# constraints and FastRP settings of the load sequence. generated/graph/ (the label map) joins
+# here when branch 43 writes it.
+COPY generated/builder/ /opt/ifp/generated/builder/
 # The registered wall scopes: every session token is checked against them (ifp_common.walls).
 COPY generated/policy/data.json /app/generated/policy/data.json
 

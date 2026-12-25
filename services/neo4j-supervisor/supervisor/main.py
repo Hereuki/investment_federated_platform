@@ -9,6 +9,7 @@ import fastapi
 
 from .app import build_app
 from .manager import Manager
+from .release import Release
 from .settings import Settings
 
 settings: Settings | None = None
@@ -19,5 +20,6 @@ app: fastapi.FastAPI | None = None
 def configure(loaded: Settings) -> None:
     global settings, manager, app
     settings = loaded
-    manager = Manager(loaded)
-    app = build_app(loaded, manager)
+    release = Release()
+    manager = Manager(loaded, release)
+    app = build_app(loaded, manager, release)

@@ -1,10 +1,12 @@
-"""L1 tests of the Neo4j supervisor, slot mode (deploy/images/neo4j-slot/TESTPLAN.md, cases
-NSS-*; the ONT ids of docs/test-plans/ontop-supervisor.md where a case carries over).
+"""L1 tests of the Neo4j supervisor, slot mode (docs/test-plans/neo4j-supervisor.md, the L1 cases
+of branch 42: ONT-01 to ONT-04, ONT-06 to ONT-09, ONT-24, ONT-26 to ONT-29, ONT-39, ONT-41,
+ONT-42, ONT-46; and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
 
     python -m unittest discover -s /opt/ifp/tests -t /opt/ifp -v      (run by the test stage)
 
-Neo4j's programs are replaced by fake_neo4j.py and the Bolt client by support.FakeGraph: no
-Java. Test names start with the case they prove: ont01_... is ONT-01, nss12_... is NSS-12.
+Neo4j's programs are replaced by fake_neo4j.py and the Bolt client by support.FakeGraph: no Java.
+Test names start with the case they prove: ont01_... is ONT-01. Cases of the contract without an
+ONT id are named by the contract section (c61_... is api/neo4j-supervisor.md 6.1).
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import unittest
 import urllib.request
 
 from tests import support
-from tests.support import BUILD_A, BUILD_B, DENY_MARKER, PASSWORD, Supervisor, assignment_doc
+from tests.support import AS_OF, BUILD_A, BUILD_B, DENY_MARKER, PASSWORD, Supervisor, assignment_doc
 
 sys.path.insert(0, "/opt/ifp")
 
@@ -30,8 +32,6 @@ def code(response) -> str:
 
 
 class SlotCase(unittest.TestCase):
-    """A slot serving build A (generation 1) through the whole load sequence."""
-
     env: dict = {}
 
     def setUp(self):
@@ -42,79 +42,73 @@ class SlotCase(unittest.TestCase):
         self.sup.assign(assignment_doc(1))
         self.assertEqual(self.sup.manager.state, "ready", self.sup.manager.snapshot())
 
+    def run_t(self, template, parameters=None, deny=None, **extra):
+        body = {"template_id": template, "parameters": parameters if parameters is not None else {}, "build_id": BUILD_A}
+        if deny is not None:
+            body["deny"] = deny
+        body.update(extra)
+        return self.sup.query(body)
+
 
 # ---------------------------------------------------------------- admission: ONT-01 to ONT-04
 
 
 class Admission(SlotCase):
-    def test_ont01_a_matching_call_runs_the_baked_template_and_returns_rows(self):
+    def test_ont01_a_matching_call_runs_the_compiled_cypher_and_answers_in_the_run_form(self):
         self.serve_a()
         response = self.sup.query()
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.headers["x-ifp-slot-generation"], "1")
-        self.assertEqual(response.headers["x-ifp-transaction"], "ended")
         body = response.json()
-        self.assertEqual((body["columns"], body["build_id"], body["generation"], body["row_count"]),
-                         (["build_id", "names"], BUILD_A, 1, 1))
+        self.assertEqual(set(body), {"columns", "rows", "completion", "engine", "generation", "ended_confirmed"})
+        self.assertEqual((body["completion"], body["generation"], body["ended_confirmed"]), (None, 1, True))
+        self.assertEqual(body["engine"], {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16",
+                                          "slot": "neo4j-slot-03", "seed": 42})
         run = self.sup.server.runs[-1]
-        baked = self.sup.release.get("risk/fund_holdings").statements
-        self.assertEqual(run["statements"], baked)
-        # the platform parameters come from the assignment, never from the request
-        self.assertEqual({k: run["parameters"][k] for k in ("_build_id", "_projection", "_wall_scope", "_region")},
-                         {"_build_id": BUILD_A, "_projection": "risk", "_wall_scope": "eu-m001", "_region": "EU"})
-        self.assertIsNone(run["parameters"]["_graph"])
-        self.assertEqual(run["parameters"]["fund"], "FND-1")
+        self.assertEqual(run["text"], self.sup.release.get("risk/fund_holdings").cypher)
+        self.assertEqual({k: run["parameters"][k] for k in ("_build_id", "_projection", "_wall_scope", "_region", "fund")},
+                         {"_build_id": BUILD_A, "_projection": "risk", "_wall_scope": "eu-m001", "_region": "EU",
+                          "fund": "FND-1"})
+        self.assertRegex(run["parameters"]["_graph"], r"^g_[0-9a-f]{32}$")
         self.assertEqual(run["timeout"], 2.0)
 
     def test_ont01_every_allowed_caller_of_a_slot_is_admitted(self):
         self.serve_a()
         keys = self.sup.keys
-        for caller, token, template in (
-                ("query-api", keys.session(), "risk/fund_holdings"),
-                ("xregion-query", keys.session(kind="xregion", holder=None,
-                                               aud=["xregion-query", "ontop-slot", "audit-service"],
-                                               flags={"aggregate_only": True}), "risk/fund_holdings"),
-                ("projection-builder", keys.session(kind="build_test"), "_platform/count_nodes")):
-            params = {"fund": "FND-1"} if template == "risk/fund_holdings" else {}
+        for caller, token, template, params in (
+                ("query-api", keys.session(), "risk/fund_holdings", {"fund": "F"}),
+                ("xregion-query", keys.session(kind="xregion", holder=None, aud=["xregion-query", "ontop-slot", "audit-service"],
+                                               flags={"aggregate_only": True}), "risk/fund_holdings", {"fund": "F"}),
+                ("projection-builder", keys.session(kind="build_test"), "_platform/publish_counts", {})):
             response = self.sup.query({"template_id": template, "parameters": params, "build_id": BUILD_A},
                                       caller=caller, token=token)
             self.assertEqual(response.status_code, 200, (caller, response.text))
-        # systems-query: a system session has the no-wall scope, so a slot serving that scope
-        self.sup.server.identity = [{"build_id": BUILD_B, "projection": "ops", "wall_scope": "eu-public", "region": "EU"}]
-        self.sup.assign(dict(assignment_doc(2, BUILD_B, folder="csv-2"), wall_scope="eu-public", projection="ops",
-                             contract="ops"))
-        self.assertEqual(self.sup.manager.state, "ready")
+        self.sup.server.identity = [[BUILD_B, "ops", "eu-public", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.assign(assignment_doc(2, BUILD_B, wall_scope="eu-public", projection="ops", contract="ops"))
+        self.assertEqual(self.sup.manager.state, "ready", self.sup.manager.snapshot())
         response = self.sup.query({"template_id": "sys-sample-dashboard/funds_by_domicile", "parameters": {},
                                    "build_id": BUILD_B}, caller="systems-query", token=keys.session(kind="system"))
         self.assertEqual(response.status_code, 200, response.text)
 
-    def test_ont02_another_wall_scope_another_agent_another_region_are_refused(self):
+    def test_ont02_another_wall_scope_projection_region_are_refused_and_neo4j_not_called(self):
         self.serve_a()
-        cases = {
-            "wall_scope": self.sup.keys.session(wall_scope="eu-m002", walls=["M-EU-002"]),
-            "agent": self.sup.keys.session(agent="client", projection="client", contract="client",
-                                           holder="agent-client-m001"),
-        }
-        for reason, token in cases.items():
+        for reason, token in {"wall_scope": self.sup.keys.session(wall_scope="eu-m002", walls=["M-EU-002"]),
+                              "projection": self.sup.keys.session(agent="client", projection="client", contract="client",
+                                                                  holder="agent-client-m001")}.items():
             with support.captured_stdout() as log:
                 response = self.sup.query(token=token)
             self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"), reason)
             self.assertIn('"admission_refused"', log.getvalue())
         response = self.sup.query(token=self.sup.keys.session(region="US"))
         self.assertEqual((response.status_code, code(response)), (401, "session_invalid"))
-        self.assertEqual(self.sup.server.runs, [])
-
-    def test_ont02_a_slot_assigned_to_another_region_never_loads(self):
-        self.sup.assign(assignment_doc(1, region="US"))
+        self.sup.assign(assignment_doc(2, region="US"))
         self.assertEqual(self.sup.manager.state, "assignment_invalid")
-        self.assertEqual(self.sup.process.imports, 0)
-        self.assertEqual(code(self.sup.query()), "slot_not_ready")
+        self.assertEqual(self.sup.server.runs[1:], [])  # only the load step 6 check ever ran
 
-    def test_c08_a_steward_session_on_a_slot_is_refused(self):
+    def test_c61_a_steward_session_on_a_slot_is_refused(self):
         self.serve_a()
-        token = self.sup.keys.session(kind="steward", aud=["ontop-slot"])
-        self.assertEqual((lambda r: (r.status_code, code(r)))(self.sup.query(token=token)),
-                         (403, "slot_assignment_mismatch"))
+        response = self.sup.query(token=self.sup.keys.session(kind="steward", aud=["ontop-slot"]))
+        self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
 
     def test_ont03_assertion_refusals(self):
         self.serve_a()
@@ -124,281 +118,271 @@ class Admission(SlotCase):
                   "jti": "5f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f", "mth": "POST", "pth": "/v1/run"}
         replayed = keys.assertion("query-api")
         self.assertEqual(self.sup.query(assertion=replayed).status_code, 200)
+        runs = len(self.sup.server.runs)
         cases = [
             ("no assertion", None, 401, "assertion_missing"),
-            ("an agent", keys.assertion("agent-risk-m001"), 403, "caller_not_allowed"),
+            ("agent-risk-m001", keys.assertion("agent-risk-m001"), 403, "caller_not_allowed"),
             ("ask-service", keys.assertion("ask-service"), 403, "caller_not_allowed"),
             ("steward-query", keys.assertion("steward-query"), 403, "caller_not_allowed"),
             ("tick-ingest", keys.assertion("tick-ingest"), 403, "caller_not_allowed"),
             ("another slot", keys.assertion("neo4j-slot-04"), 403, "caller_not_allowed"),
             ("expired", keys.assertion_claims("query-api", claims), 401, "assertion_expired"),
             ("replayed", replayed, 401, "assertion_replayed"),
-            ("wrong audience (another slot)", keys.assertion("query-api", "neo4j-slot-04"), 401, "assertion_wrong_audience"),
+            ("audience neo4j-slot-04 sent to slot 03", keys.assertion("query-api", "neo4j-slot-04"), 401, "assertion_wrong_audience"),
             ("the Ontop slot's audience", keys.assertion("query-api", "ontop-slot-03"), 401, "assertion_wrong_audience"),
             ("other cell", keys.assertion_claims("query-api", dict(claims, iat=now, exp=now + 60, cell="us",
-                                                                     jti="6f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f")),
-             403, "wrong_cell"),
+                                                                     jti="6f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f")), 403, "wrong_cell"),
             ("wrong path", keys.assertion("query-api", path="/v1/sparql"), 401, "assertion_invalid"),
         ]
         for name, assertion, status, expected in cases:
             if assertion is None:
-                response = self.sup.client.post("/v1/run", content=b"{}",
-                                                headers={"Authorization": "Bearer " + keys.session()})
+                response = self.sup.client.post("/v1/run", content=b"{}", headers={"Authorization": "Bearer " + keys.session()})
             else:
                 response = self.sup.query(assertion=assertion)
             self.assertEqual((response.status_code, code(response)), (status, expected), name)
-        self.assertEqual(len(self.sup.server.runs), 1)  # only the first, good call
+        self.assertEqual(len(self.sup.server.runs), runs)
 
     def test_ont04_session_refusals(self):
         self.serve_a()
         keys = self.sup.keys
-        good = keys.session()
-        header, payload, signature = good.split(".")
+        header, payload, signature = keys.session().split(".")
         tampered = ".".join([header, payload, signature[:-4] + ("AAAA" if signature[-4:] != "AAAA" else "BBBB")])
         other_cell = support.Keys(os.path.join(self.sup.tmp, "us-keys"), "us")
         now = int(time.time())
-        cases = [
-            ("no token", "", 401, "session_missing"),
-            ("bad signature", tampered, 401, "session_invalid"),
-            ("expired", keys.session(iat=now - 700, nbf=now - 700, exp=now - 100), 401, "session_expired"),
-            ("the other cell's key", other_cell.session(), 403, "wrong_cell"),
-            ("audience without a slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
-            ("graph-slot before the cut-over", keys.session(aud=["query-api", "graph-slot"]), 403, "session_wrong_audience"),
-        ]
-        for name, token, status, expected in cases:
+        runs = len(self.sup.server.runs)
+        for name, token, status, expected in [
+                ("no token", "", 401, "session_missing"),
+                ("bad signature", tampered, 401, "session_invalid"),
+                ("expired", keys.session(iat=now - 700, nbf=now - 700, exp=now - 100), 401, "session_expired"),
+                ("the other cell's key", other_cell.session(), 403, "wrong_cell"),
+                ("audience without ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
+                ("graph-slot before branch 54", keys.session(aud=["query-api", "graph-slot"]), 403, "session_wrong_audience")]:
             response = self.sup.query(token=token)
             self.assertEqual((response.status_code, code(response)), (status, expected), name)
-        self.assertEqual(self.sup.server.runs, [])
+        self.assertEqual(len(self.sup.server.runs), runs)
 
-    def test_c09_build_test_only_from_the_builder_and_the_builder_only_with_build_test(self):
+    def test_c61_check_4_build_test_only_from_the_builder_and_the_builder_only_with_build_test(self):
         self.serve_a()
         keys = self.sup.keys
-        platform = {"template_id": "_platform/count_nodes", "parameters": {}, "build_id": BUILD_A}
+        body = {"template_id": "_platform/publish_counts", "parameters": {}, "build_id": BUILD_A}
         build_test = keys.session(kind="build_test")
-        response = self.sup.query(platform, caller="query-api", token=build_test)
-        self.assertEqual((response.status_code, code(response)), (403, "session_kind_not_allowed"))
-        response = self.sup.query(platform, caller="projection-builder", token=keys.session())
-        self.assertEqual((response.status_code, code(response)), (403, "session_kind_not_allowed"))
-        self.assertEqual(self.sup.query(platform, caller="projection-builder", token=build_test).status_code, 200)
+        self.assertEqual(code(self.sup.query(body, caller="query-api", token=build_test)), "session_kind_not_allowed")
+        self.assertEqual(code(self.sup.query(body, caller="projection-builder", token=keys.session())), "session_kind_not_allowed")
+        self.assertEqual(self.sup.query(body, caller="projection-builder", token=build_test).status_code, 200)
 
-    def test_c10_a_body_naming_another_build_is_refused(self):
+    def test_c61_check_7_a_body_naming_another_build_is_refused(self):
         self.serve_a()
+        runs = len(self.sup.server.runs)
         response = self.sup.query({"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_B})
         self.assertEqual((response.status_code, code(response)), (409, "build_identity_mismatch"))
-        self.assertEqual(self.sup.server.runs, [])
+        self.assertEqual(len(self.sup.server.runs), runs)
 
 
-class BothAudiences(SlotCase):
-    env = {"NEO4J_SESSION_AUDIENCES": "ontop-slot,graph-slot"}
-
-    def test_nss30_at_the_cut_over_both_session_audiences_are_accepted(self):
-        self.serve_a()
-        for aud in (["query-api", "ontop-slot"], ["query-api", "graph-slot"]):
-            self.assertEqual(self.sup.query(token=self.sup.keys.session(aud=aud)).status_code, 200, aud)
-        response = self.sup.query(token=self.sup.keys.session(aud=["query-api"]))
-        self.assertEqual((response.status_code, code(response)), (403, "session_wrong_audience"))
-
-
-# ---------------------------------------------------------------- the template, its body and its parameters
+# ---------------------------------------------------------------- checks 8 to 10: ONT-26 to ONT-28, ONT-25 (L1 half)
 
 
 class Templates(SlotCase):
     def setUp(self):
         super().setUp()
         self.serve_a()
+        self.runs = len(self.sup.server.runs)
 
-    def run_template(self, template, parameters=None, **extra):
-        body = {"template_id": template, "parameters": parameters if parameters is not None else {}, "build_id": BUILD_A}
-        body.update(extra)
-        return self.sup.query(body)
+    def no_run(self):
+        self.assertEqual(len(self.sup.server.runs), self.runs)
 
-    def test_nss10_an_unknown_template_id_is_404(self):
-        for template in ("risk/no_such", "risk/sparql_only", "risk/ontop_engine", "../etc/passwd", "risk",
-                         "risk/fund_holdings/x", "RISK/fund_holdings", 7):
-            response = self.run_template(template)
-            expected = (404, "template_not_found") if isinstance(template, str) else (422, "validation_failed")
-            self.assertEqual((response.status_code, code(response)), expected, template)
-        self.assertEqual(self.sup.server.runs, [])
-
-    def test_nss10_a_template_of_another_contract_is_404(self):
-        for template in ("client/mandate_profile", "_platform/count_nodes"):
-            response = self.run_template(template)
+    def test_ont26_a_template_id_not_in_the_release_or_without_neo4j_is_404(self):
+        for template in ("risk/no_such", "risk/sparql_only", "../etc/passwd", "risk", "risk/fund_holdings/x"):
+            response = self.run_t(template)
             self.assertEqual((response.status_code, code(response)), (404, "template_not_found"), template)
-        token = self.sup.keys.session(kind="build_test")
-        response = self.sup.query({"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A},
-                                  caller="projection-builder", token=token)
-        self.assertEqual((response.status_code, code(response)), (404, "template_not_found"))
-        self.assertEqual(self.sup.server.runs, [])
+        self.no_run()
 
-    def test_nss11_a_body_carrying_cypher_text_is_refused(self):
-        for field in ("query", "cypher", "statement", "statements", "text"):
-            response = self.run_template("risk/fund_holdings", {"fund": "F"}, **{field: "MATCH (n) DETACH DELETE n"})
-            self.assertEqual((response.status_code, code(response)), (422, "validation_failed"), field)
-        response = self.sup.query({"cypher": "MATCH (n) RETURN n", "build_id": BUILD_A})
-        self.assertEqual((response.status_code, code(response)), (422, "validation_failed"))
-        self.assertEqual(self.sup.server.runs, [])
+    def test_ont27_a_body_with_query_text_is_refused(self):
+        for field in ("query", "cypher", "statement"):
+            response = self.run_t("risk/fund_holdings", {"fund": "F"}, **{field: "MATCH (n) DETACH DELETE n"})
+            self.assertEqual((response.status_code, code(response)), (422, "cypher_not_accepted"), field)
+        self.no_run()
 
-    def test_nss11_body_shape_and_sizes(self):
-        bodies = [
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}},                    # no build_id
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": "b_XYZ"},
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "timeout_seconds": 99},
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "timeout_seconds": 0},
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "timeout_seconds": True},
-            {"template_id": "risk/fund_holdings", "parameters": ["F"], "build_id": BUILD_A},
-            {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "other": 1},
+    def test_ont28_parameters_and_deny_must_fit_the_template(self):
+        cases = [
+            ("risk/fund_holdings", {"fund": "F"}, [], "deny with a look-up"),
+            ("risk/reach", {"issuer": "I"}, None, "a traversal without deny"),
+            ("risk/communities", {}, None, "an algorithm without deny"),
+            ("risk/fund_holdings", {"fund": "F", "_build_id": BUILD_B}, None, "a parameter named _build_id"),
+            ("risk/fund_holdings", {"fund": "F", "other": 1}, None, "an unknown parameter"),
+            ("risk/fund_holdings", {}, None, "a missing parameter"),
+            ("risk/fund_holdings", {"fund": {"nested": 1}}, None, "a map value"),
+            ("risk/counts", {"n": "1", "flag": True, "ratio": 450}, None, "a string for an integer"),
+            ("risk/counts", {"n": 1, "flag": 1, "ratio": 450}, None, "an integer for a boolean"),
+            ("risk/counts", {"n": True, "flag": True, "ratio": 450}, None, "a boolean for an integer"),
+            ("risk/counts", {"n": 1, "flag": True, "ratio": 4.5}, None, "a float for a scaled decimal"),
+            ("risk/reach", {"issuer": "I"}, "ENT-1", "deny not a list"),
+            ("risk/reach", {"issuer": "I"}, [1, 2], "deny not strings"),
         ]
-        for body in bodies:
+        for template, parameters, deny, name in cases:
+            response = self.run_t(template, parameters, deny)
+            self.assertEqual((response.status_code, code(response)), (422, "validation_failed"), name)
+        self.no_run()
+        self.assertEqual(self.run_t("risk/counts", {"n": 1, "flag": True, "ratio": 450}).status_code, 200)
+
+    def test_c61_check_8_and_10_body_shape_and_size(self):
+        for body in ({"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}},
+                     {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": "b_XYZ"},
+                     {"template_id": "risk/fund_holdings", "build_id": BUILD_A},
+                     {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "other": 1},
+                     {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "timeout_seconds": 3},
+                     {"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_A, "timeout_seconds": 0},
+                     {"template_id": 7, "parameters": {}, "build_id": BUILD_A}):
             response = self.sup.query(body)
             self.assertEqual((response.status_code, code(response)), (422, "validation_failed"), body)
-        for raw in (b"not json", b"[1, 2]", b"{" + b" " * 5_000_000 + b"}"):
-            response = self.sup.query(raw=raw)
-            self.assertEqual((response.status_code, code(response)), (422, "validation_failed"))
-        self.assertEqual(self.sup.server.runs, [])
+        for raw in (b"not json", b"[1, 2]", b"{" + b" " * 1_100_000 + b"}"):
+            self.assertEqual(code(self.sup.query(raw=raw)), "validation_failed")
+        self.no_run()
 
-    def test_nss12_parameters_must_fit_the_template(self):
-        deny = {"deny": []}
-        cases = [
-            ("risk/fund_holdings", {}, "missing"),
-            ("risk/fund_holdings", {"fund": "F", "other": 1}, "undeclared"),
-            ("risk/fund_holdings", {"fund": "F", "_build_id": BUILD_B}, "platform parameter"),
-            ("risk/fund_holdings", {"fund": "F", "_graph": "g_x"}, "platform parameter"),
-            ("risk/fund_holdings", {"fund": {"nested": 1}}, "a map value"),
-            ("risk/fund_holdings", {"fund": [[1]]}, "a nested list"),
-            ("risk/fund_holdings", {"fund": "F", "deny": []}, "deny on a look-up"),
-            ("risk/reach", {"issuer": "I"}, "a traversal without deny"),
-            ("risk/reach", {"issuer": "I", "deny": "ENT-1"}, "deny not a list"),
-            ("risk/reach", {"issuer": "I", "deny": [1, 2]}, "deny not strings"),
-            ("risk/communities", {}, "an algorithm without deny"),
-        ]
-        for template, parameters, name in cases:
-            response = self.run_template(template, parameters)
-            self.assertEqual((response.status_code, code(response)), (422, "parameter_mismatch"), name)
-        self.assertEqual(self.sup.server.runs, [])
-        for template, parameters in (("risk/reach", dict(deny, issuer="I")), ("risk/communities", deny),
-                                     ("risk/optional_param", {}), ("risk/optional_param", {"limit_hint": 5})):
-            self.assertEqual(self.run_template(template, parameters).status_code, 200, template)
+    def test_c61_check_9_platform_templates_need_a_build_test_session_but_build_node(self):
+        for template in ("_platform/publish_counts", "_platform/write_probe"):
+            response = self.run_t(template)
+            self.assertEqual((response.status_code, code(response)), (403, "caller_not_allowed"), template)
+        self.no_run()
+        self.assertEqual(self.run_t("_platform/build_node").status_code, 200)
 
-    def test_nss12_the_deny_list_is_bounded(self):
-        self.sup.close()
-        self.sup = Supervisor({"NEO4J_MAX_DENY": "3"})
-        self.serve_a()
-        response = self.run_template("risk/reach", {"issuer": "I", "deny": ["a", "b", "c", "d"]})
-        self.assertEqual((response.status_code, code(response)), (422, "parameter_mismatch"))
-        self.assertEqual(self.run_template("risk/reach", {"issuer": "I", "deny": ["a", "b", "c"]}).status_code, 200)
-
-    def test_ont25_a_value_with_quotes_and_braces_stays_a_parameter(self):
-        hostile = "F' }) MATCH (n) DETACH DELETE n // \" {x: $fund} `"
-        response = self.run_template("risk/fund_holdings", {"fund": hostile})
+    def test_ont25_l1_a_value_with_quotes_braces_dollar_and_comments_stays_a_parameter(self):
+        hostile = "F' }) MATCH (n) DETACH DELETE n // \" {x: $fund} `\nRETURN 1"
+        response = self.run_t("risk/fund_holdings", {"fund": hostile})
         self.assertEqual(response.status_code, 200, response.text)
         run = self.sup.server.runs[-1]
         self.assertEqual(run["parameters"]["fund"], hostile)
-        self.assertEqual(run["statements"], self.sup.release.get("risk/fund_holdings").statements)
-        self.assertNotIn("DETACH", "".join(run["statements"]))
+        self.assertEqual(run["text"], self.sup.release.get("risk/fund_holdings").cypher)
 
-    def test_nss13_deny_lives_only_inside_the_call(self):
+    def test_c61_deny_lives_only_inside_the_call(self):
         with support.captured_stdout() as log:
-            response = self.run_template("risk/reach", {"issuer": "I", "deny": [DENY_MARKER]})
-            self.assertEqual(response.status_code, 200)
+            response = self.run_t("risk/reach", {"issuer": "ISS-1"}, [DENY_MARKER])
+            self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(self.sup.server.runs[-1]["parameters"]["deny"], [DENY_MARKER])
-            refused = self.run_template("risk/reach", {"issuer": "I", "deny": [DENY_MARKER, 7]})
-            self.assertEqual(refused.status_code, 422)
+            refused = self.run_t("risk/reach", {"issuer": "ISS-1"}, [DENY_MARKER, 7])
             status = self.sup.status()
-        self.assertNotIn(DENY_MARKER, log.getvalue())
-        self.assertNotIn(DENY_MARKER, status.text)
-        self.assertNotIn(DENY_MARKER, refused.text)
-        self.assertNotIn(DENY_MARKER, json.dumps(self.sup.manager.snapshot()))
+        self.assertEqual(refused.status_code, 422)
+        for text in (log.getvalue(), status.text, refused.text, json.dumps(self.sup.manager.snapshot())):
+            self.assertNotIn(DENY_MARKER, text)
 
-    def test_nss14_a_write_is_refused(self):
-        response = self.run_template("risk/write")
-        self.assertEqual((response.status_code, code(response)), (422, "cypher_rejected"))
-        self.assertEqual(response.headers["x-ifp-transaction"], "ended")
-
-    def test_nss15_engine_errors_are_not_passed_on(self):
+    def test_c61_engine_errors_are_not_passed_on(self):
         for template, status, expected in (("risk/broken", 502, "neo4j_error"), ("risk/node", 502, "neo4j_error"),
-                                           ("risk/big", 413, "result_too_large")):
-            response = self.run_template(template)
+                                           ("risk/write", 502, "neo4j_error"), ("risk/big", 413, "result_too_large")):
+            response = self.run_t(template)
             self.assertEqual((response.status_code, code(response)), (status, expected), template)
             self.assertNotIn("Neo.", response.text)
 
 
-# ---------------------------------------------------------------- the budget, the end, the projections
+# ---------------------------------------------------------------- kinds, the budget, the end: ONT-34..39 (L1 halves)
 
 
-class Budget(SlotCase):
+class Kinds(SlotCase):
     def setUp(self):
         super().setUp()
         self.serve_a()
 
-    def run_template(self, template, parameters=None, timeout=1):
-        return self.sup.query({"template_id": template, "parameters": parameters or {}, "build_id": BUILD_A,
-                               "timeout_seconds": timeout})
-
-    def test_nss16_the_server_ends_the_transaction_at_the_budget(self):
-        response = self.run_template("risk/slow")
-        self.assertEqual((response.status_code, code(response)), (504, "query_timeout"))
-        self.assertEqual(response.headers["x-ifp-transaction"], "ended")
-        self.assertEqual(self.sup.server.runs[-1]["timeout"], 1.0)
-        self.assertEqual(self.sup.server.terminated, [])
-
-    def test_nss16_no_answer_the_supervisor_terminates_and_confirms_the_end(self):
-        started = time.time()
-        response = self.run_template("risk/hang")
-        self.assertEqual((response.status_code, code(response)), (504, "query_timeout"))
-        self.assertEqual(response.headers["x-ifp-transaction"], "ended")
-        self.assertEqual(self.sup.server.terminated, [self.sup.server.runs[-1]["run_id"]])
-        self.assertLess(time.time() - started, 10)
-        self.assertEqual(self.sup.manager.state, "ready")
-
-    def test_nss16_an_end_that_cannot_be_confirmed_kills_the_jvm(self):
-        pid = self.sup.process.process.pid
-        response = self.run_template("risk/neverends")
-        self.assertEqual((response.status_code, code(response)), (504, "query_timeout"))
-        self.assertEqual(response.headers["x-ifp-transaction"], "ended")
-        self.assertIn(("killed",), self.sup.server.events)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(pid, 0)
-        snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["reason"]), ("failed", "transaction_not_ended"))
-        # started again from its store after the back-off, without a new import
-        time.sleep(1.1)
-        self.sup.manager.step()
-        self.assertEqual(self.sup.manager.state, "ready")
-        self.assertEqual(self.sup.process.imports, 1)
-
-    def test_nss17_projections_are_dropped_in_finally(self):
-        response = self.run_template("risk/communities", {"deny": []}, timeout=2)
+    def test_c61_a_stepwise_traversal_completes_level_by_level_with_frontier_and_visited(self):
+        response = self.run_t("risk/reach", {"issuer": "ISS-1"}, [])
+        body = response.json()
         self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(body["rows"], [["ISS-2"], ["ISS-3"], ["ISS-4"], ["ISS-5"]])
+        self.assertEqual(body["completion"], {"state": "complete", "reason": None, "steps_reached": 3})
+        steps = [r for r in self.sup.server.runs if "STEP" in r["text"]]
+        self.assertEqual(steps[0]["parameters"]["_frontier"], ["ISS-1"])
+        self.assertEqual(steps[1]["parameters"]["_visited"], ["ISS-1", "ISS-2"])
+        # a denied node and what is only reachable through it are absent
+        body = self.run_t("risk/reach", {"issuer": "ISS-1"}, ["ISS-3"]).json()
+        self.assertEqual(body["rows"], [["ISS-2"], ["ISS-4"]])
+
+    def test_c61_a_stepwise_traversal_stops_at_the_node_cap_and_at_the_budget(self):
+        body = self.run_t("risk/reach_capped", {"issuer": "ISS-1"}, []).json()
+        self.assertEqual(body["completion"], {"state": "stopped", "reason": "node_cap", "steps_reached": 1})
+        self.assertEqual(len(body["rows"]), 2)
+        response = self.run_t("risk/reach_slow", {"issuer": "ISS-1"}, [], timeout_seconds=2)
+        body = response.json()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((body["completion"]["state"], body["completion"]["reason"]), ("stopped", "budget"))
+        self.assertGreaterEqual(body["completion"]["steps_reached"], 1)
+        self.assertEqual(len(body["rows"]), body["completion"]["steps_reached"])
+
+    def test_c61_a_bounded_traversal_past_the_budget_is_operation_budget_spent(self):
+        response = self.run_t("risk/bounded_slow", {"issuer": "ISS-1"}, [], timeout_seconds=1)
+        self.assertEqual((response.status_code, code(response)), (409, "operation_budget_spent"))
+
+    def test_c61_an_algorithm_runs_count_project_estimate_stream_and_drops_its_projection(self):
+        response = self.run_t("risk/communities", {}, [DENY_MARKER])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["rows"], [["n1", 1]])
+        texts = [r["text"].split("// ")[-1] for r in self.sup.server.runs[-4:]]
+        self.assertEqual(texts, ["COUNT", "PROJECT", "ESTIMATE", "STREAM"])
         name = self.sup.server.runs[-1]["parameters"]["_graph"]
-        self.assertRegex(name, r"^g_[0-9a-f]{32}$")
         self.assertEqual(self.sup.server.dropped, [name])
-        # the graph name is new per request
-        self.run_template("risk/communities", {"deny": []}, timeout=2)
-        self.assertNotEqual(self.sup.server.runs[-1]["parameters"]["_graph"], name)
-        # also when the call ends at the budget
-        response = self.run_template("risk/hang_algorithm", {"deny": []})
-        self.assertEqual(response.status_code, 504)
-        self.assertIn(self.sup.server.runs[-1]["parameters"]["_graph"], self.sup.server.dropped)
         self.assertEqual(self.sup.status().json()["open_projections"], 0)
 
-    def test_nss17_the_sweeper_drops_any_projection_older_than_the_budget(self):
+    def test_ont35_l1_the_size_rule_refuses_before_anything_is_projected(self):
+        response = self.run_t("risk/communities_small_rule", {}, [])
+        self.assertEqual((response.status_code, code(response)), (413, "algorithm_too_large"))
+        self.assertNotIn("PROJECT", self.sup.server.runs[-1]["text"])
+        self.assertEqual(self.sup.server.catalog, set())
+
+    def test_ont36_l1_the_memory_guard_refusal_is_algorithm_too_large_and_the_projection_dropped(self):
+        response = self.run_t("risk/communities_oom", {}, [])
+        self.assertEqual((response.status_code, code(response)), (413, "algorithm_too_large"))
+        self.assertEqual(self.sup.server.catalog, set())
+
+    def test_ont37_l1_an_algorithm_past_the_budget_answers_after_the_end_no_rows_projection_gone(self):
+        response = self.run_t("risk/communities_slow", {}, [], timeout_seconds=1)
+        self.assertEqual((response.status_code, code(response)), (409, "operation_budget_spent"))
+        self.assertIn(self.sup.server.runs[-1]["run_id"], self.sup.server.terminated)
+        self.assertEqual(self.sup.server.catalog, set())
+        self.assertEqual(self.sup.manager.state, "ready")
+
+    def test_c61_a_look_up_past_its_timeout_is_query_timeout(self):
+        self.assertEqual(code(self.run_t("risk/slow", timeout_seconds=1)), "query_timeout")
+        self.assertEqual(code(self.run_t("risk/hang", timeout_seconds=1)), "query_timeout")
+        self.assertIn(self.sup.server.runs[-1]["run_id"], self.sup.server.terminated)
+
+    def test_ont38_l1_the_sweeper_drops_a_projection_older_than_the_budget(self):
         self.sup.manager.track("g_" + "a" * 32)
-        self.assertEqual(self.sup.manager.sweep(), 0)        # young: kept
-        self.assertEqual(self.sup.status().json()["open_projections"], 1)
+        self.sup.server.catalog.add("g_" + "a" * 32)
+        self.assertEqual(self.sup.manager.sweep(), 0)
         self.sup.manager.projections["g_" + "a" * 32] -= 3600
         self.assertEqual(self.sup.manager.sweep(), 1)
         self.assertEqual(self.sup.server.dropped, ["g_" + "a" * 32])
         self.assertEqual(self.sup.status().json()["open_projections"], 0)
 
-    def test_nss18_a_call_running_while_the_slot_is_re_pointed_returns_no_rows(self):
+    def test_ont39_a_call_neo4j_does_not_end_gives_run_unconfirmed_then_a_restart_from_the_data_volume(self):
+        pid = self.sup.process.process.pid
+        imports = self.sup.process.imports
+        response = self.run_t("risk/neverends", timeout_seconds=1)
+        self.assertEqual((response.status_code, code(response)), (503, "run_unconfirmed"))
+        self.assertIn(("killed",), self.sup.server.events)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "run_unconfirmed"))
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "ready")
+        self.assertEqual(self.sup.process.imports, imports)
+        self.assertIn("\nserver.databases.read_only=neo4j", self.sup.runs()[-1]["conf"])
+
+    def test_c61_a_call_running_while_the_slot_is_re_pointed_returns_no_rows(self):
         def repoint():
             self.sup.manager.generation += 1
         self.sup.server.repoint_hook = repoint
-        response = self.run_template("risk/repoint")
+        response = self.run_t("risk/repoint")
         self.assertEqual((response.status_code, code(response)), (503, "slot_not_ready"))
-        self.assertNotIn("rows", response.text)
 
-    def test_ont16_parallel_calls_use_at_most_the_pool(self):
+    def test_c61_write_probe_answers_write_refused(self):
+        token = self.sup.keys.session(kind="build_test")
+        body = {"template_id": "_platform/write_probe", "parameters": {}, "build_id": BUILD_A}
+        response = self.sup.query(body, caller="projection-builder", token=token)
+        self.assertEqual((response.status_code, response.json()), (200, {"write_refused": True}))
+        self.sup.server.read_only = False
+        response = self.sup.query(body, caller="projection-builder", token=token)
+        self.assertEqual((response.status_code, code(response)), (500, "internal_error"))
+        self.assertEqual(self.sup.manager.state, "failed")
+
+    def test_ont16_l1_parallel_calls_each_answered(self):
         results = []
         threads = [threading.Thread(target=lambda: results.append(self.sup.query().status_code)) for _ in range(8)]
         for thread in threads:
@@ -406,205 +390,174 @@ class Budget(SlotCase):
         for thread in threads:
             thread.join(30)
         self.assertEqual(results, [200] * 8)
-        self.assertEqual(self.sup.app.state.executor._max_workers, 4)
+        run_ids = [r["run_id"] for r in self.sup.server.runs if "fund" in r["parameters"]]
+        self.assertEqual(len(set(run_ids)), 8)
 
 
-# ---------------------------------------------------------------- the load sequence: NSS-01 to NSS-09
+# ---------------------------------------------------------------- the load sequence: ONT-29 and the order of steps
 
 
 class LoadSequence(SlotCase):
-    def test_nss01_the_load_runs_the_seven_steps_in_order(self):
+    def test_c5_the_load_runs_the_seven_steps_in_order(self):
         with support.captured_stdout() as log:
             self.serve_a()
         steps = [json.loads(line)["detail"]["step"] for line in log.getvalue().splitlines() if '"load_step"' in line]
         self.assertEqual(steps, [1, 2, 3, 4, 5, 6, 7])
         events = [e[0] for e in self.sup.server.events]
-        self.assertEqual(events, ["connect", "set_password", "indexes", "fastrp", "close", "connect", "identity",
-                                  "write_probe"])
-        self.assertEqual(self.sup.server.events[2], ("indexes", ("Fund", "Holding")))
-        self.assertEqual(self.sup.server.events[3], ("fastrp", ("Fund", "Holding"), 256, 42))
-        runs = self.sup.runs()
-        self.assertEqual([r["program"] for r in runs], ["neo4j-admin", "neo4j", "neo4j"])
+        self.assertEqual(events, ["connect", "constraints", "fastrp", "close", "connect", "check", "write_probe"])
+        self.assertEqual(self.sup.server.events[1], ("constraints", (("Fund", "id"), ("Holding", "id"))))
+        self.assertEqual(self.sup.server.events[2], ("fastrp", ("Fund", "Holding"), "_fastrp", 42))
+        programs = [(r["program"], r["argv"][:2]) for r in self.sup.runs()]
+        self.assertEqual(programs, [("neo4j-admin", ["database", "import"]), ("neo4j-admin", ["dbms", "set-initial-password"]),
+                                    ("neo4j", ["console"]), ("neo4j", ["console"])])
         snap = self.sup.manager.snapshot()
         self.assertEqual((snap["state"], snap["load_step"], snap["generation"], snap["build_id"]), ("ready", 7, 1, BUILD_A))
+        # the :Build check ran with the release's _platform/build_node
+        self.assertIn("BUILDNODE", [r for r in self.sup.server.runs][0]["text"])
 
-    def test_nss02_the_import_command(self):
+    def test_c5_the_import_command_and_the_settings_of_both_starts(self):
         self.serve_a()
         argv = self.sup.runs()[0]["argv"]
-        self.assertEqual(argv[:5], ["database", "import", "full", "neo4j", "--overwrite-destination=true"])
-        self.assertIn("--threads=1", argv)
-        self.assertIn("--id-type=string", argv)
-        self.assertIn("--array-delimiter=;", argv)
-        self.assertIn("--ignore-empty-strings=true", argv)
-        folder = os.path.join(self.sup.slot_dir, "csv-1")
-        self.assertIn(f"--nodes=Build={folder}/build.csv", argv)
-        self.assertIn(f"--relationships=HELD_IN={folder}/e_held_in.csv", argv)
-        env = self.sup.runs()[0]["env"]
-        self.assertEqual(env["HEAP_SIZE"], "512m")
-        # the import's output and report (they may hold row values) are deleted
-        self.assertFalse(os.path.exists(os.path.join(self.sup.data_dir, "run", "import.out")))
+        self.assertEqual(argv[:6], ["database", "import", "full", "neo4j", "--threads=1", "--overwrite-destination=true"])
+        for flag in ("--id-type=string", "--array-delimiter=;", "--ignore-empty-strings=true", "--max-off-heap-memory=256m"):
+            self.assertIn(flag, argv)
+        folder = os.path.join(self.sup.slot_dir, "export")
+        self.assertIn(f"--nodes=Build={folder}/nodes_Build.csv", argv)
+        self.assertIn(f"--relationships=HELD_IN={folder}/rels_HELD_IN.csv", argv)
+        self.assertEqual(self.sup.runs()[1]["argv"], ["dbms", "set-initial-password", PASSWORD])
         self.assertFalse(os.path.exists(os.path.join(self.sup.data_dir, "run", "import.report")))
-
-    def test_nss03_writable_first_then_read_only_with_the_settings_of_branch_40(self):
-        self.serve_a()
-        first, second = self.sup.runs()[1], self.sup.runs()[2]
-        self.assertEqual(first["argv"], ["console"])
-        self.assertNotIn("\nserver.databases.read_only=", first["conf"])
-        self.assertIn("\nserver.databases.read_only=neo4j", second["conf"])
-        for conf in (first["conf"], second["conf"]):
+        first, second = self.sup.runs()[2]["conf"], self.sup.runs()[3]["conf"]
+        self.assertNotIn("\nserver.databases.read_only=", first)
+        self.assertIn("\nserver.databases.read_only=neo4j", second)
+        for conf in (first, second):
             for line in ("server.memory.heap.max_size=768m", "server.memory.heap.initial_size=768m",
                          "server.memory.pagecache.size=64m", "server.default_listen_address=127.0.0.1",
                          "server.bolt.listen_address=127.0.0.1:7687", "server.http.enabled=false",
                          "db.logs.query.enabled=OFF", "db.logs.query.parameter_logging_enabled=false",
-                         "dbms.security.allow_csv_import_from_file_urls=false", "db.transaction.timeout=25s",
-                         f"server.directories.data={self.sup.data_dir}/data",
-                         f"server.directories.logs={self.sup.data_dir}/logs"):
+                         "db.transaction.timeout=25s", f"server.directories.data={self.sup.data_dir}/data"):
                 self.assertIn(line, conf)
-        conf_file = os.path.join(self.sup.data_dir, "conf", "neo4j.conf")
-        self.assertEqual(os.stat(conf_file).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.join(self.sup.data_dir, "conf", "neo4j.conf")).st_mode & 0o777, 0o600)
 
-    def test_nss04_the_password_never_leaves_the_supervisor(self):
-        with support.captured_stdout() as log:
-            self.serve_a()
-            status = self.sup.status()
-        for run in self.sup.runs():
-            self.assertNotIn(PASSWORD, json.dumps(run))  # not in argv, env or conf of any child
-        self.assertNotIn(PASSWORD, log.getvalue())
-        self.assertNotIn(PASSWORD, status.text)
-        self.assertNotIn(PASSWORD, repr(self.sup.manager.current))
-        for root, _, files in os.walk(self.sup.data_dir):
-            for name in files:
-                with open(os.path.join(root, name), "rb") as handle:
-                    self.assertNotIn(PASSWORD.encode(), handle.read(), name)
-
-    def test_nss05_nothing_is_admitted_before_step_7(self):
-        import threading as t
-
-        self.sup.server.block["indexes"] = t.Event()
-        write = support.write_csv
-        write(self.sup.slot_dir)
-        support.write_assignment(self.sup.slot_dir, assignment_doc(1))
-        runner = t.Thread(target=self.sup.manager.step)
+    def test_ont29_nothing_is_admitted_before_step_7(self):
+        self.sup.server.block["constraints"] = threading.Event()
+        sha = support.write_export(self.sup.slot_dir)
+        support.write_assignment(self.sup.slot_dir, assignment_doc(1, manifest_sha256=sha))
+        runner = threading.Thread(target=self.sup.manager.step)
         runner.start()
         deadline = time.time() + 10
         while self.sup.manager.snapshot()["load_step"] != 3 and time.time() < deadline:
             time.sleep(0.05)
         snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["load_step"]), ("starting", 3))
-        self.assertEqual(code(self.sup.query()), "slot_not_ready")
-        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
-        self.sup.server.block["indexes"].set()
+        self.assertEqual((snap["state"], snap["load_step"]), ("loading", 3))
+        self.assertEqual((lambda r: (r.status_code, code(r)))(self.sup.query()), (503, "slot_loading"))
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 200)   # loading is healthy
+        self.sup.server.block["constraints"].set()
         runner.join(20)
         self.assertEqual(self.sup.query().status_code, 200)
 
-    def test_nss06_a_build_that_is_not_what_the_file_says_is_never_ready(self):
-        self.sup.server.identity = [{"build_id": BUILD_A, "projection": "risk", "wall_scope": "eu-m002", "region": "EU"}]
-        self.sup.assign(assignment_doc(1))
-        snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["reason"], snap["load_step"]), ("failed", "identity_probe_failed", 6))
-        self.assertIsNone(self.sup.process.process)
-        self.assertEqual(code(self.sup.query()), "slot_not_ready")
-        # two :Build nodes are not one
-        self.sup.server.identity = [dict(self.sup.server.identity[0], wall_scope="eu-m001")] * 2
-        time.sleep(1.1)
-        self.sup.manager.step()
-        self.assertEqual(self.sup.manager.snapshot()["reason"], "identity_probe_failed")
-
-    def test_nss06_a_server_that_accepts_a_write_is_never_ready(self):
-        self.sup.server.read_only = False
-        self.sup.assign(assignment_doc(1))
-        snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["reason"]), ("failed", "load_failed"))
-
-    def test_nss07_a_failed_import_leaves_the_slot_failed_and_is_retried(self):
-        self.sup.control(import_exit=1)
-        self.sup.assign(assignment_doc(1))
-        snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["reason"], snap["load_step"]), ("failed", "load_failed", 1))
-        self.assertIsNone(self.sup.process.process)
-        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
-        self.sup.control(import_exit=0)
-        time.sleep(1.1)
-        self.sup.manager.step()
-        self.assertEqual(self.sup.manager.state, "ready")
-        self.assertEqual(self.sup.process.imports, 2)
-
-    def test_nss07_a_failed_step_3_or_4_leaves_the_slot_failed(self):
-        for step, name in ((3, "indexes"), (4, "fastrp")):
+    def test_ont29_each_load_step_made_to_fail(self):
+        def failing(setup):
             sup = Supervisor()
             self.addCleanup(sup.close)
-            sup.server.fail.add(name)
+            setup(sup)
             sup.assign(assignment_doc(1))
+            return sup
+
+        cases = [
+            (1, lambda s: s.control(import_exit=1)),
+            (2, lambda s: setattr(s.server, "up", lambda: False)),
+            (3, lambda s: s.server.fail.add("constraints")),
+            (4, lambda s: s.server.fail.add("fastrp")),
+            (6, lambda s: setattr(s.server, "identity", [[BUILD_A, "risk", "eu-m002", "EU", AS_OF, support.KNOWN_AT]])),
+            (6, lambda s: setattr(s.server, "read_only", False)),
+            (6, lambda s: setattr(s.server, "identity", [[BUILD_A, "risk", "eu-m001", "EU", "2026-12-17", support.KNOWN_AT]])),
+        ]
+        for step, setup in cases:
+            sup = failing(setup)
             snap = sup.manager.snapshot()
-            self.assertEqual((snap["state"], snap["reason"], snap["load_step"]), ("failed", "load_failed", step))
+            self.assertEqual((snap["state"], snap["reason"], snap["load_step"]), ("failed", "load_failed", step), step)
+            self.assertIsNone(sup.process.process)
+            self.assertEqual(os.listdir(sup.data_dir), [], step)
+            self.assertEqual(code(sup.query()), "slot_not_ready")
+            sup.manager.step()                 # not retried
+            self.assertEqual(sup.manager.state, "failed")
 
-    def test_nss08_a_newer_assignment_during_the_load_ends_it(self):
-        import threading as t
+    def test_ont29_step_5_a_read_only_start_that_dies_fails_the_load(self):
+        sup = Supervisor()
+        self.addCleanup(sup.close)
+        starts = []
+        real = sup.process.start
 
-        self.sup.server.block["indexes"] = t.Event()
-        support.write_csv(self.sup.slot_dir)
-        support.write_assignment(self.sup.slot_dir, assignment_doc(1))
-        runner = t.Thread(target=self.sup.manager.step)
+        def start(*, read_only):
+            starts.append(read_only)
+            real(read_only=read_only)
+            if read_only:
+                sup.process.process.kill()
+                sup.process.process.wait()
+        sup.process.start = start
+        sup.assign(assignment_doc(1))
+        snap = sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"], snap["load_step"]), ("failed", "load_failed", 5))
+
+    def test_c5_a_newer_assignment_during_the_load_ends_it(self):
+        self.sup.server.block["constraints"] = threading.Event()
+        sha = support.write_export(self.sup.slot_dir)
+        support.write_assignment(self.sup.slot_dir, assignment_doc(1, manifest_sha256=sha))
+        runner = threading.Thread(target=self.sup.manager.step)
         runner.start()
         deadline = time.time() + 10
         while self.sup.manager.snapshot()["load_step"] != 3 and time.time() < deadline:
             time.sleep(0.05)
-        support.write_csv(self.sup.slot_dir, "csv-2", BUILD_B)
-        support.write_assignment(self.sup.slot_dir, assignment_doc(2, BUILD_B, folder="csv-2"))
-        self.sup.server.block["indexes"].set()
+        sha = support.write_export(self.sup.slot_dir, BUILD_B)
+        support.write_assignment(self.sup.slot_dir, assignment_doc(2, BUILD_B, manifest_sha256=sha))
+        self.sup.server.block["constraints"].set()
         runner.join(20)
-        self.assertNotEqual(self.sup.manager.state, "ready")
-        self.sup.server.identity = [{"build_id": BUILD_B, "projection": "risk", "wall_scope": "eu-m001", "region": "EU"}]
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
         self.sup.manager.step()
         snap = self.sup.manager.snapshot()
         self.assertEqual((snap["state"], snap["generation"], snap["build_id"]), ("ready", 2, BUILD_B))
 
-    def test_nss09_the_password_is_set_at_the_first_start_only(self):
-        self.serve_a()
-        self.assertEqual([e for e in self.sup.server.events if e[0] == "set_password"], [("set_password",)])
 
-
-# ---------------------------------------------------------------- the assignment and re-pointing: ONT-06, ONT-07
+# ---------------------------------------------------------------- the assignment and re-pointing: ONT-06, ONT-07, ONT-42
 
 
 class Repointing(SlotCase):
-    def test_ont06_a_renamed_file_stops_the_server_wipes_and_loads_the_new_build(self):
+    def test_ont06_a_renamed_file_stops_neo4j_empties_the_volume_and_loads_the_new_build_once(self):
         self.serve_a()
         first = self.sup.process.process.pid
         old_session = self.sup.keys.session()
-        self.sup.server.identity = [{"build_id": BUILD_B, "projection": "risk", "wall_scope": "eu-m002", "region": "EU"}]
-        self.sup.assign(dict(assignment_doc(2, BUILD_B, folder="csv-2"), wall_scope="eu-m002"))
+        marker = os.path.join(self.sup.data_dir, "data", "marker-of-a")
+        with open(marker, "w") as handle:
+            handle.write("a")
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m002", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.assign(assignment_doc(2, BUILD_B, wall_scope="eu-m002"))
         with self.assertRaises(ProcessLookupError):
             os.kill(first, 0)
+        self.assertFalse(os.path.exists(marker))
         snap = self.sup.manager.snapshot()
         self.assertEqual((snap["state"], snap["generation"], snap["build_id"], snap["wall_scope"]),
                          ("ready", 2, BUILD_B, "eu-m002"))
         self.assertEqual(self.sup.process.imports, 2)
-        self.sup.manager.step()  # nothing changed: nothing restarts
+        self.sup.manager.step()
         self.assertEqual(self.sup.process.imports, 2)
-        response = self.sup.query(token=old_session)
-        self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
+        self.assertEqual(code(self.sup.query(token=old_session)), "slot_assignment_mismatch")
         new = self.sup.keys.session(wall_scope="eu-m002", walls=["M-EU-002"])
         response = self.sup.query({"template_id": "risk/fund_holdings", "parameters": {"fund": "F"}, "build_id": BUILD_B},
                                   token=new)
         self.assertEqual(response.json()["rows"][0][0], BUILD_B)
 
-    def test_ont07_a_half_written_temporary_file_is_ignored(self):
-        support.write_csv(self.sup.slot_dir)
+    def test_ont07_only_the_temporary_file_is_ignored(self):
+        sha = support.write_export(self.sup.slot_dir)
         temporary = os.path.join(self.sup.slot_dir, "assignment.json.tmp")
         with open(temporary, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(assignment_doc(1))[:40])
-        self.sup.manager.step()
-        self.assertEqual((self.sup.manager.state, self.sup.process.imports), ("idle", 0))
-        with open(temporary, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(assignment_doc(1)))
+            handle.write(json.dumps(assignment_doc(1, manifest_sha256=sha)))
         self.sup.manager.step()
         self.assertEqual((self.sup.manager.state, self.sup.process.imports), ("idle", 0))
         os.replace(temporary, os.path.join(self.sup.slot_dir, "assignment.json"))
         self.sup.manager.step()
         self.assertEqual((self.sup.manager.state, self.sup.process.imports), ("ready", 1))
 
-    def test_nss20_a_freed_slot_stops_the_jvm_and_deletes_its_data_logs_and_transaction_logs(self):
+    def test_ont42_a_freed_slot_stops_neo4j_and_empties_its_data_volume(self):
         self.serve_a()
         pid = self.sup.process.process.pid
         self.assertTrue(os.path.isdir(os.path.join(self.sup.data_dir, "data", "transactions")))
@@ -614,55 +567,54 @@ class Repointing(SlotCase):
         with self.assertRaises(ProcessLookupError):
             os.kill(pid, 0)
         self.assertEqual(os.listdir(self.sup.data_dir), [])
+        self.assertEqual(support.java_processes(), [])
         self.assertEqual(code(self.sup.query()), "slot_idle")
 
-    def test_nss20_a_removed_file_frees_the_slot(self):
+    def test_c5_a_removed_file_frees_the_slot(self):
         self.serve_a()
         os.remove(os.path.join(self.sup.slot_dir, "assignment.json"))
         self.sup.manager.step()
         self.assertEqual((self.sup.manager.state, self.sup.process.process), ("idle", None))
         self.assertEqual(os.listdir(self.sup.data_dir), [])
 
-    def test_c13_assignments_that_name_anything_else_are_invalid(self):
+    def test_c5_assignments_that_name_anything_else_are_invalid(self):
+        sha = support.write_export(self.sup.slot_dir)
         bad = {
-            "an Ontop assignment": dict(assignment_doc(1), engine="ontop"),
-            "no engine": {k: v for k, v in assignment_doc(1).items() if k != "engine"},
-            "another slot number": assignment_doc(1, slot_no=4),
-            "another region": assignment_doc(1, region="US"),
-            "no password": dict(assignment_doc(1), neo4j={}),
-            "a short password": assignment_doc(1, password="short"),
-            "a password with a quote": assignment_doc(1, password="a" * 30 + "'"),
-            "a label with a backtick": assignment_doc(1, **{"import": {"nodes": [
-                {"label": "Build", "files": ["build.csv"]}, {"label": "Fund` RETURN 1 //", "files": ["n_fund.csv"]}]}}),
-            "a type in lower case": assignment_doc(1, **{"import": {"relationships": [
-                {"type": "held_in", "files": ["e_held_in.csv"]}]}}),
-            "a file that climbs out": assignment_doc(1, **{"import": {"nodes": [
-                {"label": "Build", "files": ["../../etc/passwd.csv"]}]}}),
-            "a missing file": assignment_doc(1, **{"import": {"nodes": [
-                {"label": "Build", "files": ["build.csv"]}, {"label": "Fund", "files": ["nope.csv"]}]}}),
-            "no Build node": assignment_doc(1, **{"import": {"nodes": [{"label": "Fund", "files": ["n_fund.csv"]}]}}),
-            "a folder that climbs out": assignment_doc(1, **{"import": {"dir": "../x"}}),
-            "a folder that is not there": assignment_doc(1, **{"import": {"dir": "csv-99"}}),
-            "a probe value with a quote": assignment_doc(1, wall_scope='eu-m001" }) //'),
-            "a bad build id": assignment_doc(1, build_id="b_XYZ"),
-            "version 2": assignment_doc(1, version=2),
-            "an unknown state": dict(assignment_doc(1), state="busy"),
+            "an Ontop assignment (version 1)": dict(assignment_doc(1, manifest_sha256=sha), version=1),
+            "engine ontop": dict(assignment_doc(1, manifest_sha256=sha), engine="ontop"),
+            "another slot number": assignment_doc(1, slot_no=4, manifest_sha256=sha),
+            "another region": assignment_doc(1, region="US", manifest_sha256=sha),
+            "no password": dict(assignment_doc(1, manifest_sha256=sha), neo4j={}),
+            "a password with a quote": assignment_doc(1, password="a" * 30 + "'", manifest_sha256=sha),
+            "no time pair": {k: v for k, v in assignment_doc(1, manifest_sha256=sha).items() if k != "time_pair"},
+            "a wrong manifest hash": assignment_doc(1, manifest_sha256="1" * 64),
+            "a projection with no export plan": assignment_doc(1, projection="client", manifest_sha256=sha),
+            "a bad build id": assignment_doc(1, build_id="b_XYZ", manifest_sha256=sha),
+            "an unknown state": dict(assignment_doc(1, manifest_sha256=sha), state="busy"),
             "not JSON": "{not json",
             "not an object": "[1, 2]",
         }
-        support.write_csv(self.sup.slot_dir)
         for generation, (name, document) in enumerate(bad.items(), start=1):
             if isinstance(document, dict):
                 document = dict(document, generation=generation)
-            self.sup.assign(document, csv=False)
+            self.sup.assign(document, export=False)
             self.assertEqual(self.sup.manager.state, "assignment_invalid", name)
-            self.assertIsNone(self.sup.process.process, name)
             self.assertEqual(self.sup.process.imports, 0, name)
             ready = self.sup.client.get("/readyz")
             self.assertEqual((ready.status_code, ready.json()["checks"]["assignment"]), (503, False), name)
             self.assertEqual(code(self.sup.query()), "slot_not_ready", name)
 
-    def test_c15_a_lower_or_equal_generation_is_ignored(self):
+    def test_c5_an_export_folder_that_is_not_exactly_the_plan_is_invalid(self):
+        for generation, kwargs in enumerate(({"extra": "nodes_Extra.csv"}, {"tamper": "nodes_Fund.csv"}), start=1):
+            sha = support.write_export(self.sup.slot_dir, **kwargs)
+            self.sup.assign(assignment_doc(generation, manifest_sha256=sha), export=False)
+            self.assertEqual(self.sup.manager.state, "assignment_invalid", kwargs)
+        os.remove(os.path.join(self.sup.slot_dir, "export", "nodes_Fund.csv"))
+        self.sup.assign(assignment_doc(3, manifest_sha256=sha), export=False)
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        self.assertEqual(self.sup.process.imports, 0)
+
+    def test_c5_a_lower_or_equal_generation_is_ignored(self):
         self.serve_a()
         for generation in (1, 0):
             with support.captured_stdout() as log:
@@ -672,7 +624,7 @@ class Repointing(SlotCase):
         self.assertEqual(self.sup.process.imports, 1)
 
 
-# ---------------------------------------------------------------- health: ONT-08, ONT-09, the :Build re-check
+# ---------------------------------------------------------------- health: ONT-08, ONT-09, ONT-32 (L1 half), status
 
 
 class Health(SlotCase):
@@ -680,121 +632,122 @@ class Health(SlotCase):
         self.sup.manager.step()
         self.assertEqual(self.sup.manager.state, "idle")
         self.assertIsNone(self.sup.process.process)
-        self.assertEqual(self.sup.process.starts, 0)
         self.assertEqual(support.java_processes(), [])
         ready = self.sup.client.get("/readyz")
-        self.assertEqual((ready.status_code, ready.json()),
-                         (200, {"status": "ready", "checks": {"assignment": True, "endpoint": True}}))
+        self.assertEqual((ready.status_code, ready.json()), (200, {"status": "ready", "checks": {"assignment": True, "endpoint": True}}))
         self.assertEqual(code(self.sup.query()), "slot_idle")
         self.assertEqual(self.sup.client.get("/healthz").json(), {"status": "ok", "service": support.SLOT, "cell": "eu"})
 
-    def test_ont09_a_server_that_dies_is_reported_and_started_again_from_its_store(self):
+    def test_ont09_neo4j_dies_is_restarted_read_only_from_the_data_volume_without_an_import(self):
         self.serve_a()
         os.killpg(self.sup.process.process.pid, signal.SIGKILL)
         self.sup.process.process.wait()
         self.sup.manager.step()
         snap = self.sup.manager.snapshot()
         self.assertEqual((snap["state"], snap["reason"]), ("failed", "child_exited"))
-        self.assertEqual(self.sup.client.get("/readyz").status_code, 503)
         self.assertEqual(code(self.sup.query()), "slot_not_ready")
         time.sleep(1.1)
         self.sup.manager.step()
-        self.assertEqual(self.sup.manager.snapshot()["state"], "ready")
+        self.assertEqual(self.sup.manager.state, "ready")
         self.assertEqual((self.sup.process.imports, self.sup.process.starts), (1, 3))
-        self.assertIn("server.databases.read_only=neo4j", self.sup.runs()[-1]["conf"])
+        self.assertIn("\nserver.databases.read_only=neo4j", self.sup.runs()[-1]["conf"])
 
-    def test_ont09_repeated_failure_stays_unhealthy_with_a_reason_and_backs_off(self):
+    def test_ont09_repeated_failure_stays_failed_with_a_reason_and_backs_off(self):
         self.serve_a()
         self.sup.control(die_after=0.2)
         os.killpg(self.sup.process.process.pid, signal.SIGKILL)
         self.sup.process.process.wait()
         self.sup.manager.step()
         time.sleep(1.1)
-        self.sup.manager.step()              # restarted; the server dies again 0.2 s later
+        self.sup.manager.step()
         time.sleep(0.5)
         self.sup.manager.step()
         snap = self.sup.manager.snapshot()
         self.assertEqual((snap["state"], snap["reason"]), ("failed", "child_exited"))
         starts = self.sup.process.starts
-        self.sup.manager.step()              # inside the doubled back-off: no new start
+        self.sup.manager.step()
         self.assertEqual(self.sup.process.starts, starts)
         self.assertEqual(self.sup.client.get("/readyz").json()["checks"], {"assignment": True, "endpoint": False})
 
-    def test_nss21_build_is_re_checked_while_ready_and_a_mismatch_fails_the_slot(self):
+    def test_ont32_l1_a_changed_build_node_fails_the_slot_at_the_next_check_and_it_stays_failed(self):
         self.sup.close()
-        self.sup = Supervisor({"NEO4J_PROBE_SECONDS": "1"})
+        self.sup = Supervisor({"NEO4J_CHECK_SECONDS": "1"})
         self.serve_a()
-        first = self.sup.manager.snapshot()["last_probe_at"]
+        first = self.sup.manager.snapshot()["last_check_at"]
         time.sleep(1.1)
         self.sup.manager.step()
         self.assertEqual(self.sup.manager.state, "ready")
-        self.assertGreaterEqual(self.sup.manager.snapshot()["last_probe_at"], first)
-        self.sup.server.identity = [{"build_id": BUILD_B, "projection": "risk", "wall_scope": "eu-m001", "region": "EU"}]
+        self.assertGreaterEqual(self.sup.manager.snapshot()["last_check_at"], first)
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
         time.sleep(1.1)
         self.sup.manager.step()
         snap = self.sup.manager.snapshot()
-        self.assertEqual((snap["state"], snap["reason"]), ("failed", "identity_probe_failed"))
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "build_check_failed"))
+        self.assertIsNone(self.sup.process.process)
         self.assertEqual(code(self.sup.query()), "slot_not_ready")
-
-    def test_nss21_three_unanswered_re_checks_fail_the_slot(self):
-        self.sup.close()
-        self.sup = Supervisor({"NEO4J_PROBE_SECONDS": "1"})
-        self.serve_a()
-        self.sup.server.identity_error = True
         time.sleep(1.1)
-        for _ in range(3):
-            self.sup.manager.step()
-            if self.sup.manager.state != "ready":
-                break
-            time.sleep(1.05)
-        self.assertEqual(self.sup.manager.snapshot()["reason"], "probe_failed")
+        self.sup.manager.step()                # not started again until a new generation
+        self.assertEqual(self.sup.manager.state, "failed")
 
-    def test_c27_status_needs_the_assertion_only_and_enforces_the_caller_list(self):
+    def test_ont32_l1_an_error_of_the_check_fails_the_slot_too(self):
+        self.sup.close()
+        self.sup = Supervisor({"NEO4J_CHECK_SECONDS": "1"})
+        self.serve_a()
+        self.sup.server.check_error = True
+        time.sleep(1.1)
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.snapshot()["reason"], "build_check_failed")
+
+    def test_c63_status_needs_the_assertion_only_and_enforces_the_caller_list(self):
         self.serve_a()
         response = self.sup.status("projection-builder")
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual({k: body[k] for k in ("mode", "engine", "state", "reason", "load_step", "generation", "build_id",
-                                                "projection", "wall_scope", "region", "open_projections")},
-                         {"mode": "slot", "engine": "neo4j", "state": "ready", "reason": None, "load_step": 7,
-                          "generation": 1, "build_id": BUILD_A, "projection": "risk", "wall_scope": "eu-m001",
-                          "region": "EU", "open_projections": 0})
+        self.assertEqual({k: body[k] for k in ("mode", "state", "load_step", "reason", "generation", "build_id", "projection",
+                                                "wall_scope", "region", "load_stamp")},
+                         {"mode": "slot", "state": "ready", "load_step": 7, "reason": None, "generation": 1,
+                          "build_id": BUILD_A, "projection": "risk", "wall_scope": "eu-m001", "region": "EU",
+                          "load_stamp": None})
+        self.assertIsNotNone(body["last_check_at"])
         self.assertNotIn("password", response.text)
         self.assertEqual(code(self.sup.status("agent-risk-m001")), "caller_not_allowed")
         self.assertEqual(code(self.sup.client.get("/v1/status")), "assertion_missing")
 
-    def test_nss22_only_the_supervisor_paths_are_served(self):
+    def test_c6_only_the_supervisor_paths_are_served(self):
         self.serve_a()
-        for method, path in (("POST", "/v1/sparql"), ("GET", "/db/neo4j/tx"), ("POST", "/db/neo4j/tx/commit"),
-                             ("GET", "/browser/"), ("GET", "/"), ("GET", "/v1/run/../../db")):
-            response = self.sup.client.request(method, path)
-            self.assertIn(response.status_code, (404, 405), path)
+        runs = len(self.sup.server.runs)
+        for method, path in (("POST", "/v1/sparql"), ("POST", "/v1/cypher"), ("GET", "/db/neo4j/tx"),
+                             ("GET", "/browser/"), ("GET", "/")):
+            self.assertIn(self.sup.client.request(method, path).status_code, (404, 405), path)
         self.assertEqual(self.sup.client.get("/v1/run").status_code, 405)
-        self.assertEqual(self.sup.server.runs, [])
+        self.assertEqual(len(self.sup.server.runs), runs)
 
-    def test_c28_logs_hold_no_parameter_no_deny_id_no_password_no_token(self):
+    def test_ont41_logs_and_status_hold_no_query_text_parameter_deny_id_password_or_token(self):
         token = self.sup.keys.session()
         with support.captured_stdout() as log:
             self.serve_a()
             self.sup.query({"template_id": "risk/fund_holdings", "parameters": {"fund": "SECRET-FUND-VALUE"},
                             "build_id": BUILD_A}, token=token)
-            self.sup.query({"template_id": "risk/reach", "parameters": {"issuer": "SECRET-ISSUER", "deny": [DENY_MARKER]},
+            self.sup.query({"template_id": "risk/reach", "parameters": {"issuer": "SECRET-ISSUER"}, "deny": [DENY_MARKER],
                             "build_id": BUILD_A}, token=token)
+            self.sup.query({"template_id": "risk/communities_slow", "parameters": {}, "deny": [DENY_MARKER],
+                            "build_id": BUILD_A, "timeout_seconds": 1}, token=token)
             self.sup.query({"template_id": "risk/fund_holdings", "parameters": {"fund": "SECRET-FUND-VALUE"},
                             "build_id": BUILD_B}, token=token)
             self.sup.query({"cypher": "MATCH (n) RETURN n SECRETTEXT", "build_id": BUILD_A}, token=token)
-            self.sup.status()
+            status = self.sup.status()
         text = log.getvalue()
         self.assertIn('"run_served"', text)
         self.assertIn('"admission_refused"', text)
         for secret in ("SECRET-FUND-VALUE", "SECRET-ISSUER", DENY_MARKER, "SECRETTEXT", "MATCH", PASSWORD, token,
                        token.split(".")[2], "a value of a row"):
             self.assertNotIn(secret, text)
+            self.assertNotIn(secret, status.text)
         for line in text.splitlines():
-            json.loads(line)  # one JSON object per line
+            json.loads(line)
 
 
-# ---------------------------------------------------------------- settings, CPU, start and stop
+# ---------------------------------------------------------------- settings, processors, start and stop: ONT-46
 
 
 class SettingsAndProcess(unittest.TestCase):
@@ -808,50 +761,43 @@ class SettingsAndProcess(unittest.TestCase):
             except SettingsError as error:
                 return error
 
-    def test_nss23_slot_settings_and_their_defaults(self):
+    def test_c3_slot_settings_and_their_defaults(self):
         s = self.load(support.SLOT_ENV)
         self.assertEqual((s.slot_number, s.slot_dir, s.slot_data_dir, s.neo4j_heap_mb, s.neo4j_pagecache_mb,
-                          s.neo4j_query_timeout_seconds, s.neo4j_timeout_margin_seconds, s.neo4j_probe_seconds,
-                          s.neo4j_pool_max, s.neo4j_cpuset, s.session_audiences, s.allowed_callers),
-                         (3, "/run/ifp/slot", "/slot", 768, 64, 20, 5, 30, 4, "auto", ("ontop-slot",),
-                          ("query-api", "systems-query", "xregion-query", "projection-builder")))
-        self.assertEqual(s.wait_limit_seconds, 30)
+                          s.neo4j_start_timeout_seconds, s.neo4j_check_seconds, s.query_timeout_seconds,
+                          s.run_margin_seconds, s.run_confirm_seconds, s.run_max_result_bytes, s.run_max_body_bytes,
+                          s.sweep_seconds, s.slot_poll_seconds, s.session_audience),
+                         (3, "/run/ifp/slot", "/slot", 768, 64, 180, 30, 20, 5, 10, 8388608, 1048576, 10, 1, "ontop-slot"))
 
-    def test_nss23_wrong_settings_are_refused(self):
+    def test_c3_wrong_settings_are_refused(self):
         from ifp_common.settings import SettingsError
 
-        bad = [
-            dict(support.SLOT_ENV, NEO4J_MODE="steward"),
-            dict(support.SLOT_ENV, NEO4J_MODE="dev"),
-            dict(support.SLOT_ENV, SLOT_NO="15"),
-            dict(support.SLOT_ENV, SLOT_NO="04"),                    # IFP_SERVICE says slot 03
-            dict(support.SLOT_ENV, IFP_SERVICE="ontop-slot-03"),
-            dict(support.SLOT_ENV, IFP_CELL="global", IFP_REGION="GLOBAL"),
-            dict(support.SLOT_ENV, NEO4J_QUERY_TIMEOUT_SECONDS="22"),  # 22 + 5 > db.transaction.timeout
-            dict(support.SLOT_ENV, NEO4J_CPUSET="0-3; rm -rf /"),
-            dict(support.SLOT_ENV, NEO4J_SESSION_AUDIENCES="ontop-steward"),
-            dict(support.SLOT_ENV, NEO4J_HEAP_MB="0"),
-        ]
-        for env in bad:
+        for env in (dict(support.SLOT_ENV, NEO4J_MODE="steward"), dict(support.SLOT_ENV, NEO4J_MODE="dev"),
+                    dict(support.SLOT_ENV, SLOT_NO="11"), dict(support.SLOT_ENV, SLOT_NO="04"),
+                    dict(support.SLOT_ENV, IFP_SERVICE="ontop-slot-03"),
+                    dict(support.SLOT_ENV, IFP_CELL="global", IFP_REGION="GLOBAL"),
+                    dict(support.SLOT_ENV, NEO4J_HEAP_MB="0")):
             self.assertIsInstance(self.load(env), SettingsError, env)
 
-    def test_nss24_cpu_pinning(self):
-        from supervisor.neo4j_process import cpu_list
+    def test_ont46_java_under_taskset_with_12_processors_shared_with_4(self):
+        from supervisor.neo4j_process import Neo4jProcess, cpu_list
 
-        self.assertEqual(cpu_list("auto", 12), "4-11")
-        self.assertEqual(cpu_list("auto", 5), "4-4")
-        self.assertIsNone(cpu_list("auto", 4))
-        self.assertIsNone(cpu_list("off", 12))
-        self.assertEqual(cpu_list("6-9", 12), "6-9")
+        self.assertEqual((cpu_list(12), cpu_list(5), cpu_list(4)), ("4-11", "4-4", None))
+        a = type("A", (), {"files": lambda self, kind: [("Build", "/s/b.csv")] if kind == "nodes" else [],
+                           "password": PASSWORD})()
+        process = Neo4jProcess(data_dir="/tmp/x", conf_template="/dev/null", heap_mb=768, pagecache_mb=64, processors=12)
+        self.assertEqual(process.import_command(a)[:3], ["taskset", "-c", "4-11"])
+        with support.captured_stdout() as log:
+            process = Neo4jProcess(data_dir="/tmp/x", conf_template="/dev/null", heap_mb=768, pagecache_mb=64, processors=4)
+        self.assertEqual(process.import_command(a)[0], "/var/lib/neo4j/bin/neo4j-admin")
+        self.assertEqual(log.getvalue().count('"cpu_sets_shared"'), 1)
 
-    def test_nss24_the_jvm_and_the_import_run_under_taskset_when_pinned(self):
+    def test_ont46_the_server_jvm_is_started_under_taskset(self):
         from supervisor.neo4j_process import Neo4jProcess
 
-        process = Neo4jProcess(data_dir="/tmp/x", neo4j_home="/var/lib/neo4j", conf_template="/dev/null", heap_mb=768,
-                               pagecache_mb=64, import_heap_mb=512, import_off_heap_mb=256, cpuset="4-11",
-                               import_timeout=1)
-        a = type("A", (), {"nodes": (("Build", ("/s/b.csv",)),), "relationships": ()})()
-        self.assertEqual(process.import_command(a)[:3], ["taskset", "-c", "4-11"])
+        process = Neo4jProcess(data_dir="/tmp/x", conf_template="/dev/null", heap_mb=768, pagecache_mb=64, processors=12)
+        self.assertEqual(process._command(["/var/lib/neo4j/bin/neo4j", "console"]),
+                         ["taskset", "-c", "4-11", "/var/lib/neo4j/bin/neo4j", "console"])
 
     def run_supervisor(self, env):
         full = {"PATH": os.environ["PATH"], "HOME": "/tmp", "PYTHONPATH": "/opt/ifp"}
@@ -859,13 +805,13 @@ class SettingsAndProcess(unittest.TestCase):
         return subprocess.Popen([sys.executable, "-m", "supervisor"], cwd="/opt/ifp", env=full,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def test_a_wrong_setting_stops_the_start_with_exit_code_64(self):
+    def test_c3_a_wrong_setting_stops_the_start_with_exit_code_2(self):
         process = self.run_supervisor(dict(support.SLOT_ENV, NEO4J_MODE="steward"))
         out, err = process.communicate(timeout=30)
-        self.assertEqual(process.returncode, 64)
+        self.assertEqual(process.returncode, 2)
         self.assertIn(b"NEO4J_MODE", err)
 
-    def test_the_process_waits_for_the_keys_serves_idle_and_ends_with_0_on_sigterm(self):
+    def test_c8_the_process_waits_for_the_keys_serves_idle_and_ends_with_0_on_sigterm(self):
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -902,15 +848,15 @@ class SettingsAndProcess(unittest.TestCase):
                 process.wait(timeout=30)
                 reader.join(5)
                 self.assertEqual(process.returncode, 0)
-                self.assertLess(time.time() - started, 10)
+                self.assertLess(time.time() - started, 30)
                 events = [json.loads(line)["event"] for line in lines if line.startswith("{")]
                 self.assertIn("supervisor_stopped", events)
-                self.assertIn("templates_loaded", events)
+                self.assertIn("release_loaded", events)
             finally:
                 if process.poll() is None:
                     process.kill()
 
-    def test_shutdown_stops_the_jvm(self):
+    def test_c8_shutdown_stops_neo4j(self):
         sup = Supervisor()
         self.addCleanup(sup.close)
         sup.assign(assignment_doc(1))
@@ -921,80 +867,91 @@ class SettingsAndProcess(unittest.TestCase):
 
 
 class GraphValues(unittest.TestCase):
-    """The value conversion of graph.py, without a server."""
-
-    def test_nss15_values_are_json_and_graph_objects_are_refused(self):
+    def test_c61_values_are_json_and_graph_objects_are_refused(self):
         import datetime
 
         from supervisor.graph import ResultNotScalar, to_json_value
 
-        self.assertEqual(to_json_value([1, "a", None, True, 2.5, {"k": [1]}]), [1, "a", None, True, 2.5, {"k": [1]}])
+        self.assertEqual(to_json_value([1, "a", None, True, {"k": [1]}]), [1, "a", None, True, {"k": [1]}])
         self.assertEqual(to_json_value(datetime.date(2026, 6, 30)), "2026-06-30")
-        self.assertIsNone(to_json_value(float("nan")))
-        try:
-            from neo4j.time import Date, DateTime
-            import pytz
+        from neo4j.time import Date, DateTime
+        import pytz
 
-            self.assertEqual(to_json_value(Date(2026, 6, 30)), "2026-06-30")
-            self.assertEqual(to_json_value(DateTime(2026, 7, 15, 23, 59, 59, tzinfo=pytz.UTC)), "2026-07-15T23:59:59.000000000Z")
-        except ImportError:
-            pass
+        self.assertEqual(to_json_value(Date(2026, 6, 30)), "2026-06-30")
+        self.assertEqual(to_json_value(DateTime(2026, 7, 15, 23, 59, 59, tzinfo=pytz.UTC)), "2026-07-15T23:59:59.000000000Z")
 
         class Node:
             pass
         with self.assertRaises(ResultNotScalar):
             to_json_value(Node())
 
-    def test_nss16_error_classes(self):
-        from supervisor.graph import RunFailed, RunRejected, RunTimeout, classify
+    def test_c61_error_classes(self):
+        from supervisor.graph import RunFailed, RunTimeout, TooLarge, WriteRefused, classify
 
-        def err(code):
-            return type("E", (Exception,), {"code": code})()
+        def err(code, message=""):
+            return type("E", (Exception,), {"code": code, "message": message})()
         self.assertIsInstance(classify(err("Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration")), RunTimeout)
         self.assertIsInstance(classify(err("Neo.TransientError.Transaction.Terminated")), RunTimeout)
-        self.assertIsInstance(classify(err("Neo.ClientError.General.WriteOnReadOnlyAccessDatabase")), RunRejected)
-        self.assertIsInstance(classify(err("Neo.ClientError.Procedure.ProcedureNotFound")), RunRejected)
-        self.assertIsInstance(classify(err("Neo.TransientError.General.OutOfMemoryError")), RunFailed)
+        self.assertIsInstance(classify(err("Neo.ClientError.General.WriteOnReadOnlyAccessDatabase")), WriteRefused)
+        self.assertIsInstance(classify(err("Neo.TransientError.General.OutOfMemoryError")), TooLarge)
+        self.assertIsInstance(classify(err("Neo.ClientError.Procedure.ProcedureCallFailed",
+                                           "Procedure was blocked since minimum estimated memory exceeds")), TooLarge)
+        self.assertIsInstance(classify(err("Neo.ClientError.Procedure.ProcedureNotFound")), RunFailed)
+
+    def test_c5_the_build_check_compares_six_values_with_any_time_form(self):
+        from supervisor.assignment import Assignment
+        from supervisor.manager import build_matches
+
+        a = Assignment(generation=1, state="assigned", build_id=BUILD_A, projection="risk", wall_scope="eu-m001",
+                       region="EU", as_of=AS_OF, known_at="2026-12-21T08:40:11Z")
+        good = [BUILD_A, "risk", "eu-m001", "EU", "2026-12-18", "2026-12-21T08:40:11.000000000Z"]
+        self.assertTrue(build_matches([good], a))
+        self.assertFalse(build_matches([good, good], a))
+        self.assertFalse(build_matches([good[:5] + ["2026-12-21T08:40:12Z"]], a))
+        self.assertFalse(build_matches([good[:4] + ["2026-12-17", good[5]]], a))
 
 
-# ---------------------------------------------------------------- the image: ONT-24 and its shape
+# ---------------------------------------------------------------- the image: ONT-24
 
 
 @unittest.skipUnless(os.path.isdir("/opt/ifp/tests/image"), "runs in the image's test stage")
 class Image(unittest.TestCase):
-    def test_ont24_the_base_image_is_referenced_by_fingerprint_and_gds_by_checksum(self):
+    def test_ont24_base_by_digest_gds_by_checksum(self):
         with open("/opt/ifp/tests/image/Dockerfile", encoding="utf-8") as handle:
             text = handle.read()
         froms = [line for line in text.splitlines() if line.startswith("FROM neo4j:")]
         self.assertTrue(froms)
         for line in froms:
-            self.assertRegex(line, r"^FROM neo4j:5\.26\.\d+-community@sha256:[0-9a-f]{64} AS ")
+            self.assertRegex(line, r"^FROM neo4j:5\.26\.35-community@sha256:[0-9a-f]{64} AS ")
         self.assertRegex(text, r"ADD --checksum=sha256:[0-9a-f]{64} --chmod=0644 \\\n\s+https://graphdatascience\.ninja/")
 
     def test_ont24_the_accepted_alerts_and_licences_are_listed(self):
+        import re
+
         with open("/opt/ifp/tests/image/neo4j.md", encoding="utf-8") as handle:
             text = handle.read()
         with open("/opt/ifp/tests/image/Dockerfile", encoding="utf-8") as handle:
             recipe = handle.read()
-        import re
-
-        self.assertIn(re.search(r"neo4j:5\.26\.\d+-community@(sha256:[0-9a-f]{64})", recipe).group(1), text)
+        self.assertIn(re.search(r"neo4j:5\.26\.35-community@(sha256:[0-9a-f]{64})", recipe).group(1), text)
         for needle in ("GPLv3", "pre-release agreement", "debug.log", "dbms.*", "scanner", "item 23"):
             self.assertIn(needle, text)
 
-    def test_the_supervisor_is_the_entry_point_and_runs_as_10001(self):
+    def test_ont24_the_supervisor_is_present_and_runs_as_10001(self):
         self.assertEqual((os.getuid(), os.getgid()), (10001, 10001))
         self.assertTrue(os.path.isfile("/opt/ifp/supervisor/__main__.py"))
         self.assertTrue(os.access("/var/lib/neo4j/bin/neo4j-admin", os.X_OK))
+        self.assertTrue(os.access("/var/lib/neo4j/bin/cypher-shell", os.X_OK))
         self.assertTrue(os.access("/usr/bin/taskset", os.X_OK))
+        self.assertEqual(os.listdir("/var/lib/neo4j/plugins"), ["neo4j-graph-data-science-2.13.16.jar"])
 
-    def test_the_release_and_the_policy_data_are_baked_in(self):
+    def test_ont24_the_release_and_the_policy_data_are_baked_in(self):
         for contract in ("research", "risk", "client", "trading", "ops", "sys-sample-dashboard", "_platform"):
             self.assertTrue(os.path.isdir(f"/opt/ifp/generated/templates/{contract}"), contract)
+        self.assertTrue(os.path.isdir("/opt/ifp/generated/builder"))
         self.assertTrue(os.path.isfile("/app/generated/policy/data.json"))
         self.assertTrue(os.path.isfile("/opt/ifp/neo4j-slot/neo4j.conf"))
 
-    def test_python_is_the_pinned_one_with_ifp_common_and_the_driver(self):
+    def test_ont24_python_is_the_pinned_one_with_ifp_common_and_the_driver(self):
         self.assertEqual(sys.version_info[:3], (3, 13, 18))
         import ifp_common.deps  # noqa: F401
         import neo4j

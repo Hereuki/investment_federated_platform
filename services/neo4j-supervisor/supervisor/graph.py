@@ -1,52 +1,51 @@
 """The supervisor's Bolt client of its own Neo4j (127.0.0.1:7687, inside the container).
 
 Two kinds of statements go through it:
-- the supervisor's own, fixed here: the password at the first start, the constraints and
-  indexes (step 3), FastRP (step 4), the :Build check (step 6 and every 30 s), the end of a
-  transaction (SHOW / TERMINATE TRANSACTIONS on the supervisor's own run ids), the drop of a
-  projection. No caller can reach these.
-- the compiled templates of the release (templates.py), in one READ transaction each, with
-  every value bound as a parameter and a server-side timeout of the call's budget.
+- the supervisor's own, fixed here: the constraints (step 3), FastRP (step 4), the :Build check
+  (step 6 and every NEO4J_CHECK_SECONDS) when the release has no `_platform/build_node`, the write
+  check, TERMINATE TRANSACTIONS of its own run, gds.graph.exists and gds.graph.drop. No caller
+  can reach these.
+- the compiled texts of the release (runner.py), each in a transaction of a READ access-mode
+  session bound to the database neo4j, with a server-side timeout, every value a parameter.
 
 No statement text and no parameter value is ever logged.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import json
 import math
 import time
 
-from ifp_common.logging import log_event
-
 BOLT_URI = "bolt://127.0.0.1:7687"
 USER = "neo4j"
-DEFAULT_PASSWORD = "neo4j"   # Neo4j's initial password; replaced at the first start
 DATABASE = "neo4j"
-FASTRP_PROPERTY = "fastrp"
 LOAD_GRAPH = "ifp_load_fastrp"
+BUILD_CHECK = ("MATCH (b:Build) RETURN b.buildId AS buildId, b.projection AS projection, b.wallScope AS wallScope, "
+               "b.region AS region, b.asOf AS asOf, b.knownAt AS knownAt LIMIT 2")
 
 
 class RunTimeout(Exception):
-    """The server ended the transaction at its timeout (or it was terminated)."""
-
-
-class RunRejected(Exception):
-    """Neo4j refused the statement (a client error: a write on the read-only database, a
-    procedure not allowed, a syntax error in a hand-written fixture)."""
-
-    def __init__(self, code: str):
-        super().__init__(code)
-        self.code = code
+    """Neo4j ended the transaction at its timeout (or it was terminated)."""
 
 
 class RunFailed(Exception):
-    """Neo4j failed (a transient or database error, the connection broke)."""
+    """Neo4j refused or failed (a client error, a transient or database error, a broken
+    connection). Its message is never passed on."""
 
     def __init__(self, code: str):
         super().__init__(code)
         self.code = code
+
+
+class WriteRefused(RunFailed):
+    """The read-only database refused a write (WriteOnReadOnlyAccessDatabase)."""
+
+
+class TooLarge(Exception):
+    """GDS's memory guard (or the heap) refused: 413 algorithm_too_large."""
 
 
 class ResultTooLarge(Exception):
@@ -58,8 +57,8 @@ class ResultNotScalar(Exception):
 
 
 def to_json_value(value):
-    """A Neo4j value as JSON: numbers, strings, booleans, null, lists and maps; dates and times
-    as ISO 8601 text. Nodes, relationships and paths are refused (ResultNotScalar)."""
+    """A Neo4j value as JSON: strings, integers, floats, booleans, null, lists (and maps); dates
+    and times as ISO 8601 text. Nodes, relationships and paths are refused."""
     if value is None or isinstance(value, (bool, int, str)):
         return value
     if isinstance(value, float):
@@ -71,8 +70,7 @@ def to_json_value(value):
     if isinstance(value, (datetime.date, datetime.datetime, datetime.time)):
         return value.isoformat()
     iso = getattr(value, "iso_format", None)
-    module = type(value).__module__
-    if module.startswith("neo4j.time") and callable(iso):
+    if type(value).__module__.startswith("neo4j.time") and callable(iso):
         text = iso()
         return text[:-6] + "Z" if text.endswith("+00:00") else text
     raise ResultNotScalar(type(value).__name__)
@@ -81,22 +79,52 @@ def to_json_value(value):
 def classify(error: Exception) -> Exception:
     """A driver error as one of the exceptions above."""
     code = getattr(error, "code", None) or ""
+    message = str(getattr(error, "message", "") or "").lower()
     if "TimedOut" in code or "Terminated" in code or "LockClientStopped" in code:
         return RunTimeout()
-    if code.startswith("Neo.ClientError."):
-        return RunRejected(code)
+    if "OutOfMemory" in code or "MemoryPool" in code or ("Procedure" in code and "memory" in message):
+        return TooLarge()
+    if "WriteOnReadOnly" in code or "ReadOnly" in code:
+        return WriteRefused(code)
     return RunFailed(code or type(error).__name__)
+
+
+class Transaction:
+    """One transaction of a run: query() returns (columns, rows) of one statement."""
+
+    def __init__(self, tx, max_bytes: int):
+        self.tx = tx
+        self.max_bytes = max_bytes
+        self.size = 2
+
+    def query(self, text: str, parameters: dict) -> tuple[list[str], list[list]]:
+        from neo4j.exceptions import DriverError, Neo4jError
+
+        try:
+            result = self.tx.run(text, parameters)
+            columns = list(result.keys())
+            rows = []
+            for record in result:
+                row = [to_json_value(v) for v in record.values()]
+                self.size += len(json.dumps(row, separators=(",", ":"))) + 1
+                if self.size > self.max_bytes:
+                    raise ResultTooLarge()
+                rows.append(row)
+            return columns, rows
+        except Neo4jError as error:
+            raise classify(error) from None
+        except DriverError as error:
+            raise RunFailed(type(error).__name__) from None
 
 
 class Graph:
     """The Bolt driver of one running Neo4j server."""
 
-    def __init__(self, password: str, *, pool_max: int):
+    def __init__(self, password: str, *, pool_max: int = 8):
         from neo4j import GraphDatabase
 
-        self.password = password
         self.driver = GraphDatabase.driver(
-            BOLT_URI, auth=(USER, password), max_connection_pool_size=pool_max + 2,
+            BOLT_URI, auth=(USER, password), max_connection_pool_size=pool_max,
             connection_timeout=5, connection_acquisition_timeout=30,
             notifications_min_severity="OFF", user_agent="ifp-neo4j-supervisor")
 
@@ -106,72 +134,42 @@ class Graph:
         except Exception:
             pass
 
-    # ------------------------------------------------------------------ start and password
-
     def ping(self) -> bool:
-        """True when the server answers a query with this password."""
         try:
             self.driver.execute_query("RETURN 1 AS one", database_=DATABASE)
             return True
         except Exception:
             return False
 
-    def set_password(self) -> bool:
-        """At the first start of a fresh store: the initial password is "neo4j" and must be
-        changed; this changes it to the slot's password over Bolt, as a parameter (never on a
-        command line). True when done (or already done)."""
-        from neo4j import GraphDatabase
-        from neo4j.exceptions import AuthError
-
-        # The initial password first: a wrong password counts towards Neo4j's sign-in limit
-        # (3 failures lock the user for 5 s), so the slot's own is tried only when the initial
-        # one is refused, that is when it was already changed.
-        try:
-            with GraphDatabase.driver(BOLT_URI, auth=(USER, DEFAULT_PASSWORD), connection_timeout=5,
-                                      notifications_min_severity="OFF") as first:
-                with first.session(database="system") as session:
-                    session.run("ALTER CURRENT USER SET PASSWORD FROM $old TO $new",
-                                old=DEFAULT_PASSWORD, new=self.password).consume()
-        except AuthError:
-            return self.ping()
-        except Exception as exc:  # not listening yet, or still starting
-            log_event("password_not_set", "debug", exception=type(exc).__name__)
-            return False
-        log_event("password_set")
-        return self.ping()
-
     # ------------------------------------------------------------------ steps 3, 4 and 6
 
-    def create_indexes(self, labels: list[str], timeout: float) -> None:
-        """Step 3: a uniqueness constraint (and so an index) on id for every label and for
-        :Build, an index on :Build(buildId); then wait until every index is online. Labels were
-        checked against ^[A-Z][A-Za-z0-9]*$ (assignment.py)."""
-        for label in labels + ["Build"]:
-            self.driver.execute_query(f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:`{label}`) REQUIRE n.id IS UNIQUE",
+    def create_constraints(self, constraints, timeout: float) -> None:
+        """Step 3: the uniqueness constraints of the export plan; then wait until every index is
+        online. Labels and properties were checked against strict patterns (release.py)."""
+        for label, prop in constraints:
+            self.driver.execute_query(f"CREATE CONSTRAINT IF NOT EXISTS FOR (n:`{label}`) REQUIRE n.`{prop}` IS UNIQUE",
                                       database_=DATABASE)
-        self.driver.execute_query("CREATE INDEX IF NOT EXISTS FOR (n:Build) ON (n.buildId)", database_=DATABASE)
         deadline = time.monotonic() + timeout
-        while True:
-            records = self.driver.execute_query("SHOW INDEXES YIELD state WHERE state <> 'ONLINE' RETURN count(*) AS c",
-                                                database_=DATABASE).records
-            if records[0]["c"] == 0:
-                return
+        while self.driver.execute_query("SHOW INDEXES YIELD state WHERE state <> 'ONLINE' RETURN count(*) AS c",
+                                        database_=DATABASE).records[0]["c"]:
             if time.monotonic() > deadline:
                 raise TimeoutError("indexes")
             time.sleep(0.2)
 
-    def fastrp(self, labels: list[str], *, dimension: int, seed: int) -> int:
-        """Step 4: gds.fastRP.write once, fixed seed, concurrency 1, on a native projection of
-        every label and relationship type, undirected (branch 40's measured configuration).
-        Returns the number of node properties written."""
+    def fastrp(self, labels: list[str], settings: dict) -> int:
+        """Step 4: gds.fastRP.write once on a native projection of every label and relationship
+        type, undirected, with the export plan's settings; the projection dropped afterwards."""
         if not labels:
             return 0
         self.driver.execute_query(
             "CALL gds.graph.project($g, $labels, {ALL: {type: '*', orientation: 'UNDIRECTED'}}) "
             "YIELD nodeCount RETURN nodeCount", {"g": LOAD_GRAPH, "labels": labels}, database_=DATABASE)
         try:
-            config = {"embeddingDimension": dimension, "randomSeed": seed, "concurrency": 1, "writeConcurrency": 1,
-                      "writeProperty": FASTRP_PROPERTY, "iterationWeights": [0.0, 1.0, 1.0]}
+            config = {"embeddingDimension": int(settings.get("embedding_dimension", 256)),
+                      "randomSeed": int(settings.get("random_seed", 42)),
+                      "concurrency": int(settings.get("concurrency", 1)), "writeConcurrency": 1,
+                      "writeProperty": str(settings.get("property", "_fastrp")),
+                      "iterationWeights": [0.0, 1.0, 1.0]}
             record = self.driver.execute_query(
                 "CALL gds.fastRP.write($g, $cfg) YIELD nodePropertiesWritten RETURN nodePropertiesWritten",
                 {"g": LOAD_GRAPH, "cfg": config}, database_=DATABASE).records[0]
@@ -179,71 +177,54 @@ class Graph:
         finally:
             self.drop_graph(LOAD_GRAPH)
 
-    def build_identity(self) -> list[dict]:
-        """Every :Build node, as the four values the assignment names."""
-        records = self.driver.execute_query(
-            "MATCH (b:Build) RETURN b.buildId AS build_id, b.projection AS projection, "
-            "b.wallScope AS wall_scope, b.region AS region LIMIT 2", database_=DATABASE).records
-        return [dict(r) for r in records]
+    def read(self, text: str, parameters: dict, timeout: float = 10.0) -> tuple[list[str], list[list]]:
+        """One of the supervisor's own reads (the :Build check)."""
+        with self.transaction("ifp_check", timeout, 1048576) as tx:
+            return tx.query(text, parameters)
 
-    def write_refused(self) -> bool:
-        """After the read-only restart: a write is refused by the database itself."""
+    def write_refused(self, text: str = "CREATE (:IfpWriteProbe)", parameters: dict | None = None) -> bool:
+        """True when the database refuses the write as read-only."""
         from neo4j.exceptions import Neo4jError
 
         try:
-            self.driver.execute_query("CREATE (:IfpWriteProbe)", database_=DATABASE)
+            with self.driver.session(database=DATABASE) as session:
+                session.run(text, parameters or {}).consume()
         except Neo4jError as error:
-            return "ReadOnly" in (error.code or "") or "WriteOnReadOnly" in (error.code or "")
+            return isinstance(classify(error), WriteRefused)
         return False
 
-    # ------------------------------------------------------------------ a call of /v1/run
+    # ------------------------------------------------------------------ a run of /v1/run
 
-    def run(self, statements: tuple[str, ...], parameters: dict, *, timeout: float, run_id: str,
-            max_bytes: int) -> tuple[list[str], list[list]]:
-        """Run the statements in ONE read transaction with a server-side timeout; the rows of
-        the last statement are the answer. Raises the exceptions of this module."""
+    @contextlib.contextmanager
+    def transaction(self, run_id: str, timeout: float, max_bytes: int):
+        """A READ transaction with a server-side timeout and the run id as metadata (so that
+        TERMINATE TRANSACTIONS can find it). Rolled back at the end: nothing is committed."""
         from neo4j import READ_ACCESS
         from neo4j.exceptions import DriverError, Neo4jError
 
         try:
             with self.driver.session(database=DATABASE, default_access_mode=READ_ACCESS) as session:
-                tx = session.begin_transaction(metadata={"ifp_run": run_id}, timeout=timeout)
+                tx = session.begin_transaction(metadata={"ifp_run": run_id}, timeout=max(timeout, 0.1))
                 try:
-                    for statement in statements[:-1]:
-                        tx.run(statement, parameters).consume()
-                    result = tx.run(statements[-1], parameters)
-                    columns = list(result.keys())
-                    rows, size = [], 2
-                    for record in result:
-                        row = [to_json_value(v) for v in record.values()]
-                        size += len(json.dumps(row, separators=(",", ":"))) + 1
-                        if size > max_bytes:
-                            raise ResultTooLarge()
-                        rows.append(row)
+                    yield Transaction(tx, max_bytes)
                 finally:
-                    tx.close()   # a read transaction: rolled back, nothing to commit
-        except (ResultTooLarge, ResultNotScalar):
-            raise
+                    try:
+                        tx.close()
+                    except (Neo4jError, DriverError):
+                        pass
         except Neo4jError as error:
             raise classify(error) from None
         except DriverError as error:
             raise RunFailed(type(error).__name__) from None
-        return columns, rows
 
-    def transactions_of(self, run_id: str) -> list[str]:
-        """The ids of the running transactions a call of the supervisor opened."""
+    def terminate(self, run_id: str) -> int:
         records = self.driver.execute_query(
             "SHOW TRANSACTIONS YIELD transactionId, metaData WHERE metaData.ifp_run = $id RETURN transactionId",
             {"id": run_id}, database_=DATABASE).records
-        return [r["transactionId"] for r in records]
-
-    def terminate(self, run_id: str) -> int:
-        ids = self.transactions_of(run_id)
+        ids = [r["transactionId"] for r in records]
         if ids:
             self.driver.execute_query("TERMINATE TRANSACTIONS $ids", {"ids": ids}, database_=DATABASE)
         return len(ids)
-
-    # ------------------------------------------------------------------ projections
 
     def drop_graph(self, name: str) -> None:
         self.driver.execute_query("CALL gds.graph.drop($g, false) YIELD graphName RETURN graphName",

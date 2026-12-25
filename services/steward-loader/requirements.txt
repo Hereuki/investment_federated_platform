@@ -1,0 +1,2 @@
+# Extra packages of ifp/steward-loader: none. psycopg and the rest come from the base image
+# (libs/ifp_common/requirements.txt).

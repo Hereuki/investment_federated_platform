@@ -28,6 +28,10 @@ MIGRATION_LOCK = 7810
 RUN_LOCK = 7812
 
 
+# The channel of the steward reload trigger; services/steward-loader LISTENs on it.
+STEWARD_RELOAD_CHANNEL = "ifp_steward_reload"
+
+
 class BatchDefect(Exception):
     """The database refused a row for a reason no row may cause (ifp:unknown_source,
     ifp:append_only): the batch fails."""
@@ -237,7 +241,14 @@ class Writer:
                 "UPDATE ctl.ingest_batch SET rows_read = %s, rows_accepted = %s, rows_rejected = %s,"
                 " finished_at = clock_timestamp(), status = 'done' WHERE batch_id = %s",
                 (result.rows_read, result.rows_accepted, result.rows_rejected, batch_id))
+            self.notify_stewards(batch_id)
         return result
+
+    def notify_stewards(self, batch_id: str) -> None:
+        """The steward reload trigger (branch 46; drawing 07, steward route): a notice on the
+        channel the steward loaders LISTEN on, sent in the transaction that ends the batch, so
+        it is delivered only when the batch's rows are committed. It carries the batch id only."""
+        self.connection.execute("SELECT pg_notify(%s, %s)", (STEWARD_RELOAD_CHANNEL, batch_id))
 
     def _evaluate(self, pipeline: FilePipeline, chunk: list) -> tuple[list, list]:
         firsts = [pipeline.first_stages(line, raw) for line, raw in chunk]
@@ -319,4 +330,5 @@ class Writer:
                 "UPDATE ctl.ingest_batch SET rows_read = %s, rows_accepted = 0, rows_rejected = %s,"
                 " finished_at = clock_timestamp(), status = 'done' WHERE batch_id = %s",
                 (len(lines), len(lines), batch_id))
+            self.notify_stewards(batch_id)
         return FileResult(rows_read=len(lines), rows_rejected=len(lines), rejects_by_reason={reason: len(lines)})

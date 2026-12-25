@@ -124,7 +124,8 @@ class Neo4jProcess:
             raise Neo4jFailed("import", f"exit {done.returncode}")
 
     def set_password(self, password: str) -> None:
-        done = subprocess.run([self.admin_bin, "dbms", "set-initial-password", password], env=self._env(),
+        # "--" ends the options: a base64url password may start with "-" (neo4j-admin: usage, exit 64).
+        done = subprocess.run([self.admin_bin, "dbms", "set-initial-password", "--", password], env=self._env(),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
         if done.returncode != 0:
             raise Neo4jFailed("password", f"exit {done.returncode}")

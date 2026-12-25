@@ -248,5 +248,29 @@ class Conf(unittest.TestCase):
         self.assertNotIn("gds", " ".join(lines))
 
 
+class SetPasswordTest(unittest.TestCase):
+    def test_a_password_that_starts_with_a_dash_follows_the_end_of_options(self):
+        """token_urlsafe can start a password with "-": neo4j-admin would read it as an option
+        (usage text, exit 64), so the password always follows "--" (found at the integration gate,
+        on the slot supervisor's identical call)."""
+        import subprocess
+        import tempfile
+        from unittest import mock
+
+        from steward.neo4j_process import Neo4jProcess
+
+        seen = []
+
+        def fake_run(args, **kwargs):
+            seen.append(args)
+            return subprocess.CompletedProcess(args, 0)
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch("subprocess.run", fake_run):
+            process = Neo4jProcess(folder, heap_mb=256, pagecache_mb=64, tx_memory_mb=64, timeout_seconds=20,
+                                   import_heap_mb=256, admin_bin="neo4j-admin")
+            process.set_password("-Abc_def")
+        self.assertEqual(seen, [["neo4j-admin", "dbms", "set-initial-password", "--", "-Abc_def"]])
+
+
 if __name__ == "__main__":
     unittest.main()

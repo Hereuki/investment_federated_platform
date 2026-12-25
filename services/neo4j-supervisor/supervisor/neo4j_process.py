@@ -178,7 +178,9 @@ class Neo4jProcess:
         log_event("import_finished", exit_code=code)
         if code != 0:
             raise LoadError(1, "import_failed" if code is not None else "import_timeout")
-        code = self._run_admin([os.path.join(self.bin_dir, "neo4j-admin"), "dbms", "set-initial-password",
+        # "--" ends the options: a base64url password may start with "-", which neo4j-admin would
+        # otherwise read as an option (usage text, exit 64); about one load in 64.
+        code = self._run_admin([os.path.join(self.bin_dir, "neo4j-admin"), "dbms", "set-initial-password", "--",
                                 a.password], 120, "password.out")
         if code != 0:
             raise LoadError(1, "set_initial_password_failed")

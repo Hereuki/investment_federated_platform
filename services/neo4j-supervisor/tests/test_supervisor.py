@@ -487,7 +487,7 @@ class LoadSequence(SlotCase):
         folder = os.path.join(self.sup.slot_dir, "export")
         self.assertIn(f"--nodes=Build={folder}/nodes_Build.csv", argv)
         self.assertIn(f"--relationships=HELD_IN={folder}/rels_HELD_IN.csv", argv)
-        self.assertEqual(self.sup.runs()[1]["argv"], ["dbms", "set-initial-password", PASSWORD])
+        self.assertEqual(self.sup.runs()[1]["argv"], ["dbms", "set-initial-password", "--", PASSWORD])
         self.assertFalse(os.path.exists(os.path.join(self.sup.data_dir, "run", "import.report")))
         first, second = self.sup.runs()[2]["conf"], self.sup.runs()[3]["conf"]
         self.assertNotIn("\nserver.databases.read_only=", first)

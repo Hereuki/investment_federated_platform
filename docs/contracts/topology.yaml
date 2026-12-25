@@ -121,6 +121,7 @@ conventions:
     llama: {start_period: 300s}              # loads a model file of several gigabytes
     kafka: {start_period: 300s}
     ontop: {start_period: 300s}              # twelve supervisors start side by side in a cell
+    neo4j: {start_period: 300s}              # two JVM starts per load, about 74 s at the cap (branch 40); from branch 44
     tei: {start_period: 300s}
   # Probes. A probe must be cheap: it runs in every container for as long as the stack runs.
   # No probe starts a Python or a Java program (measured per probe, in processor-seconds:
@@ -142,6 +143,12 @@ conventions:
     # The supervisor's /readyz, not /healthz: an idle slot is healthy, a slot whose assignment
     # is not valid is not (api/ontop-supervisor.md, section 7).
     ontop: >-
+      ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
+      printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+      read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+    # The Neo4j slots (from branch 44) and the steward instances (from 46): the supervisor's /readyz,
+    # as ontop (api/neo4j-supervisor.md, section 7). bash is in the Neo4j base image.
+    neo4j: >-
       ["CMD","bash","-c","exec 3<>/dev/tcp/127.0.0.1/8000 &&
       printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
       read -r line <&3 && case \"$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
@@ -228,9 +235,8 @@ images:
     - {name: "openpolicyagent/opa:1.23.3", digest: "sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74", digest_resolved: "2026-12-24"}
     - {name: "quay.io/keycloak/keycloak:26.8.4", digest: "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165", digest_resolved: "2026-12-24"}
     - {name: "ontop/ontop:5.5.0", digest: "sha256:d19a2055b02812c8ecc0a00cca1733c1669c4143dfeb728acbfdff92b45e94d7", digest_resolved: "2026-12-22"}
-    # Base of ifp/neo4j-slot (branch 40, deploy/images/neo4j-slot/Dockerfile; not in the start yet:
-    # its images.built entry, slots and volumes come with branches 41 and 44). GDS 2.13.16 is added
-    # by its SHA-256 in that Dockerfile.
+    # Base of ifp/neo4j-slot (branch 40, deploy/images/neo4j-slot/Dockerfile; its images.built entry,
+    # slots and volumes from branch 44). GDS 2.13.16 is added by its SHA-256 in that Dockerfile.
     - {name: "neo4j:5.26.35-community", digest: "sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5", digest_resolved: "2026-12-25"}
   # How the base images are built first: Compose builds images side by side and does not order
   # builds by depends_on. Every image whose Dockerfile says FROM ifp/python-base therefore
@@ -256,6 +262,19 @@ images:
     # ifp/ontop runs the in-house supervisor as uid 10001. Its base image declares /tmp as a
     # volume; the memory file system of the in-house defaults covers it.
     - {name: ifp/ontop, dockerfile: deploy/images/ontop/Dockerfile, from: "ontop/ontop:5.5.0", holds: "PostgreSQL driver 42.7.15, the Python supervisor, generated/ontop/", in_house_defaults: true, declared_volumes: [/tmp]}
+    # ifp/neo4j-slot (from branch 44; drawing 07): Neo4j Community + GDS Community and the Python
+    # supervisor of services/neo4j-supervisor/ (branch 42), as uid 10001. Everything Neo4j writes is
+    # under /slot, the slot's own data volume. /tmp must allow executing: the importer and Neo4j
+    # load native code through JNA (measured, branch 40). /data and /logs are declared by the base
+    # image and stay empty (memory file systems). No Neo4j or GDS image leaves the machine.
+    - name: ifp/neo4j-slot
+      dockerfile: deploy/images/neo4j-slot/Dockerfile
+      from: "neo4j:5.26.35-community"
+      holds: "GDS 2.13.16 by checksum, the Python supervisor (services/neo4j-supervisor/)"
+      in_house_defaults: true
+      declared_volumes: [/data, /logs]
+      hardening: {tmpfs: ["/tmp:exec", /data, /logs]}
+      hardening_note: "In-house defaults, with an executable /tmp (JNA; Docker's default noexec fails the import, measured in branch 40) and the two image-declared paths covered by memory file systems (they stay empty)."
     - name: ifp/opa
       dockerfile: deploy/images/opa/Dockerfile
       from: "openpolicyagent/opa:1.23.3"
@@ -314,7 +333,7 @@ global:
       volumes: []
       ports: []
       profile: ""
-      env: {PREFLIGHT_MIN_MEMORY_GB: "32", PREFLIGHT_MIN_DISK_GB: "30"}
+      env: {PREFLIGHT_MIN_MEMORY_GB: "81", PREFLIGHT_MIN_DISK_GB: "30", PREFLIGHT_MIN_CPUS: "5"}   # 81: the host figure during the migration, from branch 44 (jobs.md 1)
 
     - name: python-base
       kind: job
@@ -618,7 +637,7 @@ cell:
         - {volume: <cell>-status, mount: /vol/status, ro: false}
       ports: []
       profile: ""
-      env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+      env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10", VOLUMES_INIT_GRAPH_SLOTS: "2"}
 
     - name: keys-init-<cell>
       kind: job
@@ -791,6 +810,7 @@ cell:
         IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP}"
         AUDIT_URL: "http://audit-service-<cell>:8000"
         REGISTRY_SLOT_COUNT: "10"
+        REGISTRY_GRAPH_SLOT_COUNT: "2"   # the Neo4j pool: the 2 extra spares, from branch 44 (registry-api.md 3)
 
     - name: catalog-api-<cell>
       kind: service
@@ -1070,6 +1090,36 @@ cell:
         JAVA_HEAP_MB: "384"
         ONTOP_POOL_MAX: "4"
 
+    # From branch 44 (drawing 07; topology.md 9): the Neo4j pool, the 2 extra spares outside the
+    # cap, idle (no Java until loaded). Each switch branch adds numbers (topology.md 9.2).
+    - name: neo4j-slot-<nn>-<cell>
+      for_each:
+        - {nn: "01"}
+        - {nn: "02"}
+      kind: service
+      build: ifp/neo4j-slot
+      does: "One Neo4j instance per live build behind the slot supervisor (slot mode). Neo4j listens on 127.0.0.1:7687 only; the supervisor is the only listener. Runs compiled templates by id only. Idle: no Java."
+      zone: serving
+      networks: [<cell>-serving]
+      depends_on: {volumes-init-<cell>: completed, keys-init-<cell>: completed}
+      healthcheck: neo4j
+      mem_mb: 2048
+      keys: {own: false, public: true}
+      volumes:
+        - {volume: <cell>-slots, subpath: neo4j-slot-<nn>, mount: /run/ifp/slot, ro: true}
+        - {volume: <cell>-neo4j-slot-<nn>-data, mount: /slot, ro: false}
+      ports: []
+      profile: ""
+      attach: false
+      env:
+        IFP_SERVICE: neo4j-slot-<nn>
+        NEO4J_MODE: slot
+        SLOT_NO: <nn>
+        SLOT_DIR: /run/ifp/slot
+        SLOT_DATA_DIR: /slot
+        NEO4J_HEAP_MB: "768"
+        NEO4J_PAGECACHE_MB: "64"
+
     - name: embedding-<cell>
       kind: service
       image: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
@@ -1116,6 +1166,7 @@ cell:
         AUDIT_URL: "http://audit-service-<cell>:8000"
         EMBEDDING_URL: "http://embedding-<cell>:8000"
         SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+        GRAPH_SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
         SLOTS_DIR: /run/ifp/slots
         BUILD_CREDS_DIR: /run/ifp/build-creds
         BUILD_ROW_CAP: "50000"
@@ -1682,7 +1733,7 @@ cell:
     - {name: <cell>-control, internal: true, subnet_index: 7, members: [ask-service-<cell>, session-service-<cell>, opa-<cell>, registry-api-<cell>, catalog-api-<cell>, query-api-<cell>, steward-query-<cell>, systems-query-<cell>, xregion-query-<cell>, llm-gateway-<cell>, oversight-service-<cell>, audit-service-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>, first-builds-<cell>, wall-tests-<cell>], purpose: "Platform services talking to each other. Agents and the portal are not members. Who may call whom on it is fixed by allowed_calls and enforced by each callee."}
     - {name: <cell>-platform-db, internal: true, subnet_index: 8, members: [platform-db-<cell>, registry-api-<cell>, catalog-api-<cell>, session-service-<cell>, ask-service-<cell>], purpose: "Bookkeeping data; each service reaches only its own database."}
     - {name: <cell>-embed, internal: true, subnet_index: 9, members: [embedding-<cell>, query-api-<cell>, ask-service-<cell>, projection-builder-<cell>], purpose: "The shared embedding model."}
-    - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (10)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
+    - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (10)", "neo4j-slot-<nn>-<cell> (2)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
     - {name: <cell>-serving-db, internal: true, subnet_index: 11, members: [serving-db-<cell>, query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (10)"], purpose: "Build tables."}
     - {name: <cell>-record, internal: true, subnet_index: 12, members: [record-db-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>], purpose: "The record tables. The query API instances and the slots are not members."}
     - {name: <cell>-record-steward, internal: true, subnet_index: 13, members: [record-db-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>], purpose: "The steward Ontop endpoints read the record tables in place."}
@@ -1717,7 +1768,9 @@ cell:
     - {name: <cell>-audit-db-data, writer: audit-db-<cell>, readers: [], holds: "the audit trail"}
     - {name: <cell>-kafka-data, writer: kafka-<cell>, readers: [], holds: "the tick topic log"}
     - {name: <cell>-keys, writer: keys-init-<cell>, readers: ["every in-house service of the cell, by sub-path", xregion-broker], holds: "private/<identity>/ and public/ (layout in tokens.md, section 1.4)", prepared_by: volumes-init-<cell>}
-    - {name: <cell>-slots, writer: projection-builder-<cell>, readers: ["ontop-slot-<nn>-<cell>, each its own sub-path slot-<nn>"], holds: "slot-<nn>/assignment.json (tokens.md, section 6)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-slots, writer: projection-builder-<cell>, readers: ["ontop-slot-<nn>-<cell>, each its own sub-path slot-<nn>", "neo4j-slot-<nn>-<cell>, each its own sub-path neo4j-slot-<nn>"], holds: "slot-<nn>/assignment.json (tokens.md, section 6); neo4j-slot-<nn>/assignment.json and export/ (tokens.md 6.1)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-neo4j-slot-01-data, writer: neo4j-slot-01-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-02-data, writer: neo4j-slot-02-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
     - {name: <cell>-build-creds, writer: projection-builder-<cell>, readers: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>], holds: "<build_id>.json per live build (tokens.md, section 6)", prepared_by: volumes-init-<cell>}
     - {name: <cell>-landing, writer: seed-data-<cell>, readers: [ingest-batch-<cell>], holds: "this cell's synthetic regional data products as landing files", prepared_by: volumes-init-<cell>}
     - {name: <cell>-audit-anchor, writer: audit-anchor-<cell>, readers: [], holds: "anchor.log, one line per anchored chain hash", prepared_by: volumes-init-<cell>}
@@ -1827,7 +1880,7 @@ allowed_calls:
   - {caller: catalog-api, callee: platform-db, network: platform-db, credential: "db:catalog_owner (migrations), db:catalog_app", purpose: "its own database"}
   - {caller: catalog-api, callee: audit-service, network: control, credential: assertion, purpose: "release loaded"}
   # ---- projection-builder and first builds
-  - {caller: projection-builder, callee: registry-api, network: control, credential: assertion, purpose: "claim requests, publish, switch, retire, expire; queue standing rebuilds"}
+  - {caller: projection-builder, callee: registry-api, network: control, credential: assertion, purpose: "claim requests, publish, switch, retire, expire; queue standing rebuilds; PUT /v1/builds/{build_id}/membership (from branch 44)"}
   - {caller: projection-builder, callee: session-service, network: control, credential: assertion, purpose: "a build-test session for the publish tests"}
   - {caller: projection-builder, callee: opa, network: control, credential: assertion, purpose: "may this build be made?"}
   - {caller: projection-builder, callee: catalog-api, network: control, credential: assertion, purpose: "source stamps (quality, freshness, last load, synthetic); lineage"}
@@ -1836,6 +1889,11 @@ allowed_calls:
   - {caller: projection-builder, callee: serving-db, network: serving-db, credential: "db:builder; db:build_verifier", purpose: "write and lock the build; independent publish check"}
   - {caller: projection-builder, callee: "ontop-slot-*", network: serving, credential: "assertion+session (build-test session)", purpose: "publish tests"}
   - {caller: projection-builder, callee: embedding, network: embed, credential: none, purpose: "embed chunks"}
+  # ---- Neo4j slots (drawing 07, from branch 44; topology.md 9.7, rows 103 to 106)
+  - {caller: query-api, callee: "neo4j-slot-*", network: serving, credential: "assertion+session", purpose: "POST /v1/run: a compiled template by id; deny for traversals and algorithms only (used from 47)"}
+  - {caller: systems-query, callee: "neo4j-slot-*", network: serving, credential: "assertion+session", purpose: "POST /v1/run (used from 52)"}
+  - {caller: xregion-query, callee: "neo4j-slot-*", network: serving, credential: "assertion+session", purpose: "POST /v1/run, aggregate templates (used from 49)"}
+  - {caller: projection-builder, callee: "neo4j-slot-*", network: serving, credential: "assertion; +session (build-test) for the publish tests", purpose: "status route; publish tests through platform templates"}
   - {caller: first-builds, callee: registry-api, network: control, credential: assertion, purpose: "queue the standing builds; poll their state"}
   # ---- ingestion and stream
   - {caller: ingest-batch, callee: record-db, network: record, credential: "db:record_owner (migrations), db:ingest_writer", purpose: "record-table migrations; append tagged rows; quarantine"}
@@ -1867,6 +1925,7 @@ allowed_calls:
 file_handoffs:
   - {writer: keys-init, volume: keys, readers: "every in-house service", what: "keys (tokens.md, section 1.4)"}
   - {writer: projection-builder, volume: slots, readers: "ontop-slot-<nn>", what: "slot-<nn>/assignment.json"}
+  - {writer: projection-builder, volume: slots, readers: "neo4j-slot-<nn>", what: "neo4j-slot-<nn>/assignment.json, neo4j-slot-<nn>/export/ (from branch 44)"}
   - {writer: projection-builder, volume: build-creds, readers: "query-api, systems-query, xregion-query", what: "<build_id>.json"}
   - {writer: seed-data, volume: landing, readers: ingest-batch, what: "landing files (generated-layout.md, section 3.6)"}
   - {writer: ref-publish, volume: global-ref, readers: ingest-batch, what: "landing files of the GLOBAL data products"}
@@ -1877,17 +1936,17 @@ file_handoffs:
 # tools/render_compose.py recomputes these figures and a test fails if they disagree.
 memory_budget:
   unit: MiB
-  ceiling: 49152            # 48 GiB
+  ceiling: 57344            # 56 GiB from branch 44 (topology.md 9.9; host figure accepted by the owner 2026-12-25)
   global_standing: 1408     # identity-db 192, keycloak 1024, edge 64, xregion-broker 128
-  per_cell_standing: 23872  # portal 512, access 5248, agents 1024, serving 12544, record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
-  total_default_start: 49152  # 1408 + 2 x 23872 = 48.0 GiB: exactly the ceiling. A new standing container must free memory elsewhere.
+  per_cell_standing: 27968  # portal 512, access 5248, agents 1024, serving 16640 (+ 2 Neo4j spares x 2048 from branch 44), record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
+  total_default_start: 57344  # 1408 + 2 x 27968 = 56.0 GiB: exactly the ceiling of branch 44.
   # After the skeleton: audit-anchor 32 -> 64 per cell (at 32 it was killed for lack of memory
   # as soon as the host had no swap; measured), paid for by identity-db 256 -> 192 (measured
   # peak 45 MiB with its final load: Keycloak's 17 users). The total did not change.
   # Cross-region moved into the default start after the review: + xregion-broker (limit lowered
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.
-  containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 49, per_cell_jobs: 6, total: 121}
+  containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 51, per_cell_jobs: 6, total: 125}  # + 2 Neo4j spares per cell from branch 44
   # Drawing 07 (Neo4j): measured in branch 40 (docs/runbook.md 3.6), PROPOSED and waiting for the
   # owner's acceptance (topology.md 7.1, left-out.md item 24). Nothing above changes, and no service
   # uses these figures, until the owner accepts them and branch 44 adds the Neo4j containers.

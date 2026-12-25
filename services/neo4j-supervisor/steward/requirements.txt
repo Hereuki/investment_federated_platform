@@ -1,0 +1,5 @@
+# Extra run-time packages of ifp/neo4j-steward (deploy/images/neo4j-slot/steward.Dockerfile),
+# beside libs/ifp_common/requirements.txt. Every line an exact version; checked with "pip check".
+# The 5.28 line of the official Neo4j Python driver supports Neo4j 5.26 LTS over Bolt 5.
+neo4j==5.28.2
+pytz==2025.2

@@ -60,12 +60,9 @@ class Settings(BaseSettings):
     # LOCAL_HEALTH_INTERVAL_SECONDS: how often GET /health of the llama.cpp server is asked; its
     # last answer is available.local (api/llm-gateway.md 5.3, branch 39).
     local_health_interval_seconds: int = 5
-    # LOCAL_PROMPT_BUDGET_CHARS: largest transcript the local route accepts.
-    local_prompt_budget_chars: int = 9000
-    # LOCAL_RESULTS_RESERVE_CHARS: part of that budget kept free at open for this turn's envelopes.
-    local_results_reserve_chars: int = 3000
-    # LOCAL_FACTS_PER_ENVELOPE: most facts of one envelope shown to the local model.
-    local_facts_per_envelope: int = 12
+    # The local route's three limits (the prompt budget, the results reserve and the facts per
+    # envelope) are caps, not settings: policy/caps.yaml, read from generated/policy/data.json
+    # (app.generated.Release.caps; drawing 07, branch 45).
     # MAX_STEPS_PER_RUN: hard cap on steps of one run.
     max_steps_per_run: int = 8
     # MAX_ENVELOPES_PER_RUN: hard cap on envelopes handed back in one run.
@@ -95,20 +92,13 @@ class Settings(BaseSettings):
         return value.rstrip("/")
 
     @field_validator("hosted_max_tokens", "hosted_timeout_seconds", "local_max_tokens", "local_timeout_seconds",
-                     "local_prompt_budget_chars", "local_facts_per_envelope", "max_steps_per_run",
+                     "max_steps_per_run",
                      "local_health_interval_seconds",
                      "max_envelopes_per_run", "run_keep_seconds")
     @classmethod
     def _positive(cls, value: int) -> int:
         if value < 1:
             raise ValueError("must be a whole number, at least 1")
-        return value
-
-    @field_validator("local_results_reserve_chars")
-    @classmethod
-    def _not_negative(cls, value: int) -> int:
-        if value < 0:
-            raise ValueError("must be a whole number, at least 0")
         return value
 
     @field_validator("max_envelopes_per_run")
@@ -124,9 +114,4 @@ class Settings(BaseSettings):
 
 
 def load_settings() -> Settings:
-    settings = ifp_settings.load(Settings)
-    if settings.local_results_reserve_chars >= settings.local_prompt_budget_chars:
-        raise ifp_settings.SettingsError(
-            "llm-gateway cannot start: wrong value: LOCAL_RESULTS_RESERVE_CHARS must be smaller than "
-            "LOCAL_PROMPT_BUDGET_CHARS.")
-    return settings
+    return ifp_settings.load(Settings)

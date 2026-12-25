@@ -10,7 +10,7 @@ A model is shown only:
 - the question given at open;
 - in `model` mode the tool list of the session's contract;
 - the bodies of verified envelopes (hosted route: whole, without sig; local route: a short
-  form of at most LOCAL_FACTS_PER_ENVELOPE statements).
+  form of at most local_facts_per_envelope statements, a cap of policy/caps.yaml).
 
 The request is written in the shape of the vendor's Messages API (system, messages, tools),
 whatever the backend. It is the exact request that goes to `model.call.opened` as `prompt`.

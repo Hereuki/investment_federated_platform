@@ -1,0 +1,71 @@
+{
+  "aggregate": false,
+  "algorithm": {
+    "concurrency": 1,
+    "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s) WHERE (s:Issuer) AND NOT s.id IN $deny\nWITH count(s) AS nodes\nOPTIONAL MATCH (s)-[r:SUPPLIES_TO]->(t) WHERE (s:Issuer) AND (t:Issuer) AND NOT s.id IN $deny AND NOT t.id IN $deny\nRETURN nodes, count(r) * 2 AS relationships",
+    "estimate": "CALL gds.louvain.stream.estimate($_graph, {concurrency: 1, maxLevels: 10, maxIterations: 10}) YIELD requiredMemory, bytesMax RETURN requiredMemory, bytesMax",
+    "max_iterations": 10,
+    "max_levels": 10,
+    "name": "louvain",
+    "parameters": {
+      "maxIterations": 10,
+      "maxLevels": 10
+    },
+    "project": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s) WHERE (s:Issuer) AND NOT s.id IN $deny\nOPTIONAL MATCH (s)-[r:SUPPLIES_TO]->(t) WHERE (t:Issuer) AND NOT t.id IN $deny\nWITH gds.graph.project($_graph, s, t, {sourceNodeLabels: labels(s), targetNodeLabels: labels(t), relationshipType: type(r)}, {undirectedRelationshipTypes: ['*']}) AS g\nRETURN g.graphName AS graph, g.nodeCount AS nodes, g.relationshipCount AS relationships",
+    "random_seed": 42,
+    "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nCALL gds.louvain.stream($_graph, {concurrency: 1, maxLevels: 10, maxIterations: 10}) YIELD nodeId, communityId\nWITH gds.util.asNode(nodeId) AS n, communityId\nWHERE n:Issuer AND NOT n.id IN $deny\nWITH communityId, collect(n) AS members, min(n.id) AS community\nUNWIND members AS n\nRETURN n.id AS member, community, size(members) AS community_size, n.name AS member_name, n.source AS _prov_source, n.validFrom AS _prov_valid_from, n.validTo AS _prov_valid_to, n.knownAt AS _prov_known_at, reduce(_w = [], _y IN members | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls\nORDER BY community, member LIMIT 501",
+    "subgraph": "supply_network"
+  },
+  "contract": "research",
+  "cypher": null,
+  "cypher_parameters": [],
+  "cypher_source_sha256": "sha256:b63efd5eacc74cc0e82e43691082f70c7593c854395f0ca8507daa2f6a5202bf",
+  "deny": true,
+  "engines": [
+    "neo4j"
+  ],
+  "identity_check": true,
+  "kind": "algorithm",
+  "node_cap": 5000,
+  "operation": "issuer_supply_community",
+  "parameters": [],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "community",
+        "type": "entity",
+        "var": "community"
+      },
+      {
+        "name": "member",
+        "type": "entity",
+        "var": "member"
+      },
+      {
+        "name": "community_size",
+        "type": "integer",
+        "var": "community_size"
+      }
+    ],
+    "limit": 500,
+    "statement": "{member_name} belongs to the supply community of {community} ({community_size} members).",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{member_name}",
+      "var": "member"
+    }
+  },
+  "size_rule": {
+    "max_nodes": 5000,
+    "max_relationships": 20000
+  },
+  "source_sha256": "sha256:980bf4dc2c24ace2974da372191d93a79be2301cf8ceb2ccddf0367205b7ccef",
+  "traversal": null,
+  "version": "1.0.0"
+}

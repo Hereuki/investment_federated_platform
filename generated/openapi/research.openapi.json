@@ -758,6 +758,56 @@
         "summary": "Number of issuers in this view in each sector."
       }
     },
+    "/v1/research/issuer_customer_reach": {
+      "post": {
+        "description": "Follows the supply links of the given issuer downstream, step by step, to any depth: the issuers it supplies, the issuers they supply, and so on, as of the view's time pair. Each issuer reached is returned once, with the step at which it was first reached and the issuer that supplies it on that step. The answer is complete, or says that it stopped at the budget and how many steps it reached.",
+        "operationId": "issuer_customer_reach",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Id of the supplying issuer, for example ISS-GL-0005",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Customers of one issuer at any depth down the supply chain."
+      }
+    },
     "/v1/research/issuer_deal_events": {
       "post": {
         "description": "Returns the deal events in this view whose target is the given issuer, with their status (pending, completed or withdrawn), headline and, when known, indicative value. Deal events sit behind a restricted list; a view without that list holds none.",
@@ -1108,6 +1158,156 @@
         "summary": "Sector node and country of one issuer."
       }
     },
+    "/v1/research/issuer_similar_by_embedding": {
+      "post": {
+        "description": "Compares the graph embedding of the given issuer (a FastRP vector computed when the view was loaded, from the whole graph of the view) with that of every other issuer of the view, and returns the ten closest by cosine similarity. The score is model-derived: it says that two issuers sit in similar places of the graph, not why.",
+        "operationId": "issuer_similar_by_embedding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "node": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "node"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Issuers similar to one issuer by their graph embedding (model-derived)."
+      }
+    },
+    "/v1/research/issuer_similar_by_neighbours": {
+      "post": {
+        "description": "Compares the neighbours of the given issuer in the issuer network of this view (its suppliers, customers and peers) with those of every issuer that shares at least one of them, and returns the ten most similar by the Jaccard index: the neighbours they share divided by the neighbours either has. The highest score comes first.",
+        "operationId": "issuer_similar_by_neighbours",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "node": {
+                    "description": "Issuer id, for example ISS-GL-0001",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "node"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Issuers similar to one issuer by shared neighbours."
+      }
+    },
+    "/v1/research/issuer_supplier_reach": {
+      "post": {
+        "description": "Follows the supply links of the given issuer upstream, step by step, to any depth: its suppliers, their suppliers, and so on, as of the view's time pair. Each issuer reached is returned once, with the step at which it was first reached and the issuer it supplies on that step. The answer is complete, or says that it stopped at the budget and how many steps it reached.",
+        "operationId": "issuer_supplier_reach",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issuer": {
+                    "description": "Id of the issuer whose supply chain is followed, for example ISS-GL-0042",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issuer"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Suppliers of one issuer at any depth of its supply chain."
+      }
+    },
     "/v1/research/issuer_suppliers": {
       "post": {
         "description": "Returns the issuers that supply the given issuer, as of the view's time pair. The revenue share is the part of the supplier's revenue that comes from this customer, in percent; the largest share comes first. A supplier link without a revenue share is not returned.",
@@ -1206,6 +1406,104 @@
           }
         },
         "summary": "Suppliers of the suppliers of one issuer (the second step of its supply chain)."
+      }
+    },
+    "/v1/research/issuer_supply_community": {
+      "post": {
+        "description": "Splits the supply network of this view (issuers and their supply links, in either direction) into communities with the Louvain method and returns every issuer with its community. A community is named by its canonical id, the smallest id of its members, so that two loads of the same view give the same name.",
+        "operationId": "issuer_supply_community",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "The supply communities of the issuers of this view."
+      }
+    },
+    "/v1/research/issuer_supply_paths": {
+      "post": {
+        "description": "Finds up to three of the shortest chains of supply links that lead from the first issuer to the second, as of the view's time pair, at any depth: the first issuer supplies an issuer that supplies another, and so on, until the second issuer. One row per issuer on each path (step 0 is the first issuer), the path of the lowest cost first. The cost of a step is the weight of its supply link (the revenue share of the supplier, in percent, divided by 100); the cost of a row is the sum up to that issuer. No row means that no chain of supply links leads from one to the other in this view.",
+        "operationId": "issuer_supply_paths",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "description": "Id of the issuer the paths start from (the supplier end), for example ISS-GL-0005",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  },
+                  "target": {
+                    "description": "Id of the issuer the paths end at (the customer end), for example ISS-GL-0042",
+                    "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "target"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Supply paths from one issuer to another."
       }
     },
     "/v1/research/request_build": {

@@ -1,8 +1,19 @@
 {
   "ifp": {
     "caps": {
+      "agent_guided_max_operations": 4,
+      "algorithm_calls_per_person_per_hour": 30,
+      "algorithm_lock_wait_seconds": 3,
+      "algorithms_per_cell": 1,
       "build_row_cap": 50000,
       "chain_depth_cap": 4,
+      "graph_budget_seconds": 20,
+      "graph_calls_per_session": 4,
+      "local_facts_per_envelope": 12,
+      "local_prompt_budget_chars": 9000,
+      "local_results_reserve_chars": 3000,
+      "projection_max_nodes": 17728,
+      "projection_max_relationships": 62520,
       "requested_build_ttl_hours": 24,
       "requested_builds_per_person_per_day": 3,
       "session_ttl_seconds": 600,
@@ -16,6 +27,13 @@
         "caller": {
           "agent": "client",
           "kind": "agent"
+        },
+        "operation_kinds": {
+          "mandate_client": "graph",
+          "mandate_portfolio": "graph",
+          "mandate_profile": "graph",
+          "mandate_restrictions": "graph",
+          "stewardship_engagements": "graph"
         },
         "operations": [
           "mandate_client",
@@ -37,6 +55,15 @@
         "caller": {
           "agent": "ops",
           "kind": "agent"
+        },
+        "operation_kinds": {
+          "fund_count": "graph",
+          "fund_count_by_domicile": "graph",
+          "fund_holdings": "graph",
+          "fund_profile": "graph",
+          "fund_regulation": "graph",
+          "funds_by_domicile": "graph",
+          "instrument_count": "graph"
         },
         "operations": [
           "fund_count",
@@ -61,10 +88,31 @@
           "agent": "research",
           "kind": "agent"
         },
+        "operation_kinds": {
+          "instrument_count": "graph",
+          "issuer_count": "graph",
+          "issuer_count_by_sector": "graph",
+          "issuer_customer_reach": "traversal",
+          "issuer_deal_events": "graph",
+          "issuer_esg": "graph",
+          "issuer_instruments": "graph",
+          "issuer_macro_sensitivities": "graph",
+          "issuer_officers": "graph",
+          "issuer_peers": "graph",
+          "issuer_profile": "graph",
+          "issuer_similar_by_embedding": "algorithm",
+          "issuer_similar_by_neighbours": "algorithm",
+          "issuer_supplier_reach": "traversal",
+          "issuer_suppliers": "graph",
+          "issuer_suppliers_of_suppliers": "graph",
+          "issuer_supply_community": "algorithm",
+          "issuer_supply_paths": "algorithm"
+        },
         "operations": [
           "instrument_count",
           "issuer_count",
           "issuer_count_by_sector",
+          "issuer_customer_reach",
           "issuer_deal_events",
           "issuer_esg",
           "issuer_instruments",
@@ -72,8 +120,13 @@
           "issuer_officers",
           "issuer_peers",
           "issuer_profile",
+          "issuer_similar_by_embedding",
+          "issuer_similar_by_neighbours",
+          "issuer_supplier_reach",
           "issuer_suppliers",
-          "issuer_suppliers_of_suppliers"
+          "issuer_suppliers_of_suppliers",
+          "issuer_supply_community",
+          "issuer_supply_paths"
         ],
         "platform_operations": [
           "catalog_lookup",
@@ -89,6 +142,13 @@
         "caller": {
           "agent": "risk",
           "kind": "agent"
+        },
+        "operation_kinds": {
+          "factor_exposure_changes": "graph",
+          "fund_holding_weight": "graph",
+          "holding_totals": "graph",
+          "portfolio_factor_exposures": "graph",
+          "portfolio_overview": "graph"
         },
         "operations": [
           "factor_exposure_changes",
@@ -112,6 +172,10 @@
           "kind": "system",
           "system": "sample-dashboard"
         },
+        "operation_kinds": {
+          "fund_regulation": "graph",
+          "funds_by_domicile": "graph"
+        },
         "operations": [
           "fund_regulation",
           "funds_by_domicile"
@@ -125,6 +189,12 @@
         "caller": {
           "agent": "trading",
           "kind": "agent"
+        },
+        "operation_kinds": {
+          "instrument_issuer": "graph",
+          "instrument_listing": "graph",
+          "portfolio_position": "graph",
+          "portfolio_positions": "graph"
         },
         "operations": [
           "instrument_issuer",

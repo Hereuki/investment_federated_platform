@@ -95,7 +95,9 @@ def test_rng04_the_bounds_of_the_owner():
         assert spec(op)["algorithm"]["parameters"]["k"] <= 10 and spec(op)["result"]["limit"] <= 10
     assert spec("issuer_similar_by_neighbours")["algorithm"]["name"] == "jaccard"
     assert spec("issuer_similar_by_embedding")["algorithm"]["name"] == "cosine"
-    assert contract()["subgraphs"][paths["subgraph"]]["orientation"] == "natural", "paths follow supply"
+    sub = contract()["subgraphs"][paths["subgraph"]]
+    assert sub["orientation"] == "natural", "paths follow supply"
+    assert sub["weight"] is True, "Yen runs on a weighted subgraph (4.4)"
 
 
 def test_rng05_the_instructions_name_every_operation():
@@ -135,7 +137,7 @@ def test_rng06_every_graph_question_has_its_fixed_answer(qid):
             assert q["expect"]["fact_count"] == len(rows)
             assert facts and all(f in rows for f in facts)
         elif operation == "issuer_supply_paths":
-            nodes = [{"path": i + 1, "step": s, "node": n, "cost": f"{s}.000"}
+            nodes = [{"path": i + 1, "step": s, "node": n, "cost": case["costs"][i][s]}
                      for i, p in enumerate(case["paths"]) for s, n in enumerate(p)]
             assert facts == nodes and q["expect"]["fact_count"] == len(nodes)
         elif operation == "issuer_supply_community":
@@ -153,6 +155,7 @@ def test_rng07_the_planted_chain_and_a_walk_of_unknown_depth():
     assert [(r["reached"], r["_step"]) for r in graph_case("reach_up_0042")["rows"]] == [
         ("ISS-GL-0003", 1), ("ISS-GL-0006", 1), ("ISS-GL-0005", 2)]
     assert graph_case("paths_0005_0042")["paths"] == [["ISS-GL-0005", "ISS-GL-0003", "ISS-GL-0042"]]
+    assert graph_case("paths_0005_0042")["costs"] == [["0.000", "0.040", "0.390"]]
     assert graph_case("paths_0042_0005")["paths"] == [], "supply paths follow the direction of supply"
     assert graph_case("community_planted")["community"] == "ISS-GL-0003"
     assert max(r["_step"] for r in graph_case("reach_up_deepest")["rows"]) == 9

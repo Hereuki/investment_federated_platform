@@ -1,0 +1,84 @@
+{
+  "aggregate": false,
+  "algorithm": {
+    "concurrency": 1,
+    "count": null,
+    "estimate": null,
+    "max_iterations": null,
+    "max_levels": null,
+    "name": "jaccard",
+    "parameters": {
+      "k": 10
+    },
+    "project": null,
+    "random_seed": 42,
+    "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (a:Issuer {id: $node}) WHERE NOT a.id IN $deny\nWITH a, [(a)-[:PEER_OF|SUPPLIES_TO]-(x) WHERE (x:Issuer) AND NOT x.id IN $deny | id(x)] AS na\nMATCH (c:Issuer) WHERE c <> a AND NOT c.id IN $deny\nWITH a, na, c ORDER BY c.id LIMIT 5000\nWITH a, na, c, [(c)-[:PEER_OF|SUPPLIES_TO]-(x) WHERE (x:Issuer) AND NOT x.id IN $deny | id(x)] AS nc\nWITH a, c, gds.similarity.jaccard(na, nc) AS jaccard WHERE jaccard > 0\nRETURN a.id AS node, c.id AS similar, toInteger(round(jaccard * 1000)) AS score, c.name AS similar_name, c.source AS _prov_source, c.validFrom AS _prov_valid_from, c.validTo AS _prov_valid_to, c.knownAt AS _prov_known_at, reduce(_w = [], _y IN [a, c] | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls\nORDER BY score DESC, similar LIMIT 11",
+    "subgraph": "issuer_network"
+  },
+  "contract": "research",
+  "cypher": null,
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "node",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:c7fdaaed20047cbdddb816e6364022ea9215de759decc9fd70e5010fe7331944",
+  "deny": true,
+  "engines": [
+    "neo4j"
+  ],
+  "identity_check": true,
+  "kind": "algorithm",
+  "node_cap": 5000,
+  "operation": "issuer_similar_by_neighbours",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "node",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "node",
+        "type": "entity",
+        "var": "node"
+      },
+      {
+        "name": "similar",
+        "type": "entity",
+        "var": "similar"
+      },
+      {
+        "name": "score",
+        "scale": 3,
+        "type": "decimal",
+        "var": "score"
+      }
+    ],
+    "limit": 10,
+    "statement": "{similar_name} shares neighbours with {node_name} (Jaccard index {score}).",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{similar_name}",
+      "var": "similar"
+    }
+  },
+  "size_rule": {
+    "max_nodes": 5000,
+    "max_relationships": 20000
+  },
+  "source_sha256": "sha256:14b5ffb75d2bb7eaa9d7cecd954eee55251652b016d6edb603e78539febc9c58",
+  "traversal": null,
+  "version": "1.0.0"
+}

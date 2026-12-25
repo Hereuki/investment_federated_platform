@@ -1,0 +1,753 @@
+{
+  "build": {
+    "label": "Build",
+    "properties": {
+      "asOf": "as_of",
+      "buildId": "build_id",
+      "knownAt": "known_at",
+      "projection": "projection",
+      "region": "region",
+      "wallScope": "wall_scope"
+    }
+  },
+  "classes": {
+    "ifp:Benchmark": {
+      "build_table": "n_benchmark",
+      "key": "id",
+      "label": "Benchmark",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Client": {
+      "build_table": "n_client",
+      "key": "id",
+      "label": "Client",
+      "properties": {
+        "ifp:clientType": {
+          "column": "client_type",
+          "property": "clientType",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:ClientContact": {
+      "build_table": "n_client_contact",
+      "key": "id",
+      "label": "ClientContact",
+      "properties": {
+        "ifp:jobTitle": {
+          "column": "job_title",
+          "property": "jobTitle",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:DealEvent": {
+      "build_table": "n_deal_event",
+      "key": "id",
+      "label": "DealEvent",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:dealStatus": {
+          "column": "deal_status",
+          "property": "dealStatus",
+          "type": "string"
+        },
+        "ifp:headline": {
+          "column": "headline",
+          "property": "headline",
+          "type": "string"
+        },
+        "ifp:indicativeValue": {
+          "column": "indicative_value",
+          "property": "indicativeValue",
+          "scale": 2,
+          "type": "decimal"
+        }
+      }
+    },
+    "ifp:Employee": {
+      "build_table": "n_employee",
+      "key": "id",
+      "label": "Employee",
+      "properties": {
+        "ifp:jobTitle": {
+          "column": "job_title",
+          "property": "jobTitle",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Engagement": {
+      "build_table": "n_engagement",
+      "key": "id",
+      "label": "Engagement",
+      "properties": {
+        "ifp:engagementDate": {
+          "column": "engagement_date",
+          "property": "engagementDate",
+          "type": "date"
+        },
+        "ifp:engagementStatus": {
+          "column": "engagement_status",
+          "property": "engagementStatus",
+          "type": "string"
+        },
+        "ifp:summary": {
+          "column": "summary",
+          "property": "summary",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:EsgAssessment": {
+      "build_table": "n_esg_assessment",
+      "key": "id",
+      "label": "EsgAssessment",
+      "properties": {
+        "ifp:assessmentDate": {
+          "column": "assessment_date",
+          "property": "assessmentDate",
+          "type": "date"
+        },
+        "ifp:environmentScore": {
+          "column": "environment_score",
+          "property": "environmentScore",
+          "scale": 0,
+          "type": "decimal"
+        },
+        "ifp:governanceScore": {
+          "column": "governance_score",
+          "property": "governanceScore",
+          "scale": 0,
+          "type": "decimal"
+        },
+        "ifp:socialScore": {
+          "column": "social_score",
+          "property": "socialScore",
+          "scale": 0,
+          "type": "decimal"
+        },
+        "ifp:totalScore": {
+          "column": "total_score",
+          "property": "totalScore",
+          "scale": 0,
+          "type": "decimal"
+        }
+      }
+    },
+    "ifp:EsgTopic": {
+      "build_table": "n_esg_topic",
+      "key": "id",
+      "label": "EsgTopic",
+      "properties": {
+        "ifp:code": {
+          "column": "code",
+          "property": "code",
+          "type": "string"
+        },
+        "ifp:hierarchyLevel": {
+          "column": "hierarchy_level",
+          "property": "hierarchyLevel",
+          "type": "integer"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:FactorExposure": {
+      "build_table": "n_factor_exposure",
+      "key": "id",
+      "label": "FactorExposure",
+      "properties": {
+        "ifp:exposureValue": {
+          "column": "exposure_value",
+          "property": "exposureValue",
+          "scale": 2,
+          "type": "decimal"
+        },
+        "ifp:previousExposureValue": {
+          "column": "previous_exposure_value",
+          "property": "previousExposureValue",
+          "scale": 2,
+          "type": "decimal"
+        },
+        "ifp:weeklyChange": {
+          "column": "weekly_change",
+          "property": "weeklyChange",
+          "scale": 2,
+          "type": "decimal"
+        }
+      }
+    },
+    "ifp:Fund": {
+      "build_table": "n_fund",
+      "key": "id",
+      "label": "Fund",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        },
+        "ifp:registrationNumber": {
+          "column": "registration_number",
+          "property": "registrationNumber",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Holding": {
+      "build_table": "n_holding",
+      "key": "id",
+      "label": "Holding",
+      "properties": {
+        "ifp:quantity": {
+          "column": "quantity",
+          "property": "quantity",
+          "scale": 0,
+          "type": "decimal"
+        },
+        "ifp:weightPct": {
+          "column": "weight_pct",
+          "property": "weightPct",
+          "scale": 1,
+          "type": "decimal"
+        }
+      }
+    },
+    "ifp:Instrument": {
+      "build_table": "n_instrument",
+      "key": "id",
+      "label": "Instrument",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:instrumentType": {
+          "column": "instrument_type",
+          "property": "instrumentType",
+          "type": "string"
+        },
+        "ifp:isin": {
+          "column": "isin",
+          "property": "isin",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Issuer": {
+      "build_table": "n_issuer",
+      "key": "id",
+      "label": "Issuer",
+      "properties": {
+        "ifp:countryCode": {
+          "column": "country_code",
+          "property": "countryCode",
+          "type": "string"
+        },
+        "ifp:lei": {
+          "column": "lei",
+          "property": "lei",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Jurisdiction": {
+      "build_table": "n_jurisdiction",
+      "key": "id",
+      "label": "Jurisdiction",
+      "properties": {
+        "ifp:countryCode": {
+          "column": "country_code",
+          "property": "countryCode",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:MacroIndicator": {
+      "build_table": "n_macro_indicator",
+      "key": "id",
+      "label": "MacroIndicator",
+      "properties": {
+        "ifp:code": {
+          "column": "code",
+          "property": "code",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        },
+        "ifp:unit": {
+          "column": "unit",
+          "property": "unit",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Mandate": {
+      "build_table": "n_mandate",
+      "key": "id",
+      "label": "Mandate",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        },
+        "ifp:objective": {
+          "column": "objective",
+          "property": "objective",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:MandateRestriction": {
+      "build_table": "n_mandate_restriction",
+      "key": "id",
+      "label": "MandateRestriction",
+      "properties": {
+        "ifp:limitPct": {
+          "column": "limit_pct",
+          "property": "limitPct",
+          "scale": 0,
+          "type": "decimal"
+        },
+        "ifp:restrictionText": {
+          "column": "restriction_text",
+          "property": "restrictionText",
+          "type": "string"
+        },
+        "ifp:restrictionType": {
+          "column": "restriction_type",
+          "property": "restrictionType",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Person": {
+      "build_table": "n_person",
+      "key": "id",
+      "label": "Person",
+      "properties": {
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Portfolio": {
+      "build_table": "n_portfolio",
+      "key": "id",
+      "label": "Portfolio",
+      "properties": {
+        "ifp:currency": {
+          "column": "currency",
+          "property": "currency",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        },
+        "ifp:navAmount": {
+          "column": "nav_amount",
+          "property": "navAmount",
+          "scale": 2,
+          "type": "decimal"
+        }
+      }
+    },
+    "ifp:Regulation": {
+      "build_table": "n_regulation",
+      "key": "id",
+      "label": "Regulation",
+      "properties": {
+        "ifp:code": {
+          "column": "code",
+          "property": "code",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:RiskFactor": {
+      "build_table": "n_risk_factor",
+      "key": "id",
+      "label": "RiskFactor",
+      "properties": {
+        "ifp:code": {
+          "column": "code",
+          "property": "code",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:SectorNode": {
+      "build_table": "n_sector_node",
+      "key": "id",
+      "label": "SectorNode",
+      "properties": {
+        "ifp:code": {
+          "column": "code",
+          "property": "code",
+          "type": "string"
+        },
+        "ifp:hierarchyLevel": {
+          "column": "hierarchy_level",
+          "property": "hierarchyLevel",
+          "type": "integer"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    },
+    "ifp:Venue": {
+      "build_table": "n_venue",
+      "key": "id",
+      "label": "Venue",
+      "properties": {
+        "ifp:countryCode": {
+          "column": "country_code",
+          "property": "countryCode",
+          "type": "string"
+        },
+        "ifp:mic": {
+          "column": "mic",
+          "property": "mic",
+          "type": "string"
+        },
+        "ifp:name": {
+          "column": "name",
+          "property": "name",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "not_imported": [
+    "chunk",
+    "d_*",
+    "manifest",
+    "reach_*",
+    "score",
+    "source_stamp",
+    "tick_slice",
+    "withheld_count"
+  ],
+  "ontology_version": "1.0.0",
+  "platform_properties": {
+    "_fastrp": {
+      "dimension": 256,
+      "type": "float[]"
+    }
+  },
+  "relations": {
+    "ifp:assesses": {
+      "attributes": {},
+      "build_table": "e_assesses",
+      "from": "ifp:EsgAssessment",
+      "to": "ifp:Issuer",
+      "type": "ASSESSES"
+    },
+    "ifp:benchmarkedAgainst": {
+      "attributes": {},
+      "build_table": "e_benchmarked_against",
+      "from": "ifp:Portfolio",
+      "to": "ifp:Benchmark",
+      "type": "BENCHMARKED_AGAINST"
+    },
+    "ifp:classifiedAs": {
+      "attributes": {},
+      "build_table": "e_classified_as",
+      "from": "ifp:Issuer",
+      "to": "ifp:SectorNode",
+      "type": "CLASSIFIED_AS"
+    },
+    "ifp:concernsTopic": {
+      "attributes": {},
+      "build_table": "e_concerns_topic",
+      "from": "ifp:Engagement",
+      "to": "ifp:EsgTopic",
+      "type": "CONCERNS_TOPIC"
+    },
+    "ifp:contactFor": {
+      "attributes": {},
+      "build_table": "e_contact_for",
+      "from": "ifp:ClientContact",
+      "to": "ifp:Client",
+      "type": "CONTACT_FOR"
+    },
+    "ifp:domiciledIn": {
+      "attributes": {},
+      "build_table": "e_domiciled_in",
+      "from": "ifp:Fund",
+      "to": "ifp:Jurisdiction",
+      "type": "DOMICILED_IN"
+    },
+    "ifp:engagesWith": {
+      "attributes": {},
+      "build_table": "e_engages_with",
+      "from": "ifp:Engagement",
+      "to": "ifp:Issuer",
+      "type": "ENGAGES_WITH"
+    },
+    "ifp:excludesSector": {
+      "attributes": {},
+      "build_table": "e_excludes_sector",
+      "from": "ifp:MandateRestriction",
+      "to": "ifp:SectorNode",
+      "type": "EXCLUDES_SECTOR"
+    },
+    "ifp:exposureOf": {
+      "attributes": {},
+      "build_table": "e_exposure_of",
+      "from": "ifp:FactorExposure",
+      "to": "ifp:Portfolio",
+      "type": "EXPOSURE_OF"
+    },
+    "ifp:givenBy": {
+      "attributes": {},
+      "build_table": "e_given_by",
+      "from": "ifp:Mandate",
+      "to": "ifp:Client",
+      "type": "GIVEN_BY"
+    },
+    "ifp:governedBy": {
+      "attributes": {},
+      "build_table": "e_governed_by",
+      "from": "ifp:Fund",
+      "to": "ifp:Regulation",
+      "type": "GOVERNED_BY"
+    },
+    "ifp:hasMandatePortfolio": {
+      "attributes": {},
+      "build_table": "e_has_mandate_portfolio",
+      "from": "ifp:Mandate",
+      "to": "ifp:Portfolio",
+      "type": "HAS_MANDATE_PORTFOLIO"
+    },
+    "ifp:hasPortfolio": {
+      "attributes": {},
+      "build_table": "e_has_portfolio",
+      "from": "ifp:Fund",
+      "to": "ifp:Portfolio",
+      "type": "HAS_PORTFOLIO"
+    },
+    "ifp:heldIn": {
+      "attributes": {},
+      "build_table": "e_held_in",
+      "from": "ifp:Holding",
+      "to": "ifp:Portfolio",
+      "type": "HELD_IN"
+    },
+    "ifp:holdsInstrument": {
+      "attributes": {},
+      "build_table": "e_holds_instrument",
+      "from": "ifp:Holding",
+      "to": "ifp:Instrument",
+      "type": "HOLDS_INSTRUMENT"
+    },
+    "ifp:holdsRoleAt": {
+      "attributes": {
+        "ifp:governanceBody": {
+          "column": "governance_body",
+          "property": "governanceBody",
+          "type": "string"
+        },
+        "ifp:roleTitle": {
+          "column": "role_title",
+          "property": "roleTitle",
+          "type": "string"
+        }
+      },
+      "build_table": "e_holds_role_at",
+      "from": "ifp:Person",
+      "to": "ifp:Issuer",
+      "type": "HOLDS_ROLE_AT"
+    },
+    "ifp:issuedBy": {
+      "attributes": {},
+      "build_table": "e_issued_by",
+      "from": "ifp:Instrument",
+      "to": "ifp:Issuer",
+      "type": "ISSUED_BY"
+    },
+    "ifp:ledBy": {
+      "attributes": {},
+      "build_table": "e_led_by",
+      "from": "ifp:Engagement",
+      "to": "ifp:Employee",
+      "type": "LED_BY"
+    },
+    "ifp:listedOn": {
+      "attributes": {},
+      "build_table": "e_listed_on",
+      "from": "ifp:Instrument",
+      "to": "ifp:Venue",
+      "type": "LISTED_ON"
+    },
+    "ifp:partOfSector": {
+      "attributes": {},
+      "build_table": "e_part_of_sector",
+      "from": "ifp:SectorNode",
+      "to": "ifp:SectorNode",
+      "type": "PART_OF_SECTOR"
+    },
+    "ifp:partOfTopic": {
+      "attributes": {},
+      "build_table": "e_part_of_topic",
+      "from": "ifp:EsgTopic",
+      "to": "ifp:EsgTopic",
+      "type": "PART_OF_TOPIC"
+    },
+    "ifp:peerOf": {
+      "attributes": {},
+      "build_table": "e_peer_of",
+      "from": "ifp:Issuer",
+      "to": "ifp:Issuer",
+      "type": "PEER_OF"
+    },
+    "ifp:restricts": {
+      "attributes": {},
+      "build_table": "e_restricts",
+      "from": "ifp:MandateRestriction",
+      "to": "ifp:Mandate",
+      "type": "RESTRICTS"
+    },
+    "ifp:sensitiveTo": {
+      "attributes": {
+        "ifp:sensitivityBeta": {
+          "column": "sensitivity_beta",
+          "property": "sensitivityBeta",
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "build_table": "e_sensitive_to",
+      "from": "ifp:Issuer",
+      "to": "ifp:MacroIndicator",
+      "type": "SENSITIVE_TO"
+    },
+    "ifp:subjectTo": {
+      "attributes": {},
+      "build_table": "e_subject_to",
+      "from": "ifp:Mandate",
+      "to": "ifp:Regulation",
+      "type": "SUBJECT_TO"
+    },
+    "ifp:suppliesTo": {
+      "attributes": {
+        "ifp:revenueSharePct": {
+          "column": "revenue_share_pct",
+          "property": "revenueSharePct",
+          "scale": 1,
+          "type": "decimal"
+        }
+      },
+      "build_table": "e_supplies_to",
+      "from": "ifp:Issuer",
+      "to": "ifp:Issuer",
+      "type": "SUPPLIES_TO"
+    },
+    "ifp:targets": {
+      "attributes": {},
+      "build_table": "e_targets",
+      "from": "ifp:DealEvent",
+      "to": "ifp:Issuer",
+      "type": "TARGETS"
+    },
+    "ifp:toFactor": {
+      "attributes": {},
+      "build_table": "e_to_factor",
+      "from": "ifp:FactorExposure",
+      "to": "ifp:RiskFactor",
+      "type": "TO_FACTOR"
+    }
+  },
+  "tags": {
+    "known_at": "knownAt",
+    "residency": "residency",
+    "source": "source",
+    "valid_from": "validFrom",
+    "valid_to": "validTo",
+    "walls": "walls",
+    "weight": "weight"
+  },
+  "version": 1
+}

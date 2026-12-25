@@ -1,0 +1,21 @@
+{
+  "contract": "research",
+  "rounds": 3,
+  "steps": [
+    {
+      "deny": "subject",
+      "relation": "ifp:issuedBy",
+      "sql": "SELECT src_id FROM e_issued_by WHERE dst_id = ANY($1::text[])"
+    },
+    {
+      "deny": "subject",
+      "relation": "ifp:assesses",
+      "sql": "SELECT src_id FROM e_assesses WHERE dst_id = ANY($1::text[])"
+    },
+    {
+      "deny": "subject",
+      "relation": "ifp:targets",
+      "sql": "SELECT src_id FROM e_targets WHERE dst_id = ANY($1::text[])"
+    }
+  ]
+}

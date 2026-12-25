@@ -98,10 +98,11 @@ def to_property_graph(found) -> tuple[dict, list]:
 
     def provenance(subject) -> dict:
         p = found.provenance.get(subject, {})
-        out = {"source": ("string", p.get("data_product")), "validFrom": ("string", p.get("valid_from")),
-               "knownAt": ("string", p.get("known_at"))}
+        # The types of the export plan (generated/builder/<projection>.export.json).
+        out = {"source": ("string", p.get("data_product")), "validFrom": ("date", p.get("valid_from")),
+               "knownAt": ("datetime", p.get("known_at"))}
         if p.get("valid_to"):
-            out["validTo"] = ("string", p["valid_to"])
+            out["validTo"] = ("date", p["valid_to"])
         return {k: v for k, v in out.items() if v[1] is not None}
 
     for subject, cls in graph.subject_objects(RDF.type):
@@ -215,38 +216,49 @@ def lookup_expectations() -> list[dict]:
 def supply_graph(nodes: dict, rels: list, deny: frozenset = frozenset()) -> nx.DiGraph:
     g = nx.DiGraph()
     g.add_nodes_from(i for i in nodes.get("Issuer", {}) if i not in deny)
-    g.add_edges_from((r["from"], r["to"]) for r in rels if r["type"] == "SUPPLIES_TO"
-                     and r["from"] not in deny and r["to"] not in deny)
+    for r in rels:
+        if r["type"] == "SUPPLIES_TO" and r["from"] not in deny and r["to"] not in deny:
+            g.add_edge(r["from"], r["to"], weight=decimal.Decimal(str(r["props"]["weight"][1])))
     return g
 
 
 def reach(g: nx.DiGraph, start: str, upstream: bool, max_levels: int = 10_000) -> list[dict]:
-    """The level-by-level walk of the traversal templates: each id once, via the smallest id."""
+    """The level-by-level walk of the stepwise traversals: one row per supply link from the
+    frontier to an issuer not visited yet (an issuer reached from two frontier issuers has two
+    rows), each level ordered by (reached, via)."""
     if start not in g:
         return []
     visited, frontier, rows = {start}, [start], []
     for level in range(1, max_levels + 1):
-        found: dict[str, str] = {}
-        for here in frontier:
-            for nxt in (g.predecessors(here) if upstream else g.successors(here)):
-                if nxt not in visited and (nxt not in found or here < found[nxt]):
-                    found[nxt] = here
+        found = sorted({(nxt, here) for here in frontier
+                        for nxt in (g.predecessors(here) if upstream else g.successors(here)) if nxt not in visited})
         if not found:
             break
-        rows += [{"reached": n, "_step": level, "via": found[n]} for n in sorted(found)]
-        visited |= set(found)
-        frontier = sorted(found)
+        rows += [{"reached": n, "_step": level, "via": via} for n, via in found]
+        visited |= {n for n, _ in found}
+        frontier = sorted({n for n, _ in found})
     return rows
 
 
 def paths(g: nx.DiGraph, a: str, b: str, k: int = 3) -> list[list[str]]:
+    """Yen's k paths of the lowest summed weight on the weighted subgraph supply_chain."""
     if a not in g or b not in g or not nx.has_path(g, a, b):
         return []
     out = []
-    for p in nx.shortest_simple_paths(g, a, b):
+    for p in nx.shortest_simple_paths(g, a, b, weight="weight"):
         out.append(p)
         if len(out) == k:
             break
+    return out
+
+
+def path_costs(g: nx.DiGraph, p: list[str]) -> list[str]:
+    """The cost column of each row of a path: the summed weight up to that node, at scale 3."""
+    out, total = [], decimal.Decimal(0)
+    for i, node in enumerate(p):
+        if i:
+            total += g.edges[p[i - 1], node]["weight"]
+        out.append(f"{total.quantize(decimal.Decimal('0.001'), rounding=decimal.ROUND_HALF_UP):f}")
     return out
 
 
@@ -312,6 +324,7 @@ def graph_expectations(builds: dict) -> dict:
                     entry["rows"] = reach(g, params["issuer"], False)
                 elif operation == "issuer_supply_paths":
                     entry["paths"] = paths(g, params["source"], params["target"])
+                    entry["costs"] = [path_costs(g, p) for p in entry["paths"]]
                 elif operation == "issuer_supply_community":
                     # The planted chain (the component of ISS-GL-0042) is a component of its own:
                     # whatever Louvain does elsewhere, its community is the whole component

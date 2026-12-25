@@ -15,26 +15,51 @@
   "operations": [
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "factor_exposure_changes",
       "summary": "Factor exposures of one portfolio with their change over the last week."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_holding_weight",
       "summary": "Weight of one instrument in one fund's portfolio."
     },
     {
       "aggregate": true,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "holding_totals",
       "summary": "Number of holdings of the mandate portfolio, by weight band."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "portfolio_factor_exposures",
       "summary": "Factor exposures of one portfolio."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "portfolio_overview",
       "summary": "Value, currency and benchmark of one portfolio."
     }

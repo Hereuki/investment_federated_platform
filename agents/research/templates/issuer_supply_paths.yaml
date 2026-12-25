@@ -9,9 +9,11 @@ summary: Supply paths from one issuer to another.
 description: >-
   Finds up to three of the shortest chains of supply links that lead from the first issuer to
   the second, as of the view's time pair, at any depth: the first issuer supplies an issuer that
-  supplies another, and so on, until the second issuer. One row per issuer on each path, the
-  shortest path first; the cost is the number of steps. No row means that no chain of supply
-  links leads from one to the other in this view.
+  supplies another, and so on, until the second issuer. One row per issuer on each path (step 0
+  is the first issuer), the path of the lowest cost first. The cost of a step is the weight of its
+  supply link (the revenue share of the supplier, in percent, divided by 100); the cost of a row
+  is the sum up to that issuer. No row means that no chain of supply links leads from one to the
+  other in this view.
 parameters:
   - { name: source, type: entity, class: ifp:Issuer, required: true,
       description: "Id of the issuer the paths start from (the supplier end), for example ISS-GL-0005" }
@@ -29,6 +31,6 @@ result:
     - { name: step, var: step, type: integer }
     - { name: node, var: node, type: entity }
     - { name: cost, var: cost, type: decimal, scale: 3 }
-  statement: "Path {path}, step {step}: {node_name} (cost so far {cost})."
+  statement: "Path {path}, step {step}: {node_name} (summed weight of the links so far: {cost})."
   limit: 40
 aggregate: false

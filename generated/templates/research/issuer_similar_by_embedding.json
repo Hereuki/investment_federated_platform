@@ -1,0 +1,84 @@
+{
+  "aggregate": false,
+  "algorithm": {
+    "concurrency": 1,
+    "count": null,
+    "estimate": null,
+    "max_iterations": null,
+    "max_levels": null,
+    "name": "cosine",
+    "parameters": {
+      "k": 10
+    },
+    "project": null,
+    "random_seed": 42,
+    "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (a:Issuer {id: $node}) WHERE NOT a.id IN $deny AND a._fastrp IS NOT NULL\nMATCH (c:Issuer) WHERE c <> a AND NOT c.id IN $deny AND c._fastrp IS NOT NULL\nWITH a, c ORDER BY c.id LIMIT 5000\nWITH a, c, gds.similarity.cosine(a._fastrp, c._fastrp) AS cosine\nRETURN a.id AS node, c.id AS similar, toInteger(round(cosine * 1000)) AS score, c.name AS similar_name, c.source AS _prov_source, c.validFrom AS _prov_valid_from, c.validTo AS _prov_valid_to, c.knownAt AS _prov_known_at, reduce(_w = [], _y IN [a, c] | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls\nORDER BY score DESC, similar LIMIT 11",
+    "subgraph": "issuer_network"
+  },
+  "contract": "research",
+  "cypher": null,
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "node",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:2f23e2f36fc2cc7f6cb69d46e9ffc20db84f50a3fe09c9c9b8b580124edc6232",
+  "deny": true,
+  "engines": [
+    "neo4j"
+  ],
+  "identity_check": true,
+  "kind": "algorithm",
+  "node_cap": 5000,
+  "operation": "issuer_similar_by_embedding",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "node",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "node",
+        "type": "entity",
+        "var": "node"
+      },
+      {
+        "name": "similar",
+        "type": "entity",
+        "var": "similar"
+      },
+      {
+        "name": "score",
+        "scale": 3,
+        "type": "decimal",
+        "var": "score"
+      }
+    ],
+    "limit": 10,
+    "statement": "{similar_name} has a graph embedding close to that of {node_name} (cosine {score}, model-derived).",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{similar_name}",
+      "var": "similar"
+    }
+  },
+  "size_rule": {
+    "max_nodes": 5000,
+    "max_relationships": 20000
+  },
+  "source_sha256": "sha256:97d406badd40f55267ac0d3c81679d7526f393a87abd211ba6a0f65c9219a6eb",
+  "traversal": null,
+  "version": "1.0.0"
+}

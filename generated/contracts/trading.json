@@ -15,21 +15,41 @@
   "operations": [
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "instrument_issuer",
       "summary": "The issuer of one instrument."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "instrument_listing",
       "summary": "The venues one instrument is listed on."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "portfolio_position",
       "summary": "The position of one portfolio in one instrument."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "portfolio_positions",
       "summary": "All positions of one portfolio."
     }

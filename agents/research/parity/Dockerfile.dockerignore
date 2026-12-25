@@ -5,3 +5,4 @@
 !agents/research/parity/neo4j_check.py
 !agents/research/parity/standin.py
 !agents/research/parity/expected.yaml
+!generated/templates/research/

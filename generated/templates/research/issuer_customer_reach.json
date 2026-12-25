@@ -1,0 +1,76 @@
+{
+  "aggregate": false,
+  "algorithm": null,
+  "contract": "research",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (supplier:Issuer)-[link:SUPPLIES_TO]->(customer:Issuer) WHERE supplier.id IN $_frontier AND NOT customer.id IN $_visited AND NOT supplier.id IN $deny AND NOT customer.id IN $deny\nRETURN customer.id AS reached, customer.name AS reached_name, supplier.id AS via, supplier.name AS via_name, link.source AS _prov_source, link.validFrom AS _prov_valid_from, link.validTo AS _prov_valid_to, link.knownAt AS _prov_known_at, reduce(_w = [], _y IN [link] | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls ORDER BY reached, via LIMIT 500",
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "issuer",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:836afdf7b8ffbd61de1e8e6687a3ff96f831f0551b214863208c10b392db77e5",
+  "deny": true,
+  "engines": [
+    "neo4j"
+  ],
+  "identity_check": true,
+  "kind": "traversal",
+  "node_cap": 500,
+  "operation": "issuer_customer_reach",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "issuer",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "reached",
+        "type": "entity",
+        "var": "reached"
+      },
+      {
+        "name": "reached_name",
+        "type": "string",
+        "var": "reached_name"
+      },
+      {
+        "name": "via",
+        "type": "entity",
+        "var": "via"
+      },
+      {
+        "name": "via_name",
+        "type": "string",
+        "var": "via_name"
+      }
+    ],
+    "limit": 500,
+    "statement": "{reached_name} is downstream at step {_step}: {via_name} supplies it.",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{reached_name}",
+      "var": "reached"
+    }
+  },
+  "size_rule": null,
+  "source_sha256": "sha256:9c063fe56731e02b4807b72a161e3df0734ba4ae66fe6301aa3d586cdf9ec007",
+  "traversal": {
+    "form": "stepwise",
+    "frontier_column": "reached",
+    "seed": "issuer",
+    "step": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (supplier:Issuer)-[link:SUPPLIES_TO]->(customer:Issuer) WHERE supplier.id IN $_frontier AND NOT customer.id IN $_visited AND NOT supplier.id IN $deny AND NOT customer.id IN $deny\nRETURN customer.id AS reached, customer.name AS reached_name, supplier.id AS via, supplier.name AS via_name, link.source AS _prov_source, link.validFrom AS _prov_valid_from, link.validTo AS _prov_valid_to, link.knownAt AS _prov_known_at, reduce(_w = [], _y IN [link] | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls ORDER BY reached, via LIMIT 500"
+  },
+  "version": "1.0.0"
+}

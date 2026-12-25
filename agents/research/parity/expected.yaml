@@ -1812,6 +1812,10 @@ graph:
     - - ISS-GL-0005
       - ISS-GL-0003
       - ISS-GL-0042
+    costs:
+    - - '0.000'
+      - '0.040'
+      - '0.390'
   - case: paths_0042_0005
     build: eu-public
     deny: []
@@ -1820,6 +1824,7 @@ graph:
       source: ISS-GL-0042
       target: ISS-GL-0005
     paths: []
+    costs: []
   - case: community_planted
     build: eu-public
     deny: []
@@ -1952,6 +1957,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -1970,6 +1978,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -1979,12 +1990,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -1997,12 +2014,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -2012,9 +2038,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: eu-public
     deny:
@@ -2042,6 +2074,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id029
     paths: []
+    costs: []
   - case: paths_0042_0005
     build: eu-public
     deny:
@@ -2050,6 +2083,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: eu-public
     deny:
@@ -2182,6 +2216,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -2200,6 +2237,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -2209,12 +2249,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -2227,12 +2273,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -2242,9 +2297,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: eu-rl01
     deny: []
@@ -2281,12 +2342,17 @@ graph:
     - - ISS-GL-0005
       - ISS-GL-0003
       - ISS-GL-0042
+    costs:
+    - - '0.000'
+      - '0.040'
+      - '0.390'
   - case: paths_0042_0005
     build: eu-rl01
     deny: []
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: eu-rl01
     deny: []
@@ -2417,6 +2483,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -2435,6 +2504,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -2444,12 +2516,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -2462,12 +2540,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -2477,9 +2564,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: eu-rl01
     deny:
@@ -2507,6 +2600,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id029
     paths: []
+    costs: []
   - case: paths_0042_0005
     build: eu-rl01
     deny:
@@ -2515,6 +2609,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: eu-rl01
     deny:
@@ -2647,6 +2742,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -2665,6 +2763,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -2674,12 +2775,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -2692,12 +2799,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -2707,9 +2823,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: us-public
     deny: []
@@ -2746,12 +2868,17 @@ graph:
     - - ISS-GL-0005
       - ISS-GL-0003
       - ISS-GL-0042
+    costs:
+    - - '0.000'
+      - '0.040'
+      - '0.390'
   - case: paths_0042_0005
     build: us-public
     deny: []
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: us-public
     deny: []
@@ -2882,6 +3009,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -2900,6 +3030,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -2909,12 +3042,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -2927,12 +3066,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -2942,9 +3090,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: us-public
     deny:
@@ -2972,6 +3126,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id029
     paths: []
+    costs: []
   - case: paths_0042_0005
     build: us-public
     deny:
@@ -2980,6 +3135,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: us-public
     deny:
@@ -3112,6 +3268,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -3130,6 +3289,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -3139,12 +3301,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -3157,12 +3325,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -3172,9 +3349,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: us-rl01
     deny: []
@@ -3211,12 +3394,17 @@ graph:
     - - ISS-GL-0005
       - ISS-GL-0003
       - ISS-GL-0042
+    costs:
+    - - '0.000'
+      - '0.040'
+      - '0.390'
   - case: paths_0042_0005
     build: us-rl01
     deny: []
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: us-rl01
     deny: []
@@ -3347,6 +3535,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -3365,6 +3556,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -3374,12 +3568,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -3392,12 +3592,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -3407,9 +3616,15 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029
   - case: reach_up_0042
     build: us-rl01
     deny:
@@ -3437,6 +3652,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id029
     paths: []
+    costs: []
   - case: paths_0042_0005
     build: us-rl01
     deny:
@@ -3445,6 +3661,7 @@ graph:
     operation: issuer_supply_paths
     parameters: *id030
     paths: []
+    costs: []
   - case: community_planted
     build: us-rl01
     deny:
@@ -3577,6 +3794,9 @@ graph:
     - reached: ISS-GL-0046
       _step: 6
       via: ISS-GL-0015
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0019
     - reached: ISS-GL-0059
       _step: 6
       via: ISS-GL-0010
@@ -3595,6 +3815,9 @@ graph:
     - reached: ISS-GL-0032
       _step: 7
       via: ISS-GL-0017
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0037
     - reached: ISS-GL-0035
       _step: 7
       via: ISS-GL-0021
@@ -3604,12 +3827,18 @@ graph:
     - reached: ISS-GL-0048
       _step: 7
       via: ISS-GL-0030
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0060
     - reached: ISS-GL-0049
       _step: 7
       via: ISS-GL-0060
     - reached: ISS-GL-0050
       _step: 7
       via: ISS-GL-0012
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0059
     - reached: ISS-GL-0057
       _step: 7
       via: ISS-GL-0033
@@ -3622,12 +3851,21 @@ graph:
     - reached: ISS-GL-0027
       _step: 8
       via: ISS-GL-0018
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0044
     - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0049
+    - reached: ISS-GL-0029
       _step: 8
       via: ISS-GL-0013
     - reached: ISS-GL-0029
       _step: 8
-      via: ISS-GL-0013
+      via: ISS-GL-0032
     - reached: ISS-GL-0040
       _step: 8
       via: ISS-GL-0032
@@ -3637,6 +3875,12 @@ graph:
     - reached: ISS-GL-0052
       _step: 8
       via: ISS-GL-0011
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0032
     - reached: ISS-GL-0054
       _step: 9
       via: ISS-GL-0027
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0029

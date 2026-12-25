@@ -30,7 +30,7 @@ def test_olg15_every_term_used_anywhere_exists(real):
               "recValidTo", "recKnownAt", "Link", "linkRelation", "linkFrom", "linkTo", "weight"}
     for path, data in real.files.items():
         if path.startswith(("templates/", "ontop/")) and not path.endswith("lenses.json"):
-            text = json.loads(data)["sparql"] if path.endswith(".json") else data.decode()
+            text = (json.loads(data).get("sparql") or "") if path.endswith(".json") else data.decode()
             for term in re.findall(r"\bifp:([A-Za-z][A-Za-z0-9]*)", text):
                 assert term in known, (path, term)
 
@@ -40,7 +40,7 @@ def test_every_template_term_is_mapped_for_its_contract(real):
     for contract in CONTRACTS:
         mapping = real.files[f"ontop/{contract}/mapping.obda"].decode()
         for path in (p for p in real.files if p.startswith(f"templates/{contract}/")):
-            text = doc(real, path)["sparql"]
+            text = doc(real, path).get("sparql") or ""  # a Cypher-only template has no SPARQL form
             for term in set(re.findall(r"\bifp:([A-Za-z][A-Za-z0-9]*)", text)):
                 assert f"ifp:{term} " in mapping, (path, term)
 
@@ -131,8 +131,11 @@ def test_compiled_contracts(real):
     assert risk["agent"] == "risk" and risk["caller"] == {"agent": "risk", "kind": "agent"}
     assert risk["display_name"] == "Risk agent" and risk["max_steps"] == 6
     assert [o["name"] for o in risk["operations"]] == sorted(o["name"] for o in risk["operations"])
-    assert {"aggregate": True, "engines": ["ontop"], "kind": "graph", "name": "holding_totals",
-            "summary": "Number of holdings of the mandate portfolio, by weight band."} in risk["operations"]
+    totals = next(o for o in risk["operations"] if o["name"] == "holding_totals")
+    assert {k: v for k, v in totals.items() if k != "engines"} == {
+        "aggregate": True, "kind": "graph", "name": "holding_totals",
+        "summary": "Number of holdings of the mandate portfolio, by weight band."}
+    assert "ontop" in totals["engines"] or "neo4j" in totals["engines"]
     assert risk["terms"]["properties"] == {"ifp:Mandate": ["ifp:name"]}
     assert risk["guarantees"] == {"max_build_age_hours": 168, "min_quality_score": "0.900"}
     assert risk["platform_operations"] == sorted(risk["platform_operations"])
@@ -195,8 +198,13 @@ def test_policy_data(real):
     data = doc(real, "policy/data.json")["ifp"]
     assert set(data) == {"caps", "contracts", "model_routing", "purposes", "role_agents", "standing_builds",
                          "wall_scopes", "walls"}
-    assert len(data["caps"]) == 9 and data["caps"]["chain_depth_cap"] == 4
-    assert data["contracts"]["risk"] == {
+    # the nine caps and the eleven of drawing 07 (generated-layout.md 5, branch 45)
+    assert len(data["caps"]) == 20 and data["caps"]["chain_depth_cap"] == 4
+    assert data["caps"]["projection_max_nodes"] == 17728 and data["caps"]["projection_max_relationships"] == 62520
+    risk = dict(data["contracts"]["risk"])
+    kinds = risk.pop("operation_kinds")  # branch 45: the policy's request.kind per operation
+    assert kinds == {name: "graph" for name in risk["operations"]}
+    assert risk == {
         "caller": {"agent": "risk", "kind": "agent"},
         "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals", "portfolio_factor_exposures",
                        "portfolio_overview"],

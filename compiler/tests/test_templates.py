@@ -17,6 +17,11 @@ CONTRACTS = ("research", "risk", "client", "trading", "ops", "sys-sample-dashboa
 
 
 def compiled(real):
+    """The compiled templates with a SPARQL form (until branch 54); the Cypher forms: tests/test_cypher*.py."""
+    return {path: template for path, template in all_compiled(real).items() if template.get("sparql")}
+
+
+def all_compiled(real):
     return {path: json.loads(data) for path, data in real.files.items()
             if path.startswith("templates/") and not path.startswith("templates/_platform/")}
 

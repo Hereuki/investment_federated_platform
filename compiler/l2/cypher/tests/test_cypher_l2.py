@@ -6,6 +6,8 @@ CMP-54  the deny expansion of the Risk fixture (holding by instrument, instrumen
         and every holding in that instrument, and nothing else.
 CMP-63  an OPTIONAL MATCH traversal step whose neighbour is in $deny: the denied neighbour comes back
         null, never its id.
+CMP-65  the neighbour lists of the compiled jaccard text keep each neighbour once, with a peer pair
+        stored in both directions and a mutual supply pair (the score is 1/3, not 0.200 or 0.250).
 And: every compiled team-Cypher text of the L1 conformance fixtures is accepted by Neo4j 5.26's own
 parser (EXPLAIN), with the parameters the supervisor binds.
 """
@@ -19,6 +21,7 @@ import httpx
 import psycopg
 import pytest
 
+from compiler import algorithms as alg
 from compiler import cypher_check as cyp
 from compiler import graphmap as gm
 from compiler import templates as tpl
@@ -148,3 +151,41 @@ def test_compiled_texts_parse_on_neo4j(sources):
         run("EXPLAIN " + compiled, parameters)
         count += 1
     assert count >= 25
+
+
+# ------------------------------------------------------------------ CMP-65 each neighbour once
+
+
+def test_cmp_65_jaccard_neighbours_each_once(sources):
+    """A-B peers both ways, A-C supply both ways; D-C peers both ways, D supplies E. The neighbours of A
+    are {B, C}, of D {C, E}: Jaccard(A, D) = 1/3. The stock image has no GDS, so the compiled text's
+    gds.similarity.jaccard(na, nc) is replaced by the same set formula in plain Cypher: what is tested
+    is the neighbour lists the compiler builds."""
+    view = tpl.ContractView(sources.ontology, sources.agents["research"].contract["terms"])
+    contract = {"subgraphs": {"issuer_network": {"classes": ["ifp:Issuer"], "relations": ["ifp:peerOf",
+                                                                                       "ifp:suppliesTo"]}}}
+    sp = {"operation": "op", "version": "1.0.0", "kind": "algorithm", "summary": "s", "aggregate": False,
+          "parameters": [{"name": "node", "type": "entity", "class": "ifp:Issuer", "required": True}],
+          "algorithm": {"name": "jaccard", "subgraph": "issuer_network", "parameters": {"k": 10}}, "node_cap": 100,
+          "result": {"subject": {"var": "similar", "class": "ifp:Issuer", "label": "{similar_name}"},
+                     "statement": "{similar}", "limit": 10}}
+    assert alg.check(view, "op", sp, contract, CAPS) == []
+    stream = alg.compile_algorithm(sp, contract, CAPS, view)["algorithm"]["stream"]
+    plain = stream.replace("gds.similarity.jaccard(na, nc)",
+                           "toFloat(size([v IN na WHERE v IN nc])) / size(na + [v IN nc WHERE NOT v IN na])")
+    assert plain != stream
+    run("MATCH (n) DETACH DELETE n")
+    run("CREATE (:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})",
+        PLATFORM)
+    run("""
+    CREATE (a:Issuer {id: 'ISS-A', name: 'Alpha', walls: []}), (b:Issuer {id: 'ISS-B', name: 'Beta', walls: []}),
+           (c:Issuer {id: 'ISS-C', name: 'Gamma', walls: []}), (d:Issuer {id: 'ISS-D', name: 'Delta', walls: []}),
+           (e:Issuer {id: 'ISS-E', name: 'Epsilon', walls: []}),
+           (a)-[:PEER_OF]->(b), (b)-[:PEER_OF]->(a), (a)-[:SUPPLIES_TO]->(c), (c)-[:SUPPLIES_TO]->(a),
+           (d)-[:PEER_OF]->(c), (c)-[:PEER_OF]->(d), (d)-[:SUPPLIES_TO]->(e)
+    """)
+    try:
+        rows = run(plain, {**PLATFORM, "node": "ISS-A", "deny": []})
+    finally:
+        run("MATCH (n) DETACH DELETE n")
+    assert [(r[0], r[1], r[2]) for r in rows] == [("ISS-A", "ISS-D", 333)]

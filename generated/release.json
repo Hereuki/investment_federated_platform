@@ -162,7 +162,7 @@
     "templates/research/issuer_peers.json": "sha256:35d2f89c71945bf2a577065cc6c35fc0958351cb25891959cb67acd0986ae71e",
     "templates/research/issuer_profile.json": "sha256:a5d6890bdd4ae0ff722ba6060e8b291c067caa14f1d4aec0014b64711dc94302",
     "templates/research/issuer_similar_by_embedding.json": "sha256:c3b65c3f3c643a90a018bf93f4dcfc49f246bcd5491ae2b5a43778e3cbd5a6cd",
-    "templates/research/issuer_similar_by_neighbours.json": "sha256:ea710e59740fc8e81d107eb03194f422d09bb3f52de3a3421f116b54a225269e",
+    "templates/research/issuer_similar_by_neighbours.json": "sha256:8d6155a07ab55536137b5d9dcb7b91dbd1ff8a8dde31bbab181f3f3a44797b1a",
     "templates/research/issuer_supplier_reach.json": "sha256:315d1a6530ab6d15139cf97a134146af59b4a14df50d7384ecf5800b7d8a7998",
     "templates/research/issuer_suppliers.json": "sha256:a2b7cdd32f8afd9f553fc74658d79ea9dc76598477a0075badf9b9f4747f9798",
     "templates/research/issuer_suppliers_of_suppliers.json": "sha256:b43baf3a7de370b520e7cc4012e0d21eb1552aea610972de7a35f50d2665091c",
@@ -196,7 +196,7 @@
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
     "policy": "sha256:68b35894b5aea5689996ad7a28c49a334c94925d13b6b2f90c7e2c2f731da9c0",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
-    "templates": "sha256:bebb9a97dcd19145fd1aa6d269a8019fd1b3f63eb21357ee5dbaa9b25a8a02bf"
+    "templates": "sha256:484150dfed67badc7cdd21e6333fd47b3f67e6b93371885b96cf9158a25ab56d"
   },
-  "release": "sha256:9636f93a809b29126907dd43f9b9bd9b339a9ffe75a5103d1556dd5433c6df09"
+  "release": "sha256:5f16ae0d26da11b852ff1ccefb5f33171a4c41594d451db06b79693b0d010eec"
 }

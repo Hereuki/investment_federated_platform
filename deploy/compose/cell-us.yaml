@@ -1900,6 +1900,9 @@ services:
       AUDIT_URL: "http://audit-service-us:8000"
       STEWARD_ONTOP_URL: "http://ontop-steward-us:8000"
       STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-us:8000"
+      STEWARD_ENGINE: ontop
+      STEWARD_NEO4J_URLS: "http://neo4j-steward-a-us:8000,http://neo4j-steward-b-us:8000"
+      STEWARD_ALLWALLS_NEO4J_URLS: "http://neo4j-steward-allwalls-a-us:8000,http://neo4j-steward-allwalls-b-us:8000"
     networks: ["us-control", "us-steward"]
     volumes:
       - {type: volume, source: "us-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/steward-query}}
@@ -2008,6 +2011,262 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
+  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
+  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance a: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
+  neo4j-steward-a-us:
+    image: ifp/neo4j-slot
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:exec", /data, /logs]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: "30s"
+    mem_limit: "1152m"
+    environment:
+      IFP_SERVICE: neo4j-steward-a
+      NEO4J_MODE: steward
+      STEWARD_COPY_ROLE: steward_ro
+      STEWARD_INSTANCE: a
+      COPY_DIR: /run/ifp/copy
+      SLOT_DATA_DIR: /slot
+      NEO4J_HEAP_MB: "512"
+      NEO4J_PAGECACHE_MB: "64"
+    networks: ["us-steward"]
+    volumes:
+      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "us-steward-ro-copy", target: /run/ifp/copy, read_only: true, volume: {subpath: a}}
+      - {type: volume, source: "us-neo4j-steward-a-data", target: /slot, read_only: false}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
+      start_period: "120s"
+      start_interval: "2s"
+    depends_on:
+      image-neo4j-slot: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
+
+  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
+  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance b: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
+  neo4j-steward-b-us:
+    image: ifp/neo4j-slot
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:exec", /data, /logs]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: "30s"
+    mem_limit: "1152m"
+    environment:
+      IFP_SERVICE: neo4j-steward-b
+      NEO4J_MODE: steward
+      STEWARD_COPY_ROLE: steward_ro
+      STEWARD_INSTANCE: b
+      COPY_DIR: /run/ifp/copy
+      SLOT_DATA_DIR: /slot
+      NEO4J_HEAP_MB: "512"
+      NEO4J_PAGECACHE_MB: "64"
+    networks: ["us-steward"]
+    volumes:
+      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "us-steward-ro-copy", target: /run/ifp/copy, read_only: true, volume: {subpath: b}}
+      - {type: volume, source: "us-neo4j-steward-b-data", target: /slot, read_only: false}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
+      start_period: "120s"
+      start_interval: "2s"
+    depends_on:
+      image-neo4j-slot: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
+
+  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
+  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
+  # no GDS loaded), instance a: active or standby. steward-query sends new queries to the ready
+  # instance with the newer load stamp.
+  neo4j-steward-allwalls-a-us:
+    image: ifp/neo4j-slot
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:exec", /data, /logs]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: "30s"
+    mem_limit: "1152m"
+    environment:
+      IFP_SERVICE: neo4j-steward-allwalls-a
+      NEO4J_MODE: steward-allwalls
+      STEWARD_COPY_ROLE: steward_allwalls
+      STEWARD_INSTANCE: a
+      COPY_DIR: /run/ifp/copy
+      SLOT_DATA_DIR: /slot
+      NEO4J_HEAP_MB: "512"
+      NEO4J_PAGECACHE_MB: "64"
+    networks: ["us-steward"]
+    volumes:
+      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "us-steward-allwalls-copy", target: /run/ifp/copy, read_only: true, volume: {subpath: a}}
+      - {type: volume, source: "us-neo4j-steward-allwalls-a-data", target: /slot, read_only: false}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
+      start_period: "120s"
+      start_interval: "2s"
+    depends_on:
+      image-neo4j-slot: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
+
+  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
+  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
+  # no GDS loaded), instance b: active or standby. steward-query sends new queries to the ready
+  # instance with the newer load stamp.
+  neo4j-steward-allwalls-b-us:
+    image: ifp/neo4j-slot
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:exec", /data, /logs]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: "30s"
+    mem_limit: "1152m"
+    environment:
+      IFP_SERVICE: neo4j-steward-allwalls-b
+      NEO4J_MODE: steward-allwalls
+      STEWARD_COPY_ROLE: steward_allwalls
+      STEWARD_INSTANCE: b
+      COPY_DIR: /run/ifp/copy
+      SLOT_DATA_DIR: /slot
+      NEO4J_HEAP_MB: "512"
+      NEO4J_PAGECACHE_MB: "64"
+    networks: ["us-steward"]
+    volumes:
+      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "us-steward-allwalls-copy", target: /run/ifp/copy, read_only: true, volume: {subpath: b}}
+      - {type: volume, source: "us-neo4j-steward-allwalls-b-data", target: /slot, read_only: false}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
+      start_period: "120s"
+      start_interval: "2s"
+    depends_on:
+      image-neo4j-slot: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      keys-init-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
+
+  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_ro only and writes
+  # a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the batch)
+  # into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch; writes
+  # nothing when the newest copy already has the latest batch and is of today.
+  steward-loader-ro-us:
+    image: ifp/steward-loader
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: "30s"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "us"
+      IFP_REGION: "US"
+      IFP_SERVICE: steward-loader-ro
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      STEWARD_COPY_ROLE: steward_ro
+      RECORD_DB_HOST: "record-db-us"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_ro
+      IFP_PW_STEWARD_RO: "${IFP_US_PW_STEWARD_RO:-demo-us-steward-ro}"  # DEMO
+      COPY_DIR: /copy
+    networks: ["us-record-steward"]
+    volumes:
+      - {type: volume, source: "us-steward-ro-copy", target: /copy, read_only: false}
+    depends_on:
+      image-steward-loader: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      record-db-us: {condition: service_healthy}
+      ingest-batch-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: steward, ifp.cell: "us"}
+
+  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_allwalls only and
+  # writes a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the
+  # batch) into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch;
+  # writes nothing when the newest copy already has the latest batch and is of today.
+  steward-loader-allwalls-us:
+    image: ifp/steward-loader
+    pull_policy: never
+    profiles: [steward-neo4j]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    stop_grace_period: "30s"
+    mem_limit: "256m"
+    environment:
+      IFP_CELL: "us"
+      IFP_REGION: "US"
+      IFP_SERVICE: steward-loader-allwalls
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      STEWARD_COPY_ROLE: steward_allwalls
+      RECORD_DB_HOST: "record-db-us"
+      RECORD_DB_NAME: record
+      RECORD_DB_USER: steward_allwalls
+      IFP_PW_STEWARD_ALLWALLS: "${IFP_US_PW_STEWARD_ALLWALLS:-demo-us-steward-allwalls}"  # DEMO
+      COPY_DIR: /copy
+    networks: ["us-record-steward"]
+    volumes:
+      - {type: volume, source: "us-steward-allwalls-copy", target: /copy, read_only: false}
+    depends_on:
+      image-steward-loader: {condition: service_started}
+      volumes-init-us: {condition: service_completed_successfully}
+      record-db-us: {condition: service_healthy}
+      ingest-batch-us: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    labels: {ifp.kind: job, ifp.zone: steward, ifp.cell: "us"}
+
   # [steward] service. Steward and oversight actions: two-person approvals, all-walls steward
   # sessions, adding or removing a restriction, steward console queries, audit reference look-up,
   # erasure requests. Keeps no data of its own.
@@ -2036,6 +2295,7 @@ services:
       CATALOG_URL: "http://catalog-api-us:8000"
       AUDIT_URL: "http://audit-service-us:8000"
       STEWARD_QUERY_URL: "http://steward-query-us:8000"
+      STEWARD_ENGINE: ontop
     networks: ["us-control"]
     volumes:
       - {type: volume, source: "us-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
@@ -2556,7 +2816,8 @@ networks:
     internal: true
     ipam: {config: [{subnet: "10.79.12.0/24"}]}
 
-  # The steward Ontop endpoints read the record tables in place.
+  # The steward Ontop endpoints read the record tables in place (until branch 54); the steward
+  # loaders read the steward views (branch 46, profile steward-neo4j).
   us-record-steward:
     internal: true
     ipam: {config: [{subnet: "10.79.13.0/24"}]}
@@ -2702,3 +2963,24 @@ volumes:
   # Writer: first-builds-us. Holds: first-builds.json: agent, scope, state per standing build;
   # no business content
   us-status: {}
+
+  # Writer: steward-loader-ro-us. Holds: copy/ with the CSV files and stamp.json of the
+  # steward_ro copy (branch 46)
+  us-steward-ro-copy: {}
+
+  # Writer: steward-loader-allwalls-us. Holds: copy/ with the CSV files and stamp.json of the
+  # steward_allwalls copy (branch 46)
+  us-steward-allwalls-copy: {}
+
+  # Writer: neo4j-steward-a-us. Holds: the database, transaction logs, log files and
+  # configuration copy of the instance (branch 46)
+  us-neo4j-steward-a-data: {}
+
+  # Writer: neo4j-steward-b-us. Holds: as above
+  us-neo4j-steward-b-data: {}
+
+  # Writer: neo4j-steward-allwalls-a-us. Holds: as above
+  us-neo4j-steward-allwalls-a-data: {}
+
+  # Writer: neo4j-steward-allwalls-b-us. Holds: as above
+  us-neo4j-steward-allwalls-b-data: {}

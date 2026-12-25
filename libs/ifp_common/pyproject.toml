@@ -18,4 +18,4 @@ dependencies = [
 ]
 
 [tool.setuptools]
-packages = ["ifp_common"]
+packages = ["ifp_common", "ifp_common.cypher"]

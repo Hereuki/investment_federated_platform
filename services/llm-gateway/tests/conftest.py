@@ -48,10 +48,11 @@ IMAGE_GENERATED = "/app/generated"
 # generated/ is regenerated once, on integration/phase-h; until then the image's policy data
 # lacks these caps, and the tests use a copy of the generated files with them added (and the
 # release fingerprint of the copied data.json), exactly as the compiler will write them.
-BRANCH_45_CAPS = {"operation_budget_seconds": 20, "algorithm_lock_wait_seconds": 3, "transaction_margin_seconds": 10,
-                  "graph_operations_per_session": 4, "graph_operations_per_person_per_day": 100,
-                  "local_facts_per_envelope": 12, "local_results_reserve_chars": 3000,
-                  "local_prompt_budget_chars": 9000, "agent_guided_max_operations": 4}
+BRANCH_45_CAPS = {"local_facts_per_envelope": 12, "local_results_reserve_chars": 3000,
+                  "local_prompt_budget_chars": 9000, "agent_guided_max_operations": 4, "graph_budget_seconds": 20,
+                  "algorithms_per_cell": 1, "algorithm_lock_wait_seconds": 3, "projection_max_nodes": 17728,
+                  "projection_max_relationships": 62520, "graph_calls_per_session": 4,
+                  "algorithm_calls_per_person_per_hour": 30}
 
 
 def generated_lacks_the_caps(folder: str = IMAGE_GENERATED) -> bool:

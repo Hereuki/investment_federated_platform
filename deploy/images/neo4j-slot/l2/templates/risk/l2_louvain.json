@@ -1,0 +1,32 @@
+{
+ "contract": "risk",
+ "operation": "l2_louvain",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "algorithm",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": null,
+ "cypher_parameters": [],
+ "deny": true,
+ "node_cap": 1000,
+ "size_rule": {
+  "max_nodes": 100,
+  "max_relationships": 100
+ },
+ "traversal": null,
+ "algorithm": {
+  "name": "louvain",
+  "subgraph": "supply",
+  "parameters": {},
+  "max_iterations": 10,
+  "max_levels": 10,
+  "random_seed": 42,
+  "concurrency": 1,
+  "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s:Issuer) WHERE NOT s.id IN $deny\nOPTIONAL MATCH (s)-[r:SUPPLIES]->(t:Issuer) WHERE NOT t.id IN $deny\nRETURN count(DISTINCT s) AS nodes, count(r) AS relationships",
+  "project": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s:Issuer) WHERE NOT s.id IN $deny\nOPTIONAL MATCH (s)-[r:SUPPLIES]->(t:Issuer) WHERE NOT t.id IN $deny\nWITH gds.graph.project($_graph, s, t, {sourceNodeLabels: labels(s), targetNodeLabels: labels(t), relationshipType: type(r), relationshipProperties: r {.weight}}, {undirectedRelationshipTypes: ['*']}) AS g\nRETURN g.nodeCount AS nodes",
+  "estimate": "CALL gds.louvain.stream.estimate($_graph, {concurrency: 1, relationshipWeightProperty: 'weight'}) YIELD bytesMax RETURN bytesMax",
+  "stream": "CALL gds.louvain.stream($_graph, {concurrency: 1, maxIterations: 10, maxLevels: 10, relationshipWeightProperty: 'weight'}) YIELD nodeId, communityId\nWITH gds.util.asNode(nodeId) AS n, communityId WHERE NOT n.id IN $deny\nRETURN n.id AS id, communityId AS community ORDER BY id LIMIT 1001"
+ }
+}

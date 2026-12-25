@@ -1,0 +1,23 @@
+{
+ "contract": "_platform",
+ "operation": "publish_walls",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "graph",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nOPTIONAL MATCH (n) WHERE NOT n:Build AND any(w IN coalesce(n.walls, []) WHERE NOT w IN $walls)\nWITH count(n) AS nodes\nOPTIONAL MATCH ()-[r]->() WHERE any(w IN coalesce(r.walls, []) WHERE NOT w IN $walls)\nWITH nodes, count(r) AS relationships\nRETURN nodes + relationships AS outside",
+ "cypher_parameters": [
+  {
+   "name": "walls",
+   "encoder": "string",
+   "scale": null
+  }
+ ],
+ "deny": false,
+ "node_cap": null,
+ "size_rule": null,
+ "traversal": null,
+ "algorithm": null
+}

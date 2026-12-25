@@ -1,0 +1,17 @@
+{
+ "contract": "risk",
+ "operation": "l2_transactions",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "graph",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": "SHOW TRANSACTIONS YIELD transactionId, currentQuery WHERE currentQuery CONTAINS ('range(1, ' + '1000000000)') RETURN count(*) AS running",
+ "cypher_parameters": [],
+ "deny": false,
+ "node_cap": null,
+ "size_rule": null,
+ "traversal": null,
+ "algorithm": null
+}

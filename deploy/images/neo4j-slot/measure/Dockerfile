@@ -6,6 +6,8 @@
 # ---- the slot under measurement: the image of this folder's parent, plus load.sh
 FROM ifp/neo4j-slot AS slot-measure
 COPY --chmod=0755 deploy/images/neo4j-slot/measure/load.sh /opt/ifp/measure/load.sh
+# Since branch 42 the image's entry point is the supervisor; the measuring run replaces it.
+ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["sh", "/opt/ifp/measure/load.sh"]
 
 # ---- the runner: the Neo4j driver and PyYAML, pinned by version and hash

@@ -1,16 +1,18 @@
-# Test plan: ifp/neo4j-slot (branch 40, milestone N0)
+# Test plan: ifp/neo4j-slot (branch 40, milestone N0; branch 42, the supervisor in slot mode)
 
-The slot base image of drawing 07 (Neo4j replaces the virtual graph, revision 7) and the measuring
-run that fixes its figures. No supervisor yet (branch 41 writes its contract; the image gets its
-`images.built` entry, its slots and volumes with branches 41 and 44). Nothing here joins the
-default start.
+The slot image of drawing 07 (Neo4j replaces the virtual graph, revision 7): the base image and the
+measuring run that fixed its figures (branch 40, sections NSI, NSM, NSF), and the supervisor in
+slot mode (branch 42, section "Branch 42"; its cases are those of
+`docs/test-plans/neo4j-supervisor.md`, ONT ids). The image gets its `images.built` entry, its slots
+and volumes with branch 44. Nothing here joins the default start.
 
 ## How to run
 
 From the repository root; only Docker is needed.
 
 ```
-docker build -f deploy/images/neo4j-slot/Dockerfile --target test .      L1: the image check (NSI-*)
+docker build -f deploy/images/neo4j-slot/Dockerfile --target test .      L1: the image check (NSI-*) and the supervisor (ONT, L1)
+sh deploy/images/neo4j-slot/l2/run.sh                                    L2: one real slot in ifp-t42 (ONT, L2)
 sh deploy/images/neo4j-slot/measure/run.sh all                           the measuring run (NSM-*, NSF-*)
 ```
 
@@ -163,3 +165,82 @@ owner in `docs/design/left-out.md`, item 24, points (a) to (f); branch 41 waits 
   host*, an algorithm running beside `local-llm` (LLC-05 with an algorithm, phase H).
 
 \* Not run.
+
+## Branch 42: the supervisor in slot mode
+
+Contract: `docs/contracts/api/neo4j-supervisor.md` (sections 3 to 8, slot mode). Test plan:
+`docs/test-plans/neo4j-supervisor.md`; this section records which of its cases branch 42 runs, how,
+and with what result.
+
+### How
+
+- **L1** (`services/neo4j-supervisor/tests/`, run by the `test` stage after the image check, as uid
+  10001): Neo4j's two programs are replaced by `fake_neo4j.py` (the supervisor starts it exactly as
+  it starts `neo4j-admin` and `neo4j console`: real processes, command lines, environments,
+  configuration files, signals) and the Bolt client by `FakeGraph`. No Java.
+- **L2** (`l2/`, throw-away Compose project `ifp-t42`: one slot `neo4j-slot-03-eu` hardened as in
+  the cell, 2,048 MiB, `/tmp` with `exec`, an internal network, named volumes, no published port, no
+  bind mount): real Neo4j 5.26.35 and GDS 2.13.16 behind the supervisor. A one-shot job makes test
+  keys; the runner writes the hand-made fixture builds (`l2/l2lib.py`: funds, portfolios,
+  holdings, instruments, issuers, a supply chain; every row with `walls` and `residency`; build B
+  with one node outside its walls and one with another residency) as the builder will
+  (`export/` with `_manifest.json`, then `assignment.json` by rename) and calls the supervisor as
+  `query-api` and `projection-builder` do. The release of the L2 image adds hand-written compiled
+  templates (`l2/templates/`) and a fixture export plan (`l2/builder/risk.export.json`); the
+  compiler writes real ones from branch 43. `run.sh` also reads the slot's `memory.peak`, searches
+  the container log, counts Java processes after the slot is freed, stops it, and removes the
+  project with its volumes.
+
+### Cases and results (2026-12-25)
+
+| Case | Level | How | Result |
+|---|---|---|---|
+| ONT-01 | L1 | a known id runs its compiled text with the parameters bound; the `/v1/run` answer form; every allowed caller | pass |
+| ONT-02 | L1 | another wall scope, projection, region; an assignment of another region | pass |
+| ONT-03 | L1 | no assertion, callers not on the list, expired, replayed, `neo4j-slot-04` and `ontop-slot-03` audiences, other cell, wrong path | pass |
+| ONT-04 | L1 | no token, bad signature, expired, other cell's key, audience without `ontop-slot`, `graph-slot` before branch 54 | pass |
+| ONT-06 | L1 | a new generation: Neo4j stopped, the data volume emptied, one load of the new build | pass |
+| ONT-07 | L1 | only `assignment.json.tmp`: nothing loaded until the rename | pass |
+| ONT-08 | L1, L2 | no assignment: `idle`, no Java, `/readyz` 200, `slot_idle` | pass, pass |
+| ONT-09 | L1 | Neo4j killed: `failed`, `child_exited`; restarted read-only from the data volume without an import; repeated failure backs off | pass |
+| ONT-10 | L2 | the slice look-up on fixture build A: rows equal the fixture's expected rows (weights as scaled integers) | pass (a hand-written `fund_holdings` slice; `factor_exposure_changes` comes with the compiler) |
+| ONT-12 | L2 | B's build id on A's slot: 409; A's template run finds no data of B | pass |
+| ONT-13 | L2 | re-point A to B: `slot_loading` during the load, then rows of B; no file under `/slot` holds an id of A | pass |
+| ONT-16 | L1, L2 | 8 parallel look-ups: each answered, each its own transaction | pass, pass |
+| ONT-17 | L2 | 50 look-ups and 10 Louvain runs on the fixture build, over the whole run (three loads): `memory.peak` 1,673 MiB of 2,048, no OOM kill | pass on the fixture; **at `build_row_cap` not run*** |
+| ONT-19 (L2 part) | L2 | from the runner: 7687, 7474, 7473 closed; 8000 open | pass |
+| ONT-24 | L1 | image check (NSI-01 to NSI-08) and the supervisor's image tests: base by digest, GDS by checksum, GDS the only plugin, licences, `docs/accepted-risks/neo4j.md`, Python 3.13.18, the driver 5.28.8, `cypher-shell` kept | pass |
+| ONT-25 | L1, L2 | quotes, braces, `$`, `//` and a line break in a value: bound, the compiled text unchanged, no extra row | pass, pass |
+| ONT-26 | L1 | an id not in the release; an id whose `engines` lack `neo4j`: 404 | pass |
+| ONT-27 | L1, L2 | `query`, `cypher`, `statement` keys: 422 `cypher_not_accepted` | pass, pass |
+| ONT-28 | L1 | `deny` with a look-up, a traversal or algorithm without it, `_build_id`, an unknown or missing parameter, wrong types: 422 `validation_failed` | pass |
+| ONT-29 | L1 | each load step made to fail (import, first start, constraints, FastRP, the read-only start, the `:Build` check three ways, the write check): `failed`, `load_failed`, the step, data volume emptied, not retried; `slot_loading` during the load | pass |
+| ONT-30 | L2 | the load on the fixture: steps 1 to 7 in order, `SHOW SETTINGS` reads `server.databases.read_only` = `neo4j`, `:Build` equal, `_fastrp` of 256 floats on every node | pass (95.9 s for build A; 160.6 s in an earlier run on the busier shared host) |
+| ONT-31 | L2 | `_platform/write_probe` by the builder: 200 `write_refused: true`; by `query-api`: 403 | pass |
+| ONT-32 | L1 | `:Build` changed after `ready`, or the check erring: `failed`, `build_check_failed`, Neo4j stopped, not restarted | pass at L1; the L2 form needs a test hook into a read-only database: **not run*** |
+| ONT-33 | L2 | build A loaded twice (generations 1 and 3): equal internal node ids, `_fastrp` vectors, WCC, Louvain and Leiden partitions | pass |
+| ONT-34 | L1, L2 | stepwise traversal: complete (5 steps), a denied node and what lies beyond it absent, stopped at the node cap, stopped at a 1 s budget (2 steps reached); the bounded form | pass, pass |
+| ONT-35 | L1, L2 | count above the size rule: 413 `algorithm_too_large`, nothing projected | pass, pass |
+| ONT-36 | L1 | GDS's memory guard refusing (faked): 413, projection dropped | pass at L1; the L2 form with a lowered heap: **not run*** |
+| ONT-37 | L1, L2 | an algorithm past a 2 s budget: 409 `operation_budget_spent`, no rows, answered after 2.2 s (3.0 s in an earlier run) with no transaction left (`SHOW TRANSACTIONS` 0), no projection left | pass, pass |
+| ONT-38 | L1 | the sweeper drops a projection older than the budget (`gds.graph.exists`, then `gds.graph.drop`) | pass at L1; the L2 form needs a hook that skips `finally`: **not run*** |
+| ONT-39 | L1 | Neo4j never ends a call: 503 `run_unconfirmed`, Neo4j stopped, restarted read-only, `:Build` checked, `ready` again, no import | pass |
+| ONT-40 | L2 | the log test: marker deny ids in traversals and algorithms (served, stopped at the budget), a failing query with a marker parameter: no marker in any file under `/slot` (logs, store, transaction logs), `query.log` empty; none in the container log | pass |
+| ONT-41 | L1 | logs and status after the cases: no query text, parameter, deny id, password or token | pass |
+| ONT-42 | L1, L2 | an idle assignment: Neo4j stopped, `/slot` empty, no Java process | pass, pass |
+| ONT-43 | L2 | `publish_counts`, `publish_walls`, `publish_residency` on the clean build (0) and the doctored one (1) | pass |
+| ONT-46 | L1 | 12 processors: `taskset -c 4-11` on the import and the server; 4: no `taskset`, one `cpu_sets_shared` | pass |
+
+\* Not run in branch 42.
+
+L1 run: 65 tests, all pass (about 125 s), after the image check (about 130 s). L2 run: 21 tests, all pass (412 s:
+three loads, A, B and A again), then `run.sh`: ONT-17 passed, ONT-40 container log clean, no Java in the
+freed slot, the stop ends with exit code 0, the project removed with its volumes.
+
+### Not covered here
+
+- The steward modes (ONT-05, ONT-18, ONT-20, ONT-47 to ONT-82): branch 46.
+- The L4 cases (ONT-19 from other containers, ONT-21, ONT-22, ONT-23, ONT-44): branch 44 and the
+  switch branches, on the integration stack.
+- The real compiled templates, label map and export plans: branch 43; the builder's export and
+  the restricted-membership record: branch 44.

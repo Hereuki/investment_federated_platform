@@ -1,0 +1,17 @@
+{
+ "contract": "risk",
+ "operation": "l2_count",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "graph",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (n) RETURN count(n) AS nodes",
+ "cypher_parameters": [],
+ "deny": false,
+ "node_cap": null,
+ "size_rule": null,
+ "traversal": null,
+ "algorithm": null
+}

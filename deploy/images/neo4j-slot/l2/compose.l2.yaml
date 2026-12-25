@@ -1,0 +1,114 @@
+# L2 of ifp/neo4j-slot (TESTPLAN.md, NSL-* and the ONT cases that carry over): ONE real slot -
+# the supervisor in slot mode, Neo4j 5.26 Community and GDS - hardened as in the cell, keys made
+# by a one-shot job, and a test runner that writes the fixture builds into the slot's volume as
+# the builder will and calls the supervisor as query-api and projection-builder do.
+# A throw-away project: its own name (ifp-t42), no published port, an internal network, named
+# volumes only, no bind mount, one Neo4j instance. Run it with l2/run.sh, which builds, runs,
+# reads the slot's memory figure and removes everything again (down -v).
+#
+# Every key and password is a TEST value of this project only.
+
+name: ifp-t42
+
+x-hardened: &hardened
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+services:
+  # ---- images (built, never run)
+  image-slot:
+    image: ifp-t42/neo4j-slot
+    pull_policy: build
+    build: {context: ../../../.., dockerfile: deploy/images/neo4j-slot/Dockerfile, target: runtime}
+    scale: 0
+    network_mode: none
+  image-l2:
+    image: ifp-t42/neo4j-slot-l2
+    pull_policy: build
+    build:
+      context: ../../../..
+      dockerfile: deploy/images/neo4j-slot/l2/Dockerfile
+      additional_contexts: {"ifp/neo4j-slot": "service:image-slot"}
+    scale: 0
+    network_mode: none
+
+  # ---- the keys (public as keys-init writes them; private for the runner) and the slot folder
+  keys:
+    <<: *hardened
+    image: ifp-t42/neo4j-slot-l2
+    pull_policy: never
+    entrypoint: ["python", "/opt/ifp/l2/l2lib.py", "keys", "/keys", "/slots"]
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    network_mode: none
+    volumes:
+      - {type: volume, source: keys, target: /keys}
+      - {type: volume, source: slots, target: /slots}
+    depends_on:
+      image-l2: {condition: service_started}
+
+  # ---- the slot under test, as in the cell (topology.md 7.1: 2,048 MiB)
+  neo4j-slot-03-eu:
+    <<: *hardened
+    image: ifp-t42/neo4j-slot-l2
+    pull_policy: never
+    # /tmp must allow executing: JNA (inside Neo4j and neo4j-admin) maps a native library there
+    tmpfs: ["/tmp:exec,mode=1777,size=256m"]
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    cpus: 4
+    stop_grace_period: 40s
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: neo4j-slot-03
+      IFP_KEYS_DIR: /run/ifp/keys
+      NEO4J_MODE: slot
+      SLOT_NO: "03"
+      SLOT_DIR: /run/ifp/slot
+      SLOT_DATA_DIR: /slot
+      NEO4J_CHECK_SECONDS: "10"
+    networks: [t42]
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 5s
+      timeout: 5s
+      retries: 4
+      start_period: 300s
+      start_interval: 2s
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-03}}
+      - {type: volume, source: neo4j-slot-03-data, target: /slot}
+    depends_on:
+      keys: {condition: service_completed_successfully}
+
+  # ---- the tests
+  test:
+    <<: *hardened
+    image: ifp-t42/neo4j-slot-l2
+    pull_policy: never
+    profiles: [test]
+    entrypoint: ["python", "-m", "unittest", "-v", "/opt/ifp/l2/test_l2.py"]
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: l2-tests}
+    working_dir: /opt/ifp/l2
+    networks: [t42]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: slots, target: /run/ifp/slots}
+      - {type: volume, source: neo4j-slot-03-data, target: /slotdata, read_only: true}
+    depends_on:
+      neo4j-slot-03-eu: {condition: service_healthy}
+
+networks:
+  t42: {internal: true}   # as in the cell: no route out
+
+volumes:
+  keys: {}
+  slots: {}
+  neo4j-slot-03-data: {}

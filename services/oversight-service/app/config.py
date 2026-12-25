@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # (the stack's wall-tests run), which shows that steward-query and audit-service refuse a
     # data steward behind the gate on their own. Logged at start when off.
     role_gate: Literal["on", "off"] = "on"
+    # STEWARD_ENGINE: the steward engine switch (branch 46; api/oversight-service.md 3, 5.6). ontop
+    # (until branch 54; the default start sets neo4j from branch 53): the console offers sparql;
+    # neo4j: cypher over a steward copy. steward-query has the same value; goes in 54.
+    steward_engine: Literal["ontop", "neo4j"] = "ontop"
 
     @field_validator("ifp_service")
     @classmethod

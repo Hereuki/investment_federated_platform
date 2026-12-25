@@ -3,6 +3,9 @@ and compliance officers, and the restriction list of the compliance screen
 (api/query-api.md, sections 4 and 8).
 
     POST /v1/steward/sparql          section 8: one SELECT or ASK on the steward Ontop endpoints
+                                     (STEWARD_ENGINE=ontop, the default until branch 53)
+    POST /v1/steward/cypher          section 8.2 (branch 46): one read-only Cypher query on a
+                                     steward copy (STEWARD_ENGINE=neo4j); see steward_cypher below
     GET  /v1/steward/restrictions    section 8.1: the registry's restriction list (oversight only)
 
 Caller: oversight-service only, with a session token of kind steward. The sequence:
@@ -73,6 +76,11 @@ OVERSIGHT_MESSAGE = "This is for the compliance function only."
 NOT_ALLOWED_MESSAGE = "Only one read-only SELECT or ASK query is allowed."
 ALL_WALLS_MESSAGE = "This session is not an approved all-walls session."
 ONTOP_UNAVAILABLE_MESSAGE = "The steward view of the records cannot be reached."
+COPY_UNAVAILABLE_MESSAGE = "No steward copy of the records is ready."
+CYPHER_NOT_ALLOWED_MESSAGE = ("Only one read-only Cypher query is allowed: MATCH, OPTIONAL MATCH, WHERE, WITH, UNWIND, "
+                              "RETURN, ORDER BY, SKIP, LIMIT and EXISTS, COUNT or COLLECT subqueries.")
+OTHER_ENGINE_MESSAGE = "Nothing was found at this address."
+CYPHER_OPERATION = {"contract": "steward", "name": "cypher", "template_version": "free-form", "surface": "rest"}
 INTERNAL_MESSAGE = "An internal error occurred."
 
 
@@ -93,6 +101,8 @@ class StewardRuntime:
     policy: clients.Policy
     ontop: ServiceClient
     ontop_allwalls: ServiceClient
+    # STEWARD_ENGINE=neo4j: {"ro": (a, b), "allwalls": (a, b)} of the steward instances
+    neo4j: dict | None = None
     http: httpx.AsyncClient | None = None
     released: bool = False
     tasks: list = field(default_factory=list)
@@ -191,6 +201,123 @@ def _outcome(error: IfpError) -> str:
     return "error" if error.status >= 500 else "refused"
 
 
+# ------------------------------------------------------------------ steward copies (branch 46)
+
+
+def copy_unavailable() -> IfpError:
+    return IfpError(503, "steward_copy_unavailable", COPY_UNAVAILABLE_MESSAGE)
+
+
+def _typed_kind(value) -> str | None:
+    """What a typed value of the supervisor's answer is (api/neo4j-supervisor.md, 6.2)."""
+    if isinstance(value, dict):
+        keys = set(value)
+        if keys == {"id", "labels", "properties"} and isinstance(value["labels"], list) \
+                and isinstance(value["properties"], dict):
+            return "node"
+        if keys == {"type", "start", "end", "properties"} and isinstance(value["properties"], dict):
+            return "relationship"
+        if keys == {"nodes", "relationships"} and isinstance(value["nodes"], list) \
+                and isinstance(value["relationships"], list):
+            return "path"
+        return "map"
+    if isinstance(value, list):
+        return "list"
+    return None
+
+
+def _text(value) -> str:
+    flat = flatten(value)
+    return "null" if flat is None else flat
+
+
+def _props_text(props: dict) -> str:
+    return "{" + ", ".join(f"{key}: {_text(item)}" for key, item in sorted(props.items())) + "}"
+
+
+def flatten(value) -> str | None:
+    """The result rule, step 2 (api/query-api.md 8.2): every value as text. A node as its id and
+    its properties ("<id> {<key>: <value>, ...}", keys sorted); a relationship as its type, the
+    ids of its two ends and its properties; a path as the ids of its nodes in order; a list as its
+    items; a number as text; null as null."""
+    import json
+
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, float)):
+        return str(value)
+    kind = _typed_kind(value)
+    if kind == "node":
+        return f"{_text(value['id'])} {_props_text(value['properties'])}"
+    if kind == "relationship":
+        return f"{value['type']} {_text(value['start'])}->{_text(value['end'])} {_props_text(value['properties'])}"
+    if kind == "path":
+        return ", ".join(_text(item) for item in value["nodes"])
+    if kind == "list":
+        return json.dumps([flatten(item) for item in value], ensure_ascii=False)
+    if kind == "map":
+        return json.dumps({str(k): flatten(v) for k, v in value.items()}, ensure_ascii=False, sort_keys=True)
+    return str(value)
+
+
+def ids_in(value):
+    """The result rule, step 1: every id or text a typed value holds, recursively: a node's id
+    and its properties, a relationship's start, end and properties, the nodes of a path, every
+    item of a list and value of a map, every plain string (an address
+    https://ifp.example/id/<class>/<id> also gives its id)."""
+    if isinstance(value, str):
+        yield value
+        if value.startswith(ID_PREFIX):
+            yield value.rsplit("/", 1)[-1]
+        return
+    kind = _typed_kind(value)
+    if kind == "node":
+        yield from ids_in(value["id"])
+        yield from ids_in(list(value["properties"].values()))
+    elif kind == "relationship":
+        yield from ids_in([value["start"], value["end"]])
+        yield from ids_in(list(value["properties"].values()))
+    elif kind == "path":
+        yield from ids_in(value["nodes"])
+    elif kind == "list":
+        for item in value:
+            yield from ids_in(item)
+    elif kind == "map":
+        for item in value.values():
+            yield from ids_in(item)
+
+
+def cypher_row_is_restricted(row: list, addresses: set[str], entity_ids: set[str]) -> bool:
+    """A row is removed (not all walls) when any id or text in it equals a restricted id.
+    Known limit (test plan): an id hidden by a string function (substring, toLower) passes."""
+    return any(found in entity_ids or found in addresses for found in ids_in(row))
+
+
+def newest_ready(statuses: list[tuple[ServiceClient, dict | None]]) -> list[ServiceClient]:
+    """The instances to try, best first: state ready, the newer load_stamp.loaded_at first (the
+    other drains: drawing 07)."""
+    ready = []
+    for client, status in statuses:
+        stamp = (status or {}).get("load_stamp")
+        if (status or {}).get("state") == "ready" and isinstance(stamp, dict) and isinstance(stamp.get("loaded_at"), str):
+            ready.append((stamp["loaded_at"], client))
+    return [client for _, client in sorted(ready, key=lambda item: item[0], reverse=True)]
+
+
+def envelope_extras(identity: str) -> tuple[dict, dict]:
+    """The envelope field engine and the fact field marks (tokens.md 4.3, 4.4, from branch 45),
+    when this image's ifp_common.envelope knows them (integration/phase-h); else nothing."""
+    from ifp_common import envelope as envelope_module
+
+    body = {"engine": {"name": "neo4j", "version": "5.26.35", "gds": None, "slot": identity, "seed": None}} \
+        if "engine" in envelope_module._BODY_FIELDS else {}
+    fact = {"marks": []} if "marks" in envelope_module._FACT_FIELDS else {}
+    return body, fact
+
 # ------------------------------------------------------------------ the application
 
 
@@ -249,8 +376,9 @@ def create_steward_app(rt: StewardRuntime, *, start_tasks: bool = True) -> FastA
                 task.cancel()
             await asyncio.gather(*rt.tasks, return_exceptions=True)
             rt.tasks.clear()
+            extra = [c.aclose for pair in (rt.neo4j or {}).values() for c in pair]
             for closer in (rt.audit.aclose, rt.registry.aclose, rt.policy.aclose, rt.ontop.aclose,
-                           rt.ontop_allwalls.aclose, getattr(rt.session_client, "aclose", None)):
+                           rt.ontop_allwalls.aclose, getattr(rt.session_client, "aclose", None), *extra):
                 if closer is not None:
                     with contextlib.suppress(Exception):
                         await closer()
@@ -337,6 +465,8 @@ def create_steward_app(rt: StewardRuntime, *, start_tasks: bool = True) -> FastA
     async def steward_sparql(request: Request, caller: Caller = Depends(require_caller(CALLER)),
                              session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
         started = time.monotonic()
+        if settings.steward_engine != "ontop":                                         # branch 46
+            raise IfpError(404, "not_found", OTHER_ENGINE_MESSAGE)
         if session.kind != SESSION_KIND:                                                    # 3
             raise await refuse(request, caller, IfpError(403, "session_kind_not_allowed", KIND_MESSAGE))
         token, _ = bearer_token(request)
@@ -390,6 +520,159 @@ def create_steward_app(rt: StewardRuntime, *, start_tasks: bool = True) -> FastA
                 "versions": versions(rt.release), "facts": facts,
                 "withheld": {"items_outside_view": 0, "standing_restriction_notice": False},
                 "truncated": truncated, "origin": None,
+            })
+        except Exception as exc:
+            error = exc if isinstance(exc, IfpError) else IfpError(500, "internal_error", INTERNAL_MESSAGE)
+            if error is not exc:
+                log_event("internal_error", "error", exception=type(exc).__name__)
+            try:
+                await rt.audit.closed(opened, "query.closed", outcome=_outcome(error), reason_code=error.code,
+                                      ids={"decision_id": state["decision_id"]}, fields=_closed_fields(started=started))
+            except IfpError:
+                pass
+            error.audit_ref = opened
+            raise error from None
+        await rt.audit.closed(                                                                # 16
+            opened, "query.closed", ids={"decision_id": state["decision_id"]},
+            fields=_closed_fields(envelope_id=envelope_id, fact_count=len(facts), truncated=truncated, started=started),
+            payloads=[{"kind": "envelope", "json": envelope, "subjects": []}])
+        return JSONResponse(envelope)
+
+    # -------------------------------------------------------------- POST /v1/steward/cypher (46)
+
+    async def statuses(copy: str) -> list:
+        """GET /v1/status of both instances of one copy (a refusal or no answer: no status)."""
+        async def one(client: ServiceClient):
+            try:
+                response = await client.request("GET", "/v1/status")
+            except IfpError:
+                return client, None
+            if response.status_code != 200:
+                return client, None
+            try:
+                answer = response.json()
+            except ValueError:
+                return client, None
+            return client, answer if isinstance(answer, dict) else None
+
+        return list(await asyncio.gather(*(one(client) for client in rt.neo4j[copy])))
+
+    async def run_on_copy(token: str, query: str, all_walls: bool, limit: int, deadline: float) -> dict:
+        """The query on the ready instance with the newer load stamp; on the other ready one if
+        that one started to drain meanwhile (503 slot_not_ready)."""
+        order = newest_ready(await statuses("allwalls" if all_walls else "ro"))
+        if not order:
+            log_event("steward_copy_unavailable", "warning", copy="allwalls" if all_walls else "ro")
+            raise copy_unavailable()
+        for client in order:
+            remaining = int(deadline - time.monotonic())
+            if remaining < 1:
+                raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE)
+            try:
+                response = await client.request(
+                    "POST", "/v1/cypher", bearer=token,
+                    json={"query": query, "timeout_seconds": min(remaining, settings.query_timeout_seconds),
+                          "row_limit": min(limit + 1, settings.steward_row_limit)})
+            except IfpError:
+                log_event("steward_copy_unreachable", "warning", instance=client.audience)
+                continue
+            if response.status_code == 200:
+                try:
+                    answer = response.json()
+                except ValueError:
+                    raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
+                if not isinstance(answer, dict) or not isinstance(answer.get("rows"), list) \
+                        or not isinstance(answer.get("columns"), list) or not isinstance(answer.get("load_stamp"), dict):
+                    raise IfpError(500, "internal_error", INTERNAL_MESSAGE)
+                answer["_instance"] = client.audience
+                return answer
+            code = clients._error_code(response)
+            log_event("steward_copy_refused", "warning", instance=client.audience, status=response.status_code, code=code)
+            if response.status_code == 503 and code in ("slot_not_ready", "slot_loading", "slot_idle"):
+                continue
+            if response.status_code == 422 and code in ("cypher_rejected", "validation_failed"):
+                raise IfpError(422, "query_not_allowed", CYPHER_NOT_ALLOWED_MESSAGE)
+            if response.status_code in (403, 413, 502, 504):
+                try:
+                    error = response.json()["error"]
+                    raise IfpError(response.status_code, error["code"], error["message"])   # passed on unchanged
+                except (ValueError, KeyError, TypeError):
+                    pass
+            raise copy_unavailable()
+        raise copy_unavailable()
+
+    @app.post("/v1/steward/cypher")
+    async def steward_cypher(request: Request, caller: Caller = Depends(require_caller(CALLER)),
+                             session: SessionClaims = Depends(require_session(INSTANCE, check_open=True))):
+        """Section 8.2 (branch 46; drawing 07, steward route). The order of section 8, with Cypher:
+        3 kind steward; 6 query.opened (the text goes to audit-service in its payload, and only
+        there); 7 the body; all walls; 11 policy (the free-form steward kind); the query on the
+        ready steward instance with the newer load stamp, whose supervisor runs guards 1 to 4;
+        the result rule: values flattened to strings and, not all walls, every row naming a
+        restricted entity removed; 15 envelope, its time pair the copy's load time; 16
+        query.closed."""
+        started = time.monotonic()
+        if settings.steward_engine != "neo4j":
+            raise IfpError(404, "not_found", OTHER_ENGINE_MESSAGE)
+        if session.kind != SESSION_KIND:                                                    # 3
+            raise await refuse(request, caller, IfpError(403, "session_kind_not_allowed", KIND_MESSAGE))
+        token, _ = bearer_token(request)
+        raw = await request.body()
+        body, parsed = parse_body(raw) if len(raw) <= 64 * 1024 else (None, False)
+        opened = await rt.audit.opened(                                                      # 6
+            "query.opened", session_token=token, ids={"operation": "steward/cypher"},
+            fields={"surface": "rest", "caller": caller.identity, "instance": INSTANCE, "kind": "steward_cypher"},
+            payloads=[parameters_payload(raw, body, parsed)])
+        state: dict = {"decision_id": None}
+        try:
+            if not parsed:
+                raise invalid()
+            query, all_walls, limit = check_body(body, settings.steward_row_limit)          # 7
+            if all_walls and not all_walls_holds(session):
+                raise IfpError(403, "all_walls_not_approved", ALL_WALLS_MESSAGE)
+            try:
+                # request.kind steward_cypher (api/opa-policy.md; the rego gains it at
+                # integration/phase-h, beside steward_sparql until 54).
+                state["decision_id"] = await ask_policy(caller, session, "cypher", "steward_cypher", all_walls)  # 11
+            except IfpError as error:
+                state["decision_id"] = getattr(error, "decision_id", None)
+                raise
+            deadline = started + settings.query_timeout_seconds + 5
+            try:
+                async with asyncio.timeout(settings.query_timeout_seconds + 5):
+                    answer = await run_on_copy(token, query, all_walls, limit, deadline)
+            except TimeoutError:
+                raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE) from None
+            columns = [str(name) for name in answer["columns"]]
+            raw_rows = [row for row in answer["rows"] if isinstance(row, list) and len(row) == len(columns)]
+            if len(raw_rows) != len(answer["rows"]):
+                raise IfpError(500, "internal_error", INTERNAL_MESSAGE)
+            if not all_walls:                                                                # the result rule
+                addresses, entity_ids = restricted_addresses(await restrictions("active"))
+                raw_rows = [row for row in raw_rows if not cypher_row_is_restricted(row, addresses, entity_ids)]
+            truncated = bool(answer.get("truncated")) or len(raw_rows) > limit
+            rows = [{name: flatten(value) for name, value in zip(columns, row)} for row in raw_rows[:limit]]
+            load = answer["load_stamp"]
+            loaded_at = load.get("loaded_at") if isinstance(load.get("loaded_at"), str) else None
+            body_extra, fact_extra = envelope_extras(answer["_instance"])
+            envelope_id = ids.new_id("env")
+            facts = [{
+                "fact_id": f"{envelope_id}:{number}", "statement": f"Row {number} of a steward query.",
+                "subject": {"class": None, "id": None, "label": None}, "values": row,
+                "provenance": dict(NO_PROVENANCE), "live": False, **fact_extra,
+            } for number, row in enumerate(rows, start=1)]
+            stamp = now()
+            known_at = loaded_at or ts(stamp)
+            envelope = sign_envelope({                                                       # 15
+                "envelope_id": envelope_id, "kind": "graph", "cell": settings.ifp_cell, "region": settings.ifp_region,
+                "signer": INSTANCE, "issued_at": ts(stamp), "session_id": session.sid, "run_id": session.run,
+                "audit_ref": opened, "operation": dict(CYPHER_OPERATION), "build": None,
+                # The copy's slice was frozen at load: every answer shows the load time.
+                "time_pair": {"mode": "latest", "as_of": known_at[:10], "known_at": known_at},
+                "versions": dict(versions(rt.release), mapping=None),
+                "facts": facts,
+                "withheld": {"items_outside_view": 0, "standing_restriction_notice": False},
+                "truncated": truncated, "origin": None, **body_extra,
             })
         except Exception as exc:
             error = exc if isinstance(exc, IfpError) else IfpError(500, "internal_error", INTERNAL_MESSAGE)
@@ -518,7 +801,7 @@ def build_steward_runtime(settings, folder: str = GENERATED_DIR) -> StewardRunti
     keyset = read_keys(settings)
     release = read_release(folder)
     timeout = settings.query_timeout_seconds + 5
-    log_event("start_prepared", release=release.get("release"), mode="steward")
+    log_event("start_prepared", release=release.get("release"), mode="steward", engine=settings.steward_engine)
     return StewardRuntime(
         settings=settings, keyset=keyset, release=release, audit=AuditClient(settings.audit_url),
         session_client=service_client("session-service", settings.session_url),
@@ -526,7 +809,27 @@ def build_steward_runtime(settings, folder: str = GENERATED_DIR) -> StewardRunti
         policy=clients.Policy(settings.opa_url),
         ontop=ServiceClient("ontop-steward", settings.steward_ontop_url, timeout=timeout),
         ontop_allwalls=ServiceClient("ontop-steward-allwalls", settings.steward_allwalls_ontop_url, timeout=timeout),
+        neo4j=neo4j_clients(settings, timeout) if settings.steward_engine == "neo4j" else None,
     )
+
+
+def neo4j_clients(settings, timeout: float) -> dict:
+    """The four steward instances (branch 46). The assertion audience is the instance's identity,
+    the host name of its URL without the cell: neo4j-steward-a-eu -> neo4j-steward-a."""
+    from urllib.parse import urlsplit
+
+    def pair(urls: str, prefix: str) -> tuple:
+        clients_ = []
+        for letter, url in zip("ab", (u.strip() for u in urls.split(",") if u.strip())):
+            host = urlsplit(url).hostname or ""
+            identity = f"{prefix}-{letter}"
+            if host not in (identity, f"{identity}-{settings.ifp_cell}"):
+                raise StartProblem(f"the steward instance URL {url} is not {identity} (STEWARD_*NEO4J_URLS, a then b).")
+            clients_.append(ServiceClient(identity, url, timeout=timeout))
+        return tuple(clients_)
+
+    return {"ro": pair(settings.steward_neo4j_urls, "neo4j-steward"),
+            "allwalls": pair(settings.steward_allwalls_neo4j_urls, "neo4j-steward-allwalls")}
 
 
 def build_steward_app(settings):

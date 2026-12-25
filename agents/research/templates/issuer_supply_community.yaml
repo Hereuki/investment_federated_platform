@@ -1,0 +1,25 @@
+# An algorithm template (kind algorithm, branch 48); no Cypher file (see issuer_supply_paths.yaml).
+operation: issuer_supply_community
+version: 1.0.0
+kind: algorithm
+summary: The supply communities of the issuers of this view.
+description: >-
+  Splits the supply network of this view (issuers and their supply links, in either direction)
+  into communities with the Louvain method and returns every issuer with its community. A
+  community is named by its canonical id, the smallest id of its members, so that two loads of the
+  same view give the same name.
+parameters: []
+algorithm:
+  name: louvain
+  subgraph: supply_network
+  parameters: { maxLevels: 10, maxIterations: 10 }
+node_cap: 5000
+result:
+  subject: { var: member, class: ifp:Issuer, label: "{member_name}" }
+  columns:
+    - { name: community,      var: community,      type: entity }
+    - { name: member,         var: member,         type: entity }
+    - { name: community_size, var: community_size, type: integer }
+  statement: "{member_name} belongs to the supply community of {community} ({community_size} members)."
+  limit: 500
+aggregate: false

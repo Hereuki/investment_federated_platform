@@ -175,6 +175,19 @@ class they use is still drawn (see README, "The look"); the legend and the detai
 sit outside `figure.graph`, so its node and link selectors and the pan from its top left corner
 still hold; the Agent and Time chips are still native selects. To be run by the gate after P1.
 
+## Branch 48: the marks of graph answers
+
+Plan entry 48: "the portal shows the marks derived, model-derived and 'stopped at the budget' on the
+Facts and Graph tabs". The fields are those of `tokens.md` 4.3 and 4.4 (branch 41): a fact's `marks`
+(`[]`, `["derived"]`, `["derived", "model-derived"]`; any other text dropped, a missing field `[]`) and
+an envelope's `completion` (`{state, reason, steps_reached}`; shown when `state` is `stopped`, at the
+budget or at the node cap).
+
+| Id | What | Where | Result |
+|---|---|---|---|
+| WEB-30 (L1, proposed id) | the reader keeps only the known marks and reads a stopped `completion`; the Facts tab shows `derived`, `model-derived` and "stopped at the budget, N steps reached" (or "at the node cap") as badges on the facts they belong to; the Graph tab says each mark once above the picture, and nothing for plain facts | `src/answer/marks.test.tsx` (4 tests) | pass (L1, `--target test`: 16 files, 258 tests) |
+| WEB-30 (L4) | the same on a Research answer of the running platform (research-q16, q22) | the e2e job, after integration | expected to fail until integration/phase-h (query-api of branch 45 writes the fields) |
+
 ## Not in this branch
 
 | Case | Delivered by |

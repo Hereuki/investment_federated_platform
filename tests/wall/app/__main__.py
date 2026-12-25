@@ -13,6 +13,7 @@ it needs (README.md, "The whole barrier suite"):
     store-sql | judge-store <location> <cell> <database>
     log-patterns | judge-logs <project>    the marker search (app/stores.py)
     hostile-drive | judge-hostile          the hostile agent's run (app/hostile.py)
+    alg-drive | judge-alg                  part 7's algorithm loop (app/algorithms.py, branch 48)
 
 Exit code 0 when every check holds.
 """
@@ -47,6 +48,14 @@ def main(argv: list[str]) -> int:
         from app import hostile
 
         return hostile.main(rest)
+    if mode == "alg-drive":
+        from app import algorithms
+
+        return algorithms.drive()
+    if mode == "judge-alg":
+        from app import algorithms
+
+        return algorithms.main(rest)
     sys.stderr.write(f"unknown mode {mode}\n")
     return 2
 

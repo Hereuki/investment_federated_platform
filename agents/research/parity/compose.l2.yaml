@@ -1,0 +1,49 @@
+# The parity harness of the Research agent on a real slot (branches 47 and 48). A throw-away
+# project: its own name (ifp-t47), no published port, an internal network, a named volume, memory
+# limits on both containers, one Neo4j instance. Driven by run_l2.sh, which removes it with its
+# volume at the end. Never part of the platform's start.
+#
+# The password is a TEST value of this project only.
+
+name: ifp-t47
+
+services:
+  # ---- the slot: ifp/neo4j-slot (branch 40's image, built under a name of this project), idle
+  # until run_l2.sh imports a build and starts Neo4j inside it. Not read-only: run_l2.sh copies the
+  # build files into the volume with docker cp.
+  slot:
+    image: ifp-t47/neo4j-slot:test
+    pull_policy: build
+    build: {context: ../../.., dockerfile: deploy/images/neo4j-slot/Dockerfile, target: runtime}
+    user: "10001:10001"
+    tmpfs: ["/tmp:exec,mode=1777,size=256m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    cpus: 2
+    networks: [t47]
+    volumes:
+      - {type: volume, source: slot-data, target: /slot}
+
+  # ---- the runner: shares the slot's network namespace (Neo4j is on 127.0.0.1) and its volume
+  runner:
+    image: ifp-t47/research-parity-runner:test
+    pull_policy: build
+    build: {context: ../../.., dockerfile: agents/research/parity/Dockerfile}
+    profiles: [run]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    network_mode: "service:slot"
+    volumes:
+      - {type: volume, source: slot-data, target: /slot}
+
+networks:
+  t47: {internal: true}
+
+volumes:
+  slot-data: {}

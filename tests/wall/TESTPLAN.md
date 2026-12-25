@@ -179,6 +179,20 @@ steward endpoints in part 3 and in the design 14 route lines). DBS-17 and DBS-18
 both forms: the staging schemas and their readers `r_<hex>` stay permanently (the owner), and so does the
 store search of `serving-db`.
 
+### Part 7 as built in branch 48: how NW-24 and NW-26 get a Research session
+
+`app/algorithms.py`, run by `hostile.sh` after the hostile agent's judge (`ALG_LOOP=0` leaves it out).
+The plan leaves open how this case gets a Research session: the hostile agent runs as the client agent,
+whose token is refused every Research operation (ART-31), so the loop is driven through the front door
+by `ravi.research` (eu-public: research-q20, an algorithm template, asked `ALG_LOOPS` times, 12 by
+default, in one conversation) while `rita.research` (eu-rl01) asks it twice in parallel beside it.
+ALG-01 the loop stops at a limit (429 `graph_call_cap_reached`: `graph_calls_per_session` or
+`algorithm_calls_per_person_per_hour`; or 429 `algorithm_busy`), no 5xx;
+ALG-02 the other person's two turns end; ALG-03 no turn ends `failed`. Reported as xfail, expected to
+fail until integration/phase-h (limits: branch 45; the operation: 48; Research on Neo4j: 47), until
+`ALG_GATE=1` is set at the gate. L1: `tests/test_parts.py` (the judge at the gate and before it):
+29 passed.
+
 ## Not in this suite
 
 - `services/oversight-service` case 23 (the barrier behind the role gate): it needs

@@ -1,0 +1,34 @@
+# An algorithm template (kind algorithm, branch 48; generated-layout.md 4.4 "Algorithm templates"):
+# the team names the algorithm, the subgraph type of the contract and the parameters only. There
+# is no Cypher file: the compiler writes the count (size rule), the projection from the
+# deny-filtered input with the :Build match, the estimate, the stream call and the mapping back.
+operation: issuer_supply_paths
+version: 1.0.0
+kind: algorithm
+summary: Supply paths from one issuer to another.
+description: >-
+  Finds up to three of the shortest chains of supply links that lead from the first issuer to
+  the second, as of the view's time pair, at any depth: the first issuer supplies an issuer that
+  supplies another, and so on, until the second issuer. One row per issuer on each path, the
+  shortest path first; the cost is the number of steps. No row means that no chain of supply
+  links leads from one to the other in this view.
+parameters:
+  - { name: source, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the issuer the paths start from (the supplier end), for example ISS-GL-0005" }
+  - { name: target, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the issuer the paths end at (the customer end), for example ISS-GL-0042" }
+algorithm:
+  name: yens
+  subgraph: supply_chain
+  parameters: { k: 3 }
+node_cap: 5000
+result:
+  subject: { var: node, class: ifp:Issuer, label: "{node_name}" }
+  columns:
+    - { name: path, var: path, type: integer }
+    - { name: step, var: step, type: integer }
+    - { name: node, var: node, type: entity }
+    - { name: cost, var: cost, type: decimal, scale: 3 }
+  statement: "Path {path}, step {step}: {node_name} (cost so far {cost})."
+  limit: 40
+aggregate: false

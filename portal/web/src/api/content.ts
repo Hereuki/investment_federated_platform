@@ -21,7 +21,14 @@ export interface Fact {
   values: Record<string, string | number | boolean | null>;
   provenance: Provenance;
   live: boolean;
+  /** tokens.md 4.4 (branch 41): [] for an ordinary fact, ["derived"] for a value computed at
+   * question time (reach, path, community, neighbour similarity), ["derived", "model-derived"] for
+   * a similarity by embedding. Any other text is dropped; a missing field (older envelopes) is []. */
+  marks: FactMark[];
 }
+
+export type FactMark = "derived" | "model-derived";
+const FACT_MARKS: readonly string[] = ["derived", "model-derived"];
 
 export interface TimePair {
   mode: string;
@@ -35,6 +42,9 @@ export interface Envelope {
   time_pair: TimePair | null;
   facts: Fact[];
   origin: { cell: string; region: string } | null;
+  /** tokens.md 4.3 `completion` (branch 41): a traversal that stopped (at the budget or at the
+   * node cap) and the steps it reached. Null when complete, not a traversal, or missing. */
+  stopped: { reason: "budget" | "node_cap" | null; steps: number } | null;
 }
 
 export interface EvidenceItem {
@@ -144,6 +154,7 @@ export function readFact(value: unknown): Fact | null {
       synthetic: p?.synthetic === true,
     },
     live: f.live === true,
+    marks: list(f.marks).filter((x): x is FactMark => typeof x === "string" && FACT_MARKS.includes(x)),
   };
 }
 
@@ -162,8 +173,18 @@ export function readEvidenceItem(value: unknown): EvidenceItem | null {
       time_pair: tp ? { mode: str(tp.mode) ?? "", as_of: str(tp.as_of), known_at: str(tp.known_at) } : null,
       facts: list(e.facts).map(readFact).filter((x): x is Fact => x !== null),
       origin: origin ? { cell: str(origin.cell) ?? "", region: str(origin.region) ?? "" } : null,
+      stopped: stoppedOf(e.completion),
     },
   };
+}
+
+/** An envelope's `completion` {state, reason, steps_reached}: set only when the state is "stopped". */
+function stoppedOf(value: unknown): Envelope["stopped"] {
+  const c = obj(value);
+  if (!c || c.state !== "stopped") return null;
+  const steps = num(c.steps_reached);
+  const reason = c.reason === "budget" || c.reason === "node_cap" ? c.reason : null;
+  return { reason, steps: steps === null ? 0 : Math.max(0, Math.trunc(steps)) };
 }
 
 export function readCitation(value: unknown): Citation | null {

@@ -10,3 +10,15 @@ session_ttl_seconds: 600
 xregion_min_group_size: 5                 # a total over fewer records is never returned
 xregion_sessions_per_person_per_day: 20   # cross-region sessions one person may open in this cell per day
 xregion_queries_per_session: 3            # totals one cross-region session may ask for
+
+# Drawing 07 (Neo4j), the owner's final values; one source for the policy engine, the query API
+# instances, llm-gateway and the agent runtime (branch 45: the settings these replace are gone).
+operation_budget_seconds: 20              # one traversal or algorithm; look-ups keep QUERY_TIMEOUT_SECONDS
+algorithm_lock_wait_seconds: 3            # one algorithm at a time per cell; the others wait this long, then 429 algorithm_busy
+transaction_margin_seconds: 10            # a slot's db.transaction.timeout = budget + this (GDS stops about 5 s late)
+graph_operations_per_session: 4           # traversals and algorithms one session may run
+graph_operations_per_person_per_day: 100  # traversals and algorithms one person may run in this cell per day
+local_facts_per_envelope: 12              # facts of one envelope shown to the local model (the envelope keeps every fact)
+local_results_reserve_chars: 3000         # characters of results per turn: the reserve inside the prompt budget
+local_prompt_budget_chars: 9000           # largest transcript the local route accepts
+agent_guided_max_operations: 4            # operations of one guided run, name look-ups included

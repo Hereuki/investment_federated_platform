@@ -76,9 +76,19 @@ def test_the_data_holds_every_key_of_the_layout(policy_data):
     }
 
 
-def test_caps_are_the_nine_numbers_of_caps_yaml(policy_data):
+def test_caps_are_the_eighteen_numbers_of_caps_yaml(policy_data):
     assert policy_data["caps"] == load_yaml("policy/caps.yaml")
-    assert len(policy_data["caps"]) == 9
+    assert len(policy_data["caps"]) == 18
+
+
+def test_the_caps_of_drawing_07_have_the_owners_final_values(policy_data):
+    """Branch 45: one source for the Neo4j path, the gateway's local route and the runtime."""
+    caps = policy_data["caps"]
+    assert (caps["operation_budget_seconds"], caps["algorithm_lock_wait_seconds"]) == (20, 3)
+    assert (caps["local_facts_per_envelope"], caps["local_results_reserve_chars"],
+            caps["local_prompt_budget_chars"], caps["agent_guided_max_operations"]) == (12, 3000, 9000, 4)
+    assert caps["transaction_margin_seconds"] >= 5  # GDS stops about 5 s late (left-out.md 24)
+    assert caps["graph_operations_per_session"] >= 1 and caps["graph_operations_per_person_per_day"] >= 1
 
 
 def test_contracts_are_every_agent_and_system_contract(policy_data):
@@ -185,6 +195,8 @@ BROKEN = {
     "last_rule_not_catch_all": ("policy/model_routing.yaml", lambda d: d["rules"].pop()),
     "cap_missing": ("policy/caps.yaml", lambda d: d.pop("build_row_cap")),
     "cap_not_a_number": ("policy/caps.yaml", lambda d: d.update(build_row_cap="many")),
+    "cap_of_the_gateway_missing": ("policy/caps.yaml", lambda d: d.pop("local_facts_per_envelope")),
+    "reserve_not_below_budget": ("policy/caps.yaml", lambda d: d.update(local_results_reserve_chars=9000)),
     "wall_unknown_kind": ("policy/walls.yaml", lambda d: d["walls"][0].update(kind="chinese")),
 }
 

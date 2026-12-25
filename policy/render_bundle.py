@@ -56,6 +56,11 @@ CAPS = {
     "build_row_cap", "chain_depth_cap", "slots_per_cell", "requested_builds_per_person_per_day",
     "requested_build_ttl_hours", "session_ttl_seconds", "xregion_min_group_size",
     "xregion_sessions_per_person_per_day", "xregion_queries_per_session",
+    # drawing 07 (branch 45)
+    "operation_budget_seconds", "algorithm_lock_wait_seconds", "transaction_margin_seconds",
+    "graph_operations_per_session", "graph_operations_per_person_per_day",
+    "local_facts_per_envelope", "local_results_reserve_chars", "local_prompt_budget_chars",
+    "agent_guided_max_operations",
 }
 SLUG = re.compile(r"^[a-z0-9]+$")
 NAME = re.compile(r"^[a-z][a-z0-9_-]*$")
@@ -247,6 +252,8 @@ def policy_data(root: str) -> dict:
     _need(set(caps) == CAPS, f"policy/caps.yaml: the caps are exactly {sorted(CAPS)}")
     _need(all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in caps.values()),
           "policy/caps.yaml: every cap is a positive integer")
+    _need(caps["local_results_reserve_chars"] < caps["local_prompt_budget_chars"],
+          "policy/caps.yaml: local_results_reserve_chars is smaller than local_prompt_budget_chars")
 
     return {
         "ifp": {

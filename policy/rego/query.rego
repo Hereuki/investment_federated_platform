@@ -30,7 +30,7 @@ input_valid(inp) if {
 		"sid", "kind", "sub_type", "roles", "agent", "projection", "contract", "holder",
 		"wall_scope", "walls", "all_walls", "region", "purpose", "tp", "flags",
 	})
-	keys_are(inp.request, {"contract", "operation", "kind", "surface", "all_walls"})
+	request_keys_valid(inp.request)
 	{"eu": "EU", "us": "US"}[inp.cell] == inp.region
 	is_string(inp.instance)
 	is_string(inp.caller)
@@ -44,11 +44,26 @@ input_valid(inp) if {
 	is_object(inp.session.flags)
 	is_string(inp.request.contract)
 	is_string(inp.request.operation)
-	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_sparql", "restriction_list", "restriction_check"}
+	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_sparql", "restriction_list", "restriction_check", "traversal", "algorithm"}
 	inp.request.surface in {"rest", "mcp"}
 	is_boolean(inp.request.all_walls)
 	build_valid(inp.build)
 }
+
+# The request: its five fields; a traversal or algorithm also carries `calls`, the calls of its
+# kind the session and the person made before this one (counted by the query API instance).
+request_keys_valid(r) if keys_are(r, {"contract", "operation", "kind", "surface", "all_walls"})
+
+request_keys_valid(r) if {
+	keys_are(r, {"contract", "operation", "kind", "surface", "all_walls", "calls"})
+	r.kind in graph_kinds
+	keys_are(r.calls, {"session", "person_today"})
+	is_number(r.calls.session)
+	is_number(r.calls.person_today)
+}
+
+# The kinds of drawing 07 that run on a Neo4j slot only, with their own budget and limits.
+graph_kinds := {"traversal", "algorithm"}
 
 build_valid(b) if is_null(b)
 
@@ -71,8 +86,8 @@ kind_of_instance(instance) := {
 # Which request kinds an instance serves. steward-query and xregion-query are held to their
 # kinds by the checks steward_session_required and aggregate_only below.
 kinds_of_instance(instance) := {
-	"query-api": {"template", "platform", "other_region", "restriction_check"},
-	"systems-query": {"template", "platform"},
+	"query-api": {"template", "platform", "other_region", "restriction_check", "traversal", "algorithm"},
+	"systems-query": {"template", "platform", "traversal", "algorithm"},
 }[instance]
 
 steward_mode(inp) if inp.instance == "steward-query"
@@ -215,7 +230,7 @@ deny contains "operation_not_in_contract" if {
 }
 
 operation_holds(inp) if {
-	inp.request.kind in {"template", "aggregate", "other_region"}
+	inp.request.kind in {"template", "aggregate", "other_region", "traversal", "algorithm"}
 	inp.request.operation in contract(inp).operations
 }
 
@@ -231,7 +246,7 @@ operation_holds(inp) if {
 
 # ---------------------------------------------------------------- the build
 
-build_needed(inp) if inp.request.kind in {"template", "aggregate"}
+build_needed(inp) if inp.request.kind in {"template", "aggregate", "traversal", "algorithm"}
 
 build_needed(inp) if {
 	inp.request.kind == "platform"
@@ -273,6 +288,24 @@ build_time_pair_holds(inp) if {
 deny contains "live_needs_latest" if {
 	input.request.operation == "latest_value"
 	not input.session.tp.mode == "latest"
+}
+
+# ---------------------------------------------------------------- calls of the graph kinds (drawing 07)
+
+# A traversal or algorithm names the calls made before it; without them it is refused.
+deny contains "input_invalid" if {
+	input.request.kind in graph_kinds
+	not is_object(object.get(input.request, "calls", null))
+}
+
+deny contains "operation_calls_exceeded" if {
+	input.request.kind in graph_kinds
+	input.request.calls.session >= data.ifp.caps.graph_operations_per_session
+}
+
+deny contains "operation_calls_exceeded" if {
+	input.request.kind in graph_kinds
+	input.request.calls.person_today >= data.ifp.caps.graph_operations_per_person_per_day
 }
 
 # ---------------------------------------------------------------- instance-specific rules

@@ -382,3 +382,69 @@ test_restriction_list_on_query_api_denied if {
 	])
 	denied_including(inp, "instance_kind_mismatch")
 }
+
+# ---------------------------------------------------------------- the graph kinds (drawing 07, branch 45)
+#
+# POL cases for request.kind traversal and algorithm: allowed for an operation of the contract
+# with a build and the calls made before; refused without the calls, above the cap per session
+# or per person, without a build, on xregion-query (aggregate only).
+
+graph_request(kind, session_calls, person_calls) := json.patch(fx.agent_template, [
+	{"op": "replace", "path": "/request/kind", "value": kind},
+	{"op": "add", "path": "/request/calls", "value": {"session": session_calls, "person_today": person_calls}},
+])
+
+test_graph_traversal_allowed if {
+	allowed(graph_request("traversal", 0, 0))
+}
+
+test_graph_algorithm_allowed_below_both_caps if {
+	allowed(graph_request("algorithm", data.ifp.caps.graph_operations_per_session - 1,
+		data.ifp.caps.graph_operations_per_person_per_day - 1))
+}
+
+test_graph_kind_without_calls_denied if {
+	denied_including(patch(fx.agent_template, "/request/kind", "traversal"), "input_invalid")
+}
+
+test_graph_calls_on_a_lookup_denied if {
+	inp := json.patch(fx.agent_template, [{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}}])
+	denied_including(inp, "input_invalid")
+}
+
+test_graph_calls_of_another_shape_denied if {
+	inp := json.patch(graph_request("algorithm", 0, 0), [{"op": "replace", "path": "/request/calls", "value": {"session": 0}}])
+	denied_including(inp, "input_invalid")
+}
+
+test_graph_session_cap_reached_denied if {
+	denied_with(graph_request("algorithm", data.ifp.caps.graph_operations_per_session, 0), {"operation_calls_exceeded"})
+}
+
+test_graph_person_cap_reached_denied if {
+	denied_with(graph_request("traversal", 0, data.ifp.caps.graph_operations_per_person_per_day), {"operation_calls_exceeded"})
+}
+
+test_graph_kind_needs_a_build if {
+	denied_including(patch(graph_request("traversal", 0, 0), "/build", null), "build_required")
+}
+
+test_graph_kind_operation_of_another_contract_denied if {
+	denied_including(patch(graph_request("algorithm", 0, 0), "/request/operation", "no_such_operation"), "operation_not_in_contract")
+}
+
+test_graph_kind_on_the_systems_door_allowed if {
+	inp := json.patch(fx.system_template, [
+		{"op": "replace", "path": "/request/kind", "value": "algorithm"},
+		{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}},
+	])
+	allowed(inp)
+}
+
+test_graph_kind_on_xregion_denied if {
+	inp := json.patch(fx.xregion_aggregate, [
+		{"op": "replace", "path": "/request/kind", "value": "algorithm"},
+		{"op": "add", "path": "/request/calls", "value": {"session": 0, "person_today": 0}},
+	])
+	denied_including(inp, "aggregate_only")
+}

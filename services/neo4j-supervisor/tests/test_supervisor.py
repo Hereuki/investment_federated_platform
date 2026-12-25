@@ -806,10 +806,18 @@ class SettingsAndProcess(unittest.TestCase):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     def test_c3_a_wrong_setting_stops_the_start_with_exit_code_2(self):
-        process = self.run_supervisor(dict(support.SLOT_ENV, NEO4J_MODE="steward"))
+        process = self.run_supervisor(dict(support.SLOT_ENV, NEO4J_MODE="dev"))
         out, err = process.communicate(timeout=30)
         self.assertEqual(process.returncode, 2)
         self.assertIn(b"NEO4J_MODE", err)
+
+    def test_c3_steward_mode_without_its_settings_stops_the_start_with_exit_code_2(self):
+        # Since branch 46 steward is a mode of the same image: __main__ hands it to the steward
+        # package, whose own settings (STEWARD_COPY_ROLE, ...) a slot's environment lacks.
+        process = self.run_supervisor(dict(support.SLOT_ENV, NEO4J_MODE="steward"))
+        out, err = process.communicate(timeout=30)
+        self.assertEqual(process.returncode, 2)
+        self.assertIn(b"STEWARD_COPY_ROLE", err)
 
     def test_c8_the_process_waits_for_the_keys_serves_idle_and_ends_with_0_on_sigterm(self):
         import tempfile

@@ -94,6 +94,7 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 | QRY-16 over MCP | L1 | `test_qry16_latest_value_as_an_mcp_tool_gives_the_same_fact` (integration of 26 and 30) | pass |
 | QRY-16, case 20 | L1 | `tests/test_latest_value.py::test_qry16_*`: one live fact (statement, subject, values, provenance, `live: true`), the audit pair; a fixed time pair 409 `live_needs_latest` before anything is read | pass |
 | QRY-17, case 20 | L1 | `test_qry17_*`, `test_case_20_*`: the mark behind M-EU-002 from eu-m001 gives no fact; the mark of M-EU-001 in eu-m001 one fact, in eu-public none; the walls passed to live-db are the token's | pass |
+| branch 39, cross_region false | L1 | `test_agents.py::test_a_total_that_stays_in_its_cell_has_no_other_region_path`: the other-region path of `research/issuer_count` (a total with `cross_region: false`, generated-layout.md 4.4) is 404 `not_found` | pass (L1, branch 39: 426 passed, 2 xfailed; 141 s) |
 | more of 6.3 | L1 | absent series; the walls checked in code; restriction; DBL-14 (live-db down: 503 `live_db_unavailable`, a template still answered); `freshness_ok` false for an old value (ATR-07); parameters outside the schema; the probe; no live build; ask-service and another contract refused; decimals; the walls literal; the reader made from the settings | pass |
 | QRY-16, QRY-17, TIN-12, DBL-14 on the platform | L4 | `services/tick-ingest/checks/stack_check.sh`, steps 3 and 5 (the real live-db under row-level security) | pass (integration of phase D, full stack `ifp-main`) |
 

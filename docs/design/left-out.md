@@ -176,25 +176,32 @@ compliance before real data.
     Nothing is invented and every figure is cited, but the answer is misleading by omission. Options: a
     template for the reach table, a sentence in the Research instructions, or accept for the demo.
     **Decided 2026-12-24: to build:** an approved query template for the reach table (suppliers' suppliers),
-    so the question is answered.
+    so the question is answered. **Built in branch 39:** `issuer_suppliers_of_suppliers` (it walks the two
+    `suppliesTo` steps; the reach tables stay unmapped, layout 4.3), routing entry `research-q11`, and one
+    planted link so the demo has a second step (Meridian Power SA supplies Cobalt, demo-world 7.1).
 17. **ATR-05: a price for an earlier date.** The local route plans in `guided` mode: the routing entry picks
     the operation. The latest-price question for an earlier date (with "Build one") routes to `latest_value`
     and is refused `live_needs_latest` instead of reading closing prices with `series_at`. A routing entry
     for earlier-date prices, or `LOCAL_PLAN_MODE=model` (tool calls by the 4B model: 0.88 the expected
     operation), would close it. **Decided 2026-12-24: to build:** a routing entry that sends price questions
-    for an earlier date to `series_at` (closing prices).
+    for an earlier date to `series_at` (closing prices). **Built in branch 39:** `time: fixed` routing
+    entries (layout 4.5), `trading-q3-fixed`; the guided plan takes the entry of the token's time mode.
 18. **"No model permitted" cannot happen in this build** (WEB-15): the local route is always available and
     every rule of the routing table permits it; with the policy engine stopped a turn ends
     `policy_unavailable` before any route is asked. The refusal is proven at L1 only. Confirm this is
     intended, or say when a cell should have no permitted model (for example a local model that is down).
     **Decided 2026-12-24: to build:** the gateway reports the local route unavailable while the local model
-    server is down, so the turn ends with this refusal; WEB-15 then causes it for real.
+    server is down, so the turn ends with this refusal; WEB-15 then causes it for real. **Built in branch
+    39:** the gateway's health check of `local-llm-<cell>` (`LOCAL_HEALTH_INTERVAL_SECONDS`), case 29;
+    `tests/e2e/checks/web15_refusals.sh` causes the case (the gate runs it).
 19. **Base images by tag.** `python:3.13-slim`, `node:26-alpine`, `caddy:2.11`, `pgvector/pgvector`,
     `openpolicyagent/opa`, Keycloak, Kafka and the embedding server are pinned by tag, not by digest (Ontop and
     llama.cpp are by digest):
     a clean build on another day may get other patch levels (this run pulled a newer `python:3.13-slim` than
     the one cached before). Pin by digest, or accept. **Decided 2026-12-24: to build:** every base image
-    pinned by digest; digests are changed on purpose when upgrading.
+    pinned by digest; digests are changed on purpose when upgrading. **Built in branch 39:** every
+    `FROM`, `COPY --from` and test `image:` names `<tag>@<digest>` (`topology.yaml`
+    `images.base_images`, Kafka and the embedding server `pin: digest`), checked by CPS-31.
 20. **Test cases the inventory found without their own test** (`python tools/test_inventory.py`, branch 37;
     definition of done, item 8). Not left out on purpose, not written: CPS-09 (every allowed call has a
     shared network) and CPS-16 (what `docker compose up portal-eu ask-service-eu` starts); AUD-15 (the audit
@@ -207,7 +214,9 @@ compliance before real data.
     TESTPLANs (keys-init, preflight, volumes-init) number their cases `01`, `02`, ... and do not name the
     plan's JKI, JPF and JVI ids. Decide which to write, or accept the list. **Decided 2026-12-24: to build:**
     the security cases DBO-09, DBO-11, DBO-12, ONT-21, CPS-09 and AUD-15; the rest stay listed (covered in
-    substance elsewhere, or search quality only).
+    substance elsewhere, or search quality only). **Built in branch 39:** CPS-09 (L1, `tests/compose`),
+    AUD-15 (L3, `services/ask-service/checks/l3.sh`), DBO-09, DBO-11, DBO-12 (`portal/api/checks/stack_dbo.sh`)
+    and ONT-21 (`services/query-api/checks/ont21_check.sh`) at L4, run by the gate.
 21. **The hostile agent in the profile `test`** - decided by the owner in branch 37: `agent-hostile-<cell>`
     has a profile of its own, `hostile`, that only `tests/wall/hostile.sh` starts. (Found on the clean run:
     `docker compose --profile test up`, the hosted path's command, started it beside the real Client agent
@@ -218,4 +227,6 @@ compliance before real data.
     not. Only the owning services and `platform-db` share its network, and the password is a demo default,
     but it is a gap against design 4.4. Not fixed in branch 37 (it changes a first-start script and two L2
     suites); a small branch. **Decided 2026-12-24: to build:** the local-only superuser rule for
-    `platform-db-<cell>`, with DBP-04 passing in both L2 suites.
+    `platform-db-<cell>`, with DBP-04 passing in both L2 suites. **Built in branch 39:**
+    `deploy/db/platform/02_superuser_local_only.sql`; DBP-04 passes in both L2 suites, case 47 of
+    `ifp/postgres`.

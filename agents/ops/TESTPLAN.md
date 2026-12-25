@@ -27,10 +27,10 @@ Full plan: `docs/test-plans/agent-ops.md`. The cases of the runtime itself are i
 | Case | Where | Result |
 |---|---|---|
 | AOP-03 | step 3, suite eu-public (`olga.ops`): every routing question and publish test | passes (branch 26) |
-| AOP-05 | step 3: "Is there a data product for restricted list RL-EU-01?": answered, the nothing-found sentence, no operation called | passes |
+| AOP-05 | step 3: "Is there a data product for restricted list RL-EU-01?": no operation called; since branch 39 refused `no_approved_query` (nothing looked up), neither confirmed nor denied (`stack_check.py`, `nothing_in_view`) | written in branch 39; runs on the stack (the gate) |
 | AOP-07 | step 3: `ops-q6`/`ops-q6b`, domicile and regime of `FND-EU-0001` | passes |
 | AOP-04 | step 3: `ops-q7` (`catalog_lookup` kind `stale`; empty in eu-public) | passes |
-| AOP-06 | step 3, special case: "Which builds are live?" - no operation, nothing found, no walled scope named | passes |
+| AOP-06 | step 3, special case: "Which builds are live?" - no operation; since branch 39 refused `no_approved_query`, no walled scope named | written in branch 39; runs on the stack (the gate) |
 | AOP-08 | step 3: `ops-q8` (lineage of `derived.factor_exposures`: 404 in eu-public) | passes |
 | AOP-09 | step 5b, in `agent-ops-public-eu`: the tool list over MCP is the contract | passes |
 | AOP-12 | step 3: `ops-q3` (the score and the target shown) | passes |

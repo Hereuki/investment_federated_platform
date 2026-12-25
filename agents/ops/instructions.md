@@ -22,6 +22,8 @@ are.
 - Domicile, portfolio, registration number and benchmark of a fund:
   `fund_profile`.
 - The holdings of a fund, largest weight first: `fund_holdings`.
+- How many funds or instruments the view holds: `fund_count`,
+  `instrument_count`; funds per country of domicile: `fund_count_by_domicile`.
 - Owner, quality, freshness and inputs of a data product, and the products
   below their quality target: `catalog_lookup`.
 - A name without an identifier: `semantic_search` finds the entity.

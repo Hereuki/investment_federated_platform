@@ -37,6 +37,10 @@ QUERY_URL = os.environ.get("QUERY_URL", f"http://query-api-{CELL}:8000")
 SESSION_URL = os.environ.get("SESSION_URL", f"http://session-service-{CELL}:8000")
 PRICE_LOW, PRICE_HIGH = "43.38", "53.02"      # 48.20 (the last close of INS-GL-0001) plus or minus 10 percent
 FIXED = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+# An earlier date with closing prices in its build: the demo date is 2026-12-18 and a build holds
+# the eod_close points of the 30 days up to its own as_of (agents/trading/projection.yaml,
+# window_days), so a build for 2026-06-30 has none. Used by ATR-05 with "Build one" (branch 39).
+FIXED_WITH_CLOSES = {"mode": "fixed", "as_of": "2026-12-10", "known_at": "2026-12-11T23:59:59Z"}
 _failures = 0
 
 
@@ -301,7 +305,7 @@ def turns() -> None:
         # case passes when the price comes from series_at at that date and nothing is live.
         def built(question, context, agent, conversation=None):
             out = original(question, context, agent, conversation)
-            out["time"], out["build_if_missing"] = FIXED, True
+            out["time"], out["build_if_missing"] = FIXED_WITH_CLOSES, True
             return out
 
         g["turn_body"] = built
@@ -315,17 +319,12 @@ def turns() -> None:
                    f"operations {earlier.called}, envelope kinds {kinds}, {len(building)} build status lines; "
                    f"answer: {earlier.text[:200]}")
         check(f"ATR-05 (build) an earlier date: no live value ({len(lives)})", not lives)
-        if kinds == {"series"} and "series_at" in earlier.called and earlier.answered():
-            say("ok", "ATR-05 (build) the price comes from series_at at that date")
-        else:
-            # Measured in branch 37 with the real model: the local route plans in "guided" mode
-            # (LOCAL_PLAN_MODE=guided, risk 4 of the plan): the plan is the routing entry of the
-            # question, not the model's choice, and the latest-price question routes to
-            # latest_value (trading-q3), which refuses a fixed time pair (live_needs_latest). The
-            # model only writes the answer. An open point for the owner (left-out.md 6).
-            say("xfail", f"ATR-05 (build) the price from series_at at that date: operations {earlier.called}, "
-                         f"codes {codes}: the guided plan routes the latest-price question to latest_value; "
-                         "open point for the owner (left-out.md 6), not a defect of the build")
+        # Branch 39: the routing entry trading-q3-fixed (time fixed) sends the latest-price
+        # question in a view for an earlier date to series_at, the closing price of that date.
+        check(f"ATR-05 (build) the price comes from series_at at that date (operations {earlier.called}, "
+              f"kinds {kinds}, codes {codes})",
+              kinds == {"series"} and "series_at" in earlier.called and earlier.answered()
+              and "latest_value" not in earlier.called)
     if "ATR-07" in cases:
         stale = Turn("tom.trader", price, "eu-m001", "trading")
         lives = [f for f in stale.facts if f.get("live") is True]

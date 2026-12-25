@@ -60,18 +60,23 @@ def routing_form() -> list[dict]:
     return json.load(open(f"/app/generated/questions/{AGENT}.json", encoding="utf-8"))["questions"]
 
 
-def expected_plans(cell: str, scope: str) -> dict[str, list[tuple[str, dict]]]:
+def expected_plans(cell: str, scope: str, time_mode: str = "latest") -> dict[str, list[tuple[str, dict]]]:
+    """Routing question -> what its entries expect for a run of this time mode: the entries
+    written for that mode, or all of them when none is (plan.same_time, branch 39)."""
     from ifp_common.questions import fill_cell, holds_here
 
     from app.plan import normalise
 
-    out: dict[str, list[tuple[str, dict]]] = {}
+    found: dict[str, list[dict]] = {}
     for item in routing_form():
         if "routing" not in item["use"] or not holds_here(item, cell, scope):
             continue
         item = fill_cell(item, cell)
-        out.setdefault(normalise(item["question"]), []).append(
-            (item["expect"]["operation"], item["expect"]["parameters"]))
+        found.setdefault(normalise(item["question"]), []).append(item)
+    out: dict[str, list[tuple[str, dict]]] = {}
+    for question, items in found.items():
+        matching = [i for i in items if i.get("time", "latest") == time_mode] or items
+        out[question] = [(i["expect"]["operation"], i["expect"]["parameters"]) for i in matching]
     return out
 
 
@@ -126,6 +131,28 @@ def test_atr02_guided_routing_runs_what_each_routing_question_expects(cell):
         plan = choose(team, question, cell=cell, scope="m001", cross_region=False, limit=4)
         assert [(c.operation, c.parameters) for c in plan.choices] == expected, question
     assert len(plans) >= 6
+
+
+@pytest.mark.parametrize("cell", ["eu", "us"])
+def test_atr05_the_latest_price_question_in_a_view_for_an_earlier_date_reads_the_close(cell):
+    """ATR-05, the plan (branch 39, trading-q3-fixed, generated-layout.md 4.5): with a fixed time
+    pair the latest-price question is planned to series_at (the closing price of that date), with
+    the latest time pair to latest_value as before."""
+    from app.plan import choose
+    from app.team import load_team
+
+    team = load_team(AGENT, SURFACE)
+    question = "What is the latest price of Northwind Energy SE?"
+    fixed = choose(team, question, cell=cell, scope="m001", cross_region=False, limit=4, time_mode="fixed")
+    latest = choose(team, question, cell=cell, scope="m001", cross_region=False, limit=4, time_mode="latest")
+    assert [(c.operation, c.parameters) for c in fixed.choices] == [
+        ("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})]
+    assert [(c.operation, c.parameters) for c in latest.choices] == [
+        ("latest_value", {"series": "TICK-INS-GL-0001"})]
+    from app.plan import normalise
+
+    assert expected_plans(cell, "m001", "fixed")[normalise(question)] == [
+        ("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})]
 
 
 def test_atr02_no_routing_question_holds_in_another_scope():

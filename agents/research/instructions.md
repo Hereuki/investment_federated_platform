@@ -19,10 +19,13 @@ them, how they score on ESG, and which deal events concern them.
 - Instruments an issuer has issued: `issuer_instruments`.
 - Peers of an issuer: `issuer_peers`.
 - Suppliers of an issuer, with the revenue share: `issuer_suppliers`.
+- Suppliers of an issuer's suppliers: `issuer_suppliers_of_suppliers`.
 - Board members and officers of an issuer: `issuer_officers`.
 - ESG scores of an issuer: `issuer_esg`.
 - Deal events that target an issuer: `issuer_deal_events`.
 - Macro indicators an issuer moves with: `issuer_macro_sensitivities`.
+- How many issuers or instruments the view holds: `issuer_count`,
+  `instrument_count`; issuers per sector: `issuer_count_by_sector`.
 - Closing prices of an instrument over time: `series_at`.
 - A name without an identifier, or a search by meaning: `semantic_search`.
 - The meaning of a term, or facts about a data product: `catalog_lookup`.

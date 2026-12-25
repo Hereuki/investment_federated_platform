@@ -112,7 +112,7 @@ def operations(contract_document: dict, templates: dict, projection: dict, class
         description = " ".join(str(spec.get("description", "")).split())
         out.append({"description": description, "kind": "envelope", "name": name, "path": f"/v1/{contract}/{name}",
                     "schema": schema, "summary": summary})
-        if spec.get("aggregate") and not system:
+        if spec.get("aggregate") and spec.get("cross_region") is not False and not system:
             out.append({"description": f"The same total, asked of the other cell. {description}".strip(),
                         "kind": "envelope", "name": name + OTHER_REGION,
                         "path": f"/v1/{contract}/{name}/other-region", "schema": schema,

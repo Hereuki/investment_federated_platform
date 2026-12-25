@@ -137,8 +137,9 @@ the command line. `KEEP=1` leaves the project running; `checks/l2.sh down` remov
     `stale=true` lists never-loaded products (`freshness_ok` is false without a load, 5.6).
 11. **The lineage graph uses the declared inputs** (`lineage_inputs`); `builds` comes from the
     newest `COMPLETE` event of each build (`build:<projection>/<scope>` output).
-12. **DBP-04 is an expected failure** here, as in registry-api: the platform's database image
-    lets `postgres` sign in over the network. Not part of this service.
+12. **DBP-04 passes since branch 39**, as in registry-api: `deploy/db/platform/02_superuser_local_only.sql`
+    takes the superuser's password at the end of the first start. Until then it was a strict
+    expected failure.
 13. **jsonschema** (and what it pulls in) is the one extra package, pinned to the versions of
     `tests/semantics/requirements.txt`.
 

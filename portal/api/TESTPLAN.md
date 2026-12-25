@@ -49,6 +49,9 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | DBO-05 | L2 | `test_dbo05_*`: PostgreSQL 18 | pass |
 | DBO-06 | L1, L2 | `test_dbo06_*` (tables of data-model 7, each migration once, owned by `portal_owner`) and `l2.sh` step 2 (a third run applies nothing) | pass |
 | DBO-07 | L2 | `test_dbo07_*`: every column of every table: no `text`, no varchar over 200, no column meant for free text; the CHECK constraints of feedback; `portal_app` creates nothing | pass |
+| DBO-09 | L4 | branch 39: `checks/stack_dbo.sh` case dbo09: `pg_dump` of `portal` searched for token-shaped strings, in clear and inside every bytea value (hex); at least one web session with both sealed token columns to judge | written, not run: needs the full stack after the browser suite (the gate) |
+| DBO-11 | L1, L4 | L1 (through the table): `tests/compose/test_call_matrix.py::test_dbo_11_*` (members of `<cell>-portal-db`: portal, portal-db, portal-migrate): pass; L4: `checks/stack_dbo.sh` case dbo11 (running containers on the network: exactly `portal-eu`, `portal-db-eu`) | L1 pass (branch 39); L4 written, not run (the gate) |
+| DBO-12 | L4 | branch 39: `checks/stack_dbo.sh` case dbo12: `portal-db-eu` stopped: `/api/readyz` 503 naming `portal_db`; every other healthy container stays healthy for 30 s; started again, ready | written, not run: needs the full stack (the gate) |
 | KCK-11 | stack | `deploy/images/keycloak/tests/stack_test.py --portal`: rob.risk is offered `eu-m001` and `eu-m002` through the portal | pass (plain check since this branch) |
 | KCK-16 | stack | the same: gina.global signs in at the EU portal, the US portal asks no password and has its own session | pass (plain check since this branch) |
 

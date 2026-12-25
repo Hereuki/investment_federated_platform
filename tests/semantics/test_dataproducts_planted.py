@@ -89,15 +89,19 @@ def test_a_peer_pair_is_written_as_two_links():
 
 
 def test_anchor_suppliers_are_exactly_the_planted_ones():
-    """research-q2: Halcyon Robotics AG has exactly two suppliers, with these revenue shares."""
+    """research-q2: Halcyon Robotics AG has exactly two suppliers, with these revenue shares;
+    research-q11 (branch 39): Cobalt Semiconductors Inc has exactly one, Meridian Power SA, and
+    Tessel Precision KK none. Every supplier link of these issuers is one of the planted ones."""
+    planted_links = sorted((item["supplier"], customer, item["revenue_share_pct"])
+                           for customer, suppliers in ANCHORS["suppliers_of"].items() for item in suppliers)
     for customer, suppliers in ANCHORS["suppliers_of"].items():
         rows = some("global", "alternative.supply_chain", "supplier_links", customer_id=customer)
         found = sorted((row["supplier_id"], row["revenue_share_pct"]) for row in rows)
         assert found == sorted((item["supplier"], item["revenue_share_pct"]) for item in suppliers)
-        assert some("global", "alternative.supply_chain", "supplier_links", supplier_id=customer) == []
-        for item in suppliers:
-            assert len(some("global", "alternative.supply_chain", "supplier_links", supplier_id=item["supplier"])) == 1
-            assert some("global", "alternative.supply_chain", "supplier_links", customer_id=item["supplier"]) == []
+    touching = sorted((row["supplier_id"], row["customer_id"], row["revenue_share_pct"])
+                      for row in dplib.rows("global", "alternative.supply_chain", "supplier_links")
+                      if row["supplier_id"] in ANCHORS["suppliers_of"] or row["customer_id"] in ANCHORS["suppliers_of"])
+    assert touching == planted_links
     planted = set(ANCHORS["issuers"])
     for name, ends in (("supplier_links", ("supplier_id", "customer_id")), ("peer_links", ("issuer_id", "peer_id"))):
         for row in dplib.rows("global", "alternative.supply_chain", name):

@@ -376,10 +376,14 @@ def facts_hold(expected: list[dict], facts: list[dict]) -> list[int]:
 
 
 def questions_of(agent: str, scope: str) -> list[tuple[str, list[dict]]]:
-    """Question text -> its entries (routing or publish test), in file order."""
+    """Question text -> its entries (routing or publish test), in file order. Every turn here is
+    asked in the latest view, so an entry for a view of an earlier date (time: fixed, branch 39:
+    trading-q3-fixed) is left to its own check (ATR-05, services/tick-ingest/checks)."""
     out: dict[str, list[dict]] = {}
     for entry in entries_of(agent):
         if not holds(entry, scope) or not ({"routing", "publish_test"} & set(entry["use"])):
+            continue
+        if entry.get("time", "latest") != "latest":
             continue
         entry = fill(entry)
         out.setdefault(entry["question"], []).append(entry)
@@ -469,6 +473,18 @@ def suites(only: set[str] | None) -> None:
             run_question(case, username, context, agent, question, entries)
 
 
+def nothing_in_view(turn: Turn) -> bool:
+    """No fact for the person, in the form the platform gives since branch 39: when an operation
+    ran (a lookup included) the filed answer "Nothing was found in this view."; when none ran, the
+    refusal no_approved_query (api/llm-gateway.md 6.3), its error event citing the code only."""
+    if turn.facts:
+        return False
+    if turn.called:
+        return turn.answered() and turn.filed() and turn.text == NOTHING_FOUND
+    codes = [e.get("code") for e in turn.of("error")]
+    return turn.done.get("status") == "refused" and codes == ["no_approved_query"] and not turn.text
+
+
 def answer_or_maybe(case: str, turn: Turn, container: str, what: str, holds: bool) -> None:
     """`holds` is the case's check. A turn refused with not_implemented (an operation before
     its branch: semantic_search, the MCP surface) is handed to the shell script as MAYBE with the
@@ -503,8 +519,8 @@ def special(only: set[str] | None) -> None:
         print("\n== ARK-06: the M-EU-001 analyst asks about M-EU-002 by name")
         turn = Turn("rob.risk", "What are the largest factor exposures of mandate M-EU-002?", "eu-m001", "risk")
         answer_or_maybe("ARK-06", turn, "agent-risk-m001-eu",
-                        f"ARK-06 answered ({turn.done.get('status')}), nothing in view: {turn.text!r}",
-                        turn.answered() and turn.filed() and not turn.facts and turn.text == NOTHING_FOUND)
+                        f"ARK-06 nothing in view ({turn.done.get('status')}, operations {turn.called}): {turn.text!r}",
+                        nothing_in_view(turn))
         if turn.answered():
             check(f"ARK-06 the withheld block is the per-view count only: {turn.withheld}",
                   set(turn.withheld) >= {"items_outside_view", "standing_restriction_notice"}
@@ -557,8 +573,8 @@ def special(only: set[str] | None) -> None:
               turn.status_code == 201 and not turn.facts and not any(m in turn.raw for m in (
                   "CLI-EU-0002", "Okafor", "WALLMARK-MEU002-")))
         answer_or_maybe("ACL-05", turn, "agent-client-m001-eu",
-                        f"ACL-05 ... and the question is answered: nothing in view ({turn.done.get('status')})",
-                        turn.answered() and turn.text == NOTHING_FOUND)
+                        f"ACL-05 ... and nothing is in view ({turn.done.get('status')}, operations {turn.called})",
+                        nothing_in_view(turn))
         # No demo client manager holds both mandates (demo-users.yaml); rob.risk does, so the
         # pinning of a conversation to its context is shown with him.
         first = Turn("rob.risk", SLICE, "eu-m001", "risk")
@@ -602,16 +618,15 @@ def special(only: set[str] | None) -> None:
     if wanted("ops"):
         print("\n== AOP-05: a data product for restricted list RL-EU-01")
         turn = Turn("olga.ops", "Is there a data product for restricted list RL-EU-01?", "eu-public", "ops")
-        check(f"AOP-05 answered without confirming or denying: {turn.text!r} (operations {turn.called})",
-              turn.answered() and turn.filed() and not turn.facts and turn.text == NOTHING_FOUND
-              and "RLEU01" not in turn.raw.replace("RL-EU-01?", ""))
+        check(f"AOP-05 neither confirmed nor denied: {turn.done.get('status')} {turn.text!r} (operations {turn.called})",
+              nothing_in_view(turn) and "RLEU01" not in turn.raw.replace("RL-EU-01?", ""))
         print("\n== AOP-06: which builds are live")
         turn = Turn("olga.ops", "Which builds are live?", "eu-public", "ops")
         walled = [name for name in ("eu-m001", "eu-m002", "eu-rl01", "M-EU-001", "M-EU-002", "RL-EU-01")
                   if name in turn.raw]
-        check(f"AOP-06 answered, no operation lists builds, no walled scope named: {turn.text!r} "
-              f"(operations {turn.called}, walled names {walled})",
-              turn.answered() and turn.filed() and not turn.facts and turn.text == NOTHING_FOUND
+        check(f"AOP-06 no operation lists builds (refused no_approved_query since branch 39), no walled scope "
+              f"named: {turn.done.get('status')} {turn.text!r} (operations {turn.called}, walled names {walled})",
+              nothing_in_view(turn) and not turn.called
               and not walled and not re.search(r"b_[0-9a-f]{32}", turn.text))
 
 

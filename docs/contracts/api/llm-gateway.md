@@ -53,6 +53,7 @@ Terms used here:
 | `HOSTED_REFUSAL_FALLBACK` | string | `default` | `default` = ask the vendor to re-run a declined request on its fallback model inside the same call; `off` = a decline simply ends the run |
 | `LOCAL_MAX_TOKENS` | integer | `512` | most tokens the local model may write |
 | `LOCAL_TIMEOUT_SECONDS` | integer | `300` | time limit of one local call |
+| `LOCAL_HEALTH_INTERVAL_SECONDS` | integer | `5` | how often the gateway asks the llama.cpp server's `GET /health` (`LOCAL_ROUTE=llama`); its last answer is `available.local` (5.3, branch 39) |
 | `LOCAL_PROMPT_BUDGET_CHARS` | integer | `9000` | largest transcript the local route accepts (the model's window is 4096 tokens) |
 | `LOCAL_RESULTS_RESERVE_CHARS` | integer | `3000` | the part of that budget kept free at open for this turn's own envelopes; history may use the rest |
 | `LOCAL_FACTS_PER_ENVELOPE` | integer | `12` | most facts of one envelope shown to the local model |
@@ -143,7 +144,7 @@ Decided by `opa` (`ifp/model/routes`, `api/opa-policy.md`, section 7) from
 | `data.resident` | true if the build stamp given at open, or any envelope of the run or of its history, has `build.resident = true` |
 | `data.synthetic` | true only if the build stamp given at open and every such envelope have `build.synthetic = true` |
 | `cell_synthetic_demo` | `CELL_SYNTHETIC_DEMO` |
-| `available.local` | true |
+| `available.local` | `LOCAL_ROUTE=stub`: true. `LOCAL_ROUTE=llama`: the last health check of the llama.cpp server answered 200 (`GET /health`, asked at the start and then every `LOCAL_HEALTH_INTERVAL_SECONDS`, 3 seconds time limit; a refused connection, a time-out or any other status is false). So while `local-llm-<cell>` is down or still loading the model, no local route is available, and it comes back by itself at the first health check that answers 200 (branch 39, left-out.md 6, item 18) |
 | `available.hosted` | `ANTHROPIC_API_KEY` is not empty |
 
 Envelopes with `build = null` (catalog look-ups) do not change either stamp.
@@ -155,7 +156,11 @@ Envelopes with `build = null` (catalog look-ups) do not change either stamp.
 | yes | yes | `local`, `hosted` | `hosted` if a key is set, else `local` |
 
 No permitted route that is available: 403 `no_model_permitted`. If the chosen route's backend
-cannot be reached at a step, the step fails with 503; the data is never sent elsewhere.
+cannot be reached at a step, the step fails with 503; the data is never sent elsewhere. Without
+an API key the local route is the only route, so with the local model down a preview has
+`route` null, an open is 403 `no_model_permitted`, and a step of a run already open (routing is
+asked again at every step) is 403 `no_model_permitted` and ends the run `refused`; the turn
+shows "No language model is permitted, or the permitted one is not running".
 
 ## 6. API
 
@@ -279,8 +284,16 @@ Request body: `{}`. The agent sends nothing; the gateway works from its own tran
 
 What happens: credentials; the run is open and has no outstanding tool request (409
 `tool_results_incomplete`); the step count is below `MAX_STEPS_PER_RUN` (409
-`step_limit_reached`, and the run ends as `failed`); routing is asked again (403
-`no_model_permitted`, the run ends as `refused`); `model.call.opened` is written with the exact
+`step_limit_reached`, and the run ends as `failed`); routing is asked again, and the run's
+route must still be permitted and available (5.3; 403 `no_model_permitted`, the run ends as
+`refused`); **nothing looked up** (branch 39): in `guided` mode, when no result was handed back in
+the run (the agent chose no operation), the model is not called: the step answers `refused`
+with `refusal.code = "no_approved_query"` (`category` null) and the run ends `refused` with
+reason `no_approved_query`; in `model` mode, when the model's output is `final` and the run never
+asked for a tool, the output is discarded (it is in the audit payload of the model call) and the
+step answers the same refusal. A run that handed back anything (an envelope, even with no fact,
+or an operation's error code) is answered as before: "Nothing was found in this view." when no
+fact answers; `model.call.opened` is written with the exact
 request as an encrypted payload (503 `audit_unavailable`); the backend is called;
 `model.call.closed` is written with the response as an encrypted payload (503
 `audit_unavailable`; the output is discarded and the run ends as `failed`).
@@ -297,7 +310,7 @@ Response 200:
 | `tool_requests[].operation` | string | an operation of the session's contract |
 | `tool_requests[].parameters` | object | checked against the operation's input schema by the gateway |
 | `citation_count` | integer or null | for `final`: how many citations the answer of record has |
-| `refusal` | object or null | for `refused`: `{ "category": "<string or null>" }` - the model declined |
+| `refusal` | object or null | for `refused`: `{ "category": "<string or null>", "code": "model_refused" or "no_approved_query" }` - the model declined, or the run looked nothing up (branch 39, below) |
 | `audit_ref` | string | id of the `model.call.closed` event |
 
 ```json
@@ -374,7 +387,7 @@ Response 200:
 | `answer.text` | string or null | the final model output with citations as `[1]`, `[2]`, ...; null unless `final` |
 | `answer.citations` | array | `{ "marker": <integer>, "fact_id": "<string>" }`, one per marker |
 | `answer.unresolved_citations` | integer | references the model made to facts that are not in the transcript |
-| `refusal` | object or null | `{ "category": "<string or null>" }` when the model declined |
+| `refusal` | object or null | `{ "category": "<string or null>", "code": "<model_refused or no_approved_query>" }` when the model declined or the run looked nothing up |
 | `failure_code` | string or null | for `failed`: the code that ended the run |
 | `envelopes` | array | every signed envelope accepted in this run, in the order accepted (history envelopes are not repeated) |
 | `operation_errors` | array | `{ "request_id", "operation", "error_code" }` for each refused operation |
@@ -436,7 +449,8 @@ A deterministic stand-in inside the gateway. No network, no download.
 - It may choose which operation to call; it can never invent a fact value. Its answer text is
   made only of the `statement` strings of the envelopes in the transcript, each followed by its
   reference: `"<statement> [F<n>]"`, joined by spaces, in transcript order. With no fact it
-  writes exactly `"Nothing was found in this view."`.
+  writes exactly `"Nothing was found in this view."`. That answer is only reached when a result
+  was handed back; a run that looked nothing up ends with `no_approved_query` (6.3, branch 39).
 - In `model` mode, step 1: it picks the tool whose name and description share the most words
   with the question, and fills only parameters whose value appears literally in the question and
   matches the parameter's pattern. If a required parameter cannot be filled it asks for no tool
@@ -602,7 +616,7 @@ audit trail.
 | `session-service` | refuses every request that carries a session token: 503 `session_state_unavailable` |
 | `audit-service` | refuses to open a run and to call a model: 503 `audit_unavailable`. If it fails after a model answered, the output is discarded and the run fails |
 | `opa` | refuses previews, opens and steps: 503 `policy_unavailable` |
-| `local-llm` | steps on the local route: 503 `local_llm_unavailable`. Never sent to the hosted route instead |
+| `local-llm` | noticed by the health check (5.3): previews have no local route, opens and steps are 403 `no_model_permitted` until a health check answers 200 again; a step already sent when it went down is 503 `local_llm_unavailable`. Never sent to the hosted route instead (with a key set, the routing rule may choose the hosted route only where it permits it anyway) |
 | `llm-egress` or the vendor | steps on the hosted route: 503 `llm_egress_unavailable` or `hosted_model_overloaded`. Never sent to the local route instead |
 | no API key | the hosted route is never chosen; runs go local where the rule allows it (it always does) |
 | own restart | every open run is lost; `ask-service` gets 404 on the run and marks the turn `interrupted`. The opened events without a pair are findings of the audit verify command |
@@ -643,7 +657,8 @@ service, the stub backend, and the fake hosted server started in the same test n
 | 17 | the stub never invents: for every test question, every number and identifier in the stub's answer occurs in an envelope of the transcript | pass |
 | 18 | step limit: a model that asks for tools forever | 409 `step_limit_reached` at step 9; the run is `failed` |
 | 19 | no key set: preview and open for a public scope | `local`; `hosted_configured` false; nothing reaches `llm-egress` |
-| 20 | local model stopped (`LOCAL_ROUTE=llama`) | 503 `local_llm_unavailable`; the fake hosted server received nothing |
+| 20 | local model stopped (`LOCAL_ROUTE=llama`) | after the next health check: preview `route` null, open 403 `no_model_permitted`; a step that was already sent: 503 `local_llm_unavailable`; the fake hosted server received nothing |
+| 29 | the health check of the local model (branch 39): the server answers 503 (loading), then nothing, then 200 | `available.local` false, false, true, in that order; the local route comes back without a restart; `LOCAL_ROUTE=stub` never asks and is always available; one log line when the state changes, none while it stays |
 | 21 | the agent never gets the answer text: every response of `steps` | no `text` field; `GET .../answer` by the agent is refused |
 | 22 | instructions changed in the image without a new release hash | `/readyz` is `not_ready` (`generated` false); runs are refused with 503 `instructions_unregistered` |
 | 23 | logs and audit `fields` hold no question, prompt, answer or fact value; the API key appears nowhere | pass |

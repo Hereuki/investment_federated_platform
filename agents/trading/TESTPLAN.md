@@ -39,3 +39,5 @@ The US cell's suite: branch 36 (EU-only scope).
 ## Measured (branch 25)
 
 See the bottom of `agents/_runtime/checks/teams/README.md`.
+
+Branch 39: ATR-05 with "Build one": the routing entry `trading-q3-fixed` (`time: fixed`) plans the latest-price question in a view for an earlier date to `series_at` (the close of that date). L1 `test_atr05_the_latest_price_question_in_a_view_for_an_earlier_date_reads_the_close` and `test_atr02_*` (time-aware): pass (L1, branch 39: 27 passed, 2 skipped, 7 xfailed; 103 s). On the stack: `services/tick-ingest/checks/stack_check.sh` with `ONLY_ATR05_BUILD=1`, now a check (it was an expected failure): run by the gate.

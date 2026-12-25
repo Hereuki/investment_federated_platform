@@ -82,6 +82,7 @@ _RUN_ID = re.compile(r"^run_[0-9a-f]{32}$")
 _BUILD_ID = re.compile(r"^b_[0-9a-f]{32}$")
 _SCOPE_ID = re.compile(r"^(eu|us)-[a-z0-9_]{1,40}$")
 SWEEP_EVERY_SECONDS = 30
+NO_APPROVED_QUERY = "no_approved_query"  # 6.3, branch 39: the run looked nothing up
 RELEASE_RETRY_FIRST_SECONDS, RELEASE_RETRY_MAX_SECONDS = 1.0, 30.0
 LEEWAY_SECONDS = 5
 
@@ -128,7 +129,9 @@ class Runtime:
     backends: dict  # route -> Backend
     runs: dict = field(default_factory=dict)  # run_id -> Run
     released: bool = False  # True once release.loaded is in the audit trail
-    local_available: bool = True  # 7.1 available.local: the local route is configured (always)
+    # 5.3 available.local: LOCAL_ROUTE=stub always; llama: the last health check of the server
+    # answered 200 (local_watch, branch 39). True until the first check has answered.
+    local_available: bool = True
     tasks: list = field(default_factory=list)
     http: httpx.AsyncClient | None = None  # for the ready checks of session-service and audit-service
 
@@ -569,13 +572,19 @@ async def next_step(run_id: str, body: StepBody, request: Request,
         # Routing is asked again with the stamps of every envelope so far; the route never changes.
         resident, synthetic = run.data_stamps()
         decision = await rt.decide_for(claims, resident, synthetic)  # 503 policy_unavailable: the run goes on
-        if not decision.permits(run.route.route):
+        # The run's route must still be permitted, and available: the local model's last health
+        # check answered (5.3 available.local, branch 39). Otherwise the run ends refused.
+        available = run.route.route != "local" or rt.local_available
+        if not decision.permits(run.route.route) or not available:
             ref = await close_run(rt, run, "refused", outcome="refused", reason_code="no_model_permitted",
                                   failure_code=None)
             log_event("run_route_withdrawn", "warning", ids={"run_id": run.run_id, "decision_id": decision.decision_id},
-                      route=run.route.route, rule=decision.rule)
+                      route=run.route.route, rule=decision.rule, available=available)
             raise no_model(ref)
         step_no = run.steps + 1
+        if run.route.plan_mode == "guided" and not run.looked_up():
+            # The agent chose no operation: nothing was looked up, so no model is asked (branch 39).
+            return await _nothing_looked_up(rt, run, step_no)
         output = await _model_call(rt, run, request, decision, step_no, resident, synthetic)
         why = _unusable(run, output)
         if why is not None:  # told once inside the transcript, asked again within the same step
@@ -604,8 +613,13 @@ async def next_step(run_id: str, body: StepBody, request: Request,
             log_event("step_done", ids={"run_id": run.run_id}, step_no=step_no, kind="tool_requests",
                       requests=len(output.tool_calls))
             return answer
+        if output.kind == "final" and not run.looked_up():
+            # model mode: the model asked for no tool; its text is not an answer (branch 39).
+            run.steps = step_no
+            run.usage["steps"] = run.steps
+            return await _nothing_looked_up(rt, run, step_no, audit_ref=audit_ref)
         if output.kind == "refused":
-            run.refusal = {"category": output.refusal_category}
+            run.refusal = {"category": output.refusal_category, "code": "model_refused"}
             await close_run(rt, run, "refused", outcome="refused", reason_code="model_refused", strict=True)
             answer["refusal"] = dict(run.refusal)
             return answer
@@ -621,6 +635,16 @@ async def next_step(run_id: str, body: StepBody, request: Request,
         log_event("step_done", ids={"run_id": run.run_id}, step_no=step_no, kind="final",
                   citations=len(recorded["citations"]), unresolved=recorded["unresolved_citations"])
         return answer
+
+
+async def _nothing_looked_up(rt: Runtime, run: Run, step_no: int, *, audit_ref: str | None = None) -> dict:
+    """6.3 (branch 39): the run looked nothing up. It ends refused, no_approved_query; the person
+    is told that the agent has no approved query for this kind of question."""
+    run.refusal = {"category": None, "code": NO_APPROVED_QUERY}
+    ref = await close_run(rt, run, "refused", outcome="refused", reason_code=NO_APPROVED_QUERY, strict=True)
+    log_event("step_done", ids={"run_id": run.run_id}, step_no=step_no, kind="refused", code=NO_APPROVED_QUERY)
+    return {"run_id": run.run_id, "step_no": step_no, "kind": "refused", "tool_requests": [],
+            "citation_count": None, "refusal": dict(run.refusal), "audit_ref": audit_ref or ref}
 
 
 # ------------------------------------------------------------------ 6.4 hand back signed envelopes
@@ -794,6 +818,33 @@ async def sweeper(rt: Runtime, sleep=asyncio.sleep) -> None:
             log_event("sweep_failed", "error", exception=type(exc).__name__)
 
 
+async def check_local(rt: Runtime) -> bool:
+    """One health check of the local route (5.3 available.local): the stub is always available;
+    the llama.cpp server when its GET /health answers 200. The state is kept in
+    rt.local_available, and a change is logged once (never while it stays)."""
+    try:
+        now = rt.settings.local_route == "stub" or await rt.backends["local"].ready()
+    except Exception:  # noqa: BLE001 - a check that breaks is a server that does not answer
+        now = False
+    if now != rt.local_available:
+        log_event("local_route_available" if now else "local_route_unavailable", "info" if now else "warning",
+                  local_route=rt.settings.local_route)
+    rt.local_available = now
+    return now
+
+
+async def local_watch(rt: Runtime, sleep=asyncio.sleep) -> None:
+    """The health check of the local model, at the start and then every
+    LOCAL_HEALTH_INTERVAL_SECONDS, for as long as the service runs (branch 39). With
+    LOCAL_ROUTE=stub nothing is asked: the route is always available."""
+    if rt.settings.local_route == "stub":
+        rt.local_available = True
+        return
+    while True:
+        await check_local(rt)
+        await sleep(rt.settings.local_health_interval_seconds)
+
+
 async def record_release(rt: Runtime, sleep=asyncio.sleep) -> None:
     """release.loaded (section 9), with the fingerprints of the baked instructions and policy
     data, retried in the background until audit-service takes it."""
@@ -862,6 +913,7 @@ def create_gateway_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         if start_tasks:
             rt.tasks.append(asyncio.create_task(record_release(rt)))
             rt.tasks.append(asyncio.create_task(sweeper(rt)))
+            rt.tasks.append(asyncio.create_task(local_watch(rt)))
         try:
             async with inner(application):
                 yield

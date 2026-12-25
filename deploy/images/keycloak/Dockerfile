@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 # The realm renderer and its unit tests (plain Python, no Keycloak needed)
 # ---------------------------------------------------------------------------
-FROM python:3.13-slim AS realm-render
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS realm-render
 WORKDIR /work
 COPY deploy/keycloak/requirements.txt deploy/keycloak/requirements-test.txt ./
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
@@ -29,7 +29,7 @@ COPY --from=realm-render /out/realm-ifp.json /realm-ifp.json
 #   docker build -f deploy/images/keycloak/Dockerfile --target theme-fonts-lock \
 #       --output type=local,dest=deploy/images/keycloak/theme/fonts .
 # ---------------------------------------------------------------------------
-FROM node:26-alpine AS theme-fonts-lock-make
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS theme-fonts-lock-make
 WORKDIR /fonts
 COPY deploy/images/keycloak/theme/fonts/package.json deploy/images/keycloak/theme/fonts/.npmrc ./
 RUN npm install --package-lock-only
@@ -37,7 +37,7 @@ RUN npm install --package-lock-only
 FROM scratch AS theme-fonts-lock
 COPY --from=theme-fonts-lock-make /fonts/package-lock.json /package-lock.json
 
-FROM node:26-alpine AS theme-fonts
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS theme-fonts
 WORKDIR /fonts
 COPY deploy/images/keycloak/theme/fonts/package.json deploy/images/keycloak/theme/fonts/package-lock.json deploy/images/keycloak/theme/fonts/.npmrc ./
 RUN npm ci \
@@ -49,12 +49,12 @@ RUN npm ci \
 # Keycloak, configured at build time for PostgreSQL and the health endpoints,
 # so that a start does not have to rebuild itself.
 # ---------------------------------------------------------------------------
-FROM quay.io/keycloak/keycloak:26.8.4 AS kc-build
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS kc-build
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.8.4 AS runtime-base
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165 AS runtime-base
 COPY --from=kc-build /opt/keycloak/lib/quarkus/ /opt/keycloak/lib/quarkus/
 COPY --chown=1000:0 deploy/keycloak/realm-ifp.json /opt/keycloak/data/import/realm-ifp.json
 COPY --chmod=0755 deploy/images/keycloak/ifp-entrypoint.sh /opt/ifp/ifp-entrypoint.sh
@@ -93,7 +93,7 @@ RUN python tools/render_realm.py --check \
  && python -m pytest -q -p no:cacheprovider deploy/keycloak/tests deploy/images/keycloak/tests/test_login_theme.py
 
 # signin-test: the image of the "test" service in compose.test.yaml.
-FROM python:3.13-slim AS signin-test
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS signin-test
 COPY deploy/keycloak/requirements.txt /opt/ifp/requirements.txt
 RUN pip install --no-cache-dir --disable-pip-version-check -r /opt/ifp/requirements.txt
 COPY deploy/keycloak/demo-users.yaml deploy/keycloak/realm-ifp.template.json /opt/ifp/deploy/keycloak/

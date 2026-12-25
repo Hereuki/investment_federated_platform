@@ -177,11 +177,11 @@ conventions:
       [ \"$(head -c 8 <&3 | tail -c 4 | od -An -tx1 | tr -d ' \\n')\" = 00000001 ]"]
 
 images:
-  # Third-party images, used as they are. An image whose only tag moves (pin: digest) is used
-  # by its digest: "digest" is what the tag named on the day "digest_resolved". To move to a
-  # newer build: docker buildx imagetools inspect <name>, change both values, render again.
-  # The other images are named by a version tag, here and in the FROM lines (README.md,
-  # section 3, "Images").
+  # Third-party images, used as they are. Every one is used by its digest (pin: digest; since
+  # branch 39 also those with a version tag, the owner's decision on left-out.md 6, item 19):
+  # "digest" is what the tag named on the day "digest_resolved". The tag stays in the name for
+  # the reader; Docker uses the digest. Digests are changed on purpose when upgrading: docker
+  # buildx imagetools inspect <name>, change both values, render again.
   # declared_volumes (here and under "built"): the paths the image itself declares as volumes
   # ("docker image inspect", Config.Volumes; a built image inherits those of its base). For
   # every such path that a container does not cover, Docker makes a volume without a name at
@@ -192,6 +192,9 @@ images:
   # every image named in this file).
   third_party:
     - name: "apache/kafka:4.4.0"
+      pin: digest
+      digest: "sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f"   # the image the last gate ran on
+      digest_resolved: "2026-12-24"
       used_by: [kafka-<cell>]
       declared_volumes: [/etc/kafka/secrets, /mnt/shared/config, /var/lib/kafka/data]
       hardening: {tmpfs: [/etc/kafka/secrets, /mnt/shared/config], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
@@ -204,9 +207,27 @@ images:
       hardening: {user: "10001:10001", read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
       hardening_note: "The image's own user is root; it needs no root right, and the model file is readable by everyone."
     - name: "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10"
+      pin: digest
+      digest: "sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f"   # the image the last gate ran on
+      digest_resolved: "2026-12-24"
       used_by: [embedding-<cell>]
       hardening: {user: "10001:10001", read_only_root: true, tmpfs: [/tmp], cap_drop: [ALL], security_opt: ["no-new-privileges:true"]}
       hardening_note: "As the local model: the image's own user is root, and it needs no root right."
+  # The third-party images the Dockerfiles start from (FROM) or copy from (COPY --from), each by
+  # its digest (branch 39, left-out.md 6, item 19). Every such line of every Dockerfile of the
+  # repository names "<name>@<digest>" exactly as below, and so does every "image:" of a test
+  # Compose file that names one of them (tests/compose: test_base_images_are_pinned_by_digest).
+  # The digests are those of the images the last gate ran on (docker image inspect, RepoDigests:
+  # the multi-platform index), read on "digest_resolved". Ontop keeps its own pin of branch 14.
+  # To upgrade: pull the new tag, read its digest, change it here and in the lines, test again.
+  base_images:
+    - {name: "python:3.13-slim", digest: "sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f", digest_resolved: "2026-12-24"}
+    - {name: "node:26-alpine", digest: "sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33", digest_resolved: "2026-12-24"}
+    - {name: "caddy:2.11", digest: "sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7", digest_resolved: "2026-12-24"}
+    - {name: "pgvector/pgvector:1.0.0-pg18", digest: "sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d", digest_resolved: "2026-12-24"}
+    - {name: "openpolicyagent/opa:1.23.3", digest: "sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74", digest_resolved: "2026-12-24"}
+    - {name: "quay.io/keycloak/keycloak:26.8.4", digest: "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165", digest_resolved: "2026-12-24"}
+    - {name: "ontop/ontop:5.5.0", digest: "sha256:d19a2055b02812c8ecc0a00cca1733c1669c4143dfeb728acbfdff92b45e94d7", digest_resolved: "2026-12-22"}
   # How the base images are built first: Compose builds images side by side and does not order
   # builds by depends_on. Every image whose Dockerfile says FROM ifp/python-base therefore
   # declares the build setting below, which makes Compose build the named service's image first

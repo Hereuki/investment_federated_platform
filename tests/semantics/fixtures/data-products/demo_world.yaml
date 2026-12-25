@@ -246,6 +246,10 @@ anchors:
     ISS-GL-0042:
       - { supplier: ISS-GL-0003, revenue_share_pct: "35.0" }
       - { supplier: ISS-GL-0006, revenue_share_pct: "20.0" }
+    # branch 39: the second step of Halcyon's supply chain (research-q11)
+    ISS-GL-0003:
+      - { supplier: ISS-GL-0005, revenue_share_pct: "4.0" }
+    ISS-GL-0006: []
   instruments:
     INS-GL-0001: { name: Northwind Energy SE ordinary shares, issuer: ISS-GL-0001, venue: VEN-XSTA, currency: EUR, close: "48.20" }
     INS-GL-0003: { name: Cobalt Semiconductors Inc ordinary shares, issuer: ISS-GL-0003, currency: USD, close: "131.75" }

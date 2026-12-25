@@ -386,6 +386,22 @@ def test_ask20_phase_2_after_the_entitlement_is_removed_in_keycloak_the_reopen_i
     assert sc.QUESTION not in response.text
 
 
+@pytest.mark.skipif(not os.environ.get("AUD15_PHASE"), reason="AUD-15: run by checks/l3.sh step 3a, with "
+                                                               "audit-service-eu stopped")
+def test_aud15_the_audit_service_stopped_before_a_question_the_turn_is_refused_and_nothing_starts():
+    """AUD-15 (docs/test-plans/audit-service.md; branch 39): with the audit service stopped, the
+    slice question cannot be recorded (ask-service 5.4 step 12, case 3): 503 audit_unavailable, no
+    turn, no run at the agent (the tap receives nothing). checks/l3.sh reads the logs: no run at
+    the gateway, no query at query-api."""
+    person = sc.signin("rob.risk")  # Keycloak only: the audit service is not asked
+    runs_before = len(httpx.get(TAP_URL + "/_tap/tokens", timeout=10).json())
+    created = sc.ask("POST", "/v1/turns", person, sc.turn_body())
+    assert created.status_code == 503, created.text
+    assert created.json()["error"]["code"] == "audit_unavailable", created.text
+    assert "turn_id" not in created.json() and sc.QUESTION not in created.text
+    assert len(httpx.get(TAP_URL + "/_tap/tokens", timeout=10).json()) == runs_before, "the agent was started"
+
+
 @pytest.mark.xfail(strict=True, reason="L4: the search of every log after the suites is part 6 of the barrier "
                                        "suite tests/wall/check.sh on the running platform (ASK-24 passes there); "
                                        "checks/l3.sh searches ask-service's log in small")

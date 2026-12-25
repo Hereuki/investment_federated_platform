@@ -80,6 +80,12 @@ export const REFUSALS: Readonly<Record<string, RefusalText>> = {
   run_interrupted: r("The service restarted while answering. Ask again.", "ask_again"),
   run_failed: r("The answer could not be produced.", "ask_again"),
   model_refused: r("The language model declined to answer this question."),
+  // Branch 39: the platform writes the whole sentence, with what the agent can answer (web.md,
+  // section 6); refusalText shows the platform's message for this code, this one without it.
+  no_approved_query: r(
+    "This agent has no approved query for this kind of question, so nothing was looked up.",
+    "new_question",
+  ),
   oversight_session_required: r("This is for the compliance function only."),
   oversight_service_unavailable: r("The steward and oversight screens cannot be reached right now.", "try_again"),
   cancelled: r("You cancelled this question."),
@@ -115,6 +121,9 @@ export const SILENT_CODES: ReadonlySet<string> = new Set(["stream_interrupted"])
  * sentence of `policy_unavailable`; any other code at all: its message, then "(code: <code>)".
  */
 export function refusalText(code: string, message: string): RefusalText {
+  if (code === "no_approved_query" && message.trim().startsWith(REFUSALS.no_approved_query.sentence)) {
+    return { sentence: message.trim(), action: REFUSALS.no_approved_query.action };
+  }
   if (Object.hasOwn(REFUSALS, code)) return REFUSALS[code];
   if (code.endsWith("_unavailable")) return PLATFORM_PART;
   const text = message.trim() ? `${message.trim()} (code: ${code})` : `(code: ${code})`;
@@ -174,6 +183,7 @@ const STOPPED = new Set([
   "run_failed",
   "answer_not_recorded",
   "model_refused",
+  "no_approved_query",
   "xregion_remote_invalid",
   "xregion_leg_unknown",
   "internal_error",

@@ -275,9 +275,15 @@ Places where the contract was silent or said two things.
     response as received is what the audit keeps; sampling settings are fixed in the code (the
     contract names none). A tool call without an id gets `toolu_local_<step>_<n>`.
 12. **LLC-11** (`docs/test-plans/local-model.md`) first said "refused: no model is permitted"
-    for a stopped local model. The contract keeps the local route available to the routing rule
-    (5.3) and makes the step 503 `local_llm_unavailable` (section 12, case 20); that is what is
-    built, and the test plan was corrected.
+    for a stopped local model. Until branch 39 the contract kept the local route always
+    available and the step was 503 `local_llm_unavailable`. Since branch 39 (the owner's
+    decision on `docs/design/left-out.md` 6, item 18) the gateway asks the llama.cpp server's
+    `GET /health` at the start and every `LOCAL_HEALTH_INTERVAL_SECONDS` (5) and reports
+    `available.local` from its last answer (`app.api.local_watch`, `check_local`): while the
+    model is down or loading, previews have no route and opens and steps are 403
+    `no_model_permitted`; at the first 200 the route is back, without a restart. A step already
+    sent when the server goes down is still 503 `local_llm_unavailable` (case 20). One log line
+    when the state changes (`local_route_unavailable`, `local_route_available`).
 13. **The API key travels as `Authorization: Bearer`** (branch 29). The SDK 2.x (`anthropic`
     2.25.0, API version 2026-10-21) sends `ANTHROPIC_API_KEY` in that header, not `x-api-key`
     as 7.3 said. The fake reads either header, as the vendor does; the contract is corrected.

@@ -67,6 +67,10 @@ Cases 1 to 9 run once for each of the seven kinds.
 | 44 | Data without the first-start marker: exit 65, and the health check reports not ready. |
 | 45 | Data of another server kind: exit 66. |
 | 46 | Kind `live`: the superuser cannot sign in over the network, not even with its password (`deploy/db/live/02_superuser_local_only.sql`; `docs/test-plans/db-live.md`, DBL-04). |
+| 47 | Kind `platform`: the superuser cannot sign in over the network, not even with its password, neither to `postgres` nor to `registry` (`deploy/db/platform/02_superuser_local_only.sql`; `docs/test-plans/db-platform.md`, DBP-04; branch 39). |
+
+Measured run, branch 39 (Docker Desktop, Windows): `ifp/postgres tests: 259 passed, 0 failed`,
+the build 54 s; cases 46 and 47 ok.
 
 ## Checked by hand (not in the build)
 

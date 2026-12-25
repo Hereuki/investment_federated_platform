@@ -664,6 +664,14 @@ section 6. Fourteen confirm an assumption or wait for compliance; these six are 
   new code; WEB-15's "no model permitted" case caused on purpose; then the standard gate from a clean start (every base image
   pulled by its digest), the local model check on the default route, and the audit trails intact.
 - **Merge gate**: the standard gate + the acceptance checks above.
+- **Status**: built (items 16, 17, 18, 19, 20, 22, A, B, C), not merged. Left to the gate (they need the
+  full stack): ARS-11 and the count question with the real model (`answers_check.sh`), ATR-05 with "Build
+  one" (`services/tick-ingest/checks/stack_check.sh`), WEB-15 "no model permitted"
+  (`web15_refusals.sh`), DBO-09, DBO-11, DBO-12 (`portal/api/checks/stack_dbo.sh`), ONT-21
+  (`services/query-api/checks/ont21_check.sh`), the LLC checks, the standard gate from a clean start.
+  Choices to confirm: one planted supply link (Meridian Power SA supplies Cobalt Semiconductors Inc) gives
+  the demo a second supply step; the counts of a view are totals with `cross_region: false`; Ops has no
+  issuer class, so it counts funds and instruments, Research issuers and instruments.
 
 ## 5. The branches at a glance
 

@@ -1,13 +1,19 @@
 """`guided` mode: choose the operations of a run without a model (api/agent-runtime.md, 7).
 
-    choices = choose(team, question, cell="eu", scope="m001", cross_region=False, limit=4)
+    choices = choose(team, question, cell="eu", scope="m001", cross_region=False, limit=4, time_mode="latest")
 
 1. Only routing entries that hold here count: `use` has `routing`, the cell is in the entry's
    `cells` and the container's scope is in its `scopes` (ifp_common.questions.holds_here).
-2. The same question (NFC, trimmed, spaces folded, case folded) as an entry: the operations of
-   every such entry, with that entry's parameters. Nothing is guessed.
+2. The same question (NFC, trimmed, spaces folded, case folded, the closing ".", "?" or "!" left
+   out) as an entry: the operations of
+   every such entry, with that entry's parameters. Nothing is guessed. Among those entries, the
+   ones whose `time` is the run's time mode (the session token's `tp.mode`: `latest` or
+   `fixed`) are taken; when none of them is, all are taken (generated-layout.md 4.5, branch 39:
+   the latest-price question for an earlier date reads closing prices, `trading-q3-fixed`).
 3. Otherwise shared words: every operation of the contract scores the most words it shares
-   with the question, through its routing entries and its tool's name and description. The best
+   with the question, through its routing entries and its tool's name and description. Plain
+   variants are the same word (branch 39): a trailing "s" or "es" is left out when the word is
+   compared, so "issuers" shares a word with "issuer" (forms()). The best
    score wins (ties: all of them), if at least MIN_SHARED words are shared. Each required
    parameter is taken literally from the question: a word holding a digit that fits the
    parameter's pattern (or enum) and, when the parameter's description gives an example, has
@@ -58,11 +64,32 @@ class Plan:
 
 
 def normalise(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+    """NFC, spaces folded, case folded, and (branch 39) the closing marks of a sentence left out,
+    so "Count all funds" and "count all funds ?" are the same question."""
+    folded = " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+    return folded.rstrip(" .?!")
 
 
 def words(text: str) -> set[str]:
     return {word for word in _WORD.findall(text.lower()) if word not in STOP}
+
+
+def forms(word: str) -> set[str]:
+    """The word and its plain variants without a trailing "s" or "es" (branch 39): "issuers"
+    -> {issuers, issuer}, "classes" -> {classes, classe, class}. Short words (three letters or
+    fewer) and words ending in "ss" are kept as they are."""
+    out = {word}
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        out.add(word[:-1])
+        if word.endswith("es"):
+            out.add(word[:-2])
+    return out
+
+
+def shared(asked: set[str], other: set[str]) -> int:
+    """How many words of the question share a form with a word of the other text."""
+    known = set().union(*(forms(word) for word in other)) if other else set()
+    return sum(1 for word in asked if forms(word) & known)
 
 
 def tokens(question: str) -> list[str]:
@@ -155,21 +182,29 @@ def scores(team: Team, question: str, entries: list[dict]) -> dict[str, int]:
     for operation in team.operations:
         tool = team.tools.get(operation)
         if tool is not None:
-            out[operation] = len(asked & (words(operation.replace("_", " ")) | words(tool.description)))
+            out[operation] = shared(asked, words(operation.replace("_", " ")) | words(tool.description))
     for entry in entries:
         operation = entry["expect"]["operation"]
         if operation not in out:
             continue  # a platform operation's entry: chosen only by the same question (step 2)
-        out[operation] = max(out[operation], len(asked & words(entry["question"])))
+        out[operation] = max(out[operation], shared(asked, words(entry["question"])))
     return out
 
 
-def choose(team: Team, question: str, *, cell: str, scope: str, cross_region: bool, limit: int) -> Plan:
+def same_time(same: list[dict], time_mode: str) -> list[dict]:
+    """Step 2: of the entries with the same question, those written for the run's time mode;
+    all of them when none is."""
+    matching = [entry for entry in same if entry.get("time", "latest") == time_mode]
+    return matching or same
+
+
+def choose(team: Team, question: str, *, cell: str, scope: str, cross_region: bool, limit: int,
+           time_mode: str = "latest") -> Plan:
     """The operations of a guided run (steps 1 to 4 above)."""
     plan = Plan()
     entries = routing_entries(team, cell, scope)
     asked = normalise(question)
-    same = [entry for entry in entries if normalise(entry["question"]) == asked]
+    same = same_time([entry for entry in entries if normalise(entry["question"]) == asked], time_mode)
     if same:
         seen = set()
         for entry in same:

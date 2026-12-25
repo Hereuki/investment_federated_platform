@@ -432,8 +432,12 @@ def check_questions(sources, name: str, agent) -> list:
         for scope in question.get("scopes") or []:
             if scope not in slugs:
                 out.append(("unknown_scope", f"{qid}: the agent {name} has no standing build in scope {scope}"))
-        if question.get("time") != "latest":
-            out.append(("question_rule", f"{qid}: time is latest in the first build"))
+        if question.get("time") not in ("latest", "fixed"):
+            out.append(("question_rule", f"{qid}: time is latest or fixed"))
+        elif question.get("time") == "fixed" and list(question.get("use") or []) != ["routing"]:
+            # generated-layout.md 4.5 (branch 39): an entry for an earlier date is a routing example
+            # only: never a publish test (the standing build is latest) nor a suggestion.
+            out.append(("question_rule", f"{qid}: an entry with time fixed has use [routing] only"))
         for use in question.get("use") or []:
             if use not in USES:
                 out.append(("question_rule", f"{qid}: use {use} is not one of {', '.join(USES)}"))
@@ -566,7 +570,10 @@ def compiled_contract(document: dict, owner_agent, settings: dict | None, displa
     operations = []
     for operation in sorted(document.get("operations") or []):
         spec = owner_agent.templates[operation].spec
-        operations.append({"aggregate": bool(spec.get("aggregate")), "name": operation, "summary": spec.get("summary")})
+        entry = {"aggregate": bool(spec.get("aggregate")), "name": operation, "summary": spec.get("summary")}
+        if spec.get("aggregate") and spec.get("cross_region") is False:
+            entry["cross_region"] = False  # a total that stays in its cell (layout 4.4, branch 39)
+        operations.append(entry)
     guarantees = document.get("guarantees") or {}
     return {
         "agent": caller.get("agent"),

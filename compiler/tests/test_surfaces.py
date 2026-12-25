@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from openapi_spec_validator import validate as validate_openapi
 
@@ -35,7 +37,8 @@ def test_cmp10_openapi_operations_equal_mcp_tools(real, contract):
 def test_cmp10_the_surface_holds_exactly_the_contracts_operations(real, contract):
     compiled = doc(real, f"contracts/{contract}.json")
     names = {o["name"] for o in compiled["operations"]} | set(compiled["platform_operations"])
-    names |= {o["name"] + "__other_region" for o in compiled["operations"] if o["aggregate"] and compiled["caller"]["kind"] == "agent"}
+    names |= {o["name"] + "__other_region" for o in compiled["operations"]
+              if o["aggregate"] and o.get("cross_region") is not False and compiled["caller"]["kind"] == "agent"}
     rest = _rest(doc(real, f"openapi/{contract}.openapi.json"))
     assert set(rest) == names
     for name, (path, _) in rest.items():
@@ -141,3 +144,19 @@ def test_cmp22_a_system_contract_compiles_to_its_own_document(real):
     policy = doc(real, "policy/data.json")["ifp"]
     assert policy["contracts"]["sys-sample-dashboard"]["purpose"] == "system_integration"
     assert policy["purposes"]["system_integration"] == {"session_kind": "system"}
+
+
+def test_a_total_that_stays_in_its_cell_has_no_other_region_form(real):
+    """generated-layout.md 4.4 (branch 39): cross_region false keeps the counts of a view out of
+    the other cell: the compiled contract and template say so, and no tool list holds their
+    __other_region form; holding_totals keeps its form."""
+    for contract, operation in (("research", "issuer_count"), ("research", "instrument_count"),
+                                ("ops", "fund_count"), ("ops", "instrument_count")):
+        compiled = json.loads(real.files[f"contracts/{contract}.json"])
+        [entry] = [o for o in compiled["operations"] if o["name"] == operation]
+        assert entry["aggregate"] is True and entry["cross_region"] is False
+        assert json.loads(real.files[f"templates/{contract}/{operation}.json"])["cross_region"] is False
+        tools = {t["name"] for t in json.loads(real.files[f"mcp/{contract}.tools.json"])["tools"]}
+        assert operation in tools and operation + "__other_region" not in tools
+    risk = {t["name"] for t in json.loads(real.files["mcp/risk.tools.json"])["tools"]}
+    assert "holding_totals__other_region" in risk

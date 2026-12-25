@@ -116,7 +116,8 @@ class Keys:
 
     def session(self, *, agent: str = "risk", scope: str = "eu-m001", holder: str | None = None,
                 run: str | None = None, kind: str = "agent", lifetime: int = 600, iat: int | None = None,
-                foreign: bool = False, contract: str | None = None, walls: list | None = None) -> tuple[str, dict]:
+                foreign: bool = False, contract: str | None = None, walls: list | None = None,
+                tp: dict | None = None) -> tuple[str, dict]:
         """A session token as session-service signs it (tokens.md, 3.1)."""
         now = int(time.time()) if iat is None else iat
         sid = "ses_" + secrets.token_hex(16)
@@ -132,7 +133,7 @@ class Keys:
             "all_walls": False, "purpose": "risk_oversight",
             "run": run or "run_" + secrets.token_hex(16), "cnv": "cnv_" + secrets.token_hex(16),
             "trn": "trn_" + secrets.token_hex(16), "qh": _b64.encode(secrets.token_bytes(32)),
-            "tp": {"mode": "latest"},
+            "tp": tp if tp is not None else {"mode": "latest"},
             "flags": {"steward": False, "oversight": False, "aggregate_only": False, "all_walls_basis": None,
                       "approval_id": None, "all_walls_exp": None},
             "pdi": "pdi-test", "iat": now, "nbf": now, "exp": now + lifetime,

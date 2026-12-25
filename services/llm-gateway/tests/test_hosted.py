@@ -159,9 +159,12 @@ def test_llm_20_a_normal_answer_through_the_vendor_sdk_and_llm_egress(hosted, se
     assert (opened["route"], opened["backend"], opened["model"], opened["location"], opened["plan_mode"]) == \
         ("hosted", "anthropic", "claude-opus-5-5", "outside", "model")
     step = gw.step(token, claims)
-    assert step.status_code == 200 and step.json()["kind"] == "final", step.text
+    # The fake model answers without asking for a tool: since branch 39 the run looked nothing up
+    # and ends refused no_approved_query (6.3); the model's text is not released.
+    assert step.status_code == 200 and step.json()["kind"] == "refused", step.text
+    assert step.json()["refusal"] == {"category": None, "code": "no_approved_query"}
     answer = gw.answer(token, claims).json()
-    assert answer["status"] == "final" and answer["answer"]["text"] == NOTHING
+    assert answer["status"] == "refused" and answer["answer"]["text"] is None
     assert answer["model"]["model"] == "claude-opus-5-5" and answer["usage"]["input_tokens"] == 100
     received = servers.requests()
     assert len(received) == 1
@@ -204,7 +207,7 @@ def test_llm_29_the_request_shape_seen_by_the_fake(hosted, servers):
 def test_llm_29_without_the_refusal_fallback_no_fallbacks_and_no_beta(hosted, servers):
     gw = hosted(HOSTED_REFUSAL_FALLBACK="off", HOSTED_EFFORT="low", HOSTED_MAX_TOKENS="1000")
     token, claims, _ = hosted_run(gw, "What is the profile of issuer ISS-GL-0001?")
-    assert gw.step(token, claims).json()["kind"] == "final"
+    assert gw.step(token, claims).json()["refusal"]["code"] == "no_approved_query"  # no tool asked (6.3)
     received = servers.requests()[-1]
     assert "fallbacks" not in received["body"] and "anthropic-beta" not in received["headers"]
     assert received["body"]["output_config"] == {"effort": "low"} and received["body"]["max_tokens"] == 1000
@@ -293,7 +296,7 @@ def test_llm_23_and_case_14_the_model_declines(hosted, servers):
     gw = hosted()
     token, claims, _ = hosted_run(gw, "Explain. [[fake:refusal]]")
     step = gw.step(token, claims).json()
-    assert step["kind"] == "refused" and step["refusal"] == {"category": "cyber"}
+    assert step["kind"] == "refused" and step["refusal"] == {"category": "cyber", "code": "model_refused"}
     answer = gw.answer(token, claims).json()
     assert answer["status"] == "refused" and answer["answer"]["text"] is None
     closed = gw.audit.of_type("model.call.closed")[-1]
@@ -306,7 +309,7 @@ def test_llm_23_and_case_14_the_model_declines(hosted, servers):
 def test_llm_24_too_many_requests_once_then_the_answer(hosted, servers):
     gw = hosted()
     token, claims, _ = hosted_run(gw, "Profile. [[fake:rate_limit 1]]")
-    assert gw.step(token, claims).json()["kind"] == "final"
+    assert gw.step(token, claims).json()["refusal"]["code"] == "no_approved_query"  # answered, no tool asked (6.3)
     assert len(servers.requests()) == 2  # the SDK's own retry, one
     assert len(gw.audit.of_type("model.call.opened")) == 1  # one model call of the gateway
 
@@ -379,7 +382,10 @@ def test_case_16_an_unknown_tool_twice_is_model_output_invalid(hosted, servers):
 
 def test_case_16_a_citation_of_no_fact_is_removed_and_counted(hosted, servers):
     gw = hosted()
-    token, claims, _ = hosted_run(gw, "Profile. [[fake:uncited]]")
+    token, claims, _ = hosted_run(gw, f"Profile. {CALL} [[fake:uncited]]")
+    first = gw.step(token, claims).json()  # a tool round first: a run that looked nothing up is refused (6.3)
+    gw.hand_back(token, claims, [{"request_id": r["request_id"], "envelope": envelope(gw, claims), "error_code": None}
+                                 for r in first["tool_requests"]])
     assert gw.step(token, claims).json()["kind"] == "final"
     answer = gw.answer(token, claims).json()["answer"]
     assert "[F999]" not in answer["text"] and "[" not in answer["text"]
@@ -473,6 +479,7 @@ def test_llm_16_without_a_key_nothing_reaches_the_proxy_or_the_fake(make_gateway
     token, claims = gw.session(question=question, **PUBLIC)
     opened = gw.open(token, claims, question=question, build=GLOBAL_BUILD).json()
     assert opened["route"] == "local" and opened["backend"] == "stub"
+    gw.hand_back(token, claims, [{"request_id": None, "envelope": envelope(gw, claims), "error_code": None}])
     assert gw.step(token, claims).json()["kind"] == "final"
     assert type(gw.rt.backends["hosted"]).__name__ == "NotConfigured"
     assert servers.requests() == [] and len(servers.egress_lines()) == before

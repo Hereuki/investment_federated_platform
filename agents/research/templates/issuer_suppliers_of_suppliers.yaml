@@ -1,0 +1,25 @@
+operation: issuer_suppliers_of_suppliers
+version: 1.0.0
+summary: Suppliers of the suppliers of one issuer (the second step of its supply chain).
+description: >-
+  Returns the issuers that supply the direct suppliers of the given issuer, as of the view's time
+  pair: one row per pair of a direct supplier and one of its own suppliers. The revenue share is
+  the part of the second supplier's revenue that comes from the direct supplier, in percent. A
+  supplier link without a revenue share is not returned. No row means that no direct supplier of
+  the issuer has a supplier recorded in this view.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the issuer whose supply chain is followed, for example ISS-GL-0042" }
+result:
+  subject: { var: second_supplier, class: ifp:Issuer, label: "{second_supplier_name}" }
+  columns:
+    - { name: issuer,               var: issuer,               type: entity }
+    - { name: supplier,             var: supplier,             type: entity }
+    - { name: supplier_name,        var: supplier_name,        type: string }
+    - { name: second_supplier,      var: second_supplier,      type: entity }
+    - { name: second_supplier_name, var: second_supplier_name, type: string }
+    - { name: revenue_share_pct,    var: revenue_share_pct,    type: decimal }
+  statement: "{second_supplier_name} supplies {supplier_name}, a supplier of {issuer_name}; {revenue_share_pct} percent of the revenue of {second_supplier_name} comes from {supplier_name}."
+  provenance_of: link
+  limit: 100
+aggregate: false

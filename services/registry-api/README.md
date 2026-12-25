@@ -163,7 +163,8 @@ killed with SIGKILL during a switch; (6) `checks/stack.sh` against the project; 
 A test container cannot stop another container, so the script does that between test steps
 (pytest markers, `l2/tests/test_phases.py`).
 
-One test of the main suite is marked as an expected failure: `DBP-04`, see "Choices", item 21.
+No test of the main suite is marked as an expected failure any more: `DBP-04` passes since branch 39
+("Choices", item 21).
 
 `TESTPLAN.md` maps every case id to its test.
 
@@ -292,10 +293,10 @@ and the record safe was taken. Each item is a contract gap to settle.
     five databases and five roles; `deploy/db/platform/` makes four databases (`registry`,
     `catalog`, `session`, `ask`). The tests check the registry's two roles against the other
     three databases and the other roles against `registry`.
-21. **DBP-04 does not hold on the platform's database image.** The superuser `postgres` signs in
-    over the network with `POSTGRES_PASSWORD`. The image and its `pg_hba.conf` belong to
-    `deploy/images/postgres/`, not to this service; the test is kept and marked as an expected
-    failure, so it turns into an error the day the image refuses that sign-in.
+21. **DBP-04 holds since branch 39.** Until then the superuser `postgres` signed in over the
+    network with `POSTGRES_PASSWORD` and the test was a strict expected failure. Branch 39 gave
+    `deploy/db/platform/` the step the other databases have (`02_superuser_local_only.sql`: the
+    superuser has no password after the first start), and the test passes as written.
 22. **A database that is away is answered quickly, and one that is back is used at once.** A
     connection attempt is given 3 seconds; after a failed attempt the calls of the next second
     are refused at once (503 `registry_api_unavailable`) without a new attempt. A kept

@@ -358,6 +358,7 @@ as an empty answer.
 | `run_interrupted` | "The service restarted while answering. Ask again." | "Ask again" |
 | `run_failed` | "The answer could not be produced." | "Ask again" |
 | `model_refused` | "The language model declined to answer this question." (shown with its reference: the refusal is recorded) | - |
+| `no_approved_query` (branch 39) | "This agent has no approved query for this kind of question, so nothing was looked up. It can answer: <the agent's description>." The platform writes the whole sentence: ask-service puts it in `error.message`, with the description of the agent's compiled contract (`description`, the same text as on the context screen), and the portal shows that message. Decided by `llm-gateway` (`api/llm-gateway.md`, 6.3): the run looked nothing up (`guided`: no operation chosen; `model`: the model asked for no tool). "Nothing was found in this view." stays the answer when an operation ran and returned no fact (shown with its reference: the refusal is recorded) | "New question" |
 | `oversight_session_required` | "This is for the compliance function only." | - |
 | `oversight_service_unavailable` | "The steward and oversight screens cannot be reached right now." | "Try again" |
 | `cancelled` | "You cancelled this question." | - |

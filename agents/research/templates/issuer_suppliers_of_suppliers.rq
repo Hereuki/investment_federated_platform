@@ -1,0 +1,16 @@
+# The suppliers of the suppliers of one issuer: the second step of its supply chain (the chain
+# supply_chain of projection.yaml, walked here step by step with a fixed number of steps, as
+# generated-layout.md 4.3 asks: the reach tables have no ontology terms). Grouped by the direct
+# supplier, largest revenue share first.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?link ?issuer ?issuer_name ?supplier ?supplier_name ?second_supplier ?second_supplier_name ?revenue_share_pct
+WHERE {
+  ?_p_issuer       a ifp:Issuer ; ifp:name ?issuer_name .
+  ?supplier        a ifp:Issuer ; ifp:name ?supplier_name ; ifp:suppliesTo ?_p_issuer .
+  ?second_supplier a ifp:Issuer ; ifp:name ?second_supplier_name ; ifp:suppliesTo ?supplier .
+  ?link            a ifp:Link ; ifp:linkRelation ifp:suppliesTo ;
+                   ifp:linkFrom ?second_supplier ; ifp:linkTo ?supplier ;
+                   ifp:revenueSharePct ?revenue_share_pct .
+  BIND (?_p_issuer AS ?issuer)
+}
+ORDER BY ?supplier DESC(?revenue_share_pct) ?second_supplier

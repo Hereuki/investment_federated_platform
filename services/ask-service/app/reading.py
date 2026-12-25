@@ -14,7 +14,7 @@ from ifp_common.errors import IfpError
 from ifp_common.logging import log_event
 
 from app.clients import error_code_of, json_of
-from app.messages import message
+from app.messages import message, no_approved_query_message
 from app.runtime import Runtime
 from app.turns import open_session, restricted_facts, signed_bodies
 from app.views import receipt, refuse, route_from_stored
@@ -43,8 +43,9 @@ def skeleton(rt: Runtime, row: dict) -> dict:
     refusal = None
     if status in REFUSAL_STATUSES:
         code = row.get("refusal_code") or "run_failed"
-        refusal = {"code": code, "message": message(code),
-                   "audit_ref": row.get("answer_ref") if code == "model_refused" else None}
+        text = no_approved_query_message(contract.description) if code == "no_approved_query" and contract else message(code)
+        refusal = {"code": code, "message": text,
+                   "audit_ref": row.get("answer_ref") if code in ("model_refused", "no_approved_query") else None}
     return {
         "turn_id": row["turn_id"], "conversation_id": row["conversation_id"], "seq": row["seq"],
         "status": status,

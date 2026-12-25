@@ -12,7 +12,7 @@
 
 # lock: makes package-lock.json again after a change to package.json. Not part of the image.
 #   docker build -f portal/web/Dockerfile --target lock --output type=local,dest=portal/web .
-FROM node:26-alpine AS lock-make
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS lock-make
 WORKDIR /web
 COPY portal/web/package.json portal/web/.npmrc ./
 RUN npm install --package-lock-only
@@ -20,7 +20,7 @@ RUN npm install --package-lock-only
 FROM scratch AS lock
 COPY --from=lock-make /web/package-lock.json /package-lock.json
 
-FROM node:26-alpine AS deps
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deps
 WORKDIR /web
 COPY portal/web/package.json portal/web/package-lock.json portal/web/.npmrc ./
 RUN npm ci

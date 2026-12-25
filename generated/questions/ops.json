@@ -50,6 +50,64 @@
         "eu"
       ],
       "expect": {
+        "operation": "fund_count_by_domicile",
+        "parameters": {}
+      },
+      "id": "ops-q10",
+      "question": "How many funds are domiciled in each country?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_count_by_domicile",
+        "parameters": {}
+      },
+      "id": "ops-q10",
+      "question": "How many funds are domiciled in each country?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "instrument_count",
+        "parameters": {}
+      },
+      "id": "ops-q11",
+      "question": "How many instruments are in the view?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu"
+      ],
+      "expect": {
         "operation": "fund_regulation",
         "parameters": {
           "fund": "FND-EU-0001"
@@ -323,6 +381,46 @@
       },
       "id": "ops-q8",
       "question": "What feeds the factor exposures product?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_count",
+        "parameters": {}
+      },
+      "id": "ops-q9",
+      "question": "How many funds are there?",
+      "scopes": [
+        "public"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "fund_count",
+        "parameters": {}
+      },
+      "id": "ops-q9b",
+      "question": "Count all funds",
       "scopes": [
         "public"
       ],

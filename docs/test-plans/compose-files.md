@@ -52,7 +52,7 @@ the build, so they run on every change.
 | CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile; for every image that declares volume paths itself (`declared_volumes` in `docs/contracts/topology.yaml`), look at the mounts of each service that runs it | None; every declared path is covered by a named volume or a memory file system, so no volume without a name is made (on the running stack: the skeleton check "all healthy") | owner's rule, conventions |
 | CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, `fetch-egress`, and per cell `<cell>-systems-door` and `<cell>-egress`; every network has an explicit range; ranges do not overlap | design 7.2 |
 | CPS-08 | L1 | Compare each service's networks with the network table of `docs/contracts/topology.yaml` (the data file the test reads; design 7.2 follows it) | Equal for every service | design 7.2 |
-| CPS-09 | L1 | Derive "who shares a network with whom" and compare with the call matrix of the contract (the same data file; design 14 follows it) | Every allowed call has a shared network; every pair listed as blocked has none | design 14 |
+| CPS-09 | L1 | Derive "who shares a network with whom" and compare with the call matrix of the contract (the same data file; design 14 follows it) | Every allowed call has a shared network; every pair listed as blocked has none (the blocked pairs: design 14 and the test plans' "no route" cases, `tests/wall/app/cases.py`; branch 39) | design 14 |
 | CPS-10 | L1 | Each agent container's network | Exactly four members: the agent container, `ask-service`, `query-api`, `llm-gateway`; no two agent containers share a network | fix A1 |
 | CPS-11 | L1 | Members of the record, audit, steward, live and identity networks | As in design 7.2: no `query-api` or slot on record; only `audit-service` and `audit-db` on audit; `steward-query` but not `query-api` on steward; no `tick-ingest` on serving networks; portal and session service on different identity networks | fix C3, C4, C5 |
 | CPS-12 | L1 | Networks, volumes and keys used by both cells | Only the listed shared ones | decision Q2 |
@@ -74,6 +74,7 @@ the build, so they run on every change.
 | CPS-28 | L4 | Start with port 8080 taken | A plain error naming the port; the runbook says what to do | hand-over |
 | CPS-29 | L4 | Count the running containers after a clean start and compare with design section 2 | Equal; the design's counts are corrected if the files are right and the page is wrong | shape 8 |
 | CPS-30 | L4 | Measure: total memory in use, disk used by images and volumes, cold and warm start time | Recorded in `docs/runbook.md` | shape 8 |
+| CPS-31 | L1 | Read every `FROM` and `COPY --from` of every Dockerfile, every `image:` of every Compose file of the repository, and `images` of `topology.yaml` (branch 39) | Every third-party image is named `<tag>@<digest>`, with the digest the contract gives for that tag (`images.third_party` with `pin: digest`, `images.base_images`) | left-out.md 6, item 19 |
 
 ## Test data
 
@@ -90,5 +91,5 @@ docker build -f tools/render.Dockerfile --target test .
 
 The `test` stage of `tools/render.Dockerfile` renders the Compose files inside the container (the repository
 is copied in at build time), compares them with the committed ones and runs the tests of `tests/compose/`
-(CPS-01 to CPS-22). CPS-23 to CPS-30 run in `wall-tests`
+(CPS-01 to CPS-22, CPS-31). CPS-23 to CPS-30 run in `wall-tests`
 and in the final clean-state run.

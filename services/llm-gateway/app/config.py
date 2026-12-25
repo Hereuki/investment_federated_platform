@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     local_max_tokens: int = 512
     # LOCAL_TIMEOUT_SECONDS: time limit of one local call.
     local_timeout_seconds: int = 300
+    # LOCAL_HEALTH_INTERVAL_SECONDS: how often GET /health of the llama.cpp server is asked; its
+    # last answer is available.local (api/llm-gateway.md 5.3, branch 39).
+    local_health_interval_seconds: int = 5
     # LOCAL_PROMPT_BUDGET_CHARS: largest transcript the local route accepts.
     local_prompt_budget_chars: int = 9000
     # LOCAL_RESULTS_RESERVE_CHARS: part of that budget kept free at open for this turn's envelopes.
@@ -93,6 +96,7 @@ class Settings(BaseSettings):
 
     @field_validator("hosted_max_tokens", "hosted_timeout_seconds", "local_max_tokens", "local_timeout_seconds",
                      "local_prompt_budget_chars", "local_facts_per_envelope", "max_steps_per_run",
+                     "local_health_interval_seconds",
                      "max_envelopes_per_run", "run_keep_seconds")
     @classmethod
     def _positive(cls, value: int) -> int:

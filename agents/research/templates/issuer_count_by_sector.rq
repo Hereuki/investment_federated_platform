@@ -1,0 +1,11 @@
+# The number of issuers in this view classified in each sector node (an issuer is classified at
+# the third level of the stand-in hierarchy, its industry), the largest number first. Branch 39.
+PREFIX ifp: <https://ifp.example/ontology#>
+SELECT ?sector ?sector_name ?sector_code ?issuer_count
+WHERE {
+  { SELECT ?sector (COUNT(DISTINCT ?issuer) AS ?issuer_count)
+    WHERE { ?issuer a ifp:Issuer ; ifp:classifiedAs ?sector . }
+    GROUP BY ?sector }
+  ?sector a ifp:SectorNode ; ifp:name ?sector_name ; ifp:code ?sector_code .
+}
+ORDER BY DESC(?issuer_count) ?sector

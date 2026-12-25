@@ -105,7 +105,7 @@ Credentials: assertion (`iss` `ask-service`) and the session token. Before this 
 | `run_id` | string | yes | `run_` + 32 hex; equals the token's `run` |
 | `question` | string | yes | the question, 1 to 2000 characters. Used only to choose operations in `guided` mode; the gateway uses its own recorded copy for the model |
 | `plan_mode` | string | yes | `model` or `guided`, as the gateway decided when the run was opened |
-| `time_pair` | object | yes | the session's time pair, for information; the token's `tp` is what counts |
+| `time_pair` | object | yes | the session's time pair, for information; the token's `tp` is what counts (its `mode` picks among routing entries of the same question in `guided` mode, section 7) |
 | `cross_region` | boolean | yes | true when the person asked to add totals from the other cell and `ask-service` has opened a cross-region leg for this run. It decides whether the `__other_region` form of an aggregate operation is called (section 7) |
 
 ```json
@@ -203,8 +203,12 @@ only, and exits at `done`; two runs never share memory.
    descriptions of the contract's tools, by shared words; take the best matches, at most
    `AGENT_GUIDED_MAX_OPERATIONS`. Only entries that hold here are used: the cell is in the
    entry's `cells`, and `<cell>-<slug>` for one of its `scopes` is the token's wall scope.
-   Entries with the same question text are one match: the operations of all of them are taken
-   (a question with two operations is two entries, `generated-layout.md`, 4.5). Parameters come
+   The same question text means: the same after Unicode NFC, folding spaces and case, and leaving
+   out the closing ".", "?" or "!" (branch 39). Entries with the same question text are one match: the operations of all of them are taken
+   (a question with two operations is two entries, `generated-layout.md`, 4.5). Of those entries,
+   the ones whose `time` is the mode of the token's time pair (`tp.mode`, `latest` or `fixed`)
+   are taken; when none of them is, all are taken (branch 39: the latest-price question in a
+   view for an earlier date reads the closing price, `trading-q3-fixed`). Parameters come
    from the matched test question when the question is the same, otherwise from identifiers
    written in the question; a name is turned into an identifier with `semantic_search` when
    the contract lists it.
@@ -216,7 +220,7 @@ only, and exits at `done`; two runs never share memory.
 3. `POST /v1/runs/{run_id}/steps` once: the model writes the answer from the envelopes. Emit
    `done`.
 
-If no operation can be chosen, step 2 is skipped and the answer says that nothing was found.
+If no operation can be chosen, step 2 is skipped; step 3 is asked all the same, and the gateway ends the run `refused` with `refusal.code = "no_approved_query"` without calling the model (`api/llm-gateway.md`, 6.3; branch 39): the person is told that the agent has no approved query for this kind of question, that nothing was looked up, and what the agent can answer (`api/web.md`). The runtime ends with `done` `refused`.
 
 **Calls the runtime makes** (each with a fresh assertion and the session token):
 

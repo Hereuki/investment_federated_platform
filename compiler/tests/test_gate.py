@@ -8,6 +8,8 @@ of section 8.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from compiler.build import generate
@@ -225,6 +227,32 @@ def test_question_rule(root):
     edit_yaml(root / "agents" / "risk" / "questions.yaml", change)
     found = problems_with(refused(root), "question_rule")
     assert any("contains" in p.message for p in found) and any("used 2 times" in p.message for p in found)
+
+
+def test_question_rule_time_fixed_is_a_routing_example_only(root):
+    """generated-layout.md 4.5 (branch 39): time fixed is allowed, with use [routing] only; any
+    other time is refused."""
+    def change(d):
+        first = d["questions"][0]
+        d["questions"].append(dict(first, id="risk-fixed-publish", time="fixed"))  # publish_test, suggestion
+        d["questions"].append(dict(first, id="risk-other-time", time="yesterday"))
+    edit_yaml(root / "agents" / "risk" / "questions.yaml", change)
+    found = problems_with(refused(root), "question_rule")
+    assert any("risk-fixed-publish" in p.message and "use [routing] only" in p.message for p in found)
+    assert any("risk-other-time" in p.message and "latest or fixed" in p.message for p in found)
+
+
+def test_a_routing_entry_with_time_fixed_compiles(root):
+    def change(d):
+        first = d["questions"][0]
+        d["questions"].append(dict(first, id="risk-slice-fixed", time="fixed", use=["routing"]))
+    edit_yaml(root / "agents" / "risk" / "questions.yaml", change)
+    result = generate(root)
+    routing = json.loads(result.files["questions/risk.json"])
+    [entry] = [e for e in routing["questions"] if e["id"] == "risk-slice-fixed"]
+    assert entry["time"] == "fixed" and entry["use"] == ["routing"]
+    tests = json.loads(result.files["questions/risk.tests.json"])
+    assert all(e["id"] != "risk-slice-fixed" for e in tests["questions"])
 
 
 def test_instructions_rule(root):

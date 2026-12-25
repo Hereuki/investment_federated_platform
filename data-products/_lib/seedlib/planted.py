@@ -44,9 +44,12 @@ LINK_ANCHORS = ("ISS-GL-0001", "ISS-GL-0002", "ISS-GL-0003", "ISS-GL-0005", "ISS
 PEERS = (("ISS-GL-0001", "ISS-GL-0002"), ("ISS-GL-0001", "ISS-GL-0005"))
 
 # (supplier, customer, share of the supplier's revenue in percent).
-# Halcyon Robotics AG has exactly these two suppliers.
+# Halcyon Robotics AG has exactly these two suppliers. Cobalt Semiconductors Inc
+# has exactly one supplier, Meridian Power SA: the second step of Halcyon's
+# supply chain (research-q11, branch 39).
 SUPPLY_LINKS = (
     ("ISS-GL-0003", "ISS-GL-0042", "35.0"),
+    ("ISS-GL-0005", "ISS-GL-0003", "4.0"),
     ("ISS-GL-0006", "ISS-GL-0042", "20.0"),
 )
 

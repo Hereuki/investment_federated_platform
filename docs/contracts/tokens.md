@@ -8,7 +8,8 @@ Terms used here:
 - **JWT**: a signed token in three dot-separated parts (header, claims, signature).
 - **Claim**: one signed statement inside a token.
 - **Identity**: a service's name without the cell suffix (the value of `IFP_SERVICE`), for
-  example `query-api`, `agent-risk-m001`, `ontop-slot-03`, `sys-sample-dashboard`.
+  example `query-api`, `agent-risk-m001`, `neo4j-slot-03` (`ontop-slot-03` until branch 54),
+  `sys-sample-dashboard`.
 - **EdDSA / Ed25519**: the signature scheme used for everything the platform signs itself.
 - **base64url**: base64 with `-` and `_`, without `=` padding.
 - **Leeway**: 5 seconds of clock difference is tolerated on every time check.
@@ -19,10 +20,10 @@ Summary:
 |---|---|---|---|---|---|
 | 1 | Service assertion | the calling service, with its own key | the called service | 60 s, one use | header `X-IFP-Assertion` |
 | 2 | Keycloak token | Keycloak | `ask-service`, `session-service`, `oversight-service`, `xregion-broker` | 300 s | `Authorization: Bearer` |
-| 3 | Session token | `session-service` | query API instances, `llm-gateway`, Ontop supervisors, `audit-service`, `catalog-api` | 600 s, closed earlier when the answer is filed | `Authorization: Bearer` |
+| 3 | Session token | `session-service` | query API instances, `llm-gateway`, slot and steward supervisors (Ontop until branch 54; Neo4j from branch 44), `audit-service`, `catalog-api` | 600 s, closed earlier when the answer is filed | `Authorization: Bearer` |
 | 4 | Signed envelope | a query API instance | `llm-gateway`, `ask-service`, `audit-service`, `oversight-service` | none (a record) | JSON in bodies |
 | 5 | Approval record and approval token | `session-service` | `registry-api`, `audit-service` | token 120 s, one use | header `X-IFP-Approval` |
-| 6 | Per-build database credential | `projection-builder` | `serving-db` | life of the build | files in volumes |
+| 6 | Per-build database credential, and the per-build Neo4j password | `projection-builder` | `serving-db`; the build's Neo4j slot | life of the build | files in volumes |
 | 7 | Demo secrets | Compose defaults | databases, Keycloak | fixed | environment variables |
 
 A call never carries both a Keycloak token and a session token: `Authorization` holds one of them,
@@ -52,7 +53,7 @@ Claims (all required):
 | Claim | Type | Value |
 |---|---|---|
 | `iss` | string | the caller's identity |
-| `aud` | string | the called service's identity. Through `api-door` it is the service behind the door (`session-service` or `systems-query`). For any Ontop slot it is that slot's identity, for example `ontop-slot-03`. |
+| `aud` | string | the called service's identity. Through `api-door` it is the service behind the door (`session-service` or `systems-query`). For any slot it is that slot's identity: `neo4j-slot-03` for a Neo4j slot, `ontop-slot-03` for an Ontop slot (until branch 54). For a Neo4j steward instance it is that instance's identity, for example `neo4j-steward-b`. |
 | `cell` | string | `eu` or `us`: the cell of the called service |
 | `iat` | integer | issue time, seconds since 1970 |
 | `exp` | integer | `iat + 60` |
@@ -114,8 +115,11 @@ One identity = one key pair. Agents: one per container (`agent-research-public`,
 `projection-builder`, `ingest-batch`, `tick-ingest`, `first-builds`, `xregion-broker`. Systems:
 `sys-sample-dashboard`. Tests: `wall-tests` (an identity no allow-list contains).
 
-Services that only verify (no private key): `ontop-slot-01` ... `ontop-slot-10`, `ontop-steward`,
-`ontop-steward-allwalls`, `audit-anchor`.
+Services that only verify (no private key): `neo4j-slot-01` ... `neo4j-slot-10`,
+`neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`, `neo4j-steward-allwalls-b`
+(from branch 44 and 46), `audit-anchor`; and, until branch 54, `ontop-slot-01` ... `ontop-slot-10`,
+`ontop-steward`, `ontop-steward-allwalls` (until branch 54). The steward loaders
+(`steward-loader-ro`, `steward-loader-allwalls`) call no service and hold no key.
 
 ### 1.4 Key files (volume `<cell>-keys`)
 
@@ -178,7 +182,7 @@ Rules:
 
 Keycloak says who a person (or registered system) is and what they are entitled to. Its tokens
 stop at four services: `ask-service`, `session-service`, `oversight-service`, `xregion-broker`.
-No query API instance, gateway, agent or Ontop endpoint accepts one.
+No query API instance, gateway, agent or slot supervisor (Ontop until branch 54, or Neo4j) accepts one.
 
 ### 2.1 Addresses and realm
 
@@ -304,7 +308,7 @@ A change of entitlement in Keycloak takes effect at the next token refresh: at m
 The platform's own token. It binds one person or system, one caller, ONE wall scope, one region
 and one purpose, for one run. Only `session-service-<cell>` issues it.
 
-### 3.1 Format
+### 3.1 Format (the audience `ontop-slot` of the example: until branch 54)
 
 A JWT signed with `private/session-service/session.key`.
 Header: `{ "alg": "EdDSA", "typ": "ifp-session+jwt", "kid": "<cell>.session-service.session" }`.
@@ -368,14 +372,29 @@ Example (a person's turn through the Risk agent):
 
 | `kind` | Asked for by (credential) | `sub_type` | `aud` | `holder` |
 |---|---|---|---|---|
-| `agent` | `ask-service` (assertion + the person's exchanged Keycloak token) | person | `query-api`, `llm-gateway`, `ontop-slot`, `catalog-api`, `audit-service` | the agent container, `agent-<agent>-<scope>` |
-| `steward` | `oversight-service` (assertion + the person's exchanged Keycloak token) | person | `steward-query`, `ontop-steward`, `catalog-api`, `audit-service`; plus `ontop-steward-allwalls` only when `all_walls` is true | null |
-| `system` | the system itself through `api-door` (its assertion + its Keycloak client-credentials token) | system | `systems-query`, `ontop-slot`, `catalog-api`, `audit-service` | `sys-<system>` |
-| `build_test` | `projection-builder` (assertion) | service | `ontop-slot` | null |
-| `xregion` | `xregion-broker` (assertion + the person's Keycloak token exchanged for this cell) | person | `xregion-query`, `ontop-slot`, `audit-service` | null; `flags.aggregate_only` is true |
+| `agent` | `ask-service` (assertion + the person's exchanged Keycloak token) | person | `query-api`, `llm-gateway`, `ontop-slot` (`graph-slot` from branch 54), `catalog-api`, `audit-service` | the agent container, `agent-<agent>-<scope>` |
+| `steward` | `oversight-service` (assertion + the person's exchanged Keycloak token) | person | `steward-query`, `ontop-steward` (until branch 54), `neo4j-steward` (from branch 46), `catalog-api`, `audit-service`; plus `ontop-steward-allwalls` (until branch 54) and `neo4j-steward-allwalls` (from branch 46) only when `all_walls` is true | null |
+| `system` | the system itself through `api-door` (its assertion + its Keycloak client-credentials token) | system | `systems-query`, `ontop-slot` (`graph-slot` from branch 54), `catalog-api`, `audit-service` | `sys-<system>` |
+| `build_test` | `projection-builder` (assertion) | service | `ontop-slot` (`graph-slot` from branch 54) | null |
+| `xregion` | `xregion-broker` (assertion + the person's Keycloak token exchanged for this cell) | person | `xregion-query`, `ontop-slot` (`graph-slot` from branch 54), `audit-service` | null; `flags.aggregate_only` is true |
 
-Audience names: every service uses its own identity, except that all ten slots share the name
-`ontop-slot`.
+Audience names: every service uses its own identity, except that all slots share one session
+audience and the two instances of a steward copy share one.
+
+| Who accepts | Assertion audience (`aud` of 1.1) | Session audience (`aud` here) |
+|---|---|---|
+| Ontop slots, until branch 54 | the slot's identity, `ontop-slot-<nn>` | `ontop-slot` |
+| Neo4j slots (from branch 44; the first live build in 47) | the slot's identity, `neo4j-slot-<nn>` | `ontop-slot` until branch 54; from branch 54 `graph-slot`, and `ontop-slot` as well for one token lifetime after `session-service` switches (600 s; 900 s for `build_test`), then refused |
+| Ontop steward endpoints, until branch 54 | `ontop-steward`, `ontop-steward-allwalls` | the same names |
+| Neo4j steward instances (from branch 46) | `neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`, `neo4j-steward-allwalls-b` | `neo4j-steward` (both `a` and `b`); `neo4j-steward-allwalls` (both, only in an all-walls session) |
+
+So during the migration one `agent`, `system`, `build_test` or `xregion` token is accepted by
+the build's slot on either engine; nothing about the token changes when an agent switches. The
+cut-over to `graph-slot` happens once, in branch 54, when no Ontop slot is left. A Neo4j
+supervisor before branch 54 accepts `ontop-slot` only. From branch 54 it accepts `graph-slot`
+always, and a token carrying only `ontop-slot` (from branch 54) only if its `exp` is at most 900
+seconds after the supervisor's own start: a token issued by the old `session-service` before the switch lives out
+its lifetime, a new one cannot carry the old name. No setting holds a date.
 
 Rules `session-service` applies before it signs (each refusal is audited as `session.refused`):
 
@@ -401,9 +420,9 @@ Rules `session-service` applies before it signs (each refusal is audited as `ses
 | 5 | `aud` contains own audience name | 403 `session_wrong_audience` |
 | 6 | if the assertion's `iss` starts with `agent-` or `sys-`: it equals `holder` | 403 `session_holder_mismatch` |
 | 7 | query API instances and `llm-gateway` only: the session is still open, asked from `session-service` on every request, never cached | 401 `session_closed`; 503 `session_state_unavailable` if it cannot be asked |
-| 8 | Ontop supervisor, slots: `projection`, `wall_scope` and `region` equal the slot's assignment; `kind` is not `steward` | 403 `slot_assignment_mismatch` |
-| 9 | Ontop supervisor, `ontop-steward`: `kind` is `steward` and `flags.steward` is true | 403 `steward_session_required` |
-| 10 | Ontop supervisor, `ontop-steward-allwalls`: as 9, and `all_walls` is true, `flags.all_walls_basis` is not null, `flags.all_walls_exp` is in the future, and `flags.approval_id` is not null when the basis is `approval` | 403 `all_walls_not_approved` |
+| 8 | slot supervisors (Ontop until branch 54, Neo4j slot mode): `projection`, `wall_scope` and `region` equal the slot's assignment; `kind` is not `steward` | 403 `slot_assignment_mismatch` |
+| 9 | steward supervisors (`ontop-steward` until branch 54; Neo4j mode `steward`, `neo4j-steward-a` and `-b`): `kind` is `steward` and `flags.steward` is true | 403 `steward_session_required` |
+| 10 | all-walls steward supervisors (`ontop-steward-allwalls` until branch 54; Neo4j mode `steward-allwalls`, `neo4j-steward-allwalls-a` and `-b`): as 9, and `all_walls` is true, `flags.all_walls_basis` is not null, `flags.all_walls_exp` is in the future, and `flags.approval_id` is not null when the basis is `approval` | 403 `all_walls_not_approved` |
 
 Wall scope, region, agent and projection are always read from the token, never from a request
 parameter.
@@ -469,7 +488,7 @@ after checking rule 3. This is what `ifp_common.envelope.canonical_json` does.
 | Field | Type | Meaning |
 |---|---|---|
 | `envelope_id` | string | `env_` + 32 hex |
-| `kind` | string | `graph` (a template result), `search` (vector search), `series`, `live` (latest tick value), `catalog`, `aggregate` (cross-region totals) |
+| `kind` | string | `graph` (a look-up template result), `traversal` (a traversal: reach or paths of unknown depth), `algorithm` (an algorithm: communities, paths by GDS, similarity), `search` (vector search), `series`, `live` (latest tick value), `catalog`, `aggregate` (cross-region totals). `traversal` and `algorithm` come from a Neo4j slot only (from branch 45 on fixtures, from branch 47 on live builds) |
 | `cell`, `region` | string | where it was made |
 | `signer` | string | identity of the signing instance: `query-api`, `steward-query`, `systems-query`, `xregion-query` |
 | `issued_at` | string | timestamp |
@@ -483,6 +502,8 @@ after checking rule 3. This is what `ifp_common.envelope.canonical_json` does.
 | `facts` | array | the facts (4.4); may be empty |
 | `withheld` | object | `items_outside_view` (integer: the build's standing count, never per answer), `standing_restriction_notice` (boolean: a restriction was added or removed in this cell after the build was made) |
 | `truncated` | boolean | true if the template's row limit cut the result |
+| `completion` | object or null | null, except for `kind = traversal`: `state` (`complete` or `stopped`), `reason` (null, `budget` or `node_cap`), `steps_reached` (integer: the levels the traversal finished). A stopped traversal is a whole answer about the levels done; its last fact says "Stopped at the budget, N steps reached." (`api/query-api.md`, 4.3) |
+| `engine` | object or null | null for an operation that used no slot (platform operations, `catalog`, a total from the other cell keeps the other cell's). Otherwise `name` (`ontop` until branch 54, or `neo4j`), `version` (`5.5.0`; `5.26.35`), `gds` (null, or `2.13.16`), `slot` (the slot or steward instance identity that answered), `seed` (null, or the FastRP seed of the build's load, 42) |
 | `origin` | object or null | null, except in an envelope that carries a total from the other cell (`kind = aggregate`, `signer = query-api`). Then: `cell`, `region`, `envelope_id` (of the other cell's envelope), `signer` (`xregion-query`), `kid` (the other cell's envelope key id), `audit_ref` (the `query.opened` event in the other cell's trail). The field is always present |
 
 Three rules every reader of an envelope follows:
@@ -504,8 +525,14 @@ Three rules every reader of an envelope follows:
 | `statement` | string | one plain sentence composed by the query API from the template's statement pattern. Never written by a model. |
 | `subject` | object | `class` (ontology term, for example `ifp:Holding`), `id`, `label` |
 | `values` | object | the result row: column name to value (strings, integers, booleans, null) |
-| `provenance` | object | `data_product`, `owner`, `valid_from`, `valid_to` (null = still valid), `known_at`, `quality_score` (string, 0-1, or null when the data product has no quality score yet), `freshness_ok` (boolean), `synthetic` (boolean) |
+| `provenance` | object | `data_product`, `owner`, `valid_from`, `valid_to` (null = still valid), `known_at`, `quality_score` (string, 0-1, or null when the data product has no quality score yet), `freshness_ok` (boolean), `synthetic` (boolean), `walls` (null, or for a fact marked `derived` the sorted union of the walls of every node and relationship it was computed from) |
 | `live` | boolean | true only for a latest tick value |
+| `marks` | array of strings | `[]` for an ordinary fact; `["derived"]` for a value computed at question time from several nodes (a reach, a path, a community, a neighbour similarity); `["derived", "model-derived"]` for a similarity by FastRP embedding, which cites only the two nodes it compares. Set by the query API from the compiled template, never by a model |
+
+Envelopes made before branch 45 have no `completion`, `engine`, `marks` or `provenance.walls`. A
+reader treats a missing `completion` and `engine` as null, a missing `marks` as `[]` and a
+missing `walls` as null; the signature covers the body as stored, so nothing is added to a stored
+envelope.
 
 Two kinds of fact leave parts of this empty. A fact of an aggregate operation (a total,
 `generated-layout.md`, 4.4) names no entity and no record: `subject.class` and `subject.id` are
@@ -575,6 +602,46 @@ null, `subject.label` names the group, and in `provenance` the fields `data_prod
            "value": "Zm9yLWlsbHVzdHJhdGlvbi1vbmx5LW5vdC1hLXJlYWwtc2lnbmF0dXJlLXZhbHVlLXBhZGRlZC10by02NC1ieXRlcw" }
 }
 ```
+
+The example above is an envelope as made until branch 45. From branch 45 the same answer also
+carries `"completion": null`, `"engine"` (until branch 54 `{ "name": "ontop", "version": "5.5.0",
+"gds": null, "slot": "ontop-slot-03", "seed": null }` until branch 54; on Neo4j `{ "name": "neo4j",
+"version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03", "seed": 42 }`), `"marks": []` and
+`"walls": null` in each fact's `provenance`.
+
+A traversal (shortened: only the fields that differ from the example are shown; the operation is
+illustrative, the real ones come with branch 48):
+
+```json
+{
+  "kind": "traversal",
+  "operation": { "contract": "research", "name": "supply_reach",
+                 "template_version": "1.0.0", "surface": "mcp" },
+  "engine": { "name": "neo4j", "version": "5.26.35", "gds": "2.13.16",
+              "slot": "neo4j-slot-01", "seed": 42 },
+  "completion": { "state": "stopped", "reason": "budget", "steps_reached": 3 },
+  "facts": [
+    { "fact_id": "env_7b2d4f6a8c0e4a1b3c5d7e9f0a2b4c6d:1",
+      "statement": "Meridian Power SA reaches Cobalt Semiconductors Inc in 2 supply steps.",
+      "subject": { "class": "ifp:Issuer", "id": "ISS-GL-0007", "label": "Cobalt Semiconductors Inc" },
+      "values": { "start": "ISS-GL-0019", "issuer": "ISS-GL-0007", "steps": 2 },
+      "provenance": { "data_product": null, "owner": null, "valid_from": null, "valid_to": null,
+                      "known_at": null, "quality_score": null, "freshness_ok": true,
+                      "synthetic": true, "walls": [] },
+      "live": false, "marks": ["derived"] },
+    { "fact_id": "env_7b2d4f6a8c0e4a1b3c5d7e9f0a2b4c6d:2",
+      "statement": "Stopped at the budget, 3 steps reached.",
+      "subject": { "class": null, "id": null, "label": null },
+      "values": {}, "provenance": { "data_product": null, "owner": null, "valid_from": null,
+                      "valid_to": null, "known_at": null, "quality_score": null,
+                      "freshness_ok": true, "synthetic": true, "walls": null },
+      "live": false, "marks": [] }
+  ]
+}
+```
+
+(The ids and names are illustrative; the expected answers of the real operation are fixed in
+`agents/research/questions.yaml` by branch 48.)
 
 ### 4.6 Who checks, and what happens on failure
 
@@ -692,15 +759,19 @@ this `apr` before (it stores the id with the change). On failure: 403 `approval_
 409 `approval_already_used`. Nothing is changed.
 
 For `all_walls_session` there is no approval token: the approval shows in the session token
-(`flags.approval_id`, `flags.all_walls_exp = valid_until`), which the Ontop supervisor checks
-(3.3, check 10).
+(`flags.approval_id`, `flags.all_walls_exp = valid_until`), which the all-walls steward supervisor
+checks (3.3, check 10): `ontop-steward-allwalls` until branch 54, and the Neo4j instances
+`neo4j-steward-allwalls-a` and `-b` from branch 46.
 
 ---
 
-## 6. Per-build database credentials
+## 6. Per-build credentials
 
-Each build has its own database role, made when the build is published and dropped when it is
-retired.
+Each build has its own database role on its staging schema, made when the build is published and
+dropped when it is retired. From branch 44 a build served by a Neo4j slot also has its own Neo4j
+password (6.1). The staging schema and its reader stay permanently (drawing 07): on the engine
+`neo4j` the query API still reads the build's staging tables as the reader for the SQL identity
+probe, vectors, series slices, the deny expansion and the algorithm lock.
 
 | Item | Value |
 |---|---|
@@ -708,13 +779,14 @@ retired.
 | Reader role | `r_` + the same 32 hex; `LOGIN`, `CONNECTION LIMIT 8`, `SELECT` on its own schema only |
 | Password | 32 random bytes as base64url (43 characters), made by `projection-builder` |
 | Created by | `projection-builder` calling the database function `ctl.lock_build(build_id, password)` (`data-model.md`, section 3) |
-| Used by | the slot's Ontop (pool of 4) and the query API instance that serves the build (at most 4 connections) |
+| Used by | the query API instance that serves the build (at most 4 connections from its pool, plus one dedicated connection while it holds the algorithm lock); the slot's Ontop (pool of 4), until branch 54. A Neo4j slot never uses it: it reads nothing from `serving-db` |
 | Checked by | PostgreSQL in `serving-db-<cell>` |
 
 Written to two places, each as a temporary file `<name>.tmp` in the same folder, then renamed.
+The first, the Ontop slot's assignment, is until branch 54; a Neo4j slot's assignment is 6.1.
 Owner 10001, mode `0440`.
 
-1. `/run/ifp/slots/slot-<nn>/assignment.json` (volume `<cell>-slots`; the slot mounts its own
+1. (Ontop slot, until branch 54) `/run/ifp/slots/slot-<nn>/assignment.json` (volume `<cell>-slots`; the slot mounts its own
    sub-path at `/run/ifp/slot`):
 
 ```json
@@ -740,7 +812,7 @@ Owner 10001, mode `0440`.
    An idle slot has `{ "version": 1, "generation": 18, "slot_no": 3, "state": "idle" }` or no
    file. `generation` grows by one on every change; the supervisor acts when it sees a new value
    (it stops the Java child, and starts it again if `state` is `assigned`). `mapping` names the
-   folder `generated/ontop/<mapping>/` baked into the Ontop image.
+   folder `generated/ontop/<mapping>/` baked into the Ontop image (until branch 54).
 
 2. `/run/ifp/build-creds/<build_id>.json` (volume `<cell>-build-creds`, read-only for the query
    API instances):
@@ -757,14 +829,68 @@ Owner 10001, mode `0440`.
 }
 ```
 
+   From branch 44 the file also has `"graph_slot_no"` (integer or null: the build's slot in the
+   Neo4j pool). `slot_no` is the Ontop pool's number (until branch 54), null once the build's
+   agent has switched (until branch 54; from branch 54 `slot_no` is the Neo4j number and `graph_slot_no` goes). The
+   file never holds the Neo4j password: the query API needs none.
+
 On failure:
 
 | Case | Behaviour |
 |---|---|
 | assignment file unreadable or not valid | supervisor stays idle, health reports `assignment_invalid`; the builder's publish fails and the old build stays live |
 | credential file missing for the live build | query API: 503 `build_unavailable`, with a reason; never an empty answer |
-| database refuses the role | Ontop probe fails, slot unhealthy; query API: 503 `build_unavailable` |
-| a build is retired | the builder removes both files, then calls `ctl.drop_build(build_id)` |
+| database refuses the role | the Ontop probe fails, slot unhealthy (until branch 54); query API: 503 `build_unavailable` |
+| a build is retired | the builder removes both files (and the Neo4j slot's assignment, 6.1), then calls `ctl.drop_build(build_id)` |
+
+### 6.1 The assignment of a Neo4j slot (from branch 44)
+
+Written by `projection-builder` to `/run/ifp/slots/neo4j-slot-<nn>/assignment.json` (volume
+`<cell>-slots`; the slot mounts its own sub-path `neo4j-slot-<nn>` read-only at
+`/run/ifp/slot`), as a temporary file, then renamed; owner 10001, mode `0440`. Beside it, in
+the same sub-path, the builder writes the folder `export/`: the build's staging tables
+exported as CSV (read as `r_<hex>` after the lock, sorted by id, `generated/builder/<projection>.export.json`).
+The builder deletes `export/` after load step 7 or on failure (`api/neo4j-supervisor.md`).
+
+```json
+{
+  "version": 2,
+  "engine": "neo4j",
+  "generation": 4,
+  "slot_no": 3,
+  "state": "assigned",
+  "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e",
+  "projection": "risk",
+  "contract": "risk",
+  "wall_scope": "eu-m001",
+  "region": "EU",
+  "time_pair": { "as_of": "2026-12-18", "known_at": "2026-12-21T08:40:11Z" },
+  "export": { "folder": "export", "manifest_sha256": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b" },
+  "neo4j": { "password": "Qm7xT2vB9nK4cR1sW8yE5uI3oP6aL0dF2gH9jZ4kX7m" },
+  "assigned_at": "2026-12-21T08:41:30Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | 2 (the Ontop file of 6 is version 1, until branch 54) |
+| `engine` | `neo4j` |
+| `generation`, `slot_no`, `state` | as in 6; `slot_no` is the number in the Neo4j pool |
+| `build_id`, `projection`, `contract`, `wall_scope`, `region` | as in 6; the supervisor checks the session token against them (3.3, check 8) and the build's `:Build` node against them and `time_pair` (load step 6) |
+| `export.manifest_sha256` | SHA-256 of the export folder's manifest file (the list of CSV files with their own SHA-256); the supervisor refuses to import a folder that does not match (`assignment_invalid`) |
+| `neo4j.password` | 32 random bytes as base64url, made by `projection-builder` for this build. The supervisor sets it as the initial password of the slot's one Neo4j user before the first start (`neo4j-admin dbms set-initial-password`) and uses it on the loopback Bolt connection. It never leaves the container and is never logged; no other file holds it |
+
+There is no `db` block: a Neo4j slot reads nothing from `serving-db`. An idle Neo4j slot has
+`{ "version": 2, "engine": "neo4j", "generation": 5, "slot_no": 3, "state": "idle" }` or no
+file; on it the supervisor deletes the slot's data volume content, transaction logs and log files
+and runs no Java. A new `generation` with another build re-points the slot: the old data is
+deleted and the load sequence runs again.
+
+**Steward instances** (from branch 46) have no assignment. Each Neo4j steward instance's
+password is made by its own supervisor (32 random bytes) at each load, set before the instance's
+first start, held in memory only and never written outside the instance's data volume; nothing
+else connects to that Neo4j. The copy it loads is written by its loader (`api/jobs.md`); the copy
+holds no password.
 
 ---
 
@@ -812,6 +938,10 @@ Example line in a rendered Compose file:
 
 There is no Keycloak administrator password: the stack runs without an administrator
 (`api/keycloak-realm.md`, 9.5).
+
+There is no demo default for any Neo4j password either: a slot's password is made per build by
+`projection-builder` (6.1), a steward instance's by its own supervisor. The steward loaders use
+the existing roles `STEWARD_RO` and `STEWARD_ALLWALLS` of `record-db` (7.1), one each.
 
 Demo user passwords are fixed in the realm file: password = `demo-` + user name (the list is in
 `demo-world.md`). The realm file reads the three client secrets from the environment
@@ -886,7 +1016,8 @@ def ts(dt: datetime.datetime) -> str          # "2026-12-21T09:15:02Z"
 
 Prefixes in use: `ses` session, `run` run, `trn` turn, `cnv` conversation, `env` envelope,
 `evt` audit event, `apr` approval, `rst` restriction, `req` build request, `b` build, `bat`
-ingestion batch, `pay` audit payload, `xrl` cross-region leg.
+ingestion batch, `pay` audit payload, `xrl` cross-region leg, `g` the per-request graph name of
+a Neo4j slot (`$_graph`, from branch 45).
 
 ### 8.4 `ifp_common.keys`
 
@@ -1053,8 +1184,26 @@ def fill(template: dict, parameters: dict, platform_values: dict) -> str
     # `parameters` are the caller's validated values; `platform_values` are the values only the
     # platform sets (time pair, limit). Values are written as typed literals, never pasted as
     # text. The projection builder's build test and the query API both use this one routine,
-    # so a test question and a served question build the same query.
+    # so a test question and a served question build the same query. SPARQL, until branch 54.
+
+def bind(template: dict, parameters: dict) -> dict
+    # From branch 45, engine neo4j: checks each value with its encoder and returns the
+    # parameters as the Neo4j slot binds them (generated-layout.md, 7.5, `cypher_parameters`):
+    # an entity or string as a string, an integer as an integer, a decimal as a scaled integer
+    # (ifp_common.decimals.to_scaled at the scale the template names), a date or dateTime as an
+    # ISO string the compiled Cypher converts, an enum as its text. Never Cypher text: the query
+    # is the compiled one baked into the slot. Names starting with "_" are refused (they are
+    # the supervisor's). The builder's publish tests and the query API both use it.
+
+def restore(template: dict, columns: list[str], rows: list[list]) -> list[dict]
+    # The other way: turns the slot's rows into column -> value, decimals restored with
+    # ifp_common.decimals.from_scaled and written with fixed, dateTimes in UTC with Z.
 ```
+
+`ifp_common.cypher` (proposed name; from branch 43): the one Cypher parser of the platform. It
+gives a syntax tree. The compiler's checker (`generated-layout.md`, 4.4) and the steward mode of
+the Neo4j supervisor (`api/neo4j-supervisor.md`, guard 1) both use it, so both judge the same
+text the same way. Its grammar source and licence are chosen in branch 43. It never runs a query.
 
 ### 8.12 `ifp_common.decimals` and `ifp_common.questions`
 
@@ -1068,6 +1217,15 @@ def fixed(value: "str | int | decimal.Decimal", scale: int) -> str
     # a value must never pass through binary floating point. Used by the query API for every
     # decimal of a graph template and by the builder for decimals in chunk texts.
 
+def to_scaled(value: "str | decimal.Decimal", scale: int) -> int
+    # From branch 45. The scaled integer of a decimal (value x 10^scale) as a Neo4j slot stores
+    # it: "4.5" at scale 1 -> 45, "-0.12" at scale 2 -> -12. A value with more decimals than
+    # `scale` is refused (ValueError); so is a result outside the signed 64-bit range
+    # (-2^63 .. 2^63 - 1). Used for decimal parameters (query API) and by the builder's export.
+
+def from_scaled(value: int, scale: int) -> "decimal.Decimal"
+    # The way back: 45 at scale 1 -> Decimal("4.5"). A float or a bool is refused (TypeError).
+
 # ifp_common.questions
 def holds_here(entry: dict, cell: str, scope_slug: str) -> bool
     # True when the cell is in the entry's `cells` and the slug is in its `scopes`.
@@ -1076,7 +1234,8 @@ def holds_here(entry: dict, cell: str, scope_slug: str) -> bool
 def matches(entry: dict, rows: list[dict], template: dict) -> list[str]
     # Compares the result of one question test with what the entry expects
     # (generated-layout.md, 4.5). `entry` is one entry of the test form, with {cell} and {CELL}
-    # filled. `rows` are the bindings of the SPARQL JSON result, one dict per row, variable
+    # filled. `rows` are the bindings of the SPARQL JSON result (until branch 54), or the rows of
+    # ifp_common.templates.restore on Neo4j, one dict per row, variable
     # name -> { "type", "value" }. `template` is the compiled template; it gives the column
     # names, their variables and types. Returns the failures as short codes without any value
     # ("fact 2: no row", "fact_count", "must_not_contain 1"); an empty list means "pass".
@@ -1097,7 +1256,18 @@ def matches(entry: dict, rows: list[dict], template: dict) -> list[str]
 - The session token has five kinds and a `holder` claim that ties it to the one untrusted
   container (agent or system) allowed to present it.
 - Whether a session is closed is asked from `session-service` on every request (no cache) by the
-  query API instances and the gateway; Ontop supervisors rely on signature, expiry and assignment.
+  query API instances and the gateway; slot and steward supervisors (Ontop until branch 54, and
+  Neo4j) rely on signature, expiry and assignment.
+- (Branch 41, drawing 07) Neo4j slots have their own assertion audiences (`neo4j-slot-<nn>`) and
+  accept the session audience `ontop-slot` until branch 54, so a token works on either engine
+  during the migration; from branch 54 the session audience is `graph-slot`, with `ontop-slot`
+  accepted for one token lifetime. Steward tokens carry the Neo4j steward audiences from branch
+  46, beside the Ontop ones until branch 54.
+- (Branch 41) The envelope gains `completion`, `engine`, `marks` and `provenance.walls`; a reader
+  reads them as absent on envelopes stored before branch 45.
+- (Branch 41) A Neo4j slot's password is made per build by the builder and travels only in the
+  slot's own `assignment.json`; a steward instance's Neo4j password is made by its supervisor and
+  never leaves the container. Neither is a demo default.
 - Canonical JSON forbids floating-point numbers, so plain sorted-key JSON is canonical.
 - `audit_ref` in an envelope is the id of the `query.opened` event.
 - Approvals for restrictions and erasure are executed with a one-use approval token signed by

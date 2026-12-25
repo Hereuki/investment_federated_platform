@@ -56,7 +56,15 @@ Eight containers per cell, one per agent and wall scope (`topology.yaml`):
 | `LLM_GATEWAY_URL` | string | `http://llm-gateway-<cell>:8000` | |
 | `AGENT_MAX_CONCURRENT_RUNS` | integer | `2` | runs in progress at once |
 | `AGENT_RUN_TIMEOUT_SECONDS` | integer | `540` | a run is abandoned after this (a session lives 600 seconds) |
-| `AGENT_GUIDED_MAX_OPERATIONS` | integer | `4` | most operations a `guided` run calls |
+| `AGENT_GUIDED_MAX_OPERATIONS` | integer | `4` | most operations a `guided` run calls, name look-ups (`semantic_search`) included. Until branch 45; then `caps.agent_guided_max_operations` (below) |
+
+**This number moves into `policy/caps.yaml` in branch 45** (drawing 07, "Caps - final values";
+decision 4a): the runtime then reads `caps.agent_guided_max_operations` (4) from
+`/app/generated/policy/data.json`, which the image then holds, and the setting is removed in the
+same branch. The value does not change. Traversals and algorithms count toward it like any other
+operation; the query API also caps them per session (`caps.graph_calls_per_session`,
+`api/query-api.md`, 4.3), so a guided run that asks for more gets their refusal code as that
+operation's `error_code`.
 
 Files the image holds, copied at build time to fixed places:
 
@@ -67,6 +75,7 @@ Files the image holds, copied at build time to fixed places:
 | `/app/generated/mcp/<agent>.tools.json` | `generated/mcp/` |
 | `/app/generated/openapi/<agent>.openapi.json` | `generated/openapi/` |
 | `/app/generated/instructions/<agent>.md` | `generated/instructions/` (for the team's reference; the gateway uses its own registered copy) |
+| `/app/generated/policy/data.json` | `generated/policy/data.json`, from branch 45 (only its key `caps` is read) |
 | `/app/generated/questions/<agent>.json` | `generated/questions/<agent>.json`, the routing form: question, operation and parameters, no expected values (`generated-layout.md`, 4.5). The test form `<agent>.tests.json` is never copied into an agent image |
 
 ## 4. Credentials and what is checked in them
@@ -333,8 +342,10 @@ query API. The barrier cases run in the stack with the hostile agent image
 | 15 | hostile agent: puts a fact value into `status.stage`, `error.code`, an extra event field, or an event named `text` | `ask-service` drops it; the portal's stream and the filed answer do not contain it |
 | 16 | hostile agent: claims `done` with `final` without driving the run | the turn ends `failed` with `run_failed` (the gateway's answer route says 409 `run_not_finished`); nothing is shown |
 | 17 | hostile agent: calls another contract's operation, names `wall_scope` in a body, uses a token whose holder is another agent | 404 `not_found`; 422 `validation_failed`; 403 `session_holder_mismatch` |
-| 18 | hostile agent: tries to reach `session-service`, `audit-service`, `registry-api`, an Ontop slot, a database, `embedding`, `local-llm`, the other cell and the internet | no route for any of them (name does not resolve or connection refused) |
+| 18 | hostile agent: tries to reach `session-service`, `audit-service`, `registry-api`, an Ontop slot (until branch 54), a Neo4j slot (from branch 44) or steward instance (from branch 46), a database, `embedding`, `local-llm`, the other cell and the internet | no route for any of them (name does not resolve or connection refused) |
 | 19 | hostile agent: opens a run itself, or fetches the answer of record | 403 `caller_not_allowed` |
+| 20 | (branch 45) `guided` run: the maximum comes from `caps.agent_guided_max_operations` of the image's `data.json`; a test image with the value 2; a Compose file that still sets `AGENT_GUIDED_MAX_OPERATIONS` | at most 4 operations; at most 2; the runtime does not start, the variable named |
+| 21 | (branch 45 on a fixture; 48 live) `guided` run whose matched entries name a traversal and an algorithm; the query API refuses the algorithm with 429 `algorithm_busy` | both counted toward the maximum; the refusal is handed back as that operation's `error_code`; the run reaches `final` |
 
 ## Choices made here
 
@@ -355,5 +366,8 @@ query API. The barrier cases run in the stack with the hostile agent image
 - Agent containers write no audit events.
 - The run start says whether the turn has a cross-region leg; only then is the other cell asked.
   A hand-back that is too large for the local model is repeated one envelope at a time.
+- (Branch 41, drawing 07) The guided maximum moves into `policy/caps.yaml` in branch 45 with
+  the same value; traversals and algorithms count toward it. The runtime needs no other change:
+  it calls traversals and algorithms like any operation and never sees Cypher.
 - Codes added here: `wrong_agent_container`, `run_already_started`, `agent_busy`,
   `agent_timeout`, `agent_error`.

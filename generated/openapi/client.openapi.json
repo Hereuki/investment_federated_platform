@@ -140,6 +140,111 @@
                 ],
                 "type": "string"
               },
+              "completion": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          null,
+                          "budget",
+                          "node_cap"
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "complete",
+                          "stopped"
+                        ],
+                        "type": "string"
+                      },
+                      "steps_reached": {
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "reason",
+                      "steps_reached"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "engine": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "gds": {
+                        "type": "null"
+                      },
+                      "name": {
+                        "const": "ontop",
+                        "type": "string"
+                      },
+                      "seed": {
+                        "type": "null"
+                      },
+                      "slot": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "gds",
+                      "slot",
+                      "seed"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "gds": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "const": "neo4j",
+                        "type": "string"
+                      },
+                      "seed": {
+                        "type": "integer"
+                      },
+                      "slot": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "version",
+                      "gds",
+                      "slot",
+                      "seed"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
               "envelope_id": {
                 "pattern": "^env_[0-9a-f]{32}$",
                 "type": "string"
@@ -154,6 +259,19 @@
                     },
                     "live": {
                       "type": "boolean"
+                    },
+                    "marks": {
+                      "enum": [
+                        [],
+                        [
+                          "derived"
+                        ],
+                        [
+                          "derived",
+                          "model-derived"
+                        ]
+                      ],
+                      "type": "array"
                     },
                     "provenance": {
                       "additionalProperties": false,
@@ -200,6 +318,19 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "walls": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -210,7 +341,8 @@
                         "known_at",
                         "quality_score",
                         "freshness_ok",
-                        "synthetic"
+                        "synthetic",
+                        "walls"
                       ],
                       "type": "object"
                     },
@@ -264,7 +396,8 @@
                     "subject",
                     "values",
                     "provenance",
-                    "live"
+                    "live",
+                    "marks"
                   ],
                   "type": "object"
                 },
@@ -277,6 +410,8 @@
               "kind": {
                 "enum": [
                   "graph",
+                  "traversal",
+                  "algorithm",
                   "search",
                   "series",
                   "live",
@@ -472,7 +607,9 @@
               "facts",
               "withheld",
               "truncated",
-              "origin"
+              "origin",
+              "completion",
+              "engine"
             ],
             "type": "object"
           },

@@ -184,19 +184,43 @@ ERROR = {
     "type": "object",
 }
 
+# From branch 45 (tokens.md 4.3 and 4.4; api/query-api.md 5.1): every envelope carries
+# `completion` and `engine`, every fact `marks` and `provenance.walls`.
+_MARKS = {"enum": [[], ["derived"], ["derived", "model-derived"]], "type": "array"}
+_WALLS = {"anyOf": [{"type": "null"}, {"items": {"type": "string"}, "type": "array"}]}
+_COMPLETION = {"anyOf": [{"type": "null"}, {
+    "additionalProperties": False,
+    "properties": {"reason": {"enum": [None, "budget", "node_cap"], "type": ["string", "null"]},
+                   "state": {"enum": ["complete", "stopped"], "type": "string"},
+                   "steps_reached": {"minimum": 0, "type": "integer"}},
+    "required": ["state", "reason", "steps_reached"], "type": "object"}]}
+_ENGINE = {"anyOf": [
+    {"type": "null"},
+    {"additionalProperties": False,
+     "properties": {"gds": {"type": "null"}, "name": {"const": "ontop", "type": "string"},
+                    "seed": {"type": "null"}, "slot": {"type": "string"}, "version": {"type": "string"}},
+     "required": ["name", "version", "gds", "slot", "seed"], "type": "object"},
+    {"additionalProperties": False,
+     "properties": {"gds": {"type": "string"}, "name": {"const": "neo4j", "type": "string"},
+                    "seed": {"type": "integer"}, "slot": {"type": "string"}, "version": {"type": "string"}},
+     "required": ["name", "version", "gds", "slot", "seed"], "type": "object"},
+]}
+
 FACT = {
     "additionalProperties": False,
     "properties": {
         "fact_id": {"pattern": "^env_[0-9a-f]{32}:[1-9][0-9]*$", "type": "string"},
         "live": {"type": "boolean"},
+        "marks": _MARKS,
         "provenance": {
             "additionalProperties": False,
             "properties": {"data_product": _NULL_STRING, "freshness_ok": {"type": "boolean"},
                            "known_at": _NULL_STRING, "owner": _NULL_STRING,
                            "quality_score": {"pattern": "^[01]\\.[0-9]{3}$", "type": ["string", "null"]},
-                           "synthetic": {"type": "boolean"}, "valid_from": _NULL_STRING, "valid_to": _NULL_STRING},
+                           "synthetic": {"type": "boolean"}, "valid_from": _NULL_STRING, "valid_to": _NULL_STRING,
+                           "walls": _WALLS},
             "required": ["data_product", "owner", "valid_from", "valid_to", "known_at", "quality_score",
-                         "freshness_ok", "synthetic"],
+                         "freshness_ok", "synthetic", "walls"],
             "type": "object"},
         "statement": {"type": "string"},
         "subject": {"additionalProperties": False,
@@ -204,7 +228,7 @@ FACT = {
                     "required": ["class", "id", "label"], "type": "object"},
         "values": {"additionalProperties": {"type": ["string", "integer", "boolean", "null"]}, "type": "object"},
     },
-    "required": ["fact_id", "statement", "subject", "values", "provenance", "live"],
+    "required": ["fact_id", "statement", "subject", "values", "provenance", "live", "marks"],
     "type": "object",
 }
 
@@ -225,10 +249,13 @@ ENVELOPE = {
                                  "built_at"],
                     "type": "object"}]},
                 "cell": {"enum": ["eu", "us"], "type": "string"},
+                "completion": _COMPLETION,
+                "engine": _ENGINE,
                 "envelope_id": {"pattern": "^env_[0-9a-f]{32}$", "type": "string"},
                 "facts": {"items": FACT, "type": "array"},
                 "issued_at": _TIME,
-                "kind": {"enum": ["graph", "search", "series", "live", "catalog", "aggregate"], "type": "string"},
+                "kind": {"enum": ["graph", "traversal", "algorithm", "search", "series", "live", "catalog", "aggregate"],
+                         "type": "string"},
                 "operation": {"additionalProperties": False,
                               "properties": {"contract": {"type": "string"}, "name": {"type": "string"},
                                              "surface": {"enum": ["rest", "mcp"], "type": "string"},
@@ -260,7 +287,7 @@ ENVELOPE = {
             },
             "required": ["envelope_id", "kind", "cell", "region", "signer", "issued_at", "session_id", "run_id",
                          "audit_ref", "operation", "build", "time_pair", "versions", "facts", "withheld", "truncated",
-                         "origin"],
+                         "origin", "completion", "engine"],
             "type": "object"},
         "sig": {"additionalProperties": False,
                 "properties": {"alg": {"const": "EdDSA", "type": "string"}, "kid": {"type": "string"},

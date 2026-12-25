@@ -243,6 +243,7 @@ name, no published port, removed after the run).
 | OLG-15 and the other generated files | `tests/test_outputs.py` |
 | CMP-23 to CMP-47, CMP-51, CMP-62, CMP-64: the Cypher checker, its conformance suite (the hostile cases), the generator, decimals, the slot's allow-list | `tests/test_cypher.py` (fixtures in `tests/fixtures/cypher/`) |
 | CMP-67: the platform's Neo4j templates | `tests/test_templates.py` |
+| CMP-68: the `Envelope` schema in its branch-45 form (`completion`, `engine`, `marks`, `provenance.walls`) | `tests/test_surfaces.py` |
 | CMP-48 to CMP-50, CMP-52, CMP-53, CMP-55, CMP-58, CMP-59, CMP-65, CMP-66: algorithm and traversal templates, label map, deny expansion, export plan, two engines, a whole compile | `tests/test_cypher_algorithms.py` |
 | LIB-26 to LIB-28: the shared parser | `libs/ifp_common/tests/test_lib_26_28_cypher.py` (the base image's test stage) |
 

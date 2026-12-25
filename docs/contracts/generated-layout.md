@@ -1997,7 +1997,12 @@ is a signed envelope.
 ```
 
 (`Envelope` and `Error` are written out in full by the compiler from `tokens.md`, section 4, and
-the error shape in `README.md`.)
+the error shape in `README.md`. The `Envelope` is the form from branch 45 that `api/query-api.md`
+5.1 fills: `kind` includes `traversal` and `algorithm`; `completion` and `engine` are required in the
+body (null, or the objects of `tokens.md` 4.3, the Ontop engine with `gds` and `seed` null, the
+Neo4j engine with both set); `marks` (`[]`, `["derived"]` or `["derived", "model-derived"]`) and
+`provenance.walls` (null or a list of strings) are required in every fact. An envelope stored
+before branch 45 does not pass it; readers of stored envelopes follow `tokens.md` 4.4.)
 
 The MCP tool list of the same contract, served at `/mcp/<contract>`:
 

@@ -7,7 +7,7 @@ import json
 import pytest
 from openapi_spec_validator import validate as validate_openapi
 
-from conftest import doc
+from conftest import ROOT, doc
 
 CONTRACTS = ("research", "risk", "client", "trading", "ops", "sys-sample-dashboard")
 
@@ -80,7 +80,13 @@ def test_parameter_schemas_follow_the_encoders(real):
 def test_envelope_and_error_schemas_are_written_out(real):
     schemas = doc(real, "openapi/risk.openapi.json")["components"]["schemas"]
     body = schemas["Envelope"]["properties"]["body"]
-    assert {"envelope_id", "kind", "facts", "withheld", "origin", "build", "versions"} <= set(body["required"])
+    assert {"envelope_id", "kind", "facts", "withheld", "origin", "build", "versions", "completion",
+            "engine"} <= set(body["required"])
+    # api/query-api.md 5.1 and tokens.md 4.3/4.4, from branch 45
+    assert {"traversal", "algorithm"} <= set(body["properties"]["kind"]["enum"])
+    fact = body["properties"]["facts"]["items"]
+    assert "marks" in fact["required"] and "walls" in fact["properties"]["provenance"]["required"]
+    assert fact["properties"]["marks"]["enum"] == [[], ["derived"], ["derived", "model-derived"]]
     assert schemas["Error"]["required"] == ["error"]
     assert set(schemas["Error"]["properties"]["error"]["required"]) == {"code", "message", "audit_ref"}
 
@@ -90,12 +96,40 @@ def test_the_example_of_tokens_md_is_a_valid_envelope(real):
     import jsonschema
 
     schema = doc(real, "openapi/risk.openapi.json")["components"]["schemas"]["Envelope"]
-    jsonschema.Draft202012Validator(schema).validate(TOKENS_EXAMPLE)
+    validator = jsonschema.Draft202012Validator(schema)
+    validator.validate(TOKENS_EXAMPLE)
     broken = {"body": dict(TOKENS_EXAMPLE["body"], facts=[{"fact_id": "x"}]), "sig": TOKENS_EXAMPLE["sig"]}
-    assert list(jsonschema.Draft202012Validator(schema).iter_errors(broken))
+    assert list(validator.iter_errors(broken))
+    # The same answer on Neo4j, and the traversal of tokens.md 4.5 (its fields merged into the example).
+    body = TOKENS_EXAMPLE["body"]
+    neo4j = dict(body, engine={"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03",
+                               "seed": 42})
+    validator.validate({"body": neo4j, "sig": TOKENS_EXAMPLE["sig"]})
+    traversal = dict(neo4j, kind="traversal", completion={"state": "stopped", "reason": "budget", "steps_reached": 3},
+                     facts=[dict(body["facts"][0], marks=["derived"],
+                                 provenance=dict(body["facts"][0]["provenance"], walls=[]))])
+    validator.validate({"body": traversal, "sig": TOKENS_EXAMPLE["sig"]})
+    # What the schema refuses: an envelope made before branch 45, a Neo4j engine without its seed, an
+    # Ontop engine with a GDS version, a mark that 4.4 does not name, a completion state not in 4.3.
+    old = {k: v for k, v in body.items() if k not in ("completion", "engine")}
+    for wrong in (old, dict(neo4j, engine=dict(neo4j["engine"], seed=None)),
+                  dict(body, engine=dict(body["engine"], gds="2.13.16")),
+                  dict(body, facts=[dict(body["facts"][0], marks=["model-derived"])]),
+                  dict(traversal, completion=dict(traversal["completion"], state="partial"))):
+        assert list(validator.iter_errors({"body": wrong, "sig": TOKENS_EXAMPLE["sig"]})), wrong
+    # The query API's own checker (the subset the compiler writes, generated-layout.md 7.4) agrees.
+    from importlib import util
+    path = ROOT / "services" / "query-api" / "app" / "schema.py"
+    if path.is_file():
+        spec = util.spec_from_file_location("qa_schema", path)
+        checker = util.module_from_spec(spec)
+        spec.loader.exec_module(checker)
+        assert checker.errors(schema, {"body": traversal, "sig": TOKENS_EXAMPLE["sig"]}) == []
+        assert checker.errors(schema, {"body": old, "sig": TOKENS_EXAMPLE["sig"]})
 
 
-# The complete example of docs/contracts/tokens.md, section 4.5 (docs/ is not in the image).
+# The complete example of docs/contracts/tokens.md, section 4.5 (docs/ is not in the image), in its
+# form from branch 45: `completion`, `engine` (Ontop until branch 54), `marks` and `provenance.walls`.
 TOKENS_EXAMPLE = {
     "body": {
         "envelope_id": "env_6a1c3e5f7b9d4f2a8c0e1b3d5f7a9c1e", "kind": "graph", "cell": "eu", "region": "EU",
@@ -119,11 +153,13 @@ TOKENS_EXAMPLE = {
             "values": {"fund": "FND-GL-0001", "instrument": "INS-GL-0003", "weight_pct": "4.5"},
             "provenance": {"data_product": "reference.fund_holdings", "owner": "reference-data",
                            "valid_from": "2026-09-30", "valid_to": None, "known_at": "2026-09-30T18:00:00Z",
-                           "quality_score": "1.000", "freshness_ok": True, "synthetic": True},
-            "live": False}],
+                           "quality_score": "1.000", "freshness_ok": True, "synthetic": True, "walls": None},
+            "live": False, "marks": []}],
         "withheld": {"items_outside_view": 117, "standing_restriction_notice": False},
         "truncated": False,
         "origin": None,
+        "completion": None,
+        "engine": {"name": "ontop", "version": "5.5.0", "gds": None, "slot": "ontop-slot-03", "seed": None},
     },
     "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope",
             "value": "Zm9yLWlsbHVzdHJhdGlvbi1vbmx5LW5vdC1hLXJlYWwtc2lnbmF0dXJlLXZhbHVlLXBhZGRlZC10by02NC1ieXRlcw"},

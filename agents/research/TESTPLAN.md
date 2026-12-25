@@ -41,6 +41,28 @@ ARS-11, ARS-14: L4 in `agents/_runtime/checks/teams/answers_check.sh` (branch 37
 
 Branch 39: ARS-11 is answered from a cited fact: the template `issuer_suppliers_of_suppliers` and the routing entry `research-q11` (publish test: exactly one fact, Meridian Power SA supplying Cobalt Semiconductors Inc, 4.0 percent; the planted link of demo-world.md 7.1). `answers_check.py` phase ars11 now checks that the template is called and its one fact cited, and that no direct supplier is named as a second-step supplier: written, run by the gate on the stack with the real model. The counts of the view (plan item B): `issuer_count`, `issuer_count_by_sector`, `instrument_count` with `research-q12` ("How many issuers do you have in the database?"), `research-q13` ("Count all issuers"), `research-q14`, `research-q15`; L1 `test_ars01_*`, `test_ars02_*` (every routing question planned as its entries say): pass (L1, branch 39: 50 passed, 3 skipped, 2 xfailed; 52 s); the semantic tests run every publish test on the sample world and on the generated data (3261 passed). On the stack: "how many issuers do you have in the database ?" answered with 60 (the gate).
 
+## Branch 47: the Cypher rewrites and their parity (phase H, the first switch)
+
+The 12 look-ups have a parameterised Cypher rewrite beside their `.rq` (`templates/*.cypher`, the form of
+`generated-layout.md` 4.4 "The Cypher form"; the `.rq` files stay until branch 54). The team writes no
+`:Build` match, no provenance, no LIMIT and no `$deny` (look-ups get none): the compiler adds them (7.5).
+Decimals are read as scaled integers; the query API restores them. The engine setting
+(`QUERY_ENGINE_RESEARCH`) is not switched here: integration does.
+
+| Case | Test | Result |
+|---|---|---|
+| RNC-01 to RNC-12: every look-up has its rewrite; the closed clause list, no LIMIT, no procedure or GDS call, only allowed functions, no variable-length pattern, no `:Build` or provenance, exactly the template's parameters, labels and relationship types from the contract's terms, the properties and columns of its `.rq`, the subject's class, every entity parameter in every row, a unique last ORDER BY key, the aggregate rules, no aggregate in the final RETURN of a non-total, the suppliers' suppliers a look-up with an unfiltered middle node | `tests/test_cypher_templates.py` (the team's lint; the barrier is branch 43's checker) | pass |
+| RNP-01 to RNP-03: `parity/expected.yaml` holds every row SPARQL gives for every test question of the 12 look-ups in each of the four builds (eu/us x public/rl01, from the generated demo data: `parity/export.py --write-expected`), agrees with `questions.yaml`; 60 issuers, 90 instruments | `tests/test_cypher_templates.py` | pass |
+| RNP-04 (L2; the team's run of PAR-10 before the harness of branch 45 exists): the Cypher on a real slot equals SPARQL, every value and the order, no tolerance (decimals restored at their scale, the provenance columns `_prov_source`, `_prov_valid_from`, `_prov_valid_to`, `_prov_known_at` included); the `:Build` match holds (another build id answers nothing) | `sh parity/run_l2.sh <folder of export.py --out>`, project `ifp-t47` (the image of branch 40; load steps 1 to 4 with `--threads=1`, FastRP into `_fastrp`; the stand-in generator `parity/standin.py` in the place of branch 43's) | **pass**: 14 look-up runs in each of eu-public, eu-rl01, us-public, us-rl01, 0 differ (25 Dec 2026, about 9 minutes for five loads) |
+
+L1 in the image (`docker build -f agents/research/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .`):
+161 passed, 3 skipped, 2 xfailed (the two of before) on this commit, 25 Dec 2026.
+
+Left for integration (the switch procedure, steps 2 to 6): the builds `eu-public` and `eu-rl01` on both
+engines; PAR-10 with the harness of branch 45 on the compiler's own output (`parity/expected.yaml` is a
+second reference); ARS-01 to ARS-11 on Neo4j; "how many issuers do you have in the database ?" answered
+with 60 on the stack; DBS-17 and DBS-18 in their Neo4j form; the switch itself.
+
 ## Measured (branch 25)
 
 See the bottom of `agents/_runtime/checks/teams/README.md` for the runs of the five teams

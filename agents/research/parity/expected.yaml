@@ -1,0 +1,3642 @@
+comment: Written by agents/research/parity/export.py --write-expected from the generated demo data; checked on Neo4j by neo4j_check.py
+  (run_l2.sh). Do not edit by hand.
+builds:
+  eu-public:
+    id: b_4765757075626c6963000000000000
+    buildId: b_4765757075626c6963000000000000
+    projection: research
+    wallScope: eu-public
+    region: EU
+  eu-rl01:
+    id: b_476575726c30310000000000000000
+    buildId: b_476575726c30310000000000000000
+    projection: research
+    wallScope: eu-rl01
+    region: EU
+  us-public:
+    id: b_4775737075626c6963000000000000
+    buildId: b_4775737075626c6963000000000000
+    projection: research
+    wallScope: us-public
+    region: US
+  us-rl01:
+    id: b_477573726c30310000000000000000
+    buildId: b_477573726c30310000000000000000
+    projection: research
+    wallScope: us-rl01
+    region: US
+scales:
+  instrument_count: {}
+  issuer_count: {}
+  issuer_count_by_sector: {}
+  issuer_deal_events:
+    indicative_value: 2
+  issuer_esg:
+    total_score: 0
+    environment_score: 0
+    social_score: 0
+    governance_score: 0
+  issuer_instruments: {}
+  issuer_macro_sensitivities:
+    sensitivity_beta: 2
+  issuer_officers: {}
+  issuer_peers: {}
+  issuer_profile: {}
+  issuer_suppliers:
+    revenue_share_pct: 1
+  issuer_suppliers_of_suppliers:
+    revenue_share_pct: 1
+lookups:
+- question: research-q1
+  build: eu-public
+  operation: issuer_peers
+  parameters: &id001
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0002
+      peer_name: Brightwater Utilities plc
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0005
+      peer_name: Meridian Power SA
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q1
+  build: eu-rl01
+  operation: issuer_peers
+  parameters: *id001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0002
+      peer_name: Brightwater Utilities plc
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0005
+      peer_name: Meridian Power SA
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q1
+  build: us-public
+  operation: issuer_peers
+  parameters: &id002
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0002
+      peer_name: Brightwater Utilities plc
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0005
+      peer_name: Meridian Power SA
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q1
+  build: us-rl01
+  operation: issuer_peers
+  parameters: *id002
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0002
+      peer_name: Brightwater Utilities plc
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      peer: ISS-GL-0005
+      peer_name: Meridian Power SA
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q2
+  build: eu-public
+  operation: issuer_suppliers
+  parameters: &id003
+    issuer: ISS-GL-0042
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      revenue_share_pct: '35.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0006
+      supplier_name: Tessel Precision KK
+      revenue_share_pct: '20.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q2
+  build: eu-rl01
+  operation: issuer_suppliers
+  parameters: *id003
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      revenue_share_pct: '35.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0006
+      supplier_name: Tessel Precision KK
+      revenue_share_pct: '20.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q2
+  build: us-public
+  operation: issuer_suppliers
+  parameters: &id004
+    issuer: ISS-GL-0042
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      revenue_share_pct: '35.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0006
+      supplier_name: Tessel Precision KK
+      revenue_share_pct: '20.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q2
+  build: us-rl01
+  operation: issuer_suppliers
+  parameters: *id004
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      revenue_share_pct: '35.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0006
+      supplier_name: Tessel Precision KK
+      revenue_share_pct: '20.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q11
+  build: eu-public
+  operation: issuer_suppliers_of_suppliers
+  parameters: &id005
+    issuer: ISS-GL-0042
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      second_supplier: ISS-GL-0005
+      second_supplier_name: Meridian Power SA
+      revenue_share_pct: '4.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q11
+  build: eu-rl01
+  operation: issuer_suppliers_of_suppliers
+  parameters: *id005
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      second_supplier: ISS-GL-0005
+      second_supplier_name: Meridian Power SA
+      revenue_share_pct: '4.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q11
+  build: us-public
+  operation: issuer_suppliers_of_suppliers
+  parameters: &id006
+    issuer: ISS-GL-0042
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      second_supplier: ISS-GL-0005
+      second_supplier_name: Meridian Power SA
+      revenue_share_pct: '4.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q11
+  build: us-rl01
+  operation: issuer_suppliers_of_suppliers
+  parameters: *id006
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0042
+      supplier: ISS-GL-0003
+      supplier_name: Cobalt Semiconductors Inc
+      second_supplier: ISS-GL-0005
+      second_supplier_name: Meridian Power SA
+      revenue_share_pct: '4.0'
+    provenance:
+      data_product: alternative.supply_chain
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q3
+  build: eu-public
+  operation: issuer_officers
+  parameters: &id007
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0001
+      officer_name: Ingrid Solberg
+      role_title: Chief Executive Officer
+      governance_body: executive
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0002
+      officer_name: Henrik Daalgaard
+      role_title: Chair of the Board
+      governance_body: board
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q3
+  build: eu-rl01
+  operation: issuer_officers
+  parameters: *id007
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0001
+      officer_name: Ingrid Solberg
+      role_title: Chief Executive Officer
+      governance_body: executive
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0002
+      officer_name: Henrik Daalgaard
+      role_title: Chair of the Board
+      governance_body: board
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q3
+  build: us-public
+  operation: issuer_officers
+  parameters: &id008
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0001
+      officer_name: Ingrid Solberg
+      role_title: Chief Executive Officer
+      governance_body: executive
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0002
+      officer_name: Henrik Daalgaard
+      role_title: Chair of the Board
+      governance_body: board
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q3
+  build: us-rl01
+  operation: issuer_officers
+  parameters: *id008
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0001
+      officer_name: Ingrid Solberg
+      role_title: Chief Executive Officer
+      governance_body: executive
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      officer: PER-GL-0002
+      officer_name: Henrik Daalgaard
+      role_title: Chair of the Board
+      governance_body: board
+    provenance:
+      data_product: reference.officers
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q3b
+  build: eu-public
+  operation: issuer_esg
+  parameters: &id009
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      assessment: ESG-GL-0001
+      total_score: '62'
+      environment_score: '58'
+      social_score: '66'
+      governance_score: '62'
+      assessment_date: '2026-11-30'
+    provenance:
+      data_product: alternative.esg_scores
+      valid_from: '2026-11-30'
+      known_at: '2026-11-30T18:00:00Z'
+- question: research-q3b
+  build: eu-rl01
+  operation: issuer_esg
+  parameters: *id009
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      assessment: ESG-GL-0001
+      total_score: '62'
+      environment_score: '58'
+      social_score: '66'
+      governance_score: '62'
+      assessment_date: '2026-11-30'
+    provenance:
+      data_product: alternative.esg_scores
+      valid_from: '2026-11-30'
+      known_at: '2026-11-30T18:00:00Z'
+- question: research-q3b
+  build: us-public
+  operation: issuer_esg
+  parameters: &id010
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      assessment: ESG-GL-0001
+      total_score: '62'
+      environment_score: '58'
+      social_score: '66'
+      governance_score: '62'
+      assessment_date: '2026-11-30'
+    provenance:
+      data_product: alternative.esg_scores
+      valid_from: '2026-11-30'
+      known_at: '2026-11-30T18:00:00Z'
+- question: research-q3b
+  build: us-rl01
+  operation: issuer_esg
+  parameters: *id010
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      assessment: ESG-GL-0001
+      total_score: '62'
+      environment_score: '58'
+      social_score: '66'
+      governance_score: '62'
+      assessment_date: '2026-11-30'
+    provenance:
+      data_product: alternative.esg_scores
+      valid_from: '2026-11-30'
+      known_at: '2026-11-30T18:00:00Z'
+- question: research-q4
+  build: eu-rl01
+  operation: issuer_deal_events
+  parameters:
+    issuer: ISS-GL-0002
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0002
+      deal: DEAL-EU-0001
+      deal_status: pending
+      headline: 'Project WALLMARK-RLEU01-D8T5: possible offer for Brightwater Utilities plc'
+      indicative_value: '730001.33'
+      currency: EUR
+    provenance:
+      data_product: internal.deal_events
+      valid_from: '2026-12-01'
+      known_at: '2026-12-01T09:00:00Z'
+- question: research-q4
+  build: us-rl01
+  operation: issuer_deal_events
+  parameters:
+    issuer: ISS-GL-0003
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0003
+      deal: DEAL-US-0001
+      deal_status: pending
+      headline: 'Project WALLMARK-RLUS01-J2C8: possible offer for Cobalt Semiconductors Inc'
+      indicative_value: '830001.66'
+      currency: USD
+    provenance:
+      data_product: internal.deal_events
+      valid_from: '2026-12-01'
+      known_at: '2026-12-01T09:00:00Z'
+- question: research-q4-public
+  build: eu-public
+  operation: issuer_deal_events
+  parameters:
+    issuer: ISS-GL-0002
+  truncated: false
+  rows: []
+- question: research-q4-public
+  build: us-public
+  operation: issuer_deal_events
+  parameters:
+    issuer: ISS-GL-0003
+  truncated: false
+  rows: []
+- question: research-q5
+  build: eu-public
+  operation: issuer_profile
+  parameters: &id011
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      issuer_name: Northwind Energy SE
+      country_code: DE
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q5
+  build: eu-rl01
+  operation: issuer_profile
+  parameters: *id011
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      issuer_name: Northwind Energy SE
+      country_code: DE
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q5
+  build: us-public
+  operation: issuer_profile
+  parameters: &id012
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      issuer_name: Northwind Energy SE
+      country_code: DE
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q5
+  build: us-rl01
+  operation: issuer_profile
+  parameters: *id012
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      issuer_name: Northwind Energy SE
+      country_code: DE
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q10
+  build: eu-public
+  operation: issuer_profile
+  parameters: &id013
+    issuer: ISS-GL-0002
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0002
+      issuer_name: Brightwater Utilities plc
+      country_code: GB
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q10
+  build: eu-rl01
+  operation: issuer_profile
+  parameters: *id013
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0002
+      issuer_name: Brightwater Utilities plc
+      country_code: GB
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q10
+  build: us-public
+  operation: issuer_profile
+  parameters: &id014
+    issuer: ISS-GL-0002
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0002
+      issuer_name: Brightwater Utilities plc
+      country_code: GB
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q10
+  build: us-rl01
+  operation: issuer_profile
+  parameters: *id014
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0002
+      issuer_name: Brightwater Utilities plc
+      country_code: GB
+      sector: SEC-A1a
+      sector_name: Stand-in Industry A1a
+      sector_code: A1a
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q6
+  build: eu-public
+  operation: issuer_instruments
+  parameters: &id015
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0001
+      instrument_name: Northwind Energy SE ordinary shares
+      instrument_type: equity
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0101
+      instrument_name: Northwind Energy SE 4.75% notes 2029
+      instrument_type: bond
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q6
+  build: eu-rl01
+  operation: issuer_instruments
+  parameters: *id015
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0001
+      instrument_name: Northwind Energy SE ordinary shares
+      instrument_type: equity
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0101
+      instrument_name: Northwind Energy SE 4.75% notes 2029
+      instrument_type: bond
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q6
+  build: us-public
+  operation: issuer_instruments
+  parameters: &id016
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0001
+      instrument_name: Northwind Energy SE ordinary shares
+      instrument_type: equity
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0101
+      instrument_name: Northwind Energy SE 4.75% notes 2029
+      instrument_type: bond
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q6
+  build: us-rl01
+  operation: issuer_instruments
+  parameters: *id016
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0001
+      instrument_name: Northwind Energy SE ordinary shares
+      instrument_type: equity
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      issuer: ISS-GL-0001
+      instrument: INS-GL-0101
+      instrument_name: Northwind Energy SE 4.75% notes 2029
+      instrument_type: bond
+      currency: EUR
+    provenance:
+      data_product: reference.security_master
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q7
+  build: eu-public
+  operation: issuer_macro_sensitivities
+  parameters: &id017
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      indicator: MAC-0005
+      indicator_name: Stand-in Energy Price Index
+      sensitivity_beta: '0.75'
+    provenance:
+      data_product: alternative.macro_linkages
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q7
+  build: eu-rl01
+  operation: issuer_macro_sensitivities
+  parameters: *id017
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      indicator: MAC-0005
+      indicator_name: Stand-in Energy Price Index
+      sensitivity_beta: '0.75'
+    provenance:
+      data_product: alternative.macro_linkages
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q7
+  build: us-public
+  operation: issuer_macro_sensitivities
+  parameters: &id018
+    issuer: ISS-GL-0001
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      indicator: MAC-0005
+      indicator_name: Stand-in Energy Price Index
+      sensitivity_beta: '0.75'
+    provenance:
+      data_product: alternative.macro_linkages
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q7
+  build: us-rl01
+  operation: issuer_macro_sensitivities
+  parameters: *id018
+  truncated: false
+  rows:
+  - values:
+      issuer: ISS-GL-0001
+      indicator: MAC-0005
+      indicator_name: Stand-in Energy Price Index
+      sensitivity_beta: '0.75'
+    provenance:
+      data_product: alternative.macro_linkages
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q12
+  build: eu-public
+  operation: issuer_count
+  parameters: &id019 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q12
+  build: eu-rl01
+  operation: issuer_count
+  parameters: *id019
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q12
+  build: us-public
+  operation: issuer_count
+  parameters: &id020 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q12
+  build: us-rl01
+  operation: issuer_count
+  parameters: *id020
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q13
+  build: eu-public
+  operation: issuer_count
+  parameters: &id021 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q13
+  build: eu-rl01
+  operation: issuer_count
+  parameters: *id021
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q13
+  build: us-public
+  operation: issuer_count
+  parameters: &id022 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q13
+  build: us-rl01
+  operation: issuer_count
+  parameters: *id022
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      issuer_count: '60'
+      group_size: '60'
+    provenance: {}
+- question: research-q14
+  build: eu-public
+  operation: issuer_count_by_sector
+  parameters: &id023 {}
+  truncated: false
+  rows:
+  - values:
+      sector: SEC-A1a
+      sector_code: A1a
+      issuer_count: '5'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1b
+      sector_code: B1b
+      issuer_count: '4'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2b
+      sector_code: A2b
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3a
+      sector_code: A3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1a
+      sector_code: B1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1a
+      sector_code: C1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3a
+      sector_code: C3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2a
+      sector_code: D2a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3a
+      sector_code: D3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A1b
+      sector_code: A1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2a
+      sector_code: A2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3b
+      sector_code: A3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2a
+      sector_code: B2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2b
+      sector_code: B2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3a
+      sector_code: B3a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3b
+      sector_code: B3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1b
+      sector_code: C1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2a
+      sector_code: C2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2b
+      sector_code: C2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3b
+      sector_code: C3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1a
+      sector_code: D1a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1b
+      sector_code: D1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2b
+      sector_code: D2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3b
+      sector_code: D3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q14
+  build: eu-rl01
+  operation: issuer_count_by_sector
+  parameters: *id023
+  truncated: false
+  rows:
+  - values:
+      sector: SEC-A1a
+      sector_code: A1a
+      issuer_count: '5'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1b
+      sector_code: B1b
+      issuer_count: '4'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2b
+      sector_code: A2b
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3a
+      sector_code: A3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1a
+      sector_code: B1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1a
+      sector_code: C1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3a
+      sector_code: C3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2a
+      sector_code: D2a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3a
+      sector_code: D3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A1b
+      sector_code: A1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2a
+      sector_code: A2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3b
+      sector_code: A3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2a
+      sector_code: B2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2b
+      sector_code: B2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3a
+      sector_code: B3a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3b
+      sector_code: B3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1b
+      sector_code: C1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2a
+      sector_code: C2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2b
+      sector_code: C2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3b
+      sector_code: C3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1a
+      sector_code: D1a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1b
+      sector_code: D1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2b
+      sector_code: D2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3b
+      sector_code: D3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q14
+  build: us-public
+  operation: issuer_count_by_sector
+  parameters: &id024 {}
+  truncated: false
+  rows:
+  - values:
+      sector: SEC-A1a
+      sector_code: A1a
+      issuer_count: '5'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1b
+      sector_code: B1b
+      issuer_count: '4'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2b
+      sector_code: A2b
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3a
+      sector_code: A3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1a
+      sector_code: B1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1a
+      sector_code: C1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3a
+      sector_code: C3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2a
+      sector_code: D2a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3a
+      sector_code: D3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A1b
+      sector_code: A1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2a
+      sector_code: A2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3b
+      sector_code: A3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2a
+      sector_code: B2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2b
+      sector_code: B2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3a
+      sector_code: B3a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3b
+      sector_code: B3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1b
+      sector_code: C1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2a
+      sector_code: C2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2b
+      sector_code: C2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3b
+      sector_code: C3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1a
+      sector_code: D1a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1b
+      sector_code: D1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2b
+      sector_code: D2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3b
+      sector_code: D3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q14
+  build: us-rl01
+  operation: issuer_count_by_sector
+  parameters: *id024
+  truncated: false
+  rows:
+  - values:
+      sector: SEC-A1a
+      sector_code: A1a
+      issuer_count: '5'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1b
+      sector_code: B1b
+      issuer_count: '4'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2b
+      sector_code: A2b
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3a
+      sector_code: A3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B1a
+      sector_code: B1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1a
+      sector_code: C1a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3a
+      sector_code: C3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2a
+      sector_code: D2a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3a
+      sector_code: D3a
+      issuer_count: '3'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A1b
+      sector_code: A1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A2a
+      sector_code: A2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-A3b
+      sector_code: A3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2a
+      sector_code: B2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B2b
+      sector_code: B2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3a
+      sector_code: B3a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-B3b
+      sector_code: B3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C1b
+      sector_code: C1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2a
+      sector_code: C2a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C2b
+      sector_code: C2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-C3b
+      sector_code: C3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1a
+      sector_code: D1a
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D1b
+      sector_code: D1b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D2b
+      sector_code: D2b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+  - values:
+      sector: SEC-D3b
+      sector_code: D3b
+      issuer_count: '2'
+    provenance:
+      data_product: reference.sector_classification
+      valid_from: '2025-01-01'
+      known_at: '2025-01-01T09:00:00Z'
+- question: research-q15
+  build: eu-public
+  operation: instrument_count
+  parameters: &id025 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      instrument_count: '90'
+      group_size: '90'
+    provenance: {}
+- question: research-q15
+  build: eu-rl01
+  operation: instrument_count
+  parameters: *id025
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      instrument_count: '90'
+      group_size: '90'
+    provenance: {}
+- question: research-q15
+  build: us-public
+  operation: instrument_count
+  parameters: &id026 {}
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      instrument_count: '90'
+      group_size: '90'
+    provenance: {}
+- question: research-q15
+  build: us-rl01
+  operation: instrument_count
+  parameters: *id026
+  truncated: false
+  rows:
+  - values:
+      counted_in: view
+      instrument_count: '90'
+      group_size: '90'
+    provenance: {}
+graph:
+  deny_case:
+  - ISS-GL-0003
+  - INS-GL-0003
+  cases:
+  - case: reach_up_0042
+    build: eu-public
+    deny: []
+    operation: issuer_supplier_reach
+    parameters: &id027
+      issuer: ISS-GL-0042
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0005
+      _step: 2
+      via: ISS-GL-0003
+  - case: reach_down_0005
+    build: eu-public
+    deny: []
+    operation: issuer_customer_reach
+    parameters: &id028
+      issuer: ISS-GL-0005
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0005
+    - reached: ISS-GL-0042
+      _step: 2
+      via: ISS-GL-0003
+  - case: paths_0005_0042
+    build: eu-public
+    deny: []
+    operation: issuer_supply_paths
+    parameters: &id029
+      source: ISS-GL-0005
+      target: ISS-GL-0042
+    paths:
+    - - ISS-GL-0005
+      - ISS-GL-0003
+      - ISS-GL-0042
+  - case: paths_0042_0005
+    build: eu-public
+    deny: []
+    operation: issuer_supply_paths
+    parameters: &id030
+      source: ISS-GL-0042
+      target: ISS-GL-0005
+    paths: []
+  - case: community_planted
+    build: eu-public
+    deny: []
+    operation: issuer_supply_community
+    parameters: &id031 {}
+    members:
+    - ISS-GL-0003
+    - ISS-GL-0005
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0003
+  - case: neighbours_0001
+    build: eu-public
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: &id032
+      node: ISS-GL-0001
+    rows:
+    - similar: ISS-GL-0003
+      score: '0.333'
+  - case: neighbours_0042
+    build: eu-public
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: &id033
+      node: ISS-GL-0042
+    rows:
+    - similar: ISS-GL-0005
+      score: '0.333'
+  - case: reach_up_deepest
+    build: eu-public
+    deny: []
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+  - case: reach_down_0005
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows: []
+  - case: paths_0005_0042
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths: []
+  - case: paths_0042_0005
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0006
+  - case: neighbours_0001
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows: []
+  - case: neighbours_0042
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows: []
+  - case: reach_up_deepest
+    build: eu-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: eu-rl01
+    deny: []
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0005
+      _step: 2
+      via: ISS-GL-0003
+  - case: reach_down_0005
+    build: eu-rl01
+    deny: []
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0005
+    - reached: ISS-GL-0042
+      _step: 2
+      via: ISS-GL-0003
+  - case: paths_0005_0042
+    build: eu-rl01
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths:
+    - - ISS-GL-0005
+      - ISS-GL-0003
+      - ISS-GL-0042
+  - case: paths_0042_0005
+    build: eu-rl01
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: eu-rl01
+    deny: []
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0003
+    - ISS-GL-0005
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0003
+  - case: neighbours_0001
+    build: eu-rl01
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows:
+    - similar: ISS-GL-0003
+      score: '0.333'
+  - case: neighbours_0042
+    build: eu-rl01
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows:
+    - similar: ISS-GL-0005
+      score: '0.333'
+  - case: reach_up_deepest
+    build: eu-rl01
+    deny: []
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+  - case: reach_down_0005
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows: []
+  - case: paths_0005_0042
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths: []
+  - case: paths_0042_0005
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0006
+  - case: neighbours_0001
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows: []
+  - case: neighbours_0042
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows: []
+  - case: reach_up_deepest
+    build: eu-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: us-public
+    deny: []
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0005
+      _step: 2
+      via: ISS-GL-0003
+  - case: reach_down_0005
+    build: us-public
+    deny: []
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0005
+    - reached: ISS-GL-0042
+      _step: 2
+      via: ISS-GL-0003
+  - case: paths_0005_0042
+    build: us-public
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths:
+    - - ISS-GL-0005
+      - ISS-GL-0003
+      - ISS-GL-0042
+  - case: paths_0042_0005
+    build: us-public
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: us-public
+    deny: []
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0003
+    - ISS-GL-0005
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0003
+  - case: neighbours_0001
+    build: us-public
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows:
+    - similar: ISS-GL-0003
+      score: '0.333'
+  - case: neighbours_0042
+    build: us-public
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows:
+    - similar: ISS-GL-0005
+      score: '0.333'
+  - case: reach_up_deepest
+    build: us-public
+    deny: []
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+  - case: reach_down_0005
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows: []
+  - case: paths_0005_0042
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths: []
+  - case: paths_0042_0005
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0006
+  - case: neighbours_0001
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows: []
+  - case: neighbours_0042
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows: []
+  - case: reach_up_deepest
+    build: us-public
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: us-rl01
+    deny: []
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+    - reached: ISS-GL-0005
+      _step: 2
+      via: ISS-GL-0003
+  - case: reach_down_0005
+    build: us-rl01
+    deny: []
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows:
+    - reached: ISS-GL-0003
+      _step: 1
+      via: ISS-GL-0005
+    - reached: ISS-GL-0042
+      _step: 2
+      via: ISS-GL-0003
+  - case: paths_0005_0042
+    build: us-rl01
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths:
+    - - ISS-GL-0005
+      - ISS-GL-0003
+      - ISS-GL-0042
+  - case: paths_0042_0005
+    build: us-rl01
+    deny: []
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: us-rl01
+    deny: []
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0003
+    - ISS-GL-0005
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0003
+  - case: neighbours_0001
+    build: us-rl01
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows:
+    - similar: ISS-GL-0003
+      score: '0.333'
+  - case: neighbours_0042
+    build: us-rl01
+    deny: []
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows:
+    - similar: ISS-GL-0005
+      score: '0.333'
+  - case: reach_up_deepest
+    build: us-rl01
+    deny: []
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027
+  - case: reach_up_0042
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters: *id027
+    rows:
+    - reached: ISS-GL-0006
+      _step: 1
+      via: ISS-GL-0042
+  - case: reach_down_0005
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_customer_reach
+    parameters: *id028
+    rows: []
+  - case: paths_0005_0042
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id029
+    paths: []
+  - case: paths_0042_0005
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_paths
+    parameters: *id030
+    paths: []
+  - case: community_planted
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supply_community
+    parameters: *id031
+    members:
+    - ISS-GL-0006
+    - ISS-GL-0042
+    community: ISS-GL-0006
+  - case: neighbours_0001
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id032
+    rows: []
+  - case: neighbours_0042
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_similar_by_neighbours
+    parameters: *id033
+    rows: []
+  - case: reach_up_deepest
+    build: us-rl01
+    deny:
+    - INS-GL-0003
+    - ISS-GL-0003
+    operation: issuer_supplier_reach
+    parameters:
+      issuer: ISS-GL-0020
+    rows:
+    - reached: ISS-GL-0014
+      _step: 1
+      via: ISS-GL-0020
+    - reached: ISS-GL-0026
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0055
+      _step: 2
+      via: ISS-GL-0014
+    - reached: ISS-GL-0016
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0024
+      _step: 3
+      via: ISS-GL-0026
+    - reached: ISS-GL-0036
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0051
+      _step: 3
+      via: ISS-GL-0055
+    - reached: ISS-GL-0004
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0025
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0034
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0041
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0043
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0045
+      _step: 4
+      via: ISS-GL-0024
+    - reached: ISS-GL-0053
+      _step: 4
+      via: ISS-GL-0036
+    - reached: ISS-GL-0056
+      _step: 4
+      via: ISS-GL-0016
+    - reached: ISS-GL-0007
+      _step: 5
+      via: ISS-GL-0045
+    - reached: ISS-GL-0008
+      _step: 5
+      via: ISS-GL-0053
+    - reached: ISS-GL-0010
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0015
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0019
+      _step: 5
+      via: ISS-GL-0043
+    - reached: ISS-GL-0023
+      _step: 5
+      via: ISS-GL-0004
+    - reached: ISS-GL-0031
+      _step: 5
+      via: ISS-GL-0041
+    - reached: ISS-GL-0039
+      _step: 5
+      via: ISS-GL-0034
+    - reached: ISS-GL-0009
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0012
+      _step: 6
+      via: ISS-GL-0023
+    - reached: ISS-GL-0017
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0021
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0030
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0033
+      _step: 6
+      via: ISS-GL-0007
+    - reached: ISS-GL-0037
+      _step: 6
+      via: ISS-GL-0019
+    - reached: ISS-GL-0038
+      _step: 6
+      via: ISS-GL-0031
+    - reached: ISS-GL-0046
+      _step: 6
+      via: ISS-GL-0015
+    - reached: ISS-GL-0059
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0060
+      _step: 6
+      via: ISS-GL-0010
+    - reached: ISS-GL-0011
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0013
+      _step: 7
+      via: ISS-GL-0037
+    - reached: ISS-GL-0018
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0032
+      _step: 7
+      via: ISS-GL-0017
+    - reached: ISS-GL-0035
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0044
+      _step: 7
+      via: ISS-GL-0021
+    - reached: ISS-GL-0048
+      _step: 7
+      via: ISS-GL-0030
+    - reached: ISS-GL-0049
+      _step: 7
+      via: ISS-GL-0060
+    - reached: ISS-GL-0050
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0057
+      _step: 7
+      via: ISS-GL-0033
+    - reached: ISS-GL-0058
+      _step: 7
+      via: ISS-GL-0012
+    - reached: ISS-GL-0022
+      _step: 8
+      via: ISS-GL-0044
+    - reached: ISS-GL-0027
+      _step: 8
+      via: ISS-GL-0018
+    - reached: ISS-GL-0028
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0029
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0040
+      _step: 8
+      via: ISS-GL-0032
+    - reached: ISS-GL-0047
+      _step: 8
+      via: ISS-GL-0013
+    - reached: ISS-GL-0052
+      _step: 8
+      via: ISS-GL-0011
+    - reached: ISS-GL-0054
+      _step: 9
+      via: ISS-GL-0027

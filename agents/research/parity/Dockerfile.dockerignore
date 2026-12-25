@@ -1,0 +1,7 @@
+*
+!deploy/images/neo4j-slot/measure/requirements.txt
+!agents/research/templates/
+!agents/research/contract.yaml
+!agents/research/parity/neo4j_check.py
+!agents/research/parity/standin.py
+!agents/research/parity/expected.yaml

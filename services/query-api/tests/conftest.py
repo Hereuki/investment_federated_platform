@@ -80,6 +80,9 @@ ENV_OF_MODE = {
         "IFP_PW_LIVE_READER": "demo-eu-live-reader",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
         "XREGION_URL": "http://xregion-broker:8000",
+        # Branch 47 on integration: Research is switched (topology.md 9.1 and 9.8). Optional: a
+        # contract without its setting is on ontop (api/query-api.md 3).
+        "QUERY_ENGINE_RESEARCH": "neo4j",
     },
     "steward": {
         **_SHARED,

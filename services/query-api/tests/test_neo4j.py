@@ -323,9 +323,12 @@ def closed_of(instance) -> dict:
 
 
 def test_qry_32_every_contract_defaults_to_ontop_and_answers_as_before(instance):
-    """Also QRY-33 in small: with every contract on ontop the slice answers as before, with the
-    fields of branch 45 (engine ontop, completion null, marks [], walls null)."""
-    assert set(instance.rt.engines.values()) == {"ontop"} and instance.rt.graph_caps is None
+    """Also QRY-33 in small: a contract without its setting is on ontop and the slice answers as
+    before, with the fields of branch 45 (engine ontop, completion null, marks [], walls null).
+    Integration switched Research (QUERY_ENGINE_RESEARCH=neo4j, branch 47): the topology's
+    environment sets it, so the graph caps are read; every other contract is unset."""
+    assert instance.rt.engines.pop("research") == "neo4j"
+    assert set(instance.rt.engines.values()) == {"ontop"} and instance.rt.graph_caps is not None
     response = instance.ask()
     assert response.status_code == 200 and instance.slot.queries          # the Ontop slot answered
     body = response.json()["body"]
@@ -364,9 +367,21 @@ def test_qry_32_the_start_refuses_a_contract_on_neo4j_without_cypher_templates(a
     KeyVolume(str(tmp_path / "keys"))
     monkeypatch.setenv("QUERY_ENGINE_RISK", "neo4j")
     _fresh_app_modules()
+    from app import startup
     from app.config import load_settings
     from app.startup import StartProblem, build_runtime
 
+    # Since branch 49 every Risk template has its Cypher form: one is given the engines of a
+    # template without it (only ontop), the case this rule is for.
+    real_read_generated = startup.read_generated
+
+    def one_template_without_cypher(*args, **kwargs):
+        generated = real_read_generated(*args, **kwargs)
+        key = min(key for key in generated.templates if key[0] == "risk")
+        generated.templates[key] = dict(generated.templates[key], engines=["ontop"])
+        return generated
+
+    monkeypatch.setattr(startup, "read_generated", one_template_without_cypher)
     with pytest.raises(StartProblem) as stopped:
         build_runtime(load_settings())
     assert stopped.value.code == 2 and "QUERY_ENGINE_RISK" in stopped.value.message
@@ -388,22 +403,32 @@ def test_qry_32_the_start_reads_the_graph_caps_and_the_deny_expansion(agents_env
     generated = startup.read_generated(settings)
     neo4j_templates(generated)
     generated.policy["ifp"]["caps"].update(GRAPH_CAPS)
-    engines, caps = startup.read_engines(settings, generated, environ={"QUERY_ENGINE_RISK": "neo4j"})
+    # Research's traversal and algorithm templates run on Neo4j only (branch 47 switched it).
+    on_neo4j = {"QUERY_ENGINE_RISK": "neo4j", "QUERY_ENGINE_RESEARCH": "neo4j"}
+    engines, caps = startup.read_engines(settings, generated, environ=on_neo4j)
     assert engines["risk"] == "neo4j" and caps == GRAPH_CAPS
     del generated.policy["ifp"]["caps"]["graph_budget_seconds"]
     with pytest.raises(SystemExit) as stopped:
-        startup.read_engines(settings, generated, environ={"QUERY_ENGINE_RISK": "neo4j"})
+        startup.read_engines(settings, generated, environ=on_neo4j)
     assert "graph_budget_seconds" in str(stopped.value)
     generated.policy["ifp"]["caps"].update(GRAPH_CAPS)
     generated.deny["risk"]["steps"][0]["sql"] = "SELECT 1"                 # no parameter: refused
     with pytest.raises(SystemExit) as stopped:
-        startup.read_engines(settings, generated, environ={"QUERY_ENGINE_RISK": "neo4j"})
+        startup.read_engines(settings, generated, environ=on_neo4j)
     assert "graph/deny/risk.json" in str(stopped.value)
     del generated.deny["risk"]
     with pytest.raises(SystemExit):
-        startup.read_engines(settings, generated, environ={"QUERY_ENGINE_RISK": "neo4j"})
-    # on ontop the caps are not needed (the stack answers as before without them)
-    assert startup.read_engines(settings, startup.read_generated(settings), environ={})[1] is None
+        startup.read_engines(settings, generated, environ=on_neo4j)
+    # on ontop the caps are not needed (the stack answers as before without them): a release
+    # without Neo4j-only templates, every contract unset
+    lookups_only = startup.read_generated(settings)
+    lookups_only.templates = {key: template for key, template in lookups_only.templates.items()
+                              if template.get("kind", "graph") == "graph"}
+    assert startup.read_engines(settings, lookups_only, environ={})[1] is None
+    # and the release as it is refuses to start with Research left on ontop (exit 2)
+    with pytest.raises(SystemExit) as stopped:
+        startup.read_engines(settings, startup.read_generated(settings), environ={})
+    assert stopped.value.code == 2 and "QUERY_ENGINE_RESEARCH" in stopped.value.message
 
 
 def test_qry_32_the_graph_slot_address_default_and_its_check(agents_env, monkeypatch):

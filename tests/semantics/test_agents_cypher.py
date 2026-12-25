@@ -41,6 +41,19 @@ PARITY = semlib.ROOT / "tests" / "parity"
 SWITCHED = tuple(agent for agent in agentlib.AGENTS if cypherlib.cypher_names(agent))
 CONTRACTS = tuple(sorted(path.stem for path in (PARITY / "expected").glob("*.yaml")))
 TEMPLATES = [(agent, operation) for agent in agentlib.AGENTS for operation in cypherlib.cypher_names(agent)]
+# The lint is the look-up rules and the parity with the .rq: a traversal's Cypher has no .rq to
+# keep the meaning of (layout 4.4, "Three kinds"); the compiler's traversal_rule and deny filter
+# check it.
+LOOKUPS = [(agent, operation) for agent, operation in TEMPLATES
+           if agentlib.template_kind(agent, operation) not in agentlib.NEO4J_ONLY_KINDS]
+
+
+def _operations_found(agent: str) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for path in (agentlib.agent_dir(agent) / "templates").iterdir():
+        if path.is_file():
+            found.setdefault(path.stem, set()).add(path.suffix)
+    return found
 
 
 def _make_expected():
@@ -61,7 +74,9 @@ def _lint(agent: str, operation: str, cypher: str) -> list:
 
 @pytest.mark.parametrize("agent", SWITCHED)
 def test_every_operation_of_a_switched_agent_has_its_cypher_form(agent):
-    operations = agentlib.contract(agent)["operations"]
+    # An algorithm template is the .yaml alone: the compiler writes its Cypher (layout 4.4).
+    operations = [operation for operation in agentlib.contract(agent)["operations"]
+                  if agentlib.template_kind(agent, operation) != "algorithm"]
     assert cypherlib.cypher_names(agent) == sorted(operations)
 
 
@@ -79,7 +94,7 @@ def test_a_system_with_expectations_calls_only_switched_operations(contract):
 # --- The rules -------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=[f"{a}/{o}" for a, o in TEMPLATES])
+@pytest.mark.parametrize(("agent", "operation"), LOOKUPS, ids=[f"{a}/{o}" for a, o in LOOKUPS])
 def test_cypher_template_meets_the_rules(agent, operation):
     findings = _lint(agent, operation, cypherlib.cypher_text(agent, operation))
     assert not findings, "\n".join(f"{f.code}: {f.message}" for f in findings)
@@ -291,7 +306,7 @@ def test_a_switched_contract_states_its_defining_relations(agent):
     document = agentlib.contract(agent)
     entries = document.get("defining_relations")
     assert entries, f"agents/{agent}/contract.yaml has no defining_relations"
-    assert not agentlib.check_contract(agent, document, {op: {".rq", ".yaml", ".cypher"} for op in document["operations"]})
+    assert not agentlib.check_contract(agent, document, _operations_found(agent))
 
 
 def test_a_defining_relation_outside_the_contract_is_refused():

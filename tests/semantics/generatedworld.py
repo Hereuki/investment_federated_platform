@@ -198,11 +198,18 @@ def series_newest(series_id: str, cell: str, as_of: str | None = None) -> dict |
 
 
 def runs(agents=None):
-    """Every test question on a template, in each of its cells and wall scopes."""
+    """Every test question on a look-up template, in each of its cells and wall scopes.
+
+    A question on a traversal or an algorithm template (Neo4j only, no SPARQL form) is not run
+    here: the agent's own tests compute those answers independently (agents/research/tests/
+    test_graph_operations.py) and the parity harness checks them on a real slot.
+    """
     for agent in agents or agentlib.AGENTS:
         operations = agentlib.contract(agent)["operations"]
         for question in agentlib.questions(agent)["questions"]:
             if question["expect"]["operation"] not in operations:
+                continue
+            if agentlib.template_kind(agent, question["expect"]["operation"]) in agentlib.NEO4J_ONLY_KINDS:
                 continue
             for cell in agentlib.question_cells(question):
                 for scope in question["scopes"]:

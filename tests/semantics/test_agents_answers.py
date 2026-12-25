@@ -33,6 +33,10 @@ def _runs():
         for question in agentlib.questions(agent)["questions"]:
             if "publish_test" not in question["use"] or question["expect"]["operation"] not in contract["operations"]:
                 continue
+            # Traversal and algorithm templates have no SPARQL form to run on the sample world
+            # (generatedworld.runs says where their answers are checked).
+            if agentlib.template_kind(agent, question["expect"]["operation"]) in agentlib.NEO4J_ONLY_KINDS:
+                continue
             for cell in agentlib.question_cells(question):
                 for scope in question["scopes"]:
                     out.append(pytest.param(agent, question, cell, scope, id=f"{question['id']}[{cell}-{scope}]"))
@@ -81,7 +85,7 @@ def test_every_template_returns_a_row_somewhere():
         expect = agentlib.for_cell(question["expect"], cell)
         if sampleworld.run(agent, expect["operation"], cell, scope, expect["parameters"])["rows"]:
             seen.add((agent, expect["operation"]))
-    missing = sorted(set(agentlib.all_templates()) - seen)
+    missing = sorted(set(agentlib.sparql_templates()) - seen)
     assert not missing, f"no publish test makes these templates return a row: {missing}"
 
 

@@ -434,7 +434,8 @@ def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: di
             add("label_not_in_contract", f"{var}.{prop} is a platform property")
             continue
         if var in rel_vars:
-            allowed = {semlib.local(a) for a in agentlib.relation_attributes(rel_vars[var])} | COMMON_PROPERTIES
+            # relation_attributes() keys are the attribute names themselves (ifp:name), not addresses.
+            allowed = {str(a) for a in agentlib.relation_attributes(rel_vars[var])} | COMMON_PROPERTIES
         elif var in var_class:
             allowed = _allowed_properties(var_class[var], contract_document) | COMMON_PROPERTIES
         else:

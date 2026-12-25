@@ -250,7 +250,9 @@ schemas:
       result:
         type: object
         additionalProperties: false
-        required: [subject, columns, statement, limit]
+        # limit: required for a look-up and an algorithm; a traversal has none (the node cap
+        # bounds it): the allOf of the template below.
+        required: [subject, columns, statement]
         properties:
           # A total (aggregate: true) has a subject with a label only and no
           # provenance_of; agentlib.py checks which form a template needs.
@@ -283,6 +285,44 @@ schemas:
           limit: { type: integer, minimum: 1, maximum: 1000 }
       aggregate: { type: boolean }
       cross_region: { const: false }   # branch 39: a total that stays in its cell (layout 4.4)
+      # From branch 43 (layout 4.4, "Three kinds"): graph (a look-up, the default), traversal
+      # and algorithm (Neo4j only). The compiler checks the values against the caps
+      # (traversal_rule, algorithm_rule); this schema checks the form.
+      kind: { enum: [graph, traversal, algorithm] }
+      node_cap: { type: integer, minimum: 1 }
+      traversal:
+        type: object
+        additionalProperties: false
+        required: [form, seed]
+        properties:
+          form: { enum: [stepwise, bounded] }
+          seed: { $ref: "#/$defs/snake" }
+          frontier_column: { $ref: "#/$defs/snake" }
+        if: { properties: { form: { const: stepwise } } }
+        then: { required: [frontier_column] }
+      algorithm:
+        type: object
+        additionalProperties: false
+        required: [name, subgraph]
+        properties:
+          name: { enum: [louvain, leiden, wcc, bfs, dijkstra, yens, jaccard, cosine] }
+          subgraph: { $ref: "#/$defs/snake" }
+          parameters: { type: object }
+    allOf:
+      - if: { required: [kind], properties: { kind: { const: traversal } } }
+        then:
+          required: [node_cap, traversal]
+          not: { required: [algorithm] }
+          properties: { result: { not: { required: [limit] } }, aggregate: { const: false } }
+      - if: { required: [kind], properties: { kind: { const: algorithm } } }
+        then:
+          required: [node_cap, algorithm]
+          not: { required: [traversal] }
+          properties: { result: { required: [limit] }, aggregate: { const: false } }
+      - if: { anyOf: [ { not: { required: [kind] } }, { properties: { kind: { const: graph } } } ] }
+        then:
+          not: { anyOf: [ { required: [node_cap] }, { required: [traversal] }, { required: [algorithm] } ] }
+          properties: { result: { required: [limit] } }
 
   # 4.5 questions.yaml. "cells": the cells an entry holds for; without it
   # the entry holds in both cells.

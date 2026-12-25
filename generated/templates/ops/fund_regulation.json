@@ -1,8 +1,24 @@
 {
   "aggregate": false,
+  "algorithm": null,
   "contract": "ops",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (fund:Fund {id: $fund})-[:GOVERNED_BY]->(regulation:Regulation) WHERE fund.name IS NOT NULL AND regulation.name IS NOT NULL\nRETURN fund.id AS fund, fund.name AS fund_name, regulation.id AS regulation, regulation.name AS regulation_name, fund.source AS _prov_source, fund.validFrom AS _prov_valid_from, fund.validTo AS _prov_valid_to, fund.knownAt AS _prov_known_at ORDER BY regulation LIMIT 21",
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "fund",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:21ae9e85538e8e6c28e417de680535d8f30ee22dbbe94f698eb23747784c1e7a",
+  "deny": false,
+  "engines": [
+    "neo4j",
+    "ontop"
+  ],
   "identity_check": true,
   "kind": "graph",
+  "node_cap": null,
   "operation": "fund_regulation",
   "parameters": [
     {
@@ -44,6 +60,7 @@
       "var": "fund"
     }
   },
+  "size_rule": null,
   "source_sha256": "sha256:4a02c677caa246fa518bff35442e38f5b7e6a634c7c63aec456ba91a5297f3bb",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?fund ?fund_name ?regulation ?regulation_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:governedBy ?regulation .\n  ?regulation a ifp:Regulation ; ifp:name ?regulation_name .\n  BIND ({{fund}} AS ?fund)\n  ?fund ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?fund ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?regulation\nLIMIT 21",
   "translated_sql": {
@@ -73,5 +90,6 @@
     ],
     "sql": "SELECT ('https://ifp.example/id/fund/' || $1) AS \"fund\", q.\"name10m19\" AS \"fund_name\", ('https://ifp.example/id/regulation/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m1\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"regulation\", q.\"name10m5\" AS \"regulation_name\", q.\"source26m11\" AS \"_prov_source\", TO_CHAR(q.\"valid_from26m21\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to26m25\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v2.\"dst_id\" AS \"dst_id1m1\", v1.\"name\" AS \"name10m19\", v3.\"name\" AS \"name10m5\", v1.\"source\" AS \"source26m11\", TO_JSON(v1.\"known_at\")#>>'{}' AS \"v0\", v1.\"valid_from\" AS \"valid_from26m21\", v1.\"valid_to\" AS \"valid_to26m25\"\nFROM \"n_fund\" v1, \"e_governed_by\" v2, \"n_regulation\" v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $3 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($4 = v10.\"build_id\" AND $5 = v10.\"projection\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($6 = v13.\"build_id\" AND $7 = v13.\"wall_scope\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($8 = v16.\"build_id\" AND $9 = v16.\"region\")\nLIMIT 1) v18\nWHERE (v1.\"name\" IS NOT NULL AND v3.\"name\" IS NOT NULL AND v2.\"dst_id\" = v3.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"src_id\")\nORDER BY ('https://ifp.example/id/regulation/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 21\n) q"
   },
+  "traversal": null,
   "version": "1.0.0"
 }

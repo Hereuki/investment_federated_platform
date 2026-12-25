@@ -1,0 +1,16 @@
+{
+  "contract": "trading",
+  "rounds": 2,
+  "steps": [
+    {
+      "deny": "subject",
+      "relation": "ifp:holdsInstrument",
+      "sql": "SELECT src_id FROM e_holds_instrument WHERE dst_id = ANY($1::text[])"
+    },
+    {
+      "deny": "subject",
+      "relation": "ifp:issuedBy",
+      "sql": "SELECT src_id FROM e_issued_by WHERE dst_id = ANY($1::text[])"
+    }
+  ]
+}

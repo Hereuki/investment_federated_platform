@@ -1,8 +1,24 @@
 {
   "aggregate": false,
+  "algorithm": null,
   "contract": "risk",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (portfolio:Portfolio {id: $portfolio})-[:BENCHMARKED_AGAINST]->(benchmark:Benchmark) WHERE portfolio.name IS NOT NULL AND portfolio.navAmount IS NOT NULL AND portfolio.currency IS NOT NULL AND benchmark.name IS NOT NULL\nRETURN portfolio.id AS portfolio, portfolio.name AS portfolio_name, portfolio.navAmount AS nav_amount, portfolio.currency AS currency, benchmark.id AS benchmark, benchmark.name AS benchmark_name, portfolio.source AS _prov_source, portfolio.validFrom AS _prov_valid_from, portfolio.validTo AS _prov_valid_to, portfolio.knownAt AS _prov_known_at ORDER BY benchmark LIMIT 11",
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "portfolio",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:69ac8d486bcf80975d5e52d3db53716fc488e18140ffb1d2e844021e3a68ed5a",
+  "deny": false,
+  "engines": [
+    "neo4j",
+    "ontop"
+  ],
   "identity_check": true,
   "kind": "graph",
+  "node_cap": null,
   "operation": "portfolio_overview",
   "parameters": [
     {
@@ -55,6 +71,7 @@
       "var": "portfolio"
     }
   },
+  "size_rule": null,
   "source_sha256": "sha256:ee7208ce7ada968ce9154963a9dc5c7d089bd2601ced81607b97a26660884659",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?portfolio ?portfolio_name ?nav_amount ?currency ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name ; ifp:navAmount ?nav_amount ; ifp:currency ?currency ; ifp:benchmarkedAgainst ?benchmark .\n  ?benchmark a ifp:Benchmark ; ifp:name ?benchmark_name .\n  BIND ({{portfolio}} AS ?portfolio)\n  ?portfolio ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?portfolio ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?benchmark\nLIMIT 11",
   "translated_sql": {
@@ -86,5 +103,6 @@
     ],
     "sql": "SELECT ('https://ifp.example/id/portfolio/' || $1) AS \"portfolio\", q.\"name15m29\" AS \"portfolio_name\", CAST(q.\"nav_amount1m28\" AS text) AS \"nav_amount\", q.\"currency6m30\" AS \"currency\", ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m9\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"benchmark\", q.\"name15m4\" AS \"benchmark_name\", q.\"source40m14\" AS \"_prov_source\", TO_CHAR(q.\"valid_from40m32\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to40m24\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v1.\"currency\" AS \"currency6m30\", v2.\"dst_id\" AS \"dst_id1m9\", v1.\"name\" AS \"name15m29\", v3.\"name\" AS \"name15m4\", v1.\"nav_amount\" AS \"nav_amount1m28\", v1.\"source\" AS \"source40m14\", TO_JSON(v1.\"known_at\")#>>'{}' AS \"v0\", v1.\"valid_from\" AS \"valid_from40m32\", v1.\"valid_to\" AS \"valid_to40m24\"\nFROM \"n_portfolio\" v1, \"e_benchmarked_against\" v2, \"n_benchmark\" v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $3 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($4 = v10.\"build_id\" AND $5 = v10.\"projection\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($6 = v13.\"build_id\" AND $7 = v13.\"wall_scope\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($8 = v16.\"build_id\" AND $9 = v16.\"region\")\nLIMIT 1) v18\nWHERE (v1.\"name\" IS NOT NULL AND v1.\"nav_amount\" IS NOT NULL AND v1.\"currency\" IS NOT NULL AND v3.\"name\" IS NOT NULL AND v2.\"dst_id\" = v3.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"src_id\")\nORDER BY ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 11\n) q"
   },
+  "traversal": null,
   "version": "1.0.0"
 }

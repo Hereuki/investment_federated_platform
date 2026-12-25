@@ -1,0 +1,1037 @@
+{
+  "build_node": {
+    "build_table": "build_identity",
+    "columns": [
+      {
+        "column": "build_id",
+        "header": "buildId"
+      },
+      {
+        "column": "projection",
+        "header": "projection"
+      },
+      {
+        "column": "wall_scope",
+        "header": "wallScope"
+      },
+      {
+        "column": "region",
+        "header": "region"
+      },
+      {
+        "column": "as_of",
+        "header": "asOf:date"
+      },
+      {
+        "column": "known_at",
+        "header": "knownAt:datetime"
+      }
+    ],
+    "file": "nodes_Build.csv",
+    "label": "Build"
+  },
+  "constraints": [
+    {
+      "kind": "unique",
+      "label": "Benchmark",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "FactorExposure",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Fund",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Holding",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Instrument",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Issuer",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "MacroIndicator",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Mandate",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Portfolio",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "RiskFactor",
+      "property": "id"
+    }
+  ],
+  "fastrp": {
+    "concurrency": 1,
+    "embedding_dimension": 256,
+    "node_labels": "all",
+    "property": "_fastrp",
+    "random_seed": 42,
+    "relationship_types": "all"
+  },
+  "import": {
+    "array_delimiter": ";",
+    "id_type": "string",
+    "ignore_empty_strings": true,
+    "max_off_heap_memory": "256m",
+    "threads": 1
+  },
+  "label_map": "sha256:eedb9f0f9036f5095b9abe6c8cbc6396eeb24966387dcef79f707a983f8d7021",
+  "nodes": [
+    {
+      "build_table": "n_portfolio",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "nav_amount",
+          "header": "navAmount:long",
+          "scale": 2
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Portfolio.csv",
+      "label": "Portfolio",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_holding",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "quantity",
+          "header": "quantity:long",
+          "scale": 0
+        },
+        {
+          "column": "weight_pct",
+          "header": "weightPct:long",
+          "scale": 1
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Holding.csv",
+      "label": "Holding",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_instrument",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "instrument_type",
+          "header": "instrumentType"
+        },
+        {
+          "column": "isin",
+          "header": "isin"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Instrument.csv",
+      "label": "Instrument",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_issuer",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "country_code",
+          "header": "countryCode"
+        },
+        {
+          "column": "lei",
+          "header": "lei"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Issuer.csv",
+      "label": "Issuer",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_fund",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "registration_number",
+          "header": "registrationNumber"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Fund.csv",
+      "label": "Fund",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_mandate",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Mandate.csv",
+      "label": "Mandate",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_risk_factor",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "code",
+          "header": "code"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_RiskFactor.csv",
+      "label": "RiskFactor",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_factor_exposure",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "exposure_value",
+          "header": "exposureValue:long",
+          "scale": 2
+        },
+        {
+          "column": "previous_exposure_value",
+          "header": "previousExposureValue:long",
+          "scale": 2
+        },
+        {
+          "column": "weekly_change",
+          "header": "weeklyChange:long",
+          "scale": 2
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_FactorExposure.csv",
+      "label": "FactorExposure",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_benchmark",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Benchmark.csv",
+      "label": "Benchmark",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_macro_indicator",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "code",
+          "header": "code"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "unit",
+          "header": "unit"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_MacroIndicator.csv",
+      "label": "MacroIndicator",
+      "order_by": [
+        "id"
+      ]
+    }
+  ],
+  "not_exported": [
+    "chunk",
+    "d_similar_portfolio",
+    "manifest",
+    "reach_mandate_benchmark",
+    "reach_portfolio_issuer",
+    "reach_portfolio_macro",
+    "score",
+    "source_stamp",
+    "tick_slice",
+    "withheld_count"
+  ],
+  "projection": "risk",
+  "relationships": [
+    {
+      "build_table": "e_held_in",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_HELD_IN.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "HELD_IN"
+    },
+    {
+      "build_table": "e_holds_instrument",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_HOLDS_INSTRUMENT.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "HOLDS_INSTRUMENT"
+    },
+    {
+      "build_table": "e_issued_by",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_ISSUED_BY.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "ISSUED_BY"
+    },
+    {
+      "build_table": "e_has_portfolio",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_HAS_PORTFOLIO.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "HAS_PORTFOLIO"
+    },
+    {
+      "build_table": "e_has_mandate_portfolio",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_HAS_MANDATE_PORTFOLIO.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "HAS_MANDATE_PORTFOLIO"
+    },
+    {
+      "build_table": "e_exposure_of",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_EXPOSURE_OF.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "EXPOSURE_OF"
+    },
+    {
+      "build_table": "e_to_factor",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_TO_FACTOR.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "TO_FACTOR"
+    },
+    {
+      "build_table": "e_benchmarked_against",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_BENCHMARKED_AGAINST.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "BENCHMARKED_AGAINST"
+    },
+    {
+      "build_table": "e_sensitive_to",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "sensitivity_beta",
+          "header": "sensitivityBeta:long",
+          "scale": 2
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_SENSITIVE_TO.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "SENSITIVE_TO"
+    }
+  ],
+  "version": "1.0.0"
+}

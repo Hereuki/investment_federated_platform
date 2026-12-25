@@ -1,0 +1,100 @@
+{
+  "aggregate": false,
+  "algorithm": {
+    "concurrency": 1,
+    "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s) WHERE (s:Issuer) AND NOT s.id IN $deny\nWITH count(s) AS nodes\nOPTIONAL MATCH (s)-[r:SUPPLIES_TO]->(t) WHERE (s:Issuer) AND (t:Issuer) AND NOT s.id IN $deny AND NOT t.id IN $deny\nRETURN nodes, count(r) AS relationships",
+    "estimate": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s:Issuer {id: $source}), (t:Issuer {id: $target}) WHERE NOT s.id IN $deny AND NOT t.id IN $deny\nCALL gds.shortestPath.yens.stream.estimate($_graph, {sourceNode: s, targetNode: t, concurrency: 1, k: 3, relationshipWeightProperty: 'weight'}) YIELD requiredMemory, bytesMax RETURN requiredMemory, bytesMax",
+    "max_iterations": null,
+    "max_levels": null,
+    "name": "yens",
+    "parameters": {
+      "k": 3
+    },
+    "project": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s) WHERE (s:Issuer) AND NOT s.id IN $deny\nOPTIONAL MATCH (s)-[r:SUPPLIES_TO]->(t) WHERE (t:Issuer) AND NOT t.id IN $deny\nWITH gds.graph.project($_graph, s, t, {sourceNodeLabels: labels(s), targetNodeLabels: labels(t), relationshipType: type(r), relationshipProperties: r {.weight}}) AS g\nRETURN g.graphName AS graph, g.nodeCount AS nodes, g.relationshipCount AS relationships",
+    "random_seed": 42,
+    "stream": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (s:Issuer {id: $source}), (t:Issuer {id: $target}) WHERE NOT s.id IN $deny AND NOT t.id IN $deny\nCALL gds.shortestPath.yens.stream($_graph, {sourceNode: s, targetNode: t, concurrency: 1, k: 3, relationshipWeightProperty: 'weight'}) YIELD index, nodeIds, costs\nWITH s, t, index, nodeIds, costs, [x IN nodeIds | gds.util.asNode(x)] AS way\nWHERE all(n IN way WHERE NOT n.id IN $deny)\nUNWIND range(0, size(way) - 1) AS step\nWITH s, t, index, nodeIds, costs, way, step, way[step] AS n\nRETURN index + 1 AS path, step, n.id AS node, toInteger(round(costs[step] * 1000)) AS cost, n.name AS node_name, n.source AS _prov_source, n.validFrom AS _prov_valid_from, n.validTo AS _prov_valid_to, n.knownAt AS _prov_known_at, reduce(_w = [], _y IN way | _w + [_z IN _y.walls WHERE NOT _z IN _w]) AS _prov_walls\nORDER BY path, step LIMIT 41",
+    "subgraph": "supply_chain"
+  },
+  "contract": "research",
+  "cypher": null,
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "source",
+      "scale": null
+    },
+    {
+      "encoder": "entity",
+      "name": "target",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:6150d76c6dfc5489c670ffd0b607832ca666a81e11a0ca413948222f50fc25b7",
+  "deny": true,
+  "engines": [
+    "neo4j"
+  ],
+  "identity_check": true,
+  "kind": "algorithm",
+  "node_cap": 5000,
+  "operation": "issuer_supply_paths",
+  "parameters": [
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "source",
+      "required": true
+    },
+    {
+      "class": "issuer",
+      "encoder": "entity",
+      "name": "target",
+      "required": true
+    }
+  ],
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "result": {
+    "columns": [
+      {
+        "name": "path",
+        "type": "integer",
+        "var": "path"
+      },
+      {
+        "name": "step",
+        "type": "integer",
+        "var": "step"
+      },
+      {
+        "name": "node",
+        "type": "entity",
+        "var": "node"
+      },
+      {
+        "name": "cost",
+        "scale": 3,
+        "type": "decimal",
+        "var": "cost"
+      }
+    ],
+    "limit": 40,
+    "statement": "Path {path}, step {step}: {node_name} (summed weight of the links so far: {cost}).",
+    "subject": {
+      "class": "ifp:Issuer",
+      "label": "{node_name}",
+      "var": "node"
+    }
+  },
+  "size_rule": {
+    "max_nodes": 5000,
+    "max_relationships": 20000
+  },
+  "source_sha256": "sha256:deff3bc704544bc5d1c873a4ede0a31496baac02da734ebd4481a1ef1a0ae6ab",
+  "traversal": null,
+  "version": "1.0.0"
+}

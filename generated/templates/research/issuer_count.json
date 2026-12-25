@@ -1,9 +1,19 @@
 {
   "aggregate": true,
+  "algorithm": null,
   "contract": "research",
   "cross_region": false,
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (issuer:Issuer)\nRETURN 'view' AS counted_in, count(DISTINCT issuer) AS issuer_count, count(DISTINCT issuer) AS group_size ORDER BY counted_in LIMIT 2",
+  "cypher_parameters": [],
+  "cypher_source_sha256": "sha256:d58c96c6a2b1c4f4032277d81a9ca4b14acdbda3e2d7dc1f23683d7aed1323de",
+  "deny": false,
+  "engines": [
+    "neo4j",
+    "ontop"
+  ],
   "identity_check": true,
   "kind": "graph",
+  "node_cap": null,
   "operation": "issuer_count",
   "parameters": [],
   "platform_slots": [
@@ -41,6 +51,7 @@
       "var": null
     }
   },
+  "size_rule": null,
   "source_sha256": "sha256:8a0013b3502963c2b9bd1ff9925b7f5fb8911ba167d0b6a594d9d642fabdb4bd",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?counted_in (COUNT(DISTINCT ?issuer) AS ?issuer_count) (COUNT(DISTINCT ?issuer) AS ?group_size)\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?issuer a ifp:Issuer .\n  BIND (IF(BOUND(?issuer), \"view\", \"none\") AS ?counted_in)\n}\nGROUP BY ?counted_in\nORDER BY ?counted_in\nLIMIT 2",
   "translated_sql": {
@@ -62,5 +73,6 @@
     ],
     "sql": "SELECT 'view' AS \"counted_in\", CAST(q.\"v2\" AS text) AS \"issuer_count\", CAST(q.\"v1\" AS text) AS \"group_size\"\nFROM (\nSELECT v42.\"aggv\" AS \"aggv\", v42.\"v1\" AS \"v1\", v42.\"v2\" AS \"v2\"\nFROM (SELECT MIN(1) AS \"aggv\", COUNT(DISTINCT(v40.\"id10m44\")) AS \"v1\", COUNT(DISTINCT(v40.\"id10m44\")) AS \"v2\"\nFROM (SELECT DISTINCT v38.\"id10m44\" AS \"id10m44\"\nFROM (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v1\nWHERE $1 = v1.\"build_id\"\nLIMIT 1) v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE ($3 = v7.\"build_id\" AND $4 = v7.\"projection\")\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"wall_scope\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"region\")\nLIMIT 1) v15, ((SELECT v16.\"id\" AS \"id10m44\"\nFROM \"n_issuer\" v16\n)UNION ALL \n(SELECT v18.\"dst_id\" AS \"id10m44\"\nFROM \"e_holds_role_at\" v18\n)UNION ALL \n(SELECT v20.\"dst_id\" AS \"id10m44\"\nFROM \"e_issued_by\" v20\n)UNION ALL \n(SELECT v22.\"src_id\" AS \"id10m44\"\nFROM \"e_classified_as\" v22\n)UNION ALL \n(SELECT v24.\"dst_id\" AS \"id10m44\"\nFROM \"e_supplies_to\" v24\n)UNION ALL \n(SELECT v26.\"src_id\" AS \"id10m44\"\nFROM \"e_supplies_to\" v26\n)UNION ALL \n(SELECT v28.\"dst_id\" AS \"id10m44\"\nFROM \"e_assesses\" v28\n)UNION ALL \n(SELECT v30.\"src_id\" AS \"id10m44\"\nFROM \"e_sensitive_to\" v30\n)UNION ALL \n(SELECT v32.\"dst_id\" AS \"id10m44\"\nFROM \"e_targets\" v32\n)UNION ALL \n(SELECT v34.\"src_id\" AS \"id10m44\"\nFROM \"e_peer_of\" v34\n)UNION ALL \n(SELECT v36.\"dst_id\" AS \"id10m44\"\nFROM \"e_peer_of\" v36\n)) v38\n) v40\n) v42\nWHERE v42.\"aggv\" IS NOT NULL\nLIMIT 2\n) q"
   },
+  "traversal": null,
   "version": "1.0.0"
 }

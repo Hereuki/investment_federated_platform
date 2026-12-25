@@ -1,9 +1,19 @@
 {
   "aggregate": true,
+  "algorithm": null,
   "contract": "ops",
   "cross_region": false,
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (fund:Fund)\nWITH 'view' AS counted_in, fund\nRETURN counted_in, count(DISTINCT fund) AS fund_count, count(DISTINCT fund) AS group_size ORDER BY counted_in LIMIT 2",
+  "cypher_parameters": [],
+  "cypher_source_sha256": "sha256:30edca0587c3d6959fb8207816687ec5bf2bc5b78033e4a05bce23cb7147ce85",
+  "deny": false,
+  "engines": [
+    "neo4j",
+    "ontop"
+  ],
   "identity_check": true,
   "kind": "graph",
+  "node_cap": null,
   "operation": "fund_count",
   "parameters": [],
   "platform_slots": [
@@ -41,6 +51,7 @@
       "var": null
     }
   },
+  "size_rule": null,
   "source_sha256": "sha256:b4fcf7a1ab94d798266a6ea79831c72ec1a105d2c65a6d8893bde8e0e4056e18",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?counted_in (COUNT(DISTINCT ?fund) AS ?fund_count) (COUNT(DISTINCT ?fund) AS ?group_size)\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?fund a ifp:Fund .\n  BIND (IF(BOUND(?fund), \"view\", \"none\") AS ?counted_in)\n}\nGROUP BY ?counted_in\nORDER BY ?counted_in\nLIMIT 2",
   "translated_sql": {
@@ -62,5 +73,6 @@
     ],
     "sql": "SELECT 'view' AS \"counted_in\", CAST(q.\"v2\" AS text) AS \"fund_count\", CAST(q.\"v1\" AS text) AS \"group_size\"\nFROM (\nSELECT v28.\"aggv\" AS \"aggv\", v28.\"v1\" AS \"v1\", v28.\"v2\" AS \"v2\"\nFROM (SELECT MIN(1) AS \"aggv\", COUNT(DISTINCT(v26.\"id3m34\")) AS \"v1\", COUNT(DISTINCT(v26.\"id3m34\")) AS \"v2\"\nFROM (SELECT DISTINCT v24.\"id3m34\" AS \"id3m34\"\nFROM (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v1\nWHERE $1 = v1.\"build_id\"\nLIMIT 1) v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE ($3 = v7.\"build_id\" AND $4 = v7.\"projection\")\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"wall_scope\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"region\")\nLIMIT 1) v15, ((SELECT v16.\"id\" AS \"id3m34\"\nFROM \"n_fund\" v16\n)UNION ALL \n(SELECT v18.\"src_id\" AS \"id3m34\"\nFROM \"e_governed_by\" v18\n)UNION ALL \n(SELECT v20.\"src_id\" AS \"id3m34\"\nFROM \"e_domiciled_in\" v20\n)UNION ALL \n(SELECT v22.\"src_id\" AS \"id3m34\"\nFROM \"e_has_portfolio\" v22\n)) v24\n) v26\n) v28\nWHERE v28.\"aggv\" IS NOT NULL\nLIMIT 2\n) q"
   },
+  "traversal": null,
   "version": "1.0.0"
 }

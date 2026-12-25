@@ -94,11 +94,18 @@ class Registry(Service):
             if not cursor or not all_pages:
                 return items
 
-    async def slots(self) -> list[dict]:
-        return (await self.call("GET", "/v1/slots")).json().get("items", [])
+    async def slots(self, pool: str = "ontop") -> list[dict]:
+        """The slots of one pool (registry-api.md 5.3: without `pool` both pools are listed)."""
+        return (await self.call("GET", "/v1/slots", params={"pool": pool})).json().get("items", [])
 
-    async def reserve_slot(self, build_id: str) -> dict:
-        return (await self.call("POST", f"/v1/builds/{build_id}/reserve-slot", json={})).json()
+    async def reserve_slot(self, build_id: str, pool: str = "ontop") -> dict:
+        body = {"pool": "neo4j"} if pool == "neo4j" else {}
+        return (await self.call("POST", f"/v1/builds/{build_id}/reserve-slot", json=body)).json()
+
+    async def membership(self, build_id: str, entity_ids: list[str], sha256: str) -> dict:
+        """5.16 (from branch 44): the build's entity ids, sorted and unique, once."""
+        return (await self.call("PUT", f"/v1/builds/{build_id}/membership",
+                                json={"entity_ids": entity_ids, "count": len(entity_ids), "sha256": sha256})).json()
 
     async def publish(self, build_id: str, manifest: dict, sha256: str, rollback: bool = False) -> dict:
         body = {"manifest": manifest, "manifest_sha256": sha256}
@@ -110,8 +117,9 @@ class Registry(Service):
         return (await self.call("POST", f"/v1/builds/{build_id}/fail",
                                 json={"failure_code": code, "step": step})).json()
 
-    async def release(self, slot_no: int) -> dict:
-        return (await self.call("POST", f"/v1/slots/{int(slot_no)}/release", json={})).json()
+    async def release(self, slot_no: int, pool: str = "ontop") -> dict:
+        params = {"pool": "neo4j"} if pool == "neo4j" else None
+        return (await self.call("POST", f"/v1/slots/{int(slot_no)}/release", json={}, params=params)).json()
 
     async def retire(self, build_id: str) -> dict:
         return (await self.call("POST", f"/v1/builds/{build_id}/retire", json={})).json()
@@ -228,6 +236,62 @@ class Slots:
                 "POST", "/v1/sparql", json={"query": query, "build_id": build_id}, bearer=token)
         except IfpError:
             raise Unavailable(f"ontop-slot-{int(slot_no):02d}") from None
+
+    async def aclose(self) -> None:
+        for client in self._clients.values():
+            await client.aclose()
+
+
+T_BUILD_NODE = "_platform/build_node"
+
+
+class GraphSlots:
+    """The Neo4j slots of the cell (drawing 07; api/neo4j-supervisor.md, slot mode; allowed call
+    106): GET /v1/status (assertion only) and POST /v1/run (assertion + build-test session).
+    A slot loads when it sees a new generation in its assignment file; there is no load route.
+    A cell without a Neo4j pool has no URL template: every call is Unavailable."""
+
+    def __init__(self, url_template: str, *, timeout: float = 30.0):
+        self.template = url_template
+        self.timeout = timeout
+        self._clients: dict[int, ServiceClient] = {}
+
+    @staticmethod
+    def name(slot_no: int) -> str:
+        return f"neo4j-slot-{int(slot_no):02d}"
+
+    def _client(self, slot_no: int) -> ServiceClient:
+        if not self.template:
+            raise Unavailable(self.name(slot_no))
+        if slot_no not in self._clients:
+            nn = f"{int(slot_no):02d}"
+            self._clients[slot_no] = ServiceClient(self.name(slot_no), self.template.replace("{nn}", nn),
+                                                   timeout=self.timeout)
+        return self._clients[slot_no]
+
+    async def _request(self, slot_no: int, method: str, path: str, **kw) -> httpx.Response:
+        try:
+            return await self._client(slot_no).request(method, path, **kw)
+        except IfpError:
+            raise Unavailable(self.name(slot_no)) from None
+
+    async def status(self, slot_no: int) -> dict:
+        response = await self._request(slot_no, "GET", "/v1/status")
+        if response.status_code != 200:
+            raise Unavailable(self.name(slot_no), response.status_code)
+        return response.json()
+
+    async def run(self, slot_no: int, token: str, template_id: str, parameters: dict, build_id: str,
+                  timeout: int) -> httpx.Response:
+        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json={
+            "template_id": template_id, "build_id": build_id, "parameters": parameters,
+            "timeout_seconds": int(timeout)})
+
+    async def send_text(self, slot_no: int, token: str, build_id: str, text: str) -> httpx.Response:
+        """A body carrying query text instead of a template id: every slot must refuse it."""
+        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json={
+            "template_id": T_BUILD_NODE, "build_id": build_id, "parameters": {}, "cypher": text,
+            "timeout_seconds": 5})
 
     async def aclose(self) -> None:
         for client in self._clients.values():

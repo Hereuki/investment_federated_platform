@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     embedding_url: str
     # http://ontop-slot-{nn}-<cell>:8000; {nn} is the slot number with two digits.
     slot_url_template: str
+    # GRAPH_SLOT_URL_TEMPLATE (from branch 44): http://neo4j-slot-{nn}-<cell>:8000, the Neo4j
+    # pool; empty = this cell has no Neo4j pool. Goes in 54 (its value moves into SLOT_URL_TEMPLATE).
+    graph_slot_url_template: str = ""
+    # Where the generated files are (the export plans under builder/); fixed in the image.
+    generated_dir: str = "/app/generated"
     slots_dir: str = "/run/ifp/slots"
     build_creds_dir: str = "/run/ifp/build-creds"
     build_row_cap: int = 50000
@@ -65,6 +70,13 @@ class Settings(BaseSettings):
             raise ValueError("must hold {nn}, the slot number with two digits")
         return value
 
+    @field_validator("graph_slot_url_template")
+    @classmethod
+    def _graph_slot_number(cls, value: str) -> str:
+        if value and "{nn}" not in value:
+            raise ValueError("must hold {nn}, the slot number with two digits, or be empty")
+        return value
+
     @field_validator("builder_embed_batch")
     @classmethod
     def _batch(cls, value: int) -> int:
@@ -80,6 +92,7 @@ class Settings(BaseSettings):
         return value
 
     @field_validator("builder_poll_seconds", "builder_slot_ready_timeout_seconds", "slot_drain_seconds",
+
                      "standing_rebuild_after_hours", "builder_refresh_seconds", "builder_wait_seconds")
     @classmethod
     def _not_negative(cls, value: float) -> float:

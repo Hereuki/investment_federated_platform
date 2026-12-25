@@ -7,7 +7,10 @@ One loop, one build at a time:
     3  ask the policy engine; 4 refuse on "no"
     5  audit build.started (must be written before any row is read); 6 lineage START
     7  select, weight, augment and analyse, embed, publish (stamp, count, manifest)
-    8  lock, reserve a slot, write the files, wait for the slot, run the publish tests
+    8  lock, reserve a slot, write the files, wait for the slot, run the publish tests; for a
+       build of the Neo4j pool (drawing 07, section 6a): reserve a Neo4j slot, export the
+       staging tables as r_<hex> sorted by id (5n), send the membership record (6n), write the
+       assignment (7n), wait for load step 7 (8n), delete the export (9n), run S1n to S8n
     9  switch; audit build.published; lineage COMPLETE; drain the replaced slot
     10 on a failure after step 5: clean up, fail, audit build.failed, lineage FAIL
 
@@ -25,6 +28,7 @@ import datetime
 import json
 import os
 import pathlib
+import re
 import secrets
 import time
 
@@ -35,12 +39,23 @@ from ifp_common.logging import log_event
 from ifp_common.questions import fill_cell, holds_here, matches
 from ifp_common.templates import fill
 
-from app import files, manifest as manifest_module, pipeline, store
-from app.clients import (Catalog, Embedding, EmbeddingCallerError, Opa, Refused, Registry, Sessions, Slots,
-                         Unavailable)
+from app import files, graph, manifest as manifest_module, pipeline, store
+from app.clients import (Catalog, Embedding, EmbeddingCallerError, GraphSlots, Opa, Refused, Registry, Sessions,
+                         Slots, Unavailable)
 from app.failures import FAIL_STEPS, BuildFailed, Retry  # noqa: F401 (re-exported for the tests)
 
 WAIT_START, WAIT_MAX = 1.0, 10.0
+# The engine of the claim's projection (registry-api.md 5.8: state.engine) -> its pools.
+ENGINE_POOLS = {"ontop": ("ontop",), "both": ("ontop", "neo4j"), "neo4j": ("neo4j",)}
+
+
+def engine_of(claim: dict) -> str:
+    """The claim's engine: state.engine, or engine at the top (both are given); ontop when the
+    registry says nothing (before branch 44). An unknown word is refused."""
+    engine = (claim.get("state") or {}).get("engine") or claim.get("engine") or "ontop"
+    if engine not in ENGINE_POOLS:
+        raise ValueError("a claim names an unknown engine")
+    return engine
 
 
 def status_path() -> pathlib.Path:
@@ -80,7 +95,8 @@ def extract(plan: dict, data, gateway=None) -> bool:
 
 class Worker:
     def __init__(self, settings, generated, *, registry=None, catalog=None, opa=None, sessions=None,
-                 slots=None, embedding=None, audit=None, db=store, sleep=asyncio.sleep, gateway=None):
+                 slots=None, embedding=None, audit=None, db=store, sleep=asyncio.sleep, gateway=None,
+                 graph_slots=None):
         self.settings = settings
         self.gen = generated
         self.cell = settings.ifp_cell
@@ -90,6 +106,7 @@ class Worker:
         self.opa = opa or Opa(settings.opa_url)
         self.sessions = sessions or Sessions(settings.session_url)
         self.slots = slots or Slots(settings.slot_url_template)
+        self.graph = graph_slots or GraphSlots(settings.graph_slot_url_template)
         self.embedding = embedding or Embedding(settings.embedding_url)
         self.audit = audit or AuditClient(settings.audit_url)
         self.db = db
@@ -98,6 +115,7 @@ class Worker:
         self.stopping = False
         self.release_recorded = False
         self.drains: dict[int, float] = {}
+        self.graph_drains: dict[int, float] = {}
         self.state: dict = {"step": "starting", "request_id": None, "build_id": None}
 
     # ------------------------------------------------------------------ small helpers
@@ -228,7 +246,8 @@ class Worker:
                         projection=request["projection"], wall_scope=request["wall_scope"],
                         walls=sorted(claim["walls"]), region=claim["region"], kind=request["kind"],
                         time_mode=request["time_mode"], as_of=as_of, known_at=known_at, cutoff=now,
-                        requested_by=request.get("requested_by", ""), reason=request.get("reason"))
+                        requested_by=request.get("requested_by", ""), reason=request.get("reason"),
+                        engines=list(ENGINE_POOLS[engine_of(claim)]))
         ctx.check()
         return ctx
 
@@ -285,14 +304,15 @@ class Worker:
                     return
                 await self.sleep(min(WAIT_START * 2 ** (attempt - 1), WAIT_MAX))
             except BuildFailed as failed:
-                await self.fail(ctx, failed, decision_id, slot_no=getattr(failed, "slot_no", None))
+                await self.fail(ctx, failed, decision_id, slot_no=getattr(failed, "slot_no", None),
+                                graph_slot_no=getattr(failed, "graph_slot_no", None))
                 return
             except Stopping:
                 raise
             except Exception as exc:  # a defect: the build fails, the loop goes on
                 log_event("build_internal_error", "error", ids=ids, exception=type(exc).__name__)
                 await self.fail(ctx, BuildFailed("internal_error", self.state.get("step") or "publish"), decision_id,
-                                slot_no=getattr(exc, "slot_no", None))
+                                slot_no=getattr(exc, "slot_no", None), graph_slot_no=getattr(exc, "graph_slot_no", None))
                 return
 
     async def resume(self, ctx: store.Ctx) -> bool:
@@ -307,7 +327,8 @@ class Worker:
             return True
         # The build had reached its tests (it holds a slot): it cannot be made again under the
         # same id. It fails; a standing build is asked for again at once.
-        await self.fail(ctx, BuildFailed("internal_error", "test"), None, slot_no=build.get("slot_no"))
+        await self.fail(ctx, BuildFailed("internal_error", "test"), None, slot_no=build.get("slot_no"),
+                        graph_slot_no=build.get("graph_slot_no"))
         if ctx.kind == "standing":
             await self._queue(ctx.projection, ctx.wall_scope, "repair", only_if_no_live_build=True)
         return False
@@ -344,9 +365,9 @@ class Worker:
         await self.embed(analysed.chunks, ids)
         # Step 5.
         self._status("publish", ctx)
-        tests = self.question_tests(ctx)
+        tests = self.question_tests(ctx) if "ontop" in ctx.engines else []
         tests_mode = "full" if ctx.kind == "standing" else "structural"
-        planned = len(manifest_module.STRUCTURAL_TESTS) + (len(tests) if tests_mode == "full" else 0)
+        planned = self.planned_tests(ctx, tests, tests_mode)
         contract = self.gen.contract_of(ctx.projection)
         contents = pipeline.compose(ctx=ctx, plan=plan, gen=self.gen, row_cap=settings.build_row_cap,
                                     selection=selection, analysed=analysed, by_product=by_product, used=used,
@@ -361,18 +382,37 @@ class Worker:
             raise Retry(down.database, "publish") from None
         log_event("build_locked", ids=ids, rows=store.capped(counts), items_outside_view=selection.items_outside_view,
                   synthetic=document["synthetic"])
-        # Section 6: slot.
-        slot_no, generation = await self.reserve(ctx)
+        # Section 6: the slot of each pool the build goes to (drawing 07: both while its agent switches).
+        slot_no = graph_slot_no = None
         try:
-            await self.assign(ctx, contract, slot_no, generation, password)
-            await self.run_tests(ctx, slot_no, password, document, tests, tests_mode)
+            if "ontop" in ctx.engines:
+                slot_no, generation = await self.reserve(ctx)
+                await self.assign(ctx, contract, slot_no, generation, password)
+            if "neo4j" in ctx.engines:
+                graph_slot_no, graph_generation = await self.reserve(ctx, "neo4j")
+                self._write_credentials(ctx, slot_no, password, graph_slot_no)
+                export = await self.load_graph(ctx, plan, contract, graph_slot_no, graph_generation, password)
+            else:
+                export = None
+            await self.run_tests(ctx, slot_no, password, document, tests, tests_mode,
+                                 graph_slot_no=graph_slot_no, export=export)
             await self.switch(ctx, document, sha, slot_no, started, counts, left_out, used)
         except BuildFailed as failed:
-            failed.slot_no = slot_no
+            failed.slot_no, failed.graph_slot_no = slot_no, graph_slot_no
             raise
         except Exception as exc:
-            exc.slot_no = slot_no
+            exc.slot_no, exc.graph_slot_no = slot_no, graph_slot_no
             raise
+
+    def planned_tests(self, ctx: store.Ctx, tests: list[dict], tests_mode: str) -> int:
+        """The publish tests of this build: S1 to S6 on staging; S7 and S8 and the question
+        tests on its Ontop slot; S1n to S8n on its Neo4j slot (drawing 07)."""
+        planned = len(manifest_module.STRUCTURAL_TESTS) - (0 if "ontop" in ctx.engines else 2)
+        if "ontop" in ctx.engines and tests_mode == "full":
+            planned += len(tests)
+        if "neo4j" in ctx.engines:
+            planned += len(graph.NEO4J_TESTS)
+        return planned
 
     async def embed(self, chunks: list[dict], ids: dict) -> None:
         batch = self.settings.builder_embed_batch
@@ -386,10 +426,14 @@ class Worker:
                 raise Retry("embedding", "embed") from None
             pipeline.check_vectors(part, vectors, ids)
 
-    async def reserve(self, ctx: store.Ctx) -> tuple[int, int]:
+    async def reserve(self, ctx: store.Ctx, pool: str = "ontop") -> tuple[int, int]:
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
         try:
-            reserved = await self.wait_for("registry", lambda: self.registry.reserve_slot(ctx.build_id), ids=ids)
+            if pool == "ontop":
+                reserved = await self.wait_for("registry", lambda: self.registry.reserve_slot(ctx.build_id), ids=ids)
+            else:
+                reserved = await self.wait_for("registry", lambda: self.registry.reserve_slot(ctx.build_id, pool),
+                                               ids=ids)
         except Refused as refused:
             raise BuildFailed(refused.code if refused.code in ("no_free_slot", "build_state_conflict")
                               else "no_free_slot", "publish") from None
@@ -399,7 +443,7 @@ class Worker:
         """Credential file, assignment file, then wait until the slot serves this build."""
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
         try:
-            files.write_credentials(self.settings, ctx.build_id, slot_no, password)
+            self._write_credentials(ctx, slot_no, password)
             files.write_assignment(self.settings, files.assignment(
                 self.settings, slot_no=slot_no, generation=generation, build_id=ctx.build_id,
                 projection=ctx.projection, contract=contract, wall_scope=ctx.wall_scope, region=ctx.region,
@@ -408,6 +452,98 @@ class Worker:
             log_event("slot_file_not_written", "error", ids=ids, exception=type(exc).__name__)
             raise BuildFailed("slot_not_ready", "publish") from None
         await self.wait_slot(ctx, slot_no, generation)
+
+    def _write_credentials(self, ctx: store.Ctx, slot_no: int | None, password: str,
+                           graph_slot_no: int | None = None) -> None:
+        try:
+            files.write_credentials(self.settings, ctx.build_id, slot_no, password, graph_slot_no)
+        except OSError as exc:
+            log_event("slot_file_not_written", "error", ids={"build_id": ctx.build_id}, exception=type(exc).__name__)
+            raise BuildFailed("slot_not_ready", "publish") from None
+
+    # ------------------------------------------------------------------ drawing 07: the Neo4j slot
+
+    async def load_graph(self, ctx: store.Ctx, plan: dict, contract: str, slot_no: int, generation: int,
+                         reader_password: str) -> dict:
+        """Section 6a, 5n to 9n. Returns the export manifest (for S3n)."""
+        ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
+        self._status("export", ctx)
+        export = graph.export_plan(plan, self.settings.generated_dir)
+        try:
+            tables, identity = await self._in_thread(self.db.export_rows, self.settings, graph.tables_of(export), ctx,
+                                                     reader_password)
+        except store.DatabaseDown:
+            raise BuildFailed("dependency_unavailable", "publish") from None
+        try:
+            manifest = await self._in_thread(graph.write_export, self.settings, export, slot_no, tables, identity)
+        except graph.DecimalOutOfRange:
+            graph.remove_export(self.settings, slot_no)
+            raise BuildFailed("decimal_out_of_range", "publish") from None
+        except (OSError, ValueError) as exc:
+            graph.remove_export(self.settings, slot_no)
+            log_event("slot_file_not_written", "error", ids=ids, slot_no=slot_no, pool="neo4j",
+                      exception=type(exc).__name__)
+            raise BuildFailed("slot_not_ready", "publish") from None
+        log_event("graph_export_written", ids=ids, slot_no=slot_no, files=len(manifest["files"]),
+                  rows=sum(entry["rows"] for entry in manifest["files"]), derived_plan=manifest["derived_plan"],
+                  unscaled=len(manifest["unscaled"]))
+        try:
+            await self.send_membership(ctx, graph.entity_ids(export, tables))
+            graph.write_assignment(self.settings, graph.assignment(
+                slot_no=slot_no, generation=generation, build_id=ctx.build_id, projection=ctx.projection,
+                contract=contract, wall_scope=ctx.wall_scope, region=ctx.region,
+                time_pair={"as_of": ctx.as_of.isoformat(), "known_at": clock.ts(ctx.known_at)},
+                manifest_sha256=manifest["manifest_sha256"], password=new_password()))
+        except OSError as exc:
+            graph.remove_export(self.settings, slot_no)
+            log_event("slot_file_not_written", "error", ids=ids, slot_no=slot_no, pool="neo4j",
+                      exception=type(exc).__name__)
+            raise BuildFailed("slot_not_ready", "publish") from None
+        except BaseException:
+            graph.remove_export(self.settings, slot_no)
+            raise
+        try:
+            await self.wait_graph(ctx, slot_no, generation)
+        finally:
+            graph.remove_export(self.settings, slot_no)  # 9n: after step 7, or on failure
+        return manifest
+
+    async def wait_graph(self, ctx: store.Ctx, slot_no: int, generation: int) -> None:
+        """8n: poll the slot's status route until load step 7 for this generation and build."""
+        ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
+        self._status("load", ctx)
+        deadline = time.monotonic() + self.settings.builder_slot_ready_timeout_seconds
+        last = None
+        while True:
+            try:
+                last = await self.graph.status(slot_no)
+                mine = last.get("generation") == generation and last.get("build_id") == ctx.build_id
+                if mine and last.get("state") == "ready":
+                    log_event("slot_ready", ids=ids, slot_no=slot_no, generation=generation, pool="neo4j")
+                    return
+                if (mine and last.get("state") in ("assignment_invalid", "failed")) or (
+                        last.get("generation") == generation and last.get("state") == "assignment_invalid"):
+                    log_event("slot_not_ready", "error", ids=ids, slot_no=slot_no, pool="neo4j",
+                              state=last.get("state"), reason=last.get("reason"), load_step=last.get("load_step"))
+                    raise BuildFailed("slot_load_failed", "publish")
+            except Unavailable:
+                pass
+            if time.monotonic() >= deadline:
+                log_event("slot_not_ready", "error", ids=ids, slot_no=slot_no, pool="neo4j",
+                          state=(last or {}).get("state"), reason="timeout")
+                raise BuildFailed("slot_not_ready", "publish")
+            await self.sleep(1)
+
+    async def send_membership(self, ctx: store.Ctx, entity_ids: list[str]) -> None:
+        """6n: the build's entity ids to the registry, once (registry-api.md 5.16)."""
+        ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
+        try:
+            await self.wait_for("registry", lambda: self.registry.membership(
+                ctx.build_id, entity_ids, graph.membership_sha256(entity_ids)), ids=ids)
+        except Refused as refused:
+            log_event("membership_refused", "error", ids=ids, code=refused.code)
+            raise BuildFailed("internal_error", "publish") from None
+        log_event("membership_sent", ids=ids, count=len(entity_ids))
 
     async def wait_slot(self, ctx: store.Ctx, slot_no: int, generation: int) -> None:
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
@@ -457,14 +593,15 @@ class Worker:
         return {"_build_id": build_id or ctx.build_id, "_projection": ctx.projection,
                 "_wall_scope": ctx.wall_scope, "_region": ctx.region}
 
-    async def run_tests(self, ctx: store.Ctx, slot_no: int, password: str, document: dict, tests: list[dict],
-                        tests_mode: str) -> None:
+    async def run_tests(self, ctx: store.Ctx, slot_no: int | None, password: str, document: dict, tests: list[dict],
+                        tests_mode: str, *, graph_slot_no: int | None = None, export: dict | None = None) -> None:
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
         self._status("test", ctx)
         attempts = self.settings.builder_max_attempts
         for attempt in range(1, attempts + 1):
             try:
-                failed = await self._tests_once(ctx, slot_no, password, document, tests if tests_mode == "full" else [])
+                failed = await self._tests_once(ctx, slot_no, password, document, tests if tests_mode == "full" else [],
+                                                graph_slot_no=graph_slot_no, export=export)
                 break
             except (Unavailable, store.DatabaseDown) as exc:
                 log_event("test_retry", "warning", ids=ids, attempt=attempt,
@@ -478,7 +615,8 @@ class Worker:
         log_event("publish_tests_passed", ids=ids, mode=tests_mode,
                   passed=document["publish_tests"]["passed"])
 
-    async def _tests_once(self, ctx, slot_no, password, document, tests) -> list[str]:
+    async def _tests_once(self, ctx, slot_no, password, document, tests, *, graph_slot_no=None,
+                          export=None) -> list[str]:
         failed = await self._in_thread(self.db.structural_db, self.settings, ctx, ctx.walls,
                                        document["row_counts"], password)
         try:
@@ -487,6 +625,10 @@ class Worker:
             log_event("build_test_session_refused", "error", ids={"build_id": ctx.build_id}, code=refused.code)
             raise BuildFailed("publish_test_failed", "test", tests_failed=1, failed_tests=["session"]) from None
         try:
+            if graph_slot_no is not None:
+                failed.extend(await self.graph_tests(ctx, graph_slot_no, token, export))
+            if slot_no is None:
+                return failed
             probe = self.gen.identity_probe
             for test_id, build_id, expected in (("S7", ctx.build_id, True), ("S8", "b_" + secrets.token_hex(16), False)):
                 query = fill(probe, {}, self.platform_values(ctx, build_id))
@@ -529,6 +671,76 @@ class Worker:
                 log_event("build_test_session_not_closed", "warning", ids={"build_id": ctx.build_id})
         return failed
 
+    async def _run(self, slot_no: int, token: str, template_id: str, parameters: dict, build_id: str):
+        response = await self.graph.run(slot_no, token, template_id, parameters, build_id, graph.RUN_TIMEOUT_SECONDS)
+        if response.status_code >= 500 and response.status_code not in (502, 504):
+            raise Unavailable(GraphSlots.name(slot_no), response.status_code)
+        return response
+
+    async def graph_tests(self, ctx: store.Ctx, slot_no: int, token: str, manifest: dict) -> list[str]:
+        """S1n to S8n through the slot supervisor with the platform templates (section 7, "The
+        Neo4j form"); no deny. Returns the ids of the failed tests."""
+        failed: list[str] = []
+        b = ctx.build_id
+
+        def rows(response) -> list[dict] | None:
+            if response.status_code != 200:
+                return None
+            try:
+                return graph.rows_of(response.json())
+            except ValueError:
+                return None
+
+        def zero(found: list[dict] | None) -> bool:
+            return found is not None and len(found) == 1 and list(found[0].values()) == [0]
+
+        if not zero(rows(await self._run(slot_no, token, graph.T_WALLS, {"walls": sorted(ctx.walls)}, b))):
+            failed.append("S1n")
+        if not zero(rows(await self._run(slot_no, token, graph.T_RESIDENCY, {"region": ctx.region}, b))):
+            failed.append("S2n")
+        counts = rows(await self._run(slot_no, token, graph.T_COUNTS, {}, b))
+        found = {k: v for k, v in graph.found_counts(counts or []).items() if v}
+        want = {k: v for k, v in graph.expected_counts(manifest).items() if v}
+        if counts is None or found != want or found.get(("label", "Build")) != 1:
+            failed.append("S3n")
+        node = rows(await self._run(slot_no, token, graph.T_BUILD_NODE, {}, b))
+        want_node = {"buildId": b, "projection": ctx.projection, "wallScope": ctx.wall_scope, "region": ctx.region,
+                     "asOf": ctx.as_of.isoformat(), "knownAt": clock.ts(ctx.known_at)}
+        if node is None or len(node) != 1 or {k: _moment(node[0].get(k)) for k in want_node} != want_node:
+            failed.append("S4n")
+        # S5n: this build's session on another Neo4j slot of the pool.
+        for other_slot in await self._other_graph_slots(slot_no):
+            try:
+                answer = await self.graph.run(other_slot, token, graph.T_BUILD_NODE, {}, b, graph.RUN_TIMEOUT_SECONDS)
+            except Unavailable:
+                continue  # nothing answered: nothing was admitted
+            if (answer.status_code, graph.code_of(answer)) not in ((403, "slot_assignment_mismatch"), (503, "slot_idle")):
+                failed.append("S5n")
+                break
+        write = await self._run(slot_no, token, graph.T_WRITE, {}, b)
+        try:
+            refused = write.status_code == 200 and write.json().get("write_refused") is True
+        except ValueError:
+            refused = False
+        if not refused:
+            failed.append("S6n")
+        if node is None or len(node) != 1:
+            failed.append("S7n")
+        other = await self._run(slot_no, token, graph.T_BUILD_NODE, {}, "b_" + secrets.token_hex(16))
+        text = await self.graph.send_text(slot_no, token, b, "MATCH (n) DETACH DELETE n")
+        if (other.status_code, graph.code_of(other)) != (409, "build_identity_mismatch") or \
+                (text.status_code, graph.code_of(text)) != (422, "cypher_not_accepted"):
+            failed.append("S8n")
+        if failed:
+            log_event("graph_publish_tests_failed", "error", ids={"build_id": b}, failed=failed, slot_no=slot_no)
+        return failed
+
+    async def _other_graph_slots(self, slot_no: int) -> list[int]:  # noqa: D401
+        try:
+            return [int(s["slot_no"]) for s in await self.registry.slots("neo4j") if int(s["slot_no"]) != slot_no]
+        except (Unavailable, Refused):
+            return []
+
     def time_pair(self, ctx: store.Ctx) -> dict:
         if ctx.time_mode == "fixed":
             return {"mode": "fixed", "as_of": ctx.as_of.isoformat(), "known_at": clock.ts(ctx.known_at)}
@@ -555,11 +767,14 @@ class Worker:
         replaced = answer.get("replaced")
         if replaced and replaced.get("slot_no") is not None:
             self.drains[int(replaced["slot_no"])] = time.monotonic() + self.settings.slot_drain_seconds
+        if replaced and replaced.get("graph_slot_no") is not None:
+            self.graph_drains[int(replaced["graph_slot_no"])] = time.monotonic() + self.settings.slot_drain_seconds
         log_event("build_live", ids=ids, slot_no=slot_no,
                   replaced=(replaced or {}).get("build_id"))
         self._status("live", ctx)
 
-    async def fail(self, ctx, failed: BuildFailed, decision_id, slot_no: int | None = None) -> None:
+    async def fail(self, ctx, failed: BuildFailed, decision_id, slot_no: int | None = None,
+                   graph_slot_no: int | None = None) -> None:
         """Clean-up after a failure, in the order of section 8; each step is safe to repeat."""
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
         log_event("build_failed", "error", ids=ids, code=failed.code, step=failed.step,
@@ -570,10 +785,14 @@ class Worker:
                                                                                  failed.step), ids=ids)
             if slot_no is None and answer.get("slot_no") is not None:
                 slot_no = int(answer["slot_no"])
+            if graph_slot_no is None and answer.get("graph_slot_no") is not None:
+                graph_slot_no = int(answer["graph_slot_no"])
         except Refused as refused:
             log_event("fail_not_recorded", "error", ids=ids, code=refused.code)
         if slot_no is not None:
             await self.empty_slot(slot_no)
+        if graph_slot_no is not None:
+            await self.empty_graph_slot(graph_slot_no)
         files.remove_credentials(self.settings, ctx.build_id)
         await self.wait_for("serving_db", lambda: self._in_thread(self.db.drop, self.settings, ctx.build_id), ids=ids)
         try:
@@ -600,6 +819,24 @@ class Worker:
             log_event("slot_file_not_written", "error", slot_no=slot_no, exception=type(exc).__name__)
         self.drains.pop(slot_no, None)
 
+    async def empty_graph_slot(self, slot_no: int) -> None:
+        """Drawing 07: the same for a Neo4j slot; its export/ goes too (the supervisor deletes
+        its data volume, transaction logs and log files when it reads the idle file)."""
+        try:
+            graph.remove_export(self.settings, slot_no)
+        except OSError as exc:
+            log_event("export_not_removed", "error", slot_no=slot_no, exception=type(exc).__name__)
+        try:
+            released = await self.wait_for("registry", lambda: self.registry.release(slot_no, "neo4j"))
+        except Refused as refused:
+            log_event("slot_release_refused", "warning", slot_no=slot_no, pool="neo4j", code=refused.code)
+            return
+        try:
+            graph.write_idle(self.settings, slot_no, int(released["generation"]))
+        except OSError as exc:
+            log_event("slot_file_not_written", "error", slot_no=slot_no, pool="neo4j", exception=type(exc).__name__)
+        self.graph_drains.pop(slot_no, None)
+
     # ------------------------------------------------------------------ section 9: housekeeping
 
     async def housekeeping(self) -> None:
@@ -607,7 +844,10 @@ class Worker:
         for slot_no, due in sorted(self.drains.items()):
             if due <= now:
                 await self.empty_slot(slot_no)
-        if not self.drains:
+        for slot_no, due in sorted(self.graph_drains.items()):
+            if due <= now:
+                await self.empty_graph_slot(slot_no)
+        if not self.drains and not self.graph_drains:
             await self._drained_slots()
         for build in await self.registry.due_for_retire():
             await self.retire(build)
@@ -620,6 +860,14 @@ class Worker:
             changed = _parse_ts(slot.get("updated_at"))
             if changed is None or (clock.now() - changed).total_seconds() >= self.settings.slot_drain_seconds:
                 await self.empty_slot(int(slot["slot_no"]))
+        if not self.settings.graph_slot_url_template:
+            return
+        for slot in await self.registry.slots("neo4j"):
+            if slot.get("state") != "draining":
+                continue
+            changed = _parse_ts(slot.get("updated_at"))
+            if changed is None or (clock.now() - changed).total_seconds() >= self.settings.slot_drain_seconds:
+                await self.empty_graph_slot(int(slot["slot_no"]))
 
     async def retire(self, build: dict) -> None:
         build_id = build["build_id"]
@@ -633,6 +881,8 @@ class Worker:
         slot_no = build.get("slot_no")
         if slot_no is not None:
             await self.empty_slot(int(slot_no))
+        if build.get("graph_slot_no") is not None:
+            await self.empty_graph_slot(int(build["graph_slot_no"]))
         files.remove_credentials(self.settings, build_id)
         await self.wait_for("serving_db", lambda: self._in_thread(self.db.drop, self.settings, build_id), ids=ids)
         try:
@@ -748,15 +998,57 @@ class Worker:
                 if build.get("kind") == "standing":
                     await self._queue(build["projection"], build["wall_scope"], "repair",
                                       only_if_no_live_build=False)
+        if self.settings.graph_slot_url_template:
+            await self.reconcile_graph(builds, done)
         log_event("reconciled", **{k: len(v) for k, v in done.items()})
         return done
 
+    async def reconcile_graph(self, builds: dict, done: dict) -> None:
+        """Drawing 07 (section 9): a stray export/ is deleted. An idle slot gets its idle file. A
+        Neo4j slot file is never rewritten for a build (that would start a load without an
+        export): the slot is written idle, live_build_unservable is logged, and a standing
+        rebuild is queued."""
+        done.setdefault("graph_slots_idled", [])
+        for slot in await self.registry.slots("neo4j"):
+            slot_no = int(slot["slot_no"])
+            on_disk = graph.read_assignment(self.settings, slot_no)
+            build_id = slot.get("build_id")
+            build = builds.get(build_id) or {}
+            if build.get("status") not in ("building", "testing") and graph.export_exists(self.settings, slot_no):
+                graph.remove_export(self.settings, slot_no)
+                done.setdefault("exports_removed", []).append(slot_no)
+            if slot.get("state") == "idle" or not build_id:
+                if on_disk is None or on_disk.get("state") == "idle" and on_disk.get("generation") == slot["generation"]:
+                    continue
+                graph.write_idle(self.settings, slot_no, int(slot["generation"]))
+                done["graph_slots_idled"].append(slot_no)
+                continue
+            if (on_disk and on_disk.get("state") == "assigned" and on_disk.get("build_id") == build_id
+                    and on_disk.get("generation") == slot["generation"]):
+                continue
+            if build.get("status") in ("building", "testing"):
+                continue  # the claim is resumed by the loop, which fails it and frees the slot
+            graph.write_idle(self.settings, slot_no, int(slot["generation"]))
+            done["graph_slots_idled"].append(slot_no)
+            log_event("live_build_unservable", "error", ids={"build_id": build_id}, slot_no=slot_no, pool="neo4j")
+            if build.get("kind") == "standing" and build.get("status") == "live":
+                await self._queue(build["projection"], build["wall_scope"], "repair", only_if_no_live_build=False)
+
     async def aclose(self) -> None:
-        for client in (self.registry, self.catalog, self.opa, self.sessions, self.slots, self.embedding, self.audit):
+        for client in (self.registry, self.catalog, self.opa, self.sessions, self.slots, self.graph, self.embedding,
+                       self.audit):
             try:
                 await client.aclose()
             except Exception:
                 pass
+
+
+def _moment(value):
+    """A value of the :Build node as compared with build_identity: a datetime as ...Z."""
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]00:00)", value):
+        moment = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return clock.ts(moment)
+    return value
 
 
 def status_snapshot() -> dict:

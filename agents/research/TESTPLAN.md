@@ -119,7 +119,8 @@ ISS-GL-0003 and 0.250 for ISS-GL-0042 / ISS-GL-0005 instead of 0.333. The compil
 are written in both directions, so GDS's Jaccard counts a peer twice. The template's answer (shared
 neighbours over the neighbours either has) needs each neighbour once: a compiler fix (the lists made
 distinct), expected to fail until then. Embeddings, communities, reach, paths and the deny case are
-equal on the compiled text.
+equal on the compiled text. **Fixed in branch 43 on integration (CMP-65):** the lists keep each neighbour once; `parity/run_l2.sh`
+with both sources in all four builds: 0 differ, research-q21 gives 0.333 from the compiled text.
 
 Left for integration: the questions on Neo4j at L4 (ravi.research, rita.research) and two loads of a
 build (PAR-08, PAR-17); 409 `derived_withheld` for research-q22 after case P5 restricts ISS-GL-0042 (query

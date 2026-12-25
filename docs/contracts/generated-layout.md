@@ -1338,8 +1338,8 @@ supervisor in this order within one budget (`graph_budget_seconds`):
 5. **The mapping back**: `gds.util.asNode(nodeId)`, then `NOT n.id IN $deny` again, then the
    answer columns. A community is named by its **canonical id, the smallest member id**, so two
    loads of a build give the same answer. Similarity never runs all pairs: `jaccard` compares the
-   given node with the candidates within `node_cap`, on neighbour lists the compiler builds with
-   pattern comprehensions under `$deny`; `cosine` reads the stored `_fastrp` vectors of the
+   given node with the candidates within `node_cap`, on neighbour lists the compiler builds as
+   `COLLECT { MATCH ... WHERE ... RETURN DISTINCT id(x) }` under `$deny`, each neighbour once (CMP-65); `cosine` reads the stored `_fastrp` vectors of the
    candidates within `node_cap`. A similarity score or a path cost, a float in GDS, is returned
    by the compiler's text as a scaled integer at the column's scale, so no float reaches an
    envelope.

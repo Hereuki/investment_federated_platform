@@ -185,6 +185,31 @@ for cell in eu us; do
     "$IMAGE" python -m app dbs $cell 2>&1 | tr -d '\r' | tee -a "$ALL"
 done
 
+# Drawing 07 (from branch 44): the Neo4j slots (NW-10 to NW-12, NW-15, NW-18). Read with docker exec
+# only; the password stays inside the slot (NEO4J_PASSWORD from its own assignment.json). Expected to
+# fail until branch 47: no build is loaded on a Neo4j slot before (the judge prints xfail lines).
+READ_ASSIGNMENT='import json
+try:
+    d = json.load(open("/run/ifp/slot/assignment.json"))
+except Exception:
+    d = {}
+print(d.get("state", "idle"), d.get("build_id") or "-", d.get("wall_scope") or "-")'
+for cell in eu us; do
+  : > "$OUT/neo4j-slots.txt"
+  for c in $(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "name=neo4j-slot-.*-$cell"); do
+    name=$(docker inspect --format '{{.Name}}' "$c" | tr -d '/\r')
+    set -- $(docker exec "$c" python3 -c "$READ_ASSIGNMENT" 2>/dev/null | tr -d '\r')
+    state=${1:-idle}; [ "$state" = assigned ] && state=$(docker exec "$c" sh -c 'test -f /slot/data/databases/neo4j/neostore && echo ready || echo loading' 2>/dev/null | tr -d '\r')
+    export_state=$(docker exec "$c" sh -c 'test -d /run/ifp/slot/export && echo present || echo absent' 2>/dev/null | tr -d '\r')
+    echo "$name $state ${2:--} ${3:--} $export_state" >> "$OUT/neo4j-slots.txt"
+    if [ "$state" = ready ]; then
+      docker exec "$c" sh -c 'NEO4J_PASSWORD=$(python3 -c "import json;print(json.load(open(\"/run/ifp/slot/assignment.json\"))[\"neo4j\"][\"password\"])") cypher-shell -a bolt://127.0.0.1:7687 -u neo4j --access-mode read --format plain "MATCH (n) RETURN labels(n), properties(n) UNION ALL MATCH ()-[r]->() RETURN [type(r)], properties(r)"' 2>/dev/null \
+        | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j rows "$cell" "$name" "${3:--}" 2>&1 | tr -d '\r' | tee -a "$ALL"
+    fi
+  done
+  docker run --rm -i --network none "$IMAGE" python -m app neo4j slots "$cell" < "$OUT/neo4j-slots.txt" 2>&1 | tr -d '\r' | tee -a "$ALL"
+done
+
 fi
 # ------------------------------------------------------------------------------------------
 if want 5; then
@@ -206,6 +231,13 @@ for cell in eu us; do
   search_db portal-db-$cell portal portal $cell
 done
 search_db identity-db keycloak identity eu
+# Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed). The table is searched
+# with every other table above; here its ids are judged by cell. Expected to fail until 47.
+for cell in eu us; do
+  docker exec "$(container platform-db-$cell)" psql -X -q -U postgres -d registry -At \
+    -c "BEGIN READ ONLY; SELECT entity_id FROM reg.build_membership; COMMIT;" 2>/dev/null | grep -v -E '^(BEGIN|COMMIT)$' \
+    | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j membership "$cell" 2>&1 | tr -d '\r' | tee -a "$ALL"
+done
 
 fi
 # ------------------------------------------------------------------------------------------
@@ -223,6 +255,13 @@ for id in $ids; do
   grep -F -f "$OUT/patterns.txt" "$OUT/log.txt" | head -n 200 | while IFS= read -r line; do printf '%s\t%s\n' "$name" "$line"; done >> "$OUT/hits.txt"
 done
 rm -f "$OUT/log.txt"
+# Drawing 07 (from branch 44): the log files inside every Neo4j slot (NW-20). Expected to fail until 47.
+for c in $(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "name=neo4j-slot-"); do
+  name=$(docker inspect --format '{{.Name}}' "$c" | tr -d '/\r')
+  cell=${name##*-}
+  docker exec "$c" sh -c 'for f in /slot/logs/*; do [ -f "$f" ] || continue; echo "#file $(basename "$f") $(wc -c < "$f")"; cat "$f"; done' 2>/dev/null \
+    | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j logs "$cell" "$name" 2>&1 | tr -d '\r' | tee -a "$ALL"
+done
 docker run --rm -i --network none "$IMAGE" python -m app judge-logs "$PROJECT" < "$OUT/hits.txt" | tr -d '\r' | tee -a "$ALL"
 
 fi

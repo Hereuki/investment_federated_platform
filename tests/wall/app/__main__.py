@@ -13,6 +13,7 @@ it needs (README.md, "The whole barrier suite"):
     store-sql | judge-store <location> <cell> <database>
     log-patterns | judge-logs <project>    the marker search (app/stores.py)
     hostile-drive | judge-hostile          the hostile agent's run (app/hostile.py)
+    neo4j <check> ...                      the Neo4j slots' parts 4 to 6 (app/neo4j.py, from branch 44)
 
 Exit code 0 when every check holds.
 """
@@ -39,6 +40,10 @@ def main(argv: list[str]) -> int:
         from app import stores
 
         return stores.main(mode, rest)
+    if mode == "neo4j":
+        from app import neo4j
+
+        return neo4j.main(rest)
     if mode == "hostile-drive":
         from app import hostile
 

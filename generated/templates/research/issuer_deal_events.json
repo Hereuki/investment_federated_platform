@@ -2,7 +2,7 @@
   "aggregate": false,
   "algorithm": null,
   "contract": "research",
-  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (deal:DealEvent)-[:TARGETS]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND deal.dealStatus IS NOT NULL AND deal.headline IS NOT NULL\nRETURN issuer.id AS issuer, issuer.name AS issuer_name, deal.id AS deal, deal.dealStatus AS deal_status, deal.headline AS headline, deal.indicativeValue AS indicative_value, deal.currency AS currency, deal.source AS _prov_source, deal.validFrom AS _prov_valid_from, deal.validTo AS _prov_valid_to, deal.knownAt AS _prov_known_at ORDER BY deal LIMIT 51",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (deal:DealEvent)-[:TARGETS]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND deal.dealStatus IS NOT NULL AND deal.headline IS NOT NULL\nRETURN deal.id AS deal, issuer.id AS issuer, issuer.name AS issuer_name, deal.dealStatus AS deal_status, deal.headline AS headline, deal.indicativeValue AS indicative_value, deal.currency AS currency, deal.source AS _prov_source, deal.validFrom AS _prov_valid_from, deal.validTo AS _prov_valid_to, deal.knownAt AS _prov_known_at ORDER BY deal LIMIT 51",
   "cypher_parameters": [
     {
       "encoder": "entity",
@@ -10,7 +10,7 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:9c1a1d6509d4825a0f2806790314aa50d13139394712bac766c8594018b991b4",
+  "cypher_source_sha256": "sha256:98b9b93d26060893e722da8f11af7e7e85b90dabc9fe357084ed07951be6e2da",
   "deny": false,
   "engines": [
     "neo4j",

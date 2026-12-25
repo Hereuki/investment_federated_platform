@@ -2,7 +2,7 @@
 # The parity harness of the Research agent on a real slot (branches 47 and 48), L2 in the
 # throw-away project ifp-t47. agents/research/TESTPLAN.md, cases RNP-*.
 #
-#   sh agents/research/parity/run_l2.sh <builds folder>
+#   sh tests/parity/research/run_l2.sh <builds folder>
 #
 # <builds folder>: the output of export.py --out (the four Research builds of the demo data as
 # slot files). For each build: the load sequence's steps 1 to 4 (import with one thread, start,

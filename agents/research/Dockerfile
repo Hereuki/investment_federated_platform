@@ -35,7 +35,7 @@ COPY agents/research/projection.yaml /opt/test-data/projection.yaml
 # rewrites, the graph operations, their questions and the parity answers).
 COPY agents/research/contract.yaml agents/research/questions.yaml agents/research/instructions.md /opt/test-data/source/
 COPY agents/research/templates /opt/test-data/source/templates
-COPY agents/research/parity/expected.yaml /opt/test-data/source/parity/expected.yaml
+COPY tests/parity/research/expected.yaml /opt/test-data/source/parity/expected.yaml
 COPY agents/research/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests

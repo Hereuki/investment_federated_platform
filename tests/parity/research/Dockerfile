@@ -11,7 +11,7 @@ RUN pip install --require-hashes --no-deps -r /tmp/requirements.txt && pip check
 COPY agents/research/templates /app/templates
 COPY agents/research/contract.yaml /app/templates/contract.yaml
 COPY generated/templates/research /app/compiled
-COPY agents/research/parity/neo4j_check.py agents/research/parity/standin.py agents/research/parity/expected.yaml /app/parity/
+COPY tests/parity/research/neo4j_check.py tests/parity/research/standin.py tests/parity/research/expected.yaml /app/parity/
 WORKDIR /app/parity
 USER 10001:10001
 ENTRYPOINT ["python", "/app/parity/neo4j_check.py"]

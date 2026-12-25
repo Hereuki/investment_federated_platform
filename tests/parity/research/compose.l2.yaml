@@ -30,7 +30,7 @@ services:
   runner:
     image: ifp-t47/research-parity-runner
     pull_policy: build
-    build: {context: ../../.., dockerfile: agents/research/parity/Dockerfile}
+    build: {context: ../../.., dockerfile: tests/parity/research/Dockerfile}
     profiles: [run]
     user: "10001:10001"
     read_only: true

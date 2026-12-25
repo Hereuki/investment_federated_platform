@@ -308,8 +308,8 @@ questions:
   # Fixed answers on the planted supply chain of demo-world.md 7.1 (ISS-GL-0005 supplies
   # ISS-GL-0003, which supplies ISS-GL-0042; ISS-GL-0006 supplies ISS-GL-0042) and on the
   # generated part of the supply network (alternative.supply_chain, the same in both cells and
-  # in both scopes). Computed by agents/research/parity/export.py independently of Neo4j and
-  # checked on a real slot by parity/run_l2.sh. Every fact is marked derived; the embedding
+  # in both scopes). Computed by tests/parity/research/export.py independently of Neo4j and
+  # checked on a real slot by tests/parity/research/run_l2.sh. Every fact is marked derived; the embedding
   # facts also model-derived. A traversal's step is the supervisor's column _step (in the
   # comments here: it is not a column of the template). A traversal has one row per supply link
   # that reaches a new issuer, so an issuer reached from two issuers of a level has two rows.

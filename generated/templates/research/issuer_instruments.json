@@ -2,7 +2,7 @@
   "aggregate": false,
   "algorithm": null,
   "contract": "research",
-  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (instrument:Instrument)-[:ISSUED_BY]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND instrument.name IS NOT NULL AND instrument.instrumentType IS NOT NULL\nRETURN issuer.id AS issuer, issuer.name AS issuer_name, instrument.id AS instrument, instrument.name AS instrument_name, instrument.instrumentType AS instrument_type, instrument.currency AS currency, instrument.source AS _prov_source, instrument.validFrom AS _prov_valid_from, instrument.validTo AS _prov_valid_to, instrument.knownAt AS _prov_known_at ORDER BY instrument LIMIT 51",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (instrument:Instrument)-[:ISSUED_BY]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND instrument.name IS NOT NULL AND instrument.instrumentType IS NOT NULL\nRETURN instrument.id AS instrument, issuer.id AS issuer, issuer.name AS issuer_name, instrument.name AS instrument_name, instrument.instrumentType AS instrument_type, instrument.currency AS currency, instrument.source AS _prov_source, instrument.validFrom AS _prov_valid_from, instrument.validTo AS _prov_valid_to, instrument.knownAt AS _prov_known_at ORDER BY instrument LIMIT 51",
   "cypher_parameters": [
     {
       "encoder": "entity",
@@ -10,7 +10,7 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:f627bf6b290fef26fff447743c5971acea532a1362e12e105bc3829b8983c9f1",
+  "cypher_source_sha256": "sha256:07d09e8b58528d6a7aed8acf177e23080fc5a883e9d2ad5c5b018c3dc8d056d5",
   "deny": false,
   "engines": [
     "neo4j",

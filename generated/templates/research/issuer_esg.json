@@ -2,7 +2,7 @@
   "aggregate": false,
   "algorithm": null,
   "contract": "research",
-  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (assessment:EsgAssessment)-[:ASSESSES]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND assessment.totalScore IS NOT NULL AND assessment.assessmentDate IS NOT NULL\nRETURN issuer.id AS issuer, issuer.name AS issuer_name, assessment.id AS assessment, assessment.totalScore AS total_score, assessment.environmentScore AS environment_score, assessment.socialScore AS social_score, assessment.governanceScore AS governance_score, assessment.assessmentDate AS assessment_date, assessment.source AS _prov_source, assessment.validFrom AS _prov_valid_from, assessment.validTo AS _prov_valid_to, assessment.knownAt AS _prov_known_at ORDER BY assessment_date DESC, assessment LIMIT 11",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (assessment:EsgAssessment)-[:ASSESSES]->(issuer:Issuer {id: $issuer}) WHERE issuer.name IS NOT NULL AND assessment.totalScore IS NOT NULL AND assessment.assessmentDate IS NOT NULL\nRETURN assessment.id AS assessment, issuer.id AS issuer, issuer.name AS issuer_name, assessment.totalScore AS total_score, assessment.environmentScore AS environment_score, assessment.socialScore AS social_score, assessment.governanceScore AS governance_score, assessment.assessmentDate AS assessment_date, assessment.source AS _prov_source, assessment.validFrom AS _prov_valid_from, assessment.validTo AS _prov_valid_to, assessment.knownAt AS _prov_known_at ORDER BY assessment_date DESC, assessment LIMIT 11",
   "cypher_parameters": [
     {
       "encoder": "entity",
@@ -10,7 +10,7 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:453582996dc9552e6d3e6f438b558b137b31b9594b3ace91f66a7753c2702879",
+  "cypher_source_sha256": "sha256:24cab3b79dbc7a156596304e4d062db550afa6673a20c87744b5a9199c614ed7",
   "deny": false,
   "engines": [
     "neo4j",

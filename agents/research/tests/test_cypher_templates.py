@@ -16,8 +16,8 @@ What it checks (agents/research/TESTPLAN.md, RNC-* and RNP-*):
   class, every entity parameter in every row, a unique last ORDER BY key, the aggregate rules.
   The one-level step of a traversal (branch 48) is held to the same rules. This is the team's
   lint, not the checker: branch 43's compiler is the barrier.
-- RNP (the data): parity/expected.yaml, the parity answers, covers every look-up in every build
-  and agrees with the test questions; run on a real slot by parity/run_l2.sh (L2).
+- RNP (the data): tests/parity/research/expected.yaml, the parity answers, covers every look-up in every build
+  and agrees with the test questions; run on a real slot by tests/parity/research/run_l2.sh (L2).
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-comment: Written by agents/research/parity/export.py --write-expected from the generated demo data; checked on Neo4j by neo4j_check.py
+comment: Written by tests/parity/research/export.py --write-expected from the generated demo data; checked on Neo4j by neo4j_check.py
   (run_l2.sh). Do not edit by hand.
 builds:
   eu-public:

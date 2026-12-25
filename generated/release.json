@@ -154,9 +154,9 @@
     "templates/research/issuer_count.json": "sha256:9e78c8588500fe71e1fc5c4808438c0327e28a0f2996c2717068165d96fb328a",
     "templates/research/issuer_count_by_sector.json": "sha256:0be9957c4a2f106f76d96081c00f6ccf317740eca39a4fa547a5e6cf4b80fe5c",
     "templates/research/issuer_customer_reach.json": "sha256:6005206d25398e9abda1832cb58a0aa69d2fd65638b949bfcf0362a6efe0d64c",
-    "templates/research/issuer_deal_events.json": "sha256:f8d1e3aaf2113d4591e7a3b0284b5f03ab9112db789d11df6bb74b4abc0b2ce5",
-    "templates/research/issuer_esg.json": "sha256:21fcadaeed37e78afa70bb12b421c0db47f801bca5a89890e195a7dba5490eb4",
-    "templates/research/issuer_instruments.json": "sha256:b7a09631553c98341717cf8987014b4f595ea6c8f0fb2bc9c596cb8bc8156462",
+    "templates/research/issuer_deal_events.json": "sha256:7ffeaa10804f5c0323e9a6600ebacf548be47a2f71f6d4ea9578e4e7a3c7a991",
+    "templates/research/issuer_esg.json": "sha256:413c98529f33d8f40847de24fb97f9a0c55ef90c31b380e6731b2d875cd3e0c8",
+    "templates/research/issuer_instruments.json": "sha256:36cb2ed5fbf4e487ff3aa4121f796c2b177fd2c1b7f22d1f98f77e4010d63ffb",
     "templates/research/issuer_macro_sensitivities.json": "sha256:4d2cc1050bd5c1c18ba82d5f5acc52bb1ba360b096ed8fecf8f8f99d76037224",
     "templates/research/issuer_officers.json": "sha256:b81f5d4980d27a127e0b2de777f8e90f0ecf41beb429114089e565dcfdf68d99",
     "templates/research/issuer_peers.json": "sha256:35d2f89c71945bf2a577065cc6c35fc0958351cb25891959cb67acd0986ae71e",
@@ -196,7 +196,7 @@
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
     "policy": "sha256:68b35894b5aea5689996ad7a28c49a334c94925d13b6b2f90c7e2c2f731da9c0",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
-    "templates": "sha256:484150dfed67badc7cdd21e6333fd47b3f67e6b93371885b96cf9158a25ab56d"
+    "templates": "sha256:c464a259685416185f1412c56ebbd34da71dfd6aed56075bd53c7f5151a68c30"
   },
-  "release": "sha256:5f16ae0d26da11b852ff1ccefb5f33171a4c41594d451db06b79693b0d010eec"
+  "release": "sha256:aa8db76681376b01b1b9498fb4e7a15a224a6ec7ef16066d07710d00f6e07b01"
 }

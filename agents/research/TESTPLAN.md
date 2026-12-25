@@ -52,14 +52,14 @@ Decimals are read as scaled integers; the query API restores them. The engine se
 | Case | Test | Result |
 |---|---|---|
 | RNC-01 to RNC-12: every look-up has its rewrite; the closed clause list, no LIMIT, no procedure or GDS call, only allowed functions, no variable-length pattern, no `:Build` or provenance, exactly the template's parameters, labels and relationship types from the contract's terms, the properties and columns of its `.rq`, the subject's class, every entity parameter in every row, a unique last ORDER BY key, the aggregate rules, no aggregate in the final RETURN of a non-total, the suppliers' suppliers a look-up with an unfiltered middle node | `tests/test_cypher_templates.py` (the team's lint; the barrier is branch 43's checker) | pass |
-| RNP-01 to RNP-03: `parity/expected.yaml` holds every row SPARQL gives for every test question of the 12 look-ups in each of the four builds (eu/us x public/rl01, from the generated demo data: `parity/export.py --write-expected`), agrees with `questions.yaml`; 60 issuers, 90 instruments | `tests/test_cypher_templates.py` | pass |
-| RNP-04 (L2; the team's run of PAR-10 before the harness of branch 45 exists; since integration also on the compiler's own output, `--source compiled`): the Cypher on a real slot equals SPARQL, every value and the order, no tolerance (decimals restored at their scale, the provenance columns `_prov_source`, `_prov_valid_from`, `_prov_valid_to`, `_prov_known_at` included); the `:Build` match holds (another build id answers nothing) | `sh parity/run_l2.sh <folder of export.py --out>`, project `ifp-t47` (the image of branch 40; load steps 1 to 4 with `--threads=1`, FastRP into `_fastrp`; the stand-in generator `parity/standin.py` in the place of branch 43's) | **pass**: 14 look-up runs in each of eu-public, eu-rl01, us-public, us-rl01, 0 differ (25 Dec 2026, about 9 minutes for five loads) |
+| RNP-01 to RNP-03: `tests/parity/research/expected.yaml` holds every row SPARQL gives for every test question of the 12 look-ups in each of the four builds (eu/us x public/rl01, from the generated demo data: `tests/parity/research/export.py --write-expected`), agrees with `questions.yaml`; 60 issuers, 90 instruments | `tests/test_cypher_templates.py` | pass |
+| RNP-04 (L2; the team's run of PAR-10 before the harness of branch 45 exists; since integration also on the compiler's own output, `--source compiled`): the Cypher on a real slot equals SPARQL, every value and the order, no tolerance (decimals restored at their scale, the provenance columns `_prov_source`, `_prov_valid_from`, `_prov_valid_to`, `_prov_known_at` included); the `:Build` match holds (another build id answers nothing) | `sh tests/parity/research/run_l2.sh <folder of export.py --out>`, project `ifp-t47` (the image of branch 40; load steps 1 to 4 with `--threads=1`, FastRP into `_fastrp`; the stand-in generator `tests/parity/research/standin.py` in the place of branch 43's) | **pass**: 14 look-up runs in each of eu-public, eu-rl01, us-public, us-rl01, 0 differ (25 Dec 2026, about 9 minutes for five loads) |
 
 L1 in the image (`docker build -f agents/research/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .`):
 161 passed, 3 skipped, 2 xfailed (the two of before) on this commit, 25 Dec 2026.
 
 Left for integration (the switch procedure, steps 2 to 6): the builds `eu-public` and `eu-rl01` on both
-engines; PAR-10 with the harness of branch 45 on the compiler's own output (`parity/expected.yaml` is a
+engines; PAR-10 with the harness of branch 45 on the compiler's own output (`tests/parity/research/expected.yaml` is a
 second reference); ARS-01 to ARS-11 on Neo4j; "how many issuers do you have in the database ?" answered
 with 60 on the stack; DBS-17 and DBS-18 in their Neo4j form; the switch itself.
 
@@ -84,11 +84,11 @@ link was added; `docs/contracts/demo-world.md` and `data-products/` are unchange
 | Case | Test | Result |
 |---|---|---|
 | RNG-01 to RNG-05 (and RNC-02 to RNC-12 on the two traversal steps, in `tests/test_cypher_templates.py`): the contract lists the 18 operations, its subgraph types within the caps and its `defining_relations`; a traversal is stepwise, names only `$_frontier` and `$_visited`, has a node cap and no limit; an algorithm template has no Cypher, the parameters and answer columns of 4.4's table, entity parameters only, scores and costs at scale 3; k at most 3 for paths and 10 for similarity; the instructions name every operation and the marks | `tests/test_graph_operations.py` | pass |
-| RNG-06, RNG-07: every graph question's facts are the answers `parity/export.py` computes with networkx, independently of Neo4j (reach, paths, the planted community, Jaccard), in all four builds | `tests/test_graph_operations.py` | pass |
+| RNG-06, RNG-07: every graph question's facts are the answers `tests/parity/research/export.py` computes with networkx, independently of Neo4j (reach, paths, the planted community, Jaccard), in all four builds | `tests/test_graph_operations.py` | pass |
 | RNG-08: with Cobalt Semiconductors Inc restricted (`ISS-GL-0003`, `INS-GL-0003` sent as `$deny`), reach, paths, communities and neighbour similarity answer without it | `tests/test_graph_operations.py` (the answers) and RNG-10 (on GDS) | pass |
-| RNG-10 (L2; the team's run of PAR-17): every graph case on a real slot with GDS equals the networkx answer, with and without the deny case; the seed comes back in the rows of level 1; reach rows cite their supply link; path costs are the summed weights; every community is named by its smallest member id | `parity/run_l2.sh`, with the stand-in's Cypher and with the compiler's own output (`--source compiled`, `generated/templates/research`) | see "On integration" below |
-| RNG-11 (L2; PAR-08 for the graph operations): two loads of one build give the same answers (the whole Louvain partition and the embedding answers of three issuers) | `parity/run_l2.sh` (eu-public loaded twice, `neo4j_check.py same`) | **pass** (import `--threads=1`, FastRP seed 42, concurrency 1) |
-| RNG-12 (L2): no deny-list id in any log file of the slot after the runs | `parity/run_l2.sh` | pass |
+| RNG-10 (L2; the team's run of PAR-17): every graph case on a real slot with GDS equals the networkx answer, with and without the deny case; the seed comes back in the rows of level 1; reach rows cite their supply link; path costs are the summed weights; every community is named by its smallest member id | `tests/parity/research/run_l2.sh`, with the stand-in's Cypher and with the compiler's own output (`--source compiled`, `generated/templates/research`) | see "On integration" below |
+| RNG-11 (L2; PAR-08 for the graph operations): two loads of one build give the same answers (the whole Louvain partition and the embedding answers of three issuers) | `tests/parity/research/run_l2.sh` (eu-public loaded twice, `neo4j_check.py same`) | **pass** (import `--threads=1`, FastRP seed 42, concurrency 1) |
+| RNG-12 (L2): no deny-list id in any log file of the slot after the runs | `tests/parity/research/run_l2.sh` | pass |
 
 Recorded on GDS 2.13.16 (FastRP 256 dimensions, seed 42, iteration weights 0, 1, 1, one thread, on a
 native projection of every label and type; branch 40's settings - if the export plan of branch 43 sets
@@ -111,7 +111,7 @@ four points of this agent; fixed in the templates: `instructions.md` cut to 2,07
 link that reaches a new issuer (research-q18: 53 issuers by 62 links); `supply_chain` is weighted
 (`weight: true`, Yen needs it), so path costs are summed revenue-share weights (research-q19: 0.000,
 0.040, 0.390). The compiler then writes every file. L1 in the image on the regenerated `generated/`:
-208 passed, 3 skipped, 2 xfailed. `parity/run_l2.sh` with both sources in all four builds and two loads:
+208 passed, 3 skipped, 2 xfailed. `tests/parity/research/run_l2.sh` with both sources in all four builds and two loads:
 the stand-in 0 differ; **the compiler's own output: the 14 look-up runs and 14 of the 16 graph cases
 equal, 2 differ in each build**: `issuer_similar_by_neighbours` gives 0.200 for ISS-GL-0001 /
 ISS-GL-0003 and 0.250 for ISS-GL-0042 / ISS-GL-0005 instead of 0.333. The compiled neighbour lists
@@ -119,7 +119,7 @@ ISS-GL-0003 and 0.250 for ISS-GL-0042 / ISS-GL-0005 instead of 0.333. The compil
 are written in both directions, so GDS's Jaccard counts a peer twice. The template's answer (shared
 neighbours over the neighbours either has) needs each neighbour once: a compiler fix (the lists made
 distinct), expected to fail until then. Embeddings, communities, reach, paths and the deny case are
-equal on the compiled text. **Fixed in branch 43 on integration (CMP-65):** the lists keep each neighbour once; `parity/run_l2.sh`
+equal on the compiled text. **Fixed in branch 43 on integration (CMP-65):** the lists keep each neighbour once; `tests/parity/research/run_l2.sh`
 with both sources in all four builds: 0 differ, research-q21 gives 0.333 from the compiled text.
 
 Left for integration: the questions on Neo4j at L4 (ravi.research, rita.research) and two loads of a

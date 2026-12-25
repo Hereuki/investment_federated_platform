@@ -4,8 +4,8 @@ L1, no database; runs where tests/test_cypher_templates.py runs (that module als
 one-level steps of the traversals to the look-ups' rules). agents/research/TESTPLAN.md, RNG-*:
 the operations are in the contract with their templates, subgraph types and bounds in the form
 of generated-layout.md 4.2 and 4.4, the instructions name them, and their test questions carry
-the fixed answers that parity/export.py computes with networkx, independently of Neo4j (checked
-on GDS by parity/run_l2.sh).
+the fixed answers that tests/parity/research/export.py computes with networkx, independently of Neo4j (checked
+on GDS by tests/parity/research/run_l2.sh).
 """
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def test_rng08_a_restriction_leaves_the_query_time_answers_without_the_entity():
 
 
 def test_rng09_the_embedding_question():
-    """Its two peers come first (recorded on GDS by parity/run_l2.sh, agents/research/TESTPLAN.md);
+    """Its two peers come first (recorded on GDS by tests/parity/research/run_l2.sh, agents/research/TESTPLAN.md);
     no other value is fixed."""
     [q] = [e for e in questions() if e["id"] == "research-q22"]
     assert q["expect"]["operation"] == "issuer_similar_by_embedding"

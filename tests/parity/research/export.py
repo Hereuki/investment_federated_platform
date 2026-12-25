@@ -26,7 +26,7 @@ wall scope, the version in force, the projection), and
 Run inside the semantics checker image, or any Python with tests/semantics/requirements.txt
 and networkx:
 
-    python agents/research/parity/export.py --out <folder> [--write-expected]
+    python tests/parity/research/export.py --out <folder> [--write-expected]
 """
 
 from __future__ import annotations
@@ -342,7 +342,7 @@ def graph_expectations(builds: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, help="folder for the build files (outside the repository)")
-    parser.add_argument("--write-expected", action="store_true", help="write agents/research/parity/expected.yaml")
+    parser.add_argument("--write-expected", action="store_true", help="write tests/parity/research/expected.yaml")
     a = parser.parse_args()
     out = pathlib.Path(a.out)
     builds, manifests = {}, {}
@@ -355,7 +355,7 @@ def main() -> int:
             print(key, manifests[key]["nodes"], "nodes", manifests[key]["relationships"], "relationships")
     if a.write_expected:
         expected = {
-            "comment": "Written by agents/research/parity/export.py --write-expected from the generated demo data; "
+            "comment": "Written by tests/parity/research/export.py --write-expected from the generated demo data; "
                        "checked on Neo4j by neo4j_check.py (run_l2.sh). Do not edit by hand.",
             "builds": {k: m["build"] for k, m in manifests.items()},
             "scales": {op: column_scales(op) for op in LOOKUPS},

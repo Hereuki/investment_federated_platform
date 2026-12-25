@@ -420,7 +420,8 @@ def check_contract(agent: str, document: dict, operations_found: dict[str, set[s
     if len(set(listed_operations)) != len(listed_operations):
         out.append(Finding("duplicate", "operations: a name is listed twice"))
     for name in listed_operations:
-        if operations_found.get(name) != {".rq", ".yaml"}:
+        # Phase H: the Cypher form (.cypher) may stand beside the pair until branch 54.
+        if operations_found.get(name, set()) - {".cypher"} != {".rq", ".yaml"}:
             out.append(
                 Finding("unknown_operation", f"operation {name}: templates/{name}.rq and .yaml must both exist")
             )

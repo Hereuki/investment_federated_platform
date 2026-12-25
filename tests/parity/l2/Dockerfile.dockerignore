@@ -1,0 +1,20 @@
+# What the parity L2 runner may see: the semantic source folders, the semantics checker's
+# helpers and tests/parity.
+
+*
+
+!ontology/
+!data-products/
+!agents/
+!systems/
+!policy/
+!tests/
+tests/*
+!tests/semantics/
+!tests/parity/
+
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+**/.env
+**/.env.*

@@ -45,7 +45,11 @@ def test_top_folder_holds_only_its_pages():
 
 @pytest.mark.parametrize("agent", AGENTS)
 def test_agent_folder_is_the_contract_layout(agent):
-    """Five files, and in templates/ one .rq and one .yaml per operation. Nothing else."""
+    """Five files, and in templates/ one .rq and one .yaml per operation. Nothing else.
+
+    Phase H: an operation may also have its Cypher form, <operation>.cypher, beside the pair
+    (the switch branches write it; the .rq stays until branch 54). test_agents_cypher.py checks it.
+    """
     folder = agentlib.agent_dir(agent)
     found = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
     templates = {name for name in found if name.startswith("templates/")}
@@ -56,8 +60,9 @@ def test_agent_folder_is_the_contract_layout(agent):
     )
     assert templates, f"agents/{agent}/templates/ holds no template"
     for name in sorted(templates):
-        assert re.fullmatch(r"templates/[a-z][a-z0-9]*(_[a-z0-9]+)*\.(rq|yaml)", name), (
-            f"agents/{agent}/{name}: a template file is <operation>.rq or <operation>.yaml, the operation in snake_case"
+        assert re.fullmatch(r"templates/[a-z][a-z0-9]*(_[a-z0-9]+)*\.(rq|yaml|cypher)", name), (
+            f"agents/{agent}/{name}: a template file is <operation>.rq, <operation>.yaml or <operation>.cypher, "
+            f"the operation in snake_case"
         )
     for operation in agentlib.template_names(agent):
         for suffix in (".rq", ".yaml"):

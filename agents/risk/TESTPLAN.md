@@ -58,3 +58,57 @@ ARK-08: built in branch 27, L4 in `services/ask-service/checks/build_on_request_
 |---|---|---|
 | L1 | `tests/test_risk.py::test_ark12_the_slice_envelope_fits_the_local_models_short_form`: the slice's 8 facts all fit the local short form (12 per envelope); the guided plan; citations required | passes |
 | L4 | `tests/local-model/checks/stack_check.sh` (`stack_llc.py llama`: through ask-service) and `agents/_runtime/checks/slice_check.sh` with `LOCAL_ROUTE=llama`: every citation names a fact of the verified envelope, every figure of the real model's answer is in its facts; `test_ark12_llama_guided_slice_answer_cites_the_envelope_figures` marks it in L1 (expected to fail without a cell) | not run yet - integration |
+
+## Phase H - the Cypher form (branch 49, built on `feat/agents-neo4j`)
+
+The five templates of the Risk agent rewritten as parameterised Cypher, `templates/<operation>.cypher`, beside each `.rq`
+and `.yaml` (5 operations). The `.rq` files stay until branch 54: a switch is undone by reverting its
+merge. The engine setting is not switched here; integration does it (`integration/phase-h`).
+
+The rewrite follows the label map (an ontology class is a node label, its local name; an object
+property a relationship type in upper snake case, `ifp:holdsInstrument` -> `HOLDS_INSTRUMENT`; a
+datatype property a property of the same local name; the entity id the property `id`) and these
+rules (drawing 07, the checker panel; `generated-layout.md` 4.4 as branch 41 writes it):
+
+- clauses MATCH, OPTIONAL MATCH, WHERE, WITH, RETURN, ORDER BY only; no LIMIT (the compiler adds
+  limit + 1), no CALL or procedure, no write clause, no UNION, no USE; no variable-length pattern
+  (these are look-ups, kind `graph`); values only through `$<parameter>`;
+- the team does not write the `:Build` match, the provenance columns or `$deny`: the compiler adds
+  them (look-ups get no `$deny`; the query API's output filter stays, as today);
+- RETURN gives the names the `.rq` selects, in its order; an entity as `<var>.id AS <var>` of the
+  node variable of the same name, which is what `provenance_of` and the subject name; a link node
+  of the `.rq` is the relationship itself (named `link`, not returned);
+- a property the `.rq` reads in a triple must be there (`IS NOT NULL`), an OPTIONAL group of the
+  `.rq` is an OPTIONAL MATCH with the same conditions, so that both engines give the same rows;
+- ORDER BY reads returned names only and ends with the `.rq`'s last key;
+- decimals are scaled integers in the slot (value x 10^scale, the scale of the property); ORDER
+  BY, `abs` and comparisons work on them unchanged; a decimal literal compared with a property is
+  written in the property's unit and scaled by the compiler; the query API restores the decimals
+  (`ifp_common.decimals`).
+
+The Cypher is checked by `tests/semantics/test_agents_cypher.py` (`cypherlib.lint`), not yet by
+the compiler's checker (branch 43). A reader from another team checks every rewrite against its
+`.rq` and its test questions at integration (switch procedure, step 1).
+
+`holding_totals` is also the aggregate template `xregion-query` runs on the Risk builds
+(`QUERY_ENGINE_risk` on both instances): its expectations name both callers. Its literal 3.0 is in
+percent; with `weightPct` at scale 1 the slot compares with 30. Risk carries the most decimals
+(exposures at scale 2, weights at scale 1, the value at scale 2): every one is in the expectations
+in both forms, and the ORDER BY on `abs` of a decimal is compared row by row.
+
+Parity expectations (`tests/parity/expected/`, written by `python tests/parity/make_expected.py`
+from the generated demo data): every operation of `questions.yaml`, in every cell and wall scope
+of its questions, every row in order, both as the slot returns it (ids, scaled integers) and as
+the query API returns it (decimals restored), with subject, label, statement and provenance.
+
+| Expectations | Cases |
+|---|---|
+| `risk.yaml` | 26 (factor_exposure_changes 4, fund_holding_weight 4, holding_totals 4, portfolio_factor_exposures 8, portfolio_overview 6) |
+
+| Level | Case | Where | State |
+|---|---|---|---|
+| L1 | every operation has its `.cypher`; each meets the rules; 35 hostile forms refused (LIMIT, CALL, `gds.util.asNode`, `dbms.*`, write clauses, UNION, USE, SHOW, TERMINATE, LOAD CSV, EXPLAIN, variable length, shortestPath, labels, types and properties outside the contract, a wrong direction, a literal in a pattern, `$deny` in team text, ORDER BY, aggregate rules, decimal scales, avg and division, provenance on an OPTIONAL MATCH) | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
+| L1 | the expectations are what the generated data give; they cover every operation of the test questions in every cell and scope; each decimal in both forms, consistently; the slot names are the RETURN names | same | pass |
+| L1 | the compiler's Cypher checker accepts every `.cypher` | `test_the_compilers_checker_accepts_every_cypher_template` | expected to fail until integration/phase-h (branch 43) |
+| L2 | every `.cypher` on Neo4j 5.26.35 Community (the slot image's base, by digest) against the expectations: each build of the generated data loaded as a slot holds it, the compiler's additions done as drawing 07 states them (literal scaling, provenance columns, LIMIT limit + 1; no `:Build` match, one build per database); every value compared with no tolerance | `sh tests/parity/l2/l2.sh` (project `ifp-t49`, no published port, removed at the end) | pass: 26 cases equal |
+| Integration | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines with these expectations; with `QUERY_ENGINE_risk=neo4j`: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, the ARK cases, `slice_browser.sh`, parity of every decimal column, of ORDER BY on decimals and of `weight_pct >= 3.0`, `holding_totals` at L2 of `xregion-query` (W1 and W2 stay expected failures), WEB-14 and ART-44 on both pools, LLC-05 and LLC-10; the setting committed and the Ontop slots removed; step 4 again from a clean start | `integration/phase-h` | expected to fail until integration/phase-h |

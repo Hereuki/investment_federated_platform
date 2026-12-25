@@ -1,0 +1,3 @@
+# The runner of the parity L2: the Neo4j driver, on top of tests/semantics/requirements.txt.
+neo4j==5.28.2
+pytz==2026.6

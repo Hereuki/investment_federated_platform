@@ -66,13 +66,22 @@ _PARAM = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\d+)")
 _PUNCT2 = ("..", "<>", "<=", ">=", "=~", "->", "<-", "+=")
 
 
+# The log's reason codes of guard 1 (api/neo4j-supervisor.md, 6.2): a text the lexer or the
+# parser cannot read is parse_failed; a clause off the list is clause_not_allowed.
+PARSE_RULES = frozenset({"not_text", "nul_character", "unicode_quote", "unterminated_comment", "unterminated_string",
+                         "unterminated_name", "character_not_allowed", "unreadable", "parameter_not_allowed",
+                         "syntax", "shared_parser_interface", "shared_parser_failed", "empty", "too_long"})
+
+
 class Refused(Exception):
-    """The text is not allowed. `rule` is a short code for the log (never the text)."""
+    """The text is not allowed. `rule` is a short code for the log (never the text); `reason`
+    is the contract's code: clause_not_allowed or parse_failed."""
 
     def __init__(self, rule: str, word: str | None = None):
         super().__init__(rule)
         self.rule = rule
         self.word = word
+        self.reason = "parse_failed" if rule in PARSE_RULES else "clause_not_allowed"
 
 
 @dataclass(frozen=True)
@@ -200,6 +209,22 @@ def _property_key(toks: list[Token], index: int) -> bool:
     return before.kind in ("ident", "name") or (before.kind == "punct" and before.text in (")", "]", "}", "{", ","))
 
 
+def _balanced(toks: list[Token]) -> None:
+    """Brackets open and close in order: a text with (, [ or { left open, or closed by the wrong
+    one, cannot parse (ONT-73c is refused here before EXPLAIN runs)."""
+    pairs, stack = {")": "(", "]": "[", "}": "{"}, []
+    for token in toks:
+        if token.kind != "punct":
+            continue
+        if token.text in "([{":
+            stack.append(token.text)
+        elif token.text in pairs:
+            if not stack or stack.pop() != pairs[token.text]:
+                raise Refused("unreadable")
+    if stack:
+        raise Refused("unreadable")
+
+
 def check_lexer(text: str) -> tuple[str, ...]:
     """The lexer half of guard 1. Returns the clause words found; raises Refused."""
     toks = tokens(text)
@@ -211,6 +236,7 @@ def check_lexer(text: str) -> tuple[str, ...]:
         if word in REFUSED_WORDS:
             raise Refused("clause_not_allowed", word)
         raise Refused("must_start_with_a_reading_clause", word)
+    _balanced(toks)
     clauses: list[str] = []
     for index, token in enumerate(toks):
         if token.kind == "punct" and token.text == "." and index > 0 and toks[index - 1].kind == "number" and token.glued:

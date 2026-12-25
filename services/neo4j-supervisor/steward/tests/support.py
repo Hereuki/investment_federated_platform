@@ -244,11 +244,12 @@ class FakeProcess:
 
 
 class StampDriver(FakeDriver):
-    """A driver whose graph answers the stamp check (step 5) with the given stamp rows."""
+    """A driver whose graph answers the stamp check (load step 6): the :LoadStamp rows and the
+    count of every label or relationship type."""
 
-    def __init__(self, stamp_rows, nodes, rels):
+    def __init__(self, stamp_rows, counts):
         super().__init__()
-        self.stamp_rows, self.nodes, self.rels = stamp_rows, nodes, rels
+        self.stamp_rows, self.counts = stamp_rows, counts
 
     def session(self, **kwargs):
         driver = self
@@ -272,10 +273,13 @@ class StampDriver(FakeDriver):
 
                 if "LoadStamp" in text:
                     return R(data=driver.stamp_rows)
-                if "MATCH (n) RETURN count" in text:
-                    return R(single={"c": driver.nodes})
-                if "MATCH ()-[r]->()" in text:
-                    return R(single={"c": driver.rels})
+                if "count(" in text:
+                    name = text.split("`")[1]
+                    node = text.startswith("MATCH (n:")
+                    value = driver.counts.get(name, 0)
+                    if name.isupper() and "_" not in name and name in driver.counts:
+                        value = value if node else 0        # one-word names: counted once
+                    return R(single={"c": value})
                 return R()
 
         return S(self, kwargs)
@@ -287,48 +291,43 @@ class StampDriver(FakeDriver):
 # ------------------------------------------------------------------ copies
 
 
-def write_copy(load_dir: str, *, role: str = "steward_ro", cell: str = "eu", target: str = "a",
-               load_id: str | None = None, loaded_at: str = "2026-12-25T12:00:00Z", tamper: str | None = None,
-               complete: bool = True) -> tuple[str, dict]:
-    """A copy as the loader writes it: two node files, one relationship file, the stamp node."""
-    load_id = load_id or "ld_20261225T120000Z_" + secrets.token_hex(4)
-    folder = os.path.join(load_dir, "loads", load_id)
-    os.makedirs(folder, exist_ok=True)
+def write_copy(copy_dir: str, *, role: str = "steward_ro", loaded_at: str = "2026-12-25T12:00:00Z",
+               batch: str = "bat_" + "1" * 32, recorded_up_to: str = "2026-12-25T11:59:00Z",
+               extra_file: str | None = None, complete: bool = True) -> tuple[str, dict]:
+    """A copy as the loader writes it (api/jobs.md 7): <sub-path>/copy/ with the CSV files and
+    stamp.json written last."""
+    folder = os.path.join(copy_dir, "copy")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
     files = {
-        "n_issuer.csv": "id:ID,name,walls:string[]\nISS-1,Acme,\nISS-2,Beta,\n",
-        "n_fund.csv": "id:ID,name,walls:string[]\nF-1,Fund One,\n",
-        "e_supplies_to.csv": ":START_ID,:END_ID,src,dst\nISS-1,ISS-2,ISS-1,ISS-2\n",
-        "n_loadstamp.csv": f"id:ID,role,load_id,loaded_at:datetime\nload-stamp:{load_id},{role},{load_id},{loaded_at}\n",
+        "nodes_Issuer.csv": "id:ID,name,walls:string[]\nISS-1,Acme,\nISS-2,Beta,\n",
+        "nodes_Fund.csv": "id:ID,name,walls:string[]\nF-1,Fund One,\n",
+        "rels_SUPPLIES_TO.csv": ":START_ID,:END_ID\nISS-1,ISS-2\n",
+        "nodes_LoadStamp.csv": ("id:ID,role,loadedAt:datetime,batch,recordedUpTo:datetime\n"
+                                f"load-stamp,{role},{loaded_at},{batch},{recorded_up_to}\n"),
     }
-    sums = {}
+    if extra_file:
+        files[extra_file] = "x\n"
     for name, text in files.items():
         with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-        sums[name] = hashlib.sha256(text.encode()).hexdigest()
-    if tamper:
-        with open(os.path.join(folder, tamper), "a", encoding="utf-8") as handle:
-            handle.write("X-9,Injected,\n")
-    stamp = {
-        "version": 1, "load_id": load_id, "role": role, "loaded_at": loaded_at, "cell": cell, "target": target,
-        "trigger": "test",
-        "nodes": {"Issuer": {"file": "n_issuer.csv", "rows": 2}, "Fund": {"file": "n_fund.csv", "rows": 1},
-                  "LoadStamp": {"file": "n_loadstamp.csv", "rows": 1}},
-        "relationships": {"SUPPLIES_TO": {"file": "e_supplies_to.csv", "rows": 1}},
-        "node_count": 4, "relationship_count": 1, "dropped_relationships": 0, "sha256": sums,
-    }
+    stamp = {"version": 1, "role": role, "loaded_at": loaded_at, "batch": batch, "recorded_up_to": recorded_up_to,
+             "row_counts": {"Issuer": 2, "Fund": 1, "SUPPLIES_TO": 1}}
     if complete:
         with open(os.path.join(folder, "stamp.json"), "w", encoding="utf-8") as handle:
             json.dump(stamp, handle)
     return folder, stamp
 
 
-STEWARD_ENV = {"IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "neo4j-steward-a", "SUPERVISOR_MODE": "steward"}
-ALLWALLS_ENV = dict(STEWARD_ENV, IFP_SERVICE="neo4j-steward-allwalls-b", SUPERVISOR_MODE="steward-allwalls")
+STEWARD_ENV = {"IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "neo4j-steward-a", "NEO4J_MODE": "steward",
+               "STEWARD_COPY_ROLE": "steward_ro", "STEWARD_INSTANCE": "a"}
+ALLWALLS_ENV = dict(STEWARD_ENV, IFP_SERVICE="neo4j-steward-allwalls-b", NEO4J_MODE="steward-allwalls",
+                    STEWARD_COPY_ROLE="steward_allwalls", STEWARD_INSTANCE="b")
 
 
 @contextlib.contextmanager
 def environment(values: dict):
-    prefixes = ("IFP_", "SUPERVISOR_", "STEWARD_", "NEO4J_")
+    prefixes = ("IFP_", "STEWARD_", "NEO4J_", "COPY_", "SLOT_", "QUERY_", "RUN_")
     names = set(values) | {n for n in os.environ if n.startswith(prefixes)}
     saved = {n: os.environ.get(n) for n in names}
     for name in names:
@@ -365,11 +364,11 @@ class Supervisor:
         from steward.settings import Settings
 
         self.tmp = tempfile.mkdtemp(prefix="stw-")
-        self.load_dir = os.path.join(self.tmp, "load")
-        os.makedirs(os.path.join(self.load_dir, "loads"))
+        self.copy_dir = os.path.join(self.tmp, "copy-a")
+        os.makedirs(self.copy_dir)
         self.keys = Keys(os.path.join(self.tmp, "keys"))
-        values = dict(mode_env, STEWARD_LOAD_DIR=self.load_dir, STEWARD_DATA_DIR=os.path.join(self.tmp, "data"),
-                      IFP_KEYS_DIR=self.keys.root, STEWARD_DRAIN_SECONDS="2")
+        values = dict(mode_env, COPY_DIR=self.copy_dir, SLOT_DATA_DIR=os.path.join(self.tmp, "data"),
+                      IFP_KEYS_DIR=self.keys.root)
         values.update(env or {})
         self._env = environment(values)
         self._env.__enter__()
@@ -384,17 +383,17 @@ class Supervisor:
 
         self.client = TestClient(self.app, raise_server_exceptions=False)
 
-    def make_ready(self, load_id: str = "ld_20261225T120000Z_0000abcd") -> dict:
+    def make_ready(self, loaded_at: str = "2026-12-25T12:00:00Z") -> dict:
         """Serve a copy without running the load sequence (for the HTTP tests)."""
         from steward.instance import READY
 
-        stamp = {"load_id": load_id, "role": self.settings.role, "loaded_at": "2026-12-25T12:00:00Z",
-                 "node_count": 4, "relationship_count": 1}
+        stamp = {"version": 1, "role": self.settings.role, "loaded_at": loaded_at, "batch": "bat_" + "1" * 32,
+                 "recorded_up_to": "2026-12-25T11:59:00Z", "row_counts": {"Issuer": 2}}
         self.process.running = True
         with self.instance._lock:
-            self.instance.state, self.instance.accepting, self.instance.load = READY, True, stamp
+            self.instance.state, self.instance.load_stamp, self.instance.load_step = READY, stamp, 7
             self.instance.driver = self.driver
-            self.instance.generation += 1
+        self.instance._next_check = time.monotonic() + 3600
         return stamp
 
     def close(self) -> None:

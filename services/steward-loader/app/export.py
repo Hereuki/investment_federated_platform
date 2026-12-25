@@ -1,28 +1,17 @@
 """One steward copy: the record's steward views read as this loader's role, written as
-neo4j-admin import files with the load stamp (drawing 07, steward route).
+neo4j-admin import files with the load stamp (api/jobs.md section 7; generated-layout.md 7.3,
+"The steward export").
 
-What is read: every view of schema stw this role may SELECT (information_schema lists only
-those: steward_ro does not see stw.rejected_record), in one REPEATABLE READ, READ ONLY
-transaction, so the copy is one consistent moment of the record. The rows are what row-level
-security lets the role see (steward_ro: walls = '{}' only; steward_allwalls: every row).
+What a copy holds is said by the compiler's export plan, generated/graph/steward.export.json
+(from branch 43/46: the view, label or type, file name, order, the CSV header of every column and
+the decimal scales). Until that file is in the image (integration/phase-h), derive_plan() builds
+the same structure from the views this role may read, with one difference: without the label map
+there are no decimal scales, so a numeric column stays its exact decimal text (expected to fail
+until integration: "decimals as scaled integers", STL-01).
 
-The copy's shape (the steward lens of the Ontop route, as a graph):
-    stw.<class>          a node file per view, label = the class (stw.sector_node -> SectorNode),
-                          node id = id, every column a property but row_id and retracted
-    stw.rel_<name>       a relationship file, type = NAME (stw.rel_issued_by -> ISSUED_BY),
-                          from src_id to dst_id, the properties src and dst = the ends' ids (the
-                          result rule of steward-query reads them), and every other column
-    stw.rejected_record  a node file, label RejectedRecord, node id = rej:<reject_id> (allwalls)
-    the load stamp       one :LoadStamp node: role = current_user of this session (the role
-                          row-level security really applied), load_id, loaded_at
-A relationship whose end is not in the copy is left out (counted in the stamp): nothing of a
-row the role does not see reaches the copy. Files are sorted by id (one import thread makes two
-loads of the same rows the same store).
-
-Types: text as text; integers :long; double precision :double; boolean :boolean; date :date;
-timestamp with time zone :datetime; timestamp :localdatetime; text[] :string[] (";" between
-elements; an element holding ";" fails the load); numeric as its exact decimal text; json and
-everything else as text.
+Rows: what row-level security lets the role see (steward_ro: walls = '{}' only; steward_allwalls:
+every row, and stw.rejected_record as :RejectedRecord, allwalls only), all in one REPEATABLE READ,
+READ ONLY transaction. A relationship whose end is not in the copy is left out and counted.
 """
 
 from __future__ import annotations
@@ -30,15 +19,16 @@ from __future__ import annotations
 import csv
 import datetime
 import decimal
-import hashlib
 import json
 import os
 import re
-import shutil
 
 STAMP_VERSION = 1
+PLAN_FILE = "/app/generated/graph/steward.export.json"
 SKIPPED_COLUMNS = {"row_id", "retracted"}
-_VIEW = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+_NAME = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+_HEADER = re.compile(r"^(?:[A-Za-z][A-Za-z0-9_]{0,62}(?::[a-z]+(?:\[\])?)?|:START_ID|:END_ID|id:ID)$")
+_FILE = re.compile(r"^(?:nodes_[A-Z][A-Za-z0-9]{0,62}|rels_[A-Z][A-Z0-9_]{0,62})\.csv$")
 
 
 class LoadFailed(Exception):
@@ -47,11 +37,20 @@ class LoadFailed(Exception):
         self.rule = rule
 
 
+class RoleMismatch(Exception):
+    """current_user is not STEWARD_COPY_ROLE: a wiring fault; nothing is written (exit 2)."""
+
+
 def pascal(name: str) -> str:
     return "".join(part[:1].upper() + part[1:] for part in name.split("_") if part)
 
 
-def column_type(data_type: str, udt_name: str) -> str:
+def camel(name: str) -> str:
+    head, *rest = name.split("_")
+    return head + "".join(part[:1].upper() + part[1:] for part in rest)
+
+
+def type_suffix(data_type: str, udt_name: str) -> str:
     """The neo4j-admin header type of a PostgreSQL column ('' = string)."""
     if data_type in ("integer", "bigint", "smallint"):
         return ":long"
@@ -70,10 +69,95 @@ def column_type(data_type: str, udt_name: str) -> str:
     return ""
 
 
-def cell_text(value, kind: str) -> str:
+# ------------------------------------------------------------------ the plan
+
+
+def load_plan(path: str = PLAN_FILE) -> dict | None:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            plan = json.load(handle)
+    except FileNotFoundError:
+        return None
+    check_plan(plan)
+    return plan
+
+
+def check_plan(plan: dict) -> None:
+    """Every name that reaches SQL or a file name is checked here."""
+    if not isinstance(plan, dict) or plan.get("version") != 1:
+        raise LoadFailed("plan_version")
+    for group in ("nodes", "relationships", "allwalls_only"):
+        for entry in plan.get(group) or []:
+            view = str(entry.get("view", ""))
+            if not view.startswith("stw.") or not _NAME.fullmatch(view[4:]) or not _FILE.fullmatch(str(entry.get("file"))):
+                raise LoadFailed("plan_entry")
+            for column in entry.get("columns") or []:
+                if not _NAME.fullmatch(str(column.get("column"))) or not _HEADER.fullmatch(str(column.get("header"))):
+                    raise LoadFailed("plan_column")
+            for name in entry.get("order_by") or []:
+                if not _NAME.fullmatch(str(name)):
+                    raise LoadFailed("plan_order")
+
+
+def visible_views(db) -> list[str]:
+    rows = db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'stw' "
+                      "ORDER BY table_name").fetchall()
+    names = [row[0] for row in rows]
+    for name in names:
+        if not _NAME.fullmatch(name):
+            raise LoadFailed("view_name")
+    return names
+
+
+def columns_of(db, view: str) -> list[tuple[str, str]]:
+    rows = db.execute("SELECT column_name, data_type, udt_name FROM information_schema.columns "
+                      "WHERE table_schema = 'stw' AND table_name = %s ORDER BY ordinal_position", (view,)).fetchall()
+    for name, _, _ in rows:
+        if not _NAME.fullmatch(name):
+            raise LoadFailed("column_name")
+    return [(name, type_suffix(data_type, udt)) for name, data_type, udt in rows if name not in SKIPPED_COLUMNS]
+
+
+def derive_plan(db) -> dict:
+    """The export plan's structure, from the views this role may read (no decimal scales)."""
+    plan = {"version": 1, "nodes": [], "relationships": [], "allwalls_only": [], "derived": True}
+    for view in visible_views(db):
+        cols = columns_of(db, view)
+        names = [n for n, _ in cols]
+        if view == "rejected_record":
+            columns = [{"column": "reject_id", "header": "id:ID", "prefix": "rejected:"}] + [
+                {"column": n, "header": camel(n) + t} for n, t in cols if n != "reject_id"]
+            plan["allwalls_only"].append({"view": "stw.rejected_record", "label": "RejectedRecord",
+                                          "file": "nodes_RejectedRecord.csv", "order_by": ["reject_id"],
+                                          "columns": columns})
+        elif view.startswith("rel_") and {"src_id", "dst_id"} <= set(names):
+            rtype = view[4:].upper()
+            columns = [{"column": "src_id", "header": ":START_ID"}, {"column": "dst_id", "header": ":END_ID"}] + [
+                {"column": n, "header": camel(n) + t} for n, t in cols if n not in ("src_id", "dst_id")]
+            plan["relationships"].append({"view": f"stw.{view}", "type": rtype, "file": f"rels_{rtype}.csv",
+                                          "order_by": ["src_id", "dst_id"], "columns": columns})
+        elif "id" in names:
+            label = pascal(view)
+            columns = [{"column": "id", "header": "id:ID"}] + [
+                {"column": n, "header": camel(n) + t} for n, t in cols if n != "id"]
+            plan["nodes"].append({"view": f"stw.{view}", "label": label, "file": f"nodes_{label}.csv",
+                                  "order_by": ["id"], "columns": columns})
+    check_plan(plan)
+    return plan
+
+
+# ------------------------------------------------------------------ values
+
+
+def cell_text(value, header: str, scale: int | None = None) -> str:
     if value is None:
         return ""
-    if kind == ":string[]":
+    if scale is not None:
+        scaled = decimal.Decimal(value).scaleb(scale)
+        if scaled != scaled.to_integral_value():
+            raise LoadFailed("decimal_scale")
+        return str(int(scaled))
+    if header.endswith(":string[]"):
         items = [str(item) for item in value if item is not None]
         if any(";" in item for item in items):
             raise LoadFailed("array_delimiter_in_value")
@@ -89,28 +173,6 @@ def cell_text(value, kind: str) -> str:
     return str(value)
 
 
-def views(db) -> list[str]:
-    rows = db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'stw' "
-                      "ORDER BY table_name").fetchall()
-    names = [row[0] for row in rows]
-    for name in names:
-        if not _VIEW.fullmatch(name):
-            raise LoadFailed("view_name")
-    return names
-
-
-def columns_of(db, view: str) -> list[tuple[str, str]]:
-    rows = db.execute("SELECT column_name, data_type, udt_name FROM information_schema.columns "
-                      "WHERE table_schema = 'stw' AND table_name = %s ORDER BY ordinal_position", (view,)).fetchall()
-    return [(name, column_type(data_type, udt)) for name, data_type, udt in rows if name not in SKIPPED_COLUMNS]
-
-
-def _safe_name(name: str) -> str:
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", name):
-        raise LoadFailed("column_name")
-    return name
-
-
 def _stream(db, sql: str, batch: int = 2000):
     with db.cursor(name="steward_export") as cursor:
         cursor.itersize = batch
@@ -118,119 +180,104 @@ def _stream(db, sql: str, batch: int = 2000):
         yield from cursor
 
 
-class Writer:
-    """The files of one copy in <target>/loads/<load_id>/; stamp.json written last."""
-
-    def __init__(self, folder: str):
-        self.folder = folder
-        self.sums: dict[str, str] = {}
-
-    def write(self, name: str, header: list[str], rows) -> int:
-        path = os.path.join(self.folder, name)
-        digest, count = hashlib.sha256(), 0
-        with open(path, "w", encoding="utf-8", newline="") as handle:
-            class Tee:
-                def write(self_inner, text):
-                    digest.update(text.encode("utf-8"))
-                    return handle.write(text)
-
-            out = csv.writer(Tee(), lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
-            out.writerow(header)
-            for row in rows:
-                out.writerow(row)
-                count += 1
-        self.sums[name] = digest.hexdigest()
-        return count
+def _write_csv(path: str, header: list[str], rows) -> int:
+    count = 0
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        out = csv.writer(handle, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
+        out.writerow(header)
+        for row in rows:
+            out.writerow(row)
+            count += 1
+    os.chmod(path, 0o440)
+    return count
 
 
-def make_copy(db, load_root: str, *, target: str, cell: str, trigger: str, clock=None) -> dict:
-    """Read the record and write one complete copy for instance `target`. Returns the stamp."""
-    # The connection is REPEATABLE READ and READ ONLY (run.connect): one snapshot for every view.
-    with db.transaction():
-        role, started = db.execute("SELECT current_user, now()").fetchone()
-        loaded_at = (started if clock is None else clock).astimezone(datetime.timezone.utc)
-        # sortable: the second, then the microseconds (a newer copy always sorts after)
-        load_id = f"ld_{loaded_at:%Y%m%dT%H%M%SZ}_{loaded_at.microsecond:08x}"
-        folder = os.path.join(load_root, target, "loads", load_id)
-        os.makedirs(folder, exist_ok=False)
-        try:
-            stamp = _write_copy(db, folder, role=role, load_id=load_id, loaded_at=loaded_at, target=target,
-                                cell=cell, trigger=trigger)
-        except BaseException:
-            shutil.rmtree(folder, ignore_errors=True)
-            raise
-    return stamp
+# ------------------------------------------------------------------ the source stamp and the copy
 
 
-def _write_copy(db, folder: str, *, role: str, load_id: str, loaded_at: datetime.datetime, target: str, cell: str,
-                trigger: str) -> dict:
-    writer = Writer(folder)
-    nodes: dict[str, dict] = {}
-    rels: dict[str, dict] = {}
+def ts_z(value: datetime.datetime | None) -> str | None:
+    if value is None:
+        return None
+    return value.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def source_stamp(db, plan: dict) -> tuple[str | None, str | None]:
+    """(the largest recorded_at, the batch_id of that row) over every view of the plan."""
+    best: tuple[datetime.datetime, str] | None = None
+    for group in ("nodes", "relationships", "allwalls_only"):
+        for entry in plan.get(group) or []:
+            view = entry["view"][4:]
+            column = "rejected_at" if view == "rejected_record" else "recorded_at"
+            row = db.execute(f'SELECT "{column}", "batch_id" FROM stw."{view}" '
+                             f'ORDER BY "{column}" DESC NULLS LAST LIMIT 1').fetchone()
+            if row and row[0] is not None and (best is None or row[0] > best[0]):
+                best = (row[0], row[1])
+    return (ts_z(best[0]), best[1]) if best else (None, None)
+
+
+def read_identity(db) -> tuple[str, datetime.datetime]:
+    role, started = db.execute("SELECT current_user, now()").fetchone()
+    return role, started.astimezone(datetime.timezone.utc)
+
+
+def write_copy(db, folder: str, plan: dict, *, role: str, loaded_at: datetime.datetime, batch: str | None,
+               recorded_up_to: str | None) -> dict:
+    """The files of one copy into `folder` (copy.tmp/); stamp.json last. Returns the stamp."""
+    os.makedirs(folder)
+    row_counts: dict[str, int] = {}
     ids: set[str] = set()
-    relation_views = []
-    for view in views(db):
-        cols = columns_of(db, view)
-        names = [name for name, _ in cols]
-        if view.startswith("rel_") and {"src_id", "dst_id"} <= set(names):
-            relation_views.append((view, cols))
-            continue
-        if view == "rejected_record":
-            id_column, label, prefix = "reject_id", "RejectedRecord", "rej:"
-        elif "id" in names:
-            id_column, label, prefix = "id", pascal(view), ""
-        else:
-            continue
-        others = [(n, t) for n, t in cols if n != id_column]
-        header = ["id:ID"] + [f"{_safe_name(n)}{t}" for n, t in others]
-        if view == "rejected_record":
-            header = ["id:ID", "reject_id"] + header[1:]
-        select = ", ".join(f'"{_safe_name(n)}"' for n in [id_column] + [n for n, _ in others])
+    entries = list(plan.get("nodes") or [])
+    if role == "steward_allwalls":
+        entries += list(plan.get("allwalls_only") or [])
+    for entry in entries:
+        columns = entry["columns"]
+        select = ", ".join(f'"{c["column"]}"' for c in columns)
+        order = ", ".join(f'"{name}"' for name in entry["order_by"])
+        prefix = next((c.get("prefix", "") for c in columns if c["header"] == "id:ID"), "")
 
-        def node_rows(view=view, select=select, others=others, prefix=prefix, id_column=id_column):
-            for row in _stream(db, f'SELECT {select} FROM stw."{view}" ORDER BY "{id_column}"'):
-                node_id = prefix + str(row[0])
-                if node_id in ids:
-                    raise LoadFailed("duplicate_id")
-                ids.add(node_id)
-                values = [cell_text(v, t) for v, (_, t) in zip(row[1:], others)]
-                yield [node_id] + ([str(row[0])] if view == "rejected_record" else []) + values
+        def rows(entry=entry, columns=columns, select=select, order=order, prefix=prefix):
+            for raw in _stream(db, f'SELECT {select} FROM stw."{entry["view"][4:]}" ORDER BY {order}'):
+                out = []
+                for value, column in zip(raw, columns):
+                    if column["header"] == "id:ID":
+                        node_id = prefix + str(value)
+                        if node_id in ids:
+                            raise LoadFailed("duplicate_id")
+                        ids.add(node_id)
+                        out.append(node_id)
+                    else:
+                        out.append(cell_text(value, column["header"], column.get("scale")))
+                yield out
 
-        name = f"n_{view}.csv"
-        nodes[label] = {"file": name, "rows": writer.write(name, header, node_rows())}
+        row_counts[entry["label"]] = _write_csv(os.path.join(folder, entry["file"]),
+                                                [c["header"] for c in columns], rows())
     dropped = 0
-    for view, cols in relation_views:
-        others = [(n, t) for n, t in cols if n not in ("src_id", "dst_id")]
-        if any(n in ("src", "dst") for n, _ in others):
-            raise LoadFailed("column_name")
-        header = [":START_ID", ":END_ID", "src", "dst"] + [f"{_safe_name(n)}{t}" for n, t in others]
-        select = ", ".join(f'"{_safe_name(n)}"' for n in ["src_id", "dst_id"] + [n for n, _ in others])
+    for entry in plan.get("relationships") or []:
+        columns = entry["columns"]
+        select = ", ".join(f'"{c["column"]}"' for c in columns)
+        order = ", ".join(f'"{name}"' for name in entry["order_by"])
         counter = {"dropped": 0}
 
-        def rel_rows(view=view, select=select, others=others, counter=counter):
-            for row in _stream(db, f'SELECT {select} FROM stw."{view}" ORDER BY "src_id", "dst_id"'):
-                src, dst = str(row[0]), str(row[1])
-                if src not in ids or dst not in ids:
+        def rels(entry=entry, columns=columns, select=select, order=order, counter=counter):
+            for raw in _stream(db, f'SELECT {select} FROM stw."{entry["view"][4:]}" ORDER BY {order}'):
+                values = dict(zip((c["header"] for c in columns), raw))
+                if str(values.get(":START_ID")) not in ids or str(values.get(":END_ID")) not in ids:
                     counter["dropped"] += 1
                     continue
-                yield [src, dst, src, dst] + [cell_text(v, t) for v, (_, t) in zip(row[2:], others)]
+                yield [str(v) if c["header"] in (":START_ID", ":END_ID") else cell_text(v, c["header"], c.get("scale"))
+                       for v, c in zip(raw, columns)]
 
-        name = f"e_{view[4:]}.csv"
-        rels[view[4:].upper()] = {"file": name, "rows": writer.write(name, header, rel_rows())}
+        row_counts[entry["type"]] = _write_csv(os.path.join(folder, entry["file"]),
+                                               [c["header"] for c in columns], rels())
         dropped += counter["dropped"]
-    stamp_at = loaded_at.strftime("%Y-%m-%dT%H:%M:%SZ")
-    nodes["LoadStamp"] = {"file": "n_loadstamp.csv", "rows": writer.write(
-        "n_loadstamp.csv", ["id:ID", "role", "load_id", "loaded_at:datetime"],
-        [[f"load-stamp:{load_id}", role, load_id, stamp_at]])}
-    stamp = {
-        "version": STAMP_VERSION, "load_id": load_id, "role": role, "loaded_at": stamp_at, "cell": cell,
-        "target": target, "trigger": trigger, "nodes": nodes, "relationships": rels,
-        "node_count": sum(e["rows"] for e in nodes.values()),
-        "relationship_count": sum(e["rows"] for e in rels.values()),
-        "dropped_relationships": dropped, "sha256": writer.sums,
-    }
+    loaded = ts_z(loaded_at)
+    _write_csv(os.path.join(folder, "nodes_LoadStamp.csv"),
+               ["id:ID", "role", "loadedAt:datetime", "batch", "recordedUpTo:datetime"],
+               [["load-stamp", role, loaded, batch or "", recorded_up_to or ""]])
+    stamp = {"version": STAMP_VERSION, "role": role, "loaded_at": loaded, "batch": batch,
+             "recorded_up_to": recorded_up_to, "row_counts": row_counts}
     path = os.path.join(folder, "stamp.json")
-    with open(path + ".tmp", "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8") as handle:
         json.dump(stamp, handle, sort_keys=True)
-    os.replace(path + ".tmp", path)
-    return stamp
+    os.chmod(path, 0o440)
+    return {**stamp, "_dropped_relationships": dropped}

@@ -1,35 +1,39 @@
-"""One steward instance (a or b): its state, the steward load sequence and the drain.
+"""One steward instance (a or b): its state, the steward load sequence and the drain
+(api/neo4j-supervisor.md, section 5a).
 
-The loader of the copy (services/steward-loader) writes each new copy into the folder of the
-standby instance, loads/<load_id>/, stamp.json last (its presence means the copy is complete).
-One thread here runs step() every STEWARD_POLL_SECONDS. When a complete copy newer than the one
-served is there, the steward load sequence runs (drawing 07, steward route):
+The loader of the copy (services/steward-loader, api/jobs.md section 7) writes each new copy into
+the sub-path of the standby instance as copy.tmp/ and renames it to copy/ when complete, with
+stamp.json written last. This instance mounts its sub-path read-only at COPY_DIR. One thread runs
+step() every COPY_POLL_SECONDS; when copy/stamp.json carries a later loaded_at than the copy held:
 
-    0  the stamp file: version, role = this mode's role, cell, target = this instance, file
-       names and checksums; a copy stamped with another role is refused (the loaders hold one
-       credential each: steward_ro or steward_allwalls)
-    -  drain: no new query is admitted; running ones end (at most the query timeout)
-    1  import (sorted CSV, one thread)        2  start writable on loopback
-    3  indexes on id per label, online       4  stop, read-only, start again
-    5  check the load stamp in the graph: one :LoadStamp with the same role, load id and load
-       time, and the node and relationship counts of the stamp file
-    6  ready; the CSV files are deleted
+    -  draining: no new query is admitted; running ones end (at most the transaction timeout)
+    1  check the stamp: valid, and role = STEWARD_COPY_ROLE. A copy stamped by the other role is
+       refused: state failed, reason copy_role_mismatch, nothing imported, and the copy held before
+       is not served either (review r5 M5: the all-walls copy can never reach a data steward)
+    2  import with one thread from the copy folder (the data volume emptied first); a new random
+       password
+    3  start writable on the loopback address
+    4  indexes on id per label, online; every relationship gets the ids of its two ends (_start,
+       _end), so an answer can name them (the result rule of steward-query reads them)
+    5  read-only: stop, server.databases.read_only=neo4j, start
+    6  check the load stamp: exactly one :LoadStamp whose role, loadedAt, batch and recordedUpTo
+       equal stamp.json; and the row counts of stamp.json
+    7  ready
 
-A failure at any step leaves the instance "failed" with Neo4j stopped and its data deleted (no
-half copy is ever served); the next copy is tried normally. The state is written to status.json
-in the same folder, where the loader reads it to choose the standby, and served on
-GET /v1/status, where steward-query reads it to choose the instance with the newer stamp.
+A failure at any step leaves the instance failed with Neo4j stopped and its data deleted (no half
+copy is ever served). While ready, the :LoadStamp check is repeated every NEO4J_CHECK_SECONDS.
+
+The copy's files: nodes_<Label>.csv and rels_<TYPE>.csv (generated/graph/steward.export.json,
+generated-layout.md 7.3), nodes_LoadStamp.csv among them.
 """
 
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import re
 import secrets
-import shutil
 import threading
 import time
 
@@ -39,122 +43,117 @@ from ifp_common.logging import log_event
 from .neo4j_process import Neo4jFailed, Neo4jProcess
 from .settings import Settings
 
-EMPTY, LOADING, READY, FAILED = "empty", "loading", "ready", "failed"
+IDLE, DRAINING, LOADING, READY, FAILED = "idle", "draining", "loading", "ready", "failed"
 STAMP_VERSION = 1
-LOAD_ID = re.compile(r"^ld_\d{8}T\d{6}Z_[0-9a-f]{8}$")
 LABEL = re.compile(r"^[A-Z][A-Za-z0-9]{0,62}$")
 REL_TYPE = re.compile(r"^[A-Z][A-Z0-9_]{0,62}$")
-FILE = re.compile(r"^[ne]_[a-z0-9_]{1,80}\.csv$")
+NODE_FILE = re.compile(r"^nodes_([A-Z][A-Za-z0-9]{0,62})\.csv$")
+REL_FILE = re.compile(r"^rels_([A-Z][A-Z0-9_]{0,62})\.csv$")
 TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$")
-STAMP_LABEL, STAMP_FILE = "LoadStamp", "n_loadstamp.csv"
+BATCH = re.compile(r"^bat_[0-9a-f]{32}$")
+STAMP_LABEL = "LoadStamp"
 
 
 class StampRefused(Exception):
-    def __init__(self, rule: str):
-        super().__init__(rule)
-        self.rule = rule
+    def __init__(self, reason: str, detail: str = ""):
+        super().__init__(f"{reason}: {detail}" if detail else reason)
+        self.reason, self.detail = reason, detail
 
 
-def sha256_of(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def read_stamp(folder: str, *, role: str, cell: str, instance: str) -> dict:
-    """The stamp file of one copy, checked (step 0). Raises StampRefused."""
+def read_stamp(folder: str) -> dict:
+    """copy/stamp.json, its shape checked (not yet its role). Raises StampRefused."""
     try:
         with open(os.path.join(folder, "stamp.json"), "rb") as handle:
             stamp = json.loads(handle.read(1 << 20))
     except (OSError, ValueError):
-        raise StampRefused("stamp_unreadable") from None
+        raise StampRefused("stamp_check_failed", "unreadable") from None
     if not isinstance(stamp, dict) or stamp.get("version") != STAMP_VERSION:
-        raise StampRefused("stamp_version")
-    if stamp.get("role") != role:
-        raise StampRefused("stamp_role_not_own")
-    if stamp.get("cell") != cell:
-        raise StampRefused("stamp_cell")
-    if stamp.get("target") != instance:
-        raise StampRefused("stamp_target")
-    load_id = stamp.get("load_id")
-    if not isinstance(load_id, str) or not LOAD_ID.fullmatch(load_id) or os.path.basename(folder) != load_id:
-        raise StampRefused("stamp_load_id")
+        raise StampRefused("stamp_check_failed", "version")
+    if stamp.get("role") not in ("steward_ro", "steward_allwalls"):
+        raise StampRefused("stamp_check_failed", "role")
     if not isinstance(stamp.get("loaded_at"), str) or not TIME.fullmatch(stamp["loaded_at"]):
-        raise StampRefused("stamp_loaded_at")
-    nodes, rels, sums = stamp.get("nodes"), stamp.get("relationships"), stamp.get("sha256")
-    if not isinstance(nodes, dict) or not isinstance(rels, dict) or not isinstance(sums, dict):
-        raise StampRefused("stamp_files")
-    files = []
-    for table, pattern in ((nodes, LABEL), (rels, REL_TYPE)):
-        for name, entry in table.items():
-            if not pattern.fullmatch(name) or not isinstance(entry, dict) or not FILE.fullmatch(str(entry.get("file"))):
-                raise StampRefused("stamp_files")
-            rows = entry.get("rows")
-            if not isinstance(rows, int) or isinstance(rows, bool) or rows < 0:
-                raise StampRefused("stamp_files")
-            files.append(entry["file"])
-    if STAMP_LABEL not in nodes or nodes[STAMP_LABEL]["file"] != STAMP_FILE or nodes[STAMP_LABEL]["rows"] != 1:
-        raise StampRefused("stamp_node_missing")
-    if len(set(files)) != len(files) or set(sums) != set(files):
-        raise StampRefused("stamp_files")
-    for name in files:
-        path = os.path.join(folder, name)
-        if not os.path.isfile(path) or os.path.islink(path) or sha256_of(path) != sums[name]:
-            raise StampRefused("stamp_checksum")
-    for key in ("node_count", "relationship_count"):
-        if not isinstance(stamp.get(key), int) or isinstance(stamp.get(key), bool):
-            raise StampRefused("stamp_counts")
-    if stamp["node_count"] != sum(e["rows"] for e in nodes.values()) \
-            or stamp["relationship_count"] != sum(e["rows"] for e in rels.values()):
-        raise StampRefused("stamp_counts")
+        raise StampRefused("stamp_check_failed", "loaded_at")
+    if not (stamp.get("batch") is None or (isinstance(stamp["batch"], str) and BATCH.fullmatch(stamp["batch"]))):
+        raise StampRefused("stamp_check_failed", "batch")
+    if not (stamp.get("recorded_up_to") is None or (isinstance(stamp["recorded_up_to"], str)
+                                                    and TIME.fullmatch(stamp["recorded_up_to"]))):
+        raise StampRefused("stamp_check_failed", "recorded_up_to")
+    counts = stamp.get("row_counts")
+    if not isinstance(counts, dict) or not all(
+            isinstance(k, str) and (LABEL.fullmatch(k) or REL_TYPE.fullmatch(k))
+            and isinstance(v, int) and not isinstance(v, bool) and v >= 0 for k, v in counts.items()):
+        raise StampRefused("stamp_check_failed", "row_counts")
     return stamp
+
+
+def copy_files(folder: str, stamp: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """The node and relationship files of the copy; each must have its row count in the stamp."""
+    nodes, rels = [], []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if name == "stamp.json":
+            continue
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise StampRefused("stamp_check_failed", "not_a_file")
+        node, rel = NODE_FILE.fullmatch(name), REL_FILE.fullmatch(name)
+        if node:
+            nodes.append((node.group(1), name))
+        elif rel:
+            rels.append((rel.group(1), name))
+        else:
+            raise StampRefused("stamp_check_failed", "unknown_file")
+    names = {label for label, _ in nodes} | {rtype for rtype, _ in rels}
+    if STAMP_LABEL not in {label for label, _ in nodes}:
+        raise StampRefused("stamp_check_failed", "no_stamp_node")
+    if names != set(stamp["row_counts"]) | {STAMP_LABEL}:
+        raise StampRefused("stamp_check_failed", "row_counts_files")
+    return nodes, rels
 
 
 class Instance:
     def __init__(self, settings: Settings, *, process: Neo4jProcess | None = None, driver_factory=None):
         self.settings = settings
-        self.load_dir = settings.steward_load_dir
+        self.copy_folder = os.path.join(settings.copy_dir, "copy")
         self.process = process or Neo4jProcess(
-            settings.steward_data_dir, heap_mb=settings.neo4j_heap_mb, pagecache_mb=settings.neo4j_pagecache_mb,
-            tx_memory_mb=settings.neo4j_tx_memory_mb, timeout_seconds=settings.steward_query_timeout_seconds,
-            import_heap_mb=settings.neo4j_import_heap_mb)
+            settings.slot_data_dir, heap_mb=settings.neo4j_heap_mb, pagecache_mb=settings.neo4j_pagecache_mb,
+            tx_memory_mb=settings.steward_tx_memory_mb, timeout_seconds=settings.query_timeout_seconds,
+            import_heap_mb=settings.neo4j_import_heap_mb, margin_seconds=settings.run_margin_seconds)
         self.driver_factory = driver_factory or default_driver
         self.driver = None
         self._lock = threading.Lock()
         self._idle = threading.Condition(self._lock)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self.state = EMPTY
-        self.accepting = False
+        self.state = IDLE
+        self.load_step: int | None = None
         self.in_flight = 0
-        self.generation = 0
-        self.load: dict | None = None        # the stamp of the copy served
+        self.load_stamp: dict | None = None     # the stamp of the copy served
         self.reason: str | None = None
-        self.refused: set[str] = set()       # load ids refused or failed: not tried again
+        self.tried: str | None = None           # loaded_at of the last copy tried (not tried again)
         self.since = ts(now())
+        self.last_check_at: str | None = None
+        self._next_check = 0.0
 
     # -------------------------------------------------------------- the HTTP side
 
     def snapshot(self) -> dict:
         with self._lock:
-            load = None
-            if self.load is not None:
-                load = {k: self.load[k] for k in ("load_id", "role", "loaded_at", "node_count", "relationship_count")}
-            return {"mode": self.settings.supervisor_mode, "instance": self.settings.instance,
-                    "role": self.settings.role, "state": self.state, "accepting": self.accepting,
-                    "generation": self.generation, "load": load, "reason": self.reason, "since": self.since,
-                    "in_flight": self.in_flight}
+            stamp = None
+            if self.load_stamp is not None:
+                stamp = {k: self.load_stamp.get(k) for k in ("role", "loaded_at", "batch", "recorded_up_to")}
+            return {"mode": self.settings.neo4j_mode, "state": self.state, "load_step": self.load_step,
+                    "reason": self.reason, "generation": None, "build_id": None, "projection": None,
+                    "wall_scope": None, "region": self.settings.ifp_region, "since": self.since,
+                    "last_check_at": self.last_check_at, "load_stamp": stamp}
 
     @contextlib.contextmanager
     def admitted(self):
-        """Hold one query slot; None when the instance does not admit queries now."""
+        """Hold one query place: (driver, the stamp's loaded_at), or None when not admitted now."""
         with self._lock:
             held = None
-            if self.state == READY and self.accepting and self.driver is not None:
+            if self.state == READY and self.driver is not None and self.load_stamp is not None:
                 self.in_flight += 1
-                held = (self.driver, self.generation)
+                held = (self.driver, self.load_stamp["loaded_at"])
         if held is None:
             yield None
             return
@@ -168,7 +167,6 @@ class Instance:
     # -------------------------------------------------------------- the thread
 
     def start(self) -> None:
-        self.write_status()
         self._thread = threading.Thread(target=self._run, name="steward-instance", daemon=True)
         self._thread.start()
 
@@ -185,129 +183,124 @@ class Instance:
                 self.step()
             except Exception as exc:  # the thread never dies; the state says what happened
                 log_event("instance_step_failed", "error", exception=type(exc).__name__)
-            self._stop.wait(self.settings.steward_poll_seconds)
+            self._stop.wait(self.settings.copy_poll_seconds)
 
-    def newest_copy(self) -> str | None:
-        folder = os.path.join(self.load_dir, "loads")
+    def waiting_copy(self) -> str | None:
+        """loaded_at of a complete copy newer than the one held and not tried yet, else None."""
         try:
-            names = sorted(n for n in os.listdir(folder) if LOAD_ID.fullmatch(n))
-        except OSError:
+            with open(os.path.join(self.copy_folder, "stamp.json"), "rb") as handle:
+                loaded_at = json.loads(handle.read(1 << 20)).get("loaded_at")
+        except (OSError, ValueError, AttributeError):
             return None
-        current = self.load["load_id"] if self.load else ""
-        for name in reversed(names):
-            if name <= current:
-                break
-            if name in self.refused:
-                continue
-            if os.path.isfile(os.path.join(folder, name, "stamp.json")):
-                return name
-        return None
+        if not isinstance(loaded_at, str):
+            return None
+        held = self.load_stamp["loaded_at"] if self.load_stamp else ""
+        if loaded_at <= held or loaded_at == self.tried:
+            return None
+        return loaded_at
 
     def step(self) -> None:
-        """One round: a newer complete copy is loaded; a dead server makes the instance failed."""
+        """One round: a dead server makes the instance failed; a newer copy is loaded; while ready
+        the load stamp is checked again every NEO4J_CHECK_SECONDS."""
         with self._lock:
             if self.state == READY and not self.process.alive():
-                self.state, self.accepting, self.reason, self.since = FAILED, False, "server_stopped", ts(now())
-                log_event("steward_server_stopped", "error")
-        name = self.newest_copy()
-        if name is None:
-            self.write_status()
+                self._fail("child_exited")
+        if self.waiting_copy() is not None:
+            self.reload()
             return
-        self.reload(name)
+        if self.state == READY and time.monotonic() >= self._next_check:
+            self._next_check = time.monotonic() + self.settings.neo4j_check_seconds
+            try:
+                check_stamp(self.driver, self.load_stamp, self.settings.role)
+                with self._lock:
+                    self.last_check_at = ts(now())
+            except (StampRefused, Neo4jFailed):
+                with self._lock:
+                    self._fail("stamp_check_failed")
+                log_event("steward_stamp_check_failed", "error")
+
+    def _fail(self, reason: str) -> None:  # with the lock held
+        self.state, self.reason, self.since = FAILED, reason, ts(now())
+        self.load_step = None
 
     # -------------------------------------------------------------- the load sequence
 
-    def reload(self, name: str) -> None:
-        folder = os.path.join(self.load_dir, "loads", name)
+    def reload(self) -> None:
+        folder = self.copy_folder
         try:
-            stamp = read_stamp(folder, role=self.settings.role, cell=self.settings.ifp_cell,
-                               instance=self.settings.instance)
+            stamp = read_stamp(folder)
         except StampRefused as why:
-            self.refused.add(name)
-            log_event("steward_copy_refused", "error", load_id=name, rule=why.rule)
-            self._remove(folder)
-            with self._lock:
-                self.reason = why.rule
-            self.write_status()
+            self.tried = self.waiting_copy()
+            log_event("steward_copy_unreadable", "error", detail=why.detail)
             return
-        log_event("steward_load_started", load_id=name)
+        self.tried = stamp["loaded_at"]
+        log_event("steward_load_started", loaded_at=stamp["loaded_at"], batch=stamp.get("batch"))
         self.drain()
-        with self._lock:
-            self.state, self.reason, self.since, self.load = LOADING, None, ts(now()), None
-            self.generation += 1
-        self.write_status()
         self._close_driver()
+        self.process.wipe()
+        with self._lock:
+            self.state, self.reason, self.since, self.load_stamp, self.load_step = LOADING, None, ts(now()), None, 1
         started = time.monotonic()
         try:
-            self._sequence(folder, stamp)
-        except (Neo4jFailed, StampRefused) as failure:
-            rule = failure.step if isinstance(failure, Neo4jFailed) else failure.rule
-            self.refused.add(name)
-            self._close_driver()
-            self.process.wipe()
-            with self._lock:
-                self.state, self.accepting, self.reason, self.since = FAILED, False, rule, ts(now())
-            log_event("steward_load_failed", "error", load_id=name, step=rule)
+            if stamp["role"] != self.settings.role:                                    # 1
+                raise StampRefused("copy_role_mismatch")
+            nodes, rels = copy_files(folder, stamp)
+            self._sequence(folder, stamp, nodes, rels)
+        except StampRefused as refused:
+            self._abandon(refused.reason)
+            log_event("steward_copy_refused", "error", reason=refused.reason, detail=refused.detail,
+                      loaded_at=stamp["loaded_at"])
+        except Neo4jFailed as failed:
+            self._abandon("load_failed")
+            log_event("steward_load_failed", "error", step=failed.step, loaded_at=stamp["loaded_at"])
         else:
             with self._lock:
-                self.state, self.accepting, self.load, self.since = READY, True, stamp, ts(now())
-            log_event("steward_load_ready", load_id=name, seconds=round(time.monotonic() - started, 1),
-                      nodes=stamp["node_count"], relationships=stamp["relationship_count"])
-        finally:
-            self._remove(folder)
-            self._remove_older(name)
-            self.write_status()
+                self.state, self.load_stamp, self.since, self.load_step = READY, stamp, ts(now()), 7
+                self.last_check_at = ts(now())
+            self._next_check = time.monotonic() + self.settings.neo4j_check_seconds
+            log_event("steward_load_ready", loaded_at=stamp["loaded_at"], seconds=round(time.monotonic() - started, 1))
+
+    def _abandon(self, reason: str) -> None:
+        self._close_driver()
+        self.process.wipe()
+        with self._lock:
+            self._fail(reason)
 
     def drain(self) -> None:
-        """No new query; wait for the running ones (they end within the query timeout)."""
+        """No new query; wait for the running ones (they end within the transaction timeout)."""
         with self._lock:
-            self.accepting = False
-            deadline = time.monotonic() + self.settings.steward_drain_seconds
+            if self.state != READY:
+                return
+            self.state, self.since = DRAINING, ts(now())
+            deadline = time.monotonic() + self.settings.query_timeout_seconds + self.settings.run_margin_seconds
             while self.in_flight > 0 and time.monotonic() < deadline:
                 self._idle.wait(0.5)
 
-    def _sequence(self, folder: str, stamp: dict) -> None:
+    def _set_step(self, number: int) -> None:
+        with self._lock:
+            self.load_step = number
+
+    def _sequence(self, folder: str, stamp: dict, nodes, rels) -> None:
         process = self.process
-        process.wipe()
-        nodes = [(label, entry["file"]) for label, entry in sorted(stamp["nodes"].items())]
-        rels = [(rtype, entry["file"]) for rtype, entry in sorted(stamp["relationships"].items())]
-        process.import_full(folder, nodes, rels)                                       # 1
+        self._set_step(2)
+        process.import_full(folder, nodes, rels)                                       # 2
         password = secrets.token_urlsafe(32)        # per load, in memory only
         process.set_password(password)
-        process.start(read_only=False)                                                 # 2
+        self._set_step(3)
+        process.start(read_only=False)                                                 # 3
         self.driver = self.driver_factory(password)
         process.wait_until(lambda: bolt_ready(self.driver), self.settings.neo4j_start_timeout_seconds)
-        create_indexes(self.driver, [label for label, _ in nodes])                     # 3
+        self._set_step(4)
+        create_indexes(self.driver, [label for label, _ in nodes])                     # 4
+        name_relationship_ends(self.driver)
         self._close_driver()
-        process.stop()                                                                 # 4
+        self._set_step(5)
+        process.stop()                                                                 # 5
         process.start(read_only=True)
         self.driver = self.driver_factory(password)
         process.wait_until(lambda: bolt_ready(self.driver), self.settings.neo4j_start_timeout_seconds)
-        check_stamp(self.driver, stamp, self.settings.role)                            # 5
-
-    # -------------------------------------------------------------- files
-
-    def write_status(self) -> None:
-        """status.json beside the copies, for the loader (it chooses the standby from it)."""
-        snap = self.snapshot()
-        snap["updated_at"] = ts(now())
-        path = os.path.join(self.load_dir, "status.json")
-        try:
-            with open(path + ".tmp", "w", encoding="utf-8") as handle:
-                json.dump(snap, handle)
-            os.replace(path + ".tmp", path)
-        except OSError as exc:
-            log_event("status_file_not_written", "warning", exception=type(exc).__name__)
-
-    def _remove(self, folder: str) -> None:
-        shutil.rmtree(folder, ignore_errors=True)
-
-    def _remove_older(self, name: str) -> None:
-        folder = os.path.join(self.load_dir, "loads")
-        with contextlib.suppress(OSError):
-            for other in os.listdir(folder):
-                if LOAD_ID.fullmatch(other) and other < name:
-                    shutil.rmtree(os.path.join(folder, other), ignore_errors=True)
+        self._set_step(6)
+        check_stamp(self.driver, stamp, self.settings.role)                            # 6
 
     def _close_driver(self) -> None:
         driver, self.driver = self.driver, None
@@ -338,7 +331,7 @@ def bolt_ready(driver) -> bool:
 
 
 def create_indexes(driver, labels: list[str]) -> None:
-    """Step 3: an index on id per label, then wait until every index is online."""
+    """Step 4: an index on id per label, then wait until every index is online."""
     try:
         with driver.session(database="neo4j") as session:
             for label in labels:
@@ -352,31 +345,49 @@ def create_indexes(driver, labels: list[str]) -> None:
         raise Neo4jFailed("indexes", type(exc).__name__) from None
 
 
+def name_relationship_ends(driver) -> None:
+    """Step 4, while writable: every relationship carries the record ids of its ends."""
+    try:
+        with driver.session(database="neo4j") as session:
+            session.run("MATCH (a)-[r]->(b) SET r._start = a.id, r._end = b.id").consume()
+    except Exception as exc:
+        raise Neo4jFailed("relationship_ends", type(exc).__name__) from None
+
+
 def check_stamp(driver, stamp: dict, role: str) -> None:
-    """Step 5: the graph holds exactly the copy the stamp file describes, stamped with own role."""
+    """Step 6: the graph holds exactly the copy stamp.json describes, stamped with own role."""
     try:
         with driver.session(database="neo4j", default_access_mode="READ") as session:
-            stamps = session.run("MATCH (s:LoadStamp) RETURN s.role AS role, s.load_id AS load_id, "
-                                 "toString(s.loaded_at) AS loaded_at").data()
-            nodes = session.run("MATCH (n) RETURN count(n) AS c").single()["c"]
-            rels = session.run("MATCH ()-[r]->() RETURN count(r) AS c").single()["c"]
+            stamps = session.run("MATCH (s:LoadStamp) RETURN s.role AS role, toString(s.loadedAt) AS loaded_at, "
+                                 "s.batch AS batch, toString(s.recordedUpTo) AS recorded_up_to").data()
+            counts = {}
+            for name in stamp["row_counts"]:
+                if LABEL.fullmatch(name) and not REL_TYPE.fullmatch(name):
+                    counts[name] = session.run(f"MATCH (n:`{name}`) RETURN count(n) AS c").single()["c"]
+                elif REL_TYPE.fullmatch(name) and not LABEL.fullmatch(name):
+                    counts[name] = session.run(f"MATCH ()-[r:`{name}`]->() RETURN count(r) AS c").single()["c"]
+                else:   # a one-word upper-case name could be either: count both kinds
+                    counts[name] = (session.run(f"MATCH (n:`{name}`) RETURN count(n) AS c").single()["c"]
+                                    + session.run(f"MATCH ()-[r:`{name}`]->() RETURN count(r) AS c").single()["c"])
     except Exception as exc:
         raise Neo4jFailed("stamp_check", type(exc).__name__) from None
     if len(stamps) != 1:
-        raise StampRefused("graph_stamp_count")
+        raise StampRefused("stamp_check_failed", "stamp_count")
     found = stamps[0]
     if found["role"] != role or found["role"] != stamp["role"]:
-        raise StampRefused("graph_stamp_role")
-    if found["load_id"] != stamp["load_id"] or not same_time(found["loaded_at"], stamp["loaded_at"]):
-        raise StampRefused("graph_stamp_load")
-    if nodes != stamp["node_count"] or rels != stamp["relationship_count"]:
-        raise StampRefused("graph_counts")
+        raise StampRefused("stamp_check_failed", "role")
+    if not same_time(found["loaded_at"], stamp["loaded_at"]) or found["batch"] != stamp.get("batch") \
+            or not same_time(found["recorded_up_to"], stamp.get("recorded_up_to")):
+        raise StampRefused("stamp_check_failed", "stamp")
+    if counts != dict(stamp["row_counts"]):
+        raise StampRefused("stamp_check_failed", "row_counts")
 
 
-def same_time(neo4j_text: str | None, stamp_text: str) -> bool:
+def same_time(neo4j_text: str | None, stamp_text: str | None) -> bool:
     """Neo4j writes 2026-12-25T12:00:00Z; the stamp may carry fractions."""
-    if not isinstance(neo4j_text, str):
-        return False
+    if neo4j_text is None or stamp_text is None:
+        return neo4j_text is None and stamp_text is None
+
     def norm(text: str) -> str:
         text = text.replace("+00:00", "Z")
         if "." in text:

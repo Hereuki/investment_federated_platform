@@ -1,15 +1,15 @@
 """The Neo4j server inside one steward instance: its configuration, the import, the two starts.
 
 Neo4j listens on 127.0.0.1:7687 only (the image's neo4j.conf); only this supervisor reaches it.
-Everything it writes is under the instance's data volume (STEWARD_DATA_DIR): conf/, data/,
+Everything it writes is under the instance's data volume (SLOT_DATA_DIR, /slot): conf/, data/,
 logs/; a reload deletes all three first, so nothing of an older copy stays.
 
 The configuration is the image's file (deploy/images/neo4j-slot/neo4j.conf, as for a slot) with
 four changes made here, never in the image:
   - the memory lines (heap, page cache) and db.memory.transaction.max (guard 4);
-  - server.directories.plugins -> an empty folder, and the GDS procedure lists emptied: a
-    steward instance has no GDS (the steward image holds no GDS jar at all);
-  - db.transaction.timeout = the steward query timeout + 5 s (guard 4, Neo4j's own stop);
+  - server.directories.plugins -> an empty folder, and the GDS procedure lists emptied: GDS is
+    not loaded on a steward instance (api/neo4j-supervisor.md, section 4);
+  - db.transaction.timeout = QUERY_TIMEOUT_SECONDS + RUN_MARGIN_SECONDS (guard 4, Neo4j's own stop);
   - at the second start: server.databases.read_only=neo4j (branch 40 fact 3: Community has no
     dynamic way).
 """
@@ -37,7 +37,7 @@ class Neo4jFailed(Exception):
 
 
 def write_conf(base: str, target_dir: str, *, heap_mb: int, pagecache_mb: int, tx_memory_mb: int,
-               timeout_seconds: int, read_only: bool, plugins_dir: str) -> str:
+               timeout_seconds: int, read_only: bool, plugins_dir: str, margin_seconds: int = 5) -> str:
     """The configuration file of one start. Lines of the base whose key is set here are dropped
     (strict validation refuses a key written twice)."""
     replaced = {
@@ -49,7 +49,7 @@ def write_conf(base: str, target_dir: str, *, heap_mb: int, pagecache_mb: int, t
         "server.memory.heap.max_size": f"{heap_mb}m",
         "server.memory.pagecache.size": f"{pagecache_mb}m",
         "db.memory.transaction.max": f"{tx_memory_mb}m",
-        "db.transaction.timeout": f"{timeout_seconds + 5}s",
+        "db.transaction.timeout": f"{timeout_seconds + margin_seconds}s",
     }
     dropped = set(replaced) | {"dbms.security.procedures.allowlist", "dbms.security.procedures.unrestricted",
                                "server.databases.read_only"}
@@ -74,13 +74,13 @@ class Neo4jProcess:
     """One Neo4j server and its tools, run as child processes of the supervisor."""
 
     def __init__(self, data_dir: str, *, heap_mb: int, pagecache_mb: int, tx_memory_mb: int, timeout_seconds: int,
-                 import_heap_mb: int, base_conf: str = BASE_CONF, neo4j_bin: str = NEO4J,
+                 import_heap_mb: int, margin_seconds: int = 5, base_conf: str = BASE_CONF, neo4j_bin: str = NEO4J,
                  admin_bin: str = NEO4J_ADMIN):
         self.data_dir = data_dir
         self.conf_dir = os.path.join(data_dir, "conf")
         self.plugins_dir = os.path.join(data_dir, "no-plugins")
         self.heap_mb, self.pagecache_mb, self.tx_memory_mb = heap_mb, pagecache_mb, tx_memory_mb
-        self.timeout_seconds, self.import_heap_mb = timeout_seconds, import_heap_mb
+        self.timeout_seconds, self.import_heap_mb, self.margin_seconds = timeout_seconds, import_heap_mb, margin_seconds
         self.base_conf, self.neo4j_bin, self.admin_bin = base_conf, neo4j_bin, admin_bin
         self.process: subprocess.Popen | None = None
 
@@ -102,7 +102,7 @@ class Neo4jProcess:
     def configure(self, *, read_only: bool) -> None:
         write_conf(self.base_conf, self.conf_dir, heap_mb=self.heap_mb, pagecache_mb=self.pagecache_mb,
                    tx_memory_mb=self.tx_memory_mb, timeout_seconds=self.timeout_seconds, read_only=read_only,
-                   plugins_dir=self.plugins_dir)
+                   plugins_dir=self.plugins_dir, margin_seconds=self.margin_seconds)
 
     # -------------------------------------------------------------- the steps
 

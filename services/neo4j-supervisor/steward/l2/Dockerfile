@@ -1,19 +1,19 @@
-# ifp/neo4j-steward - one steward instance: Neo4j 5 Community WITHOUT Graph Data Science, and the
-# Python supervisor in steward mode (services/neo4j-supervisor/steward). Branch 46; drawing 07,
-# revision 7, steward route ("no GDS installed"; decision 18 of the second review).
+# ifp-t46/neo4j-steward - the TEST image of steward mode (branch 46), until integration/phase-h.
+# The contract's image for slots and steward instances is ONE image, ifp/neo4j-slot
+# (deploy/images/neo4j-slot/Dockerfile, branch 42; api/neo4j-supervisor.md section 2). Branch 42
+# writes it in parallel, so this file builds the same Neo4j base and settings with the steward
+# package only, for the L1 test stage and the L2 run of branch 46. At integration the slot image
+# copies services/neo4j-supervisor/steward/ to /opt/ifp/steward/ and its python -m supervisor hands
+# over to python -m steward for NEO4J_MODE steward and steward-allwalls (steward/README.md);
+# then this file goes.
 # Build context: the repository root.
-#   docker build -f deploy/images/neo4j-slot/steward.Dockerfile -t ifp/neo4j-steward .
-#   docker build -f deploy/images/neo4j-slot/steward.Dockerfile --target test .    (L1: unit tests)
-#   sh services/neo4j-supervisor/steward/l2/run.sh                                  (L2: real Neo4j)
+#   docker build -f services/neo4j-supervisor/steward/l2/Dockerfile --target test .     (L1: unit tests)
+#   sh services/neo4j-supervisor/steward/l2/run.sh                                       (L2: real Neo4j)
 #
-# The same Neo4j base as ifp/neo4j-slot (deploy/images/neo4j-slot/Dockerfile: by version and by
-# fingerprint; move both together) and the same settings file (neo4j.conf; the supervisor changes
-# memory, plugins and the read-only line per start, see steward/neo4j_process.py). The Neo4j image
-# has no Python: a self-contained Python build is added as in deploy/images/ontop/Dockerfile (one
-# archive pinned by its SHA-256), the packages of libs/ifp_common/requirements.txt and the Neo4j
-# Python driver (services/neo4j-supervisor/steward/requirements.txt, pinned), then pip is removed.
-# Licences: Neo4j Community GPLv3 (/var/lib/neo4j/LICENSE.txt); no Neo4j image leaves the machine
-# (delivery plan, phase H rule 8): pull_policy never, never pushed.
+# Neo4j 5.26.35 Community by fingerprint, as ifp/neo4j-slot; no plugin folder content (GDS is not
+# loaded on a steward instance; here it is not even present). A self-contained Python build as in
+# deploy/images/ontop/Dockerfile; the packages of libs/ifp_common/requirements.txt and the Neo4j
+# driver (steward/requirements.txt). Never pushed (phase H rule 8).
 
 FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS wheel
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 PIP_ROOT_USER_ACTION=ignore
@@ -64,14 +64,14 @@ USER root
 RUN rm -rf /var/lib/neo4j/labs /var/lib/neo4j/products /var/lib/neo4j/plugins/* \
  && groupadd --gid 10001 ifp \
  && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin ifp \
- && mkdir -p /opt/ifp/neo4j-slot /steward /load \
- && chown 10001:10001 /steward /load
+ && mkdir -p /opt/ifp/neo4j-slot /slot /run/ifp/copy \
+ && chown 10001:10001 /slot
 COPY --from=python /opt/python /opt/python
 RUN ln -s /opt/python/bin/python3 /usr/local/bin/python \
  && ln -s /opt/python/bin/python3 /usr/local/bin/python3
 COPY --chmod=0644 deploy/images/neo4j-slot/neo4j.conf /opt/ifp/neo4j-slot/neo4j.conf
 COPY services/neo4j-supervisor/steward/ /opt/ifp/steward/
-RUN rm -rf /opt/ifp/steward/tests /opt/ifp/steward/l2
+RUN rm -rf /opt/ifp/steward/tests /opt/ifp/steward/l2 /opt/ifp/steward/README.md
 # The registered wall scopes: every session token is checked against them (ifp_common.walls).
 COPY generated/policy/data.json /app/generated/policy/data.json
 
@@ -90,7 +90,7 @@ ENTRYPOINT ["/usr/bin/tini", "-g", "--", "python", "-m", "steward"]
 CMD []
 
 # ---------------------------------------------------------------------------
-# test (L1): docker build -f deploy/images/neo4j-slot/steward.Dockerfile --target test .
+# test (L1): docker build -f services/neo4j-supervisor/steward/l2/Dockerfile --target test .
 # The unit tests (no Java), then the image check: no plugin, no GDS jar anywhere, the settings
 # file baked as the slot's, the supervisor importable.
 # ---------------------------------------------------------------------------

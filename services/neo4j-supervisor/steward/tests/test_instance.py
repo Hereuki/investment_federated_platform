@@ -1,11 +1,10 @@
-"""The steward load sequence, the load stamp and the drain (NSS-30 to NSS-41 in
-docs/test-plans/neo4j-supervisor-steward.md). Neo4j is the fake process and a fake driver whose
-graph answers the stamp check; the real sequence runs at L2 (steward/l2).
+"""The steward load sequence, the load stamp and the drain, at L1 (docs/test-plans/neo4j-supervisor.md:
+the L1 halves of ONT-49 to ONT-52; the real sequence on Neo4j is the L2 of steward/l2). Neo4j is
+the fake process and a fake driver whose graph answers the stamp check.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import threading
 import time
@@ -14,126 +13,136 @@ import unittest
 from support import ALLWALLS_ENV, FakeProcess, StampDriver, Supervisor, environment, write_copy
 
 
-def graph_of(stamp: dict, role: str | None = None) -> StampDriver:
-    return StampDriver([{"role": role or stamp["role"], "load_id": stamp["load_id"], "loaded_at": stamp["loaded_at"]}],
-                       stamp["node_count"], stamp["relationship_count"])
+def graph_of(stamp: dict, role: str | None = None, **changes) -> StampDriver:
+    row = {"role": role or stamp["role"], "loaded_at": stamp["loaded_at"], "batch": stamp["batch"],
+           "recorded_up_to": stamp["recorded_up_to"]}
+    row.update(changes)
+    return StampDriver([row], dict(stamp["row_counts"]))
+
+
+def use(sup, driver):
+    sup.driver = driver
+    sup.instance.driver_factory = lambda pw: driver
 
 
 class LoadSequence(unittest.TestCase):
-    def test_a_new_copy_is_loaded_in_order_and_served(self):  # NSS-30
+    def test_ont52_a_new_copy_is_loaded_in_order_and_served(self):
         with Supervisor() as sup:
-            folder, stamp = write_copy(sup.load_dir)
-            sup.driver = graph_of(stamp)
-            sup.instance.driver_factory = lambda pw: sup.driver
+            folder, stamp = write_copy(sup.copy_dir)
+            use(sup, graph_of(stamp))
             sup.instance.step()
             snap = sup.instance.snapshot()
-            self.assertEqual(snap["state"], "ready", snap)
-            self.assertEqual(snap["load"]["load_id"], stamp["load_id"])
+            self.assertEqual((snap["state"], snap["load_step"], snap["reason"]), ("ready", 7, None), snap)
+            self.assertEqual(snap["load_stamp"], {k: stamp[k] for k in ("role", "loaded_at", "batch", "recorded_up_to")})
             self.assertEqual(sup.process.steps, ["wipe", "import", "password", "start_rw", "wait", "stop",
                                                  "start_ro", "wait"])
             self.assertTrue(sup.process.read_only, "served read-only (the second start)")
+            labels = sorted(label for label, _ in sup.process.imported[1])
+            self.assertEqual(labels, ["Fund", "Issuer", "LoadStamp"])
+            self.assertEqual(sup.process.imported[2], [("SUPPLIES_TO", "rels_SUPPLIES_TO.csv")])
             texts = sup.driver.texts()
             self.assertTrue(any(t.startswith("CREATE INDEX steward_issuer_id") for t in texts))
             self.assertIn("CALL db.awaitIndexes(300)", texts)
-            self.assertFalse(os.path.exists(folder), "the CSV files are deleted after the load")
-            with open(os.path.join(sup.load_dir, "status.json"), encoding="utf-8") as handle:
-                status = json.load(handle)
-            self.assertEqual((status["state"], status["load"]["load_id"], status["instance"]), ("ready", stamp["load_id"], "a"))
+            self.assertIn("MATCH (a)-[r]->(b) SET r._start = a.id, r._end = b.id", texts)
+            self.assertTrue(os.path.isdir(folder), "the copy volume is read-only: the copy stays")
+            sup.instance.step()
+            self.assertEqual(sup.process.steps.count("import"), 1, "the same copy is not loaded twice")
 
-    def test_a_copy_stamped_by_the_other_loader_is_refused(self):  # NSS-31
+    def test_ont50_a_copy_stamped_by_the_other_role_is_refused(self):
         with Supervisor() as sup:
-            folder, stamp = write_copy(sup.load_dir, role="steward_allwalls")
+            sup.make_ready(loaded_at="2026-12-25T11:00:00Z")
+            write_copy(sup.copy_dir, role="steward_allwalls")
             sup.instance.step()
             snap = sup.instance.snapshot()
-            self.assertEqual((snap["state"], snap["reason"]), ("empty", "stamp_role_not_own"))
-            self.assertEqual(sup.process.steps, [], "nothing imported")
-            self.assertFalse(os.path.exists(folder))
+            self.assertEqual((snap["state"], snap["reason"], snap["load_stamp"]), ("failed", "copy_role_mismatch", None))
+            self.assertNotIn("import", sup.process.steps, "nothing imported")
+            self.assertFalse(sup.process.running, "the copy held before is not served either")
+            self.assertEqual(sup.client.get("/readyz").status_code, 503)
+            self.assertEqual(sup.query().status_code, 503)
             sup.instance.step()
-            self.assertEqual(sup.process.steps, [], "not tried again")
+            self.assertNotIn("import", sup.process.steps, "not tried again")
         with Supervisor(mode_env=ALLWALLS_ENV) as sup:
-            write_copy(sup.load_dir, role="steward_ro", target="b")
+            write_copy(sup.copy_dir, role="steward_ro")
             sup.instance.step()
-            self.assertEqual(sup.instance.snapshot()["reason"], "stamp_role_not_own")
+            self.assertEqual(sup.instance.snapshot()["reason"], "copy_role_mismatch")
 
-    def test_the_graph_stamp_must_name_the_own_role(self):  # NSS-32
-        with Supervisor() as sup:
-            _, stamp = write_copy(sup.load_dir)
-            sup.driver = graph_of(stamp, role="steward_allwalls")
-            sup.instance.driver_factory = lambda pw: sup.driver
-            sup.instance.step()
-            snap = sup.instance.snapshot()
-            self.assertEqual((snap["state"], snap["reason"]), ("failed", "graph_stamp_role"))
-            self.assertIn("wipe", sup.process.steps[-1:], "the half copy is deleted")
-            self.assertFalse(sup.process.running)
-
-    def test_the_graph_counts_must_match(self):  # NSS-33
-        with Supervisor() as sup:
-            _, stamp = write_copy(sup.load_dir)
-            sup.driver = StampDriver([{"role": "steward_ro", "load_id": stamp["load_id"], "loaded_at": stamp["loaded_at"]}],
-                                     stamp["node_count"] + 1, stamp["relationship_count"])
-            sup.instance.driver_factory = lambda pw: sup.driver
-            sup.instance.step()
-            self.assertEqual(sup.instance.snapshot()["reason"], "graph_counts")
-
-    def test_stamp_file_checks(self):  # NSS-34
-        cases = {
-            "stamp_checksum": dict(tamper="n_issuer.csv"),
-            "stamp_target": dict(target="b"),
-            "stamp_cell": dict(cell="us"),
-        }
-        for rule, kwargs in cases.items():
-            with self.subTest(rule), Supervisor() as sup:
-                write_copy(sup.load_dir, **kwargs)
+    def test_the_graph_stamp_must_equal_the_file(self):
+        for changes in ({"role": "steward_allwalls"}, {"batch": "bat_" + "2" * 32}, {"loaded_at": "2026-12-25T12:00:01Z"}):
+            with self.subTest(changes), Supervisor() as sup:
+                _, stamp = write_copy(sup.copy_dir)
+                use(sup, graph_of(stamp, **changes))
                 sup.instance.step()
-                self.assertEqual(sup.instance.snapshot()["reason"], rule)
-                self.assertEqual(sup.process.steps, [])
+                snap = sup.instance.snapshot()
+                self.assertEqual((snap["state"], snap["reason"]), ("failed", "stamp_check_failed"))
+                self.assertFalse(sup.process.running, "the half copy is not served")
+                self.assertEqual(sup.process.steps[-1], "wipe")
 
-    def test_an_incomplete_copy_is_not_touched(self):  # NSS-35
+    def test_the_row_counts_must_match(self):
         with Supervisor() as sup:
-            folder, _ = write_copy(sup.load_dir, complete=False)
+            _, stamp = write_copy(sup.copy_dir)
+            driver = graph_of(stamp)
+            driver.counts["Issuer"] = 3
+            use(sup, driver)
+            sup.instance.step()
+            self.assertEqual(sup.instance.snapshot()["reason"], "stamp_check_failed")
+
+    def test_an_unknown_file_in_the_copy_refuses_it(self):
+        with Supervisor() as sup:
+            write_copy(sup.copy_dir, extra_file="evil.sh")
+            sup.instance.step()
+            self.assertEqual(sup.instance.snapshot()["reason"], "stamp_check_failed")
+            self.assertNotIn("import", sup.process.steps)
+
+    def test_an_incomplete_copy_is_not_touched(self):
+        with Supervisor() as sup:
+            write_copy(sup.copy_dir, complete=False)
             sup.instance.step()
             self.assertEqual(sup.process.steps, [])
-            self.assertTrue(os.path.isdir(folder))
+            self.assertEqual(sup.instance.snapshot()["state"], "idle")
 
-    def test_a_failed_step_leaves_no_copy_and_the_next_copy_loads(self):  # NSS-36
+    def test_a_failed_step_leaves_no_copy_and_the_next_copy_loads(self):
         with Supervisor(process=FakeProcess(fail_at="import")) as sup:
-            folder, stamp = write_copy(sup.load_dir, load_id="ld_20261225T120000Z_0000000a")
+            write_copy(sup.copy_dir, loaded_at="2026-12-25T12:00:00Z")
             sup.instance.step()
             snap = sup.instance.snapshot()
-            self.assertEqual((snap["state"], snap["reason"], snap["load"]), ("failed", "import", None))
-            self.assertFalse(os.path.exists(folder))
+            self.assertEqual((snap["state"], snap["reason"], snap["load_stamp"]), ("failed", "load_failed", None))
             sup.process.fail_at = None
-            _, second = write_copy(sup.load_dir, load_id="ld_20261225T130000Z_0000000b")
-            sup.driver = graph_of(second)
-            sup.instance.driver_factory = lambda pw: sup.driver
+            _, second = write_copy(sup.copy_dir, loaded_at="2026-12-25T13:00:00Z")
+            use(sup, graph_of(second))
             sup.instance.step()
             self.assertEqual(sup.instance.snapshot()["state"], "ready")
 
-    def test_an_older_copy_is_never_loaded_over_a_newer_one(self):  # NSS-37
+    def test_an_older_copy_is_never_loaded_over_a_newer_one(self):
         with Supervisor() as sup:
-            _, stamp = write_copy(sup.load_dir, load_id="ld_20261225T130000Z_0000000b")
-            sup.driver = graph_of(stamp)
-            sup.instance.driver_factory = lambda pw: sup.driver
+            sup.make_ready(loaded_at="2026-12-25T13:00:00Z")
+            write_copy(sup.copy_dir, loaded_at="2026-12-25T12:00:00Z")
             sup.instance.step()
-            steps = list(sup.process.steps)
-            write_copy(sup.load_dir, load_id="ld_20261225T120000Z_0000000a")
-            sup.instance.step()
-            self.assertEqual(sup.process.steps, steps)
-            self.assertEqual(sup.instance.snapshot()["load"]["load_id"], stamp["load_id"])
+            self.assertEqual(sup.process.steps, [])
 
-    def test_a_dead_server_makes_the_instance_failed(self):  # NSS-38
+    def test_a_dead_server_makes_the_instance_failed(self):
         with Supervisor() as sup:
             sup.make_ready()
             sup.process.running = False
             sup.instance.step()
             snap = sup.instance.snapshot()
-            self.assertEqual((snap["state"], snap["reason"]), ("failed", "server_stopped"))
+            self.assertEqual((snap["state"], snap["reason"]), ("failed", "child_exited"))
+
+    def test_the_stamp_is_checked_again_while_ready(self):
+        with Supervisor() as sup:
+            stamp = sup.make_ready()
+            use(sup, StampDriver([], {}))            # the :LoadStamp is gone
+            with sup.instance._lock:
+                sup.instance.driver = sup.driver
+            sup.instance._next_check = 0
+            sup.instance.step()
+            self.assertEqual(sup.instance.snapshot()["reason"], "stamp_check_failed")
+            self.assertTrue(stamp)
 
 
 class Drain(unittest.TestCase):
-    def test_a_reload_waits_for_running_queries(self):  # NSS-39
+    def test_ont51_a_reload_waits_for_running_queries(self):
         with Supervisor() as sup:
-            sup.make_ready()
+            sup.make_ready(loaded_at="2026-12-25T11:00:00Z")
             order = []
             released = threading.Event()
 
@@ -147,48 +156,70 @@ class Drain(unittest.TestCase):
             worker = threading.Thread(target=query)
             worker.start()
             time.sleep(0.2)
-            closer = threading.Timer(0.5, released.set)
-            closer.start()
-            sup.instance.drain()
-            order.append("drained")
+            seen = []
+            threading.Timer(0.3, lambda: seen.append(sup.instance.snapshot()["state"])).start()
+            threading.Timer(0.6, released.set).start()
+            _, stamp = write_copy(sup.copy_dir)
+            use(sup, graph_of(stamp))
+            sup.instance.step()
             worker.join()
-            self.assertEqual(order, ["query started", "query ended", "drained"])
-            with sup.instance.admitted() as held:
-                self.assertIsNone(held, "no new query while draining")
+            self.assertEqual(order, ["query started", "query ended"])
+            self.assertEqual(seen, ["draining"])
+            self.assertEqual(sup.instance.snapshot()["state"], "ready")
 
-    def test_the_drain_has_a_bound(self):  # NSS-40
-        with Supervisor({"STEWARD_DRAIN_SECONDS": "1"}) as sup:
+    def test_no_new_query_while_draining(self):
+        with Supervisor() as sup:
+            sup.make_ready()
+            with sup.instance._lock:
+                sup.instance.state = "draining"
+            with sup.instance.admitted() as held:
+                self.assertIsNone(held)
+            self.assertEqual(sup.query().json()["error"]["code"], "slot_not_ready")
+
+    def test_the_drain_has_a_bound(self):
+        with Supervisor({"QUERY_TIMEOUT_SECONDS": "1", "RUN_MARGIN_SECONDS": "1"}) as sup:
             sup.make_ready()
             with sup.instance._lock:
                 sup.instance.in_flight = 1          # a query that never ends
             started = time.monotonic()
             sup.instance.drain()
-            self.assertLess(time.monotonic() - started, 3)
+            self.assertLess(time.monotonic() - started, 4)
 
 
 class SettingsPairs(unittest.TestCase):
-    def test_mode_and_identity_go_together(self):  # NSS-41
+    def test_ont49_mode_role_and_identity_go_together(self):
         from ifp_common.settings import SettingsError, load
         from steward.settings import Settings
 
-        for env in ({"IFP_SERVICE": "neo4j-steward-allwalls-a"},                       # wrong mode
-                    {"IFP_SERVICE": "neo4j-steward-c"}, {"IFP_SERVICE": "ontop-steward"},
-                    {"SUPERVISOR_MODE": "slot"}, {"IFP_CELL": "global", "IFP_REGION": "GLOBAL"},
-                    {"STEWARD_QUERY_TIMEOUT_SECONDS": "61"}, {"STEWARD_ROW_CAP": "0"}):
-            values = {"IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "neo4j-steward-a", "SUPERVISOR_MODE": "steward"}
-            values.update(env)
+        base = {"IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "neo4j-steward-a", "NEO4J_MODE": "steward",
+                "STEWARD_COPY_ROLE": "steward_ro", "STEWARD_INSTANCE": "a"}
+        for env in ({"STEWARD_COPY_ROLE": "steward_allwalls"}, {"IFP_SERVICE": "neo4j-slot-03"},
+                    {"IFP_SERVICE": "neo4j-steward-allwalls-a"}, {"IFP_SERVICE": "neo4j-steward-b"},
+                    {"STEWARD_INSTANCE": "c"}, {"NEO4J_MODE": "slot"}, {"IFP_CELL": "global", "IFP_REGION": "GLOBAL"},
+                    {"QUERY_TIMEOUT_SECONDS": "61"}, {"STEWARD_ROW_LIMIT": "0"}):
+            values = dict(base, **env)
             with self.subTest(env), environment(values):
                 with self.assertRaises(SettingsError):
                     load(Settings)
         with environment({"IFP_CELL": "us", "IFP_REGION": "US", "IFP_SERVICE": "neo4j-steward-allwalls-b",
-                          "SUPERVISOR_MODE": "steward-allwalls"}):
+                          "NEO4J_MODE": "steward-allwalls", "STEWARD_COPY_ROLE": "steward_allwalls",
+                          "STEWARD_INSTANCE": "b"}):
             settings = load(Settings)
-            self.assertEqual((settings.role, settings.instance), ("steward_allwalls", "b"))
-            self.assertEqual(settings.session_audiences, ("neo4j-steward-allwalls", "ontop-steward-allwalls"))
+            self.assertEqual((settings.role, settings.instance, settings.session_audience),
+                             ("steward_allwalls", "b", "neo4j-steward-allwalls"))
+            self.assertEqual((settings.copy_dir, settings.slot_data_dir, settings.neo4j_heap_mb,
+                              settings.steward_tx_memory_mb), ("/run/ifp/copy", "/slot", 512, 256))
+
+    def test_bad_settings_exit_2(self):
+        from steward import __main__ as entry
+
+        with environment({"IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "neo4j-steward-a",
+                          "NEO4J_MODE": "steward", "STEWARD_COPY_ROLE": "steward_allwalls", "STEWARD_INSTANCE": "a"}):
+            self.assertEqual(entry.main(), 2)
 
 
 class Conf(unittest.TestCase):
-    def test_the_steward_configuration(self):  # NSS-42
+    def test_the_steward_configuration(self):
         import tempfile
 
         from steward.neo4j_process import write_conf
@@ -197,7 +228,7 @@ class Conf(unittest.TestCase):
         if not os.path.isfile(base):
             base = "/opt/ifp/neo4j-slot/neo4j.conf"
         with tempfile.TemporaryDirectory() as tmp:
-            path = write_conf(base, os.path.join(tmp, "conf"), heap_mb=512, pagecache_mb=64, tx_memory_mb=128,
+            path = write_conf(base, os.path.join(tmp, "conf"), heap_mb=512, pagecache_mb=64, tx_memory_mb=256,
                               timeout_seconds=20, read_only=True, plugins_dir=os.path.join(tmp, "no-plugins"))
             with open(path, encoding="utf-8") as handle:
                 lines = [line for line in handle.read().splitlines() if line and not line.startswith("#")]
@@ -206,14 +237,14 @@ class Conf(unittest.TestCase):
         conf = dict(line.split("=", 1) for line in lines if not line.startswith("server.jvm.additional"))
         self.assertEqual(conf["server.databases.read_only"], "neo4j")
         self.assertEqual(conf["db.transaction.timeout"], "25s")
-        self.assertEqual(conf["db.memory.transaction.max"], "128m")
+        self.assertEqual(conf["db.memory.transaction.max"], "256m")
         self.assertEqual(conf["db.logs.query.enabled"], "OFF")
         self.assertEqual(conf["db.logs.query.parameter_logging_enabled"], "false")
         self.assertEqual(conf["server.bolt.listen_address"], "127.0.0.1:7687")
         self.assertEqual(conf["server.http.enabled"], "false")
         self.assertEqual(conf["dbms.security.procedures.allowlist"], "ifp.none")
         self.assertNotIn("dbms.security.procedures.unrestricted", conf)
-        self.assertTrue(conf["server.directories.plugins"].endswith("no-plugins"))
+        self.assertTrue(conf["server.directories.plugins"].endswith("no-plugins"), "GDS is not loaded")
         self.assertNotIn("gds", " ".join(lines))
 
 

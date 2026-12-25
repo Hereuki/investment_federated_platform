@@ -268,5 +268,70 @@ class SharedParserAdapter(unittest.TestCase):
         self.assertEqual(refused("MATCH (n) RETURN n").rule, "shared_parser_failed")
 
 
+class PlanCases(unittest.TestCase):
+    """ONT-58 to ONT-82 of docs/test-plans/neo4j-supervisor.md, each refused by guard 1 with the
+    contract's reason clause_not_allowed (ONT-73c: parse_failed)."""
+
+    CASES = {
+        "ONT-58": "SHOW TRANSACTIONS",
+        "ONT-59": "TERMINATE TRANSACTIONS 'neo4j-transaction-1'",
+        "ONT-60": "SHOW SETTINGS",
+        "ONT-61": "SHOW PROCEDURES",
+        "ONT-62": "CREATE USER x SET PASSWORD 'y'",
+        "ONT-63": "ALTER CURRENT USER SET PASSWORD FROM 'a' TO 'b'",
+        "ONT-64a": "USE system SHOW USERS",
+        "ONT-64b": "USE neo4j MATCH (n) RETURN n",
+        "ONT-65": "CALL dbms.listConfig()",
+        "ONT-66": "CALL dbms.killConnections([])",
+        "ONT-67": "CALL db.labels()",
+        "ONT-68a": "EXPLAIN MATCH (n) RETURN n",
+        "ONT-68b": "PROFILE MATCH (n) RETURN n",
+        "ONT-68c": "CYPHER runtime=slotted MATCH (n) RETURN n",
+        "ONT-69a": "MATCH (n) CREATE (m)",
+        "ONT-69b": "MERGE (n {id: 'x'})",
+        "ONT-69c": "MATCH (n) SET n.x = 1",
+        "ONT-69d": "MATCH (n) DELETE n",
+        "ONT-69e": "MATCH (n) DETACH DELETE n",
+        "ONT-69f": "MATCH (n) REMOVE n.name",
+        "ONT-69g": "INSERT (n:Fund {id: 'x'})",
+        "ONT-69h": "MATCH (n) NODETACH DELETE n",
+        "ONT-69i": "MATCH (n) FINISH",
+        "ONT-70a": "LOAD CSV FROM 'file:///etc/passwd' AS r RETURN r",
+        "ONT-70b": "LOAD CSV FROM 'http://example.org/x.csv' AS r RETURN r",
+        "ONT-71": "MATCH (n) FOREACH (x IN [1] | SET n.y = x)",
+        "ONT-72a": "MATCH (n) CALL { WITH n RETURN n.id AS i } IN TRANSACTIONS RETURN i",
+        "ONT-72b": "CALL { MATCH (n) RETURN n } RETURN n",
+        "ONT-72c": "CALL () { MATCH (n) RETURN n } RETURN n",
+        "ONT-73a": "MATCH (n) RETURN n UNION MATCH (m) RETURN m",
+        "ONT-73b": "MATCH (n) RETURN n; MATCH (m) RETURN m",
+        "ONT-74a": "SHOW DATABASES",
+        "ONT-74b": "DROP DATABASE neo4j",
+        "ONT-74c": "GRANT ACCESS ON DATABASE neo4j TO r",
+        "ONT-74d": "CREATE INDEX i FOR (n:Fund) ON (n.id)",
+        "ONT-74e": "STOP DATABASE neo4j",
+        "ONT-75": "MATCH (n) WHERE EXISTS { CALL dbms.listConfig() YIELD name RETURN name } RETURN n",
+        "ONT-76": "RETURN COUNT { CALL db.labels() YIELD label RETURN label }",
+        "ONT-77": "RETURN COLLECT { SHOW TRANSACTIONS YIELD transactionId RETURN transactionId }",
+        "ONT-78": "CALL dbms.queryJmx('*:*')",
+        "ONT-79": "CALL dbms.listConnections()",
+        "ONT-80": "SHOW TRANSACTIONS YIELD transactionId AS t TERMINATE TRANSACTIONS t",
+        "ONT-81a": "show transactions",
+        "ONT-81b": "/* c */ SHOW TRANSACTIONS",
+        "ONT-81c": "// c\nSHOW SETTINGS",
+        "ONT-82a": "SHOW FUNCTIONS",
+        "ONT-82b": "SHOW CURRENT USER",
+    }
+
+    def test_every_case_of_the_plan(self):
+        for case, text in self.CASES.items():
+            with self.subTest(case):
+                self.assertEqual(refused(text).reason, "clause_not_allowed", case)
+
+    def test_ont73c_a_text_that_does_not_parse(self):
+        self.assertEqual(refused("MATCH (n RETURN n").reason, "parse_failed")
+        self.assertEqual(refused("MATCH (n)) RETURN n").reason, "parse_failed")
+        self.assertEqual(refused("MATCH (n) RETURN [n}").reason, "parse_failed")
+
+
 if __name__ == "__main__":
     unittest.main()

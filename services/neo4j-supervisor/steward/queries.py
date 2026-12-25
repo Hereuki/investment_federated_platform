@@ -3,13 +3,14 @@
     2  EXPLAIN <text> must report query type "r"; any error or a missing type refuses.
     3  The text runs in a READ access-mode transaction on a session bound to the database neo4j.
     4  The transaction has a timeout (and Neo4j's db.transaction.timeout behind it); at most
-       row_cap + 1 records are read; db.memory.transaction.max bounds its memory; the size of the
+       row_limit + 1 records are read; db.memory.transaction.max bounds its memory; the size of the
        answer is bounded; Neo4j's query log is off (the image) and the text is never logged here.
 
-The answer keeps graph values typed, so that steward-query can flatten them and apply the result
-rule: a node {"$node": {"labels", "properties"}}, a relationship {"$rel": {"type", "properties"}}
-(every relationship carries the record ids of its ends as the properties src and dst, written at
-load), a path {"$path": {"nodes", "relationships"}}. Temporal values are ISO text.
+The answer keeps graph values typed (api/neo4j-supervisor.md, 6.2), so that steward-query can apply
+the result rule to them and then flatten them: a node {"id", "labels", "properties"}, a
+relationship {"type", "start", "end", "properties"} (the ids of its ends, written at load step 4
+as _start and _end), a path {"nodes": [ids], "relationships": [types]}. Temporal values are ISO
+text. Refusal reasons for the log: explain_failed, query_type_not_read.
 """
 
 from __future__ import annotations
@@ -54,19 +55,17 @@ def explain_type(session, text: str) -> str:
     try:
         summary = session.run("EXPLAIN " + text).consume()
     except Exception as error:  # a syntax error, an unknown function...: refused
-        raise GuardRefused("explain_error:" + (classify(error).code or type(error).__name__)) from None
+        raise GuardRefused("explain_failed") from None
     query_type = getattr(summary, "query_type", None)
-    if query_type is None:
-        raise GuardRefused("explain_no_type")
-    if query_type != READ_ONLY_TYPE:
-        raise GuardRefused("explain_type_" + str(query_type))
+    if query_type != READ_ONLY_TYPE:          # a missing type refuses too
+        raise GuardRefused("query_type_not_read")
     return query_type
 
 
-def run_read(driver, text: str, *, timeout_seconds: int, row_cap: int, max_bytes: int,
+def run_read(driver, text: str, *, timeout_seconds: int, row_limit: int, max_bytes: int,
              read_access) -> dict:
     """Guards 2, 3 and 4 around one steward query. Returns {columns, rows, truncated, bytes}."""
-    with driver.session(database=DATABASE, default_access_mode=read_access, fetch_size=min(row_cap + 1, 1000)) as session:
+    with driver.session(database=DATABASE, default_access_mode=read_access, fetch_size=min(row_limit + 1, 1000)) as session:
         explain_type(session, text)
         tx = session.begin_transaction(timeout=timeout_seconds, metadata={"route": "steward"})
         try:
@@ -75,7 +74,7 @@ def run_read(driver, text: str, *, timeout_seconds: int, row_cap: int, max_bytes
                 columns = list(result.keys())
                 rows, size, truncated = [], 2, False
                 for record in result:
-                    if len(rows) >= row_cap:
+                    if len(rows) >= row_limit:
                         truncated = True
                         break
                     row = [to_json(value) for value in record.values()]
@@ -113,7 +112,7 @@ def to_json(value, depth: int = 0):
     if isinstance(value, float):
         return value if math.isfinite(value) else str(value)
     if isinstance(value, (bytes, bytearray)):
-        return {"$bytes": base64.b64encode(bytes(value)).decode("ascii")}
+        return base64.b64encode(bytes(value)).decode("ascii")
     if isinstance(value, (list, tuple)):
         return [to_json(item, depth + 1) for item in value]
     if isinstance(value, dict):
@@ -127,8 +126,9 @@ def to_json(value, depth: int = 0):
     return str(value)
 
 
-def _props(entity, depth: int) -> dict:
-    return {str(key): to_json(item, depth + 1) for key, item in sorted(dict(entity.items()).items())}
+def _props(entity, depth: int, hidden: tuple = ()) -> dict:
+    return {str(key): to_json(item, depth + 1) for key, item in sorted(dict(entity.items()).items())
+            if key not in hidden}
 
 
 def _graph_value(value, depth: int):
@@ -137,10 +137,12 @@ def _graph_value(value, depth: int):
     except ImportError:  # pragma: no cover - the image always holds the driver
         return None
     if isinstance(value, Node):
-        return {"$node": {"labels": sorted(value.labels), "properties": _props(value, depth)}}
+        return {"id": to_json(value.get("id"), depth + 1), "labels": sorted(value.labels),
+                "properties": _props(value, depth, ("id",))}
     if isinstance(value, Relationship):
-        return {"$rel": {"type": value.type, "properties": _props(value, depth)}}
+        return {"type": value.type, "start": to_json(value.get("_start"), depth + 1),
+                "end": to_json(value.get("_end"), depth + 1), "properties": _props(value, depth, ("_start", "_end"))}
     if isinstance(value, Path):
-        return {"$path": {"nodes": [_graph_value(node, depth + 1) for node in value.nodes],
-                          "relationships": [_graph_value(rel, depth + 1) for rel in value.relationships]}}
+        return {"nodes": [to_json(node.get("id"), depth + 1) for node in value.nodes],
+                "relationships": [rel.type for rel in value.relationships]}
     return None

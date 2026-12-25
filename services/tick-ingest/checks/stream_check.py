@@ -37,6 +37,10 @@ QUERY_URL = os.environ.get("QUERY_URL", f"http://query-api-{CELL}:8000")
 SESSION_URL = os.environ.get("SESSION_URL", f"http://session-service-{CELL}:8000")
 PRICE_LOW, PRICE_HIGH = "43.38", "53.02"      # 48.20 (the last close of INS-GL-0001) plus or minus 10 percent
 FIXED = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
+# An earlier date with closing prices in its build: the demo date is 2026-12-18 and a build holds
+# the eod_close points of the 30 days up to its own as_of (agents/trading/projection.yaml,
+# window_days), so a build for 2026-06-30 has none. Used by ATR-05 with "Build one" (branch 39).
+FIXED_WITH_CLOSES = {"mode": "fixed", "as_of": "2026-12-10", "known_at": "2026-12-11T23:59:59Z"}
 _failures = 0
 
 
@@ -301,7 +305,7 @@ def turns() -> None:
         # case passes when the price comes from series_at at that date and nothing is live.
         def built(question, context, agent, conversation=None):
             out = original(question, context, agent, conversation)
-            out["time"], out["build_if_missing"] = FIXED, True
+            out["time"], out["build_if_missing"] = FIXED_WITH_CLOSES, True
             return out
 
         g["turn_body"] = built

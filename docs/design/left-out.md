@@ -132,6 +132,8 @@ compliance before real data.
    before real data.
 6. **Erasure from the knowledge graph** (the second half of Q7). Not built. **Decided 2026-12-24:** left out
    of the demo (synthetic data); a designed erasure process is needed before real data.
+   **Added 2026-12-25** (drawing 07, owner): the process must also cover the per-build membership record of
+   the Neo4j design (the entity ids each build held), which is kept as long as the audit trail.
 
 **Raised by the build**
 
@@ -230,3 +232,19 @@ compliance before real data.
     `platform-db-<cell>`, with DBP-04 passing in both L2 suites. **Built in branch 39:**
     `deploy/db/platform/02_superuser_local_only.sql`; DBP-04 passes in both L2 suites, case 47 of
     `ifp/postgres`.
+
+**Raised on 2026-12-25**
+
+23. **Both cells belong to one legal entity.** Drawing 07 (Neo4j replaces the virtual graph, accepted
+    2026-12-25) uses Neo4j Community and Graph Data Science Community under GPLv3. Running them on our own
+    premises inside one legal entity is not distribution, so the owner accepted GPLv3 on that condition.
+    **Open:** confirm with legal before production; revisit if the cells end up in separate legal entities
+    or the software is given to a third party.
+24. **The memory figure for Neo4j.** Drawing 07 estimates 1 to 2 GiB per instance and a host of 52 to 80 GiB*
+    (* not measured). **Open:** measure one instance at `build_row_cap` with FastRP loaded, then raise the
+    cell's memory ceiling (the owner's method).
+25. **Follow-ups answered from the conversation.** Since branch 39 a follow-up that only the chat history
+    could answer is refused `no_approved_query`. **Decided 2026-12-25:** answer it from earlier facts in the
+    conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for
+    history facts withdrawn since. The owner kept branch 39's other choices (the planted Meridian Power SA
+    supply link, counts as cell totals, Research counts issuers and instruments, Ops funds and instruments).

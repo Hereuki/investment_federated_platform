@@ -30,7 +30,7 @@ Terms used below, each defined once:
 | Ref | Decision |
 |---|---|
 | D1 | Delivery shape: microservices run with Docker Compose. End users ask questions in a web application built with Django (back end) and React (front end). |
-| D3 | No property graph and no graph database. The graph is **virtual**: ordinary tables read in ontology terms through a translator (Ontop, SPARQL to SQL). Nothing is loaded into a graph database or a triple store. |
+| D3 | No property graph and no graph database. The graph is **virtual**: ordinary tables read in ontology terms through a translator (Ontop, SPARQL to SQL). Nothing is loaded into a graph database or a triple store. **Replaced on 2026-12-25** (section 4a: Neo4j replaces Ontop; not built yet). |
 | - | The query API publishes OpenAPI endpoints, one per approved query template, with the same operations offered as MCP tools (MCP is the standard way to offer tools to an AI agent). |
 
 ## 2. Answers given on 21 December 2026
@@ -47,7 +47,7 @@ Terms used below, each defined once:
 | Q1 | What is a wall? | A client mandate or a restricted list (for example inside information held by a research or deal team). |
 | Q2 | Which regional cells in the first build? | Two cells, EU and US, simulated side by side on one workstation (separate databases and networks). |
 | D10 | How is a projection build stored? | Copied tables: allowed rows are copied into the build's own tables, then locked. |
-| D11 | When does Ontop translate? | Live: one running Ontop container per live build, translating each question as it arrives. |
+| D11 | When does Ontop translate? | Live: one running Ontop container per live build, translating each question as it arrives. Kept in spirit on 2026-12-25 (section 4a). |
 | D8 | How many builds are kept running? | Latest only, per agent x wall scope x region. A question about an earlier date triggers a temporary build on request. |
 | D16 | How deep are precomputed relation chains? | Per chain, set by each agent team in its projection spec, within a platform cap on rows per build. |
 | D9 | LLM extraction of relationships at build time? | Not in the first build. Designed, place reserved, switched off. |
@@ -97,6 +97,25 @@ Terms used below, each defined once:
   - The cap is the pool: 10 live builds per cell.
   - Memory: 1 GB limit each, so about 10 GB of limits per cell for running translators* (* = an estimate,
     not yet measured).
+
+## 4a. Decisions of 25 December 2026: Neo4j replaces the virtual graph
+
+New requirement: traversal of unknown depth and graph algorithms at question time (paths and reach,
+communities, similarity; no centrality), within the 30 s mark. The owner accepted drawing
+[07](../../architecture/07-neo4j-serving-proposal.png) (revision 7) after two independent reviews. Not built.
+
+| # | Decision |
+|---|---|
+| D3 (replaced) | A standing graph database replaces Ontop entirely: Neo4j Community + Graph Data Science Community (GPLv3), one instance per live build. The record stays relational. |
+| D11 (kept in spirit) | One container per live build: a slot supervisor in front of one Neo4j instance listening on 127.0.0.1 only. The supervisor stays in the query path (the third, independent barrier): admission checks unchanged, every query matches the build's `:Build` node. |
+| D14 (replaced) | Pinned Neo4j and GDS versions from the GDS compatibility matrix, known alerts accepted, no fall-back. |
+| Queries | Agents call approved operations only. Teams write parameterised Cypher; the compiler parses it against a closed allow-list, injects the `:Build` match and the deny filter, and writes every projection and algorithm call. |
+| Stewards | Free-form read-only Cypher on two steward copies of the record (data stewards filtered, all-walls behind the two-person approval), each copy an active and a standby instance; no GDS there; guards fail closed. |
+| Restrictions | The builder never reads restrictions. Build-time embeddings are withheld on builds holding a restricted entity while it is restricted; query-time results filter their input. A per-build membership record is kept as long as the audit trail. Slots receive the expanded deny list per query, parameter logging off. |
+| Caps (final) | 12 facts per envelope, 3,000 characters per turn, 20 s for traversals and algorithms only (look-ups keep today's timeouts), a node cap per template, 1 algorithm per cell at a time, at most 4 operations per guided run; one source, `policy/caps.yaml`. |
+| Data | Decimals stored as scaled integers. Similarity by shared neighbours and by FastRP embeddings (marked model-derived). The staging schema in serving-db stays. |
+| Memory and migration | Measure one instance, then raise the ceiling. Migrate one agent at a time; two extra Neo4j spare slots per cell during the migration. |
+| Licence | GPLv3 accepted while both cells are one legal entity (open point 23 in [left-out.md](left-out.md)). |
 
 ## 5. Not yet asked
 

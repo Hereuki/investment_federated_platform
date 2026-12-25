@@ -203,7 +203,7 @@ for cell in eu us; do
     export_state=$(docker exec "$c" sh -c 'test -d /run/ifp/slot/export && echo present || echo absent' 2>/dev/null | tr -d '\r')
     echo "$name $state ${2:--} ${3:--} $export_state" >> "$OUT/neo4j-slots.txt"
     if [ "$state" = ready ]; then
-      docker exec "$c" sh -c 'NEO4J_PASSWORD=$(python3 -c "import json;print(json.load(open(\"/run/ifp/slot/assignment.json\"))[\"neo4j\"][\"password\"])") cypher-shell -a bolt://127.0.0.1:7687 -u neo4j --access-mode read --format plain "MATCH (n) RETURN labels(n), properties(n) UNION ALL MATCH ()-[r]->() RETURN [type(r)], properties(r)"' 2>/dev/null \
+      docker exec "$c" sh -c 'NEO4J_PASSWORD=$(python3 -c "import json;print(json.load(open(\"/run/ifp/slot/assignment.json\"))[\"neo4j\"][\"password\"])") cypher-shell -a bolt://127.0.0.1:7687 -u neo4j --access-mode read --format plain "MATCH (n) RETURN labels(n) AS names, properties(n) AS props UNION ALL MATCH ()-[r]->() RETURN [type(r)] AS names, properties(r) AS props"' 2>/dev/null \
         | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j rows "$cell" "$name" "${3:--}" 2>&1 | tr -d '\r' | tee -a "$ALL"
     fi
   done

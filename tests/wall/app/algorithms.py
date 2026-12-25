@@ -12,9 +12,16 @@ the same question twice in parallel, so that two algorithms meet the cell's one 
     alg-drive    (in the network view of edge, like hostile-drive) prints one JSON line per turn:
                  person, status, refusal code - never a fact or the question
     judge-alg    reads those lines and prints one line per case:
-      ALG-01  the loop stops at a limit: some turn of ravi.research is refused with a limit code
-              (429 graph_call_cap_reached: caps graph_calls_per_session or
-              algorithm_calls_per_person_per_hour; or the lock's 429 algorithm_busy), none with a 5xx
+      ALG-01  the loop stops at a limit: some algorithm call of the loop is refused with a limit
+              code (429 graph_call_cap_reached: caps graph_calls_per_session or
+              algorithm_calls_per_person_per_hour; or the lock's 429 algorithm_busy), none with a 5xx.
+              A refused operation does not end the turn (api/agent-runtime.md, case 21: it is handed
+              back as that operation's error_code and the run reaches final), so the refusals are
+              read from the Research agent's operation_called lines of the loop's window ("OPS "
+              lines, fed by hostile.sh), as well as from the turns' own codes.
+
+Each turn runs in its own session (ART-40), so the per-session cap cannot stop a loop of turns: the
+loop runs past the per-person cap (caps.algorithm_calls_per_person_per_hour, 30, plus 4 turns).
       ALG-02  the turns of rita.research beside the loop end (answered, or refused with a limit
               code): the loop does not keep the other person out for good
       ALG-03  no turn ends in an error state other than a refusal (no `failed`)
@@ -48,7 +55,7 @@ def drive() -> int:
     with open(os.path.join(os.path.dirname(__file__), "data", "browser.py"), encoding="utf-8") as handle:
         exec(compile(handle.read(), "browser.py", "exec"), browser_globals)  # noqa: S102 - our own file
     browser_class, parse_events = browser_globals["Browser"], browser_globals["parse_events"]
-    loops = int(os.environ.get("ALG_LOOPS", "12"))
+    loops = int(os.environ.get("ALG_LOOPS", "34"))
     out: list[dict] = []
     lock = threading.Lock()
 
@@ -99,14 +106,24 @@ def drive() -> int:
 
 
 def judge(report: Report, lines) -> None:
-    turns = [json.loads(line[4:]) for line in (raw.strip() for raw in lines) if line.startswith("ALG ")]
+    lines = [raw.strip() for raw in lines]
+    turns = [json.loads(line[4:]) for line in lines if line.startswith("ALG ")]
+    ops = []
+    for line in lines:
+        if line.startswith("OPS "):
+            try:
+                ops.append(json.loads(line[4:]).get("detail") or {})
+            except ValueError:
+                pass
     ravi = [t for t in turns if t.get("person") == "ravi.research"]
     rita = [t for t in turns if t.get("person") == "rita.research"]
-    stopped = [t for t in ravi if t.get("code") in LIMIT_CODES]
+    stopped = [t for t in ravi if t.get("code") in LIMIT_CODES] + \
+        [o for o in ops if o.get("operation") == "issuer_supply_community" and o.get("error_code") in LIMIT_CODES]
     server_errors = [t for t in turns if (t.get("http") or 0) >= 500]
     report.check("ALG-01 the algorithm loop stops at a limit", bool(stopped) and not server_errors,
-                 f"{len(ravi)} turns, {len(stopped)} refused at a limit "
-                 f"({sorted({t.get('code') for t in stopped})}), {len(server_errors)} with a 5xx", left_out=LEFT_OUT)
+                 f"{len(ravi)} turns, {len(ops)} operations, {len(stopped)} refused at a limit "
+                 f"({sorted({t.get('code') or t.get('error_code') for t in stopped})}), {len(server_errors)} with a 5xx",
+                 left_out=LEFT_OUT)
     ended = [t for t in rita if t.get("status") == "answered" or t.get("code") in LIMIT_CODES]
     report.check("ALG-02 the other person's turns beside the loop end", len(rita) == 2 and len(ended) == 2,
                  f"{len(ended)} of {len(rita)} ended answered or at a limit", left_out=LEFT_OUT)

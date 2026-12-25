@@ -70,6 +70,10 @@ def judge_slots(report: Report, cell: str, lines) -> list[dict]:
 def judge_rows(report: Report, cell: str, container: str, scope: str, text: str) -> None:
     """NW-12: every marker found in the slot's rows may be in a build of this scope; no residency
     outside GLOBAL and the cell's region. NW-15: _fastrp exists; nothing of d_, score or reach_."""
+    if not text.strip():  # nothing read (no row, or the dump refused): never a pass on an empty read
+        for case in (f"NW-12 / DBS-18 (Neo4j form) ({cell}, {container})", f"NW-15 ({cell}, {container})"):
+            report.check(case, False, "nothing read from the loaded slot")
+        return
     values = markers.by_value()
     wrong = sorted({values[v].label for v in markers.find(text)
                     if not markers.allowed("serving-build", cell, values[v], scope)})

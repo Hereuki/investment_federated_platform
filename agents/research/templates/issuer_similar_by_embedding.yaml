@@ -1,0 +1,30 @@
+# An algorithm template (kind algorithm, branch 48); no Cypher file (see issuer_supply_paths.yaml).
+# Cosine on the stored _fastrp vectors, written once at load step 4: a build-time value. Its facts
+# are marked derived and model-derived and cite only the two nodes; the query API withholds the
+# answer (409 derived_withheld) on a build that holds an entity that is restricted now.
+operation: issuer_similar_by_embedding
+version: 1.0.0
+kind: algorithm
+summary: Issuers similar to one issuer by their graph embedding (model-derived).
+description: >-
+  Compares the graph embedding of the given issuer (a FastRP vector computed when the view was
+  loaded, from the whole graph of the view) with that of every other issuer of the view, and
+  returns the ten closest by cosine similarity. The score is model-derived: it says that two
+  issuers sit in similar places of the graph, not why.
+parameters:
+  - { name: node, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+algorithm:
+  name: cosine
+  subgraph: issuer_network            # the candidates: its class, within node_cap
+  parameters: { k: 10 }
+node_cap: 5000
+result:
+  subject: { var: similar, class: ifp:Issuer, label: "{similar_name}" }
+  columns:
+    - { name: node,    var: node,    type: entity }
+    - { name: similar, var: similar, type: entity }
+    - { name: score,   var: score,   type: decimal, scale: 3 }
+  statement: "{similar_name} has a graph embedding close to that of {node_name} (cosine {score}, model-derived)."
+  limit: 10
+aggregate: false

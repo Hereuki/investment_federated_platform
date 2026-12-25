@@ -63,6 +63,53 @@ engines; PAR-10 with the harness of branch 45 on the compiler's own output (`par
 second reference); ARS-01 to ARS-11 on Neo4j; "how many issuers do you have in the database ?" answered
 with 60 on the stack; DBS-17 and DBS-18 in their Neo4j form; the switch itself.
 
+## Branch 48: the graph operations (the owner's requirement)
+
+Six approved operations (`contract.yaml`, with three subgraph types under `subgraphs` and the deny
+expansion `defining_relations`: a restricted issuer brings its instruments, the ESG assessments of it and
+the deal events that target it), with routing entries and fixed expected answers (`research-q16` to `q22`):
+
+| Operation | Kind | What |
+|---|---|---|
+| `issuer_supplier_reach`, `issuer_customer_reach` | traversal, form `stepwise` (seed `issuer`, frontier column `reached`, `node_cap` 500) | reach of unknown depth along supply links, one row per issuer reached with the supervisor's `_step`; complete, or stopped at the budget or the node cap with the steps reached |
+| `issuer_supply_paths` | algorithm `yens` (`k` 3) on `supply_chain` (natural orientation, no weight) | up to three shortest supply paths from `source` to `target`: `path`, `step` (0 = the source), `node`, `cost` (scale 3, the steps) |
+| `issuer_supply_community` | algorithm `louvain` (`maxLevels` 10, `maxIterations` 10) on `supply_network` (undirected) | every issuer with its `community` (the canonical id, the smallest member id) and `community_size` |
+| `issuer_similar_by_neighbours` | algorithm `jaccard` (`k` 10) on `issuer_network` (supply and peer links, undirected) | `node`, `similar`, `score` (scale 3) |
+| `issuer_similar_by_embedding` | algorithm `cosine` (`k` 10) on the stored `_fastrp` vectors | `node`, `similar`, `score` (scale 3); marked derived and model-derived; withheld on a build that holds an entity restricted now |
+
+The demo world's supply graph is thick enough: 120 supply links among 58 issuers; the planted chain
+(demo-world.md 7.1) is a component of its own, and the generated part reaches 9 steps deep. No supply
+link was added; `docs/contracts/demo-world.md` and `data-products/` are unchanged.
+
+| Case | Test | Result |
+|---|---|---|
+| RNG-01 to RNG-05 (and RNC-02 to RNC-12 on the two traversal steps, in `tests/test_cypher_templates.py`): the contract lists the 18 operations, its subgraph types within the caps and its `defining_relations`; a traversal is stepwise, names only `$_frontier` and `$_visited`, has a node cap and no limit; an algorithm template has no Cypher, the parameters and answer columns of 4.4's table, entity parameters only, scores and costs at scale 3; k at most 3 for paths and 10 for similarity; the instructions name every operation and the marks | `tests/test_graph_operations.py` | pass |
+| RNG-06, RNG-07: every graph question's facts are the answers `parity/export.py` computes with networkx, independently of Neo4j (reach, paths, the planted community, Jaccard), in all four builds | `tests/test_graph_operations.py` | pass |
+| RNG-08: with Cobalt Semiconductors Inc restricted (`ISS-GL-0003`, `INS-GL-0003` sent as `$deny`), reach, paths, communities and neighbour similarity answer without it | `tests/test_graph_operations.py` (the answers) and RNG-10 (on GDS) | pass |
+| RNG-10 (L2; the team's run of PAR-17): every graph case on a real slot with GDS equals the networkx answer, with and without the deny case; the seed comes back in the rows of level 1; reach rows cite their supply link; paths cost one per step; every community is named by its smallest member id | `parity/run_l2.sh` | **pass**: 16 graph cases in each of the four builds, 0 differ |
+| RNG-11 (L2; PAR-08 for the graph operations): two loads of one build give the same answers (the whole Louvain partition and the embedding answers of three issuers) | `parity/run_l2.sh` (eu-public loaded twice, `neo4j_check.py same`) | **pass** (import `--threads=1`, FastRP seed 42, concurrency 1) |
+| RNG-12 (L2): no deny-list id in any log file of the slot after the runs | `parity/run_l2.sh` | pass |
+
+Recorded on GDS 2.13.16 (FastRP 256 dimensions, seed 42, iteration weights 0, 1, 1, one thread, on a
+native projection of every label and type; branch 40's settings - if the export plan of branch 43 sets
+others these numbers change and `research-q22` keeps only its two peers): `issuer_similar_by_embedding`
+for ISS-GL-0001 in the public builds (eu = us) ISS-GL-0002 0.859, ISS-GL-0005 0.821, then ISS-GL-0003
+0.181, ISS-GL-0054, ISS-GL-0045, ISS-GL-0041, ISS-GL-0029, ISS-GL-0019, ISS-GL-0060, ISS-GL-0051; in
+eu-rl01 ISS-GL-0002 0.854, ISS-GL-0005 0.765; in us-rl01 0.860 and 0.767 (the deal events differ by cell),
+then eight others. Louvain on `supply_network`: 9 communities, the same in every build (ISS-GL-0001 and
+ISS-GL-0002 alone; ISS-GL-0003 = the planted chain; ISS-GL-0004, -0007, -0009, -0011, -0013, -0015).
+
+L1 in the image (`docker build -f agents/research/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .`):
+194 passed, 3 skipped, 16 xfailed (25 Dec 2026). The 12 new xfails are the graph operations' compiled templates and publish
+tests and the two cases on the compiled contract: expected to fail until integration/phase-h regenerates `generated/`
+with the compiler of branch 43.
+
+Left for integration: the questions on Neo4j at L4 (ravi.research, rita.research) and two loads of a
+build (PAR-08, PAR-17); 409 `derived_withheld` for research-q22 after case P5 restricts ISS-GL-0042 (query
+API, branch 45); part 7's algorithm loop (`tests/wall/app/algorithms.py`, xfail until `ALG_GATE=1`);
+LLC-05 with an algorithm running beside it, the slots and `local-llm` on disjoint CPU sets; the routing
+tests of every agent; WEB-30 at L4 (`portal/web/TESTPLAN.md`).
+
 ## Measured (branch 25)
 
 See the bottom of `agents/_runtime/checks/teams/README.md` for the runs of the five teams

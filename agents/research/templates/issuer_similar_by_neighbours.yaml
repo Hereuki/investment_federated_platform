@@ -1,0 +1,27 @@
+# An algorithm template (kind algorithm, branch 48); no Cypher file (see issuer_supply_paths.yaml).
+operation: issuer_similar_by_neighbours
+version: 1.0.0
+kind: algorithm
+summary: Issuers similar to one issuer by shared neighbours.
+description: >-
+  Compares the neighbours of the given issuer in the issuer network of this view (its suppliers,
+  customers and peers) with those of every issuer that shares at least one of them, and returns
+  the ten most similar by the Jaccard index: the neighbours they share divided by the neighbours
+  either has. The highest score comes first.
+parameters:
+  - { name: node, type: entity, class: ifp:Issuer, required: true,
+      description: "Issuer id, for example ISS-GL-0001" }
+algorithm:
+  name: jaccard
+  subgraph: issuer_network
+  parameters: { k: 10 }
+node_cap: 5000
+result:
+  subject: { var: similar, class: ifp:Issuer, label: "{similar_name}" }
+  columns:
+    - { name: node,    var: node,    type: entity }
+    - { name: similar, var: similar, type: entity }
+    - { name: score,   var: score,   type: decimal, scale: 3 }
+  statement: "{similar_name} shares neighbours with {node_name} (Jaccard index {score})."
+  limit: 10
+aggregate: false

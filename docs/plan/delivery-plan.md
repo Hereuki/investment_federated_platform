@@ -811,7 +811,11 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Merge gate**: the standard gate (no container joins the default start) + **the owner accepts the host
   figure** (the drawing estimates 52 to 80 GiB*; decision 3: measure, then raise the ceiling). If the owner does
   not accept it, phase H stops here.
-- **Status**: planned.
+- **Status**: built and merged (main 3df683b, milestone N0, 2026-12-25). Neo4j 5.26.35 Community and GDS
+  2.13.16; a slot peaks at 1,689 MiB at the cap, a steward instance at 944 MiB (`docs/runbook.md` 3.6). The owner
+  accepted the host figure (2,048 MiB per slot, 1,152 MiB per steward instance, ceiling 74,752 MiB, 81 GiB for
+  Docker during the migration) and decided the measured points (`left-out.md` item 24): import with one thread,
+  a size rule per subgraph type, guard 1 as the steward barrier, the GDS licence with item 23.
 
 **41 `docs/contracts-neo4j`** (a documentation branch)
 

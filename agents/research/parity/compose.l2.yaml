@@ -12,7 +12,7 @@ services:
   # until run_l2.sh imports a build and starts Neo4j inside it. Not read-only: run_l2.sh copies the
   # build files into the volume with docker cp.
   slot:
-    image: ifp-t47/neo4j-slot:test
+    image: ifp-t47/neo4j-slot
     pull_policy: build
     build: {context: ../../.., dockerfile: deploy/images/neo4j-slot/Dockerfile, target: runtime}
     user: "10001:10001"
@@ -28,7 +28,7 @@ services:
 
   # ---- the runner: shares the slot's network namespace (Neo4j is on 127.0.0.1) and its volume
   runner:
-    image: ifp-t47/research-parity-runner:test
+    image: ifp-t47/research-parity-runner
     pull_policy: build
     build: {context: ../../.., dockerfile: agents/research/parity/Dockerfile}
     profiles: [run]

@@ -12,7 +12,7 @@ COMPOSE="docker compose -p $PROJECT -f $FILE"
 
 cleanup() {
   $COMPOSE down -v --remove-orphans >/dev/null 2>&1
-  docker image rm ifp-t49/parity-l2:test >/dev/null 2>&1
+  docker image rm ifp-t49/parity-l2 >/dev/null 2>&1
 }
 trap cleanup EXIT INT TERM
 

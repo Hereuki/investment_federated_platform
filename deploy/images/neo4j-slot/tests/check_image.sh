@@ -1,5 +1,5 @@
 #!/bin/sh
-# L1 of ifp/neo4j-slot (TESTPLAN.md, cases NSI-01 to NSI-08). Runs inside the build of the stage
+# L1 of ifp/neo4j-slot, part 1 (TESTPLAN.md, cases NSI-01 to NSI-08); part 2 is the supervisor's unit tests. Runs inside the build of the stage
 # "test", as uid 10001. Starts Neo4j with the baked settings on a scratch folder under /tmp and
 # reads them back from the running server. Any failed check stops the build.
 set -eu
@@ -7,13 +7,14 @@ set -eu
 fail() { echo "FAIL $*" >&2; [ -n "${NEO_PID:-}" ] && kill "$NEO_PID" 2>/dev/null; exit 1; }
 ok() { echo "ok   $*"; }
 
-DOCKERFILE=/opt/ifp/tests/Dockerfile.under-test
+DOCKERFILE=/opt/ifp/image-tests/Dockerfile.under-test
 JAR=/var/lib/neo4j/plugins/neo4j-graph-data-science-2.13.16.jar
 
 # ---- NSI-01: the base image by fingerprint, GDS by checksum
-grep -Eq '^FROM neo4j:5\.26\.[0-9]+-community@sha256:[0-9a-f]{64} AS runtime-base$' "$DOCKERFILE" \
+grep -Eq '^FROM neo4j:5\.26\.[0-9]+-community@sha256:[0-9a-f]{64} AS neo4j-base$' "$DOCKERFILE" \
   || fail "NSI-01 the base image is not named by tag and fingerprint"
-want=$(sed -n 's/^ADD --checksum=sha256:\([0-9a-f]\{64\}\).*/\1/p' "$DOCKERFILE")
+# The GDS jar is the one ADD with --chmod=0644 (the two Python archives of the supervisor have none).
+want=$(sed -n 's/^ADD --checksum=sha256:\([0-9a-f]\{64\}\) --chmod=0644.*/\1/p' "$DOCKERFILE")
 [ -n "$want" ] || fail "NSI-01 the GDS jar has no --checksum"
 have=$(sha256sum "$JAR" | cut -d' ' -f1)
 [ "$want" = "$have" ] || fail "NSI-01 GDS checksum $have, the recipe says $want"

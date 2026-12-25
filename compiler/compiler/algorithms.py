@@ -362,10 +362,16 @@ def compile_algorithm(spec: dict, contract: dict, caps: dict, view=None) -> dict
         stream = "\n".join([
             BUILD,
             f"MATCH (a:{label} {{id: $node}}) WHERE NOT a.id IN $deny",
-            f"WITH a, [(a)-[:{_types(relations)}]-(x) WHERE {others} AND NOT x.id IN $deny | id(x)] AS na",
+            # Each neighbour once (RETURN DISTINCT): a pair linked both ways, or by two types, is one
+            # neighbour, so the score is shared neighbours over the neighbours either has (CMP-65).
+            f"WITH a, COLLECT {{ MATCH (a)-[:{_types(relations)}]-(x) WHERE NOT a.id IN $deny AND {others} "
+            "AND NOT x.id IN $deny "
+            "RETURN DISTINCT id(x) } AS na",
             f"MATCH (c:{label}) WHERE c <> a AND NOT c.id IN $deny",
             f"WITH a, na, c ORDER BY c.id LIMIT {node_cap}",
-            f"WITH a, na, c, [(c)-[:{_types(relations)}]-(x) WHERE {others} AND NOT x.id IN $deny | id(x)] AS nc",
+            f"WITH a, na, c, COLLECT {{ MATCH (c)-[:{_types(relations)}]-(x) WHERE NOT c.id IN $deny AND {others} "
+            "AND NOT x.id IN $deny "
+            "RETURN DISTINCT id(x) } AS nc",
             "WITH a, c, gds.similarity.jaccard(na, nc) AS jaccard WHERE jaccard > 0",
             f"RETURN a.id AS node, c.id AS similar, toInteger(round(jaccard * {10 ** SCALE})) AS score"
             f"{_name_of(cls, view, 'c', 'similar')}, {PROV.format(v='c')}, {UNION.format(nodes='[a, c]')}",

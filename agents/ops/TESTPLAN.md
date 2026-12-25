@@ -53,15 +53,18 @@ merge. The engine setting is not switched here; integration does it (`integratio
 The rewrite follows the label map (an ontology class is a node label, its local name; an object
 property a relationship type in upper snake case, `ifp:holdsInstrument` -> `HOLDS_INSTRUMENT`; a
 datatype property a property of the same local name; the entity id the property `id`) and these
-rules (drawing 07, the checker panel; `generated-layout.md` 4.4 as branch 41 writes it):
+rules (`generated-layout.md` 4.4, the closed allow-list, and its section 8, as branch 41 merged them):
 
-- clauses MATCH, OPTIONAL MATCH, WHERE, WITH, RETURN, ORDER BY only; no LIMIT (the compiler adds
-  limit + 1), no CALL or procedure, no write clause, no UNION, no USE; no variable-length pattern
-  (these are look-ups, kind `graph`); values only through `$<parameter>`;
-- the team does not write the `:Build` match, the provenance columns or `$deny`: the compiler adds
+- only what the closed allow-list names (here the clauses MATCH, OPTIONAL MATCH, WHERE, WITH,
+  RETURN, ORDER BY and the functions `abs` and `count`); no LIMIT (`limit_in_template`: the
+  compiler adds limit + 1), no procedure, no write clause, no variable-length pattern (these are
+  look-ups, kind `graph`: `pattern_kind`); every node labelled or between two typed
+  relationships; values only through `$<parameter>`;
+- the team does not write the `:Build` match, the provenance columns (`<var>.source`,
+  `.validFrom`, `.validTo`, `.knownAt` as `_prov_*`, 7.5) or `$deny`: the compiler adds
   them (look-ups get no `$deny`; the query API's output filter stays, as today);
 - RETURN gives the names the `.rq` selects, in its order; an entity as `<var>.id AS <var>` of the
-  node variable of the same name, which is what `provenance_of` and the subject name; a link node
+  node variable of the same name (the `id` of a labelled node, 4.4), which is what `provenance_of` and the subject name; a link node
   of the `.rq` is the relationship itself (named `link`, not returned);
 - a property the `.rq` reads in a triple must be there (`IS NOT NULL`), an OPTIONAL group of the
   `.rq` is an OPTIONAL MATCH with the same conditions, so that both engines give the same rows;
@@ -80,6 +83,10 @@ empty view gives no row, as GROUP BY does in the `.rq`; they stay in their cell.
 `fund_count_by_domicile` the count is made in a WITH, as in the `.rq`'s sub-query, so that the
 RETURN holds no aggregate function.
 
+`contract.yaml` states its `defining_relations` (`generated-layout.md` 4.2 and 7.13), the deny
+expansion of traversals and algorithms; no template here is one, so they take effect only when such
+a template comes: `ifp:holdsInstrument`, `deny: subject` (a holding of a restricted instrument; Ops has no issuers). `sys-sample-dashboard` has none of its own: a system contract uses those of its projection's contract (`generated-layout.md` 7.10).
+
 Parity expectations (`tests/parity/expected/`, written by `python tests/parity/make_expected.py`
 from the generated demo data): every operation of `questions.yaml`, in every cell and wall scope
 of its questions, every row in order, both as the slot returns it (ids, scaled integers) and as
@@ -92,8 +99,8 @@ the query API returns it (decimals restored), with subject, label, statement and
 
 | Level | Case | Where | State |
 |---|---|---|---|
-| L1 | every operation has its `.cypher`; each meets the rules; 35 hostile forms refused (LIMIT, CALL, `gds.util.asNode`, `dbms.*`, write clauses, UNION, USE, SHOW, TERMINATE, LOAD CSV, EXPLAIN, variable length, shortestPath, labels, types and properties outside the contract, a wrong direction, a literal in a pattern, `$deny` in team text, ORDER BY, aggregate rules, decimal scales, avg and division, provenance on an OPTIONAL MATCH) | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
+| L1 | every operation has its `.cypher`; each meets the rules; 64 hostile forms refused, each with its code of section 8 of `generated-layout.md` (LIMIT, CALL, `gds.util.asNode`, `dbms.*`, write clauses, UNION, USE, SHOW, TERMINATE, LOAD CSV, EXPLAIN, variable length, shortestPath, labels, types and properties outside the contract, a wrong direction, a literal in a pattern, `$deny` in team text, ORDER BY, aggregate rules, decimal scales, avg and division, provenance on an OPTIONAL MATCH) | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
 | L1 | the expectations are what the generated data give; they cover every operation of the test questions in every cell and scope; each decimal in both forms, consistently; the slot names are the RETURN names | same | pass |
 | L1 | the compiler's Cypher checker accepts every `.cypher` | `test_the_compilers_checker_accepts_every_cypher_template` | expected to fail until integration/phase-h (branch 43) |
 | L2 | every `.cypher` on Neo4j 5.26.35 Community (the slot image's base, by digest) against the expectations: each build of the generated data loaded as a slot holds it, the compiler's additions done as drawing 07 states them (literal scaling, provenance columns, LIMIT limit + 1; no `:Build` match, one build per database); every value compared with no tolerance | `sh tests/parity/l2/l2.sh` (project `ifp-t49`, no published port, removed at the end) | pass: 16 + 4 cases equal |
-| Integration | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines with these expectations; with `QUERY_ENGINE_ops=neo4j`: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, AOP-01 to AOP-07, and for `sys-sample-dashboard` on `systems-query` (setting name fixed by branch 41) the systems door (QRY-25, QRY-26, EDG-13 to EDG-15), `contract-tests` (QRY-27), the sample system's rounds; every live build of the cell with `slot_no` null, WEB-14 and ART-44 on both pools, LLC-05 and LLC-10; the setting committed and the Ontop slots removed; step 4 again from a clean start | `integration/phase-h` | expected to fail until integration/phase-h |
+| Integration | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines (`tests/parity/TESTPLAN.md`, PAR-15 and PAR-16; these rows serve the L2 of the Cypher, the harness compares with the expected answers of `questions.yaml`); with `QUERY_ENGINE_OPS=neo4j`: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, AOP-01 to AOP-07, and for `sys-sample-dashboard` on `systems-query` (`QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`) the systems door (QRY-25, QRY-26, EDG-13 to EDG-15), `contract-tests` (QRY-27), the sample system's rounds; every live build of the cell with `slot_no` null, WEB-14 and ART-44 on both pools, LLC-05 and LLC-10; the setting committed and the Ontop slots removed; step 4 again from a clean start | `integration/phase-h` | expected to fail until integration/phase-h |

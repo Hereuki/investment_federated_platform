@@ -8,7 +8,8 @@ each case's template runs with its slot parameters. What the compiler adds to a 
 done here the way drawing 07 states it, so that the team text is what runs:
 
 - a decimal literal compared with a scaled property is written at the property's scale;
-- the provenance columns of provenance_of (source, valid_from, valid_to, known_at);
+- the provenance columns of provenance_of (7.5: `<var>.source AS _prov_source`, `<var>.validFrom AS
+  _prov_valid_from`, `<var>.validTo AS _prov_valid_to`, `<var>.knownAt AS _prov_known_at`);
 - LIMIT limit + 1, the cut at the limit and the truncation flag.
 
 The :Build match is left out: the database holds one build only. Then every row is compared
@@ -71,7 +72,7 @@ def compiled(cypher: str, entry: dict, scales: dict) -> str:
     text = cypherlib.literal_scaling(cypherlib.strip(cypher, keep_strings=True), scales).rstrip()
     if entry["provenance_of"]:
         p = entry["provenance_of"]
-        extra = ", ".join(f"{p}.{name} AS _prov_{name}" for name in PROVENANCE)
+        extra = ", ".join(f"{p}.{cypherlib.PROVENANCE_PROPERTIES[name]} AS _prov_{name}" for name in PROVENANCE)
         head, _, tail = text.rpartition("ORDER BY")
         text = f"{head.rstrip()}, {extra}\nORDER BY{tail}"
     return f"{text}\nLIMIT {entry['limit'] + 1}"

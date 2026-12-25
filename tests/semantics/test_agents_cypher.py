@@ -122,74 +122,137 @@ def test_the_bases_meet_the_rules(agent, operation, text):
 
 # (name, agent, operation, the hostile text, the finding code it must give)
 HOSTILE = [
-    ("limit", "risk", "factor_exposure_changes", SLICE + "LIMIT 5\n", "forbidden_cypher"),
-    ("call_procedure", "risk", "factor_exposure_changes",
-     "CALL gds.graph.project('g', 'Portfolio', 'EXPOSURE_OF')\n" + SLICE, "forbidden_cypher"),
-    ("write_clause", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "CREATE (x:Holding)\nRETURN"),
-     "forbidden_cypher"),
-    ("set_clause", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "SET exposure.weeklyChange = 0\nRETURN"),
-     "forbidden_cypher"),
-    ("union", "risk", "factor_exposure_changes", SLICE + "UNION\n" + SLICE, "forbidden_cypher"),
-    ("use_system", "risk", "factor_exposure_changes", "USE system\n" + SLICE, "forbidden_cypher"),
-    ("show_transactions", "risk", "factor_exposure_changes", "SHOW TRANSACTIONS\n", "forbidden_cypher"),
+    # Clauses (generated-layout.md 4.4, the closed allow-list; section 8 codes).
+    ("limit", "risk", "factor_exposure_changes", SLICE + "LIMIT 5\n", "limit_in_template"),
+    ("native_projection", "risk", "factor_exposure_changes",
+     "CALL gds.graph.project('g', 'Portfolio', 'EXPOSURE_OF')\n" + SLICE, "procedure_not_allowed"),
+    ("project_cypher", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "gds.graph.project.cypher('a', 'b') AS factor_name"),
+     "procedure_not_allowed"),
+    ("graph_list", "risk", "factor_exposure_changes", "CALL gds.graph.list()\n" + SLICE, "procedure_not_allowed"),
+    ("call_subquery", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "CALL { MATCH (x:Holding) RETURN x }\nRETURN"),
+     "clause_not_allowed"),
+    ("create", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "CREATE (x:Holding)\nRETURN"),
+     "clause_not_allowed"),
+    ("insert", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "INSERT (x:Holding)\nRETURN"),
+     "clause_not_allowed"),
+    ("set", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "SET exposure.weeklyChange = 0\nRETURN"),
+     "clause_not_allowed"),
+    ("detach_delete", "risk", "factor_exposure_changes", SLICE.replace("RETURN", "DETACH DELETE exposure\nRETURN"),
+     "clause_not_allowed"),
+    ("foreach", "risk", "factor_exposure_changes",
+     SLICE.replace("RETURN", "FOREACH (x IN [1] | REMOVE exposure.id)\nRETURN"), "clause_not_allowed"),
+    ("union", "risk", "factor_exposure_changes", SLICE + "UNION\n" + SLICE, "clause_not_allowed"),
+    ("use_system", "risk", "factor_exposure_changes", "USE system\n" + SLICE, "clause_not_allowed"),
+    ("show_transactions", "risk", "factor_exposure_changes", "SHOW TRANSACTIONS\n", "clause_not_allowed"),
     ("terminate", "risk", "factor_exposure_changes", "TERMINATE TRANSACTIONS 'neo4j-transaction-1'\n",
-     "forbidden_cypher"),
-    ("load_csv", "risk", "factor_exposure_changes", "LOAD CSV FROM 'file:///x' AS line\n" + SLICE, "forbidden_cypher"),
-    ("explain_prefix", "risk", "factor_exposure_changes", "EXPLAIN " + SLICE, "forbidden_cypher"),
+     "clause_not_allowed"),
+    ("create_user", "risk", "factor_exposure_changes", "CREATE USER x SET PASSWORD 'y'\n", "clause_not_allowed"),
+    ("load_csv", "risk", "factor_exposure_changes", "LOAD CSV FROM 'file:///x' AS line\n" + SLICE, "clause_not_allowed"),
+    ("explain_prefix", "risk", "factor_exposure_changes", "EXPLAIN " + SLICE, "clause_not_allowed"),
+    ("cypher_prefix", "risk", "factor_exposure_changes", "CYPHER 5 " + SLICE, "clause_not_allowed"),
+    ("return_star", "risk", "factor_exposure_changes",
+     SLICE.replace("ORDER BY abs(weekly_change) DESC, factor", "").replace("RETURN exposure.id", "RETURN *, exposure.id"),
+     "clause_not_allowed"),
+    ("map_projection", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "factor {.*} AS factor_name"), "clause_not_allowed"),
+    ("regular_expression", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE portfolio.name =~ '.*'"), "clause_not_allowed"),
+    ("match_alone", "risk", "factor_exposure_changes", "MATCH (n)\n" + SLICE, "clause_not_allowed"),
+    ("unlabelled_end", "risk", "factor_exposure_changes",
+     SLICE.replace("(factor:RiskFactor)", "(factor)"), "clause_not_allowed"),
+    ("untyped_relationship", "risk", "factor_exposure_changes",
+     SLICE.replace("<-[:EXPOSURE_OF]-", "<-[]-"), "clause_not_allowed"),
+    # Functions and parameters.
     ("as_node", "risk", "factor_exposure_changes",
-     SLICE.replace("factor.name AS factor_name", "gds.util.asNode(0).name AS factor_name"), "forbidden_cypher"),
+     SLICE.replace("factor.name AS factor_name", "gds.util.asNode(0).name AS factor_name"), "compiler_only_function"),
+    ("jaccard", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "gds.similarity.jaccard([1], [2]) AS factor_name"),
+     "compiler_only_function"),
     ("dbms_function", "risk", "factor_exposure_changes",
-     SLICE.replace("factor.name AS factor_name", "dbms.components() AS factor_name"), "forbidden_cypher"),
+     SLICE.replace("factor.name AS factor_name", "dbms.components() AS factor_name"), "function_not_allowed"),
+    ("start_node", "trading", "instrument_listing",
+     LISTING.replace("venue.name AS venue_name", "startNode(link).name AS venue_name"), "function_not_allowed"),
+    ("properties", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "properties(factor) AS factor_name"), "function_not_allowed"),
+    ("keys", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "keys(factor) AS factor_name"), "function_not_allowed"),
+    ("internal_id", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "elementId(factor) AS factor_name"), "function_not_allowed"),
+    ("range", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE size(range(1, 3)) > 0"), "function_not_allowed"),
+    ("rand", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE rand() > 0"), "function_not_allowed"),
+    ("date_now", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "date() AS factor_name"), "function_not_allowed"),
+    ("deny_in_team_text", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE NOT exposure.id IN $deny"), "compiler_only_function"),
+    ("build_id_in_team_text", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE portfolio.name = $_build_id"), "compiler_only_function"),
+    ("unknown_parameter", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE portfolio.name = $other"), "parameter_mismatch"),
+    # Patterns, labels, properties.
     ("variable_length", "risk", "factor_exposure_changes",
-     SLICE.replace("<-[:EXPOSURE_OF]-", "<-[:EXPOSURE_OF*1..3]-"), "forbidden_cypher"),
+     SLICE.replace("<-[:EXPOSURE_OF]-", "<-[:EXPOSURE_OF*1..3]-"), "pattern_kind"),
     ("shortest_path", "risk", "factor_exposure_changes",
      SLICE.replace("WHERE portfolio.name", "WHERE shortestPath((portfolio)-[:EXPOSURE_OF]-(factor)) IS NOT NULL AND portfolio.name"),
-     "forbidden_cypher"),
-    ("untyped_relationship", "risk", "factor_exposure_changes",
-     SLICE.replace("<-[:EXPOSURE_OF]-", "<-[]-"), "term_outside_contract"),
+     "pattern_kind"),
+    ("build_label", "risk", "factor_exposure_changes", "MATCH (b:Build)\n" + SLICE, "label_not_in_contract"),
+    ("walls_property", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE portfolio.walls IS NULL"), "label_not_in_contract"),
+    ("fastrp_property", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "factor._fastrp AS factor_name"), "label_not_in_contract"),
     ("label_outside_contract", "risk", "factor_exposure_changes",
-     SLICE.replace("(factor:RiskFactor)", "(factor:Client)"), "term_outside_contract"),
+     SLICE.replace("(factor:RiskFactor)", "(factor:Client)"), "label_not_in_contract"),
     ("type_outside_contract", "risk", "factor_exposure_changes",
-     SLICE.replace("[:TO_FACTOR]", "[:SUPPLIES_TO]"), "term_outside_contract"),
+     SLICE.replace("[:TO_FACTOR]", "[:SUPPLIES_TO]"), "label_not_in_contract"),
     ("wrong_direction", "risk", "factor_exposure_changes",
      SLICE.replace("(portfolio:Portfolio {id: $portfolio})<-[:EXPOSURE_OF]-(exposure:FactorExposure)",
                    "(portfolio:Portfolio {id: $portfolio})-[:EXPOSURE_OF]->(exposure:FactorExposure)"), "subject_class"),
-    ("literal_in_pattern", "risk", "factor_exposure_changes",
-     SLICE.replace("{id: $portfolio}", "{id: 'PRT-EU-M001'}"), "forbidden_cypher"),
+    ("map_key_outside_contract", "risk", "factor_exposure_changes",
+     SLICE.replace("{id: $portfolio}", "{id: $portfolio, objective: 'x'}"), "term_outside_contract"),
     ("narrowed_property", "risk", "holding_totals",
      TOTALS.replace("WHERE holding.weightPct IS NOT NULL", "WHERE holding.weightPct IS NOT NULL AND mandate.objective IS NOT NULL"),
      "term_outside_contract"),
-    ("unknown_parameter", "risk", "factor_exposure_changes",
-     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE portfolio.name = $other"), "parameter_mismatch"),
-    ("compiler_parameter", "risk", "factor_exposure_changes",
-     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE NOT exposure.id IN $deny"), "parameter_mismatch"),
+    # What the restriction rule needs, and the team's parity rules.
     ("missing_column", "risk", "factor_exposure_changes",
      SLICE.replace(", factor.name AS factor_name", ""), "column_type"),
     ("entity_as_name", "risk", "factor_exposure_changes",
      SLICE.replace("factor.id AS factor", "factor.name AS factor"), "column_type"),
+    ("provenance_optional", "trading", "instrument_listing",
+     LISTING.replace("MATCH (instrument:Instrument {id: $instrument})-[link:LISTED_ON]->(venue:Venue)",
+                     "MATCH (instrument:Instrument {id: $instrument})\nOPTIONAL MATCH (instrument)-[link:LISTED_ON]->(venue:Venue)"),
+     "column_type"),
+    ("no_order_by", "risk", "factor_exposure_changes",
+     SLICE.replace("ORDER BY abs(weekly_change) DESC, factor", ""), "clause_not_allowed"),
     ("last_order_key", "risk", "factor_exposure_changes",
      SLICE.replace("ORDER BY abs(weekly_change) DESC, factor", "ORDER BY abs(weekly_change) DESC"), "unordered"),
     ("order_by_property", "risk", "factor_exposure_changes",
      SLICE.replace("ORDER BY abs(weekly_change) DESC, factor", "ORDER BY abs(weekly_change) DESC, factor.name"), "unordered"),
+    ("subquery_expression", "risk", "factor_exposure_changes",
+     SLICE.replace("WHERE portfolio.name IS NOT NULL", "WHERE EXISTS { MATCH (portfolio)-[:BENCHMARKED_AGAINST]->(:Benchmark) }"),
+     "not_checked_here"),
+    # Aggregate rules (totals, the cross-region rules carried over).
     ("aggregate_in_lookup", "risk", "factor_exposure_changes",
      SLICE.replace("factor.name AS factor_name", "count(factor) AS factor_name"), "aggregate_rule"),
     ("total_names_entity", "risk", "holding_totals",
      TOTALS.replace("RETURN weight_band,", "RETURN weight_band, mandate.id AS mandate,"), "aggregate_rule"),
     ("total_without_group_size", "risk", "holding_totals",
      TOTALS.replace(", count(holding) AS group_size", ""), "aggregate_rule"),
+    ("total_group_size_not_a_count", "risk", "holding_totals",
+     TOTALS.replace("count(holding) AS group_size", "1 AS group_size"), "aggregate_rule"),
     ("enum_outside_values", "risk", "holding_totals", TOTALS.replace("'other'", "'small'"), "column_type"),
-    ("literal_finer_than_scale", "risk", "holding_totals", TOTALS.replace(">= 3.0", ">= 3.05"), "missing_scale"),
-    ("decimal_without_property", "risk", "holding_totals",
+    # Decimals as scaled integers.
+    ("literal_finer_than_scale", "risk", "holding_totals", TOTALS.replace(">= 3.0", ">= 3.05"), "decimal_expression"),
+    ("float_literal_alone", "risk", "holding_totals",
      TOTALS.replace("WHERE holding.weightPct IS NOT NULL", "WHERE holding.weightPct IS NOT NULL AND 1.5 > 1"),
-     "missing_scale"),
-    ("average", "risk", "holding_totals", TOTALS.replace("count(holding) AS holding_count", "avg(holding.weightPct) AS holding_count"),
-     "forbidden_cypher"),
-    ("division", "risk", "holding_totals", TOTALS.replace("count(holding) AS holding_count", "count(holding) / 2 AS holding_count"),
-     "forbidden_cypher"),
-    ("provenance_optional", "trading", "instrument_listing",
-     LISTING.replace("MATCH (instrument:Instrument {id: $instrument})-[link:LISTED_ON]->(venue:Venue)",
-                     "MATCH (instrument:Instrument {id: $instrument})\nOPTIONAL MATCH (instrument)-[link:LISTED_ON]->(venue:Venue)"),
-     "column_type"),
+     "decimal_expression"),
+    ("average", "risk", "holding_totals",
+     TOTALS.replace("count(holding) AS holding_count", "avg(holding.weightPct) AS holding_count"), "function_not_allowed"),
+    ("decimal_division", "risk", "holding_totals",
+     TOTALS.replace("WHERE holding.weightPct IS NOT NULL", "WHERE holding.weightPct / 2 > 1"), "decimal_expression"),
+    ("decimal_to_string", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "toString(exposure.weeklyChange) AS factor_name"), "decimal_expression"),
 ]
 
 
@@ -201,6 +264,45 @@ def test_a_hostile_cypher_form_is_refused(name, agent, operation, text, code):
     )
 
 
+# Forms the closed allow-list admits; the lint must not refuse them.
+ALLOWED = [
+    ("entity_parameter_column", "risk", "factor_exposure_changes",
+     SLICE.replace("portfolio.id AS portfolio,", "$portfolio AS portfolio,")),
+    ("literal_in_node_map", "risk", "factor_exposure_changes",
+     SLICE.replace("(factor:RiskFactor)", "(factor:RiskFactor {name: 'Stand-in Value Factor'})")),
+    ("integer_arithmetic", "risk", "holding_totals",
+     TOTALS.replace("WHERE holding.weightPct IS NOT NULL", "WHERE holding.weightPct IS NOT NULL AND 4 / 2 = 2")),
+    ("common_property", "trading", "instrument_listing",
+     LISTING.replace("AND venue.name IS NOT NULL", "AND venue.name IS NOT NULL AND link.validFrom IS NOT NULL")),
+    ("allowed_function", "risk", "factor_exposure_changes",
+     SLICE.replace("factor.name AS factor_name", "toUpper(coalesce(factor.name, '')) AS factor_name")),
+]
+
+
+@pytest.mark.parametrize(("name", "agent", "operation", "text"), ALLOWED, ids=[case[0] for case in ALLOWED])
+def test_a_form_the_allow_list_admits_is_not_refused(name, agent, operation, text):
+    findings = _lint(agent, operation, text)
+    assert not findings, f"{name}: {[(f.code, f.message) for f in findings]}"
+
+
+@pytest.mark.parametrize("agent", SWITCHED)
+def test_a_switched_contract_states_its_defining_relations(agent):
+    """generated-layout.md 4.2 and 7.13: the deny expansion of the contract (traversals and algorithms only)."""
+    document = agentlib.contract(agent)
+    entries = document.get("defining_relations")
+    assert entries, f"agents/{agent}/contract.yaml has no defining_relations"
+    assert not agentlib.check_contract(agent, document, {op: {".rq", ".yaml", ".cypher"} for op in document["operations"]})
+
+
+def test_a_defining_relation_outside_the_contract_is_refused():
+    document = agentlib.patched(agentlib.contract("ops"), {"defining_relations": [{"relation": "ifp:issuedBy", "deny": "subject"}]})
+    findings = agentlib.check_contract("ops", document, {op: {".rq", ".yaml"} for op in document["operations"]})
+    assert "deny_expansion_rule" in agentlib.codes(findings)
+    document = agentlib.patched(agentlib.contract("ops"), {"defining_relations": [{"relation": "ifp:heldIn", "deny": "both"}]})
+    findings = agentlib.check_contract("ops", document, {op: {".rq", ".yaml"} for op in document["operations"]})
+    assert "deny_expansion_rule" in agentlib.codes(findings)
+
+
 def test_a_comment_or_a_text_cannot_hide_or_fake_a_clause():
     """Words inside comments and texts are not read as clauses (and texts are no labels)."""
     text = "// LIMIT 5, CALL dbms.listConfig(), CREATE\n" + TOTALS
@@ -210,7 +312,7 @@ def test_a_comment_or_a_text_cannot_hide_or_fake_a_clause():
 @pytest.mark.xfail(strict=False, reason="expected to fail until integration/phase-h: the compiler's Cypher "
                                         "checker (branch 43, generated-layout.md 4.4 of branch 41) checks these files")
 def test_the_compilers_checker_accepts_every_cypher_template():
-    checker = importlib.import_module("compiler.cypher")  # noqa: F841 - branch 43 provides it
+    parser = importlib.import_module("ifp_common.cypher")  # noqa: F841 - the shared parser of branch 43
     raise AssertionError("run the compiler's checker on every .cypher here once branch 43 is merged")
 
 # --- Decimals as scaled integers ---------------------------------------------------------------

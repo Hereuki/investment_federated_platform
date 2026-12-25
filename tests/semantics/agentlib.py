@@ -416,6 +416,13 @@ def check_contract(agent: str, document: dict, operations_found: dict[str, set[s
             if term(text) not in class_properties(cls):
                 out.append(Finding("unknown_term", f"terms.properties: {cls_text} has no property {text}"))
 
+    # From branch 43: the deny expansion names relations of this contract only (deny_expansion_rule).
+    for entry in document.get("defining_relations") or []:
+        if entry.get("relation") not in (document["terms"].get("relations") or []) or \
+                entry.get("deny") not in ("subject", "object"):
+            out.append(Finding("deny_expansion_rule", f"defining_relations: {entry} is not a relation of the "
+                                                      f"contract with deny subject or object"))
+
     listed_operations = document["operations"]
     if len(set(listed_operations)) != len(listed_operations):
         out.append(Finding("duplicate", "operations: a name is listed twice"))

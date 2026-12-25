@@ -14,6 +14,12 @@ Terms used here:
   build, shown as "N items are outside your view".
 - **Queue worker**: a program that takes one job at a time from a queue. This service has no
   API of its own beyond health; it is driven by the queue in `registry-api`.
+- **Pool**: the slots of one engine. A cell has the Ontop pool (`ontop-slot-<nn>`, until branch 54)
+  and, from branch 44, the Neo4j pool (`neo4j-slot-<nn>`, drawing 07). A build goes to the pool of
+  its agent's engine, and to both while that agent switches (`api/registry-api.md`, section 3).
+- **Export**: the build's staging tables written as CSV files, sorted by id, for a Neo4j slot to
+  import (section 6a). The build schema in `serving-db` stays the load source and is still read by
+  the query API (vectors, series, the identity probe, the deny expansion).
 
 ## 1. Purpose
 
@@ -21,7 +27,9 @@ Terms used here:
 registry queue one at a time and, for each: selects the rows of one wall scope and region from
 the system of record, weights and analyses them, embeds text chunks, copies everything into a
 new schema, locks it, assigns it to a free slot, tests it and switches it live. It never answers
-a question, and it never copies a row from outside the scope it was asked for.
+a question, and it never copies a row from outside the scope it was asked for. It never reads
+restrictions either (`api/registry-api.md`, test 11): every build holds a restricted entity if
+the record does, and the query side withholds it.
 
 ## 2. Runs as
 
@@ -49,12 +57,13 @@ Who may call it: nobody. `allowed_calls` has no row with this service as callee.
 | `IFP_PW_BUILDER` | string | required | role `builder` (creates and fills a build schema) |
 | `IFP_PW_BUILD_VERIFIER` | string | required | role `build_verifier` (the independent publish check; read-only) |
 | `REGISTRY_URL`, `SESSION_URL`, `OPA_URL`, `CATALOG_URL`, `AUDIT_URL`, `EMBEDDING_URL` | string | required | callees |
-| `SLOT_URL_TEMPLATE` | string | required | `http://ontop-slot-{nn}-<cell>:8000`; `{nn}` is the slot number with two digits |
-| `SLOTS_DIR` | string | `/run/ifp/slots` | assignment files: `slot-<nn>/assignment.json` |
+| `SLOT_URL_TEMPLATE` | string | required | `http://ontop-slot-{nn}-<cell>:8000` (the Ontop pool, until branch 54); `{nn}` is the slot number with two digits |
+| `GRAPH_SLOT_URL_TEMPLATE` | string | `http://neo4j-slot-{nn}-<cell>:8000` | the Neo4j pool (from branch 44). From branch 54 its value moves into `SLOT_URL_TEMPLATE` and this setting goes |
+| `SLOTS_DIR` | string | `/run/ifp/slots` | assignment files: `slot-<nn>/assignment.json` (the Ontop pool, until branch 54); from branch 44 also `neo4j-slot-<nn>/assignment.json` and `neo4j-slot-<nn>/export/` (section 6a) |
 | `BUILD_CREDS_DIR` | string | `/run/ifp/build-creds` | credential files: `<build_id>.json` |
 | `BUILD_ROW_CAP` | integer | `50000` | platform cap on rows per build |
 | `BUILDER_POLL_SECONDS` | integer | `2` | pause between looks at the queue |
-| `BUILDER_SLOT_READY_TIMEOUT_SECONDS` | integer | `180` | wait for a slot to serve a new assignment |
+| `BUILDER_SLOT_READY_TIMEOUT_SECONDS` | integer | `180` | wait for a slot to serve a new assignment. A Neo4j slot's whole load sequence took 74 to 85 s at `build_row_cap` (measured, branch 40, runbook 3.6), so the same value holds |
 | `SLOT_DRAIN_SECONDS` | integer | `30` | how long a replaced build's slot keeps serving before it is emptied |
 | `BUILDER_EMBED_BATCH` | integer | `32` | texts per call to the embedding server |
 | `BUILDER_MAX_ATTEMPTS` | integer | `3` | tries of one request when a dependency fails during the build |
@@ -75,7 +84,7 @@ All registry routes are in `api/registry-api.md`. One loop, forever:
 | 5 | Audit `build.started`. It must be accepted before any row is read | `audit-service` |
 | 6 | Post the lineage event `START` (job `build.<projection>.<wall scope>`) | `catalog-api` `POST /v1/lineage` |
 | 7 | The five build steps (section 5) | databases, `catalog-api`, `embedding` |
-| 8 | Lock, assign to a slot, test (sections 6 and 7) | `serving-db`, `registry-api`, slot, `session-service` |
+| 8 | Lock, assign to a slot, test (sections 6 and 7); for the Neo4j pool also export, membership record and load (section 6a). A projection whose engine is `both` gets one slot in each pool and passes the tests in both before step 9 | `serving-db`, `registry-api`, slot, `session-service` |
 | 9 | Switch live; audit `build.published`; lineage `COMPLETE`; drain the replaced slot | `POST /v1/builds/{id}/publish` |
 | 10 | On any failure after step 5: clean up (section 8), tell the registry, audit `build.failed`, lineage `FAIL` | `POST /v1/builds/{id}/fail` |
 
@@ -157,8 +166,10 @@ fixed iteration counts):
 | `scores` | `score` | `pagerank` (damping 0.85, 50 iterations), `degree`, or `community` (label propagation in id order, 20 rounds); `rank` 1 = highest value |
 
 Every derived row passes the same `walls_in_scope` check, so it cannot carry a wall from outside.
-These three kinds of table have no ontology terms in the first build and are not in the Ontop
-mapping: no template reads them (`generated-layout.md`, 4.3).
+These three kinds of table have no ontology terms in the first build and are not in the
+Ontop mapping (until branch 54): no template reads them (`generated-layout.md`, 4.3). They are never
+exported to a Neo4j slot either (section 6a; drawing 07): they stay in staging, so no build-time
+influence escapes the restriction rule and no centrality is served.
 
 ### Step 4 - embed
 
@@ -215,14 +226,38 @@ In this order:
 |---|---|---|
 | 1 | Make a password | 32 random bytes as base64url (43 characters) |
 | 2 | Lock the build | `SELECT ctl.lock_build('<build_id>', '<password>')` as `builder`. From now on nobody who can sign in can change the build; the reader role `r_<hex>` exists |
-| 3 | Reserve a slot | `POST /v1/builds/{build_id}/reserve-slot` gives `slot_no` and `generation`. `409 no_free_slot`: the build fails with `no_free_slot` |
-| 4 | Write the credential file | `BUILD_CREDS_DIR/<build_id>.json` (`tokens.md`, section 6): written as `<build_id>.json.tmp`, flushed, renamed; owner 10001, mode `0440` |
-| 5 | Write the assignment file | `SLOTS_DIR/slot-<nn>/assignment.json` with `state: assigned`, the registry's `generation`, `mapping` = the projection's contract, the reader's credentials: written as `assignment.json.tmp`, flushed, renamed; owner 10001, mode `0440` |
-| 6 | Wait for the slot | poll `GET {slot}/v1/status` (assertion audience `ontop-slot-<nn>`) every second until `state` is `ready` and `generation` and `build_id` are the ones written. `assignment_invalid`, `failed`, or no success within `BUILDER_SLOT_READY_TIMEOUT_SECONDS`: the build fails with `slot_not_ready` |
+| 3 | Reserve a slot | `POST /v1/builds/{build_id}/reserve-slot` gives `slot_no` and `generation`. `409 no_free_slot`: the build fails with `no_free_slot`. From branch 44 the body names the pool (`{ "pool": "ontop" }` until branch 54, or `"neo4j"`), taken from the claim's `state.engine`; with `both`, once per pool |
+| 4 | Write the credential file | `BUILD_CREDS_DIR/<build_id>.json` (`tokens.md`, section 6): written as `<build_id>.json.tmp`, flushed, renamed; owner 10001, mode `0440`. A build on the Neo4j pool needs it too: the query API reads the staging tables as `r_<hex>` |
+| 5 | Write the assignment file | `SLOTS_DIR/slot-<nn>/assignment.json` (an Ontop slot, until branch 54) with `state: assigned`, the registry's `generation`, `mapping` = the projection's contract, the reader's credentials: written as `assignment.json.tmp`, flushed, renamed; owner 10001, mode `0440`. A Neo4j slot: section 6a |
+| 6 | Wait for the slot | poll `GET {slot}/v1/status` (assertion audience `ontop-slot-<nn>`, until branch 54; `neo4j-slot-<nn>` for the Neo4j pool) every second until `state` is `ready` and `generation` and `build_id` are the ones written. `assignment_invalid`, `failed`, or no success within `BUILDER_SLOT_READY_TIMEOUT_SECONDS`: the build fails with `slot_not_ready` (a Neo4j slot whose load sequence failed: `slot_load_failed`) |
 
 Emptying a slot (after a failed build, a replaced build's grace period, or an expired build):
-`POST /v1/slots/{n}/release` gives the new `generation`; the builder then writes
-`{ "version": 1, "generation": <n>, "slot_no": <n>, "state": "idle" }` the same atomic way.
+`POST /v1/slots/{n}/release` (from branch 44 with `?pool=`) gives the new `generation`; the
+builder then writes `{ "version": 1, "generation": <n>, "slot_no": <n>, "state": "idle" }` the
+same atomic way. A freed Neo4j slot then deletes its data volume, transaction logs and log files
+and runs no JVM (`api/neo4j-supervisor.md`); the builder deletes the slot's `export/` folder if
+anything is left in it.
+
+### 6a. Publish to a Neo4j slot (drawing 07, from branch 44)
+
+For a build that goes to the Neo4j pool (the projection's engine is `neo4j`, or `both`), steps 1
+to 4 of section 6 are the same; then, in this order:
+
+| # | Action | Detail |
+|---|---|---|
+| 5n | Export | as the build's own reader `r_<hex>` (the builder made its password in step 1; `builder` has no right left after the lock), read the tables the export plan `generated/builder/<projection>.export.json` names (`generated-layout.md`, 7.6): every `n_` and `e_` table and the `:Build` row from `build_identity`. `d_`, `score`, `reach_`, `chunk` and `tick_slice` are never exported. Each table becomes one CSV file, rows sorted by id (by start id, end id and id for a relationship file), with the headers the plan gives, into `SLOTS_DIR/neo4j-slot-<nn>/export/`, written under a temporary folder name and renamed when complete; owner 10001, mode `0440`. A decimal column is written as a scaled integer (value x 10^scale, the scale from the plan); a value outside the 64-bit integer range fails the build with `decimal_out_of_range` |
+| 6n | Membership record | the build's entity ids (every `id` of every exported node file, sorted, without duplicates) are sent with `PUT /v1/builds/{build_id}/membership` (`api/registry-api.md`, 5.16). The ids come from the build's own tables, never from a restriction |
+| 7n | Write the assignment file | `SLOTS_DIR/neo4j-slot-<nn>/assignment.json` (format `tokens.md`, section 6): `state: assigned`, the registry's `generation`, the build's identity, and a Neo4j password made for this build (32 random bytes as base64url). The password is written only here; it never leaves the slot container after that, and the builder keeps no copy once the file is renamed |
+| 8n | Wait for the load | poll `GET {graph slot}/v1/status` as in step 6 until `state` is `ready` (step 7 of the slot's load sequence: import with one thread, start writable, indexes, FastRP, the read-only restart, the `:Build` check) with this `generation` and `build_id`. `failed` or `assignment_invalid`: `slot_load_failed`; no success within `BUILDER_SLOT_READY_TIMEOUT_SECONDS`: `slot_not_ready` |
+| 9n | Delete the export | `SLOTS_DIR/neo4j-slot-<nn>/export/` is deleted as soon as the slot is `ready`, and on any failure after 5n. The CSV is never a third copy of the build at rest |
+
+Then the publish tests of section 7, in the Neo4j form. A build of a projection in state `both`
+has both slots loaded and tested before the switch; one failure fails the build in both pools.
+
+**Rollback** of a `previous` build onto a Neo4j slot needs a full reload: its schema and reader
+role are kept, so the builder exports it again (5n to 9n) into the reserved slot. It is slower
+than a rollback on Ontop (until branch 54): an import, FastRP and two JVM starts, 74 to 85 s at
+`build_row_cap` (measured, branch 40, runbook 3.6). No second copy is kept warm.
 
 ## 7. Publish tests
 
@@ -240,8 +275,30 @@ Structural tests:
 | S4 | `build_verifier` | the schema and every table are owned by `build_owner`; `builder` holds no right on them | yes |
 | S5 | the new `r_<hex>` | `SELECT` on a table of every **other** build schema on the server | refused by the database for each |
 | S6 | the new `r_<hex>` | `SELECT` on its own tables works; `INSERT` into one is refused | yes |
-| S7 | through the slot, build-test session | the identity probe (`generated/templates/_platform/identity_probe.json`, SPARQL form) with the build's own values | `true` |
-| S8 | through the slot, build-test session | the same probe with another build id | `false` |
+| S7 | through the slot, build-test session | the identity probe (`generated/templates/_platform/identity_probe.json`, SPARQL form; Ontop, until branch 54) with the build's own values | `true` |
+| S8 | through the slot, build-test session | the same probe with another build id (Ontop, until branch 54) | `false` |
+
+**The Neo4j form** (from branch 44; drawing 07, "Publish tests (extended)"). S1 to S6 above stay
+as they are: the staging schema is still the load source and the query API still reads it as
+`r_<hex>`. A build on a Neo4j slot runs, in addition, these tests through the slot's supervisor
+(`POST /v1/run`, `api/neo4j-supervisor.md`) with the build-test session and **platform
+templates** only (`generated/templates/_platform/`, written by the compiler; never a team
+template). They replace S7 and S8 for that slot. The drawing's "S1/S2 become the Neo4j wall
+recount; S5-S8 the slot refusals" is S1n to S8n:
+
+| # | Signed in as | Test | Must hold |
+|---|---|---|---|
+| S1n | through the slot | `_platform/publish_walls`: nodes and relationships whose `walls` holds an element that is not among the build's walls (the walls the registry gave for the scope) | 0 |
+| S2n | through the slot | `_platform/publish_residency`: nodes and relationships whose `residency` is not `GLOBAL` and not this cell's region | 0 |
+| S3n | through the slot, and `build_verifier` on staging | `_platform/publish_counts`: nodes per label and relationships per type equal the staging row counts of the exported tables; exactly one `:Build` node | equal; one |
+| S4n | through the slot | `_platform/build_node`: the `:Build` node's `buildId`, `projection`, `wallScope`, `region`, `asOf`, `knownAt` equal the `build_identity` row (the four values and the time pair) | equal |
+| S5n | another Neo4j slot of the pool | this build's build-test session sent to a slot that serves another build (or is idle) | 403 `slot_assignment_mismatch` (or 503 `slot_idle`) |
+| S6n | through the slot | `_platform/write_probe`: the one platform template that tries a write; the supervisor admits it only with a `build_test` session | the write is refused by Neo4j (the database is read-only): the supervisor answers `write_refused = true` |
+| S7n | through the slot | `_platform/build_node` with the build's own `build_id` in the body | 200, one row |
+| S8n | through the slot | the same with another `build_id` in the body; and a body that carries Cypher text | 409 `build_identity_mismatch`; 422 `cypher_not_accepted` |
+
+The builder still reads no restriction: the tests run without `deny`. A failed Neo4j test fails
+the build with `publish_test_failed`, in every pool it was reserved in.
 
 Question tests (standing builds): every question of the test form
 `generated/questions/<agent>.tests.json` (the agent whose contract has this projection;
@@ -252,7 +309,10 @@ written to a log, an audit payload or a database, and never leaves this service.
 
 1. fill the compiled template `generated/templates/<contract>/<expect.operation>.json` with
    `expect.parameters` and the four identity values, exactly as the query API does;
-2. run it through the slot (`POST /v1/sparql`, with `build_id`);
+2. run it through the slot (`POST /v1/sparql`, with `build_id`; Ontop, until branch 54). On a
+   Neo4j slot: `POST /v1/run` with the template id, `build_id` and the parameters encoded as the
+   query API encodes them (decimals scaled), no `deny`; a template whose `engines` does not list
+   `neo4j` is skipped on that slot and run on the Ontop slot (until branch 54) of a `both` build;
 3. the test passes if: for every entry of `expect.facts`, some result row holds all its
    `values`, contains every text of its `contains` in the named column, and has every value of
    its `provenance` in the `?_prov_` columns (`data_product` in `?_prov_source`, `valid_from`
@@ -265,16 +325,20 @@ an `entity` column by the id at the end of the returned address, a `decimal` col
 number, `integer` and `boolean` by value, a `dateTime` as a moment (the slot returns
 `2026-12-18T06:00:00+00:00` where the contract writes `...Z`), every other column as exact
 text. The routine is `ifp_common.questions.matches(entry, rows, template)` (`tokens.md`, 8.12),
-shared with the tests of the query API.
+shared with the tests of the query API. On a Neo4j slot an `entity` column is the id itself, and a
+`decimal` column comes back as a scaled integer, restored with the column's scale
+(`ifp_common.decimals`) before it is compared; provenance comes from the provenance columns the
+compiler inserts.
 
 The build-test session: asked from `session-service` once per build with
 `POST /v1/build-test-sessions` (assertion only; body
 `{ "projection": "risk", "wall_scope": "eu-m001", "time_pair": { "mode": "latest" } }`;
-`api/session-service.md`, 5.6). The token has kind `build_test`, audience `ontop-slot`, `sub`
-`service:projection-builder`, lifetime 900 seconds, and carries the build's `projection`,
-`wall_scope` and `region`, so that the slot's admission check passes for this build and no
-other. When the tests are over the builder closes it (`POST /v1/sessions/{sid}/close`, reason
-`work_done`).
+`api/session-service.md`, 5.6). The token has kind `build_test`, audience `ontop-slot` (until branch 54; the Neo4j slots accept it during the migration), `sub` `service:projection-builder`,
+lifetime 900 seconds, and carries the build's `projection`, `wall_scope` and `region`, so that the
+slot's admission check passes for this build and no other. One session serves the tests on both
+slots of a `both` build. From branch 54 the audience is `graph-slot`; the supervisors accept both
+for one build-test lifetime (900 s) after `session-service` switches. When the tests are over the
+builder closes it (`POST /v1/sessions/{sid}/close`, reason `work_done`).
 
 Any failed test: the build fails with `publish_test_failed`; `build.failed` carries
 `publish_tests_failed` (a count) and the ids of the failed tests in the log, never a fact value.
@@ -287,13 +351,15 @@ Switch (all tests passed):
    writes `build.switched`.
 2. Audit `build.published`; lineage `COMPLETE` (inputs: `product:<id>` of every source used;
    output: `build:<projection>/<wall scope>`; facet `ifp_walls` = the build's walls).
-3. If a build was replaced: after `SLOT_DRAIN_SECONDS` empty its slot (section 6). Its schema
-   and reader role stay (it is the `previous` build); its credential file stays.
+3. If a build was replaced: after `SLOT_DRAIN_SECONDS` empty its slots, in every pool
+   (section 6). Its schema and reader role stay (it is the `previous` build); its credential file
+   stays.
 
 Clean-up after a failure, in this order (each step is safe to repeat):
 
 1. `POST /v1/builds/{build_id}/fail`;
-2. if a slot was reserved: empty it (release, idle assignment file);
+2. if a slot was reserved, in either pool: empty it (release, idle assignment file); delete the
+   Neo4j slot's `export/` folder if it is still there;
 3. remove `BUILD_CREDS_DIR/<build_id>.json`;
 4. drop the schema: `SELECT ctl.drop_build('<build_id>')` if it was locked, else
    `DROP SCHEMA "<build_id>" CASCADE` as `builder`;
@@ -301,12 +367,17 @@ Clean-up after a failure, in this order (each step is safe to repeat):
 
 Failure codes written to the registry (`reg.build.failure_code`): `row_cap_exceeded`,
 `source_not_registered`, `embedding_dimension_mismatch`, `no_free_slot`, `slot_not_ready`,
-`publish_test_failed`, `dependency_unavailable`, `internal_error`.
+`publish_test_failed`, `dependency_unavailable`, `internal_error`; from branch 44 also
+`slot_load_failed` and `decimal_out_of_range` (section 6a). A membership record refused by the
+registry is `internal_error` (the ids come from the build itself, so it is a fault).
+
+The membership record is not removed on failure or retirement: the registry keeps it as long as
+the audit trail (`api/registry-api.md`, 5.16).
 
 ## 9. Retiring builds
 
-For every build the registry lists as due (`GET /v1/builds/due-for-retire`): empty its slot if
-it has one; remove its credential file; `SELECT ctl.drop_build('<build_id>')`;
+For every build the registry lists as due (`GET /v1/builds/due-for-retire`): empty its slots if
+it has any (in either pool); remove its credential file; `SELECT ctl.drop_build('<build_id>')`;
 `POST /v1/builds/{build_id}/retire`; audit `build.retired` with `reason` `replaced` (an older
 `previous` build), `expired` (a requested build past its 24 hours) or `failed`.
 
@@ -337,7 +408,8 @@ Reconciliation at start and once an hour: compare `ctl.list_builds()` with the r
 | a schema the registry does not know, or knows as `retired` | drop it; audit `build.retired`, reason `orphan` |
 | an unlocked schema of the claimed build | drop it; the request is built again |
 | a credential file with no live, testing or previous build | remove it |
-| a slot file that disagrees with the registry's slot row | rewrite it from the registry if the credential file of that build exists; otherwise write it idle, log `live_build_unservable` at level error and queue a rebuild of that standing build |
+| a slot file that disagrees with the registry's slot row | rewrite it from the registry if the credential file of that build exists; otherwise write it idle, log `live_build_unservable` at level error and queue a rebuild of that standing build. A Neo4j slot file is never rewritten for a build: rewriting it would start a new load without an export, so the slot is written idle, `live_build_unservable` is logged, and a standing rebuild is queued (a full load of section 6a) |
+| an `export/` folder of a Neo4j slot outside a running build | deleted |
 
 ## 10. Builds on request for an earlier date
 
@@ -352,25 +424,27 @@ The same steps, with these differences:
 | Tags | wall tags, entitlements and restrictions are today's |
 | Tests | structural only |
 | Life | 24 hours from `live_at`, then retired; no `previous` build is kept. The command `expire` (section 14) ends it earlier |
-| Slot | one of the two spare slots, and only while both are idle: `no_free_slot` otherwise. So one requested build is live at a time per cell |
+| Slot | one of the two spare slots, and only while both are idle: `no_free_slot` otherwise. So one requested build is live at a time per cell. During the migration (until branch 54) the rule holds per pool: a requested build needs two idle slots in every pool its projection publishes to (the Ontop pool keeps its 2 spares, the Neo4j pool has its 2 extra spares), so "Build one" works for agents on either engine |
 | Live values | not part of any build; `latest_value` is refused for a fixed time pair by the query API |
 
 ## 11. Calls it makes
 
 | Callee | Credential | What |
 |---|---|---|
-| `registry-api` | assertion | the routes of section 4; `GET /v1/builds` and `POST /v1/build-requests` for the refresh and `rebuild`; `POST /v1/builds/{build_id}/expire` |
+| `registry-api` | assertion | the routes of section 4; `GET /v1/builds` and `POST /v1/build-requests` for the refresh and `rebuild`; `POST /v1/builds/{build_id}/expire`; from branch 44 `PUT /v1/builds/{build_id}/membership` |
 | `opa` | assertion (not verified by `opa`) | `POST /v1/data/ifp/build` |
 | `catalog-api` | assertion | `GET /v1/source-stamps`, `POST /v1/lineage` |
 | `audit-service` | assertion | `release.loaded`, `build.started`, `build.published`, `build.failed`, `build.retired` |
 | `session-service` | assertion | `POST /v1/build-test-sessions`, `POST /v1/sessions/{sid}/close`: one build-test session per build |
-| `ontop-slot-*` | assertion; + build-test session for queries | `GET /v1/status`, `POST /v1/sparql` |
+| `ontop-slot-*` (until branch 54) | assertion; + build-test session for queries | `GET /v1/status`, `POST /v1/sparql` |
+| `neo4j-slot-*` (from branch 44; `topology.md` allowed call 106) | assertion; + build-test session for the publish tests | `GET /v1/status`, `POST /v1/run` with platform templates and the question tests |
 | `embedding` | none | `POST /embed` |
 | `record-db` | role `builder_reader` | step 1, step 5 |
-| `serving-db` | roles `builder`, `build_verifier`, and the new `r_<hex>` for S5 and S6 | steps 1 to 5, lock, tests, drop |
+| `serving-db` | roles `builder`, `build_verifier`, and the new `r_<hex>` for S5, S6, the export and the membership ids | steps 1 to 5, lock, tests, export, drop |
 
-It owns no table. Files it writes: `SLOTS_DIR/slot-<nn>/assignment.json`,
-`BUILD_CREDS_DIR/<build_id>.json` (formats: `tokens.md`, section 6).
+It owns no table. Files it writes: `SLOTS_DIR/slot-<nn>/assignment.json` (Ontop, until branch 54), `SLOTS_DIR/neo4j-slot-<nn>/assignment.json` and `SLOTS_DIR/neo4j-slot-<nn>/export/` (from
+branch 44), `BUILD_CREDS_DIR/<build_id>.json` (formats: `tokens.md`, section 6; the export:
+`generated-layout.md`, 7.6).
 
 ## 12. Audit events
 
@@ -465,9 +539,33 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
 | 39 | chunk text: a placeholder with no target; one with two targets; a decimal of scale 1 stored as `4.50` | an empty text in its place; both values in id order joined by `, `; `4.5`. `chunk_id` is `<profile>:<class>/<id>` |
 | 40 | the image and the logs | the image holds `questions/<agent>.tests.json` for the five agents and no routing form; a failed question test writes its id to the log and to `build.failed`, and no expected or returned value |
 
+Cases added for drawing 07 (Neo4j replaces the virtual graph). The last column is the branch
+that makes the case pass; the plan's ids are in `docs/test-plans/projection-builder.md`.
+
+| # | Case | Expected | Branch |
+|---|---|---|---|
+| 41 | a platform test build published to a Neo4j spare (engine `neo4j` for a test projection) | export sorted by id as `r_<hex>`; the membership record written; the slot reaches `ready`; S1 to S6 and S1n to S8n pass; the build goes live with `graph_slot_no` set and `slot_no` null; `export/` is gone | 44 |
+| 42 | the export plan's tables | only `n_` and `e_` files and the `:Build` row; no `d_`, `score`, `reach_`, `chunk` or `tick_slice` file; every file sorted; the same build exported twice gives the same bytes | 44 |
+| 43 | a decimal of a build beyond the 64-bit integer range once scaled (test hook) | `decimal_out_of_range`; the slot emptied; `export/` deleted; schema dropped | 44 |
+| 44 | **barrier** (S1n, the Neo4j wall recount): a node with a wall outside the scope is put into the export by a test hook after the staging checks passed | S1n counts 1; `publish_test_failed`; the old build stays live | 44 |
+| 45 | **barrier** (S2n): a node with `residency` `US` in an EU build (test hook in the export) | S2n counts 1; `publish_test_failed` | 44 |
+| 46 | S3n and S4n: a relationship file cut short; a `:Build` row with another `known_at` (test hooks) | `publish_test_failed` each | 44 |
+| 47 | **barrier** (S5n to S8n, the slot refusals): this build's session on another slot; the write probe; another `build_id`; a body with Cypher text | 403 `slot_assignment_mismatch`; `write_refused = true`; 409 `build_identity_mismatch`; 422 `cypher_not_accepted` | 44 |
+| 48 | the slot's load sequence fails (an export file the importer refuses) | `slot_load_failed`; slot emptied; `export/` deleted; the old build stays live | 44 |
+| 49 | a projection with engine `both`: a standing build | two slots reserved (one per pool); tests pass in both; one switch; the build has `slot_no` and `graph_slot_no`; a failure on the Neo4j slot fails the build in both pools | 44 (on a test projection); 47 on Research |
+| 50 | requested build with engine `both` and 1 idle Neo4j slot | refused `no_free_slot`; nothing created | 44 |
+| 51 | **barrier**: the builder and restrictions | the builder never calls `GET /v1/restrictions` (registry case 11, 403 if it did); a build holds the restricted entity `ISS-GL-0042` when the record does; its membership record lists it | 44 |
+| 52 | rollback of a `previous` build onto a Neo4j slot | the previous schema is exported again; the slot loads it; structural tests pass; `build.switched` with `rollback: true` | 44 |
+| 53 | a freed Neo4j slot (switch, failure, expiry) | idle assignment written; the slot's data volume, transaction logs and log files are deleted; no JVM runs | 44 |
+| 54 | determinism (case 26 for Neo4j, the drawing's "test 26"): one build loaded twice, on two slots | equal FastRP vectors on every node; equal Louvain, Leiden and WCC partitions (compared as partitions) | 44 |
+| 55 | question tests on a Neo4j slot: a decimal column (`weight_pct`), an entity column, the provenance columns | values restored from scaled integers compare as numbers; pass as on Ontop (until branch 54) | 47 (expected to fail until 47: no team template has a Cypher form before) |
+| 56 | the build-test session on a Neo4j slot | audience `ontop-slot` accepted until branch 54; from branch 54 `graph-slot`, and `ontop-slot` for 900 s after the switch, then refused | 44; 54 |
+| 57 | reconciliation: a stray `export/` folder; a Neo4j slot file that disagrees with the registry | deleted; written idle, `live_build_unservable`, a standing rebuild queued | 44 |
+| 58 | logs and audit fields of a Neo4j publish | no Neo4j password, no exported value, no entity id of the membership record | 44 |
+
 ## Choices made here
 
-- The builder runs question tests itself through the slot (it has no route to the query API), so
+- The builder runs question tests itself through the slot (Ontop until branch 54, then Neo4j; it has no route to the query API), so
   its image also holds `generated/templates/`, and it fills a template with the same routine as
   the query API, `ifp_common.templates.fill` (`generated-layout.md`, 7.1).
 - The manifest is written before the lock and therefore states the tests to be run with
@@ -494,3 +592,16 @@ new data) and by `rebuild`. No command is needed to keep a running stack usable.
   tests are held by this image only.
 - A replaced build keeps its credential file while it is the `previous` build, so a rollback
   needs no new password.
+- (Branch 41, drawing 07) A Neo4j slot loads from CSV files the builder exports, as the build's
+  own reader and after the lock, sorted by id, into the slot's sub-path of `<cell>-slots`; the
+  builder deletes them once the slot is ready or the build failed. Only `n_` and `e_` tables and
+  the `:Build` row are exported.
+- (Branch 41) The staging schema stays and keeps S1 to S6; the Neo4j copy gets its own checks,
+  S1n to S8n, through the supervisor with platform templates only. The write check is the platform
+  template `_platform/write_probe`.
+- (Branch 41) A build goes to the pool(s) the claim's `state.engine` names; while its agent
+  switches it is loaded and tested in both pools before one switch.
+- (Branch 41) The builder sends each build's sorted entity ids to the registry; it still never
+  reads restrictions.
+- (Branch 41) A Neo4j password is made per build and written only into the slot's assignment
+  file; rollback and a lost slot mean a full reload, never a kept second copy.

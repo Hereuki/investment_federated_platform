@@ -9,8 +9,9 @@ Terms used here:
   removes all of them and so resets the platform.
 - **Idempotent**: safe to run again; the second run finds its work done and changes nothing.
 
-This file covers six jobs. Every one is idempotent, has no listener and is called by nobody.
-The data jobs `seed-data`, `ref-publish` and `ingest-batch` are in `api/ingest.md`.
+This file covers six jobs, and from branch 46 the two steward loaders (section 7). Every one is
+idempotent, has no listener and is called by nobody. The data jobs `seed-data`, `ref-publish`
+and `ingest-batch` are in `api/ingest.md`.
 
 | Job | Exists | Image | Does |
 |---|---|---|---|
@@ -20,11 +21,13 @@ The data jobs `seed-data`, `ref-publish` and `ingest-batch` are in `api/ingest.m
 | `model-fetch` | once | `ifp/model-fetch` (`services/model-fetch/`) | downloads the two model files |
 | `first-builds-<cell>` | per cell | `ifp/first-builds` (`services/first-builds/`) | queues the standing builds and reports how they went |
 | `welcome` | once | `ifp/welcome` (`services/welcome/`) | waits for the doors and prints the banner |
+| `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | per cell, from branch 46 (profile `steward-neo4j`; default start from branch 53) | `ifp/steward-loader` (`services/steward-loader/`) | copy the record's current slice for the steward instances (drawing 07) |
 
 Order (`topology.yaml`, `depends_on`): `preflight`, `volumes-init` and `volumes-init-<cell>`
 start first, with nothing to wait for. `keys-init-<cell>` waits for `volumes-init-<cell>`;
 `model-fetch` for `volumes-init`. `first-builds-<cell>` waits for ingestion and the services a
-build needs. `welcome` waits for every job of both cells and for the doors.
+build needs. `welcome` waits for every job of both cells and for the doors. The steward loaders
+wait for `ingest-batch-<cell>` (section 7).
 
 Common rules: logs are JSON lines as everywhere (`README.md`, 4.5), except the text `preflight`
 and `welcome` print for a person. No job writes an audit event (none of them is allowed to call
@@ -48,8 +51,9 @@ No network, no volume, 64 MiB, runs as uid 10001.
 
 | Variable | Type | Default | Meaning |
 |---|---|---|---|
-| `PREFLIGHT_MIN_MEMORY_GB` | integer | `32` | warn below this much memory |
+| `PREFLIGHT_MIN_MEMORY_GB` | integer | `32` until branch 43; `81` from branch 44; `73` from branch 54 | warn below this much memory. From branch 44 it is the host figure the owner accepted on 2026-12-25 (`topology.md` 7.1): 81 GiB for Docker during the migration, 73 GiB after it |
 | `PREFLIGHT_MIN_DISK_GB` | integer | `30` | warn below this much free disk |
+| `PREFLIGHT_MIN_CPUS` | integer | `5` (from branch 44) | warn below this many processors: the Neo4j slots and `local-llm` then share processors (no disjoint sets; `api/neo4j-supervisor.md`) |
 
 ### Inputs
 
@@ -82,6 +86,22 @@ GB means 2^30 bytes, one decimal. Docker reports a little less memory than its o
 says (the Linux kernel keeps some for itself), so a Docker set to exactly "32 GB" gets the
 memory warning. That is accepted: the warning is a line of text and nothing stops.
 
+**From branch 44** (drawing 07) the memory text names the host figure, and the job warns when
+fewer than `PREFLIGHT_MIN_CPUS` processors are visible:
+
+```
+WARNING: Docker has only 62.7 GB of memory. The platform is sized for 81 GB during the Neo4j
+         migration (73 GB after it) and needs at least 81 GB.
+         Containers may be stopped by the system and answers will be slow.
+         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+WARNING: Docker has only 4 processors. The Neo4j slots and the local model will share them,
+         so answers that run a graph algorithm will be slower.
+```
+
+The figure follows `PREFLIGHT_MIN_MEMORY_GB` ("sized for 81 GB during the Neo4j migration" from
+branch 44; from branch 54 "sized for 73 GB"). The owner raises Docker's memory to about 84 GiB
+before the switch branches (`docs/design/left-out.md`, item 24).
+
 ### Exit codes
 
 Always 0, also when a value cannot be read (it then prints
@@ -107,7 +127,8 @@ Runs as root (the only in-house container that does), with the capabilities `CHO
 | Variable | Type | Default | Meaning |
 |---|---|---|---|
 | `VOLUMES_INIT_SCOPE` | string | required | `global` or `cell` |
-| `VOLUMES_INIT_SLOTS` | integer | `10` | cell scope: number of slot folders |
+| `VOLUMES_INIT_SLOTS` | integer | `10` | cell scope: number of Ontop slot folders (until branch 54) |
+| `VOLUMES_INIT_GRAPH_SLOTS` | integer | `0` until branch 43; `10` from branch 44 | cell scope: number of Neo4j slot folders `neo4j-slot-<nn>/` (always the largest Neo4j pool, so a switch branch changes no job setting; an unused folder stays empty) |
 | `VOLUMES_INIT_UID`, `VOLUMES_INIT_GID` | integer | `10001` | the owner to set |
 | `IFP_CELL` | string | cell scope: required | used in log lines only |
 
@@ -125,7 +146,8 @@ Scope `cell`:
 | Mount | Folders | Mode |
 |---|---|---|
 | `/vol/keys` (volume `<cell>-keys`) | `private/`, one `private/<identity>/` for every identity, `public/`, `public/assertion/`, `public/session/`, `public/envelope/` | private folders `0700`, public folders `0755` |
-| `/vol/slots` (`<cell>-slots`) | `slot-01/` ... `slot-<VOLUMES_INIT_SLOTS>/` (two digits) | `0750` |
+| `/vol/slots` (`<cell>-slots`) | `slot-01/` ... `slot-<VOLUMES_INIT_SLOTS>/` (two digits; Ontop, until branch 54); from branch 44 also `neo4j-slot-01/` ... `neo4j-slot-<VOLUMES_INIT_GRAPH_SLOTS>/` (the builder writes `assignment.json` and `export/` inside) | `0750` |
+| `/vol/steward-ro-copy` (`<cell>-steward-ro-copy`), `/vol/steward-allwalls-copy` (`<cell>-steward-allwalls-copy`), from branch 46 | `.`, `a/`, `b/` | `0750` |
 | `/vol/build-creds` (`<cell>-build-creds`) | `.` | `0750` |
 | `/vol/landing` (`<cell>-landing`) | `.` | `0755` |
 | `/vol/audit-anchor` (`<cell>-audit-anchor`) | `.` | `0700` |
@@ -139,7 +161,11 @@ folder under `systems/`. The list is one generated file, `deploy/compose/identit
 
 Rules: an existing folder keeps its content; ownership and mode are set again on the folders
 listed (not on files inside, which their writers own already); nothing is ever deleted. Volumes
-of third-party images (databases, Kafka) are not touched.
+of third-party images (databases, Kafka) are not touched. Nor are the Neo4j data volumes
+(`<cell>-neo4j-slot-<nn>-data` and the four steward data volumes, from branches 44 and 46): the
+image `ifp/neo4j-slot` holds `/slot` owned by 10001, and Docker gives a new, empty named volume
+the owner of the image path it is mounted on* (to be checked in branch 42; if it does not hold,
+this job mounts them too).
 
 ### Exit codes
 
@@ -219,8 +245,11 @@ All randomness comes from the operating system's secure source.
 }
 ```
 
-Services that only verify (`ontop-slot-01` ... `ontop-slot-10`, `ontop-steward`,
-`ontop-steward-allwalls`, `audit-anchor`) get no key. No key value is ever logged; the job logs
+Services that only verify (until branch 54: `ontop-slot-01` ... `ontop-slot-10`,
+`ontop-steward`, `ontop-steward-allwalls`; from branch 44 `neo4j-slot-01` ... `neo4j-slot-10` and
+from branch 46 `neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`,
+`neo4j-steward-allwalls-b`; `audit-anchor`) get no key. The two steward loaders call no service
+and get no key either. No key value is ever logged; the job logs
 counts: `{"event": "keys_ready", "detail": {"present": 0, "created": 42}}`.
 
 ### Exit codes
@@ -422,6 +451,15 @@ their state").
    inside the time limit.
 3. Poll `GET /v1/build-requests/{request_id}` for each request every `FIRST_BUILDS_POLL_SECONDS`
    until every one is `done`, `failed` or `refused`, or the time limit has passed.
+
+**Builds on either engine** (drawing 07, from branch 44). The job does not know engines: it
+queues the same requests, and a request is `done` when its build is live, on whichever pool or
+pools its projection publishes to (`REGISTRY_ENGINE_<PROJECTION>`, `api/registry-api.md`). A
+build of a switching agent is live only after it passed in both pools, so it may take longer
+(a Neo4j load takes 74 to 85 s at `build_row_cap`, measured in branch 40). Up to branch 46
+every standing build is on Ontop (its pool exists until branch 54), and JFB-06 is unchanged;
+from branch 47 the switched agents' builds are on Neo4j slots. The banner's "Views built" counts
+live builds the same way on both engines.
 4. Write the status file after step 2 and after every change (temporary name, then rename), so
    it is always complete JSON.
 
@@ -565,6 +603,104 @@ cause this; it tells a developer who starts the image by hand what is wrong.
 
 ---
 
+## 7. `steward-loader-ro-<cell>` and `steward-loader-allwalls-<cell>` (from branch 46)
+
+### Purpose
+
+Drawing 07, steward route: stewards ask free-form read-only Cypher of two steward copies of the
+record, each copy loaded into one of two instances (`a` and `b`, active and standby; the
+instances and their supervisor in steward mode: `api/neo4j-supervisor.md`). A loader reads the
+record's current slice with **one** database role and writes one copy into **one** volume. Two
+loaders, so that no container holds both credentials or can write the all-walls copy where data
+stewards read (review of revision 5, M5).
+
+| Loader | Reads as | Writes | Read by |
+|---|---|---|---|
+| `steward-loader-ro-<cell>` | `steward_ro` (rows behind no wall, no quarantine) | `<cell>-steward-ro-copy` | `neo4j-steward-a-<cell>` (sub-path `a/`), `neo4j-steward-b-<cell>` (`b/`) |
+| `steward-loader-allwalls-<cell>` | `steward_allwalls` (every row and `stw.rejected_record`) | `<cell>-steward-allwalls-copy` | `neo4j-steward-allwalls-a-<cell>` (`a/`), `neo4j-steward-allwalls-b-<cell>` (`b/`) |
+
+They replace allowed calls 55 and 56 (the steward Ontop endpoints reading the record, until branch 54) by allowed calls 109 and 110 (`topology.md`, section 6), from branch 53 in the
+default start.
+
+### Runs as
+
+Job (exits; restart `no`). Network `<cell>-record-steward` only (members: `record-db-<cell>`
+and the two loaders from branch 53). Its own copy volume at `/copy` (read-write); no other
+volume, no key (it calls no in-house service). 256 MiB*; uid 10001; read-only root, `/tmp` a
+memory file system. Waits for `volumes-init-<cell>` completed, `record-db-<cell>` healthy and
+`ingest-batch-<cell>` completed. Profile `steward-neo4j` from branch 46 (with the four steward
+instances, so the default start does not grow before the switch); default start from branch 53.
+
+### Settings
+
+| Variable | Type | Default | Meaning |
+|---|---|---|---|
+| common settings | | | `IFP_SERVICE=steward-loader-ro` or `steward-loader-allwalls` |
+| `STEWARD_COPY_ROLE` | string | required | `steward_ro` or `steward_allwalls`: the role this loader expects; it goes with `IFP_SERVICE` (`-ro` with `steward_ro`), else exit 2 |
+| `RECORD_DB_HOST`, `RECORD_DB_PORT`, `RECORD_DB_NAME` | | required, `5432`, `record` | |
+| `RECORD_DB_USER` | string | required | the role it signs in as (`steward_ro` or `steward_allwalls`) |
+| `IFP_PW_STEWARD_RO` or `IFP_PW_STEWARD_ALLWALLS` | string | required | the one password of its role; the other is not set in this container |
+| `COPY_DIR` | string | `/copy` | the copy volume |
+
+### What a run does
+
+1. Connect to `record-db` as its role (first connection retried for at least 60 s), open one
+   read-only transaction, isolation `REPEATABLE READ`, and read `SELECT current_user`. The
+   **load stamp** records that value, never the setting: it is the role whose row-level security
+   really applied (review of revision 6, R4). If it is not `STEWARD_COPY_ROLE` the loader writes
+   nothing and exits 2 (a wiring fault); the instance's own check is the barrier behind it.
+2. Read the source stamp: the largest `recorded_at`, and the `batch_id` of that row, over every
+   `stw` view its role may read (`data-model.md`, 2.9; for `steward_allwalls` this includes
+   `stw.rejected_record`). No new view is needed: both roles may read these columns.
+3. Read `stamp.json` of `a/copy/` and `b/copy/`. If the newer of the two has the same source
+   stamp and was loaded today (UTC), there is nothing to do: exit 0 (a second `docker compose
+   up` changes nothing). The date rule is there because the views are a current slice
+   (`:as_of = current_date`): a copy freezes the slice at its load, and every steward answer
+   shows the load time.
+4. Otherwise choose the target: the sub-path without a copy, else the one whose copy is older.
+   That is the standby: `steward-query` sends new queries to the ready instance with the newer
+   load stamp, so the older instance has none but those still running.
+5. Write the copy into `<target>/copy.tmp/`: one CSV file per class view (nodes) and per relation
+   view (relationships), every row of the current slice with its columns (walls, residency,
+   valid_from, valid_to, known_at, source included), sorted by id (relationships by start id,
+   end id, id), decimals as scaled integers (scales from `generated/graph/label_map.json`); the
+   `steward_allwalls` copy also writes the quarantine rows as nodes `:RejectedRecord`. Then
+   `stamp.json`: `{ "version": 1, "role": "<current_user>", "loaded_at": "<the transaction's
+   start, UTC>", "batch": "<batch_id of step 2>", "recorded_up_to": "<the largest recorded_at of step 2>",
+   "row_counts": { ... } }`, written last.
+6. Rename `<target>/copy/` away, rename `copy.tmp/` to `copy/`, delete the old folder. Files
+   owner 10001, mode `0440`.
+
+The instance that mounts the target sees a new `stamp.json`, lets its running queries end
+(state `draining`, at most the transaction timeout), imports the copy with one thread, starts
+read-only and checks that its `:LoadStamp` equals `stamp.json` and that `role` is its own
+`STEWARD_COPY_ROLE`; a copy stamped with the other role is refused (state `failed`) and the
+instance keeps no data from it (`api/neo4j-supervisor.md`).
+
+**Triggered by each ingest batch.** Every run of `ingest-batch-<cell>` is followed by both
+loaders through Compose (`depends_on: ingest-batch-<cell>: completed`): at every start, and when
+a person runs a batch again: `docker compose up ingest-batch-<cell> steward-loader-ro-<cell>
+steward-loader-allwalls-<cell>` reloads the standby copies, and `steward-query` moves to them
+once they are ready (`api/ingest.md`, "The steward reload trigger"). Nothing runs on a timer.
+
+The copies hold what the steward views hold. The `steward_ro` copy holds no walled row and no
+quarantine row (barrier suite parts 4 and 5 search both copy volumes and the four data volumes).
+A copy stays on its volume until the next load into that sub-path replaces it.
+
+### Exit codes
+
+Always 0, also when the record cannot be read in time (it then logs `copy_failed` and leaves
+both copies as they were), so that `welcome` is never held back by the steward route. Exit 2 for
+bad settings (a role that does not go with `IFP_SERVICE`, a missing password, a missing
+`/copy/a` or `/copy/b`) and for a `current_user` that is not `STEWARD_COPY_ROLE` (step 1). A failed run leaves no `copy.tmp/` behind at the next run (it is deleted
+first).
+
+Known limit: if the instance with the newer copy has failed to load, the loader still writes into
+the older sub-path, so both instances may be loading at once; `steward-query` then answers 503
+`steward_copy_unavailable` until one is ready (`api/query-api.md`).
+
+---
+
 ## Test plan
 
 Each job has unit tests in its own folder, run with `docker build --target test`.
@@ -577,6 +713,7 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 2 | 15.6 GB memory | the memory warning with the two numbers; exit 0 |
 | 3 | 12 GB disk | the disk warning; exit 0 |
 | 4 | `/proc/meminfo` unreadable | "could not read"; exit 0 |
+| 4a | from branch 44: 62.7 GB memory; 84 GB; 4 processors | the warning names 81 GB; OK; the processor warning; exit 0 each |
 
 `volumes-init`:
 
@@ -587,6 +724,7 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 7 | scope `global` | `llm/` and `embedding/` under the models volume |
 | 8 | unknown scope | exit 2 |
 | 9 | after the job, a container running as uid 10001 | can write into its own key folder, its slot folder, the status folder |
+| 9a | from branch 44 and 46: scope `cell` | ten `neo4j-slot-<nn>/` folders; `a/` and `b/` in both copy volumes |
 
 `keys-init`:
 
@@ -599,7 +737,7 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 14 | the two cells | share no key value |
 | 15 | system with `public_key.pem` | its public key is copied; no private key is made for it |
 | 16 | public key present, private key missing (not a system) | exit 1; nothing written |
-| 17 | verify-only services | no private folder content for `ontop-slot-*`, `ontop-steward*`, `audit-anchor` |
+| 17 | verify-only services | no private folder content for `ontop-slot-*`, `ontop-steward*` (until branch 54), `neo4j-slot-*`, `neo4j-steward*`, `steward-loader-*`, `audit-anchor` |
 | 18 | log output | no key material |
 
 `model-fetch` (against a local stub of the download host):
@@ -625,6 +763,21 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 30 | registry down for the whole time | all `pending`, `timed_out: true`; exit 0 |
 | 31 | file writes | the file is valid JSON at every moment (rename only); it holds no business content |
 | 32 | calls | only `registry-api`, each with a fresh assertion of identity `first-builds` |
+| 32a | from branch 44: a projection with engine `both`; with engine `neo4j` | the request is `live` only once the registry says `done`; the status file and the banner count it like any other |
+
+The steward loaders (against a PostgreSQL test container with the record's steward roles and
+views; the full plan is `docs/test-plans/steward-loader.md`, STL ids):
+
+| # | Case | Expected |
+|---|---|---|
+| 40 | first run on empty copy volumes | the copy in `a/copy/`, `stamp.json` last, `role` = `current_user`; `b/` empty |
+| 41 | run again, nothing new | nothing written; exit 0 |
+| 42 | a new batch (a row with a later `recorded_at`); then another | the copy in `b/`; then in `a/` again (the older) |
+| 43 | `steward-loader-ro` wired with `RECORD_DB_USER=steward_allwalls` and that role's password | `current_user` is `steward_allwalls`: nothing written, exit 2. (A copy stamped `steward_allwalls` placed by hand in the `steward_ro` volume is refused by the instance: STL case) |
+| 44 | **barrier**: the `steward_ro` copy | holds no row with a wall and no quarantine row; no wall marker of the seed data |
+| 45 | `IFP_SERVICE=steward-loader-ro` with `STEWARD_COPY_ROLE=steward_allwalls` | exit 2 |
+| 46 | `record-db` down for the whole run | exit 0, `copy_failed` logged, both copies unchanged |
+| 47 | logs | no row value, no password |
 
 `welcome` (against a stub door):
 
@@ -670,6 +823,16 @@ file has changed.
   `(still building: ...)`, `<CELL> unknown`.
 - The banner names a failed build; its reason (the `failure_code` of the status file) is in
   the `banner` log line on stderr (`failed_builds`), so the banner keeps its fixed layout.
+- (Branch 41, drawing 07) `preflight` warns below the accepted host figure from branch 44 (81 GB
+  during the migration, 73 GB from branch 54) and below 5 processors (no disjoint processor sets
+  for the Neo4j slots and `local-llm`).
+- (Branch 41) The two steward loaders are Compose jobs, one role and one volume each, run after
+  every `ingest-batch` through `depends_on`; they need no key, write into the older instance's
+  sub-path, stamp `current_user`, and always exit 0 (apart from bad settings), like
+  `first-builds`. Jobs are not counted in the memory budget, so they do not change the accepted
+  ceiling.
+- (Branch 41) `first-builds` does not know engines; a request is `done` when its build is live in
+  every pool its projection publishes to.
 - With `IFP_LOCAL_ROUTE=stub` the banner says `local model: stub (IFP_LOCAL_ROUTE=stub)`: the
   readiness check cannot tell a stand-in from a model, so `welcome` is told the route by
   Compose (`WELCOME_LOCAL_ROUTE`), as it is told whether the hosted route is on.

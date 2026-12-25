@@ -22,6 +22,7 @@ RUN mkdir -p /out/policy /out/catalog \
  && cp -R /src/generated/templates /out/templates \
  && cp -R /src/generated/openapi /out/openapi \
  && cp -R /src/generated/mcp /out/mcp \
+ && if [ -d /src/generated/graph/deny ]; then mkdir -p /out/graph && cp -R /src/generated/graph/deny /out/graph/deny; fi \
  && chmod -R u=rwX,go=rX /out
 
 # ---- service: the files of this image.
@@ -50,6 +51,8 @@ COPY generated/policy/bundle /opt/opa/bundle
 COPY generated/questions /opt/test-data/questions
 COPY services/query-api/checks /app/checks
 COPY services/query-api/tests /app/tests
+# the parity suite's harness (branch 45), run here on a fixture Cypher version of the slice
+COPY tests/parity/parity.py /app/tests/parity.py
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests
 

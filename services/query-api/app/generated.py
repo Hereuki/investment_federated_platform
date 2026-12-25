@@ -9,6 +9,9 @@
     /app/generated/release.json                        the release fingerprint (7.9)
     /app/generated/catalog/glossary.json               which classes describe a person (audit
                                                        payload subjects, api/audit-service.md 4.3)
+    /app/generated/graph/deny/<contract>.json          the deny expansion per contract (from branch
+                                                       45; generated-layout.md 7.13); absent until
+                                                       the compiler writes it (branch 43)
 
 Everything is read once at start. A missing or unreadable file, or files that do not fit
 together, stop the start (GeneratedProblem): no request could be answered safely without them.
@@ -67,6 +70,7 @@ class Generated:
     release: dict
     person_classes: frozenset[str]
     served: frozenset[str] = field(default_factory=frozenset)
+    deny: dict[str, dict] = field(default_factory=dict)   # graph/deny/<contract>.json by contract
 
     # ------------------------------------------------------------------ reading
 
@@ -133,8 +137,13 @@ class Generated:
         kind = CALLER_KIND_OF_MODE.get(mode)
         served = frozenset(name for name, contract in contracts.items()
                            if kind is not None and (contract.get("caller") or {}).get("kind") == kind)
+        deny: dict[str, dict] = {}
+        deny_dir = os.path.join(folder, "graph", "deny")
+        for name in sorted(os.listdir(deny_dir)) if os.path.isdir(deny_dir) else []:
+            if name.endswith(".json"):
+                deny[name[: -len(".json")]] = _read(os.path.join(deny_dir, name))
         generated = cls(contracts, templates, probe, openapi, schemas, components, tools, policy, release,
-                        person_classes, served)
+                        person_classes, served, deny)
         generated.check()
         return generated
 
@@ -191,6 +200,28 @@ class Generated:
 
     def caps(self) -> dict:
         return self.policy["ifp"]["caps"]
+
+    def template_id(self, contract: str, operation: str) -> str:
+        """The id a Neo4j slot supervisor knows the compiled Cypher of a template by (drawing 07:
+        POST /v1/run by template id only): `template_id` of the compiled template, by default
+        <contract>/<operation>."""
+        template = self.templates[(contract, operation)]
+        return str(template.get("template_id") or f"{contract}/{operation}")
+
+    def deny_expansion(self, contract: str) -> dict:
+        """graph/deny/<contract>.json (generated-layout.md 7.13): {"contract", "rounds", "steps":
+        [{"relation", "deny": "subject" | "object", "sql": "... = ANY($1::text[])"}]}. A contract
+        with a traversal or algorithm template must have it (its steps may be []); a step without
+        its one parameter is refused at start."""
+        document = self.deny.get(contract)
+        steps = document.get("steps") if isinstance(document, dict) else None
+        rounds = document.get("rounds") if isinstance(document, dict) else None
+        if (document is None or document.get("contract") != contract or not isinstance(steps, list)
+                or isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 0
+                or not all(isinstance(step, dict) and isinstance(step.get("sql"), str) and "$1" in step["sql"]
+                           and step.get("deny") in ("subject", "object") for step in steps)):
+            raise GeneratedProblem(f"graph/deny/{contract}.json is missing or cannot be used")
+        return document
 
     def release_fields(self) -> dict:
         """The fields of release.loaded (api/query-api.md, 10)."""

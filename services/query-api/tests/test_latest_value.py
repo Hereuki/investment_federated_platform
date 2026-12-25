@@ -125,7 +125,8 @@ def test_qry16_case_20_latest_value_is_one_fact_labelled_live(instance, live):
     assert fact["provenance"] == {
         "data_product": "market.ticks", "owner": "market-data", "valid_from": event_time[:10], "valid_to": None,
         "known_at": stored["known_at"].strftime("%Y-%m-%dT%H:%M:%SZ"), "quality_score": "1.000",
-        "freshness_ok": True, "synthetic": True}
+        "freshness_ok": True, "synthetic": True, "walls": None}  # walls: from branch 45 (tokens.md 4.4)
+    assert fact["marks"] == [] and body["engine"] is None and body["completion"] is None
     assert live.asked == [("TICK-INS-GL-0001", ["M-EU-001"])]
 
 

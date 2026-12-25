@@ -67,8 +67,9 @@ def test_case_1_38_the_slice_answers_a_signed_envelope_with_eight_facts(instance
                                 "label": "Mandate M-EU-001 portfolio / Momentum"}
     assert first["provenance"] == {"data_product": "derived.factor_exposures", "owner": "risk-data",
                                    "valid_from": "2026-12-18", "valid_to": None, "known_at": "2026-12-18T18:00:00Z",
-                                   "quality_score": "1.000", "freshness_ok": True, "synthetic": True}
-    assert first["live"] is False
+                                   "quality_score": "1.000", "freshness_ok": True, "synthetic": True,
+                                   "walls": None}  # walls: from branch 45 (tokens.md 4.4)
+    assert first["live"] is False and first["marks"] == []
     assert facts[-1]["values"]["weekly_change"] == "0.00"  # case 36: a zero with the column's scale
     # step 6 and 16: query.opened (with the session token), then query.closed with the envelope
     assert instance.audit.types() == ["query.opened", "query.closed"]

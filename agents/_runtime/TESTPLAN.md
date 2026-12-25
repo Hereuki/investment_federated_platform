@@ -12,7 +12,9 @@ is a real process.
 |---|---|
 | ART-01, case 2 (REST part) | `test_runs.py::test_art01_model_mode_calls_the_requested_operation_and_hands_back_the_envelope_unchanged` |
 | ART-02, case 1 | `test_runs.py::test_art02_guided_slice_question_picks_factor_exposure_changes_with_the_portfolio`, `test_art02_a_question_of_another_scope_or_cell_is_never_matched`; `test_plan.py` (the choice itself) |
-| ART-03 | `test_runs.py::test_art03_a_question_matching_no_template_calls_nothing`, `test_art03_a_matching_question_without_an_identifier_guesses_no_parameter` |
+| ART-03 | `test_runs.py::test_art03_a_question_matching_no_template_calls_nothing`, `test_art03_a_matching_question_without_an_identifier_guesses_no_parameter` (since branch 39 the gateway refuses such a run `no_approved_query`: `services/llm-gateway` `test_runs.py::test_no_approved_query_*`) |
+| branch 39, time fixed (ATR-05) | `test_plan.py::test_a_fixed_time_pair_takes_the_entry_written_for_it`, `test_the_latest_time_pair_never_takes_an_entry_for_an_earlier_date`, `test_a_fixed_time_pair_without_an_entry_for_it_takes_the_latest_entries`; `test_runs.py::test_the_token_s_time_mode_picks_the_routing_entry_written_for_it` (the token's `tp.mode`, not the body's) |
+| branch 39, plain variants (plan item C) | `test_plan.py::test_plain_variants_are_the_same_word`, `test_a_plural_in_the_question_meets_a_singular_in_a_routing_entry` |
 | ART-04 | `test_runs.py::test_art04_a_tool_outside_the_contract_is_never_called` |
 | ART-05, case 7 | `test_runs.py::test_art05_a_refusal_of_the_query_api_is_handed_back_with_its_reason`, `test_case7_validation_failed_in_model_mode_is_handed_back_under_its_request_id` |
 | ART-06, case 6 | `test_runs.py::test_art06_cancel_a_run_in_progress`, `test_case6_cancel_an_unknown_run_is_404` |

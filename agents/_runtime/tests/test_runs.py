@@ -547,3 +547,26 @@ def test_case9_the_stream_never_holds_answer_text_a_fact_value_or_a_parameter_va
     # The logs neither (README 4.5): no question, no parameter, no fact.
     logs = capfd.readouterr()
     assert [value for value in forbidden if value and (value in logs.out or value in logs.err)] == []
+
+
+def test_the_token_s_time_mode_picks_the_routing_entry_written_for_it(world):
+    """Branch 39 (generated-layout.md 4.5, api/agent-runtime.md 7): the slice question has a second
+    routing entry with time fixed; a run whose session token has a fixed time pair calls that
+    entry's operation, a run with the latest time pair the slice's. The token's tp counts, not the
+    body's time_pair (which says latest in both runs)."""
+    path = f"{world.team_dir}/generated/questions/risk.json"
+    document = json.load(open(path, encoding="utf-8"))
+    [entry] = [e for e in document["questions"] if e["id"] == "risk-slice"]
+    document["questions"].append(dict(entry, id="risk-slice-fixed", time="fixed", use=["routing"],
+                                      expect={"operation": "portfolio_overview",
+                                              "parameters": {"portfolio": "PRT-{CELL}-M001"}}))
+    json.dump(document, open(path, "w", encoding="utf-8"))
+    fixed = {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-01T00:00:00Z"}
+    for tp, operation in ((fixed, "portfolio_overview"), (None, "factor_exposure_changes")):
+        world.query.calls.clear()
+        token, claims = world.session(tp=tp)
+        world.gateway.open(claims)
+        status, events, _ = world.start(token, world.body(claims))
+        assert status == 200 and done(events)["outcome"] == "final", events
+        assert [(c["operation"], c["parameters"]) for c in world.query.calls] == [
+            (operation, {"portfolio": "PRT-EU-M001"})], world.query.calls

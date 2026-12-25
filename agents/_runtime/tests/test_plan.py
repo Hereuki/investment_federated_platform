@@ -165,3 +165,74 @@ def test_a_routing_entry_naming_an_operation_outside_the_contract_is_still_refus
     json.dump(form, open(path, "w", encoding="utf-8"))
     with pytest.raises(TeamProblem):
         load_team("trading", "rest", folder)
+
+
+# ---------------------------------------------------------------- branch 39: time fixed (layout 4.5)
+
+
+def _with_fixed_entry(risk):
+    """The slice question with a second entry for an earlier date that names another operation."""
+    import dataclasses
+
+    [slice_entry] = [e for e in risk.questions if e["id"] == "risk-slice"]
+    fixed = dict(slice_entry, id="risk-slice-fixed", time="fixed", use=["routing"],
+                 expect={"operation": "portfolio_overview", "parameters": {"portfolio": "PRT-{CELL}-M001"}})
+    return dataclasses.replace(risk, questions=[*risk.questions, fixed])
+
+
+def test_a_fixed_time_pair_takes_the_entry_written_for_it(risk):
+    from app.plan import choose as choose_
+
+    team = _with_fixed_entry(risk)
+    plan = choose_(team, SLICE_QUESTION, cell="eu", scope="m001", cross_region=False, limit=4, time_mode="fixed")
+    assert [(c.operation, c.parameters, c.reason) for c in plan.choices] == [
+        ("portfolio_overview", {"portfolio": "PRT-EU-M001"}, "same_question")]
+
+
+def test_the_latest_time_pair_never_takes_an_entry_for_an_earlier_date(risk):
+    from app.plan import choose as choose_
+
+    team = _with_fixed_entry(risk)
+    for kwargs in ({"time_mode": "latest"}, {}):  # the default is latest
+        plan = choose_(team, SLICE_QUESTION, cell="eu", scope="m001", cross_region=False, limit=4, **kwargs)
+        assert [(c.operation, c.parameters) for c in plan.choices] == [
+            ("factor_exposure_changes", {"portfolio": "PRT-EU-M001"})]
+
+
+def test_a_fixed_time_pair_without_an_entry_for_it_takes_the_latest_entries(risk):
+    """No entry of the question is written for an earlier date: all of them are taken, as before."""
+    from app.plan import choose as choose_
+
+    plan = choose_(risk, SLICE_QUESTION, cell="eu", scope="m001", cross_region=False, limit=4, time_mode="fixed")
+    assert [(c.operation, c.parameters) for c in plan.choices] == [
+        ("factor_exposure_changes", {"portfolio": "PRT-EU-M001"})]
+
+
+# ---------------------------------------------------------------- branch 39: plain variants (plan item C)
+
+
+def test_plain_variants_are_the_same_word():
+    from app.plan import forms, shared
+
+    assert forms("issuers") == {"issuers", "issuer"} and forms("classes") == {"classes", "classe", "class"}
+    assert forms("its") == {"its"} and forms("class") == {"class"} and forms("gross") == {"gross"}
+    assert shared({"issuers", "database"}, {"issuer", "profile"}) == 1
+    assert shared({"issuer"}, {"issuers"}) == 1 and shared({"funds"}, {"fund"}) == 1
+    assert shared({"issue"}, {"issuer"}) == 0  # a different word is not a variant
+
+
+def test_a_plural_in_the_question_meets_a_singular_in_a_routing_entry(risk):
+    """The words of a question are matched with their plain variants: "exposures" and "exposure"
+    are one word, so a reworded question still finds its operation by shared words."""
+    chosen, _ = choose(risk, "Largest factor exposure of mandate PRT-EU-M001 portfolios")
+    assert ("portfolio_factor_exposures", {"portfolio": "PRT-EU-M001"}) in chosen
+
+
+def test_the_closing_mark_of_a_sentence_does_not_make_another_question(risk):
+    from app.plan import normalise
+
+    assert normalise("Count all funds") == normalise("count all funds ?") == normalise("COUNT  all funds.")
+    assert normalise("Is it?") != normalise("Is it so?")
+    chosen, plan = choose(risk, "which factor exposures moved most this week in mandate m-eu-001")
+    assert chosen == [("factor_exposure_changes", {"portfolio": "PRT-EU-M001"})]
+    assert [c.reason for c in plan.choices] == ["same_question"]

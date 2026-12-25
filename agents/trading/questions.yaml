@@ -17,6 +17,8 @@
 # - trading-q3: the one fact is live; its value lies between 43.38 and 53.02
 #   and its event time within the last 60 seconds. With a fixed time pair the
 #   operation is refused with the code live_needs_latest.
+# - trading-q3-fixed: the close of the view's earlier date (ATR-05); which
+#   value that is depends on the date chosen.
 agent: trading
 questions:
 
@@ -114,6 +116,21 @@ questions:
       parameters: { series: TICK-INS-GL-0001 }
       facts:
         - values: { series: TICK-INS-GL-0001 }
+      fact_count: 1
+
+  # The same question in a view for an earlier date (ATR-05; generated-layout.md
+  # 4.5, time fixed, branch 39): a live price is only for the latest view, so
+  # the guided plan reads the last closing price of that date with series_at.
+  # A routing example only: no publish test, no suggestion.
+  - id: trading-q3-fixed
+    question: "What is the latest price of Northwind Energy SE?"
+    scopes: [m001]
+    time: fixed
+    use: [routing]
+    expect:
+      operation: series_at
+      parameters: { series: EOD-INS-GL-0001, limit: 1 }
+      facts: []
       fact_count: 1
 
   - id: trading-q5

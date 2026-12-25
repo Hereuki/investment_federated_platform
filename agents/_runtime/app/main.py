@@ -163,6 +163,7 @@ def create_runtime_app(runtime: Runtime):
         start = {
             "run_id": body.run_id, "question": body.question, "plan_mode": body.plan_mode,
             "cross_region": body.cross_region, "token": token, "request_id": request_id,
+            "time_mode": claims.tp.get("mode", "latest"),  # the token's tp counts, not the body's
             "agent": settings.agent_id, "surface": settings.agent_surface, "cell": settings.ifp_cell,
             "scope": settings.scope_slug, "guided_max_operations": settings.agent_guided_max_operations,
             "query_url": settings.query_url, "llm_gateway_url": settings.llm_gateway_url,

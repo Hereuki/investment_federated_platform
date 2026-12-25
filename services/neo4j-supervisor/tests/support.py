@@ -221,9 +221,12 @@ def release_folder(root: str, budget: int = 2) -> tuple[str, str]:
 # ------------------------------------------------------------------ the slot volume
 
 def write_export(slot_dir: str, build_id: str = BUILD_A, *, extra: str | None = None, tamper: str | None = None,
-                 wall_scope: str = "eu-m001", projection: str = "risk") -> str:
-    """export/ as the builder writes it: the plan's files, then _manifest.json. Returns the
-    manifest's SHA-256."""
+                 wall_scope: str = "eu-m001", projection: str = "risk", manifest_name: str = "_manifest.json",
+                 entry_key: str = "name") -> str:
+    """export/ as the builder writes it (projection-builder's app/graph.py, write_export): the
+    plan's files, then _manifest.json with the builder's members around the two the supervisor
+    reads (each entry's `name` and `sha256`). Returns the manifest's SHA-256. `manifest_name` and
+    `entry_key` write another form, for the refusals."""
     folder = os.path.join(slot_dir, "export")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder)
@@ -234,12 +237,16 @@ def write_export(slot_dir: str, build_id: str = BUILD_A, *, extra: str | None = 
         data = text.encode()
         with open(os.path.join(folder, name), "wb") as handle:
             handle.write(data)
-        files.append({"name": name, "sha256": hashlib.sha256(data).hexdigest()})
+        kind = "nodes" if name.startswith("nodes_") else "relationships"
+        files.append({entry_key: name, "sha256": hashlib.sha256(data).hexdigest(), "kind": kind,
+                      "rows": data.count(b"\n") - 1,
+                      ("label" if kind == "nodes" else "type"): name.split("_", 1)[1][:-4]})
     if extra:
         with open(os.path.join(folder, extra), "w") as handle:
             handle.write("x\n")
-    raw = json.dumps({"files": files}, sort_keys=True).encode()
-    with open(os.path.join(folder, "_manifest.json"), "wb") as handle:
+    raw = json.dumps({"version": 1, "build_id": build_id, "projection": projection, "export_plan_version": "1.0.0",
+                      "derived_plan": False, "files": files, "unscaled": []}, sort_keys=True).encode()
+    with open(os.path.join(folder, manifest_name), "wb") as handle:
         handle.write(raw)
     if tamper:
         with open(os.path.join(folder, tamper), "a") as handle:

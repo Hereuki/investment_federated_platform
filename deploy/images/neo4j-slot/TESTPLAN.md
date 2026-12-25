@@ -230,6 +230,7 @@ and with what result.
 | ONT-42 | L1, L2 | an idle assignment: Neo4j stopped, `/slot` empty, no Java process | pass, pass |
 | ONT-43 | L2 | `publish_counts`, `publish_walls`, `publish_residency` on the clean build (0) and the doctored one (1) | pass |
 | ONT-46 | L1 | 12 processors: `taskset -c 4-11` on the import and the server; 4: no `taskset`, one `cpu_sets_shared` | pass |
+| ONT-83 | L1 | `export/_manifest.json` in the builder's full form loaded; `manifest.json`, or entries keyed `file`: `assignment_invalid`, check `export_manifest`, no import (`test_c5_the_manifest_is_export_manifest_json_*`) | pass |
 
 \* Not run in branch 42.
 

@@ -192,7 +192,7 @@ Validation of a new generation:
 | valid JSON in the form of `tokens.md` 6.1; `version` is 2 and `engine` is `neo4j`; `slot_no` equals `SLOT_NO`; `state` is `assigned` or `idle` | state `assignment_invalid` |
 | `assigned`: `build_id` matches `^b_[0-9a-f]{32}$`; `projection`, `contract`, `wall_scope`, `time_pair` (`as_of`, `known_at`), `export.manifest_sha256`, `neo4j.password`, `assigned_at` present | `assignment_invalid` |
 | `region` equals `IFP_REGION` | `assignment_invalid` |
-| `export/` holds exactly the files of the export plan of `projection` and its manifest file (the CSV files with their own SHA-256), and the manifest's SHA-256 equals `export.manifest_sha256` | `assignment_invalid` |
+| `export/` holds exactly the files of the export plan of `projection` and its manifest file `_manifest.json`, a JSON object whose `files` array has one entry per CSV file with `name` (the file name) and `sha256` (64 lowercase hex of the file's bytes); other members are allowed and not read. The entries' `name` are exactly the plan's files, each file's SHA-256 equals its entry's, and the SHA-256 of the manifest's bytes equals `export.manifest_sha256` | `assignment_invalid` |
 
 A lower or equal `generation` is ignored (logged once as `assignment_stale`).
 

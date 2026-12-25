@@ -170,8 +170,13 @@ def write_build(slots_dir: str, build: str, generation: int, password: str, *, s
     for name, raw in files.items():
         with open(os.path.join(folder, name), "wb") as handle:
             handle.write(raw)
-        listed.append({"name": name, "sha256": hashlib.sha256(raw).hexdigest()})
-    manifest = json.dumps({"files": listed}, sort_keys=True).encode()
+        kind = "nodes" if name.startswith("nodes_") else "relationships"
+        listed.append({"name": name, "sha256": hashlib.sha256(raw).hexdigest(), "kind": kind,
+                       "rows": raw.count(b"\n") - 1, ("label" if kind == "nodes" else "type"): name.split("_", 1)[1][:-4]})
+    # The builder's form (projection-builder app/graph.py, write_export): the supervisor reads
+    # each entry's `name` and `sha256`; the other members are allowed and not read.
+    manifest = json.dumps({"version": 1, "build_id": build, "projection": "risk", "export_plan_version": "1.0.0",
+                           "derived_plan": False, "files": listed, "unscaled": []}, sort_keys=True).encode()
     with open(os.path.join(folder, "_manifest.json"), "wb") as handle:
         handle.write(manifest)
     document = {

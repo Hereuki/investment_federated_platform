@@ -14,6 +14,7 @@ from __future__ import annotations
 import csv
 import datetime
 import decimal
+import hashlib
 import io
 import json
 import pathlib
@@ -87,12 +88,18 @@ class FakeGraphSlots:
         self.loaded = None
 
     def _load(self, slot_no, doc):
+        """The supervisor's export check (neo4j-supervisor's assignment.check_export): the
+        manifest `_manifest.json` hashes to `export.manifest_sha256`, its entries' `name` are
+        exactly the other files of export/, and each file hashes to its entry's `sha256`."""
         folder = graph.export_folder(self.settings, slot_no)
-        text = (folder / graph.MANIFEST_FILE).read_text(encoding="utf-8")
-        import hashlib
-
-        assert hashlib.sha256(text.encode("utf-8")).hexdigest() == doc["export"]["manifest_sha256"]
-        self.loaded = {"manifest": json.loads(text),
+        raw = (folder / "_manifest.json").read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == doc["export"]["manifest_sha256"]
+        manifest = json.loads(raw)
+        listed = {f["name"]: f["sha256"] for f in manifest["files"]}
+        assert set(listed) == {p.name for p in folder.iterdir() if p.name != "_manifest.json"}
+        for name, digest in listed.items():
+            assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+        self.loaded = {"manifest": manifest,
                        "files": {p.name: p.read_text(encoding="utf-8") for p in folder.iterdir()}}
 
     async def status(self, slot_no):
@@ -244,7 +251,7 @@ def test_bld_26_one_sorted_typed_file_per_table_and_the_build_node(settings):
     export = graph.derive_export_plan(_plan())
     manifest = graph.write_export(settings, export, 1, _tables(), IDENTITY)
     folder = graph.export_folder(settings, 1)
-    assert sorted(p.name for p in folder.iterdir()) == ["manifest.json", "nodes_Build.csv", "nodes_Holding.csv",
+    assert sorted(p.name for p in folder.iterdir()) == ["_manifest.json", "nodes_Build.csv", "nodes_Holding.csv",
                                                         "nodes_Issuer.csv", "rels_HOLDS_ISSUER.csv"]
     holding = _read(folder / "nodes_Holding.csv")
     assert holding[0] == ["id:ID", "quantity:long", "weightPct", "walls:string[]", "residency", "validFrom:date",
@@ -263,10 +270,17 @@ def test_bld_26_one_sorted_typed_file_per_table_and_the_build_node(settings):
     assert build == [["buildId", "projection", "wallScope", "region", "asOf:date", "knownAt:datetime"],
                      [BUILD_ID, "risk", "eu-m001", "EU", "2026-12-18", "2026-12-21T08:40:11Z"]]
     assert manifest["unscaled"] == ["n_holding.weight_pct"] and manifest["derived_plan"] is True
-    assert [(f["file"], f["rows"]) for f in manifest["files"]] == [
+    assert [(f["name"], f["rows"]) for f in manifest["files"]] == [
         ("nodes_Holding.csv", 2), ("nodes_Issuer.csv", 1), ("rels_HOLDS_ISSUER.csv", 2), ("nodes_Build.csv", 1)]
-    assert all((folder / f).stat().st_mode & 0o777 == 0o440 for f in ("nodes_Holding.csv", "manifest.json"))
+    assert all((folder / f).stat().st_mode & 0o777 == 0o440 for f in ("nodes_Holding.csv", "_manifest.json"))
     assert not (graph.slot_folder(settings, 1) / "export.tmp").exists()
+    # The hand-off the slot supervisor checks (api/neo4j-supervisor.md, section 5): the manifest's
+    # bytes hash to manifest_sha256, its entries' `name` are exactly the CSV files, each with its SHA-256.
+    raw = (folder / "_manifest.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == manifest["manifest_sha256"]
+    listed = {f["name"]: f["sha256"] for f in json.loads(raw)["files"]}
+    assert set(listed) == {p.name for p in folder.iterdir()} - {"_manifest.json"}
+    assert all(hashlib.sha256((folder / n).read_bytes()).hexdigest() == d for n, d in listed.items())
 
 
 def test_bld_26_d_score_reach_chunk_and_tick_slice_are_never_exported():

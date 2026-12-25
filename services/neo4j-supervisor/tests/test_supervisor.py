@@ -614,6 +614,22 @@ class Repointing(SlotCase):
         self.assertEqual(self.sup.manager.state, "assignment_invalid")
         self.assertEqual(self.sup.process.imports, 0)
 
+    def test_c5_the_manifest_is_export_manifest_json_with_entries_name_and_sha256(self):
+        # The form found at integration of phase H (manifest.json, entries keyed `file`) is refused
+        # with check export_manifest, hash right or not; the contract's form is loaded.
+        for generation, kwargs in enumerate(({"manifest_name": "manifest.json"}, {"entry_key": "file"}), start=1):
+            sha = support.write_export(self.sup.slot_dir, **kwargs)
+            with support.captured_stdout() as log:
+                self.sup.assign(assignment_doc(generation, manifest_sha256=sha), export=False)
+            self.assertEqual(self.sup.manager.state, "assignment_invalid", kwargs)
+            self.assertIn('"export_manifest"', log.getvalue(), kwargs)
+        self.assertEqual(self.sup.process.imports, 0)
+        sha = support.write_export(self.sup.slot_dir)
+        self.sup.assign(assignment_doc(3, manifest_sha256=sha), export=False)
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["generation"], snap["build_id"]), ("ready", 3, BUILD_A), snap)
+        self.assertEqual(self.sup.process.imports, 1)
+
     def test_c5_a_lower_or_equal_generation_is_ignored(self):
         self.serve_a()
         for generation in (1, 0):

@@ -877,7 +877,7 @@ The builder deletes `export/` after load step 7 or on failure (`api/neo4j-superv
 | `engine` | `neo4j` |
 | `generation`, `slot_no`, `state` | as in 6; `slot_no` is the number in the Neo4j pool |
 | `build_id`, `projection`, `contract`, `wall_scope`, `region` | as in 6; the supervisor checks the session token against them (3.3, check 8) and the build's `:Build` node against them and `time_pair` (load step 6) |
-| `export.manifest_sha256` | SHA-256 of the export folder's manifest file (the list of CSV files with their own SHA-256); the supervisor refuses to import a folder that does not match (`assignment_invalid`) |
+| `export.manifest_sha256` | SHA-256 of the bytes of the export folder's manifest file `export/_manifest.json`: a JSON object whose `files` array holds one `{ "name": <CSV file name>, "sha256": <64 lowercase hex> }` per CSV file (other members allowed, not read; `api/neo4j-supervisor.md`, section 5); the supervisor refuses to import a folder that does not match (`assignment_invalid`) |
 | `neo4j.password` | 32 random bytes as base64url, made by `projection-builder` for this build. The supervisor sets it as the initial password of the slot's one Neo4j user before the first start (`neo4j-admin dbms set-initial-password`) and uses it on the loopback Bolt connection. It never leaves the container and is never logged; no other file holds it |
 
 There is no `db` block: a Neo4j slot reads nothing from `serving-db`. An idle Neo4j slot has

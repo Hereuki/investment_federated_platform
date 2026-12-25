@@ -80,7 +80,7 @@ exact text and listed in the export manifest (`unscaled`).
 
 | Case | Level | Test | Status |
 |---|---|---|---|
-| BLD-26 export as `r_<hex>`, sorted, typed, no `d_`/`score`/`reach_`/`chunk`/`tick_slice`, same bytes twice | L1 (files); L2 with a fixture build | `test_bld_26_*` | L1 pass; L2 expected to fail until integration/phase-h |
+| BLD-26 export as `r_<hex>`, sorted, typed, no `d_`/`score`/`reach_`/`chunk`/`tick_slice`, same bytes twice; the manifest `export/_manifest.json` in the supervisor's form (entries `name` and `sha256`, exactly the CSV files, its SHA-256 the assignment's; the stand-in checks the same on load) | L1 (files); L2 with a fixture build | `test_bld_26_*` | L1 pass; L2 expected to fail until integration/phase-h |
 | BLD-27 `decimal_out_of_range`, nothing left in `export/` | L1 | `test_bld_27_*` | pass |
 | BLD-28 S1n, BLD-29 S2n, BLD-30 S3n/S4n, BLD-31 S5n to S8n | L1 (stand-in); L3 | `test_bld_28_to_31_*`, `test_bld_31_*` | L1 pass; L3 expected to fail until integration/phase-h (42, 43) |
 | BLD-32 a platform test build published to a Neo4j spare | L1 (stand-in); L3 | `test_bld_32_*` | L1 pass; L3 expected to fail until integration/phase-h |

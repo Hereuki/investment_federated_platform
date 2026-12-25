@@ -8,7 +8,7 @@ written, sorted by id, into the slot's folder on <cell>-slots (tokens.md 6.1):
     SLOTS_DIR/neo4j-slot-<nn>/export/nodes_<Label>.csv      one file per n_ table
     SLOTS_DIR/neo4j-slot-<nn>/export/rels_<TYPE>.csv        one file per e_ table
     SLOTS_DIR/neo4j-slot-<nn>/export/nodes_Build.csv        the :Build node (build_identity)
-    SLOTS_DIR/neo4j-slot-<nn>/export/manifest.json          the files, each with its rows and SHA-256
+    SLOTS_DIR/neo4j-slot-<nn>/export/_manifest.json         the files, each with its rows and SHA-256
     SLOTS_DIR/neo4j-slot-<nn>/assignment.json               version 2, engine neo4j
 
 The tables, the files, the headers and the order come from the export plan
@@ -42,7 +42,10 @@ from app import files
 
 ENGINE = "neo4j"
 EXPORT_FOLDER = "export"
-MANIFEST_FILE = "manifest.json"
+# The export manifest (api/neo4j-supervisor.md, section 5; tokens.md 6.1): written last into
+# export.tmp/, {"files": [{"name": <CSV file>, "sha256": <64 hex>, ...}, ...], ...}. The slot
+# supervisor reads `name` and `sha256` of each entry and the SHA-256 of the file's bytes.
+MANIFEST_FILE = "_manifest.json"
 ARRAY_DELIMITER = ";"
 INT64_MIN, INT64_MAX = -(2 ** 63), 2 ** 63 - 1
 NOT_EXPORTED_FIXED = ("chunk", "manifest", "score", "source_stamp", "tick_slice", "withheld_count")
@@ -213,7 +216,7 @@ def write_export(settings, export: dict, slot_no: int, tables: dict, identity: d
     listed = []
     for item, kind, rows in prepared:
         sha = _write(temporary / item["file"], [c["header"] for c in item["columns"]], rows)
-        entry = {"file": item["file"], "kind": kind, "rows": len(rows), "sha256": sha}
+        entry = {"name": item["file"], "kind": kind, "rows": len(rows), "sha256": sha}
         entry["label" if kind == "nodes" else "type"] = item.get("label") or item.get("type")
         listed.append(entry)
     manifest = {"version": 1, "build_id": identity["build_id"], "projection": export.get("projection"),

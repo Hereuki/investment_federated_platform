@@ -12,10 +12,10 @@ then the manifest export/_manifest.json, then `assignment.json.tmp`, renamed to
      "export": {"folder": "export", "manifest_sha256": "<64 hex>"},
      "neo4j": {"password": "<43 characters, base64url>"}, "assigned_at": "2026-12-21T08:41:30Z"}
 
-The manifest (its name and form are proposed here; the contract names "its manifest file, the
-CSV files with their own SHA-256"):
+The manifest export/_manifest.json (api/neo4j-supervisor.md section 5, tokens.md 6.1); only
+`name` and `sha256` of each entry are read, the builder's other members are allowed:
 
-    {"files": [{"name": "nodes_Holding.csv", "sha256": "<64 hex>"}, ...]}
+    {"files": [{"name": "nodes_Holding.csv", "sha256": "<64 hex>", "kind": "nodes", ...}, ...], ...}
 
 read() never raises for a missing file; validate() raises Invalid with the check that failed.
 The password stays inside the Assignment object: public() is what may be shown or logged.

@@ -93,6 +93,7 @@ test code is written earlier and fails until branch NN.
 | ONT-44 | L4 | A live build on a Neo4j slot answers the slice question through `query-api` | The facts of `demo-world.md` 7.3; `engine.name` `neo4j` in the envelope | drawing 07 | 47 (expected to fail until 47) |
 | ONT-45 | L2 | Session audience at the cut-over: a token with `ontop-slot`, one with `graph-slot`, after the window one with `ontop-slot` | Until branch 54: `ontop-slot` accepted, `graph-slot` refused. In branch 54, within one token lifetime after the switch, both accepted; after it `ontop-slot` refused 403 `session_wrong_audience` | names sheet; review r5 remark | 54 |
 | ONT-46 | L1 | Processors: the supervisor started on a 12-processor and on a 4-processor host (faked `nproc`) | Java under `taskset -c 4-11`; without `taskset`, one log line `cpu_sets_shared` | NSF-10 | 42 |
+| ONT-83 | L1 | The export hand-off as the builder writes it (`export/_manifest.json`, `files` entries with `name`, `sha256` and the builder's other members); the form found at integration (`manifest.json`; entries keyed `file`) | The contract's form is loaded; the other two: `assignment_invalid`, check `export_manifest`, nothing imported | integration of phase H (both Research builds failed `slot_load_failed`) | 42 |
 
 ### Steward modes
 

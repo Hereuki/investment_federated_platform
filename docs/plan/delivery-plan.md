@@ -61,6 +61,9 @@ test plan; cases that depend on a later branch are marked "expected to fail unti
 | **P1 - proven** | branches 35 to 37 | Barrier, contract and browser suites green; a clean-state run of the one command recorded with measured figures |
 | **D1 - designed** | branch 38 | The portal and the sign-in page have the approved look (Mantine): one look per agent, answers as tables and a drawn graph, every suite still green |
 | **O1 - owner's points closed** | branch 39 | The six open points the owner chose to build (`docs/design/left-out.md` 6: items 16 to 20 and 22) are built and tested |
+| **N0 - Neo4j measured** | branch 40 | One Neo4j slot is measured at `build_row_cap` with FastRP and the largest algorithm, and one steward instance at the demo record; the facts the reviews could not verify are settled; the owner has accepted the memory ceiling and the host figure (`left-out.md` item 24) |
+| **N1 - every agent on Neo4j** | branches 41 to 52 | The contracts are written; every agent and the sample system answer from Neo4j slots, each switched only after its parity suite and the suites passed; Research answers the graph questions (reach, paths, communities, similarity); Ontop holds only its 2 spare slots and the 2 steward endpoints |
+| **N2 - Ontop gone** | branches 53 to 55 | The steward route runs on Neo4j; Ontop, SPARQL and the translator are removed; every suite is green from a clean start; the runbook is measured again |
 
 ## 3. What can be built in parallel
 
@@ -86,6 +89,23 @@ Branches in the same row do not depend on each other. A row can start when the r
 | E | 35, 36 in parallel; then 37 | W1 |
 | F | 38 | P1 |
 | G | 39 | D1 |
+| H0 | 40 | O1 |
+| H1 | 41 | 40 |
+| H2 | 42, 43 | 41 |
+| H3 | 44, 46 | 42, 43 (46 runs on beside 45) |
+| H4 | 45 | 44 |
+| H5 | 47 | 45 |
+| H6 | 48, 49 | 47 |
+| H7 | 50 | 49 |
+| H8 | 51 | 50 |
+| H9 | 52 | 51 |
+| H10 | 53 | 46, 52 |
+| H11 | 54 | 48, 53 |
+| H12 | 55 | 54 |
+
+In phase H the switch branches (47, 49, 50, 51, 52) are serial on purpose: one agent at a time. A team may
+start rewriting its templates while the agent before it switches, but its branch is gated and merged only after
+that switch is merged.
 
 Two people or two agents working at once should take branches of the same wave. Branches of one wave touch
 different folders (listed per branch), so they merge without conflict; the two shared places are the cell
@@ -675,6 +695,540 @@ section 6. Fourteen confirm an assumption or wait for compliance; these six are 
   the demo a second supply step; the counts of a view are totals with `cross_region: false`; Ops has no
   issuer class, so it counts funds and instruments, Research issuers and instruments.
 
+### Phase H - Neo4j replaces the virtual graph
+
+Added by the owner on 2026-12-25. The new requirement: traversal of unknown depth and graph algorithms at
+question time (paths and reach, communities, similarity; no centrality). The owner accepted drawing 07
+(`architecture/07-neo4j-serving-proposal.png`, revision 7) after two independent reviews. The decisions are in
+`docs/design/decisions.md`, section 4a; the open points 23 to 25 in `docs/design/left-out.md`, section 6.
+Architecture first is done: this phase builds the drawing and does not redesign it. If a branch finds that
+something cannot be built as drawn, it stops, and the point goes back to the owner as a change to the drawing
+before any code works around it.
+
+**Rules for the whole phase** (the owner's):
+
+1. **Measure first, contracts before code.** Branch 40 measures. Branch 41 writes every contract change of the
+   drawing's "What changes" panel, with the migration states, and every test plan. No code branch starts before
+   41 is merged.
+2. **Every element gets its test plan and its test code** in the branch that builds it. Cases that need a later
+   branch are marked "expected to fail until <branch>" (rule 3).
+3. **One agent at a time.** An agent is switched only after its parity suite and the barrier (wall), contract,
+   ONT, DBO and browser suites pass with its contracts on Neo4j. A contract that reads the same builds switches
+   in the same branch: the sample system reads the Ops build, and `xregion-query`'s `holding_totals` reads the
+   Risk builds.
+4. **The slot pools during the migration** (owner, 25 Dec 2026). The Neo4j pool has 2 extra spare slots per
+   cell, outside the cap of 10. While an agent switches, its builds also get second slots outside the cap. After
+   the switch its Ontop slots go and its Neo4j slots count inside the cap. So the Ontop pool keeps its 2 spares
+   and the Neo4j pool has 2: "Build one" works for agents on either engine. WEB-14 and ART-44 run in every
+   switch branch. The 2 extra slots go when Ontop goes.
+5. **Ontop is removed only at the end** (branch 54), after every agent, the sample system and the steward
+   route have switched. Until then a switch is undone by reverting its merge commit: the setting and the Ontop
+   slots come back together. The `.rq` files stay until 54 for that reason.
+6. **EU cell first.** The US cell is rendered from the same cell template, so it gets each change in the same
+   branch. It is checked to start healthy (the start check and part 1 of the barrier suite), as in the earlier
+   phases; the in-depth checks run on EU. The contracts keep both cells; nothing about US is deleted.
+7. **Every branch is merged with its gate green** (rule 3). From branch 44 the start check includes the Neo4j
+   slots.
+8. **No Neo4j or GDS image leaves the machine.** GPLv3 is accepted only while both cells are one legal entity
+   (open point 23): `ifp/*` images keep `pull_policy: never` and are never pushed to a registry.
+
+**Slot containers per cell** (EU and US alike). The standing builds per agent: Research 2, Risk 2, Client 2,
+Trading 1, Ops 1. "Inside the cap" is always 10: the Ontop pool plus the switched agents' Neo4j slots.
+
+| State | Ontop pool | Neo4j pool | Slot containers |
+|---|---|---|---|
+| today, up to 43 | 10 (8 live + 2 spare) | - | 10 |
+| from 44 | 10 | 2 extra spares, idle | 12 |
+| during a switch, at its gate (agent with n live builds) | as before | as before + n second slots | 12 + n (at most 14) |
+| after 47 (Research) | 8 | 2 + 2 extra | 12 |
+| after 49 (Risk) | 6 | 4 + 2 extra | 12 |
+| after 50 (Client) | 4 | 6 + 2 extra | 12 |
+| after 51 (Trading) | 3 | 7 + 2 extra | 12 |
+| after 52 (Ops) | 2 (the spares only) | 8 + 2 extra | 12 |
+| after 54 | - | 10 (8 live + 2 spare) | 10 |
+
+The drawing adds the 2 extra spares at the first switch. They come in branch 44 instead, idle (no JVM until
+loaded*), so that 44 and 45 are tested on the stack. The steward route keeps its 2 Ontop endpoints until 53,
+then has 4 Neo4j instances (2 copies, each active and standby). Each Neo4j instance is 1 to 2 GiB* until branch
+40 measures it.
+
+**The switch procedure** (branches 47, 49, 50, 51 and 52). Each switch branch:
+
+1. Rewrites the agent's query templates as parameterised Cypher (`agents/<agent>/templates/*.cypher`) that
+   passes the compiler's checker. A reader from another team checks every rewrite against its `.rq` and its
+   test questions.
+2. Publishes the agent's standing builds to both engines (`slot_no` and `graph_slot_no`; the pool sizes
+   "during a switch").
+3. Runs the parity suite (`tests/parity/`) for every operation of every contract that reads those builds.
+4. With those contracts on Neo4j (`QUERY_ENGINE_<contract>=neo4j` in the branch's stack), runs: the barrier
+   suite with the hostile agent (`sh tests/wall/check.sh --hostile`); `contract-tests`; the ONT cases of the
+   supervisor plan (ONT-19, ONT-21 and ONT-23 on the Neo4j pool included); the DBO checks
+   (`portal/api/checks/stack_dbo.sh`); the browser suites (`e2e`, `slice_browser.sh`, `history_browser.sh`,
+   `s1_browser.sh`); the agent's L4 test questions; WEB-14 and ART-44 on both pools; LLC-05 and LLC-10 on the
+   default route.
+5. Switches: the setting is committed in the rendered cell files; the agent's Ontop slots are removed (the pool
+   sizes "after"); its builds keep `graph_slot_no` only.
+6. Runs step 4 again from a clean start, and records the parity and suite results in the agent's TESTPLAN.
+
+Its merge gate: the standard gate + steps 3 to 6 green.
+
+**40 `feat/serving-neo4j-measure`** (milestone N0)
+
+- **Delivers**:
+  - The slot base image `ifp/neo4j-slot`: Neo4j 5 Community and GDS Community, by digest and by checksum,
+    the versions taken from the GDS compatibility matrix (D14 replaced), with the drawing's settings (listen on
+    127.0.0.1 only, HTTP off, query log off, parameter logging off, LOAD CSV file URLs off, no APOC, a procedure
+    allow-list). No supervisor yet.
+  - A measuring run in a throw-away Compose project: one slot loaded with a synthetic build at `build_row_cap`
+    (50,000 rows, shaped like the largest projection; the demo builds are smaller*), FastRP written at load,
+    one per-request projection with the largest allowed algorithm (Louvain, Leiden, WCC, BFS, Yen, Jaccard and
+    cosine similarity) at concurrency 1; and one steward instance loaded with the demo record (which
+    `build_row_cap` does not cap).
+  - The figures: heap, page cache and projection memory at the peak; import time; first start; the read-only
+    restart (the second JVM start); FastRP time; each algorithm's time at the cap; an idle spare's memory.
+  - The facts the reviews could not verify, each recorded as true or false with its evidence: the query type
+    EXPLAIN reports for `SHOW` and administration commands; whether `dbms.security.procedures.allowlist` can
+    exclude `dbms.*`; read-only only by restart (`server.databases.read_only`), and `ALTER DATABASE ... READ
+    ONLY` refused in Community; `db.logs.query.enabled=OFF` and parameter logging off, and what `debug.log`
+    holds after a failed query; FastRP vectors equal after a re-import of the same sorted CSV, and communities
+    equal as partitions; `db.transaction.timeout` ends a running GDS stream call (and the projection stays in
+    the catalog); the GDS estimate on a Cypher-aggregation projection; the tier of every algorithm used, in the
+    pinned GDS version; the `neo4j-admin database import full` syntax; how disjoint CPU sets for the slots and
+    `local-llm` can be written for a host whose CPU count is not known*.
+  - From the figures: the memory limit per slot and per steward instance, the cell's new ceiling and the host
+    figure (`docs/contracts/topology.md` section 7, `topology.yaml`); left-out item 24 answered.
+- **Folders**: `deploy/images/neo4j-slot/` (Dockerfile, settings, `measure/`), `docs/runbook.md` (a section
+  "Neo4j measured"), `docs/contracts/topology.md` (section 7), `docs/contracts/topology.yaml`,
+  `docs/design/left-out.md` (item 24).
+- **Depends on**: O1. **Parallel with**: nothing; every later figure and contract depends on it.
+- **Test plan**: `deploy/images/neo4j-slot/TESTPLAN.md` (new): the image check (base by digest, GDS by
+  checksum, licences listed, settings in force) and the measuring run as recorded cases.
+- **Acceptance checks**:
+  - L1 of the image: digests and checksum checked; the settings read back from the running server.
+  - The measuring run gives every figure above, three runs, the slowest kept; every fact has an outcome.
+  - A fact that contradicts the drawing (for example FastRP not equal after a re-import, or an algorithm
+    outside Community) is written up for the owner, and branch 41 waits for the answer.
+- **Merge gate**: the standard gate (no container joins the default start) + **the owner accepts the host
+  figure** (the drawing estimates 52 to 80 GiB*; decision 3: measure, then raise the ceiling). If the owner does
+  not accept it, phase H stops here.
+- **Status**: planned.
+
+**41 `docs/contracts-neo4j`** (a documentation branch)
+
+- **Delivers**: every contract change of the drawing's "What changes" panel, before any code. Each states the
+  migration states (two engines, two pools) and marks what goes in branch 54.
+  - `api/query-api.md`: step 12 (the SQL identity probe on staging only) and step 13 (`POST /v1/run` to the slot
+    supervisor); the kinds `traversal` and `algorithm`; the budgets (20 s for those two kinds; look-ups keep
+    `QUERY_TIMEOUT_SECONDS`; `TURN_TIMEOUT_SECONDS` stays the hard stop); the deny expansion and `$deny`;
+    `derived_withheld`, `algorithm_busy`, `algorithm_too_large`, `operation_budget_spent`; the algorithm lock;
+    decimals restored; `restriction_check` on stored envelopes of retired builds; steward mode with Cypher and
+    the result rule; the engine switch per contract (`QUERY_ENGINE_<contract>`) and one for the steward route.
+  - `api/ontop-supervisor.md` becomes the Neo4j supervisor contract (`api/neo4j-supervisor.md`): slot mode and
+    steward mode, `/v1/run`, admission checks 1 to 7, the load sequences, the sweeper, the status route, `$deny`
+    never logged. The Ontop sections stay, marked "until branch 54".
+  - `tokens.md` 3.2 (the audiences `neo4j-slot-NN` and `graph-slot`; both session audiences accepted for one
+    token lifetime at the cut-over); the envelope kinds; the marks `derived` and `model-derived`;
+    `assignment.json` with the Neo4j password.
+  - `api/registry-api.md` 2, 4 and 5: the membership record, kept as long as the audit trail;
+    `POST /v1/builds/restricted-membership` and its callers (yes or no only, so no wall filter); `graph_slot_no`;
+    two pools with `REGISTRY_SLOT_COUNT` per pool; the requested-build rule per pool; slots receive the expanded
+    list per query.
+  - `generated-layout.md` 4.4: the checker's **closed** allow-list written out by name (every clause,
+    expression, function and procedure; no `gds.*` wildcard; the functions only the compiler may write marked as
+    such), every rule of today's 4.4 carried over under its name, the aggregate rules; the encoder table; 5
+    (caps); 7.3 (steward); 7.5.
+  - `data-model.md` 3.3: the staging schema stays as the load source; `d_`, `score` and `reach_` are never
+    imported; the form of the ontology-to-label map.
+  - `api/opa-policy.md` (the kinds, the calls per session and per person, the caps from `policy/caps.yaml`);
+    `api/llm-gateway.md` and `api/agent-runtime.md` (their caps move into `caps.yaml`).
+  - `api/session-service.md`, `api/projection-builder.md` (export, publish tests, the build-test audience),
+    `api/jobs.md` (first-builds, the two steward loaders), `api/ingest.md` (the steward reload trigger),
+    `api/audit-service.md` (the receipt: engine, versions, slot, seed, caps, steps, complete or stopped; the
+    steward's Cypher text), `api/web.md`, `api/oversight-service.md`, `README.md` 4.4 (the error codes).
+  - `topology.md` and `topology.yaml`: the images, the slot data volumes, the pools per state (the table
+    above), the steward instances and loaders, allowed calls 55, 56 and 79, slots off `<cell>-serving-db`,
+    memory from branch 40, `preflight`.
+  - `docs/design/design.md` 7.6 and 14; `decisions.md` section 4 (the Ontop consequences).
+  - The test plans: `docs/test-plans/neo4j-supervisor.md` (from `ontop-supervisor.md`; ONT ids kept where a
+    case carries over, new cases after ONT-25), `schema-compiler.md`, `query-api.md`, `projection-builder.md`,
+    `registry-api.md`, `db-serving.md`, `tests/wall/TESTPLAN.md` (the drawing's "Suite -> what changes" table),
+    `tests/parity/TESTPLAN.md` (new), the steward loaders' plan; `docs/traceability.md`.
+- **Folders**: `docs/contracts/`, `docs/test-plans/`, `docs/design/`, `tests/wall/TESTPLAN.md`,
+  `tests/parity/TESTPLAN.md`, `docs/traceability.md`.
+- **Depends on**: 40. **Parallel with**: nothing.
+- **Test plan**: this branch writes them.
+- **Acceptance checks**: every line of the drawing's "What changes" panel has its contract section; every row of
+  its "Suite -> what changes" table has its test cases; every OpenAPI file still validates (as in branch 02); a
+  reviewer who did not write them signs off the allow-list (closed, one entry per function) and the steward
+  guard list against review findings B1, B2 and R5; nothing in `docs/contracts/` says "Ontop" without "until
+  branch 54".
+- **Merge gate**: documents only - the standard gate items 3 and 5. `policy/caps.yaml` itself changes in 45,
+  with the code that reads it.
+- **Status**: planned.
+
+**42 `feat/serving-neo4j-slot`**
+
+- **Delivers**: the slot image `ifp/neo4j-slot` with the supervisor in slot mode:
+  - The load sequence; nothing is admitted before step 7: import (CSV sorted by id); start writable on
+    loopback; indexes and constraints online; `gds.fastRP.write` (fixed seed, concurrency 1); stop, set
+    read-only, start again; check `:Build`; ready.
+  - `POST /v1/run {template id, parameters, build id, timeout}`: admission checks 1 to 7 unchanged; a template
+    id not in the release gives 404; a body carrying Cypher text is refused; only the compiled Cypher baked into
+    the release runs, parameters bound, `$deny` only inside this call; the per-request graph name `$_graph`.
+  - The transaction ends at the budget and the end is confirmed to the caller; projections are dropped in
+    `finally`; a sweeper drops any older than the budget.
+  - `:Build` re-checked every 30 s (state `failed` on a mismatch); the status route for builder and registry.
+  - The Neo4j password from `assignment.json`, never outside the container; a writable data volume per slot
+    (uid 10001); a freed slot deletes its data volume, transaction logs and log files; a spare runs no JVM until
+    loaded*.
+  - The settings of branch 40 in force; `docs/accepted-risks/neo4j.md` (the accepted alerts); the GPLv3
+    licences listed with the others.
+- **Folders**: `deploy/images/neo4j-slot/`, `services/neo4j-supervisor/` (new, from
+  `services/ontop-supervisor/`), `docs/accepted-risks/`.
+- **Depends on**: 41. **Parallel with**: 43.
+- **Test plan**: `docs/test-plans/neo4j-supervisor.md` and the image's `TESTPLAN.md`; the supervisor tests 1 to
+  28 rewritten (admission 4 to 11 carry over).
+- **Acceptance checks**:
+  - L1: the admission refusals (ONT-01 to ONT-05); idle with no JVM (ONT-08); the child dies (ONT-09); an
+    unknown template id gives 404; a Cypher body is refused; nothing is admitted before step 7; a value with
+    quotes and braces stays a parameter (ONT-25); the image check (ONT-24).
+  - L2, against a hand-made fixture build and a hand-written compiled template (the compiler comes in 43): the
+    slice template's rows equal the expected ones (ONT-10); re-pointing (ONT-12, ONT-13); parallel queries
+    (ONT-16); memory under 50 queries (ONT-17); writes refused; a transaction stopped at the budget, its
+    projection gone; the log test: after runs with `$deny`, no deny id in any log file inside the slot.
+- **Merge gate**: the standard gate + L2 of the image. No slot of the default start uses it yet.
+- **Status**: planned.
+
+**43 `feat/compiler-cypher`**
+
+- **Delivers**:
+  - A Cypher parser that gives a syntax tree, as one module that the compiler and the steward-mode supervisor
+    (46) share. Its grammar source and licence are chosen here.
+  - The checker: the closed allow-list of `generated-layout.md` 4.4, by name; every rule of today's 4.4 (the
+    subject's class, `parameter_mismatch`, a unique last ORDER BY key, column types, the aggregate rules); no
+    LIMIT in team text (the compiler adds limit + 1); variable-length, quantified and `shortestPath` patterns
+    only in the kind `traversal`, each with an upper bound.
+  - The generator: the `:Build` match in every query; for traversals and algorithms only, `$deny` on every node
+    the query touches (named nodes, inner path nodes, pattern comprehensions, `COUNT {}`, `EXISTS {}`,
+    `COLLECT {}`, both ends of every relationship); a form it cannot filter is refused; the provenance columns;
+    algorithm templates (subgraph type, algorithm, parameters) compiled into the projection, the stream call and
+    the mapping back to nodes with deny applied again, a node cap, the estimate, `maxIterations` and
+    `maxLevels`.
+  - The ontology-to-label map (class to label, object property to relationship type, `ifp:Link` to a
+    relationship with its attributes); decimal scales per property and per parameter; computed decimals only
+    `sum`, `+` and `-` at one scale; the deny expansion per relation, as SQL on staging; the export plan for the
+    builder (`generated/builder/`), with `d_`, `score` and `reach_` left out.
+  - During the migration a compiled template carries Cypher beside SPARQL and states which engines it supports.
+- **Folders**: `compiler/`, the shared parser module (proposed: `libs/ifp_common/`), `generated/`.
+- **Depends on**: 41. **Parallel with**: 42.
+- **Test plan**: `docs/test-plans/schema-compiler.md`.
+- **Acceptance checks**: the CMP cases of the plan pass. The conformance suite has one hostile case per hole the
+  reviews found, each refused or filtered: `gds.util.asNode` and `asNodes`, the native projection,
+  `gds.graph.project.cypher`, a graph-name argument, patterns inside expressions, inner path nodes,
+  `startNode`/`endNode`, `properties(r)`; also UNION, CALL subqueries, USE, every write clause, LOAD CSV,
+  FOREACH, administration commands, an unbounded variable-length pattern, LIMIT in team text, a compiler-only
+  function in team text, an aggregate template with an entity parameter. Regenerating `generated/` changes
+  nothing, and today's SPARQL output is unchanged (no team template is rewritten here).
+- **Merge gate**: the standard gate. A reviewer who did not write the checker reads it with its conformance
+  suite.
+- **Status**: planned.
+
+**44 `feat/serving-builder-neo4j`**
+
+- **Delivers**:
+  - `projection-builder`, Publish: after the lock, the staging tables exported as `r_<hex>`, sorted by id, to
+    the slot's volume on `<cell>-slots`; the slot loads them (FastRP at step 4); the build's entity ids sent to
+    the registry; the CSV deleted after step 7 or on failure. The publish tests run through the supervisor with
+    platform templates: counts equal staging; no node or relationship has a `walls` element outside the build's
+    walls; `residency` in {`GLOBAL`, the cell's region}; `:Build` equals `build_identity`; writes refused. The
+    builder still never reads restrictions. A build goes to the pool of its agent's engine, and to both while
+    its agent switches.
+  - `registry-api`: the membership record (kept as long as the audit trail; in the platform-db store search);
+    `POST /v1/builds/restricted-membership` for the query API instances; `graph_slot_no`; two pools
+    (`REGISTRY_SLOT_COUNT` per pool); the requested-build rule per pool; the engine per agent.
+  - `first-builds` waits for builds on either engine.
+  - The 2 extra Neo4j spares per cell join the default start, idle; slots leave `<cell>-serving-db`;
+    `preflight` prints the host figure of branch 40.
+  - The barrier suite's Neo4j parts written, expected to fail until 47 (no build is loaded on a Neo4j slot
+    before): part 4, slot N's session refused on slot M and a marker search over every slot's nodes and
+    properties; part 5, every Neo4j data volume, the CSV on `<cell>-slots` and the membership record; part 6, a
+    file check inside each slot.
+- **Folders**: `services/projection-builder/`, `services/registry-api/`, `services/first-builds/`,
+  `services/preflight/`, `deploy/compose/` (cell template, rendered), `deploy/db/` (registry tables),
+  `docs/contracts/topology.yaml` (rendered again), `tests/wall/`.
+- **Depends on**: 42, 43. **Parallel with**: 46.
+- **Test plan**: `projection-builder.md`, `registry-api.md`, `job-first-builds.md`, `job-preflight.md`,
+  `db-platform.md`, `tests/wall/TESTPLAN.md`.
+- **Acceptance checks**: builder S1 and S2 as the Neo4j wall recount, S5 to S8 as slot refusals; builder test
+  26: two loads of one build give equal embeddings and partitions; registry barrier test 11 unchanged (the
+  builder is refused restrictions); the membership route answers yes or no and refuses every other caller;
+  REG-07, REG-08, BLD-18 and BLD-19 with two pools; at L3 a platform test build published to a Neo4j spare and
+  probed through the supervisor; JFB-06 (the standing builds live, still on Ontop); the start check with 12
+  slot containers per cell.
+- **Merge gate**: the standard gate + L2 of builder and registry + L3.
+- **Status**: planned.
+
+**45 `feat/access-query-api-neo4j`**
+
+- **Delivers**:
+  - `query-api` (all four instances, one image): the engine switch per contract `QUERY_ENGINE_<contract>`
+    (default `ontop`); step 12 runs the SQL identity probe on staging only; step 13 calls `POST /v1/run` on the
+    build's Neo4j slot, with no Cypher and no Neo4j password; the kinds `traversal` and `algorithm`; the
+    budgets; the algorithm lock (`pg_try_advisory_xact_lock` in `serving-db` on a dedicated connection, tried for
+    3 s, then 429 `algorithm_busy`, released only after the supervisor confirms the transaction ended); the
+    deny expansion on staging as `r_<hex>`, sent as `$deny` for traversals and algorithms only, never logged or
+    stored; 409 `derived_withheld` for FastRP answers on a build that holds a currently restricted entity;
+    `restriction_check` asks the membership route for stored envelopes of retired builds; decimals restored from
+    scaled integers (`ifp_common.decimals`); the envelope kinds and the marks `derived` and `model-derived`; the
+    MCP tools of the same names.
+  - The caps from `policy/caps.yaml` only: the gateway's `LOCAL_FACTS_PER_ENVELOPE`,
+    `LOCAL_RESULTS_RESERVE_CHARS` and `LOCAL_PROMPT_BUDGET_CHARS` and the runtime's
+    `AGENT_GUIDED_MAX_OPERATIONS` move into it, and the settings go; OPA's `request.kind` and the calls per
+    session and per person.
+  - The audit receipt's new fields.
+  - The parity harness: every approved operation of a contract run on Ontop and on Neo4j over the same build,
+    every value compared with no tolerance (decimals, ORDER BY, decimal parameters and computed decimals
+    included; communities as partitions), and both compared with the SQL-computed expected answers of
+    `questions.yaml`.
+- **Folders**: `services/query-api/`, `libs/ifp_common/` (templates, encoders, decimals), `policy/`
+  (`caps.yaml`, rego), `services/llm-gateway/`, `agents/_runtime/`, `services/audit-service/`, `tests/parity/`
+  (new), `generated/`.
+- **Depends on**: 44. **Parallel with**: 46.
+- **Test plan**: `query-api.md`, `policy-bundle.md`, `llm-gateway.md`, `agent-runtime.md`, `audit-service.md`,
+  `shared-library.md`, `tests/parity/TESTPLAN.md`.
+- **Acceptance checks**:
+  - query-api cases 11 (Cypher parameters), 13 (the SQL probe and `:Build`), 36 and 40 (decimals, plus decimal
+    parameters and computed decimals).
+  - A platform traversal and a platform algorithm template on a test build: complete; "stopped at the budget, N
+    steps reached"; 413 `algorithm_too_large`; 409 `operation_budget_spent` with no partial result; 409
+    `derived_withheld`.
+  - The lock across `query-api`, `systems-query` and `xregion-query`: two algorithms at once, one waits, then
+    429.
+  - A restriction entered after an envelope was stored withholds its embedding facts on reopen.
+  - The POL cases for the kinds and limits; the gateway's start check reads one source; the LIB cases for
+    decimals.
+  - The parity harness on a fixture Cypher version of the slice template: both engines equal.
+  - With every `QUERY_ENGINE_<contract>=ontop` the stack answers as before: the slice check, JFB-06,
+    `slice_browser.sh`.
+- **Merge gate**: the standard gate + L2 + L3.
+- **Status**: planned.
+
+**46 `feat/steward-route-neo4j`**
+
+- **Delivers**:
+  - The supervisor's steward mode, failing closed at every step: (1) parse with the compiler's parser against a
+    closed clause list (MATCH, OPTIONAL MATCH, WHERE, WITH, UNWIND, RETURN, ORDER BY, SKIP, LIMIT, subquery
+    expressions; the EXPLAIN, PROFILE and CYPHER prefixes, every write clause, LOAD CSV, every CALL, USE, SHOW,
+    TERMINATE and all administration commands refused); (2) EXPLAIN must report query type `r`, and any error or
+    missing type refuses; (3) a READ transaction on a session bound to the database `neo4j`; (4) transaction
+    timeout, row cap, memory limit, the query log off, the text sent to `audit-service` only.
+  - The instances `neo4j-steward-<cell>` and `neo4j-steward-allwalls-<cell>`, each as `a` and `b` (active and
+    standby), no GDS installed; the allwalls copy admits only sessions with a valid all-walls claim.
+  - Two loaders, one credential and one volume each (`steward_ro`, `steward_allwalls`), on
+    `<cell>-record-steward`, triggered by each ingest batch, loading the standby instance; the load stamp
+    records `current_user` of the loader's PostgreSQL session, and an instance refuses a copy stamped with
+    another role; the steward load sequence; the load time shown with every answer.
+  - `steward-query`: reads both supervisors' status routes and sends new queries to the ready instance with the
+    newer load stamp (the older drains); the result rule (values flattened to strings; in a session that is not
+    all-walls, a row with a restricted id is removed); every query audited with its text.
+  - `oversight-service` and the steward screens in `portal/web` (Cypher, the load time).
+  - All of it behind the steward engine switch (default `ontop`), the instances and loaders in a Compose profile
+    of their own until 53, so the default start does not grow before the switch.
+- **Folders**: `services/neo4j-supervisor/` (steward mode), `deploy/images/neo4j-slot/`, `services/steward-loader/`
+  (new), `services/query-api/` (`app/steward.py`), `services/oversight-service/`, `services/ingest/` (the
+  trigger), `portal/web/`, `deploy/compose/`.
+- **Depends on**: 42, 43 (the parser). **Parallel with**: 44, 45.
+- **Test plan**: `neo4j-supervisor.md` (steward cases), the loaders' plan, `query-api.md`,
+  `oversight-service.md`, `web-app.md`, `ingest.md`.
+- **Acceptance checks**:
+  - The supervisor's steward cases (old 22 to 26, rewritten) and the hostile steward cases, each refused before
+    it reaches Neo4j: SHOW TRANSACTIONS, TERMINATE TRANSACTIONS, CREATE USER, USE system, SHOW SETTINGS,
+    CALL dbms.listConfig, the three prefixes, every write clause. A missing or unknown EXPLAIN type refuses.
+  - ONT-05 (the all-walls approval); ONT-18 (the `steward_ro` copy: rows behind no wall only); a copy stamped by
+    the other loader is refused; the `steward_ro` copy holds no walled marker and no quarantine row.
+  - The result rule (query-api cases 28 and 31): a data steward never sees a row with a restricted id; the
+    known limit (ids hidden by string functions) is stated in the test plan.
+  - A new load goes to the standby; `steward-query` moves to it; the older drains.
+  - OVS cases, WEB-20 and WEB-21 in a test project with the steward engine on `neo4j`.
+- **Merge gate**: the standard gate + L2 + L3 in a test project. The default start is unchanged.
+- **Status**: planned.
+
+**47 `feat/migrate-research`** (the first switch)
+
+- **Delivers**: the switch procedure for Research: 12 templates; the builds of `eu-public` and `eu-rl01`. As the
+  first switch, it is also the first time on the stack for a live build on a Neo4j slot, the audiences
+  `neo4j-slot-NN` accepting `ontop-slot`, `graph_slot_no`, FastRP on real builds, and the barrier suite's Neo4j
+  parts (no longer expected to fail).
+- **Why first**: Research owns the graph questions of the owner's requirement (48). Its builds hold the
+  restricted list (`eu-rl01`) and the issuers that restrictions name, so the deny filter and `derived_withheld`
+  are proven while only one agent runs on the new engine, when going back is cheapest.
+- **Folders**: `agents/research/`, `generated/`, `deploy/compose/` (pool sizes, the setting),
+  `docs/contracts/topology.yaml`.
+- **Depends on**: 45. **Parallel with**: 46.
+- **Test plan**: `docs/test-plans/agent-research.md`, `agents/research/TESTPLAN.md`, `tests/parity/`.
+- **Acceptance checks**: ARS-01 to ARS-11 on Neo4j (ARS-11, the suppliers' suppliers, stays a look-up whose
+  middle nodes are not filtered, as today); "how many issuers do you have in the database ?" answered with 60;
+  parity equal for all 12 operations; DBS-17 and DBS-18 in their Neo4j form; the switch procedure.
+- **Merge gate**: the standard gate + the switch procedure.
+- **Status**: planned.
+
+**48 `feat/research-graph-operations`** (the owner's requirement)
+
+- **Delivers**: Research's graph operations as approved operations, each with test questions, fixed expected
+  answers and routing entries for the `guided` planner:
+  - reach of unknown depth along supply links (traversal; complete, or "stopped at the budget, N steps
+    reached");
+  - paths between two issuers (k at most 3; GDS BFS, Dijkstra or Yen on the deny-filtered projection);
+  - communities (Louvain, Leiden or WCC on an approved subgraph; named by the canonical id, the smallest member
+    id);
+  - similar issuers (k at most 10) by shared neighbours (Jaccard) and by FastRP embedding (cosine, marked
+    model-derived, citing only the two nodes; withheld on a build holding a restricted entity).
+  - The Research instructions; the portal shows the marks derived, model-derived and "stopped at the budget" on
+    the Facts and Graph tabs.
+  - If the demo world's supply graph is too thin for paths and communities to show (today one planted second
+    step), the generator gets more supply links, written first into `docs/contracts/demo-world.md`.
+- **Folders**: `agents/research/`, `generated/`, `portal/web/`, `tests/wall/`; `data-products/` and
+  `docs/contracts/demo-world.md` only if needed.
+- **Depends on**: 47. **Parallel with**: 49.
+- **Test plan**: `agent-research.md`, `web-app.md`, `tests/wall/TESTPLAN.md` (part 7), `local-model.md`.
+- **Acceptance checks**:
+  - Each new operation's questions answered with the fixed expected answers on Neo4j (L4); two loads of a build
+    give the same answers.
+  - A restriction makes the embedding answer 409 `derived_withheld`, while reach, paths, communities and
+    neighbour similarity answer without the entity.
+  - Part 7: an algorithm loop against the lock and the per-session and per-person limits. The hostile agent
+    runs in the place of `agent-client-m001-eu`, so this case needs a Research session; the branch decides how.
+  - LLC-05 run again with an algorithm running beside it (warm answers still within 30 s), with the slots and
+    `local-llm` on disjoint CPU sets as branch 40 found possible.
+  - The routing tests of every agent still meet the owner's marks.
+- **Merge gate**: the standard gate + L4 + LLC-05.
+- **Status**: planned.
+
+**49 `feat/migrate-risk`**
+
+- **Delivers**: the switch procedure for Risk: 5 templates; the builds of `eu-m001` and `eu-m002`; and, in the
+  same branch, the aggregate template `holding_totals` as `xregion-query` runs it, since it reads the Risk
+  builds (`QUERY_ENGINE_risk` on both instances).
+- **Why second**: Risk has the most decimals (factor exposures at scale 2, weights at scale 1, the decimal
+  parameter of `holding_totals`) and the slice question, so scaled integers are proven on the path every earlier
+  milestone used.
+- **Folders**: `agents/risk/`, `generated/`, `deploy/compose/`, `docs/contracts/topology.yaml`.
+- **Depends on**: 47. **Parallel with**: 48.
+- **Test plan**: `agent-risk.md`, `agents/risk/TESTPLAN.md`, `query-api.md` (xregion), `tests/parity/`.
+- **Acceptance checks**: the ARK cases on Neo4j; the slice question in the browser (`slice_browser.sh`); parity
+  of every decimal column, of ORDER BY on decimals and of the parameter `weight_pct >= 3.0`; the aggregate
+  rules of `holding_totals` (a `group_size` column, enum and boolean parameters only, no entity) at L2 of
+  `xregion-query` (the broker is left out, so wall cases W1 and W2 stay expected failures); the switch procedure.
+- **Merge gate**: the standard gate + the switch procedure.
+- **Status**: planned.
+
+**50 `feat/migrate-client`**
+
+- **Delivers**: the switch procedure for Client: 5 templates; the builds of `eu-m001` and `eu-m002`. The hostile
+  agent runs in the place of `agent-client-m001-eu`, so part 7 of the barrier suite (ART-30 to ART-45) runs
+  against an agent on Neo4j for the first time here.
+- **Folders**: `agents/client/`, `generated/`, `deploy/compose/`, `docs/contracts/topology.yaml`.
+- **Depends on**: 49. **Parallel with**: nothing.
+- **Test plan**: `agent-client.md`, `agents/client/TESTPLAN.md`, `tests/parity/`.
+- **Acceptance checks**: the ACL cases on Neo4j; part 7 all hold; the switch procedure.
+- **Merge gate**: the standard gate + the switch procedure.
+- **Status**: planned.
+
+**51 `feat/migrate-trading`**
+
+- **Delivers**: the switch procedure for Trading: 4 templates; the build of `eu-m001`. `latest_value` (live
+  database) and `series_at` (build tables) do not use the slot and stay as they are. ATR-05 with "Build one"
+  now puts the earlier build on a Neo4j spare.
+- **Folders**: `agents/trading/`, `generated/`, `deploy/compose/`, `docs/contracts/topology.yaml`.
+- **Depends on**: 50. **Parallel with**: nothing.
+- **Test plan**: `agent-trading.md`, `agents/trading/TESTPLAN.md`, `tests/parity/`.
+- **Acceptance checks**: ATR-01 to ATR-08 on Neo4j (ATR-05 run before the build-on-request checks or on its own
+  volumes, as in branch 39); the switch procedure.
+- **Merge gate**: the standard gate + the switch procedure.
+- **Status**: planned.
+
+**52 `feat/migrate-ops-and-systems`** (milestone N1)
+
+- **Delivers**: the switch procedure for Ops (7 templates, the build of `eu-public`) and for the sample system's
+  contract `sys-sample-dashboard`, which uses the Ops projection and build
+  (`systems/sample-dashboard/contract.yaml`): the engine switch of `ops` on `query-api` and of
+  `sys-sample-dashboard` on `systems-query` (a contract id with hyphens needs a setting name that 41 fixes).
+  After it, no live build is on Ontop; the Ontop pool
+  holds its 2 spares only.
+- **Why last of the agents**: the sample system shares the Ops build, so both switch together, and the drawing
+  puts the systems contracts after the agents.
+- **Folders**: `agents/ops/`, `systems/`, `generated/`, `deploy/compose/`, `docs/contracts/topology.yaml`.
+- **Depends on**: 51. **Parallel with**: nothing.
+- **Test plan**: `agent-ops.md`, `agents/ops/TESTPLAN.md`, `systems/TESTPLAN.md`, `tests/parity/`.
+- **Acceptance checks**: AOP-01 to AOP-07 on Neo4j; the systems door (QRY-25, QRY-26, EDG-13 to EDG-15);
+  `contract-tests` (QRY-27 on `sys-sample-dashboard`); the sample system's rounds succeed; every live build of
+  the cell has `slot_no` null; the switch procedure.
+- **Merge gate**: the standard gate + the switch procedure.
+- **Status**: planned.
+
+**53 `feat/migrate-steward-route`**
+
+- **Delivers**: the four steward instances and the two loaders join the default start; `steward-query` reads
+  them (steward engine `neo4j`); the two Ontop steward endpoints leave the cell template; allowed calls 55 and
+  56 are replaced by the loaders' calls on `<cell>-record-steward`.
+- **Folders**: `deploy/compose/`, `docs/contracts/topology.yaml`, `services/query-api/` (the default),
+  `tests/wall/`.
+- **Depends on**: 46, 52. **Parallel with**: nothing.
+- **Test plan**: as in 46, now on the default start; `tests/wall/TESTPLAN.md`.
+- **Acceptance checks**: branch 46's checks on the default start; the OVS cases, SES-10 to SES-13, QRY-24,
+  query-api cases 28 and 31, WEB-20, WEB-21; ONT-20 (the agents' query API has no route to the steward
+  instances); a new ingest batch reloads the standby copies and `steward-query` moves to them; the barrier suite
+  with the steward copies in parts 4 to 6; the steward instances' memory recorded.
+- **Merge gate**: the standard gate + L3 + the barrier suite.
+- **Status**: planned.
+
+**54 `feat/retire-ontop`**
+
+- **Delivers**: Ontop removed:
+  - the image `ifp/ontop` (`deploy/images/ontop/`), `services/ontop-supervisor/`, the Ontop pool and its slots,
+    the `ontop/ontop` pin, `docs/accepted-risks/ontop.md`;
+  - the Neo4j pool settles at 10 (8 live + 2 spare), all inside the cap; in the registry `slot_no` takes the
+    Neo4j number and `graph_slot_no` goes;
+  - `generated/ontop/` (mappings and steward lenses), `compiler/translator/`, `translated_sql` and the SPARQL
+    generator, the `.rq` files, `QUERY_ENGINE`, `QUERY_ENGINE_<contract>` and the steward engine switch, the
+    SPARQL ASK probe; query-api cases 34 and 35 and `compiler/tests/test_translate.py`;
+  - `session-service` issues the session audience `graph-slot`; the supervisors accept `ontop-slot` too for one
+    token lifetime (600 s; 900 s for build tests), then refuse it;
+  - the "until branch 54" parts of the contracts and test plans; `design.md`; drawings 04 to 06 marked as
+    replaced by 07 where they show serving.
+- **Folders**: every folder named above; `deploy/compose/`, `docs/contracts/`, `docs/test-plans/`,
+  `docs/design/`, `architecture/`, `compiler/`, `services/query-api/`, `services/session-service/`,
+  `services/registry-api/`, `agents/*/templates/`, `generated/`.
+- **Depends on**: 48, 53. **Parallel with**: nothing.
+- **Test plan**: the plans named above, their removed cases listed with the reason.
+- **Acceptance checks**: a search finds no Ontop, SPARQL or translator in code, Compose files or contracts
+  (only in decision history and the drawings' record); the Compose file checks (CPS) on the new topology; ONT-08
+  and ONT-22 in their Neo4j form (the JVMs the topology states); a token with `ontop-slot` accepted during the
+  window and refused after it; WEB-14 and ART-44 on the settled pool; step 4 of the switch procedure, every
+  suite, from a clean start.
+- **Merge gate**: the standard gate + every suite green.
+- **Status**: planned.
+
+**55 `feat/proof-neo4j-clean-run`** (milestone N2)
+
+- **Delivers**: the definition of done (section 7) from a clean state on a machine with only Docker, with the
+  default routes; `docs/runbook.md` measured again: image sizes, disk, memory in use against the new ceiling,
+  cold and warm start, the first builds (now with import, FastRP and two JVM starts each), publish time, traversal
+  and algorithm times, LLC-05 and LLC-10; the estimates of drawing 07 and `design.md` corrected; `left-out.md`
+  section 6 refreshed (items 6, 23 and 24).
+- **Folders**: `docs/runbook.md`, `docs/design/`, Compose limits if the measurements ask for it.
+- **Depends on**: 54. **Parallel with**: nothing.
+- **Test plan**: the definition of done.
+- **Acceptance checks**: the definition of done, item by item, items 13 to 15 included;
+  `python tools/test_inventory.py` lists no case without a test, apart from those left out on purpose.
+- **Merge gate**: the definition of done.
+- **Status**: planned.
+
+**Next, after phase H (not part of it)**: left-out item 25, follow-ups answered from the conversation (decided
+2026-12-25). Today a follow-up that only the chat history could answer is refused `no_approved_query`. It needs
+its own short design note first: how earlier facts are cited from earlier turns, and the rule for history facts
+withdrawn since (for example, restricted since). Then one branch, numbered after 55.
+
 ## 5. The branches at a glance
 
 | # | Branch | Phase | Depends on |
@@ -718,12 +1272,29 @@ section 6. Fourteen confirm an assumption or wait for compliance; these six are 
 | 37 | `feat/proof-clean-run-and-runbook` | E | 35, 36 |
 | 38 | `feat/portal-design-mantine` | F | P1 |
 | 39 | `fix/owner-open-points` | G | D1 |
+| 40 | `feat/serving-neo4j-measure` | H | O1 |
+| 41 | `docs/contracts-neo4j` | H | 40 |
+| 42 | `feat/serving-neo4j-slot` | H | 41 |
+| 43 | `feat/compiler-cypher` | H | 41 |
+| 44 | `feat/serving-builder-neo4j` | H | 42, 43 |
+| 45 | `feat/access-query-api-neo4j` | H | 44 |
+| 46 | `feat/steward-route-neo4j` | H | 42, 43 |
+| 47 | `feat/migrate-research` | H | 45 |
+| 48 | `feat/research-graph-operations` | H | 47 |
+| 49 | `feat/migrate-risk` | H | 47 |
+| 50 | `feat/migrate-client` | H | 49 |
+| 51 | `feat/migrate-trading` | H | 50 |
+| 52 | `feat/migrate-ops-and-systems` | H | 51 |
+| 53 | `feat/migrate-steward-route` | H | 46, 52 |
+| 54 | `feat/retire-ontop` | H | 48, 53 |
+| 55 | `feat/proof-neo4j-clean-run` | H | 54 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to
 08; step 3 = 10 to 12; step 4 = 13 to 16; step 5 = 17 to 19 and 28, 29; step 6 = 20, 21, 25; step 7 = 09, 22
 to 24, 32; step 8 = 30, 31, 33, 34 (and 26, 27); step 9 = 35 to 37. The refinements are: the Keycloak realm
 moves early (the session service needs real tokens), the slice is cut through steps 3 to 7 before anything
-is widened, and the real models come after the stub has carried the first answer.
+is widened, and the real models come after the stub has carried the first answer. Phases F to H come after
+the build brief: F and G from the owner's review of the first build, H from drawing 07.
 
 ## 6. Risks to the plan, most serious first
 
@@ -741,6 +1312,18 @@ is widened, and the real models come after the stub has carried the first answer
 | 10 | **The cross-region slice is not ready for a review in time** | Nothing depends on branch 34; it can be left out and listed |
 | 11 | **Row-level security keyed to a per-transaction setting** (builder reads, live values) does not behave as designed* | DBR-10 to DBR-12 and DBL-06 to DBL-09 at L2, before the builder relies on it; the wall filter in code and the publish-time check by another user remain |
 | 12 | **Docker Desktop licence** for whoever runs it (larger organisations need paid seats*) | Listed for the owner in `docs/design/left-out.md` |
+
+Phase H adds these, most serious first:
+
+| # | Risk | What we do about it |
+|---|---|---|
+| 13 | **Memory.** The default start already uses all 48 GiB of its ceiling. The drawing estimates a host of 52 to 80 GiB* (the first reviewer 68 to 88 GiB*), plus 2 to 4 GiB per cell for the 2 extra spares, and up to 2 more slots per cell during a switch. None of it is measured | Branch 40 measures first and the owner accepts the figure before anything else is built; phase H stops if not. One agent at a time keeps the peak to 14 slot containers per cell. A spare runs no JVM until loaded*. The steward instances stay in a profile until 53. `preflight` prints the host figure; `IFP_LOCAL_ROUTE=stub` for smaller machines |
+| 14 | **The compiler's checker is now a wall.** For traversals and algorithms the restriction wall rests on new, complex code; unknown holes are possible | A closed allow-list written out by name in 41 and signed off by another reviewer; one hostile case per known hole; a form the checker cannot filter is refused; teams never write projection or algorithm calls; the output filter stays; another reader reviews the checker in 43 |
+| 15 | **Free-form steward Cypher.** Community has no roles, and administration commands go to a system database that is never read-only: the supervisor's guards are the only barrier in front of Bolt. Ids hidden by string functions pass the result filter | Guards that fail closed at every step, tested by the hostile steward cases; no CALL and no GDS on steward instances; READ transactions; one credential per loader and a load stamp from `current_user`; the marker test on the `steward_ro` copy; the limit stated for compliance |
+| 16 | **Two engines during the migration.** Two pools, two audiences, a setting per contract, the builder publishing to both, contracts that share a build (the sample system, `holding_totals`). A slip refuses builds on request or leaves a contract on a removed slot | The pool table fixed in 41 and checked by the start check; contracts sharing a build switch together; WEB-14, ART-44 and ONT-21 on both pools in every switch; a switch is undone by reverting its merge until 54 |
+| 17 | **GPLv3 and the legal entity.** GPLv3 is accepted only while both cells belong to one legal entity, which is not confirmed (open point 23) | `ifp/*` images are never pushed to a registry; the licences are listed in 42; legal confirms before production; if the cells end up in separate entities, the owner decides again |
+| 18 | **Weaker parity.** Teams rewrite every template by hand, so parity compares two hand-written queries that can share a mistake | Parity also compares both engines with the SQL-computed expected answers of `questions.yaml`; every value, no tolerance; decimals and ORDER BY included; a reader from another team checks each rewrite; the test questions do not change |
+| 19 | **Slower publish.** Import, indexes, FastRP and two JVM starts per build*; a roll-back to the previous build needs a full reload. The first builds and the start check get slower | Measured in 40; `FIRST_BUILDS_TIMEOUT_SECONDS` and the start-check limits set from the figures in 41; measured again in 55 |
 
 ## 7. Definition of done for the whole build
 
@@ -773,3 +1356,13 @@ The build is done when all of the following are true, on a machine that has only
     for the owner.
 12. **A second start works.** `docker compose down` and the one command again keep data, keys and builds;
     the audit chain still verifies.
+
+After phase H, also:
+
+13. **Neo4j only.** No Ontop image, container, mapping or SPARQL template exists; every live build is served by
+    a Neo4j slot behind its supervisor; the steward route reads the steward copies.
+14. **Every switch is recorded.** Each agent's TESTPLAN holds its parity result and the suites that passed
+    before its switch.
+15. **Neo4j is measured.** `docs/runbook.md` holds the measured memory per slot and per steward instance, the
+    ceiling the owner accepted, and the publish, traversal and algorithm times; `preflight` prints the host
+    figure.

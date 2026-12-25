@@ -309,12 +309,16 @@ def newest_ready(statuses: list[tuple[ServiceClient, dict | None]]) -> list[Serv
 
 
 def envelope_extras(identity: str) -> tuple[dict, dict]:
-    """The envelope field engine and the fact field marks (tokens.md 4.3, 4.4, from branch 45),
-    when this image's ifp_common.envelope knows them (integration/phase-h); else nothing."""
+    """The envelope fields completion and engine and the fact field marks (tokens.md 4.3, 4.4,
+    from branch 45), when this image's ifp_common.envelope knows them (integration/phase-h); else
+    nothing. completion is null: a steward query is not a traversal."""
     from ifp_common import envelope as envelope_module
 
-    body = {"engine": {"name": "neo4j", "version": "5.26.35", "gds": None, "slot": identity, "seed": None}} \
-        if "engine" in envelope_module._BODY_FIELDS else {}
+    body = {}
+    if "completion" in envelope_module._BODY_FIELDS:
+        body["completion"] = None
+    if "engine" in envelope_module._BODY_FIELDS:
+        body["engine"] = {"name": "neo4j", "version": "5.26.35", "gds": None, "slot": identity, "seed": None}
     fact = {"marks": []} if "marks" in envelope_module._FACT_FIELDS else {}
     return body, fact
 

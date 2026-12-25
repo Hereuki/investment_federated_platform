@@ -1,0 +1,16 @@
+# QRY-38 at L2 (branch 45): checks/lock_check.py against a real PostgreSQL. A throw-away Compose
+# project: its own name, no published port, no bind mount, memory limits; the password protects
+# nothing (no port, deleted by "down -v"). Run from the repository root (see lock_check.py).
+name: ifp-t45
+services:
+  db:
+    image: "pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d"
+    environment: {POSTGRES_DB: serving, POSTGRES_USER: serving_owner, POSTGRES_PASSWORD: throw-away-t45}
+    mem_limit: 256m
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U serving_owner -d serving"], interval: 2s, timeout: 3s, retries: 30}
+  check:
+    build:
+      context: ../../..
+      dockerfile: services/query-api/checks/lock.Dockerfile
+    mem_limit: 256m
+    depends_on: {db: {condition: service_healthy}}

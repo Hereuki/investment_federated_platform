@@ -44,7 +44,7 @@ def test_reg_09_a_session_lists_the_builds_inside_its_walls_and_no_other(builds,
             assert (one.status_code, reg.code(one)) == (404, "not_found")
             assert build["build_id"] not in answer.text and of_scope not in answer.text
     slots = reg.call("oversight-service", "GET", "/v1/slots", params={"wall_scope": scope}).json()["items"]
-    assert len(slots) == 10
+    assert len(slots) == 12  # 10 Ontop (until branch 54) and the 2 Neo4j spares (branch 44)
     shown = {slot["build_id"] for slot in slots if slot["build_id"] is not None}
     assert shown == {build["build_id"] for of_scope, build in builds.items() if of_scope in SEES[scope]}
     assert sum(1 for slot in slots if slot["state"] == "assigned") == 4  # the slot is shown, its build is not

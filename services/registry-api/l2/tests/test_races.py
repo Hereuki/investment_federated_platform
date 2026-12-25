@@ -89,7 +89,7 @@ def test_a_slot_is_never_handed_out_twice_and_there_is_never_an_eleventh(racers)
         got = [body["slot_no"] for status, body, _ in answers if status == 200]
         assert sorted(got) == list(range(1, 11)), f"round {number}: slots {sorted(got)}"
         assert statuses(answers) == [200] * 10 + [409] * 4 and codes(answers, 409) == {"no_free_slot"}
-        rows = reg.sql("SELECT slot_no, state, build_id, generation FROM reg.slot ORDER BY slot_no")
+        rows = reg.sql("SELECT slot_no, state, build_id, generation FROM reg.slot WHERE pool = 'ontop' ORDER BY slot_no")
         assert len(rows) == 10 and all(row["state"] == "assigned" and row["generation"] == 1 for row in rows)
         assert len({row["build_id"] for row in rows}) == 10
         assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'testing'") == 10
@@ -236,7 +236,7 @@ def test_a_rollback_and_the_release_of_its_reserved_slot_at_once_give_one_or_the
             J("projection-builder", "POST", "/v1/slots/1/release", base=BASES[(number + 1) % 2], json={}),
         ])
         assert sorted((published[0], released[0])) == [200, 409], (number, published, released)
-        slot = reg.sql("SELECT state, build_id FROM reg.slot WHERE slot_no = 1")[0]
+        slot = reg.sql("SELECT state, build_id FROM reg.slot WHERE pool = 'ontop' AND slot_no = 1")[0]
         live = reg.resolve("risk", "eu-m001").json()["build"]
         if published[0] == 200:
             assert released[1]["error"]["code"] == "slot_state_conflict"

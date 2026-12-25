@@ -62,8 +62,9 @@ def mounts(scope: str) -> tuple[str, ...]:
     raise ValueError("scope must be global or cell")
 
 
-def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = ()) -> list[Folder]:
-    """Every folder this job makes, parents before children. The mount points come first."""
+def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_slots: int = 0) -> list[Folder]:
+    """Every folder this job makes, parents before children. The mount points come first.
+    graph_slots (from branch 44; topology.md 9.4): the folders neo4j-slot-<nn> of the Neo4j pool."""
     if scope == "global":
         return [
             Folder("models", OPEN),
@@ -75,6 +76,8 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = ()) -> lis
         raise ValueError("scope must be global or cell")
     if not 1 <= slots <= MAX_SLOTS:
         raise ValueError(f"slots must be a whole number from 1 to {MAX_SLOTS}")
+    if not 0 <= graph_slots <= MAX_SLOTS:
+        raise ValueError(f"graph slots must be a whole number from 0 to {MAX_SLOTS}")
     if not identities:
         raise ValueError("scope cell needs the identity list")
 
@@ -84,6 +87,7 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = ()) -> lis
     result += [Folder(f"keys/public/{name}", OPEN) for name in PUBLIC_KEY_FOLDERS]
     result += [Folder("slots", GROUP)]
     result += [Folder(f"slots/slot-{number:02d}", GROUP) for number in range(1, slots + 1)]
+    result += [Folder(f"slots/neo4j-slot-{number:02d}", GROUP) for number in range(1, graph_slots + 1)]
     result += [
         Folder("build-creds", GROUP),  # holds database passwords of the live builds
         Folder("landing", OPEN),

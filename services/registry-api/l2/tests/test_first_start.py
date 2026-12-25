@@ -30,15 +30,17 @@ def test_contract_01_first_start_gives_ten_idle_slots_one_cell_state_row_and_rel
 
 @fresh
 def test_reg_17_three_instances_started_against_one_database_apply_the_migration_once(first_start):
-    """REG-17 (and DBP-08 on the real start path): the project starts three registry
+    """REG-17 (and DBP-08 on the real start path): the project starts four registry
     containers at the same moment against one empty database. The migration is recorded
     once, the slots were made once, and each instance that holds a release fingerprint
     wrote its own release.loaded."""
-    assert first_start["migrations"] == [{"version": "0001", "name": "0001_registry.sql"}]
+    assert first_start["migrations"] == [{"version": "0001", "name": "0001_registry.sql"},
+                                         {"version": "0002", "name": "0002_neo4j_pool_and_membership.sql"}]
     assert len(first_start["slots"]) == 10
     loaded = [event for event in first_start["events"] if event["event_type"] == "release.loaded"]
-    assert len(loaded) == 2  # registry-api-eu and its twin; the bare image holds no release.json
-    for base in (reg.REGISTRY, reg.TWIN):
+    # registry-api-eu, its twin and the graph instance (branch 44); the bare image holds no release.json
+    assert len(loaded) == 3
+    for base in (reg.REGISTRY, reg.TWIN, reg.GRAPH):
         ready = httpx.get(base + "/readyz", timeout=10)
         assert ready.status_code == 200
         assert ready.json() == {"status": "ready", "checks": {"platform_db": True, "release_recorded": True}}

@@ -33,6 +33,9 @@ REASON_CODES = ("inside_information", "client_instruction", "regulatory_request"
                 "investigation", "correction")
 FAIL_STEPS = ("policy", "select", "weight", "augment", "embed", "publish", "test")
 MAX_ENTITIES = 50
+MAX_MEMBERSHIP_IDS = 50000  # caps.build_row_cap: a build holds at most this many rows
+MAX_BUILDS_PER_MEMBERSHIP_QUESTION = 50
+BUILD_ID = re.compile(r"^b_[0-9a-f]{32}$")
 
 
 class Body(BaseModel):
@@ -184,3 +187,44 @@ class RestrictionBody(Body):
                 seen.add(key)
                 out.append(entity.as_json())
         return out
+
+
+class ReserveBody(Body):
+    """5.10: the pool of the slot; without it, the Ontop pool (as before drawing 07)."""
+
+    pool: Literal["ontop", "neo4j"] = "ontop"
+
+
+class MembershipBody(Body):
+    """5.16 (drawing 07): the build's entity ids, sorted and unique, with their count and hash."""
+
+    entity_ids: list[str] = Field(max_length=MAX_MEMBERSHIP_IDS)
+    count: int = Field(ge=0)
+    sha256: str
+
+    @field_validator("entity_ids")
+    @classmethod
+    def _are_business_ids(cls, value: list[str]) -> list[str]:
+        if not all(BUSINESS_ID.fullmatch(item) for item in value):
+            raise ValueError("each item is a business id")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def _is_a_hash(cls, value: str) -> str:
+        if not SHA256.fullmatch(value):
+            raise ValueError("sha256 is 64 hex characters")
+        return value
+
+
+class RestrictedMembershipBody(Body):
+    """Drawing 07: which of these builds hold a currently restricted entity (yes or no only)."""
+
+    build_ids: list[str] = Field(min_length=1, max_length=MAX_BUILDS_PER_MEMBERSHIP_QUESTION)
+
+    @field_validator("build_ids")
+    @classmethod
+    def _are_build_ids(cls, value: list[str]) -> list[str]:
+        if not all(BUILD_ID.fullmatch(item) for item in value):
+            raise ValueError("each item is a build id, b_ + 32 hex")
+        return value

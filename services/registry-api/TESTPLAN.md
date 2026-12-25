@@ -145,3 +145,32 @@ processes at one agreed moment, to two instances of the service on one database
 - A deadlock and a statement over its time limit with the real database (SQLSTATE 40P01,
   57014): tested without a server (`tests/test_db.py`) only; the lock wait (55P03) is tested
   with the real database.
+
+## Branch 44 (drawing 07: two pools, the membership record)
+
+Cases REG-19 to REG-33 of `docs/test-plans/registry-api.md`. Migration `0002_neo4j_pool_and_membership.sql`:
+`reg.slot.pool` (key `(pool, slot_no)`), `reg.build.graph_slot_no`, `reg.build_membership`,
+`reg.build_member_set`. Settings `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`. The L2
+project starts a fourth instance, `registry-api-graph-eu`, with `REGISTRY_ENGINE_RESEARCH=both` and
+`REGISTRY_ENGINE_TRADING=neo4j`; every instance has `REGISTRY_GRAPH_SLOT_COUNT=2`.
+
+| Case | Level | Test |
+|---|---|---|
+| REG-19 both pools made and listed | L1 + L2 | `tests/test_neo4j_pool.py::test_reg_19_*`; `l2/tests/test_neo4j_pool.py::test_reg_19_*` |
+| REG-20 the Neo4j pool runs out on its own; an `ontop` projection cannot ask for it | L1 + L2 | `test_reg_20_*` |
+| REG-21 a requested build needs 2 idle slots in each pool | L1 + L2 | `test_reg_21_*` |
+| REG-22 a requested build on the Neo4j pool expires; `?pool=neo4j`; record kept | L1 + L2 | `test_reg_22_*` |
+| REG-23 a `both` build: `membership_missing`, both slots, `build.switched` with `membership_count` | L1 + L2 | `test_reg_23_*` |
+| REG-24 the switch (`both` to `neo4j`, `REGISTRY_SLOT_COUNT` 8) | L2 | branch 47 |
+| REG-25 settings: unknown engine; `both`/`neo4j` without a Neo4j pool (exit 2) | L1 | `test_reg_25_*` |
+| REG-26 the membership record (once; again unchanged; other ids; unsorted; wrong count or hash; live build); no UPDATE/DELETE right | L1 + L2 | `test_reg_26_*` |
+| REG-27 restricted membership before, during, after a restriction; unknown build `null` | L1 + L2 | `test_reg_27_*` |
+| REG-28 every other caller refused (both routes) | L1 | `test_reg_28_*` |
+| REG-29 the answer's shape; no `wall_scope` | L1 | `test_reg_29_*` |
+| REG-30 the builder still cannot read restrictions | L1 | `test_reg_30_*` |
+| REG-31 a retired build keeps its record, answered `true`/`false` | L1 (grants) + L2 | `test_reg_31_*` |
+| REG-32 the membership table in the platform-db store search | L4 | `tests/wall` part 5 (NW-19): expected to fail until 47 |
+| REG-33 branch 54 migration | L2 | branch 54 |
+
+The L2 tests that compare exact answers now include `pool`, `graph_slot_no`, `state.engine` and the
+audit field `membership_count`; the ones that read `reg.slot` by number name the pool.

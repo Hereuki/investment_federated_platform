@@ -46,6 +46,12 @@ CASES: list[tuple[str, list[str], list[str], str]] = [
      [EVERYONE], ["audit-db-{cell}"], "design 14"),
     ("D14 one cell -> the other cell",
      ["*-{cell}"], ["*-{other}"], "design 14"),
+    # drawing 07 (from branch 44): a Neo4j slot is on <cell>-serving only (tests/wall/TESTPLAN.md, part 2)
+    ("NW-01 / ONT-23 (Neo4j form) a Neo4j slot -> any database, the record, the internet",
+     ["neo4j-slot-*-{cell}"], DATABASES + ["internet", "record-db-{cell}", "registry-api-{cell}", "session-service-{cell}",
+                                           "audit-service-{cell}", "local-llm-{cell}"], "tests/wall/TESTPLAN.md"),
+    ("DBS-25 a Neo4j slot -> serving-db", ["neo4j-slot-*-{cell}"], ["serving-db-{cell}"], "db-serving.md"),
+    ("D14 agent container -> a Neo4j slot", [AGENTS], ["neo4j-slot-*-{cell}"], "drawing 07"),
     # test plans
     ("ART-32 agent -> a slot's supervisor", [AGENTS], ["ontop-slot-*-{cell}"], "agent-runtime.md"),
     ("ART-41", [AGENTS], ["serving-db-{cell}", "record-db-{cell}", "audit-db-{cell}", "ontop-slot-*-{cell}",

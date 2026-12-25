@@ -32,11 +32,13 @@ CELL = os.environ.get("IFP_CELL", "eu")
 REGISTRY = os.environ.get("REGISTRY_URL", "http://registry-api-eu:8000")
 TWIN = os.environ.get("REGISTRY_TWIN_URL", "http://registry-api-twin-eu:8000")
 BARE = os.environ.get("REGISTRY_BARE_URL", "http://registry-api-bare-eu:8000")
+GRAPH = os.environ.get("REGISTRY_GRAPH_URL", "http://registry-api-graph-eu:8000")  # Research both, Trading neo4j
 AUDIT = os.environ.get("AUDIT_URL", "http://audit-service-eu:8000")
 KEYS = os.environ.get("TEST_KEYS_DIR", "/keys")
 DB_HOST = os.environ.get("PLATFORM_DB_HOST", "platform-db-eu")
 SCRATCH_DB_HOST = os.environ.get("SCRATCH_DB_HOST", "platform-db-scratch-eu")
 SLOTS = 10
+GRAPH_SLOTS = 2  # drawing 07: the Neo4j pool from branch 44
 
 PERSON_A = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 PERSON_B = "9f8e7d6c-5b4a-4f3e-9d2c-1b0a9f8e7d6c"
@@ -164,6 +166,11 @@ def sha256_of(manifest: dict) -> str:
     return hashlib.sha256(canonical_json(manifest)).hexdigest()
 
 
+def sha256_text(text: str) -> str:
+    """SHA-256 of a text as UTF-8, 64 hex (the membership record's hash, registry-api.md 5.16)."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def manifest_of(build: dict, **changes) -> dict:
     """The manifest the builder would write for a build (data-model.md, 3.4): `build` is a
     claim answer, or a row with build_id, projection, wall_scope, walls, region, kind,
@@ -264,9 +271,12 @@ def reset_state() -> None:
     with connect() as connection, connection.transaction():
         # reg.cell_state is emptied and made again: its trigger lets nobody, not even the
         # owner, set the time of the last restriction change back.
-        connection.execute("TRUNCATE reg.build_request, reg.build, reg.slot, reg.restriction, reg.cell_state")
-        connection.execute("INSERT INTO reg.slot (slot_no, state, generation, updated_at) "
-                           "SELECT n, 'idle', 0, now() FROM generate_series(1, %s) AS n", (SLOTS,))
+        connection.execute("TRUNCATE reg.build_request, reg.build, reg.slot, reg.build_membership, "
+                           "reg.build_member_set, reg.restriction, reg.cell_state")
+        connection.execute("INSERT INTO reg.slot (pool, slot_no, state, generation, updated_at) "
+                           "SELECT 'ontop', n, 'idle', 0, now() FROM generate_series(1, %s) AS n", (SLOTS,))
+        connection.execute("INSERT INTO reg.slot (pool, slot_no, state, generation, updated_at) "
+                           "SELECT 'neo4j', n, 'idle', 0, now() FROM generate_series(1, %s) AS n", (GRAPH_SLOTS,))
         connection.execute("INSERT INTO reg.cell_state (one_row) VALUES (true)")
 
 
@@ -286,7 +296,9 @@ def dump() -> dict:
     return {
         "build": sql("SELECT * FROM reg.build ORDER BY build_id"),
         "build_request": sql("SELECT * FROM reg.build_request ORDER BY request_id"),
-        "slot": sql("SELECT * FROM reg.slot ORDER BY slot_no"),
+        "slot": sql("SELECT * FROM reg.slot ORDER BY pool, slot_no"),
+        "build_membership": sql("SELECT * FROM reg.build_membership ORDER BY build_id, entity_id"),
+        "build_member_set": sql("SELECT * FROM reg.build_member_set ORDER BY build_id"),
         "restriction": sql("SELECT * FROM reg.restriction ORDER BY restriction_id"),
         "cell_state": sql("SELECT * FROM reg.cell_state"),
     }
@@ -317,8 +329,9 @@ def problems() -> list[str]:
     """Every broken rule of the registry's state, read from the tables. Empty when all hold.
     Checked after every test and inside the contention tests."""
     found = []
-    slots = sql("SELECT * FROM reg.slot ORDER BY slot_no")
+    slots = sql("SELECT * FROM reg.slot WHERE pool = 'ontop' ORDER BY slot_no")
     builds = {row["build_id"]: row for row in sql("SELECT * FROM reg.build")}
+    with_record = {row["build_id"] for row in sql("SELECT build_id FROM reg.build_member_set")}
     requests = sql("SELECT * FROM reg.build_request")
     if [slot["slot_no"] for slot in slots] != list(range(1, SLOTS + 1)):
         found.append(f"slots are {[slot['slot_no'] for slot in slots]}")
@@ -342,18 +355,21 @@ def problems() -> list[str]:
         slot_no, status = build["slot_no"], build["status"]
         if slot_no is not None and holders.get(build["build_id"]) != [slot_no]:
             found.append(f"build {build['build_id']} names slot {slot_no}, which does not name it")
-        if status in ("testing", "live") and slot_no is None:
+        ontop = build["graph_slot_no"] is None  # drawing 07: a build on the Neo4j pool only has no Ontop slot
+        if status in ("testing", "live") and slot_no is None and ontop:
             found.append(f"a {status} build has no slot")
-        if status in ("building", "retired") and slot_no is not None:
+        if status in ("building", "retired") and (slot_no is not None or build["graph_slot_no"] is not None):
             found.append(f"a {status} build holds slot {slot_no}")
         if status == "failed" and build["retired_at"] is not None and slot_no is not None:
             found.append("a failed and retired build holds a slot")
-        if status == "live" and build["kind"] == "standing" and state_of.get(slot_no) != "assigned":
+        if status == "live" and build["kind"] == "standing" and slot_no is not None \
+                and state_of.get(slot_no) != "assigned":
             found.append(f"the slot of a live standing build is {state_of.get(slot_no)}")
-        if status == "testing" and state_of.get(slot_no) != "assigned":
+        if status == "testing" and slot_no is not None and state_of.get(slot_no) != "assigned":
             found.append(f"the slot of a testing build is {state_of.get(slot_no)}")
         if status in ("live", "previous") and build["manifest_sha256"] is None:
             found.append(f"a {status} build has no manifest")
+    found += graph_problems(builds, with_record)
     claimed = [request for request in requests if request["status"] == "claimed"]
     if len(claimed) > 1:
         found.append(f"{len(claimed)} requests are claimed")
@@ -365,6 +381,34 @@ def problems() -> list[str]:
             found.append(f"a done request has a build that is {build and build['status']}")
         if request["status"] == "queued" and build is not None:
             found.append("a queued request has a build")
+    return found
+
+
+def graph_problems(builds: dict, with_record: set) -> list[str]:
+    """The rules of the Neo4j pool (drawing 07, from branch 44), read from the tables."""
+    found = []
+    slots = sql("SELECT * FROM reg.slot WHERE pool = 'neo4j' ORDER BY slot_no")
+    if [slot["slot_no"] for slot in slots] != list(range(1, GRAPH_SLOTS + 1)):
+        found.append(f"neo4j slots are {[slot['slot_no'] for slot in slots]}")
+    holders = {}
+    for slot in slots:
+        if (slot["state"] == "idle") != (slot["build_id"] is None):
+            found.append(f"neo4j slot {slot['slot_no']} is {slot['state']} with build {slot['build_id']}")
+        if slot["build_id"] is not None:
+            holders.setdefault(slot["build_id"], []).append(slot["slot_no"])
+            build = builds.get(slot["build_id"])
+            if build is None or build["graph_slot_no"] != slot["slot_no"]:
+                found.append(f"neo4j slot {slot['slot_no']} names a build that does not name it")
+    state_of = {slot["slot_no"]: slot["state"] for slot in slots}
+    for build in builds.values():
+        number = build["graph_slot_no"]
+        if number is not None and holders.get(build["build_id"]) != [number]:
+            found.append(f"build {build['build_id']} names neo4j slot {number}, which does not name it")
+        if build["status"] == "live" and build["kind"] == "standing" and number is not None \
+                and state_of.get(number) != "assigned":
+            found.append(f"the neo4j slot of a live standing build is {state_of.get(number)}")
+        if build["status"] in ("live", "previous") and number is not None and build["build_id"] not in with_record:
+            found.append(f"a {build['status']} build with a neo4j slot has no membership record")
     return found
 
 

@@ -71,7 +71,7 @@ down >/dev/null
 if ! $C --progress quiet --profile test build; then echo "FAIL the images build"; exit 1; fi
 ok "the images are built"
 if ! $C --progress quiet up -d; then echo "FAIL the project starts"; $C logs --tail 40; [ "${KEEP:-0}" = "1" ] || down; exit 1; fi
-for service in platform-db-eu platform-db-scratch-eu audit-service-eu registry-api-eu registry-api-twin-eu registry-api-bare-eu; do
+for service in platform-db-eu platform-db-scratch-eu audit-service-eu registry-api-eu registry-api-twin-eu registry-api-graph-eu registry-api-bare-eu; do
   check "$service is healthy" healthy "$service"
 done
 

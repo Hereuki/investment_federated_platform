@@ -67,7 +67,7 @@ def test_every_topology_service_is_present_and_nothing_else(expected, rendered):
 def test_container_count_of_the_default_start(expected, rendered):
     default = [n for n, s in rendered.services.items() if not s.get("profiles")]
     counts = expected.topo["memory_budget"]["containers_default_start"]
-    assert len(default) == counts["total"] == 121
+    assert len(default) == counts["total"] == 125  # 121 + the 2 Neo4j spares per cell (branch 44)
     jobs = [n for n in default if expected.services[n]["kind"] == "job"]
     assert len(jobs) == counts["global_jobs"] + len(expected.cells) * counts["per_cell_jobs"]
 
@@ -230,7 +230,10 @@ def test_in_house_defaults(expected, rendered):
         root = service["user"] == "0:0"
         assert root or service["user"] == defaults["user"] == "10001:10001", name
         assert service["read_only"] is True, name
-        assert service["tmpfs"] == defaults["tmpfs"] == ["/tmp"], name
+        if service["image"] == "ifp/neo4j-slot":  # topology.md 9.6: executable /tmp, /data and /logs covered
+            assert service["tmpfs"] == ["/tmp:exec", "/data", "/logs"], name
+        else:
+            assert service["tmpfs"] == defaults["tmpfs"] == ["/tmp"], name
         assert service["init"] is True, name
         assert service["cap_drop"] == ["ALL"], name
         assert service["security_opt"] == ["no-new-privileges:true"], name
@@ -241,7 +244,8 @@ def test_in_house_defaults(expected, rendered):
     roots = {n for n, s in rendered.services.items() if s.get("user") == "0:0"}
     assert roots == {"volumes-init", *(f"volumes-init-{c}" for c in expected.cells)}
     also = {e["name"] for e in expected.topo["images"]["built"] if e.get("in_house_defaults")}
-    assert also == {"ifp/ontop"}, "the one image that is in-house without the in-house base"
+    # ifp/ontop (until branch 54) and ifp/neo4j-slot (from branch 44): in-house supervisors on a third-party base
+    assert also == {"ifp/ontop", "ifp/neo4j-slot"}, "the images that are in-house without the in-house base"
 
 
 def test_no_container_is_left_without_hardening(expected, rendered):
@@ -285,6 +289,8 @@ QUIET_PER_CELL = (
     + ["tick-ingest", "tick-replay", "sample-system", "api-door", "systems-query", "session-service",
        "audit-service", "catalog-api"]
     + [f"ontop-slot-{nn:02d}" for nn in range(1, 11)]
+    # The Neo4j slots (from branch 44) log every run of the slot they serve, as the Ontop slots do.
+    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 3)]
 )
 
 
@@ -502,7 +508,7 @@ def test_no_container_gets_a_volume_without_a_name(expected, rendered):
         "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
         "ifp/postgres": ["/var/lib/postgresql"],
         "ifp/ontop": ["/tmp"],
-        "ifp/neo4j-slot": ["/data", "/logs"],
+        "ifp/neo4j-slot": ["/data", "/logs"],  # from the base image neo4j:5.26.35-community (NSI-09)
     }, "what docker image inspect shows for the images of this file (Config.Volumes)"
     seen = set()
     for name, entry in expected.services.items():
@@ -578,7 +584,7 @@ def test_private_key_folders_are_identities_of_the_token_contract(rendered):
 def test_health_checks(expected, rendered):
     base_timing = expected.conv["healthcheck_timing"]
     overrides = expected.conv["healthcheck_timing_overrides"]
-    assert set(overrides) == {"keycloak", "llama", "kafka", "ontop", "tei"}
+    assert set(overrides) == {"keycloak", "llama", "kafka", "ontop", "tei", "neo4j"}
     for name, entry in expected.services.items():
         have = rendered.services[name].get("healthcheck")
         if not entry.get("healthcheck"):
@@ -696,7 +702,7 @@ def test_memory_budget(expected, rendered):
                if not e.get("profile") and e["kind"] == "service"}
     contract = {n: e["mem_mb"] for n, e in default.items()}
     assert sum(contract.values()) == budget["total_default_start"]
-    assert budget["ceiling"] == 48 * 1024
+    assert budget["ceiling"] == 56 * 1024  # 57,344 MiB from branch 44 (topology.md 9.9)
     in_global = sum(v for n, v in contract.items() if default[n]["_cell"] == "global")
     assert in_global == budget["global_standing"]
     for cell in expected.cells:

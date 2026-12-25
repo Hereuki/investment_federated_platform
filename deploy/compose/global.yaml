@@ -356,6 +356,17 @@ services:
     network_mode: none
     labels: {ifp.kind: image}
 
+  # Builds ifp/neo4j-slot (starts from neo4j:5.26.35-community). Never runs.
+  image-neo4j-slot:
+    image: ifp/neo4j-slot
+    pull_policy: build
+    build:
+      context: "../.."
+      dockerfile: deploy/images/neo4j-slot/Dockerfile
+    scale: 0
+    network_mode: none
+    labels: {ifp.kind: image}
+
   # Builds ifp/projection-builder (starts from ifp/python-base). Never runs.
   image-projection-builder:
     image: ifp/projection-builder
@@ -419,18 +430,6 @@ services:
         "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
-    labels: {ifp.kind: image}
-
-  # Builds ifp/neo4j-slot (starts from neo4j:5.26.35-community). Never runs.
-  image-neo4j-slot:
-    image: ifp/neo4j-slot
-    pull_policy: build
-    build:
-      context: "../.."
-      dockerfile: deploy/images/neo4j-slot/Dockerfile
-    scale: 0
-    network_mode: none
-    profiles: [steward-neo4j]
     labels: {ifp.kind: image}
 
   # Builds ifp/steward-loader (starts from ifp/python-base). Never runs.
@@ -587,8 +586,9 @@ services:
       IFP_SERVICE: preflight
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
-      PREFLIGHT_MIN_MEMORY_GB: "32"
+      PREFLIGHT_MIN_MEMORY_GB: "81"
       PREFLIGHT_MIN_DISK_GB: "30"
+      PREFLIGHT_MIN_CPUS: "5"
     network_mode: none
     depends_on:
       image-preflight: {condition: service_started}

@@ -46,15 +46,37 @@ def write_atomic(path: pathlib.Path, document: dict) -> None:
     os.replace(temporary, path)
 
 
+def write_text_atomic(path: pathlib.Path, text: str) -> None:
+    """As write_atomic, for a text file (the import arguments of a Neo4j slot)."""
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.unlink()
+    except FileNotFoundError:
+        pass
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.chmod(temporary, MODE)
+    os.replace(temporary, path)
+
+
 def db_block(settings, build_id: str, password: str) -> dict:
     return {"host": settings.serving_db_host, "port": int(settings.serving_db_port), "name": settings.serving_db_name,
             "schema": build_id, "user": "r_" + build_id[2:], "password": password}
 
 
-def write_credentials(settings, build_id: str, slot_no: int, password: str) -> pathlib.Path:
+def write_credentials(settings, build_id: str, slot_no: int | None, password: str,
+                      graph_slot_no: int | None = None) -> pathlib.Path:
+    """The reader's credentials. A build of the Neo4j pool only (after its agent's switch) has
+    no Ontop slot: slot_no is null and graph_slot_no names its Neo4j slot (drawing 07)."""
     path = pathlib.Path(settings.build_creds_dir) / f"{build_id}.json"
-    write_atomic(path, {"version": 1, "build_id": build_id, "slot_no": int(slot_no),
-                        "db": db_block(settings, build_id, password)})
+    document = {"version": 1, "build_id": build_id, "slot_no": None if slot_no is None else int(slot_no),
+                "db": db_block(settings, build_id, password)}
+    if graph_slot_no is not None:
+        document["graph_slot_no"] = int(graph_slot_no)
+    write_atomic(path, document)
     return path
 
 

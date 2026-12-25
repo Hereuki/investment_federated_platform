@@ -215,3 +215,29 @@ def test_a_missing_setting_stops_the_job(env, monkeypatch):
                           "per cell, 16 in all; 8 slots assigned, 2 idle)", strict=True)
 def test_jfb_06_clean_start_sixteen_builds():
     raise AssertionError("L4: run on the full stack")
+
+
+def test_builds_on_either_engine_are_followed_the_same_way(tmp_path):
+    """api/jobs.md 5, "Builds on either engine" (drawing 07, from branch 44): the job does not
+    know engines. A build of a switching agent (both pools) takes longer to be done, and a load
+    that fails on its Neo4j slot ends as a failed build with the builder's code; the request
+    bodies are the same as on Ontop."""
+    slow = {("research", "eu-public"), ("research", "eu-rl01")}  # a switching agent: tested in both pools
+    outcome = {("trading", "eu-m001"): ("failed", "slot_load_failed")}
+    registry = Registry(lambda key: outcome.get(key, ("done", None)), polls=2)
+    original = registry.request
+
+    async def request(method, path, json=None, **kw):
+        if method == "GET":
+            entry = registry.requests[path.rsplit("/", 1)[1]]
+            if entry["scope"] in slow and entry["polls"] < 6:
+                entry["polls"] += 1
+                return httpx.Response(200, json={"request_id": path.rsplit("/", 1)[1], "status": "claimed"})
+        return await original(method, path, json=json, **kw)
+
+    registry.request = request
+    lines, status = run_job(tmp_path, registry)
+    assert status["summary"] == {"total": 8, "live": 7, "failed": 1, "pending": 0}
+    assert [b["failure_code"] for b in status["builds"] if b["state"] == "failed"] == ["slot_load_failed"]
+    assert {json_body["reason"] for _, _, json_body in registry.calls if json_body} == {"first_start"}
+    assert all("engine" not in (json_body or {}) for _, _, json_body in registry.calls)

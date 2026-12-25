@@ -68,13 +68,16 @@ def client(env):
 
 
 def team_layer(folder: str, agent: str = "risk") -> str:
-    """The files agents/<agent>/Dockerfile copies into /app (api/agent-runtime.md, 3)."""
+    """The files agents/<agent>/Dockerfile copies into /app, plus the runtime's policy data (api/agent-runtime.md, 3)."""
     shutil.copy(f"{TEST_DATA}/agents/{agent}/agent.yaml", f"{folder}/agent.yaml")
     for kind, name in (("contracts", f"{agent}.json"), ("mcp", f"{agent}.tools.json"),
                        ("openapi", f"{agent}.openapi.json"), ("instructions", f"{agent}.md"),
                        ("questions", f"{agent}.json")):
         os.makedirs(f"{folder}/generated/{kind}", exist_ok=True)
         shutil.copy(f"{TEST_DATA}/generated/{kind}/{name}", f"{folder}/generated/{kind}/{name}")
+    # The one file the runtime image itself adds under /app/generated (branch 45).
+    os.makedirs(f"{folder}/generated/policy", exist_ok=True)
+    shutil.copy("/app/generated/policy/data.json", f"{folder}/generated/policy/data.json")
     return folder
 
 

@@ -9,6 +9,10 @@ An agent image is the runtime plus files only, copied at build time to fixed pla
     /app/generated/instructions/<agent>.md       the instructions (for reference; the gateway uses its own)
     /app/generated/questions/<agent>.json        the routing form: no expected values
 
+The runtime image itself adds one file under the same folder (branch 45):
+
+    /app/generated/policy/data.json              the policy data; the runtime reads only its key caps
+
 load_team() reads and checks them. A team layer that is missing or breaks a limit of section 8
 does not stop the process: /readyz reports `generated: false` and every run is refused, so a
 container never runs one team's layer under another team's identity or past a limit.
@@ -27,7 +31,7 @@ TEAM_DIR = "/app"
 GATEWAY_MAX_STEPS = 8  # the gateway's MAX_STEPS_PER_RUN: a team may never ask for more
 OTHER_REGION = "__other_region"
 AGENT_YAML_KEYS = frozenset({"agent", "display_name", "description", "max_steps", "answer"})
-GENERATED_FOLDERS = ("contracts", "instructions", "mcp", "openapi", "questions")
+GENERATED_FOLDERS = ("contracts", "instructions", "mcp", "openapi", "policy", "questions")
 _NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
@@ -106,6 +110,7 @@ def load_team(agent: str, surface: str, team_dir: str = TEAM_DIR) -> Team:
         "instructions": {f"{agent}.md"},
         "mcp": {f"{agent}.tools.json"},
         "openapi": {f"{agent}.openapi.json"},
+        "policy": {"data.json"},  # from the runtime image, not the team (api/agent-runtime.md, 3)
         "questions": {f"{agent}.json"},
     }
     try:

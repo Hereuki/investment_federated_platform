@@ -123,3 +123,63 @@ def fill(template: dict, parameters: dict, platform_values: dict) -> str:
         return encode(declared[name], parameters[name])
 
     return SLOT.sub(replace, template["sparql"])
+
+
+# ------------------------------------------------------------------ Cypher parameters (drawing 07)
+#
+# On a Neo4j slot nothing is filled into a text: the supervisor runs the compiled Cypher baked
+# into its release, and every value is a bound parameter. cypher_parameters gives those values,
+# checked by the same encoders as above (a value refused for SPARQL is refused here too), in
+# the form the compiled Cypher compares them with:
+#
+#     entity    the business id (the node's `id` property), not an address
+#     decimal   the scaled integer at the parameter's `scale` (the scale of the property it is
+#               compared with); a value with more decimals than that scale is refused
+#     integer   the whole number;  boolean  true or false
+#     string, enum, date, dateTime   the text as given (dates and moments are stored as text)
+#
+# The platform slots come from the platform only, as for SPARQL. The name `deny` and every name
+# that starts with "_" are reserved for the platform (the query API sends $deny itself).
+
+RESERVED_CYPHER_NAMES = frozenset({"deny"})
+
+
+def cypher_value(parameter: dict, value):
+    """The bound value of one parameter on a Neo4j slot (see the section text)."""
+    encode(parameter, value)  # the same checks as SPARQL: ValueError when refused
+    kind = parameter.get("encoder")
+    if kind == "decimal":
+        from ifp_common.decimals import to_scaled
+
+        scale = parameter.get("scale")
+        if isinstance(scale, bool) or not isinstance(scale, int):
+            raise ValueError(f"parameter {parameter.get('name', '?')}: the template names no scale")
+        try:
+            return to_scaled(value, scale)
+        except (ValueError, TypeError):
+            raise ValueError(f"parameter {parameter.get('name', '?')}: not exact at the scale of its property") from None
+    return value
+
+
+def cypher_parameters(template: dict, parameters: dict, platform_values: dict) -> dict:
+    """Every bound parameter of one compiled template on a Neo4j slot: the declared parameters
+    that were given, and the platform slots. Raises ValueError as fill does."""
+    declared = {p["name"]: p for p in template.get("parameters", [])}
+    platform_slots = set(template.get("platform_slots", []))
+    unknown = set(parameters) - set(declared)
+    if unknown:
+        raise ValueError("a parameter the template does not declare: " + ", ".join(sorted(unknown)))
+    out: dict = {}
+    for name, parameter in declared.items():
+        if name in RESERVED_CYPHER_NAMES or name.startswith("_"):
+            raise ValueError(f"the template declares the reserved name {name}")
+        if name not in parameters:
+            if parameter.get("required", True):
+                raise ValueError(f"parameter {name} is required")
+            continue
+        out[name] = cypher_value(parameter, parameters[name])
+    for name in sorted(platform_slots):
+        if not isinstance(platform_values.get(name), str) or not platform_values[name]:
+            raise ValueError(f"the platform value {name} is missing")
+        out[name] = platform_values[name]
+    return out

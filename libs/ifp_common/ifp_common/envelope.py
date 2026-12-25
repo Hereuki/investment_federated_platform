@@ -26,7 +26,8 @@ from ifp_common.errors import IfpError
 from ifp_common.keys import KeySet
 
 SIGNERS = ("query-api", "steward-query", "systems-query", "xregion-query")
-KINDS = ("graph", "search", "series", "live", "catalog", "aggregate")
+# traversal and algorithm: the answers of the two new operation kinds of drawing 07 (Neo4j).
+KINDS = ("graph", "search", "series", "live", "catalog", "aggregate", "traversal", "algorithm")
 MAX_DEPTH = 64
 
 _BODY_FIELDS = frozenset({

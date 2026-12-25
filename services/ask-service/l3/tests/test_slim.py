@@ -386,7 +386,7 @@ def test_ask20_phase_2_after_the_entitlement_is_removed_in_keycloak_the_reopen_i
     assert sc.QUESTION not in response.text
 
 
-@pytest.mark.skipif(not os.environ.get("AUD15_PHASE"), reason="AUD-15: run by checks/l3.sh step 3c, with "
+@pytest.mark.skipif(not os.environ.get("AUD15_PHASE"), reason="AUD-15: run by checks/l3.sh step 3a, with "
                                                                "audit-service-eu stopped")
 def test_aud15_the_audit_service_stopped_before_a_question_the_turn_is_refused_and_nothing_starts():
     """AUD-15 (docs/test-plans/audit-service.md; branch 39): with the audit service stopped, the

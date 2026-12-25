@@ -71,16 +71,28 @@ def read_keys(settings: Settings) -> KeySet:
     return keyset
 
 
+def slots_inside_the_cap(settings: Settings, policy: Policy) -> int:
+    """The slots "inside the cap" (caps.slots_per_cell; api/registry-api.md 3, topology.md 9.2):
+    the Ontop pool (REGISTRY_SLOT_COUNT, until branch 54) plus one Neo4j slot per standing build
+    whose projection is switched (REGISTRY_ENGINE_<PROJECTION>=neo4j). The 2 extra Neo4j spares and
+    the second slots of an agent at its switch's gate (engine both) are outside it."""
+    switched = sum(1 for projection in policy.standing_projections if settings.engine_of(projection) == "neo4j")
+    return settings.registry_slot_count + switched
+
+
 def read_policy(settings: Settings, path: str | None = None) -> Policy:
     try:
         policy = load_policy(settings.ifp_cell, path) if path else load_policy(settings.ifp_cell)
     except PolicyDataProblem as problem:
         log_event("policy_data_unusable", "error")
         raise StartProblem(str(problem)) from None
-    if policy.slots_per_cell is not None and policy.slots_per_cell != settings.registry_slot_count:
+    inside = slots_inside_the_cap(settings, policy)
+    if policy.slots_per_cell is not None and policy.slots_per_cell != inside:
         raise StartProblem(
-            f"REGISTRY_SLOT_COUNT is {settings.registry_slot_count}, but the policy data says "
-            f"caps.slots_per_cell is {policy.slots_per_cell}. Both must be the number of slot containers."
+            f"REGISTRY_SLOT_COUNT is {settings.registry_slot_count} and {inside - settings.registry_slot_count} "
+            f"standing builds are on Neo4j: {inside} slots inside the cap, but the policy data says "
+            f"caps.slots_per_cell is {policy.slots_per_cell}. Inside the cap are the Ontop pool and the Neo4j "
+            "slots of the switched agents (api/registry-api.md, section 3)."
         )
     if policy.is_empty():
         # The placeholder of the skeleton: the service runs, and knows no wall scope.

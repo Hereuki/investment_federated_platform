@@ -163,6 +163,7 @@ project starts a fourth instance, `registry-api-graph-eu`, with `REGISTRY_ENGINE
 | REG-23 a `both` build: `membership_missing`, both slots, `build.switched` with `membership_count` | L1 + L2 | `test_reg_23_*` |
 | REG-24 the switch (`both` to `neo4j`, `REGISTRY_SLOT_COUNT` 8) | L2 | branch 47 |
 | REG-25 settings: unknown engine; `both`/`neo4j` without a Neo4j pool (exit 2) | L1 | `test_reg_25_*` |
+| REG-25a the slots inside the cap (`caps.slots_per_cell`) = `REGISTRY_SLOT_COUNT` + the standing builds of `neo4j` projections, in the states up to 43, from 44, at a switch's gate (`both` not counted), after 47, after 49, after 52; four mismatches refused (exit 2) | L1 | `tests/test_start.py::test_the_slots_inside_the_cap_*`, `test_slots_inside_the_cap_that_differ_*`, `test_the_standing_builds_are_read_*` |
 | REG-26 the membership record (once; again unchanged; other ids; unsorted; wrong count or hash; live build); no UPDATE/DELETE right | L1 + L2 | `test_reg_26_*` |
 | REG-27 restricted membership before, during, after a restriction; unknown build `null` | L1 + L2 | `test_reg_27_*` |
 | REG-28 every other caller refused (both routes) | L1 | `test_reg_28_*` |

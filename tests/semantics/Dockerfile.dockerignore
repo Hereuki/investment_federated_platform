@@ -12,6 +12,8 @@
 !tests/
 tests/*
 !tests/semantics/
+# Phase H: the parity expectations and their writer, checked by test_agents_cypher.py.
+!tests/parity/
 
 **/__pycache__/
 **/.pytest_cache/

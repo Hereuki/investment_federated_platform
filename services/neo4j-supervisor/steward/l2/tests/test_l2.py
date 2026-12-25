@@ -17,6 +17,7 @@ import csv
 import json
 import os
 import shutil
+import time
 
 import pytest
 
@@ -99,6 +100,10 @@ def test_jobs41_a_second_run_with_nothing_new_writes_nothing():
 def test_stl08_the_steward_allwalls_copy():
     from app.job import run
 
+    # loaded_at has whole seconds, and an instance loads only a copy strictly newer than the one
+    # it holds: this copy must be stamped after the steward_ro copy, or ONT-50 below never makes
+    # the instance try it (the role check is the load's step 1).
+    time.sleep(1.2)
     assert run(loader_settings("steward_allwalls", ALL)) == 0
     folder = os.path.join(ALL, "a", "copy")
     stamp = json.load(open(os.path.join(folder, "stamp.json")))
@@ -244,6 +249,9 @@ def test_the_log_marker_queries(steward_a):
 
 @pytest.mark.role
 def test_ont50_a_copy_stamped_steward_allwalls_in_the_steward_ro_sub_path(steward_a):
+    held = steward_a.status()["load_stamp"]["loaded_at"]
+    planted = json.load(open(os.path.join(ALL, "a", "copy", "stamp.json")))["loaded_at"]
+    assert planted > held, f"the planted copy ({planted}) must be newer than the held one ({held}), or it is never tried"
     target = os.path.join(RO, "a")
     shutil.rmtree(os.path.join(target, "copy.tmp"), ignore_errors=True)
     shutil.copytree(os.path.join(ALL, "a", "copy"), os.path.join(target, "copy.tmp"))

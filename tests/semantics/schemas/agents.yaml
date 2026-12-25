@@ -64,6 +64,35 @@ schemas:
       operations: { type: array, minItems: 1, items: { $ref: "#/$defs/snake" } }
       platform_operations: { type: array, items: { $ref: "#/$defs/platform_operation" } }
       guarantees: { $ref: "#/$defs/guarantees" }
+      # From branch 43 (Neo4j): the approved subgraph types and the deny expansion (4.2, 7.13).
+      subgraphs:
+        type: object
+        additionalProperties: false
+        patternProperties:
+          "^[a-z][a-z0-9]*(_[a-z0-9]+)*$":
+            type: object
+            additionalProperties: false
+            required: [classes, relations]
+            properties:
+              classes: { type: array, minItems: 1, items: { $ref: "#/$defs/class_term" } }
+              relations: { type: array, items: { $ref: "#/$defs/lower_term" } }
+              weight: { type: boolean }
+              orientation: { enum: [undirected, natural] }
+              size_rule:
+                type: object
+                additionalProperties: false
+                properties:
+                  max_nodes: { type: integer, minimum: 1 }
+                  max_relationships: { type: integer, minimum: 1 }
+      defining_relations:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [relation, deny]
+          properties:
+            relation: { $ref: "#/$defs/lower_term" }
+            deny: { enum: [subject, object] }
 
   # 4.3 projection.yaml
   projection:

@@ -7,12 +7,15 @@ During the migration an agent's template is three files: <operation>.rq (SPARQL,
 - the label map: an ontology class is a node label (its local name), an object property a
   relationship type (its local name in upper snake case: ifp:holdsInstrument -> HOLDS_INSTRUMENT),
   a datatype property a property of the same local name, the entity id the property `id`;
-- `lint`, the rules a look-up template must meet before the compiler's checker (branch 43)
-  exists. They are the rules of drawing 07 and of generated-layout.md 4.4 that can be read off
-  the text: the closed clause list, no LIMIT, no procedure, labels, types and properties from
-  the label map of the contract, parameters only, the RETURN names of the .rq, the unique last
-  ORDER BY key, the aggregate rules, decimals as scaled integers. The compiler's checker is the
-  real barrier; this is the team-side check that the rewrite keeps the .rq's meaning;
+- `lint`, the rules a look-up template must meet, read off the text before the compiler's checker
+  (branch 43) exists: the closed allow-list of generated-layout.md 4.4 (clauses, expressions and
+  functions by name), the refusal codes of its section 8 (clause_not_allowed, function_not_allowed,
+  procedure_not_allowed, compiler_only_function, pattern_kind, limit_in_template,
+  label_not_in_contract, decimal_expression, and the carried-over term_outside_contract,
+  parameter_mismatch, subject_class, column_type, missing_scale, aggregate_rule), plus two rules
+  of the team's own for parity with the .rq (`unordered`, and `not_checked_here` for allowed forms
+  this lint does not read). The compiler's checker is the real barrier; this is the team-side
+  check that the rewrite keeps the .rq's meaning;
 - the scaled-integer rule (a decimal is stored as value x 10^scale) and the property graph of a
   build, as a slot holds it;
 - `expected`, the parity expectations of a contract: every operation of its test questions,
@@ -66,30 +69,47 @@ def restored(number: int, scale: int) -> str:
 
 
 # --- Reading a Cypher text -------------------------------------------------------------------
+#
+# The names below follow generated-layout.md 4.4 ("The closed allow-list", branch 41) and the
+# refusal codes of its section 8. Two codes are this lint's own, for rules the contract leaves to
+# the team: `unordered` (ORDER BY reads returned names and ends with the .rq's last key, so that
+# both engines cut at the same row) and `not_checked_here` (a form the contract allows but this
+# text-level lint does not read: subquery expressions, comprehensions, UNWIND, paths; the
+# compiler's checker of branch 43 judges them).
 
 CLAUSES = ("OPTIONAL MATCH", "MATCH", "WHERE", "WITH", "UNWIND", "RETURN", "ORDER BY", "SKIP")
-# Words that may stand in a look-up besides the clauses.
+# Keywords that may stand before "(" in a look-up without being a function.
 ALLOWED_WORDS = frozenset(
     "MATCH OPTIONAL WHERE WITH UNWIND RETURN ORDER BY SKIP AND OR XOR NOT IS NULL AS DESC ASC "
     "DESCENDING ASCENDING CASE WHEN THEN ELSE END DISTINCT IN TRUE FALSE STARTS ENDS CONTAINS".split()
 )
-# Words of Cypher that a team template never holds: write clauses, CALL and procedures,
-# subqueries and unions, LIMIT (the compiler adds limit + 1), administration and the prefixes.
-FORBIDDEN_WORDS = frozenset(
-    "LIMIT CALL YIELD UNION USE CREATE MERGE SET DELETE DETACH REMOVE FOREACH LOAD CSV SHOW TERMINATE "
-    "EXPLAIN PROFILE CYPHER DROP ALTER GRANT DENY REVOKE START STOP ENABLE RENAME DATABASE DATABASES "
-    "USER USERS ROLE ROLES INDEX CONSTRAINT TRANSACTION TRANSACTIONS FINISH EXISTS COLLECT".split()
+# Clauses and words of the closed list marked "no" (clause_not_allowed); LIMIT has its own code.
+CLAUSE_NOT_ALLOWED = frozenset(
+    "CALL YIELD UNION USE CREATE INSERT MERGE SET DELETE DETACH NODETACH REMOVE FOREACH LOAD CSV FINISH "
+    "SHOW TERMINATE EXPLAIN PROFILE CYPHER DROP ALTER GRANT DENY REVOKE START STOP ENABLE RENAME DATABASE "
+    "DATABASES USER USERS ROLE ROLES ALIAS SERVER INDEX CONSTRAINT TRANSACTION TRANSACTIONS SHORTEST WALK "
+    "TRAIL ACYCLIC".split()
 )
-# The functions a look-up may call (kind graph). Everything else, and every name with a dot
-# (procedures and namespaced functions: gds.*, db.*, dbms.*, apoc.*), is refused.
-ALLOWED_FUNCTIONS = frozenset({"abs", "count", "sum", "min", "max", "coalesce"})
+NOT_CHECKED_HERE = frozenset({"EXISTS", "UNWIND", "REDUCE"})
+# The function table of 4.4: the functions allowed in team text, by name (Cypher function names
+# are case-insensitive). The quantifiers all, any, none, single are expressions of the list.
+TEAM_FUNCTIONS = frozenset(
+    "coalesce tostring tointeger toboolean tolower toupper trim ltrim rtrim replace substring left right split "
+    "reverse size isempty head last tail nodes relationships length type count sum min max collect abs sign "
+    "all any none single".split()
+)
+# Written only by the compiler (compiler_only_function when a team text names one).
+COMPILER_ONLY_FUNCTIONS = frozenset({"gds.graph.project", "gds.util.asnode", "gds.util.asnodes",
+                                     "gds.similarity.jaccard", "gds.similarity.cosine"})
 AGGREGATES = frozenset({"count", "sum", "min", "max", "avg", "collect"})
+# Properties every node and relationship has (4.4), and those team text never names.
+COMMON_PROPERTIES = frozenset({"id", "source", "validFrom", "validTo", "knownAt"})
+PLATFORM_PROPERTIES = frozenset({"walls", "residency"})
 NODE = re.compile(r"\(\s*(?P<var>[A-Za-z_]\w*)?\s*(?::\s*(?P<label>[A-Za-z_]\w*))?\s*(?P<map>\{[^{}]*\})?\s*\)")
 REL = re.compile(
     r"(?P<left><)?-\[\s*(?P<var>[A-Za-z_]\w*)?\s*(?::\s*(?P<type>[A-Za-z_]\w*))?\s*(?P<length>\*[^\]]*)?"
     r"(?P<map>\{[^{}]*\})?\s*\]-(?P<right>>)?"
 )
-BARE_REL = re.compile(r"<?--?>?")
 
 
 class Finding(NamedTuple):
@@ -263,9 +283,17 @@ def _allowed_properties(cls, contract_document: dict) -> set:
     return {semlib.local(prop) for prop in props}
 
 
+def _scaled_property(prop: str) -> int | None:
+    return agentlib.scales().get(agentlib.term(f"ifp:{prop}"))
+
+
 def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: dict) -> list[Finding]:
-    """Every rule of the module docstring for one template. [] when the template passes."""
+    """Every rule of the module docstring for one look-up. [] when the template passes."""
     out: list[Finding] = []
+
+    def add(code: str, message: str):
+        out.append(Finding(code, f"{operation}: {message}"))
+
     words = agentlib.vocabulary(contract_document)
     labels = {label(cls): cls for cls in words.classes}
     types = _relations_by_type(words)
@@ -273,195 +301,242 @@ def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: di
     result = spec["result"]
     columns = {column["var"]: column for column in result["columns"]}
     aggregate = bool(spec.get("aggregate"))
+    parameters = {parameter["name"]: parameter for parameter in spec.get("parameters") or []}
 
     if spec.get("kind", "graph") != "graph":
-        out.append(Finding("kind", f"{operation}: these rules cover look-ups (kind graph) only"))
+        add("not_checked_here", "these rules cover look-ups (kind graph) only")
 
-    # The closed list of words and clauses.
+    # The closed list of clauses.
     for word in sorted({w.upper() for w in re.findall(r"\b[A-Za-z_]\w*\b", stripped)}):
-        if word in FORBIDDEN_WORDS:
-            out.append(Finding("forbidden_cypher", f"{operation}: {word} is not allowed in a team template"))
+        if word == "LIMIT":
+            add("limit_in_template", "no LIMIT in team text (the compiler adds limit + 1)")
+        elif word in CLAUSE_NOT_ALLOWED:
+            add("clause_not_allowed", f"{word} is not in the closed list of 4.4")
+        elif word in NOT_CHECKED_HERE:
+            add("not_checked_here", f"{word} is not read by this lint")
+    if re.search(r"\b(COUNT|COLLECT)\s*\{", stripped, flags=re.IGNORECASE) or re.search(r"\[[^\]]*\|", stripped):
+        add("not_checked_here", "subquery expressions and comprehensions are not read by this lint")
+    for name in re.findall(r"\bCALL\s+([A-Za-z_][\w.]*)", stripped, flags=re.IGNORECASE):
+        add("procedure_not_allowed", f"the procedure {name}: no procedure in team text")
+    if re.search(r"\b(RETURN|WITH)\s+(DISTINCT\s+)?\*", stripped, flags=re.IGNORECASE):
+        add("clause_not_allowed", "RETURN * and WITH * are refused")
+    if re.search(r"[A-Za-z_]\w*\s*\{\s*(\.|\*)", stripped):
+        add("clause_not_allowed", "a map projection is refused")
+    if "=~" in stripped:
+        add("clause_not_allowed", "a regular expression is refused")
     parts = clauses(stripped)
     if not parts or parts[0][0] not in ("MATCH", "OPTIONAL MATCH"):
-        out.append(Finding("forbidden_cypher", f"{operation}: a template starts with MATCH"))
+        add("clause_not_allowed", "a template starts with MATCH")
     if any(name == "" for name, _ in parts):
-        out.append(Finding("forbidden_cypher", f"{operation}: text outside the allowed clauses"))
+        add("clause_not_allowed", "text outside the allowed clauses")
     if [name for name, _ in parts].count("RETURN") != 1 or parts[-1][0] not in ("ORDER BY", "SKIP"):
-        out.append(Finding("forbidden_cypher", f"{operation}: one RETURN, then ORDER BY as the last clause"))
+        add("clause_not_allowed", "one final RETURN, followed by ORDER BY")
     if re.search(r"\bshortestPath\b|\ballShortestPaths\b", stripped, flags=re.IGNORECASE):
-        out.append(Finding("forbidden_cypher", f"{operation}: shortestPath is a traversal, not a look-up"))
-    if "/" in stripped:
-        out.append(Finding("forbidden_cypher", f"{operation}: no division (computed decimals: sum, + and - only)"))
+        add("pattern_kind", "a shortest-path pattern is for kind traversal only")
+
+    # Functions, by name.
     for name in re.findall(r"([A-Za-z_][\w.]*)\s*\(", stripped):
-        if name.upper() in ALLOWED_WORDS:
+        lowered = name.lower()
+        if name.upper() in ALLOWED_WORDS or name.upper() == "CALL" or \
+                re.search(rf"\bCALL\s+{re.escape(name)}\s*\(", stripped, flags=re.IGNORECASE):
             continue
-        if "." in name or name.lower() not in ALLOWED_FUNCTIONS or name != name.lower():
-            out.append(Finding("forbidden_cypher", f"{operation}: the function {name} is not on the list"))
+        if lowered in COMPILER_ONLY_FUNCTIONS:
+            add("compiler_only_function", f"{name} is written by the compiler only")
+        elif lowered.startswith("gds."):
+            add("procedure_not_allowed", f"{name}: no GDS name in team text")
+        elif lowered not in TEAM_FUNCTIONS:
+            add("function_not_allowed", f"the function {name} is not allowed in team text")
 
-    # Parameters only, and exactly the template's.
+    # Parameters only, the declared ones; $deny and $_<name> are the platform's.
     used = set(re.findall(r"\$([A-Za-z_]\w*)", stripped))
-    declared = {parameter["name"] for parameter in spec.get("parameters") or []}
-    for name in sorted(used - declared):
-        out.append(Finding("parameter_mismatch", f"{operation}: ${name} is not a parameter of the template"))
-    for name in sorted(declared - used):
-        out.append(Finding("parameter_mismatch", f"{operation}: the parameter {name} is not used"))
+    for name in sorted(used):
+        if name == "deny" or name.startswith("_"):
+            add("compiler_only_function", f"${name} is the platform's")
+    used = {name for name in used if name != "deny" and not name.startswith("_")}
+    for name in sorted(used - set(parameters)):
+        add("parameter_mismatch", f"${name} is not a parameter of the template")
+    for name in sorted(set(parameters) - used):
+        add("parameter_mismatch", f"the parameter {name} is not used")
 
-    # Patterns: labels, types, directions and the class of every variable.
+    # Patterns: labels, types, directions, the class of every variable.
     var_class: dict[str, object] = {}
     rel_vars: dict[str, object] = {}
     required_vars: set[str] = set()
+    bound: set[str] = set()
     for clause, body in parts:
         if clause not in ("MATCH", "OPTIONAL MATCH"):
             continue
         found, problems = patterns(body)
         for problem in problems:
-            out.append(Finding("forbidden_cypher", f"{operation}: {problem}"))
+            add("clause_not_allowed", problem)
         for pattern in found:
-            for var, name, mapping in pattern.nodes:
+            for position, (var, name, mapping) in enumerate(pattern.nodes):
+                between = 0 < position < len(pattern.nodes) - 1
+                if name is None and not between and not (var and var in bound):
+                    add("clause_not_allowed", f"the node {var or '()'} has no label and is not between two typed "
+                                              f"relationships")
                 if name is not None:
                     if name not in labels:
-                        out.append(Finding("term_outside_contract", f"{operation}: the label {name} is not a class of the contract"))
+                        add("label_not_in_contract", f"the label {name} is not a class of the contract")
                     elif var:
                         if var in var_class and var_class[var] != labels[name]:
-                            out.append(Finding("subject_class", f"{operation}: {var} has two classes"))
+                            add("subject_class", f"{var} has two classes")
                         var_class[var] = labels[name]
                 if mapping:
                     for key, value in re.findall(r"([A-Za-z_]\w*)\s*:\s*([^,}]+)", mapping):
-                        if not value.strip().startswith("$"):
-                            out.append(Finding("forbidden_cypher", f"{operation}: a value in a node pattern is a parameter"))
-                        if key != "id":
-                            out.append(Finding("forbidden_cypher", f"{operation}: a node pattern matches the id only ({key})"))
+                        value = value.strip()
+                        if not (value.startswith("$") or value == "''" or re.fullmatch(r"-?\d+|true|false|null",
+                                                                                       value, re.IGNORECASE)):
+                            add("clause_not_allowed", f"{key}: {value} is no parameter or literal")
+                        cls = labels.get(name) if name else var_class.get(var)
+                        if cls is not None and key not in _allowed_properties(cls, contract_document) | COMMON_PROPERTIES:
+                            add("term_outside_contract", f"{key} is not a property the contract has for {name}")
                 if var and clause == "MATCH":
                     required_vars.add(var)
             for var, name, direction, length, mapping, left in pattern.rels:
                 if length:
-                    out.append(Finding("forbidden_cypher", f"{operation}: a variable-length pattern is a traversal, not a look-up"))
+                    add("pattern_kind", "a variable-length pattern is for kind traversal only")
                 if mapping:
-                    out.append(Finding("forbidden_cypher", f"{operation}: a relationship pattern has no property map"))
+                    add("clause_not_allowed", "a relationship pattern has no property map here")
+                if name is None:
+                    add("clause_not_allowed", "a relationship states its type")
+                    continue
                 if name not in types:
-                    out.append(Finding("term_outside_contract", f"{operation}: the type {name} is not a relation of the contract"))
+                    add("label_not_in_contract", f"the type {name} is not a relation of the contract")
+                    continue
+                if left + 1 >= len(pattern.nodes):
                     continue
                 relation = types[name]
                 source, target = agentlib.relation_ends(relation)
-                if left + 1 >= len(pattern.nodes):
-                    continue
                 a, b = pattern.nodes[left][0], pattern.nodes[left + 1][0]
                 start, end = (a, b) if direction == ">" else (b, a)
                 for node_var, cls in ((start, source), (end, target)):
                     if not node_var:
                         continue
                     if node_var in var_class and var_class[node_var] != cls:
-                        out.append(Finding("subject_class", f"{operation}: {node_var} is a {label(var_class[node_var])}, "
-                                                            f"but {name} ends at a {label(cls)} there"))
+                        add("subject_class", f"{node_var} is a {label(var_class[node_var])}, but {name} ends at a "
+                                             f"{label(cls)} there")
                     var_class.setdefault(node_var, cls)
                 if var:
                     rel_vars[var] = relation
                     if clause == "MATCH":
                         required_vars.add(var)
+            bound |= {var for var, _, _ in pattern.nodes if var}
     for var, name in re.findall(r"\b([a-z_]\w*):([A-Za-z_]\w*)\b", " ".join(b for c, b in parts if c == "WHERE")):
         if name not in labels:
-            out.append(Finding("term_outside_contract", f"{operation}: the label {name} is not a class of the contract"))
+            add("label_not_in_contract", f"the label {name} is not a class of the contract")
         elif var in var_class and var_class[var] != labels[name]:
-            out.append(Finding("subject_class", f"{operation}: {var} is a {label(var_class[var])}, not a {name}"))
+            add("subject_class", f"{var} is a {label(var_class[var])}, not a {name}")
 
-    # Properties from the label map, the narrowed ones of the contract only.
+    # Properties from the label map: the contract's for the class, and the common ones.
     for var, prop in re.findall(r"(?<![\w$.])([A-Za-z_]\w*)\.([A-Za-z_]\w*)", stripped):
+        if prop in PLATFORM_PROPERTIES or prop.startswith("_"):
+            add("label_not_in_contract", f"{var}.{prop} is a platform property")
+            continue
         if var in rel_vars:
-            allowed = {semlib.local(a) for a in agentlib.relation_attributes(rel_vars[var])}
+            allowed = {semlib.local(a) for a in agentlib.relation_attributes(rel_vars[var])} | COMMON_PROPERTIES
         elif var in var_class:
-            allowed = _allowed_properties(var_class[var], contract_document) | {"id"}
+            allowed = _allowed_properties(var_class[var], contract_document) | COMMON_PROPERTIES
         else:
-            out.append(Finding("unknown_term", f"{operation}: {var}.{prop} reads a variable of no known class"))
+            add("unknown_term", f"{var}.{prop} reads a variable of no known class")
             continue
         if prop not in allowed:
-            out.append(Finding("term_outside_contract", f"{operation}: {var}.{prop} is not a property the contract has"))
+            add("term_outside_contract", f"{var}.{prop} is not a property the contract has")
 
-    # RETURN: the names of the .rq, entity columns as <var>.id AS <var>.
+    # RETURN: the names of the .rq; an entity is the id of a labelled node or an entity parameter.
     returns = next((body for name, body in parts if name == "RETURN"), "")
     items = return_items(returns)
     names = [name for _, name in items]
     link_vars = {result["provenance_of"]} & set(rel_vars) if "provenance_of" in result else set()
     selected = [name for name in rq_selected(rq) if name not in link_vars]
     if names != selected:
-        out.append(Finding("column_type", f"{operation}: RETURN gives {names}, the .rq selects {selected}"))
-    expressions = dict((name, expression) for expression, name in items)
+        add("column_type", f"RETURN gives {names}, the .rq selects {selected}")
+    expressions = {name: expression for expression, name in items}
     entity_vars = {var for var, column in columns.items() if column["type"] == "entity"}
     if result["subject"].get("var"):
         entity_vars.add(result["subject"]["var"])
+    entity_parameters = {f"${n}" for n, p in parameters.items() if p["type"] == "entity"}
     for var in sorted(entity_vars):
-        if expressions.get(var) != f"{var}.id" or var not in var_class:
-            out.append(Finding("column_type", f"{operation}: the entity {var} is returned as {var}.id AS {var} "
-                                              f"of the node variable {var}"))
+        expression = expressions.get(var, "")
+        node = re.fullmatch(r"([A-Za-z_]\w*)\.id", expression)
+        if not ((node and node.group(1) in var_class) or expression in entity_parameters):
+            add("column_type", f"the entity {var} is the id of a labelled node or an entity parameter")
     for var, expression in expressions.items():
         if expression.endswith(".id") and var not in entity_vars:
-            out.append(Finding("column_type", f"{operation}: {var} returns an id but is no entity column"))
+            add("column_type", f"{var} returns an id but is no entity column")
     if result["subject"].get("class") and result["subject"].get("var"):
-        found = var_class.get(result["subject"]["var"])
+        node = re.fullmatch(r"([A-Za-z_]\w*)\.id", expressions.get(result["subject"]["var"], ""))
+        found = var_class.get(node.group(1)) if node else None
         if found is not None and found != agentlib.term(result["subject"]["class"]):
-            out.append(Finding("subject_class", f"{operation}: the subject is a {label(found)}, the template says "
-                                                f"{result['subject']['class']}"))
+            add("subject_class", f"the subject is a {label(found)}, the template says {result['subject']['class']}")
     for var, column in columns.items():
         expression = expressions.get(var, "")
         if column["type"] == "decimal":
             found = re.fullmatch(r"([A-Za-z_]\w*)\.([A-Za-z_]\w*)", expression)
-            if not (found and agentlib.term(f"ifp:{found.group(2)}") in agentlib.scales()) and "scale" not in column:
-                out.append(Finding("missing_scale", f"{operation}: the decimal {var} is no scaled property"))
+            if not (found and _scaled_property(found.group(2)) is not None) and "scale" not in column:
+                add("missing_scale", f"the decimal {var} is no scaled property")
         if column["type"] == "integer" and not re.fullmatch(r"count\((DISTINCT\s+)?\w+\)", expression, re.IGNORECASE) \
                 and expression != var:
-            out.append(Finding("column_type", f"{operation}: the integer {var} is not a count"))
+            add("column_type", f"the integer {var} is not a count")
         if column["type"] == "enum":
             texts = set(literals(cypher_clause(cypher, "WITH", var) or ""))
             parameter = re.fullmatch(r"\$([A-Za-z_]\w*)", expression)
-            if parameter:
-                spec_parameter = next(p for p in spec["parameters"] if p["name"] == parameter.group(1))
+            if parameter and parameter.group(1) in parameters:
+                spec_parameter = parameters[parameter.group(1)]
                 if spec_parameter["type"] != "enum" or set(spec_parameter["values"]) != set(column.get("values", [])):
-                    out.append(Finding("column_type", f"{operation}: the enum {var} is bound to a parameter of other values"))
+                    add("column_type", f"the enum {var} is bound to a parameter of other values")
             elif expression == var and texts and not texts <= set(column.get("values") or []):
-                out.append(Finding("column_type", f"{operation}: the enum {var} can hold {sorted(texts)}"))
+                add("column_type", f"the enum {var} can hold {sorted(texts)}")
     in_return = {name.lower() for name in re.findall(r"([A-Za-z_]\w*)\s*\(", returns)}
     if aggregate:
-        if "group_size" not in names:
-            out.append(Finding("aggregate_rule", f"{operation}: a total returns group_size"))
+        if not re.fullmatch(r"count\((DISTINCT\s+)?\w+\)", expressions.get("group_size", ""), re.IGNORECASE):
+            add("aggregate_rule", "a total returns group_size as a count(...) in the final RETURN")
         if any(expression.endswith(".id") for expression, _ in items) or result["subject"].get("var"):
-            out.append(Finding("aggregate_rule", f"{operation}: a total names no entity"))
-        if any(parameter["type"] not in ("enum", "boolean") for parameter in spec.get("parameters") or []):
-            out.append(Finding("aggregate_rule", f"{operation}: a total takes enum and boolean parameters only"))
+            add("aggregate_rule", "a total names no entity")
+        if any(parameter["type"] not in ("enum", "boolean") for parameter in parameters.values()):
+            add("aggregate_rule", "a total takes enum and boolean parameters only")
+        if set(names) != set(columns):
+            add("aggregate_rule", "the final RETURN of a total returns exactly the columns")
     elif in_return & AGGREGATES:
-        out.append(Finding("aggregate_rule", f"{operation}: an aggregate function in the RETURN of a template "
-                                             f"that is no total (count in a WITH, as in a sub-query)"))
-    if "avg" in {name.lower() for name in re.findall(r"([A-Za-z_]\w*)\s*\(", stripped)}:
-        out.append(Finding("forbidden_cypher", f"{operation}: avg is refused for decimals"))
+        add("aggregate_rule", "an aggregate function in the final RETURN of a template that is no total "
+                              "(aggregate in a WITH before it)")
 
     # provenance_of: a variable of a MATCH (not OPTIONAL): a node, or the relationship of a link.
     if "provenance_of" in result and result["provenance_of"] not in required_vars:
-        out.append(Finding("column_type", f"{operation}: provenance_of {result['provenance_of']} is no variable of a MATCH"))
+        add("column_type", f"provenance_of {result['provenance_of']} is no variable of a MATCH")
 
-    # ORDER BY: on returned names only, the last key the .rq's.
+    # ORDER BY (lint's own rule `unordered`): returned names only, the .rq's last key.
     keys = order_keys(next((body for name, body in parts if name == "ORDER BY"), ""))
-    if not keys:
-        out.append(Finding("unordered", f"{operation}: a template ends with ORDER BY"))
     for expression, _ in keys:
         if "." in expression or not set(re.findall(r"\b([a-z_]\w*)\b(?!\s*\()", expression)) <= set(names):
-            out.append(Finding("unordered", f"{operation}: ORDER BY reads returned names only ({expression})"))
+            add("unordered", f"ORDER BY reads returned names only ({expression})")
     if keys and keys[-1][0] != rq_last_order_key(rq):
-        out.append(Finding("unordered", f"{operation}: the last ORDER BY key is {keys[-1][0]}, the .rq's is "
-                                        f"{rq_last_order_key(rq)}"))
+        add("unordered", f"the last ORDER BY key is {keys[-1][0]}, the .rq's is {rq_last_order_key(rq)}")
 
-    # Decimal literals only where they meet a scaled property, and whole at its scale.
+    # Decimals (decimal_expression): compared, added, subtracted or summed only; a float literal
+    # only where it meets a scaled property, and whole at its scale.
+    for var, prop in re.findall(r"(?<![\w$.])([A-Za-z_]\w*)\.([A-Za-z_]\w*)", stripped):
+        if _scaled_property(prop) is None:
+            continue
+        access = re.escape(f"{var}.{prop}")
+        if re.search(rf"[*/%^]\s*{access}\b|{access}\s*[*/%^]", stripped):
+            add("decimal_expression", f"{var}.{prop} is a decimal: compare, add, subtract or sum only")
+        if re.search(rf"\b(toString|toInteger|toFloat|avg)\s*\(\s*{access}\b", stripped, flags=re.IGNORECASE):
+            add("decimal_expression", f"{var}.{prop} is a decimal: no conversion and no avg")
     compared = set()
     for var, prop, _, number in re.findall(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*(>=|<=|<>|=|<|>)\s*(-?\d+\.\d+)", stripped):
-        scale = agentlib.scales().get(agentlib.term(f"ifp:{prop}"))
+        scale = _scaled_property(prop)
         compared.add(number)
         if scale is None:
-            out.append(Finding("missing_scale", f"{operation}: {number} is compared with {var}.{prop}, which has no scale"))
+            add("decimal_expression", f"{number} is compared with {var}.{prop}, which is no decimal")
             continue
         try:
             scaled(number, scale)
         except ValueError:
-            out.append(Finding("missing_scale", f"{operation}: {number} has more decimals than {prop} (scale {scale})"))
+            add("decimal_expression", f"{number} has more decimals than {prop} (scale {scale})")
     for number in re.findall(r"(?<![\w.])-?\d+\.\d+", stripped):
         if number not in compared:
-            out.append(Finding("missing_scale", f"{operation}: the decimal {number} is not compared with a scaled property"))
+            add("decimal_expression", f"the float literal {number} is not compared with a decimal property")
     return out
 
 
@@ -487,8 +562,11 @@ def literal_scaling(cypher: str, scales_by_property: dict) -> str:
 
 # --- The property graph of a build, as a slot holds it ---------------------------------------
 
-PROVENANCE_PROPERTIES = {"data_product": "source", "valid_from": "valid_from", "valid_to": "valid_to",
-                         "known_at": "known_at"}
+# A provenance key of the generated data -> the suffix of the compiler's column _prov_<suffix>
+# (7.5), which the expectations use; and that suffix -> the property of the label map (7.13).
+PROVENANCE_COLUMNS = {"data_product": "source", "valid_from": "valid_from", "valid_to": "valid_to",
+                      "known_at": "known_at"}
+PROVENANCE_PROPERTIES = {"source": "source", "valid_from": "validFrom", "valid_to": "validTo", "known_at": "knownAt"}
 
 
 def _value(literal: Literal, prop: str):
@@ -513,8 +591,8 @@ def property_graph(build) -> dict:
     """{"nodes": {label: [properties]}, "rels": [[type, from label, from id, to label, to id, properties]]}.
 
     The build's walls are not carried: one build per slot, as drawing 07 has it, and the look-ups
-    do not read them. Provenance is carried as source, valid_from, valid_to and known_at, the
-    properties the compiler reads for the provenance columns. The edge weight is left out: no
+    do not read them. Provenance is carried as source, validFrom, validTo and knownAt (the label
+    map's tag properties, 7.13), which the compiler reads for the provenance columns. The edge weight is left out: no
     look-up reads it."""
     graph = build.graph
     kinds = {}
@@ -532,7 +610,7 @@ def property_graph(build) -> dict:
                 if isinstance(value, Literal) and predicate != IFP.weight:
                     props[semlib.local(predicate)] = _value(value, semlib.local(predicate))
             for key, value in build.provenance.get(subject, {}).items():
-                props[PROVENANCE_PROPERTIES[key]] = value
+                props[PROVENANCE_PROPERTIES[PROVENANCE_COLUMNS[key]]] = value
             links[(start, relation, end)] = props
             continue
         props = {"id": agentlib.entity_id(subject)}
@@ -540,7 +618,7 @@ def property_graph(build) -> dict:
             if isinstance(value, Literal):
                 props[semlib.local(predicate)] = _value(value, semlib.local(predicate))
         for key, value in build.provenance.get(subject, {}).items():
-            props[PROVENANCE_PROPERTIES[key]] = value
+            props[PROVENANCE_PROPERTIES[PROVENANCE_COLUMNS[key]]] = value
         nodes.setdefault(label(cls), []).append(props)
     for start, relation, end in sorted(graph.triples((None, None, None))):
         if not isinstance(end, URIRef) or relation == RDF.type or start not in kinds or end not in kinds:
@@ -628,7 +706,7 @@ def run_rows(agent: str, operation: str, cell: str, scope: str, parameters: dict
             bound[name] = text_value
         fill_in = {name: ("" if value is None else value) for name, value in bound.items()}
         source = raw.get(provenance_var) if provenance_var else None
-        provenance = {PROVENANCE_PROPERTIES[key]: value for key, value in found.provenance.get(source, {}).items()}
+        provenance = {PROVENANCE_COLUMNS[key]: value for key, value in found.provenance.get(source, {}).items()}
         entry = {"slot": slot,
                  "values": {column["name"]: _api_value(column, bound.get(column["var"])) for column in result["columns"]}}
         if result["subject"].get("var"):

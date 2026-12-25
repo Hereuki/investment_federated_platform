@@ -32,7 +32,7 @@ from ifp_common.ids import new_id
 from ifp_common.logging import log_event
 
 from app.clients import error_code_of, json_of
-from app.messages import message
+from app.messages import message, no_approved_query_message
 from app.runtime import Runtime, Work
 from app.views import ENGINE_OF_BACKEND, parse_ts, receipt, stamps_of
 
@@ -59,12 +59,14 @@ REFUSED_CODES_OF_REGISTRY = ("queue_cap_reached", "no_free_slot", "row_cap_excee
 class Ending(Exception):
     """The turn ends without an answer: status, code, and the error event's extras."""
 
-    def __init__(self, status: str, code: str, *, audit_ref: str | None = None, can_build: bool = False):
+    def __init__(self, status: str, code: str, *, audit_ref: str | None = None, can_build: bool = False,
+                 text: str | None = None):
         super().__init__(code)
         self.status = status
         self.code = code if _CODE.fullmatch(code or "") else "run_failed"
         self.audit_ref = audit_ref
         self.can_build = can_build
+        self.text = text  # the error event's message when it is not the code's fixed sentence
 
 
 def _now() -> datetime.datetime:
@@ -608,15 +610,18 @@ async def answered(rt: Runtime, work: Work, record: dict, view_info: dict) -> No
 
 
 async def model_declined(rt: Runtime, work: Work, record: dict) -> None:
-    """The model declined: the refusal is filed (outcome refused, reason model_refused), so the
+    """The model declined, or the run looked nothing up (refusal.code no_approved_query, branch
+    39): the refusal is filed (outcome refused, reason model_refused or no_approved_query), so the
     person gets a refusal with a receipt reference; no text is released."""
+    code = "no_approved_query" if (record.get("refusal") or {}).get("code") == "no_approved_query" else "model_refused"
     fields = dict(model_fields(record), evidence_state=None, envelope_count=0, fact_count=0, citation_count=0,
                   evidence_dropped=0, citations_dropped=0, operations=[],
                   gateway_refs=[ref for ref in record.get("audit_refs") or [] if _text_ok(ref)][:20],
                   agent=work.agent)
     filed = await file_answer(rt, work, text="", citations=[], envelopes=[], fields=fields, outcome="refused",
-                              reason_code="model_refused")
-    raise Ending("refused", "model_refused", audit_ref=filed["answer_ref"])
+                              reason_code=code)
+    text = no_approved_query_message(work.contract.description) if code == "no_approved_query" else None
+    raise Ending("refused", code, audit_ref=filed["answer_ref"], text=text)
 
 
 async def steps(rt: Runtime, work: Work) -> None:
@@ -656,13 +661,13 @@ async def end(rt: Runtime, work: Work, ending: Ending, *, cancelled: bool = Fals
         await close_run(rt, work, reason)
     await close_session(rt, work, reason)
     values = {"status": ending.status, "refusal_code": ending.code, "finished_at": _now()}
-    if ending.code == "model_refused" and ending.audit_ref:
+    if ending.code in ("model_refused", "no_approved_query") and ending.audit_ref:
         values["answer_ref"] = ending.audit_ref
     try:
         await rt.store.update_turn(work.turn_id, **values)
     except IfpError:
         log_event("turn_not_updated", "error", ids={"turn_id": work.turn_id}, status=ending.status)
-    await work.stream.put("error", code=ending.code, message=message(ending.code), audit_ref=ending.audit_ref,
+    await work.stream.put("error", code=ending.code, message=ending.text or message(ending.code), audit_ref=ending.audit_ref,
                           fatal=True, can_build=ending.code == "no_build_for_time_pair")
     await work.stream.put("done", status=ending.status, receipt_ref=None, evidence_state=None)
     log_event("turn_ended", "info" if ending.status in ("refused", "cancelled") else "warning",

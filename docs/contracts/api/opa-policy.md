@@ -261,7 +261,7 @@ which routes are permitted; `prefer` picks among the permitted routes that are a
 | `data.resident` | boolean | true if the build stamp or ANY envelope of the run says `resident` |
 | `data.synthetic` | boolean | true only if the build stamp and EVERY envelope of the run say `synthetic` |
 | `cell_synthetic_demo` | boolean | the gateway setting `CELL_SYNTHETIC_DEMO` |
-| `available.local` | boolean | the local route is configured (always true) |
+| `available.local` | boolean | the local route can be used: always true with `LOCAL_ROUTE=stub`; with the llama.cpp server, its last health check answered 200 (`api/llm-gateway.md`, 5.3, branch 39) |
 | `available.hosted` | boolean | an API key is set |
 
 Example:

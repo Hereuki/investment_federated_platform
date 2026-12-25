@@ -139,6 +139,13 @@ class Run:
             synthetic = synthetic and stamp.get("synthetic") is True
         return resident, synthetic
 
+    def looked_up(self) -> bool:
+        """True once anything was handed back in this run: an envelope (even with no fact) or an
+        operation's error code (6.3, branch 39: a run that looked nothing up is refused
+        no_approved_query)."""
+        return bool(self.accepted or self.operation_errors or self.guided_results
+                    or any(round_["results"] for round_ in self.rounds))
+
     def finished(self) -> bool:
         return self.status != "open"
 

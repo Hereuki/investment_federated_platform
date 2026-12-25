@@ -490,6 +490,27 @@ def test_case20_the_model_declined_the_refusal_is_filed(ask):
     assert read["receipt"] is None and read["content_state"] == "none"
 
 
+def test_no_approved_query_the_run_looked_nothing_up(ask):
+    """Branch 39 (api/ask-service.md 5.4, api/web.md): the answer of record is refused with
+    refusal.code no_approved_query: the refusal is filed with that reason, the turn ends refused
+    with that code, and the message says what the agent can answer, from its compiled contract."""
+    ask.platform.answer_mode = "nothing_looked_up"
+    turn = ask.turn().json()
+    events = ask.events(turn["turn_id"])
+    error = next(data for _, kind, data in events if kind == "error")
+    (filed,) = ask.platform.of_type("answer.filed")
+    assert (error["code"], error["audit_ref"]) == ("no_approved_query", filed["event_id"])
+    assert (filed["outcome"], filed["reason_code"]) == ("refused", "no_approved_query")
+    assert error["message"].startswith("This agent has no approved query for this kind of question, so nothing "
+                                       "was looked up. It can answer: ")
+    description = ask.rt.release.agent("risk").description
+    assert error["message"].endswith(" ".join(description.split()).rstrip(".") + ".")
+    assert "text" not in kinds(events) and events[-1][2]["status"] == "refused"
+    read = ask.call("GET", f"/v1/turns/{turn['turn_id']}").json()
+    assert read["refusal"]["code"] == "no_approved_query" and read["refusal"]["audit_ref"] == filed["event_id"]
+    assert read["refusal"]["message"] == error["message"]
+
+
 def test_case21_an_operation_refused_and_no_evidence(ask):
     ask.platform.answer_mode = "no_evidence:live_needs_latest"
     events = ask.events(ask.turn().json()["turn_id"])

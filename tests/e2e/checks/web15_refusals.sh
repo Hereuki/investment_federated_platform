@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The four refusals of WEB-15 that need a part of the platform old, missing or stopped (branch
-# 37). For each case this script causes the condition, runs that one case of the browser suite
+# The refusals of WEB-15 that need a part of the platform old, missing or stopped (branch 37;
+# no_model_permitted since branch 39). For each case this script causes the condition, runs that one case of the browser suite
 # with WEB15_CAUSED=<case>, and puts the platform back. Run it from the repository root on a
 # platform NOBODY ELSE USES (it stops services for a minute each), with the same IFP_LOCAL_ROUTE
 # (and no ANTHROPIC_API_KEY) the platform was started with:
@@ -8,6 +8,7 @@
 #   sh tests/e2e/checks/web15_refusals.sh
 #   COMPOSE="docker compose -p ifp-main" sh tests/e2e/checks/web15_refusals.sh
 #   CASES="feed_not_running not_recorded" sh tests/e2e/checks/web15_refusals.sh
+#   CASES=no_model_permitted sh tests/e2e/checks/web15_refusals.sh
 #
 #   view_too_stale      projection-builder-eu stopped (no refresh); as the database superuser in
 #                       platform-db-eu, published_at of the live Risk build of eu-m001 moved back
@@ -22,9 +23,15 @@
 #                       address. (Stopping audit-service itself does not show it: the gateway's
 #                       run fails first, audit_unavailable, by design.)
 #
-# No model permitted (the fifth refusal of WEB-15) cannot be caused on this build: the local route
-# is always available and every rule of the routing table permits it; with opa-eu stopped the
-# turn ends policy_unavailable before any model route is asked. Its case stays skipped.
+#   no_model_permitted  (branch 39) local-llm-eu stopped: llm-gateway-eu's health check of the local
+#                       model notices it (log line local_route_unavailable, within
+#                       LOCAL_HEALTH_INTERVAL_SECONDS) and reports the local route unavailable,
+#                       so no permitted model is available (api/llm-gateway.md 5.3); rob.risk
+#                       asks and is refused; local-llm-eu started again, healthy, and the gateway
+#                       reports the route available again by itself (local_route_available).
+#                       Needs the platform started with the real local model (IFP_LOCAL_ROUTE
+#                       unset: llama); with the stub route the local route is always available
+#                       and the case cannot be caused (one FAIL line says so).
 #
 # Every service it stops is started again with docker start ("docker compose start" refuses the
 # services of this project, Compose v5) and waited for until healthy. One line "ok" or "FAIL" per
@@ -36,7 +43,7 @@ COMPOSE="${COMPOSE:-docker compose}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../../.." && pwd)"
 cd "$root" || exit 1
-CASES="${CASES:-view_too_stale feed_not_running not_recorded}"
+CASES="${CASES:-view_too_stale feed_not_running not_recorded no_model_permitted}"
 failures=0
 ok()   { echo "ok    $*"; }
 bad()  { echo "FAIL  $*"; failures=$((failures + 1)); }
@@ -96,6 +103,29 @@ for case in $CASES; do
         "docker inspect -f '{{range \$k, \$v := .NetworkSettings.Networks}}{{\$k}} {{end}}' '$ask' | grep -q -- '$net'"
       check "ask-service-eu reaches audit-service-eu again (/readyz)" sh -c \
         "$COMPOSE exec -T ask-service-eu python -c \"import httpx,sys; sys.exit(0 if httpx.get('http://127.0.0.1:8000/readyz', timeout=10).status_code == 200 else 1)\"" ;;
+    no_model_permitted)
+      route="$($COMPOSE exec -T llm-gateway-eu printenv LOCAL_ROUTE 2>/dev/null | tr -d '\r')"
+      if [ "$route" != llama ]; then
+        bad "WEB-15 no_model_permitted needs LOCAL_ROUTE=llama (llm-gateway-eu runs ${route:-?}: the stub route is always available)"
+        continue
+      fi
+      gateway="$(cid llm-gateway-eu)"; since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      stop local-llm-eu
+      noticed=no
+      for _ in $(seq 1 30); do
+        if docker logs --since "$since" "$gateway" 2>&1 | grep -q '"event": "local_route_unavailable"'; then noticed=yes; break; fi
+        sleep 1
+      done
+      check "llm-gateway-eu noticed the stopped local model by its health check (local_route_unavailable)" test "$noticed" = yes
+      suite no_model_permitted
+      since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      start local-llm-eu
+      back=no
+      for _ in $(seq 1 60); do
+        if docker logs --since "$since" "$gateway" 2>&1 | grep -q '"event": "local_route_available"'; then back=yes; break; fi
+        sleep 2
+      done
+      check "llm-gateway-eu reports the local route available again by itself (local_route_available)" test "$back" = yes ;;
     *) bad "unknown case $case" ;;
   esac
 done

@@ -29,6 +29,12 @@ def item(envelope=None, request_id=None, error_code=None):
     return {"request_id": request_id, "envelope": envelope, "error_code": error_code}
 
 
+def looked_up(gw, token, claims):
+    """Hand back one envelope (no fact) in a guided run, so the step calls the model: a guided run
+    that looked nothing up is refused no_approved_query without one (6.3, branch 39)."""
+    assert gw.hand_back(token, claims, [item(gw.tokens.envelope(claims, statements=[]))]).status_code == 200
+
+
 def run_events(gw):
     return [t for t in gw.audit.types() if t in EVENT_ORDER]
 
@@ -109,11 +115,12 @@ def test_llm_02_a_valid_envelope_gives_a_final_answer_whose_values_are_in_the_en
 
 def test_slice_question_in_model_mode_on_the_stub_names_no_portfolio(make_gateway):
     """The slice question names the mandate, not its portfolio id: the stub cannot fill the
-    parameter, asks for no tool and writes the "nothing found" answer (7.1)."""
+    parameter and asks for no tool (7.1); since branch 39 such a run looked nothing up and ends
+    refused no_approved_query (6.3) instead of the "nothing found" answer."""
     gw = make_gateway(LOCAL_PLAN_MODE="model")
     token, claims = opened(gw)
-    assert gw.step(token, claims).json()["kind"] == "final"
-    assert gw.answer(token, claims).json()["answer"]["text"] == NOTHING_FOUND
+    assert gw.step(token, claims).json()["kind"] == "refused"
+    assert gw.answer(token, claims).json()["refusal"]["code"] == "no_approved_query"
 
 
 # ------------------------------------------------------------------ LLM-03, case 17: the stub never invents
@@ -344,6 +351,7 @@ def test_llm_08_the_audit_client_fails_on_model_opened_the_model_is_not_called(m
 
     gw = make_gateway(backends={"local": Counting()})
     token, claims = opened(gw)
+    looked_up(gw, token, claims)
     gw.audit.fail_types = {"model.call.opened"}
     response = gw.step(token, claims)
     assert response.status_code == 503 and error_code(response) == "audit_unavailable"
@@ -362,6 +370,7 @@ class Failing(Backend):
 def test_llm_09_the_model_call_fails_after_opened(make_gateway):
     gw = make_gateway(backends={"local": Failing()})
     token, claims = opened(gw)
+    looked_up(gw, token, claims)
     response = gw.step(token, claims)
     assert response.status_code == 503 and error_code(response) == "local_llm_unavailable"
     closed = gw.audit.of_type("model.call.closed")
@@ -375,6 +384,7 @@ def test_llm_09_the_model_call_fails_after_opened(make_gateway):
 def test_llm_09_if_the_closed_event_also_fails_the_opened_event_stays_alone(make_gateway):
     gw = make_gateway(backends={"local": Failing()})
     token, claims = opened(gw)
+    looked_up(gw, token, claims)
     gw.audit.fail_types = {"model.call.closed", "run.closed"}
     response = gw.step(token, claims)
     assert error_code(response) == "local_llm_unavailable"
@@ -635,6 +645,7 @@ def test_case_16_a_repaired_output_goes_on(make_gateway):
 
     gw = make_gateway(backends={"local": BadThenGood()})
     token, claims = opened(gw)
+    looked_up(gw, token, claims)
     assert gw.step(token, claims).json()["kind"] == "final"
 
 
@@ -706,6 +717,7 @@ def test_close_a_run_that_will_not_finish(gw):
 
 def test_a_closed_run_keeps_its_status(gw):
     token, claims = opened(gw)
+    looked_up(gw, token, claims)
     gw.step(token, claims)
     assert gw.close(token, claims).json()["status"] == "final"
 
@@ -856,3 +868,40 @@ def test_llm_33_logs_hold_no_question_prompt_answer_or_fact_value(gw, capsys):
     fields = json.dumps([e["fields"] for e in gw.audit.events])
     for secret in ("MARKERQ7", "918273.645", "MARKERF"):
         assert secret not in fields
+
+
+# ------------------------------------------------------------------ branch 39: a run that looked nothing up
+
+
+def test_no_approved_query_guided_a_step_with_nothing_handed_back_calls_no_model(gw):
+    """6.3 (branch 39): in guided mode the agent chose no operation and handed nothing back: the
+    step is refused no_approved_query without a model call; the run ends refused."""
+    token, claims = opened(gw)
+    step = gw.step(token, claims).json()
+    assert step["kind"] == "refused" and step["refusal"] == {"category": None, "code": "no_approved_query"}
+    assert not gw.audit.of_type("model.call.opened")
+    answer = gw.answer(token, claims).json()
+    assert answer["status"] == "refused" and answer["refusal"]["code"] == "no_approved_query"
+    assert answer["answer"]["text"] is None and answer["envelopes"] == []
+    closed = gw.audit.of_type("run.closed")[-1]
+    assert (closed["outcome"], closed["reason_code"]) == ("refused", "no_approved_query")
+
+
+def test_no_approved_query_an_envelope_with_no_fact_is_still_nothing_found(gw):
+    """An operation that ran and returned no fact: the answer stays "Nothing was found in this view."."""
+    token, claims = opened(gw)
+    gw.hand_back(token, claims, [item(gw.tokens.envelope(claims, statements=[]))])
+    assert gw.step(token, claims).json()["kind"] == "final"
+    assert gw.answer(token, claims).json()["answer"]["text"] == NOTHING_FOUND
+
+
+def test_no_approved_query_model_mode_the_model_asked_for_no_tool(make_gateway):
+    """model mode: the stub cannot fill the slice question's parameter and asks for no tool; its
+    text is not released; the run ends refused no_approved_query (the model call is audited)."""
+    gw = make_gateway(LOCAL_PLAN_MODE="model")
+    token, claims = opened(gw)
+    step = gw.step(token, claims).json()
+    assert step["kind"] == "refused" and step["refusal"]["code"] == "no_approved_query"
+    assert len(gw.audit.of_type("model.call.opened")) == 1
+    answer = gw.answer(token, claims).json()
+    assert answer["status"] == "refused" and answer["answer"]["text"] is None

@@ -150,8 +150,8 @@ restart 20.8 s: the host was shared with `ifp-main`.
 
 ## What this means for drawing 07
 
-The figures give the proposed limits, ceiling and host figure in `docs/contracts/topology.md` 7.1
-(waiting for the owner). The facts that refine or contradict the drawing are written up for the
+The figures give the limits, ceiling and host figure in `docs/contracts/topology.md` 7.1
+(accepted by the owner on 2026-12-25). The facts that refine or contradict the drawing are written up for the
 owner in `docs/design/left-out.md`, item 24, points (a) to (f); branch 41 waits for the answers.
 
 ## Not tested here

@@ -849,7 +849,7 @@ request; `embedding-<cell>` 330 MiB idle and 640 MiB under load, of 768; `keyclo
 `preflight` reads how much memory and disk Docker really has and prints a plain warning when
 there is less than 32 GB of memory or 30 GB of free disk. It never stops the start.
 
-### 7.1 Neo4j (drawing 07): measured, PROPOSED, waiting for the owner's acceptance
+### 7.1 Neo4j (drawing 07): measured, accepted by the owner on 2026-12-25
 
 Branch 40 measured one Neo4j slot at `build_row_cap` and one steward instance with the demo
 record (`docs/runbook.md` 3.6; `deploy/images/neo4j-slot/TESTPLAN.md`). The figures below are a
@@ -862,7 +862,7 @@ start before branch 44. `topology.yaml` carries the same figures under
 20 %, rounded up to 128 MiB. Neo4j's heap is pre-touched (the distribution's `-XX:+AlwaysPreTouch`),
 so the configured heap counts in full from the first second.
 
-| Instance | Settings | Measured peak (three runs) | Proposed `mem_mb` |
+| Instance | Settings | Measured peak (three runs) | `mem_mb` (accepted) |
 |---|---|---|---|
 | Neo4j slot (Neo4j + GDS; the supervisor of branch 41 comes on top) | heap 768 MiB, page cache 64 MiB | 1,689 MiB (FastRP loaded, one per-request projection of 328.6 MiB, every algorithm) | **2,048** |
 | Steward instance (Neo4j, no GDS) | heap 512 MiB, page cache 64 MiB | 944 MiB (the demo record, free-form queries) | **1,152** |
@@ -875,7 +875,7 @@ types with `weight`) ends in a Java heap OutOfMemoryError. The page cache needs 
 4 x 1,152 = 25,088 MiB in place of 12,288 (10 Ontop slots and 2 steward endpoints at 1,024):
 **+12,800 MiB per cell**, so 36,672 MiB per cell instead of 23,872.
 
-**The new ceiling (proposed): 74,752 MiB (73.0 GiB)** = 1,408 + 2 x 36,672, for the default start
+**The new ceiling (accepted 2026-12-25): 74,752 MiB (73.0 GiB)** = 1,408 + 2 x 36,672, for the default start
 after branch 54.
 
 **The migration** (the slot table of the delivery plan, phase H), per cell against today's 12,288:
@@ -888,7 +888,7 @@ after branch 54.
 | branch 53 at its gate (both steward kinds running) | 2 Ontop + 10 Neo4j + 2 Ontop steward + 4 Neo4j steward | 29,184 | **82,944 (81.0 GiB)** |
 | after 54 | 10 Neo4j + 4 Neo4j steward | 25,088 | 74,752 (73.0 GiB) |
 
-**The host figure (proposed): 81 GiB of memory for Docker** during the migration (the sum of the
+**The host figure (accepted 2026-12-25): 81 GiB of memory for Docker** during the migration (the sum of the
 limits at branch 53's gate), **73 GiB** after it. Drawing 07 estimated 52 to 80 GiB plus the
 migration peak; the first reviewer 68 to 88 GiB. The sum of limits is not the use: at rest the
 platform used 18.3 GiB of its 48 (runbook 3.3); a loaded slot uses about 1.5 GiB at rest and a

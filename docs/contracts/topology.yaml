@@ -1892,7 +1892,7 @@ memory_budget:
   # owner's acceptance (topology.md 7.1, left-out.md item 24). Nothing above changes, and no service
   # uses these figures, until the owner accepts them and branch 44 adds the Neo4j containers.
   neo4j_proposed:
-    status: "proposed 2026-12-25, waiting for the owner's acceptance"
+    status: "accepted by the owner 2026-12-25; in force from branch 44 (slots) and 46 (steward instances)"
     rule: "largest memory.peak of three runs + at least 20 %, rounded up to 128 MiB"
     slot: {mem_mb: 2048, heap_mb: 768, pagecache_mb: 64, measured_peak_mb: 1689}          # Neo4j + GDS at build_row_cap
     steward_instance: {mem_mb: 1152, heap_mb: 512, pagecache_mb: 64, measured_peak_mb: 944}  # Neo4j, no GDS, the demo record

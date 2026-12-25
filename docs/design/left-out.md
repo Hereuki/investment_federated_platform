@@ -239,7 +239,9 @@ compliance before real data.
     2026-12-25) uses Neo4j Community and Graph Data Science Community under GPLv3. Running them on our own
     premises inside one legal entity is not distribution, so the owner accepted GPLv3 on that condition.
     **Open:** confirm with legal before production; revisit if the cells end up in separate legal entities
-    or the software is given to a third party.
+    or the software is given to a third party. **Added 2026-12-25 (branch 40):** the GDS jar's own
+    `LICENSE.txt` is a Neo4j pre-release agreement while its `NOTICE.txt` says GPLv3; legal to confirm the
+    GDS licence too. If it is not GPLv3, GDS is replaced before the switch branches (47 onwards).
 24. **The memory figure for Neo4j.** Drawing 07 estimates 1 to 2 GiB per instance and a host of 52 to 80 GiB*
     (* not measured). **Open:** measure one instance at `build_row_cap` with FastRP loaded, then raise the
     cell's memory ceiling (the owner's method).
@@ -273,6 +275,14 @@ compliance before real data.
     the drawing: `debug.log` held no query text after failed queries; a slot's `/tmp` must allow
     executing (JNA); each instance preallocates 257 MiB of transaction logs on disk; GDS adds about 13 s
     to every start.
+    **Decided 2026-12-25 (owner):** the host figure is accepted (2,048 MiB per slot, 1,152 MiB per steward
+    instance, the ceiling 74,752 MiB, 81 GiB for Docker during the migration); the owner raises Docker's
+    memory to about 84 GiB before the switch branches (47 onwards). (a), (c) and (f) are taken into the
+    contracts in branch 41 as measured. (b) the compiler gives each approved subgraph type a size rule:
+    it counts the nodes and relationships the projection would hold and refuses above the limit
+    (`algorithm_too_large`), heap kept at 768 MiB. (d) guard 1, the closed clause list, is stated as the
+    only barrier against `SHOW`, `TERMINATE`, `CALL` and `dbms.*` on the steward instances, with one
+    hostile test per command in every gate. (e) phase H goes on; the GDS licence question joins item 23.
 25. **Follow-ups answered from the conversation.** Since branch 39 a follow-up that only the chat history
     could answer is refused `no_approved_query`. **Decided 2026-12-25:** answer it from earlier facts in the
     conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for

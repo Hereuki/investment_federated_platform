@@ -209,7 +209,8 @@ def main(argv: list[str]) -> int:
     check = argv[0]
     cell = os.environ.get("IFP_CELL", "eu")
     report = Report(f"barrier check {check} ({cell})")
-    slots = [f"ontop-slot-{n:02d}-{cell}" for n in range(1, 11)]
+    # The Ontop pool after branch 47: 8 slots (topology.md 9.2; Research's builds are on Neo4j slots).
+    slots = [f"ontop-slot-{n:02d}-{cell}" for n in range(1, 9)]
     if check == "ont":
         supervisors(report, cell, slots, "query-api", f"ONT-19 slot supervisors refuse without a matching session ({cell})")
     elif check == "ont-steward":

@@ -47,7 +47,9 @@ The 12 look-ups have a parameterised Cypher rewrite beside their `.rq` (`templat
 `generated-layout.md` 4.4 "The Cypher form"; the `.rq` files stay until branch 54). The team writes no
 `:Build` match, no provenance, no LIMIT and no `$deny` (look-ups get none): the compiler adds them (7.5).
 Decimals are read as scaled integers; the query API restores them. The engine setting
-(`QUERY_ENGINE_RESEARCH`) is not switched here: integration does.
+(`QUERY_ENGINE_RESEARCH`) is not switched here: integration did (integration/phase-h, owner's decision of
+2026-12-25: `QUERY_ENGINE_RESEARCH=neo4j` and `REGISTRY_ENGINE_RESEARCH=neo4j` in the rendered cell files, Ontop pool 8,
+Neo4j pool 4; the other contracts stay on Ontop).
 
 | Case | Test | Result |
 |---|---|---|

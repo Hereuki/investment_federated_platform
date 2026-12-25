@@ -288,9 +288,9 @@ QUIET_PER_CELL = (
     # The always-on loops and the services they call on every round (owner's decision on JWL-08).
     + ["tick-ingest", "tick-replay", "sample-system", "api-door", "systems-query", "session-service",
        "audit-service", "catalog-api"]
-    + [f"ontop-slot-{nn:02d}" for nn in range(1, 11)]
+    + [f"ontop-slot-{nn:02d}" for nn in range(1, 9)]  # 8 after branch 47 (topology.md 9.2)
     # The Neo4j slots (from branch 44) log every run of the slot they serve, as the Ontop slots do.
-    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 3)]
+    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 5)]  # 4 after branch 47
 )
 
 
@@ -702,7 +702,7 @@ def test_memory_budget(expected, rendered):
                if not e.get("profile") and e["kind"] == "service"}
     contract = {n: e["mem_mb"] for n, e in default.items()}
     assert sum(contract.values()) == budget["total_default_start"]
-    assert budget["ceiling"] == 56 * 1024  # 57,344 MiB from branch 44 (topology.md 9.9)
+    assert budget["ceiling"] == 60 * 1024  # 61,440 MiB after branch 47 (57,344 from 44; topology.md 9.9)
     in_global = sum(v for n, v in contract.items() if default[n]["_cell"] == "global")
     assert in_global == budget["global_standing"]
     for cell in expected.cells:
@@ -714,7 +714,7 @@ def test_memory_budget(expected, rendered):
     standing = {n: int(s["mem_limit"][:-1]) for n, s in rendered.services.items()
                 if not s.get("profiles") and expected.services[n]["kind"] == "service"}
     assert standing == contract
-    assert sum(standing.values()) == budget["ceiling"], "exactly 48 GiB of limits in the default start"
+    assert sum(standing.values()) == budget["ceiling"], "exactly the ceiling of limits in the default start"
 
 
 # -- identities ------------------------------------------------------------------------------------

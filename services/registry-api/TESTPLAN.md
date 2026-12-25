@@ -79,7 +79,7 @@ of phase D). Registry L2 at the integration of phase D: all steps ok (203 passed
 
 | # | Test | File |
 |---|---|---|
-| 1 | `test_contract_01_first_start_gives_ten_idle_slots_one_cell_state_row_and_release_loaded` | `l2/tests/test_first_start.py` |
+| 1 | `test_contract_01_first_start_gives_the_idle_slots_one_cell_state_row_and_release_loaded` | `l2/tests/test_first_start.py` |
 | 2 | `test_contract_02_queue_claim_reserve_publish_a_standing_build` | `l2/tests/test_lifecycle.py` |
 | 3 | `test_reg_01_...` and `test_two_switches_at_once_for_the_same_projection_and_scope_leave_exactly_one_live` | `l2/tests/test_lifecycle.py`, `l2/tests/test_races.py` |
 | 4 | `test_contract_04_after_a_third_publish_the_oldest_previous_build_is_due_for_retire` | `l2/tests/test_lifecycle.py` |
@@ -151,8 +151,16 @@ processes at one agreed moment, to two instances of the service on one database
 Cases REG-19 to REG-33 of `docs/test-plans/registry-api.md`. Migration `0002_neo4j_pool_and_membership.sql`:
 `reg.slot.pool` (key `(pool, slot_no)`), `reg.build.graph_slot_no`, `reg.build_membership`,
 `reg.build_member_set`. Settings `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`. The L2
-project starts a fourth instance, `registry-api-graph-eu`, with `REGISTRY_ENGINE_RESEARCH=both` and
-`REGISTRY_ENGINE_TRADING=neo4j`; every instance has `REGISTRY_GRAPH_SLOT_COUNT=2`.
+project starts a fourth instance, `registry-api-graph-eu`, with `REGISTRY_ENGINE_RESEARCH=both`.
+
+**The L2 fixture's state** (since integration/phase-h, REG-25a): every instance on the shared
+database says `REGISTRY_SLOT_COUNT=9`, `REGISTRY_GRAPH_SLOT_COUNT=2` and `REGISTRY_ENGINE_TRADING=neo4j`:
+Trading switched, so 9 Ontop slots + Trading's 1 standing build = `caps.slots_per_cell` (10), a state
+the start's cap check accepts. The graph instance also has Research at its switch's gate (`both`,
+outside the cap). The L2 tests read the pool sizes from `l2/tests/reg.py` (`SLOTS`, `GRAPH_SLOTS`);
+Trading's builds take a Neo4j slot and get their membership record (`reg.to_testing`), the seven
+other standing builds take Ontop slots (`reg.ONTOP_STANDING_PAIRS`). The tests keep their intent:
+a full Ontop pool (REG-04), one idle slot kept (7a) and the slot race now count 9 Ontop slots.
 
 | Case | Level | Test |
 |---|---|---|

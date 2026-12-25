@@ -33,10 +33,12 @@ def due() -> list[str]:
 
 
 def fill_slots(count: int) -> list[dict]:
-    """Take `count` slots (8 to 10) the way the platform does: the eight standing builds, then
+    """Take `count` Ontop slots (7 to reg.SLOTS) the way the platform does: the eight standing builds
+    (in the fixture's state Trading's takes a Neo4j slot, the seven others an Ontop slot), then
     rebuilds whose replaced builds still hold their draining slots."""
     live = [reg.make_live(projection, scope) for projection, scope in reg.STANDING_PAIRS]
-    for projection, scope in reg.STANDING_PAIRS[:count - 8]:
+    on_ontop = len(reg.ONTOP_STANDING_PAIRS)
+    for projection, scope in reg.ONTOP_STANDING_PAIRS[:count - on_ontop]:
         live.append(reg.make_live(projection, scope, reason="age"))
     assert sum(1 for slot in slots().values() if slot["state"] != "idle") == count
     return live
@@ -59,7 +61,7 @@ def test_contract_02_queue_claim_reserve_publish_a_standing_build():
     claimed = reg.claim().json()
     assert claimed["request"]["request_id"] == request["request_id"] and claimed["resumed"] is False
     assert (claimed["walls"], claimed["region"]) == (["M-EU-001"], "EU")
-    assert claimed["state"] == {"free_slots": 10, "requested_today": 0, "engine": "ontop"}  # engine: branch 44
+    assert claimed["state"] == {"free_slots": reg.SLOTS, "requested_today": 0, "engine": "ontop"}  # engine: branch 44
     build_id = claimed["build_id"]
     assert (request_of(request["request_id"])["status"], request_of(request["request_id"])["build_status"]) == \
         ("claimed", "building")
@@ -162,9 +164,10 @@ def test_reg_05_contract_06_retire_frees_the_slot_and_marks_the_build_retired():
 
 
 def test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot():
-    """REG-04: ten slots in the pool. Ten builds hold them; the eleventh is told to try later,
-    and nothing is changed by the refused attempt."""
-    fill_slots(10)
+    """REG-04: every slot of the Ontop pool (reg.SLOTS, 9 in the fixture's state; 10 before a
+    switch) is held; the next request is told to try later, and nothing is changed by the
+    refused attempt."""
+    fill_slots(reg.SLOTS)
     assert all(slot["state"] != "idle" for slot in slots().values())
     queued = reg.queue_standing("risk", "eu-m001", reason="repair")
     assert queued.status_code == 201  # a standing request is queued whatever the slots are
@@ -174,7 +177,7 @@ def test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot():
     refused = reg.reserve(claimed["build_id"])
     assert (refused.status_code, reg.code(refused)) == (409, "no_free_slot")
     assert reg.dump() == before
-    assert reg.sql("SELECT count(*) AS n FROM reg.slot WHERE pool = 'ontop'")[0]["n"] == 10
+    assert reg.sql("SELECT count(*) AS n FROM reg.slot WHERE pool = 'ontop'")[0]["n"] == reg.SLOTS
     # "try later": once the builder has drained a replaced build's slot, the same request gets it
     draining = [number for number, slot in slots().items() if slot["state"] == "draining"]
     assert len(draining) == 2
@@ -336,7 +339,7 @@ def test_reg_07_a_refused_request_records_the_code_of_the_cap():
 
 
 def test_contract_07a_one_idle_slot_is_kept_for_standing_builds():
-    fill_slots(9)
+    fill_slots(reg.SLOTS - 1)  # one idle Ontop slot left
     before = reg.dump()
     refused = reg.queue_requested("risk", "eu-m001")
     assert (refused.status_code, reg.code(refused)) == (503, "no_free_slot")
@@ -706,7 +709,7 @@ def test_a_build_with_a_rollback_slot_that_became_due_for_retire_is_released_and
     assert build_of(old)["status"] == "retired" and due() == []
     assert reg.builder("POST", "/v1/slots/2/release", json={}).status_code == 200
     states = {number: slot["state"] for number, slot in slots().items()}
-    assert states == {**{number: "idle" for number in range(1, 11)}, 3: "assigned"}
+    assert states == {**{number: "idle" for number in range(1, reg.SLOTS + 1)}, 3: "assigned"}
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == third["build"]["build_id"]
 
 

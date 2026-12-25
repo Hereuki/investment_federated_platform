@@ -13,9 +13,12 @@ fresh = pytest.mark.skipif(os.environ.get("L2_FRESH") != "1",
 
 
 @fresh
-def test_contract_01_first_start_gives_ten_idle_slots_one_cell_state_row_and_release_loaded(first_start):
+def test_contract_01_first_start_gives_the_idle_slots_one_cell_state_row_and_release_loaded(first_start):
+    # REGISTRY_SLOT_COUNT Ontop slots (9 in the fixture's state, reg.SLOTS) and the Neo4j pool
     assert [(slot["slot_no"], slot["state"], slot["build_id"], slot["generation"]) for slot in first_start["slots"]] \
-        == [(number, "idle", None, 0) for number in range(1, 11)]
+        == [(number, "idle", None, 0) for number in range(1, reg.SLOTS + 1)]
+    assert [(slot["slot_no"], slot["state"]) for slot in first_start["graph_slots"]] \
+        == [(number, "idle") for number in range(1, reg.GRAPH_SLOTS + 1)]
     assert first_start["cell_state"] == [{"one_row": True, "last_restriction_change_at": None}]
     assert first_start["builds"] == 0
     loaded = [event for event in first_start["events"] if event["event_type"] == "release.loaded"]
@@ -36,7 +39,7 @@ def test_reg_17_three_instances_started_against_one_database_apply_the_migration
     wrote its own release.loaded."""
     assert first_start["migrations"] == [{"version": "0001", "name": "0001_registry.sql"},
                                          {"version": "0002", "name": "0002_neo4j_pool_and_membership.sql"}]
-    assert len(first_start["slots"]) == 10
+    assert len(first_start["slots"]) == reg.SLOTS
     loaded = [event for event in first_start["events"] if event["event_type"] == "release.loaded"]
     # registry-api-eu, its twin and the graph instance (branch 44); the bare image holds no release.json
     assert len(loaded) == 3

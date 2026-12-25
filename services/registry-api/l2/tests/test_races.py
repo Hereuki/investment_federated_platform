@@ -79,21 +79,23 @@ def test_reg_06_claims_at_once_with_several_requests_queued_give_one_claim_at_a_
 
 
 def test_a_slot_is_never_handed_out_twice_and_there_is_never_an_eleventh(racers):
-    """Fourteen builds ask for a slot at the same moment, 30 rounds. Ten get the ten slots,
-    each slot once; four are told there is none."""
+    """Fourteen builds ask for a slot at the same moment, 30 rounds. As many as the Ontop pool
+    holds (reg.SLOTS, 9 in the fixture's state) get one, each slot once; the others are told
+    there is none."""
+    slots, others = reg.SLOTS, 14 - reg.SLOTS
     for number in range(30):
         reg.reset_state()
         builds = reg.seed_building("risk", "eu-m001", 14)
         answers = racers.race([J("projection-builder", "POST", f"/v1/builds/{build_id}/reserve-slot",
                                  base=BASES[i % 2], json={}) for i, build_id in enumerate(builds)])
         got = [body["slot_no"] for status, body, _ in answers if status == 200]
-        assert sorted(got) == list(range(1, 11)), f"round {number}: slots {sorted(got)}"
-        assert statuses(answers) == [200] * 10 + [409] * 4 and codes(answers, 409) == {"no_free_slot"}
+        assert sorted(got) == list(range(1, slots + 1)), f"round {number}: slots {sorted(got)}"
+        assert statuses(answers) == [200] * slots + [409] * others and codes(answers, 409) == {"no_free_slot"}
         rows = reg.sql("SELECT slot_no, state, build_id, generation FROM reg.slot WHERE pool = 'ontop' ORDER BY slot_no")
-        assert len(rows) == 10 and all(row["state"] == "assigned" and row["generation"] == 1 for row in rows)
-        assert len({row["build_id"] for row in rows}) == 10
-        assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'testing'") == 10
-        assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'building' AND slot_no IS NULL") == 4
+        assert len(rows) == slots and all(row["state"] == "assigned" and row["generation"] == 1 for row in rows)
+        assert len({row["build_id"] for row in rows}) == slots
+        assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'testing'") == slots
+        assert count("SELECT count(*) AS n FROM reg.build WHERE status = 'building' AND slot_no IS NULL") == others
         assert reg.problems() == []
 
 

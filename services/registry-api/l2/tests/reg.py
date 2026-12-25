@@ -32,13 +32,17 @@ CELL = os.environ.get("IFP_CELL", "eu")
 REGISTRY = os.environ.get("REGISTRY_URL", "http://registry-api-eu:8000")
 TWIN = os.environ.get("REGISTRY_TWIN_URL", "http://registry-api-twin-eu:8000")
 BARE = os.environ.get("REGISTRY_BARE_URL", "http://registry-api-bare-eu:8000")
-GRAPH = os.environ.get("REGISTRY_GRAPH_URL", "http://registry-api-graph-eu:8000")  # Research both, Trading neo4j
+GRAPH = os.environ.get("REGISTRY_GRAPH_URL", "http://registry-api-graph-eu:8000")  # Research both (and Trading neo4j)
 AUDIT = os.environ.get("AUDIT_URL", "http://audit-service-eu:8000")
 KEYS = os.environ.get("TEST_KEYS_DIR", "/keys")
 DB_HOST = os.environ.get("PLATFORM_DB_HOST", "platform-db-eu")
 SCRATCH_DB_HOST = os.environ.get("SCRATCH_DB_HOST", "platform-db-scratch-eu")
-SLOTS = 10
+# The fixture's state (compose.test.yaml): Trading switched to Neo4j on every instance, so the
+# Ontop pool is 9 (9 + Trading's standing build = caps.slots_per_cell, 10) and the Neo4j pool the
+# 2 extra spares of branch 44. Trading's builds take Neo4j slots and need their membership record.
+SLOTS = 9
 GRAPH_SLOTS = 2  # drawing 07: the Neo4j pool from branch 44
+NEO4J_PROJECTIONS = ("trading",)  # REGISTRY_ENGINE_<PROJECTION>=neo4j on every instance
 
 PERSON_A = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 PERSON_B = "9f8e7d6c-5b4a-4f3e-9d2c-1b0a9f8e7d6c"
@@ -49,6 +53,8 @@ STANDING_PAIRS = (
     ("research", "eu-public"), ("research", "eu-rl01"), ("risk", "eu-m001"), ("risk", "eu-m002"),
     ("client", "eu-m001"), ("client", "eu-m002"), ("trading", "eu-m001"), ("ops", "eu-public"),
 )
+# The seven of them that take an Ontop slot in the fixture's state (Trading is on Neo4j).
+ONTOP_STANDING_PAIRS = tuple(pair for pair in STANDING_PAIRS if pair[0] not in NEO4J_PROJECTIONS)
 WALLS_OF_SCOPE = {"eu-public": [], "eu-m001": ["M-EU-001"], "eu-m002": ["M-EU-002"], "eu-rl01": ["RL-EU-01"],
                   "eu-all": ["M-EU-001", "M-EU-002", "RL-EU-01"]}
 
@@ -158,8 +164,13 @@ def claim(base: str = REGISTRY) -> httpx.Response:
     return builder("POST", "/v1/build-requests/claim", json={}, base=base)
 
 
-def reserve(build_id: str, base: str = REGISTRY) -> httpx.Response:
-    return builder("POST", f"/v1/builds/{build_id}/reserve-slot", json={}, base=base)
+def reserve(build_id: str, base: str = REGISTRY, pool: str | None = None) -> httpx.Response:
+    return builder("POST", f"/v1/builds/{build_id}/reserve-slot", json={"pool": pool} if pool else {}, base=base)
+
+
+def pool_of(projection: str) -> str:
+    """The pool a standing or requested build of `projection` takes in the fixture's state."""
+    return "neo4j" if projection in NEO4J_PROJECTIONS else "ontop"
 
 
 def sha256_of(manifest: dict) -> str:
@@ -220,8 +231,14 @@ def to_testing(projection: str, scope: str, *, kind: str = "standing", base: str
     assert claimed.status_code == 200, claimed.text
     answer = claimed.json()
     assert answer["request"]["request_id"] == queued.json()["request_id"] and answer["resumed"] is False
-    slot = reserve(answer["build_id"], base)
+    slot = reserve(answer["build_id"], base, pool_of(projection) if pool_of(projection) == "neo4j" else None)
     assert slot.status_code == 200, slot.text
+    if slot.json().get("pool") == "neo4j":
+        # A build on the Neo4j pool goes live only with its membership record (registry-api.md 5.16).
+        ids = ["ISS-GL-0042"]
+        recorded = call("projection-builder", "PUT", f"/v1/builds/{answer['build_id']}/membership", base=base,
+                        json={"entity_ids": ids, "count": len(ids), "sha256": sha256_text("\n".join(ids))})
+        assert recorded.status_code in (200, 201), recorded.text
     return {**answer, "slot": slot.json()}
 
 
@@ -240,10 +257,10 @@ def resolve(projection: str, scope: str, time_pair: dict | None = None, *, by: s
                 json={"projection": projection, "wall_scope": scope, "time_pair": time_pair or {"mode": "latest"}})
 
 
-def release_and_retire(build_id: str, slot_no: int | None) -> None:
+def release_and_retire(build_id: str, slot_no: int | None, pool: str = "ontop") -> None:
     """What the builder does with a replaced build: free its slot, then retire it."""
     if slot_no is not None:
-        released = builder("POST", f"/v1/slots/{slot_no}/release", json={})
+        released = builder("POST", f"/v1/slots/{slot_no}/release", params={"pool": pool}, json={})
         assert released.status_code == 200, released.text
     retired = builder("POST", f"/v1/builds/{build_id}/retire", json={})
     assert retired.status_code == 200, retired.text
@@ -267,7 +284,8 @@ def sql(query: str, params=(), *, user: str = "registry_owner", host: str = DB_H
 
 
 def reset_state() -> None:
-    """An empty registry: no build, no request, no restriction, ten idle slots of generation 0."""
+    """An empty registry: no build, no request, no restriction, SLOTS idle Ontop slots and GRAPH_SLOTS
+    idle Neo4j slots of generation 0."""
     with connect() as connection, connection.transaction():
         # reg.cell_state is emptied and made again: its trigger lets nobody, not even the
         # owner, set the time of the last restriction change back.

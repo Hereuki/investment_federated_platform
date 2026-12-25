@@ -71,9 +71,9 @@ def live_on_both(projection="research", scope="eu-public", ids=IDS, **more) -> d
 def test_reg_19_both_pools_are_made_and_listed():
     answer = graph("GET", "/v1/slots")
     items = answer.json()["items"]
-    assert [(i["pool"], i["slot_no"]) for i in items] == [("ontop", n) for n in range(1, 11)] + \
+    assert [(i["pool"], i["slot_no"]) for i in items] == [("ontop", n) for n in range(1, reg.SLOTS + 1)] + \
         [("neo4j", 1), ("neo4j", 2)]
-    assert [i["slot_identity"] for i in items[10:]] == ["neo4j-slot-01", "neo4j-slot-02"]
+    assert [i["slot_identity"] for i in items[reg.SLOTS:]] == ["neo4j-slot-01", "neo4j-slot-02"]
     names = [r["name"] for r in reg.sql("SELECT name FROM reg.schema_migration ORDER BY version")]
     assert names[-1] == "0002_neo4j_pool_and_membership.sql"
 

@@ -243,12 +243,15 @@ def test_a_start_stops_when_the_slot_count_was_lowered_on_a_used_database(servic
     folder, keys = service_copy
     empty_scratch()
     assert _start(folder, keys).returncode == 0
-    env = {**os.environ, **_start_env(), "IFP_KEYS_DIR": keys, "PYTHONPATH": folder, "REGISTRY_SLOT_COUNT": "8"}
+    # 8 Ontop slots with Research switched (8 + 2 = caps.slots_per_cell, so the cap check passes):
+    # the start must stop because the used database holds 10 Ontop slots.
+    env = {**os.environ, **_start_env(), "IFP_KEYS_DIR": keys, "PYTHONPATH": folder, "REGISTRY_SLOT_COUNT": "8",
+           "REGISTRY_ENGINE_RESEARCH": "neo4j", "REGISTRY_GRAPH_SLOT_COUNT": "2"}
     stopped = subprocess.run([sys.executable, "-c", "import app.main"], cwd=folder, env=env, capture_output=True,
                              text=True, timeout=120)
     assert stopped.returncode == 1 and "Traceback" not in stopped.stderr
-    assert "REGISTRY_SLOT_COUNT" in stopped.stderr
-    assert scratch("SELECT count(*) AS n FROM reg.slot") == [{"n": 10}]
+    assert "reg.slot holds slot 10, but REGISTRY_SLOT_COUNT is 8" in stopped.stderr
+    assert scratch("SELECT count(*) AS n FROM reg.slot WHERE pool = 'ontop'") == [{"n": 10}]
 
 
 def test_a_start_stops_with_a_plain_sentence_when_the_database_password_is_wrong(service_copy):

@@ -1,0 +1,15 @@
+*
+
+!ontology/
+!data-products/
+!agents/
+!systems/
+!policy/
+!generated/db/record/
+!compiler/requirements.txt
+!compiler/compiler/
+!compiler/tests/
+!compiler/l2/cypher/tests/
+
+**/__pycache__/
+**/*.pyc

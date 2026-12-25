@@ -11,7 +11,8 @@
 # queries, answers filed (and one session for ACL-15, opened and closed). Steps:
 #
 #   1  the 16 agent containers of both cells: healthy, /readyz ready with generated true
-#   2  JFB-06: 8 standing builds live per cell (16), 8 slots assigned and 2 idle per cell; the
+#   2  JFB-06: 8 standing builds live per cell (16), 8 slots assigned and the rest of both pools
+#      idle per cell (2 before any switch, 4 after Research's); the
 #      banner says 8 of 8 in each cell
 #   3  every test question of every EU agent and scope through ask-service, as the person who
 #      owns the context (checks/stack_check.py, phase cases, in portal-eu), and the cases that
@@ -82,7 +83,7 @@ for cell in eu us; do
   done
 done
 
-step "2 JFB-06: 16 builds live, 8 slots assigned and 2 idle per cell"
+step "2 JFB-06: 16 builds live, 8 slots assigned and the rest of both pools idle per cell"
 for cell in eu us; do
   password="$($COMPOSE exec -T "registry-api-$cell" printenv IFP_PW_REGISTRY_APP | tr -d '\r')"
   reg() { $COMPOSE exec -T -e "PGPASSWORD=$password" "platform-db-$cell" psql -h 127.0.0.1 -U registry_app -d registry -Atc "$1" | tr -d '\r'; }
@@ -90,7 +91,12 @@ for cell in eu us; do
   slots="$(reg "SELECT state || ' ' || count(*) FROM reg.slot GROUP BY state ORDER BY state" | tr '\n' ',')"
   expected="client/$cell-m001 client/$cell-m002 ops/$cell-public research/$cell-public research/$cell-rl01 risk/$cell-m001 risk/$cell-m002 trading/$cell-m001 "
   check "JFB-06 $cell: the eight standing builds live: $live" test "$live" = "$expected"
-  check "JFB-06 $cell: slots $slots" test "$slots" = "assigned 8,idle 2,"
+  # The two pools of registry-api.md 3 (until branch 54): every slot row of both pools; the
+  # 8 standing builds hold 8 of them, the rest are idle (2 Ontop spares before any switch; after
+  # Research's switch 2 Ontop spares and 2 Neo4j extra spares).
+  total=$(( $($COMPOSE exec -T "registry-api-$cell" printenv REGISTRY_SLOT_COUNT | tr -d '\r') \
+          + $($COMPOSE exec -T "registry-api-$cell" printenv REGISTRY_GRAPH_SLOT_COUNT 2>/dev/null | tr -d '\r' || echo 0) ))
+  check "JFB-06 $cell: slots $slots (of $total in both pools)" test "$slots" = "assigned 8,idle $(( total - 8 )),"
 done
 welcome="$($COMPOSE ps -a -q welcome)"
 banner="$(docker logs "$welcome" 2>/dev/null | tr -d '\r' | grep 'Views built:')"

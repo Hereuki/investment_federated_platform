@@ -17,6 +17,11 @@ terms:
 operations: [fund_count, fund_count_by_domicile, fund_holdings, fund_profile, fund_regulation, funds_by_domicile,
              instrument_count]
 platform_operations: [semantic_search, catalog_lookup, request_build]
+# The deny expansion of traversals and algorithms (generated-layout.md 4.2 and 7.13), in this
+# order, repeated until nothing new is found. Look-ups and totals keep the query API's output
+# filter: no template of this contract is a traversal or an algorithm yet.
+defining_relations:
+  - { relation: ifp:holdsInstrument, deny: subject }   # a holding of a restricted instrument is denied
 guarantees:
   max_build_age_hours: 168
   min_quality_score: "0.900"

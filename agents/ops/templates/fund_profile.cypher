@@ -5,7 +5,7 @@ MATCH (jurisdiction:Jurisdiction)<-[:DOMICILED_IN]-(fund:Fund {id: $fund})-[:HAS
 WHERE fund.name IS NOT NULL
   AND jurisdiction.name IS NOT NULL
   AND portfolio.name IS NOT NULL
-OPTIONAL MATCH (portfolio)-[:BENCHMARKED_AGAINST]->(benchmark)
+OPTIONAL MATCH (portfolio)-[:BENCHMARKED_AGAINST]->(benchmark:Benchmark)
 WHERE benchmark.name IS NOT NULL
 RETURN fund.id AS fund, fund.name AS fund_name, fund.registrationNumber AS registration_number,
        jurisdiction.id AS jurisdiction, jurisdiction.name AS jurisdiction_name,

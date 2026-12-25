@@ -56,10 +56,10 @@ The sample system's own cases (S1 to S6): `services/sample-system/TESTPLAN.md`.
 `sys-sample-dashboard` calls `funds_by_domicile` and `fund_regulation` of the Ops contract on the
 Ops build of the public scope, so its operations run the Ops agent's `.cypher` files
 (`agents/ops/TESTPLAN.md`, phase H) and switch with Ops. Nothing in `systems/` changes: a system
-has no templates of its own.
+has no templates of its own, and its deny expansion is that of the Ops contract (`generated-layout.md` 7.10).
 
 | Level | Case | Where | State |
 |---|---|---|---|
 | L1 | the system calls switched operations only; its expectations (`tests/parity/expected/sys-sample-dashboard.yaml`, 4 cases, the public scope) are the Ops rows of the same questions, named for `systems-query` | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
 | L2 | its 4 cases on Neo4j | `sh tests/parity/l2/l2.sh sys-sample-dashboard` | pass |
-| Integration | with the engine of `sys-sample-dashboard` on `neo4j` on `systems-query` (a contract id with hyphens: the setting name is fixed by branch 41): QRY-25, QRY-26, EDG-13 to EDG-15, `contract-tests` (QRY-27), the sample system's rounds | `integration/phase-h` | expected to fail until integration/phase-h |
+| Integration | with the engine of `sys-sample-dashboard` on `neo4j` on `systems-query` (`QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`, switched with `QUERY_ENGINE_OPS`; `tests/parity/TESTPLAN.md` PAR-16): QRY-25, QRY-26, EDG-13 to EDG-15, `contract-tests` (QRY-27), the sample system's rounds | `integration/phase-h` | expected to fail until integration/phase-h |

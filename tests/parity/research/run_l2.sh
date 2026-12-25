@@ -29,6 +29,7 @@ load() {  # build
   docker cp "$BUILDS/$1/." "$SLOT:/slot/import/"
   $C exec -T slot sh -c 'HEAP_SIZE=512m neo4j-admin database import full neo4j --overwrite-destination=true --id-type=string \
       --array-delimiter=";" --ignore-empty-strings=true --threads=1 --max-off-heap-memory=256m \
+      --report-file=/slot/logs/import.report \
       $(tr "\n" " " < /slot/import/import.args) > /slot/logs/import.out 2>&1 || { cat /slot/logs/import.out; exit 1; }
     neo4j-admin dbms set-initial-password t47-throw-away-password >/dev/null 2>&1 || true
     neo4j start >/dev/null'

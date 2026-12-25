@@ -343,11 +343,16 @@ function validWindows(items: Approval[], sub: string | undefined): Approval[] {
   );
 }
 
+// The first query shown, per console operation (web.md 5.8: the language is the one operation the
+// list offers; SPARQL until branch 54, Cypher when oversight-service offers "cypher").
+const SAMPLE_QUERY: Record<string, string> = {
+  sparql: "PREFIX ifp: <https://ifp.example/ontology#>\nSELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 20",
+  cypher: "MATCH (f:Fund)\nRETURN f.id AS fund, f.name AS name\nORDER BY fund LIMIT 20",
+};
+
 function Console({ me }: { me: Me }) {
   const officer = me.areas.oversight;
-  const [query, setQuery] = useState(
-    "PREFIX ifp: <https://ifp.example/ontology#>\nSELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 20",
-  );
+  const [query, setQuery] = useState<string | null>(null);
   const [allWalls, setAllWalls] = useState(false);
   const [approvalId, setApprovalId] = useState<string>("");
   const [answer, setAnswer] = useState<ConsoleAnswer | null>(null);
@@ -356,6 +361,8 @@ function Console({ me }: { me: Me }) {
   const operations = useRelay(["console-operations"], () => stewardGet<Page<{ operation: string; summary: string }>>(
     "console/operations",
   ));
+  const operation = operations.data?.items[0]?.operation ?? "sparql";
+  const text = query ?? SAMPLE_QUERY[operation] ?? "";
   const approvals = useRelay(["my-approvals"], () => oversightGet<Page<Approval>>("approvals", { kind: "all_walls_session" }),
     !officer);
   const windows = validWindows(approvals.data?.items ?? [], me.user?.sub);
@@ -369,8 +376,8 @@ function Console({ me }: { me: Me }) {
     try {
       setAnswer(
         await stewardPost<ConsoleAnswer>("console/queries", {
-          operation: "sparql",
-          parameters: { query, limit: 200 },
+          operation,
+          parameters: { query: text, limit: 200 },
           all_walls: allWalls,
           approval_id: allWalls && !officer ? (chosen?.approval_id ?? null) : null,
         }),
@@ -389,7 +396,7 @@ function Console({ me }: { me: Me }) {
       <h2>Query console</h2>
       <p>{operations.data?.items[0]?.summary ?? "Read-only SPARQL query over the records in place."}</p>
       <label htmlFor="console-query">Query</label>
-      <textarea id="console-query" rows={6} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <textarea id="console-query" rows={6} value={text} onChange={(e) => setQuery(e.target.value)} />
       <div className="all-walls">
         <label>
           <input type="checkbox" checked={allWalls} onChange={(e) => setAllWalls(e.target.checked)} /> All walls
@@ -415,12 +422,16 @@ function Console({ me }: { me: Me }) {
           </p>
         )}
       </div>
-      <button type="button" disabled={busy || needsSecondPerson || query.trim() === ""} onClick={() => void run()}>
+      <button type="button" disabled={busy || needsSecondPerson || text.trim() === ""} onClick={() => void run()}>
         Run
       </button>
       {error !== null && <Refusal error={error} />}
       {answer && (
         <div className="console-answer">
+          {answer.copy_loaded_at && (
+            <p className="copy-loaded">Copy of the records loaded at {answer.copy_loaded_at.replace("T", " ").replace("Z", "")}, UTC</p>
+          )}
+          {answer.copy_loaded_at && !answer.all_walls && <p>Rows about restricted entities are not shown.</p>}
           <p>
             {facts.length} rows{answer.envelope.truncated ? " (cut at the limit)" : ""}; verified; reference{" "}
             <code>{answer.audit_ref}</code>

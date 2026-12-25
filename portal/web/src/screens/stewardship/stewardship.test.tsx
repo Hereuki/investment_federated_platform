@@ -311,3 +311,49 @@ describe("the oversight area (5.9, W16, WEB-21)", () => {
     expect(screen.queryByRole("link", { name: "Oversight" })).toBeNull();
   });
 });
+
+describe("the console when the list offers cypher (W18, branch 46)", () => {
+  const CYPHER_LIST = {
+    "GET /api/v1/steward/console/operations": ok({
+      items: [{ operation: "cypher", summary: "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded." }],
+      next_cursor: null,
+    }),
+  };
+  const cypherAnswer = (rows: Record<string, string>[], allWalls = false) => ({
+    ...facts(rows), all_walls: allWalls, copy_loaded_at: "2026-12-25T09:14:02Z",
+  });
+
+  it("labels the text box with the summary, sends cypher and shows the load time and the note", async () => {
+    const { calls } = mockApi({
+      ...base(ME_STELLA), ...CYPHER_LIST,
+      "GET /api/v1/oversight/approvals?kind=all_walls_session": ok({ items: [], next_cursor: null }),
+      "POST /api/v1/steward/console/queries": ok(cypherAnswer([{ fund: "FND-GL-0001", name: "Aurora Global Equity Fund" }])),
+    });
+    renderApp("/steward/console");
+    expect(await screen.findByText(/Read-only Cypher query over a copy of the records/)).toBeTruthy();
+    await waitFor(() => expect((screen.getByLabelText("Query") as HTMLTextAreaElement).value).toMatch(/^MATCH \(f:Fund\)/));
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByText("Aurora Global Equity Fund")).toBeTruthy();
+    expect(screen.getByText("Copy of the records loaded at 2026-12-25 09:14:02, UTC")).toBeTruthy();
+    expect(screen.getByText("Rows about restricted entities are not shown.")).toBeTruthy();
+    const sent = calls.find((c) => c.url.endsWith("/console/queries"));
+    expect(sent?.body).toMatchObject({ operation: "cypher", all_walls: false, approval_id: null });
+  });
+
+  it("an all-walls answer shows the load time without the note", async () => {
+    mockApi({
+      ...base(ME_STELLA), ...CYPHER_LIST,
+      "GET /api/v1/oversight/approvals?kind=all_walls_session": ok({
+        items: [approval({ status: "approved", decided_by: CARL_SUB, valid_until: LATER })], next_cursor: null,
+      }),
+      "POST /api/v1/steward/console/queries": ok(cypherAnswer([{ m: "MND-EU-002", o: "WALLMARK-MEU002-P4X9" }], true)),
+    });
+    renderApp("/steward/console");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "All walls" }));
+    await screen.findByRole("timer");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByText("WALLMARK-MEU002-P4X9")).toBeTruthy();
+    expect(screen.getByText("Copy of the records loaded at 2026-12-25 09:14:02, UTC")).toBeTruthy();
+    expect(screen.queryByText("Rows about restricted entities are not shown.")).toBeNull();
+  });
+});

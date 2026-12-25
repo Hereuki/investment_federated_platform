@@ -849,6 +849,65 @@ request; `embedding-<cell>` 330 MiB idle and 640 MiB under load, of 768; `keyclo
 `preflight` reads how much memory and disk Docker really has and prints a plain warning when
 there is less than 32 GB of memory or 30 GB of free disk. It never stops the start.
 
+### 7.1 Neo4j (drawing 07): measured, PROPOSED, waiting for the owner's acceptance
+
+Branch 40 measured one Neo4j slot at `build_row_cap` and one steward instance with the demo
+record (`docs/runbook.md` 3.6; `deploy/images/neo4j-slot/TESTPLAN.md`). The figures below are a
+**proposal**: nothing in the table above changes until the owner accepts the host figure (the merge
+gate of branch 40; decision 3: measure, then raise the ceiling), and no Neo4j container joins the
+start before branch 44. `topology.yaml` carries the same figures under
+`memory_budget.neo4j_proposed`.
+
+**The limit of one instance.** The rule: the largest `memory.peak` of three runs plus at least
+20 %, rounded up to 128 MiB. Neo4j's heap is pre-touched (the distribution's `-XX:+AlwaysPreTouch`),
+so the configured heap counts in full from the first second.
+
+| Instance | Settings | Measured peak (three runs) | Proposed `mem_mb` |
+|---|---|---|---|
+| Neo4j slot (Neo4j + GDS; the supervisor of branch 41 comes on top) | heap 768 MiB, page cache 64 MiB | 1,689 MiB (FastRP loaded, one per-request projection of 328.6 MiB, every algorithm) | **2,048** |
+| Steward instance (Neo4j, no GDS) | heap 512 MiB, page cache 64 MiB | 944 MiB (the demo record, free-form queries) | **1,152** |
+| An idle spare slot (no Java) | | 0.6 MiB (without supervisor) | the slot's limit: it is loaded on request |
+
+Heap 512 MiB is too small for a slot: the per-request projection at the cap (nine relationship
+types with `weight`) ends in a Java heap OutOfMemoryError. The page cache needs 33 MiB at the cap.
+
+**Per cell, after branch 54** (10 Neo4j slots, 4 steward instances, Ontop gone): 10 x 2,048 +
+4 x 1,152 = 25,088 MiB in place of 12,288 (10 Ontop slots and 2 steward endpoints at 1,024):
+**+12,800 MiB per cell**, so 36,672 MiB per cell instead of 23,872.
+
+**The new ceiling (proposed): 74,752 MiB (73.0 GiB)** = 1,408 + 2 x 36,672, for the default start
+after branch 54.
+
+**The migration** (the slot table of the delivery plan, phase H), per cell against today's 12,288:
+
+| State | Slot and steward instances | Per cell | Default start |
+|---|---|---|---|
+| today, up to 43 | 10 Ontop + 2 Ontop steward | 12,288 | 49,152 (48.0 GiB) |
+| from 44 (2 Neo4j spares, idle) | + 2 Neo4j | 16,384 | 57,344 (56.0 GiB) |
+| the largest agent switch (Ops, at its gate) | 3 Ontop + 10 Neo4j + 2 Ontop steward | 25,600 | 75,776 (74.0 GiB) |
+| branch 53 at its gate (both steward kinds running) | 2 Ontop + 10 Neo4j + 2 Ontop steward + 4 Neo4j steward | 29,184 | **82,944 (81.0 GiB)** |
+| after 54 | 10 Neo4j + 4 Neo4j steward | 25,088 | 74,752 (73.0 GiB) |
+
+**The host figure (proposed): 81 GiB of memory for Docker** during the migration (the sum of the
+limits at branch 53's gate), **73 GiB** after it. Drawing 07 estimated 52 to 80 GiB plus the
+migration peak; the first reviewer 68 to 88 GiB. The sum of limits is not the use: at rest the
+platform used 18.3 GiB of its 48 (runbook 3.3); a loaded slot uses about 1.5 GiB at rest and a
+steward instance about 0.9 GiB, each with a supervisor of about 41 MiB, so the use at rest after
+branch 54 would be about 44 GiB (derived from the measured figures, not measured end to end*). `preflight` keeps warning at 32 GB
+until the owner accepts; it is to print the accepted figure (branch 44).
+
+**Options measured or sized, for the owner** (not part of the proposal):
+
+- Start the server JVM directly (the command line `neo4j console --dry-run` prints) instead of
+  through `neo4j console`, which keeps a second boot-loader JVM of about 130 to 156 MiB: measured
+  peaks 1,548 and 839 MiB, so limits 1,920 and 1,024 MiB, a ceiling of 71,168 MiB (69.5 GiB) and a
+  migration peak of 79,360 MiB (77.5 GiB). A supervisor choice for branch 41.
+- Project one relationship type, or no `weight`, where an algorithm does not need them: the
+  projection at the cap is 37.9 or 39.4 MiB instead of 328.6 MiB, so a heap of 512 MiB might do*
+  (not measured end to end). A compiler choice for branch 41.
+
+\* Not measured.
+
 ## 8. Profiles
 
 | Profile | Adds | Use |

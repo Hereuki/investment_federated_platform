@@ -189,6 +189,54 @@ The local route plans in `guided` mode: the routing entry of the question choose
 the model writes the answer from the facts. See `docs/design/left-out.md` 6 for what the 4B model
 does not do.
 
+### 3.6 Neo4j measured (branch 40)
+
+Measured on 2026-12-25 on the same machine, with `sh deploy/images/neo4j-slot/measure/run.sh`: the
+throw-away project `ifp-t40` only, no published port, one thing at a time, while `ifp-main` was
+running beside it (about 19 GB in use). Image `ifp/neo4j-slot`: Neo4j 5.26.35 Community and GDS
+2.13.16 (`deploy/images/neo4j-slot/`). Every figure is the slowest or largest of three runs; the
+cases, the data and every run are in `deploy/images/neo4j-slot/TESTPLAN.md`. What the figures mean
+for the limits and the host is in `docs/contracts/topology.md` 7.1 (a proposal for the owner).
+
+**One slot at `build_row_cap`**: a synthetic build of 50,000 rows shaped like the Risk projection
+(17,978 nodes, 32,022 relationships), heap 768 MiB, page cache 64 MiB, limit 2,048 MiB, 4 CPUs.
+
+| Figure | Measured |
+|---|---|
+| Import (`neo4j-admin database import full`, sorted CSV; 4 threads / 1 thread, which fact 5 needs) | 9.7 s / 10.5 s |
+| First start, until the first answered query | 23.8 s (29.7 s once in three more loads) |
+| Constraints and indexes online | 1.7 s |
+| FastRP written at load (native projection, 256 dimensions, concurrency 1) | 3.1 s |
+| Stop | 10.6 s |
+| The read-only restart (the second JVM start) | 22.4 s |
+| The whole load sequence, import to ready | 74 s (85 s with that slow start) |
+| Memory at the peak (cgroup, load and every algorithm) | **1,689 MiB**; at rest after the load 1,547 MiB |
+| of which: heap (pre-touched) / metaspace and symbols (GDS) / GC, class, code, threads / page cache | 768 / 397 / 170 / 29 MiB (the server JVM: 1,394 MiB committed) |
+| of which: the boot loader JVM that `neo4j console` keeps beside the server | 156 MiB |
+| The store with its indexes (what the page cache needs) | 33 MiB |
+| The per-request projection (Cypher aggregation, 9 relationship types with `weight`, undirected) | 328.6 MiB, built in 4.6 s |
+| Louvain / Leiden / WCC on it, concurrency 1 | 2.0 / 1.3 / 1.6 s |
+| BFS / Dijkstra / Yen (k = 3) | 0.2 / 0.3 / 0.4 s |
+| Jaccard (one issuer against 1,500) / cosine on FastRP (one holding against 9,786) | 1.1 / 0.8 s |
+| Heap 512 MiB instead of 768 | the load passes; the per-request projection fails: Java heap OutOfMemoryError |
+
+**One steward instance with the demo record** (the all-walls copy from the repository's seeded
+generators: 513 nodes, 1,010 relationships; no GDS; heap 512 MiB, page cache 64 MiB):
+
+| Figure | Measured |
+|---|---|
+| Import / first start / read-only restart / the whole load | 9.9 / 10.0 / 9.2 / 44 s |
+| Memory at the peak | **944 MiB** (server JVM 809 MiB committed, boot loader 131 MiB) |
+| Free-form read-only queries (counts, 1 to 4 supply steps, a search over every property, the whole copy streamed) | 0.29 to 0.69 s each |
+
+**An idle spare** (no Java, no supervisor yet): 0.6 MiB. **Without the boot loader** (the
+server's own command line): a slot 1,548 MiB, a steward instance 839 MiB. **Disk**: each instance
+preallocates 257 MiB of transaction logs.
+
+GDS adds about 13 s to every start of a slot (23.8 s against 10.0 s for a steward instance). A
+slot that has not finished loading is not served (drawing 07, step 7), so a build takes 74 to
+85 s from the import to ready at the cap.
+
 ## 4. Checks after a start
 
 Run the welcome check first, before anything else touches the platform (JWL-08 reads the console as

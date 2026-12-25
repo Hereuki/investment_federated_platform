@@ -243,6 +243,36 @@ compliance before real data.
 24. **The memory figure for Neo4j.** Drawing 07 estimates 1 to 2 GiB per instance and a host of 52 to 80 GiB*
     (* not measured). **Open:** measure one instance at `build_row_cap` with FastRP loaded, then raise the
     cell's memory ceiling (the owner's method).
+    **Measured in branch 40 (2026-12-25)** (`docs/runbook.md` 3.6, `deploy/images/neo4j-slot/TESTPLAN.md`;
+    three runs, the largest kept): one slot at the cap (50,000 rows shaped like Risk, FastRP loaded, one
+    per-request projection of 328.6 MiB, every algorithm; heap 768 MiB, page cache 64 MiB) peaks at
+    **1,689 MiB**; one steward instance with the demo record (no GDS; heap 512 MiB) at **944 MiB**; an idle
+    spare without Java at 0.6 MiB. A heap of 512 MiB is too small for a slot (the projection ends in a Java
+    heap OutOfMemoryError).
+    **PROPOSED, waiting for the owner's acceptance** (`docs/contracts/topology.md` 7.1,
+    `topology.yaml` `memory_budget.neo4j_proposed`): **2,048 MiB per slot, 1,152 MiB per steward
+    instance**; per cell +12,800 MiB after branch 54; **the new ceiling 74,752 MiB (73.0 GiB)**; **the host
+    figure 81 GiB** for Docker during the migration (branch 53's gate, both steward kinds running), 73 GiB
+    after it. Options that lower it: starting the server JVM without Neo4j's boot loader (measured: 69.5 GiB
+    after, 77.5 GiB during the migration); smaller projections (one relationship type or no weight: 38 MiB
+    instead of 329; not measured end to end*). If the owner does not accept the host figure, phase H stops
+    at branch 40.
+    **Points for the owner from the measuring, before branch 41** (each checked against drawing 07):
+    (a) FastRP and the communities are equal after a re-import only when the import runs with
+    `--threads=1` (with 4 threads the internal node ids, the vectors and the Louvain and Leiden partitions
+    differ): step 1 of the load sequence gains `--threads=1`. (b) The GDS estimate behind
+    `algorithm_too_large` covers the algorithm (1 to 6 MiB at the cap), not the Cypher-aggregation
+    projection it runs on (329 MiB at the cap, the step that ran out of heap at 512 MiB): the projection
+    needs its own size rule. (c) `db.transaction.timeout` ends a GDS call up to about 5 s after the timeout
+    (5 s gave 9.6 to 10.1 s): the lock is held up to the budget, the margin and this lag. (d) Steward guards
+    2 and 3 do not stop `SHOW TRANSACTIONS`, `TERMINATE TRANSACTIONS`, `SHOW SETTINGS` or `dbms.*`
+    (EXPLAIN reports r for the first three on the user database, and a READ session runs all of them);
+    only guard 1, the closed clause list, does. The procedure allow-list cannot exclude Neo4j's built-in
+    `dbms.*` procedures either. (e) The GDS jar's own `LICENSE.txt` is a Neo4j pre-release agreement
+    (its `NOTICE.txt` says GPLv3 for the Neo4j-owned code): for legal, with item 23. (f) Measured, not in
+    the drawing: `debug.log` held no query text after failed queries; a slot's `/tmp` must allow
+    executing (JNA); each instance preallocates 257 MiB of transaction logs on disk; GDS adds about 13 s
+    to every start.
 25. **Follow-ups answered from the conversation.** Since branch 39 a follow-up that only the chat history
     could answer is refused `no_approved_query`. **Decided 2026-12-25:** answer it from earlier facts in the
     conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for

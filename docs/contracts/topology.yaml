@@ -1888,3 +1888,17 @@ memory_budget:
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.
   containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 49, per_cell_jobs: 6, total: 121}
+  # Drawing 07 (Neo4j): measured in branch 40 (docs/runbook.md 3.6), PROPOSED and waiting for the
+  # owner's acceptance (topology.md 7.1, left-out.md item 24). Nothing above changes, and no service
+  # uses these figures, until the owner accepts them and branch 44 adds the Neo4j containers.
+  neo4j_proposed:
+    status: "proposed 2026-12-25, waiting for the owner's acceptance"
+    rule: "largest memory.peak of three runs + at least 20 %, rounded up to 128 MiB"
+    slot: {mem_mb: 2048, heap_mb: 768, pagecache_mb: 64, measured_peak_mb: 1689}          # Neo4j + GDS at build_row_cap
+    steward_instance: {mem_mb: 1152, heap_mb: 512, pagecache_mb: 64, measured_peak_mb: 944}  # Neo4j, no GDS, the demo record
+    idle_spare_measured_mb: 0.6     # no Java, no supervisor; it keeps the slot limit (it is loaded on request)
+    per_cell_change_after_54: 12800 # 10 x 2048 + 4 x 1152 - (10 x 1024 + 2 x 1024)
+    per_cell_standing_after_54: 36672
+    ceiling: 74752                  # 1408 + 2 x 36672 = 73.0 GiB, the default start after branch 54
+    migration_peak: 82944           # branch 53 at its gate (2 Ontop spares, 10 slots, both steward kinds) = 81.0 GiB
+    host_figure_gib: {during_migration: 81, after: 73}

@@ -35,6 +35,10 @@ ANSWER_RULES = (
 )
 
 
+class CapsInvalid(Exception):
+    """The caps of the policy data cannot be used (api/llm-gateway.md 3: exit 2, caps_invalid)."""
+
+
 class GeneratedProblem(Exception):
     """A generated file the gateway cannot start without. str() is one plain sentence."""
 
@@ -132,10 +136,10 @@ class Release:
         try:
             caps = caps_from_policy_data(policy, LOCAL_CAPS, source=f"{folder}/policy/data.json")
         except CapsProblem as problem:
-            raise GeneratedProblem(f"{problem}.") from None
+            raise CapsInvalid(f"{problem}.") from None
         if caps["local_results_reserve_chars"] >= caps["local_prompt_budget_chars"]:
-            raise GeneratedProblem(f"the policy data {folder}/policy/data.json: local_results_reserve_chars must be "
-                                   "smaller than local_prompt_budget_chars.")
+            raise CapsInvalid(f"the policy data {folder}/policy/data.json: local_results_reserve_chars must be "
+                              "smaller than local_prompt_budget_chars.")
 
         agents = {}
         for agent in AGENTS:

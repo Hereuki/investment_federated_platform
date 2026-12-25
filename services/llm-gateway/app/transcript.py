@@ -162,10 +162,24 @@ class Run:
         if self.route.route == "hosted":
             refs = {fact["fact_id"]: self.refs[fact["fact_id"]] for fact in body["facts"]}
             return canonical_json({"envelope": body, "refs": refs}).decode("utf-8")
-        shown = body["facts"][: self.facts_per_envelope]
+        shown = list(body["facts"][: self.facts_per_envelope])
+        # A stopped traversal's own fact (its last: "Stopped at the budget, N steps reached.") is
+        # always listed, last, even beyond the limit (api/llm-gateway.md 6; branch 45).
+        completion = body.get("completion")
+        if isinstance(completion, dict) and completion.get("state") == "stopped" and body["facts"] \
+                and body["facts"][-1] not in shown:
+            shown.append(body["facts"][-1])
+
+        def item(fact: dict) -> dict:
+            out = {"ref": self.refs[fact["fact_id"]], "statement": fact["statement"]}
+            marks = fact.get("marks")
+            if isinstance(marks, list) and marks:  # derived, model-derived (branch 45)
+                out["marks"] = list(marks)
+            return out
+
         return canonical_json({
             "operation": body["operation"].get("name"),
-            "facts": [{"ref": self.refs[fact["fact_id"]], "statement": fact["statement"]} for fact in shown],
+            "facts": [item(fact) for fact in shown],
             "more_facts_not_shown": len(body["facts"]) - len(shown),
         }).decode("utf-8")
 

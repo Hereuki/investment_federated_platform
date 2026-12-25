@@ -68,20 +68,30 @@ def test_the_local_routes_limits_are_caps_of_the_policy_data_not_settings(monkey
 
     for name in ("local_facts_per_envelope", "local_results_reserve_chars", "local_prompt_budget_chars"):
         assert name not in Settings.model_fields
-    monkeypatch.setenv("LOCAL_FACTS_PER_ENVELOPE", "3")       # a setting of that name changes nothing
-    monkeypatch.setenv("LOCAL_RESULTS_RESERVE_CHARS", "9000")
     load_settings()
     assert read_generated(GENERATED).caps == {"local_facts_per_envelope": 12, "local_results_reserve_chars": 3000,
                                               "local_prompt_budget_chars": 9000}
 
 
-def test_a_reserve_as_large_as_the_budget_in_the_policy_data_stops_the_start(tmp_path):
+@pytest.mark.parametrize("name", ["LOCAL_FACTS_PER_ENVELOPE", "LOCAL_RESULTS_RESERVE_CHARS",
+                                  "LOCAL_PROMPT_BUDGET_CHARS"])
+def test_case_30_a_compose_file_that_still_sets_a_retired_variable_stops_the_start(monkeypatch, name):
+    from app.config import load_settings
+
+    monkeypatch.setenv(name, "12")
+    with pytest.raises(SystemExit) as stopped:
+        load_settings()
+    assert name in str(stopped.value)
+
+
+def test_case_30_a_reserve_as_large_as_the_budget_in_the_policy_data_stops_the_start(tmp_path, capsys):
     from app.startup import StartProblem, read_generated
 
     folder = with_caps(GENERATED, str(tmp_path / "generated"), {"local_results_reserve_chars": 9000})
     with pytest.raises(StartProblem) as stopped:
         read_generated(folder)
-    assert "local_results_reserve_chars" in str(stopped.value)
+    assert stopped.value.code == 2 and "local_results_reserve_chars" in stopped.value.message
+    assert "caps_invalid" in capsys.readouterr().out
 
 
 def test_a_cap_missing_from_the_policy_data_stops_the_start(tmp_path):
@@ -96,10 +106,10 @@ def test_a_cap_missing_from_the_policy_data_stops_the_start(tmp_path):
     data_path.write_text(json.dumps(data))
     with pytest.raises(StartProblem) as stopped:
         read_generated(folder)
-    assert "local_prompt_budget_chars" in str(stopped.value)
+    assert stopped.value.code == 2 and "local_prompt_budget_chars" in stopped.value.message
 
 
-def test_the_facts_shown_follow_the_cap(make_gateway, tmp_path):
+def test_case_30_the_facts_shown_follow_the_cap(make_gateway, tmp_path):
     """The cap read from the policy data is the one the run uses (LOCAL_FACTS_PER_ENVELOPE)."""
     folder = with_caps(GENERATED, str(tmp_path / "generated"), {"local_facts_per_envelope": 5})
     gateway = make_gateway(generated=folder)

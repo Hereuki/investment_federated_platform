@@ -113,5 +113,19 @@ class Settings(BaseSettings):
         return key is not None and key.get_secret_value().strip() != ""
 
 
+# Settings that became caps in branch 45 (api/llm-gateway.md 3, case 30): a Compose file that
+# still sets one is refused, so nobody believes the variable still counts.
+RETIRED = {"LOCAL_FACTS_PER_ENVELOPE": "local_facts_per_envelope",
+           "LOCAL_RESULTS_RESERVE_CHARS": "local_results_reserve_chars",
+           "LOCAL_PROMPT_BUDGET_CHARS": "local_prompt_budget_chars"}
+
+
 def load_settings() -> Settings:
+    import os
+
+    for name, cap in RETIRED.items():
+        if os.environ.get(name, "").strip():
+            raise ifp_settings.SettingsError(
+                f"llm-gateway cannot start: the setting {name} is gone since branch 45; the number is the cap "
+                f"{cap} of policy/caps.yaml.")
     return ifp_settings.load(Settings)

@@ -11,6 +11,7 @@ On SIGTERM the launcher of ifp_common stops the listener; the Neo4j server is st
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 
@@ -24,6 +25,10 @@ KEYS_RETRY_SECONDS = 2
 
 
 def main() -> int:
+    # Steward modes (branch 46) run their own package in the same image.
+    if os.environ.get("NEO4J_MODE") in ("steward", "steward-allwalls"):
+        from steward.__main__ import main as steward_main
+        return steward_main()
     setup_logging()
     from .settings import Settings
 

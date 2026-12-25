@@ -90,14 +90,15 @@ def to_scaled(value: "str | int | decimal.Decimal", scale: int) -> int:
     return whole
 
 
-def from_scaled(value: int, scale: int) -> str:
-    """The written form (fixed) of a scaled integer: 45 at scale 1 -> "4.5", -5 at 2 -> "-0.05".
+def from_scaled(value: int, scale: int) -> decimal.Decimal:
+    """The way back (tokens.md 8.12): 45 at scale 1 -> Decimal("4.5"), -5 at 2 -> Decimal("-0.05").
+    Written with fixed(from_scaled(v, s), s).
 
     Only a whole number is taken (a float, a bool or a text would hide a value that already went
-    through another form); the result has exactly `scale` decimals."""
+    through another form: TypeError); beyond the int64 range: ValueError."""
     _scale_ok(scale)
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError("a scaled decimal is a whole number")
     if not INT64_MIN <= value <= INT64_MAX:
         raise ValueError("the scaled value is beyond the int64 range")
-    return fixed(decimal.Decimal(value).scaleb(-scale, context=_CONTEXT), scale)
+    return decimal.Decimal(value).scaleb(-scale, context=_CONTEXT)

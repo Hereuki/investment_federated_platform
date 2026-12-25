@@ -1,13 +1,13 @@
 """The shared library's part of drawing 07 (branch 45):
 
     LIB-26  decimals.to_scaled / from_scaled: scaled integers, exact at the scale, int64 range
-    LIB-27  templates.cypher_parameters: the bound values on a Neo4j slot, the same encoders
-    LIB-28  envelope kinds traversal and algorithm
+    LIB-27  templates.bind and templates.restore: the bound values on a Neo4j slot, the rows back
+    LIB-28  envelope: kinds traversal and algorithm; completion, engine, marks (both forms valid)
     LIB-29  caps: one source, generated/policy/data.json
     LIB-30  the slot session audience during its rename (ontop-slot and graph-slot)
 
 The ids continue docs/test-plans/shared-library.md (LIB-25 is the last there); branch 41 writes
-them into the plan.
+them into the plan (proposed ids: branch 41 added none for the library).
 """
 
 import decimal
@@ -44,13 +44,14 @@ def issuer(session_volume, be):
 ])
 def test_lib_26_to_scaled_and_back(value, scale, scaled):
     assert decimals.to_scaled(value, scale) == scaled
-    assert decimals.from_scaled(scaled, scale) == decimals.fixed(value, scale)
+    assert decimals.fixed(decimals.from_scaled(scaled, scale), scale) == decimals.fixed(value, scale)
 
 
 @pytest.mark.parametrize("scaled,scale,text", [(45, 1, "4.5"), (-5, 2, "-0.05"), (0, 2, "0.00"), (-0, 0, "0"),
                                                (3740, 2, "37.40"), (1, 8, "0.00000001")])
 def test_lib_26_from_scaled_writes_exactly_the_scale(scaled, scale, text):
-    assert decimals.from_scaled(scaled, scale) == text
+    restored = decimals.from_scaled(scaled, scale)
+    assert isinstance(restored, decimal.Decimal) and decimals.fixed(restored, scale) == text
 
 
 def test_lib_26_a_value_with_more_decimals_than_its_scale_is_refused():
@@ -87,55 +88,81 @@ def test_lib_26_the_int64_range_and_the_scale():
             decimals.to_scaled(bad, 2)
 
 
-# ------------------------------------------------------------------ LIB-27 Cypher parameters
+# ------------------------------------------------------------------ LIB-27 bind and restore
 
 TEMPLATE = {
     "parameters": [
         {"name": "fund", "encoder": "entity", "class": "fund"},
-        {"name": "min_weight", "encoder": "decimal", "scale": 1, "required": False},
+        {"name": "min_weight", "encoder": "decimal", "required": False},
         {"name": "depth", "encoder": "integer", "minimum": 1, "maximum": 3, "required": False},
         {"name": "status", "encoder": "enum", "values": ["active", "closed"], "required": False},
         {"name": "since", "encoder": "date", "required": False},
         {"name": "flag", "encoder": "boolean", "required": False},
     ],
+    "cypher_parameters": [{"name": "fund", "encoder": "entity", "scale": None},
+                          {"name": "min_weight", "encoder": "decimal", "scale": 1}],
     "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
+    "result": {"columns": [{"name": "fund", "var": "fund", "type": "entity"},
+                           {"name": "weight_pct", "var": "weight_pct", "type": "decimal", "scale": 1},
+                           {"name": "total", "var": "total", "type": "decimal", "scale": 2},
+                           {"name": "measured_at", "var": "measured_at", "type": "dateTime"}]},
 }
-PLATFORM = {"_build_id": "b_" + "1" * 32, "_projection": "research", "_wall_scope": "eu-public", "_region": "EU"}
 
 
 def test_lib_27_the_bound_values_of_a_neo4j_slot():
-    bound = templates.cypher_parameters(TEMPLATE, {"fund": "FND-EU-001", "min_weight": "4.5", "depth": 3,
-                                                   "status": "active", "since": "2026-12-18", "flag": True}, PLATFORM)
+    bound = templates.bind(TEMPLATE, {"fund": "FND-EU-001", "min_weight": "4.5", "depth": 3,
+                                      "status": "active", "since": "2026-12-18", "flag": True})
+    # only the declared parameters: the supervisor binds the platform values and $deny itself
     assert bound == {"fund": "FND-EU-001", "min_weight": 45, "depth": 3, "status": "active", "since": "2026-12-18",
-                     "flag": True, **PLATFORM}
-    # an optional parameter that is not given is not bound
-    assert set(templates.cypher_parameters(TEMPLATE, {"fund": "FND-EU-001"}, PLATFORM)) == {"fund", *PLATFORM}
+                     "flag": True}
+    assert templates.bind(TEMPLATE, {"fund": "FND-EU-001"}) == {"fund": "FND-EU-001"}
+    assert templates.bind(TEMPLATE, {"fund": "F", "min_weight": "3.0"})["min_weight"] == 30
 
 
 @pytest.mark.parametrize("name,value", [
     ("fund", "FND EU 001"), ("fund", 'x"}) MATCH (n) DETACH DELETE n //'), ("min_weight", "4.55"),
-    ("min_weight", 4.5), ("depth", 4), ("depth", "3"), ("status", "deleted"), ("since", "2026-02-30"),
-    ("flag", "true"),
+    ("min_weight", 4.5), ("min_weight", "922337203685477580.8"), ("depth", 4), ("depth", "3"),
+    ("status", "deleted"), ("since", "2026-02-30"), ("flag", "true"),
 ])
 def test_lib_27_a_value_any_encoder_refuses_is_refused(name, value):
     parameters = {"fund": "FND-EU-001", name: value}
     with pytest.raises(ValueError):
-        templates.cypher_parameters(TEMPLATE, parameters, PLATFORM)
+        templates.bind(TEMPLATE, parameters)
 
 
 def test_lib_27_unknown_missing_and_reserved_names():
     with pytest.raises(ValueError):
-        templates.cypher_parameters(TEMPLATE, {"fund": "FND-EU-001", "deny": ["X"]}, PLATFORM)
+        templates.bind(TEMPLATE, {"fund": "FND-EU-001", "deny": ["X"]})
     with pytest.raises(ValueError):
-        templates.cypher_parameters(TEMPLATE, {}, PLATFORM)
-    reserved = dict(TEMPLATE, parameters=[{"name": "deny", "encoder": "string"}])
+        templates.bind(TEMPLATE, {"fund": "FND-EU-001", "_build_id": "b_x"})
     with pytest.raises(ValueError):
-        templates.cypher_parameters(reserved, {"deny": "x"}, PLATFORM)
+        templates.bind(TEMPLATE, {})
+    for reserved in ("deny", "_frontier"):
+        with pytest.raises(ValueError):
+            templates.bind(dict(TEMPLATE, parameters=[{"name": reserved, "encoder": "string"}]), {reserved: "x"})
+    no_scale = {"parameters": [{"name": "w", "encoder": "decimal"}], "cypher_parameters": []}
     with pytest.raises(ValueError):
-        templates.cypher_parameters(TEMPLATE, {"fund": "FND-EU-001"}, dict(PLATFORM, _build_id=""))
-    no_scale = dict(TEMPLATE, parameters=[{"name": "w", "encoder": "decimal"}])
-    with pytest.raises(ValueError):
-        templates.cypher_parameters(no_scale, {"w": "4.5"}, PLATFORM)
+        templates.bind(no_scale, {"w": "4.5"})
+
+
+def test_lib_27_restore_the_rows_of_a_slot():
+    columns = ["fund", "weight_pct", "total", "measured_at", "_prov_known_at", "members"]
+    rows = [["FND-EU-001", 45, 3740, "2026-12-18T18:00:00+00:00", "2026-12-18T18:00:00Z", ["A", "B"]],
+            ["FND-EU-002", -12, 0, None, None, []]]
+    assert templates.restore(TEMPLATE, columns, rows) == [
+        {"fund": "FND-EU-001", "weight_pct": "4.5", "total": "37.40", "measured_at": "2026-12-18T18:00:00Z",
+         "_prov_known_at": "2026-12-18T18:00:00Z", "members": ["A", "B"]},
+        {"fund": "FND-EU-002", "weight_pct": "-1.2", "total": "0.00", "measured_at": None, "_prov_known_at": None,
+         "members": []}]
+
+
+@pytest.mark.parametrize("columns,rows", [
+    (["weight_pct"], [["4.5"]]), (["weight_pct"], [[4.5]]), (["weight_pct"], [[True]]),
+    (["fund"], [["a", "b"]]), (["fund", "fund"], [["a", "b"]]), (["fund"], [{"fund": "a"}]),
+])
+def test_lib_27_restore_refuses_a_value_that_went_through_another_form(columns, rows):
+    with pytest.raises((ValueError, TypeError)):
+        templates.restore(TEMPLATE, columns, rows)
 
 
 # ------------------------------------------------------------------ LIB-28 envelope kinds
@@ -144,6 +171,41 @@ def test_lib_27_unknown_missing_and_reserved_names():
 def test_lib_28_the_envelope_kinds_of_drawing_07():
     assert {"traversal", "algorithm"} <= set(KINDS)
     assert set(KINDS) >= {"graph", "search", "series", "live", "catalog", "aggregate"}
+
+
+def _body(**changes):
+    body = {"envelope_id": "env_" + "a" * 32, "kind": "graph", "cell": "eu", "region": "EU", "signer": "query-api",
+            "issued_at": "2026-12-25T10:00:00Z", "session_id": "ses_" + "b" * 32, "run_id": None,
+            "audit_ref": "evt_" + "c" * 32, "operation": {}, "build": None, "time_pair": {}, "versions": {},
+            "facts": [{"fact_id": "env_" + "a" * 32 + ":1", "statement": "s", "subject": {}, "values": {},
+                       "provenance": {"walls": None}, "live": False, "marks": []}],
+            "withheld": {}, "truncated": False, "origin": None, "completion": None,
+            "engine": {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03", "seed": 42}}
+    body.update(changes)
+    return body
+
+
+def test_lib_28_both_forms_of_the_body_are_valid_and_nothing_between():
+    from ifp_common.envelope import _bad_shape, completion_of, engine_of, marks_of
+
+    assert _bad_shape(_body()) is None
+    old = _body()
+    del old["completion"], old["engine"], old["facts"][0]["marks"]
+    assert _bad_shape(old) is None                                   # stored before branch 45
+    assert completion_of(old) is None and engine_of(old) is None and marks_of(old["facts"][0]) == []
+    half = _body()
+    del half["engine"]
+    assert _bad_shape(half) is not None                              # completion without engine
+    no_marks = _body()
+    del no_marks["facts"][0]["marks"]
+    assert _bad_shape(no_marks) is not None                          # a new body's facts carry marks
+    assert _bad_shape(_body(completion="complete")) is not None
+    bad_marks = _body()
+    bad_marks["facts"][0]["marks"] = ["model"]
+    assert _bad_shape(bad_marks) is not None
+    marked = _body(kind="traversal", completion={"state": "stopped", "reason": "budget", "steps_reached": 3})
+    marked["facts"][0]["marks"] = ["derived", "model-derived"]
+    assert _bad_shape(marked) is None
 
 
 # ------------------------------------------------------------------ LIB-29 caps

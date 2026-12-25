@@ -30,12 +30,19 @@ SIGNERS = ("query-api", "steward-query", "systems-query", "xregion-query")
 KINDS = ("graph", "search", "series", "live", "catalog", "aggregate", "traversal", "algorithm")
 MAX_DEPTH = 64
 
-_BODY_FIELDS = frozenset({
+_BODY_FIELDS_BEFORE_45 = frozenset({
     "envelope_id", "kind", "cell", "region", "signer", "issued_at", "session_id", "run_id",
     "audit_ref", "operation", "build", "time_pair", "versions", "facts", "withheld", "truncated",
     "origin",
 })
-_FACT_FIELDS = frozenset({"fact_id", "statement", "subject", "values", "provenance", "live"})
+_FACT_FIELDS_BEFORE_45 = frozenset({"fact_id", "statement", "subject", "values", "provenance", "live"})
+# From branch 45 (tokens.md 4.3, 4.4): the body gains `completion` and `engine`, a fact `marks`.
+# An envelope stored before has none of them and stays valid: a reader treats a missing
+# `completion` and `engine` as null and a missing `marks` as [] (see completion_of, engine_of,
+# marks_of); the signature covers the body as stored.
+_BODY_FIELDS = _BODY_FIELDS_BEFORE_45 | {"completion", "engine"}
+_FACT_FIELDS = _FACT_FIELDS_BEFORE_45 | {"marks"}
+MARKS = ("derived", "model-derived")
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 INVALID_MESSAGE = "A result could not be verified."
@@ -102,8 +109,13 @@ def _bad_shape(body: object) -> str | None:
     Only the fields a reader relies on are checked in detail."""
     if not isinstance(body, dict):
         return "the body is not an object"
-    if set(body) != _BODY_FIELDS:
+    if set(body) not in (_BODY_FIELDS, _BODY_FIELDS_BEFORE_45):
         return "the body does not have exactly the fields of tokens.md, 4.3"
+    new_form = set(body) == _BODY_FIELDS
+    if new_form:
+        for name in ("completion", "engine"):
+            if not (body[name] is None or isinstance(body[name], dict)):
+                return f"{name} is an object or null"
     if not ids.is_id(body["envelope_id"], "env"):
         return "envelope_id is env_ + 32 hex"
     if body["kind"] not in KINDS:
@@ -132,8 +144,10 @@ def _bad_shape(body: object) -> str | None:
     if not isinstance(facts, list):
         return "facts is a list"
     for number, fact in enumerate(facts, start=1):
-        if not isinstance(fact, dict) or set(fact) != _FACT_FIELDS:
+        if not isinstance(fact, dict) or set(fact) != (_FACT_FIELDS if new_form else _FACT_FIELDS_BEFORE_45):
             return "a fact does not have exactly the fields of tokens.md, 4.4"
+        if new_form and (not isinstance(fact["marks"], list) or not all(m in MARKS for m in fact["marks"])):
+            return "a fact's marks are a list of derived and model-derived"
         if fact["fact_id"] != f"{body['envelope_id']}:{number}":
             return "fact ids are <envelope_id>:<n>, counted from 1"
         if not isinstance(fact["statement"], str) or not isinstance(fact["live"], bool):
@@ -225,3 +239,22 @@ def verify_envelope(
     if run_id is not NOT_CHECKED and body["run_id"] != run_id:
         raise IfpError(403, "envelope_foreign_session", FOREIGN_MESSAGE)
     return body
+
+
+# ------------------------------------------------------------------ reading the fields of branch 45
+
+
+def completion_of(body: dict):
+    """`completion` of a body, null for an envelope stored before branch 45."""
+    return body.get("completion")
+
+
+def engine_of(body: dict):
+    """`engine` of a body, null for an envelope stored before branch 45."""
+    return body.get("engine")
+
+
+def marks_of(fact: dict) -> list:
+    """`marks` of a fact, [] for an envelope stored before branch 45."""
+    marks = fact.get("marks") if isinstance(fact, dict) else None
+    return list(marks) if isinstance(marks, list) else []

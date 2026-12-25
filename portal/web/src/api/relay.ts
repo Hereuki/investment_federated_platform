@@ -111,4 +111,6 @@ export interface ConsoleAnswer {
   all_walls_basis: string | null;
   session_id: string;
   audit_ref: string;
+  /** Operation "cypher" (branch 46): when the steward copy that answered was loaded; null for "sparql". */
+  copy_loaded_at?: string | null;
 }

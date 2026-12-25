@@ -1,0 +1,137 @@
+# The steward route's L2 (branch 46): docs/test-plans/neo4j-supervisor.md ONT-05, ONT-18, ONT-48
+# to ONT-57 and ONT-58 to ONT-82 on a real Neo4j; docs/test-plans/steward-loader.md STL-07 to
+# STL-09 on a real record database with its row-level security.
+#
+# A throw-away project (ifp-t46): no published port, an internal network, named volumes only, no
+# bind mount, a memory limit on every container, at most ONE Neo4j instance at a time (run.sh
+# starts the steward_ro instance, stops it, then the all-walls one). The passwords are TEST
+# values of this project only. Driven by run.sh.
+
+name: ifp-t46
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+x-runner: &runner
+  <<: *hardened
+  image: ifp-t46/steward-runner
+  pull_policy: never
+  user: "10001:10001"
+  tmpfs: ["/tmp:mode=1777,size=128m"]
+  mem_limit: 512m
+  networks: [t46]
+  environment:
+    IFP_CELL: eu
+    IFP_REGION: EU
+    IFP_SERVICE: steward-loader-ro
+    RECORD_DB_HOST: record-db
+    RECORD_PG_PASSWORD: t46-pg
+    IFP_PW_RECORD_OWNER: t46-record-owner
+    IFP_PW_INGEST_WRITER: t46-ingest-writer
+    T46_PW_STEWARD_RO: t46-steward-ro
+    T46_PW_STEWARD_ALLWALLS: t46-steward-allwalls
+  volumes:
+    - {type: volume, source: keys, target: /keys}
+    - {type: volume, source: ro-copy, target: /copy-ro}
+    - {type: volume, source: allwalls-copy, target: /copy-allwalls}
+
+x-steward: &steward
+  <<: *hardened
+  image: ifp-t46/neo4j-steward
+  pull_policy: never
+  user: "10001:10001"
+  init: true
+  tmpfs: ["/tmp:exec,mode=1777,size=256m", "/data", "/logs"]
+  mem_limit: 1152m
+  memswap_limit: 1152m
+  networks: [t46]
+
+services:
+  record-db:
+    <<: *hardened
+    image: ifp/postgres
+    pull_policy: never
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 512m
+    shm_size: 128m
+    networks: [t46]
+    environment:
+      IFP_DB_ROLE: record
+      IFP_REGION: EU
+      POSTGRES_PASSWORD: t46-pg
+      IFP_PW_RECORD_OWNER: t46-record-owner
+      IFP_PW_INGEST_WRITER: t46-ingest-writer
+      IFP_PW_TICK_WRITER: t46-tick-writer
+      IFP_PW_BUILDER_READER: t46-builder-reader
+      IFP_PW_STEWARD_RO: t46-steward-ro
+      IFP_PW_STEWARD_ALLWALLS: t46-steward-allwalls
+    volumes:
+      - {type: volume, source: record-data, target: /var/lib/postgresql}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  # the volume layout (as volumes-init does it: a/ and b/ of each copy volume, owner 10001)
+  volinit:
+    <<: *runner
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    profiles: [run]
+    command: ["sh", "-c", "mkdir -p /copy-ro/a /copy-ro/b /copy-allwalls/a /copy-allwalls/b /keys && chown -R 10001:10001 /copy-ro /copy-allwalls /keys && chmod 0750 /copy-ro/a /copy-ro/b /copy-allwalls/a /copy-allwalls/b"]
+
+  runner:
+    <<: *runner
+    profiles: [run]
+
+  neo4j-steward-a:
+    <<: *steward
+    profiles: [ro]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: neo4j-steward-a
+      NEO4J_MODE: steward
+      STEWARD_COPY_ROLE: steward_ro
+      STEWARD_INSTANCE: a
+      IFP_KEYS_DIR: /run/ifp/keys
+      COPY_POLL_SECONDS: "2"
+      NEO4J_CHECK_SECONDS: "10"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys, read_only: true}
+      - {type: volume, source: ro-copy, target: /run/ifp/copy, read_only: true, volume: {subpath: a}}
+      - {type: volume, source: steward-a-data, target: /slot}
+
+  neo4j-steward-allwalls-a:
+    <<: *steward
+    profiles: [allwalls]
+    environment:
+      IFP_CELL: eu
+      IFP_REGION: EU
+      IFP_SERVICE: neo4j-steward-allwalls-a
+      NEO4J_MODE: steward-allwalls
+      STEWARD_COPY_ROLE: steward_allwalls
+      STEWARD_INSTANCE: a
+      IFP_KEYS_DIR: /run/ifp/keys
+      COPY_POLL_SECONDS: "2"
+    volumes:
+      - {type: volume, source: keys, target: /run/ifp/keys, read_only: true}
+      - {type: volume, source: allwalls-copy, target: /run/ifp/copy, read_only: true, volume: {subpath: a}}
+      - {type: volume, source: steward-allwalls-a-data, target: /slot}
+
+networks:
+  t46: {internal: true}
+
+volumes:
+  record-data: {}
+  keys: {}
+  ro-copy: {}
+  allwalls-copy: {}
+  steward-a-data: {}
+  steward-allwalls-a-data: {}

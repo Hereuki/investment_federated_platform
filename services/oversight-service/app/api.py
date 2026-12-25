@@ -19,6 +19,7 @@ holds two people's tokens at once.
 | 5.4  | GET  /v1/steward/builds                             | registry-api                  |
 | 5.5  | GET  /v1/steward/feedback                           | audit-service, steward session |
 | 5.6  | GET  /v1/steward/console/operations, POST .../queries | steward-query, steward session |
+|      | (STEWARD_ENGINE=neo4j, branch 46: the operation is "cypher", sent to /v1/steward/cypher) |  |
 | 5.7  | POST/GET /v1/oversight/approvals, GET .../{id}      | session-service               |
 | 5.8  | POST /v1/oversight/approvals/{id}/decision          | session-service; executes     |
 | 5.9  | POST /v1/oversight/approvals/{id}/cancel            | session-service               |
@@ -70,6 +71,20 @@ CONSOLE_OPERATIONS = {"items": [{
                     "minimum": 1, "maximum": 1000}],
     "all_walls_possible": True,
 }], "next_cursor": None}
+# STEWARD_ENGINE=neo4j (branch 46): the one console operation is Cypher on a steward copy.
+CYPHER_OPERATIONS = {"items": [{
+    "operation": "cypher",
+    "summary": "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded.",
+    "parameters": [{"name": "query", "type": "string", "required": True, "max_length": 8000},
+                   {"name": "limit", "type": "integer", "required": False, "default": 200,
+                    "minimum": 1, "maximum": 1000}],
+    "all_walls_possible": True,
+}], "next_cursor": None}
+STEWARD_PATH = {"sparql": "/v1/steward/sparql", "cypher": "/v1/steward/cypher"}
+
+
+def console_operations_of(settings) -> dict:
+    return CYPHER_OPERATIONS if getattr(settings, "steward_engine", "ontop") == "neo4j" else CONSOLE_OPERATIONS
 
 _TERM = re.compile(r"^[a-z][a-z0-9]{0,31}:[A-Za-z][A-Za-z0-9_]{0,127}$")
 _PRODUCT = re.compile(r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$")
@@ -380,7 +395,7 @@ async def feedback(request: Request, person: KeycloakClaims = Depends(STEWARD)):
 @router.get("/v1/steward/console/operations")
 async def console_operations(request: Request, person: KeycloakClaims = Depends(STEWARD)) -> dict:
     query_values(request, ())
-    return json.loads(json.dumps(CONSOLE_OPERATIONS))
+    return json.loads(json.dumps(console_operations_of(runtime_of(request).settings)))
 
 
 async def json_body(request: Request, limit: int = 64 * 1024) -> object:
@@ -400,7 +415,8 @@ async def console_query(request: Request, person: KeycloakClaims = Depends(STEWA
     body = await json_body(request)
     if not isinstance(body, dict) or set(body) != {"operation", "parameters", "all_walls", "approval_id"}:
         raise invalid()
-    if body["operation"] != "sparql":
+    operation = console_operations_of(rt.settings)["items"][0]["operation"]
+    if body["operation"] != operation:
         raise invalid()
     parameters, all_walls, approval_id = body["parameters"], body["all_walls"], body["approval_id"]
     if not isinstance(parameters, dict) or not {"query"} <= set(parameters) <= {"query", "limit"}:
@@ -414,7 +430,7 @@ async def console_query(request: Request, person: KeycloakClaims = Depends(STEWA
         raise invalid()
     client = rt.callees.steward_query
     async with steward_session(rt, person_token(request), all_walls=all_walls, approval_id=approval_id) as session:
-        response = await client.call("POST", "/v1/steward/sparql",
+        response = await client.call("POST", STEWARD_PATH[operation],
                                      json={"query": query, "all_walls": all_walls, "limit": limit},
                                      bearer=session.token)
         client.pass_on(response)
@@ -423,9 +439,12 @@ async def console_query(request: Request, person: KeycloakClaims = Depends(STEWA
             raise client.unavailable()
         checked = verify_envelope(envelope, rt.keyset, signer=STEWARD_QUERY)  # 422 envelope_invalid
         flags = session.claims.get("flags") or {}
+        time_pair = checked.get("time_pair") or {}
         return {"envelope": checked, "verified": True, "all_walls": all_walls,
                 "all_walls_basis": flags.get("all_walls_basis") if all_walls else None,
-                "session_id": session.sid, "audit_ref": checked["audit_ref"]}
+                "session_id": session.sid, "audit_ref": checked["audit_ref"],
+                # cypher: when the steward copy that answered was loaded (5.6); null for sparql
+                "copy_loaded_at": time_pair.get("known_at") if operation == "cypher" else None}
 
 
 # ------------------------------------------------------------------ 5.7 to 5.9 approvals

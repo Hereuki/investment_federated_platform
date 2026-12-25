@@ -174,7 +174,9 @@ def test_profiles(expected, rendered):
     for name, entry in expected.services.items():
         want = [entry["profile"]] if entry.get("profile") else None
         assert rendered.services[name].get("profiles") == want, name
-    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile"}
+    # steward-neo4j: the Neo4j steward instances and loaders, branch 46 until 53
+    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile",
+                                                                                       "steward-neo4j"}
     # The hostile agent answers to the Client agent's network name: never started with the test
     # profile, only by tests/wall/hostile.sh (branch 37).
     assert {n for n, e in expected.services.items() if e.get("profile") == "hostile"} == {
@@ -500,6 +502,7 @@ def test_no_container_gets_a_volume_without_a_name(expected, rendered):
         "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
         "ifp/postgres": ["/var/lib/postgresql"],
         "ifp/ontop": ["/tmp"],
+        "ifp/neo4j-slot": ["/data", "/logs"],
     }, "what docker image inspect shows for the images of this file (Config.Volumes)"
     seen = set()
     for name, entry in expected.services.items():
@@ -612,7 +615,7 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
     cost of the probe decides the idle load. bash built-ins, or one small program."""
     checks = expected.conv["healthchecks"]
     assert set(checks) == {"in_house", "ontop", "postgres", "keycloak", "opa", "caddy_edge",
-                           "caddy_door", "llama", "tei", "kafka"}
+                           "caddy_door", "llama", "tei", "kafka", "neo4j"}
     for name, text in checks.items():
         test = json.loads(text)
         assert test[0] in ("CMD", "CMD-SHELL"), name
@@ -626,6 +629,7 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
     assert in_house_checks == {"in_house"}
     assert "GET /healthz " in checks["in_house"] and "/dev/tcp/127.0.0.1/8000" in checks["in_house"]
     assert "GET /readyz " in checks["ontop"]
+    assert "GET /readyz " in checks["neo4j"]
 
 
 def test_the_opa_probe_can_fail(expected):

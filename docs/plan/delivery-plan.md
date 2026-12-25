@@ -1075,7 +1075,19 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   - A new load goes to the standby; `steward-query` moves to it; the older drains.
   - OVS cases, WEB-20 and WEB-21 in a test project with the steward engine on `neo4j`.
 - **Merge gate**: the standard gate + L2 + L3 in a test project. The default start is unchanged.
-- **Status**: planned.
+- **Status**: built on `feat/steward-route-neo4j`, written in parallel (owner, 25 Dec 2026), to be
+  merged on `integration/phase-h`. L1 green: steward mode 67 tests (`services/neo4j-supervisor/steward`,
+  ONT-58 to ONT-82 one test each), loaders 15 + 1 expected failure, query-api 451, oversight 86,
+  web 256, the Compose tests 91. L2 green in `ifp-t46` on a real Neo4j and a real record database:
+  STL-07 to STL-09, ONT-05, ONT-18, ONT-48, ONT-50 to ONT-57, ONT-58 to ONT-82, the log test. Left
+  for integration: the steward package inside `ifp/neo4j-slot` (branch 42: two lines,
+  `services/neo4j-supervisor/steward/README.md`); guard 1 with the compiler's parser
+  `ifp_common.cypher` (43; a fail-closed lexer stands alone until then); the export plan
+  `generated/graph/steward.export.json` and decimal scales (43); `steward_cypher` in the rego and
+  the envelope fields `engine` and `marks` (45); `neo4j-steward` in steward tokens
+  (session-service); `a/` and `b/` of the copy volumes (volumes-init); then L3 (STL-11 to STL-13,
+  OVS 28 and 31, W18, WEB-20, WEB-21). Open: where the restriction expansion runs for steward
+  copies (an expected failure until the owner decides).
 
 **47 `feat/migrate-research`** (the first switch)
 

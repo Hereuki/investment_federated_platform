@@ -198,3 +198,11 @@ budget or at the node cap).
 ## Measured
 
 See `README.md`, "Measured".
+
+## Branch 46: the console with Cypher (W18, web.md 5.8)
+
+`src/screens/stewardship/stewardship.test.tsx`, "the console when the list offers cypher": the text
+box carries the Cypher summary and a Cypher sample; the query is sent with operation `cypher`; the
+answer shows "Copy of the records loaded at <copy_loaded_at>, UTC" and, behind no wall, "Rows about
+restricted entities are not shown."; with all walls the note is not shown. The browser form of W18
+runs on a test project with the profile `steward-neo4j` (integration).

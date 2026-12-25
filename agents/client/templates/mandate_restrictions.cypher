@@ -5,7 +5,7 @@ MATCH (mandate:Mandate {id: $mandate})<-[:RESTRICTS]-(restriction:MandateRestric
 WHERE mandate.name IS NOT NULL
   AND restriction.restrictionText IS NOT NULL
   AND restriction.restrictionType IS NOT NULL
-OPTIONAL MATCH (restriction)-[:EXCLUDES_SECTOR]->(excluded_sector)
+OPTIONAL MATCH (restriction)-[:EXCLUDES_SECTOR]->(excluded_sector:SectorNode)
 WHERE excluded_sector.name IS NOT NULL
 RETURN restriction.id AS restriction, mandate.id AS mandate, mandate.name AS mandate_name,
        restriction.restrictionText AS restriction_text, restriction.restrictionType AS restriction_type,

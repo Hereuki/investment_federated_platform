@@ -35,6 +35,33 @@ services:
     scale: 0
     network_mode: none
 
+  # The builder's own publish tests (ONT-87): the projection-builder image (on its own base,
+  # built here) with builder_publish.py and l2lib.py added.
+  image-base:
+    image: ifp-t42/python-base
+    pull_policy: build
+    build: {context: ../../../.., dockerfile: deploy/images/python-base/Dockerfile, target: base}
+    scale: 0
+    network_mode: none
+  image-builder:
+    image: ifp-t42/projection-builder
+    pull_policy: build
+    build:
+      context: ../../../..
+      dockerfile: services/projection-builder/Dockerfile
+      additional_contexts: {"ifp/python-base": "service:image-base"}
+    scale: 0
+    network_mode: none
+  image-builder-l2:
+    image: ifp-t42/projection-builder-l2
+    pull_policy: build
+    build:
+      context: ../../../..
+      dockerfile: deploy/images/neo4j-slot/l2/Dockerfile.builder
+      additional_contexts: {"ifp/projection-builder": "service:image-builder"}
+    scale: 0
+    network_mode: none
+
   # ---- the keys (public as keys-init writes them; private for the runner) and the slot folder
   keys:
     <<: *hardened
@@ -102,6 +129,23 @@ services:
       - {type: volume, source: keys, target: /keys, read_only: true}
       - {type: volume, source: slots, target: /run/ifp/slots}
       - {type: volume, source: neo4j-slot-03-data, target: /slotdata, read_only: true}
+    depends_on:
+      neo4j-slot-03-eu: {condition: service_healthy}
+
+  # ---- the builder's S1n to S8n on the real slot (after the tests above have freed it)
+  builder-publish:
+    <<: *hardened
+    image: ifp-t42/projection-builder-l2
+    pull_policy: never
+    profiles: [test]
+    entrypoint: ["python", "/opt/ifp/l2/builder_publish.py"]
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: projection-builder}
+    networks: [t42]
+    volumes:
+      - {type: volume, source: keys, target: /keys, read_only: true}
+      - {type: volume, source: slots, target: /run/ifp/slots}
     depends_on:
       neo4j-slot-03-eu: {condition: service_healthy}
 

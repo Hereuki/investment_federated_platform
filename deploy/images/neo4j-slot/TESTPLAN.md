@@ -185,9 +185,12 @@ and with what result.
   holdings, instruments, issuers, a supply chain; every row with `walls` and `residency`; build B
   with one node outside its walls and one with another residency) as the builder will
   (`export/` with `_manifest.json`, then `assignment.json` by rename) and calls the supervisor as
-  `query-api` and `projection-builder` do. The release of the L2 image adds hand-written compiled
-  templates (`l2/templates/`) and a fixture export plan (`l2/builder/risk.export.json`); the
-  compiler writes real ones from branch 43. `run.sh` also reads the slot's `memory.peak`, searches
+  `query-api` and `projection-builder` do. The release of the L2 image adds hand-written risk
+  templates (`l2/templates/risk/`) and a fixture export plan (`l2/builder/risk.export.json`); the
+  `_platform/` templates are the compiled ones of `generated/templates/_platform/` baked into the
+  slot image (no hand-written copy since the integration of phase H). After the tests, the
+  container `builder-publish` (the projection-builder image with `l2/builder_publish.py`) runs the
+  builder's own S1n to S8n against the slot (ONT-87). `run.sh` also reads the slot's `memory.peak`, searches
   the container log, counts Java processes after the slot is freed, stops it, and removes the
   project with its volumes.
 
@@ -230,6 +233,7 @@ and with what result.
 | ONT-42 | L1, L2 | an idle assignment: Neo4j stopped, `/slot` empty, no Java process | pass, pass |
 | ONT-43 | L2 | `publish_counts`, `publish_walls`, `publish_residency` on the clean build (0) and the doctored one (1) | pass |
 | ONT-46 | L1 | 12 processors: `taskset -c 4-11` on the import and the server; 4: no `taskset`, one `cpu_sets_shared` | pass |
+| ONT-87 | L2 | the builder's own publish tests (`app.worker.Worker.graph_tests`, `app.clients.GraphSlots`, unchanged) against the real slot with the compiled `_platform/` templates: fixture build A, no test fails; the doctored build B, exactly S1n and S2n fail; the slot freed after | pass (A: none failed; B: S1n, S2n) |
 | ONT-84, ONT-85 | L1, L2 | stream-only `jaccard` and `cosine`: the count then the stream alone, `$deny` bound, no `$_graph`, nothing dropped; 413 after the count above `size_rule` or `node_cap`; 409 past the budget with nothing to drop (`test_ont84_*`). L2 on the fixture (`l2_jaccard`, `l2_cosine`, `l2_jaccard_small_rule`, `l2_jaccard_over_cap`): ISS-03's scores 500 and 333; with ISS-01 denied it is neither candidate nor neighbour; cosine over every candidate but the denied one; no open projection; 413 above the size rule and above `node_cap` (`test_05b_*`) | pass, pass |
 | ONT-86 | L1 | a null `project` outside the stream-only form (`wcc`, `louvain`, a similarity with an estimate or `$_graph`, no count, no stream): `template_malformed`; the two stream-only forms and a projected `wcc` loaded | pass |
 | ONT-83 | L1 | `export/_manifest.json` in the builder's full form loaded; `manifest.json`, or entries keyed `file`: `assignment_invalid`, check `export_manifest`, no import (`test_c5_the_manifest_is_export_manifest_json_*`) | pass |

@@ -82,7 +82,7 @@ exact text and listed in the export manifest (`unscaled`).
 |---|---|---|---|
 | BLD-26 export as `r_<hex>`, sorted, typed, no `d_`/`score`/`reach_`/`chunk`/`tick_slice`, same bytes twice; the manifest `export/_manifest.json` in the supervisor's form (entries `name` and `sha256`, exactly the CSV files, its SHA-256 the assignment's; the stand-in checks the same on load) | L1 (files); L2 with a fixture build | `test_bld_26_*` | L1 pass; L2 expected to fail until integration/phase-h |
 | BLD-27 `decimal_out_of_range`, nothing left in `export/` | L1 | `test_bld_27_*` | pass |
-| BLD-28 S1n, BLD-29 S2n, BLD-30 S3n/S4n, BLD-31 S5n to S8n | L1 (stand-in); L3 | `test_bld_28_to_31_*`, `test_bld_31_*` | L1 pass; L3 expected to fail until integration/phase-h (42, 43) |
+| BLD-28 S1n, BLD-29 S2n, BLD-30 S3n/S4n, BLD-31 S5n to S8n | L1 (stand-in); L2 on a real slot; L3 | `test_bld_28_to_31_*`, `test_bld_31_*`; L2: ONT-87 of the slot L2 (`deploy/images/neo4j-slot/l2/builder_publish.py` runs this image's `graph_tests` against a real slot with the compiled `_platform/` templates) | L1 pass; L2 pass (fixture build A: none failed; doctored B: S1n and S2n); L3 on the stack |
 | BLD-32 a platform test build published to a Neo4j spare | L1 (stand-in); L3 | `test_bld_32_*` | L1 pass; L3 expected to fail until integration/phase-h |
 | BLD-33 the load fails: `slot_load_failed`; never ends: `slot_not_ready`; `export/` deleted | L1; L3 | `test_bld_33_*` | L1 pass; L3 expected to fail until integration/phase-h |
 | BLD-34 the builder and restrictions; the record is the build's own ids | L1; L2 | `test_bld_34_*` | L1 pass |

@@ -30,6 +30,51 @@ IDENTITY_PROBE = {
     "sql": "SELECT build_id, projection, wall_scope, region FROM build_identity",
 }
 
+# The platform's Neo4j templates (generated-layout.md 7.5, "The platform's Neo4j templates";
+# api/projection-builder.md 7, S1n to S8n; api/neo4j-supervisor.md 6.1). Written by the compiler
+# for every build, outside the team checker: they read `walls` and `residency`, which team text may
+# not name. Each holds the :Build match, so a slot serving another build answers no row. The
+# supervisor admits `build_node` to every caller of the slot and the others only with a
+# `build_test` session (projection-builder's). Columns: build_node the six values in this order
+# (the supervisor's load step 6 reads them by position); publish_counts one row per label and per
+# relationship type, `kind` ("label" or "type"), `name`, `n`, the :Build node included;
+# publish_walls and publish_residency one row, one column `outside` (0 on a sound copy).
+CYPHER_BUILD = ("MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, "
+                "region: $_region})")
+_PLATFORM_CYPHER = {
+    "build_node": (CYPHER_BUILD + "\nRETURN _b.buildId AS buildId, _b.projection AS projection, "
+                   "_b.wallScope AS wallScope, _b.region AS region, _b.asOf AS asOf, _b.knownAt AS knownAt", []),
+    "publish_counts": ("\n".join([
+        CYPHER_BUILD, "MATCH (n) UNWIND labels(n) AS name",
+        "RETURN 'label' AS kind, name, count(*) AS n",
+        "UNION ALL",
+        CYPHER_BUILD, "MATCH ()-[r]->()",
+        "RETURN 'type' AS kind, type(r) AS name, count(*) AS n"]), []),
+    "publish_walls": ("\n".join([
+        CYPHER_BUILD,
+        "OPTIONAL MATCH (n) WHERE NOT n:Build AND any(w IN coalesce(n.walls, []) WHERE NOT w IN $walls)",
+        "WITH count(n) AS nodes",
+        "OPTIONAL MATCH ()-[r]->() WHERE any(w IN coalesce(r.walls, []) WHERE NOT w IN $walls)",
+        "WITH nodes, count(r) AS relationships",
+        "RETURN nodes + relationships AS outside"]), [{"name": "walls", "encoder": "string", "scale": None}]),
+    # A missing residency is neither GLOBAL nor the region: counted (staging has it NOT NULL).
+    "publish_residency": ("\n".join([
+        CYPHER_BUILD,
+        "OPTIONAL MATCH (n) WHERE NOT n:Build AND NOT coalesce(n.residency, '') IN ['GLOBAL', $region]",
+        "WITH count(n) AS nodes",
+        "OPTIONAL MATCH ()-[r]->() WHERE NOT coalesce(r.residency, '') IN ['GLOBAL', $region]",
+        "WITH nodes, count(r) AS relationships",
+        "RETURN nodes + relationships AS outside"]), [{"name": "region", "encoder": "string", "scale": None}]),
+    # The only compiled text with a write clause: the read-only database must refuse it.
+    "write_probe": (CYPHER_BUILD + "\nCREATE (:IfpWriteProbe {at: 1})", []),
+}
+PLATFORM_NEO4J = {
+    name: {"contract": "_platform", "operation": name, "version": "1.0.0", "kind": "graph", "engines": ["neo4j"],
+           "cypher": text, "cypher_parameters": params, "platform_slots": PLATFORM_SLOTS, "deny": False,
+           "node_cap": None, "size_rule": None, "traversal": None, "algorithm": None}
+    for name, (text, params) in _PLATFORM_CYPHER.items()
+}
+
 LINK_TERMS = {"Link", "linkRelation", "linkFrom", "linkTo", "weight"}
 COMPILER_TERMS = {"Build", "buildId", "buildProjection", "buildWallScope", "buildRegion",
                   "recSource", "recValidFrom", "recValidTo", "recKnownAt"}

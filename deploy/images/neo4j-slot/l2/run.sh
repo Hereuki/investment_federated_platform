@@ -9,6 +9,8 @@ compose() { docker compose -p ifp-t42 -f "$file" --profile test "$@"; }
 compose build || exit 1
 compose run --rm test
 code=$?
+# ONT-87: the builder's own S1n to S8n (projection-builder's code) against the slot, after the tests.
+compose run --rm builder-publish || code=1
 slot="$(compose ps -q neo4j-slot-03-eu)"
 # ONT-17: the slot stayed under its 2,048 MiB limit and was never killed.
 peak="$(docker exec "$slot" cat /sys/fs/cgroup/memory.peak 2>/dev/null)"

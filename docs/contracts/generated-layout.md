@@ -2227,6 +2227,16 @@ through `POST /v1/run` like any template; all but `build_node` are admitted only
 | `_platform/publish_residency` | the number of nodes and relationships whose `residency` is not `GLOBAL` and not the parameter `region` | the builder: must be 0 |
 | `_platform/write_probe` | a `CREATE` of one node; the only compiled text with a write clause | the builder: must be refused by the read-only database (`write_refused`) |
 
+Their form: the member set of the other templates (`contract` `_platform`, `operation`, `version`,
+`kind` `graph`, `engines` `["neo4j"]`, `cypher`, `cypher_parameters`, `platform_slots`, `deny` false,
+`node_cap`, `size_rule`, `traversal` and `algorithm` null). Parameters: `publish_walls` takes `walls`
+(a list of strings), `publish_residency` takes `region` (a string), the others none. Columns:
+`build_node` returns the six values in the order above (the supervisor reads them by position);
+`publish_counts` returns one row per node label and per relationship type, `kind` (`label` or
+`type`), `name`, `n`, the `:Build` node counted (S3n wants exactly one); `publish_walls` and
+`publish_residency` return one row with one column `outside` (0 on a sound copy; a node or a
+relationship without `residency` counts as outside, since staging holds it `NOT NULL`).
+
 #### The identity probe (its SPARQL form until branch 54)
 
 `generated/templates/_platform/identity_probe.json` - run by the query API before every

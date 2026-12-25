@@ -1,0 +1,22 @@
+{
+  "algorithm": null,
+  "contract": "_platform",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nRETURN _b.buildId AS buildId, _b.projection AS projection, _b.wallScope AS wallScope, _b.region AS region, _b.asOf AS asOf, _b.knownAt AS knownAt",
+  "cypher_parameters": [],
+  "deny": false,
+  "engines": [
+    "neo4j"
+  ],
+  "kind": "graph",
+  "node_cap": null,
+  "operation": "build_node",
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "size_rule": null,
+  "traversal": null,
+  "version": "1.0.0"
+}

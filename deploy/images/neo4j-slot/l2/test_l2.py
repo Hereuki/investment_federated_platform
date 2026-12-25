@@ -227,8 +227,12 @@ class SlotL2(unittest.TestCase):
 
     def test_11_ont43_publish_templates_on_the_clean_build(self):
         build_test = CRED.session(kind="build_test")
+        # The compiled platform templates of the release (generated/templates/_platform/), not copies.
         counts = run("_platform/publish_counts", caller="projection-builder", token=build_test).json()["rows"]
-        self.assertEqual(dict(counts), {label: len(rows) for label, rows in self.fixture_a["nodes"].items()})
+        want = {("label", label): len(rows) for label, rows in self.fixture_a["nodes"].items()}
+        want.update({("type", kind): len(rows) for kind, rows in self.fixture_a["rels"].items()})
+        want[("label", "Build")] = 1                                     # exactly one :Build node
+        self.assertEqual({(kind, name): n for kind, name, n in counts}, {k: v for k, v in want.items() if v})
         walls = run("_platform/publish_walls", {"walls": ["M-EU-001"]}, caller="projection-builder", token=build_test)
         self.assertEqual(walls.json().get("rows"), [[0]], walls.text)
         residency = run("_platform/publish_residency", {"region": "EU"}, caller="projection-builder", token=build_test)

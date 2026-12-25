@@ -137,7 +137,12 @@
     "taxonomies/regulation-standin.json": "sha256:b698211b2c5a5e97cead8fb63a0748f459d12da4f520be1c905f9dc7bd457302",
     "taxonomies/riskfactor-standin.json": "sha256:e9b6dea449b0ac435baf2f3d3b96e4305fb169e72bae7b4172b07ba608dca061",
     "taxonomies/sector-standin.json": "sha256:6fe1ce7afaf59c2ed05347f998a4a0120e1a935ae61d8ddfc70194066f2522c8",
+    "templates/_platform/build_node.json": "sha256:764f036074166d7d3ec6b0ff2c872d4e6c55b90c8b04aefcddfbf8858c7e8af0",
     "templates/_platform/identity_probe.json": "sha256:aa65c1ea1fbefff08ab5b5ee966d112c0001836f2787bb199bdc5d80b76ac5ac",
+    "templates/_platform/publish_counts.json": "sha256:12423b4028a12f525cb2ec794584f4ba9230d77629f4ded2b42c505cd42fe226",
+    "templates/_platform/publish_residency.json": "sha256:9ba988215008fe7b802776fb1c79dd2e6859abf53b323c16c2a7e69775f7d556",
+    "templates/_platform/publish_walls.json": "sha256:8588ff6fb43d26f89a0532c381ef1ba96d37396e5a537906c64fbb3ee0eb4981",
+    "templates/_platform/write_probe.json": "sha256:7316022a2da613d10f2dff936e5cc26e130984703bba540fc85495ec57903b06",
     "templates/client/mandate_client.json": "sha256:0a624c39a9aa0c3d2603730d8d409238a796773270726cb607261615ed174a13",
     "templates/client/mandate_portfolio.json": "sha256:d35314ddef4dd9230e107a2438bde4043e62f760b45885d88bcdc1a5a21abc1c",
     "templates/client/mandate_profile.json": "sha256:3b66415023d267c2e6daadd897b57904c6afb4a3149dbeb68a60854b4a34413e",
@@ -196,7 +201,7 @@
     "ontology": "sha256:9c4ff4b12d086c1206969f18c94c612c8cf7c399ef9be81b390c10a5eefe123f",
     "policy": "sha256:68b35894b5aea5689996ad7a28c49a334c94925d13b6b2f90c7e2c2f731da9c0",
     "record_migrations": "sha256:ccc30f63e136c1703c3cd10f28633769dc4b9d341350c7beb48f5cffcb90f987",
-    "templates": "sha256:f814e64e7868b52ea232b1c004a22830f886c0dc5e010fa7748787cd003ab7aa"
+    "templates": "sha256:61d2108b18114154e76734404fd8772cca166a0fada62d603f98d015fb9071a4"
   },
-  "release": "sha256:c9507759bc3950969bea9340aec0dbc35bf642a382aa6045c51e10c206670842"
+  "release": "sha256:a2c0202eefad33bbcf33fa90740ce997d1a640fca91081aa3f2aab8f0cc52dcc"
 }

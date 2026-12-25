@@ -189,6 +189,8 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
         out.put(f"instructions/{name}.md", agent.instructions, [f"{agent.folder}/instructions.md"])
 
     out.put("templates/_platform/identity_probe.json", tpl.IDENTITY_PROBE, ["compiler/compiler/templates.py"])
+    for name, template in sorted(tpl.PLATFORM_NEO4J.items()):
+        out.put(f"templates/_platform/{name}.json", template, ["compiler/compiler/templates.py"])
     out.put("ontop/steward/mapping.obda", ontop.steward_mapping(onto), onto_files)
     out.put("ontop/steward/lenses.json", ontop.steward_lenses(onto), onto_files)
     out.put("ontop/steward/ontology.ttl",

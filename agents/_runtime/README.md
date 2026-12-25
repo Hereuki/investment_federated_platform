@@ -102,8 +102,12 @@ Environment variables only (`app/config.py`). The topology sets the first eight.
 | `QUERY_URL`, `LLM_GATEWAY_URL` | text | the cell's query-api and llm-gateway | `http://query-api-<cell>:8000`, `http://llm-gateway-<cell>:8000` |
 | `AGENT_MAX_CONCURRENT_RUNS` | 1 to 8, default 2 | runs in progress at once | |
 | `AGENT_RUN_TIMEOUT_SECONDS` | 5 to 600, default 540 | a run is stopped after this | |
-| `AGENT_GUIDED_MAX_OPERATIONS` | 1 to 16, default 4 | most operations a guided run calls | |
 | `AGENT_IMAGE` | text | set inside each agent image, never by Compose: the image refuses another `AGENT_ID` | not in the topology |
+
+The most operations a guided run calls (4, name look-ups included) is no setting since branch
+45: it is the cap `agent_guided_max_operations` of `policy/caps.yaml`. The image's build copies
+only the numbers of `generated/policy/data.json` to `/app/generated/policy/caps.json` (the image
+holds no other policy data); without the cap the container starts, is not ready and refuses runs.
 
 ## Build and test
 
@@ -159,7 +163,7 @@ included, by `LOCAL_TIMEOUT_SECONDS` (300 s), so the runtime's step time-out of 
 (`app/callees.py`) is always the longer one; one step plus the operations fit in
 `AGENT_RUN_TIMEOUT_SECONDS` (540) and ask-service's `TURN_TIMEOUT_SECONDS` (540)
 (`tests/test_local_route.py`). The answer times are measured at integration (LLC-05, LLC-10 in
-`tests/local-model/`); `AGENT_GUIDED_MAX_OPERATIONS` stays 4 until those figures say otherwise
+`tests/local-model/`); `agent_guided_max_operations` stays 4 until those figures say otherwise
 (more envelopes make a longer prompt; the gateway's budget of 9,000 characters and the 413
 hand-back of section 7 already bound it).
 

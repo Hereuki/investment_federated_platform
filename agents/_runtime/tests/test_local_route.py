@@ -26,7 +26,8 @@ def test_a_guided_run_fits_the_run_and_turn_limits(env):
 
     settings = load_settings()
     # One step (the answer) after the operations, which the query API answers within its own 20 s.
-    one_step_and_operations = callees.STEP_TIMEOUT_SECONDS + settings.agent_guided_max_operations * 20
+    guided_max_operations = 4  # agent_guided_max_operations, policy/caps.yaml (branch 45)
+    one_step_and_operations = callees.STEP_TIMEOUT_SECONDS + guided_max_operations * 20
     assert one_step_and_operations <= settings.agent_run_timeout_seconds <= ASK_TURN_TIMEOUT_SECONDS
 
 

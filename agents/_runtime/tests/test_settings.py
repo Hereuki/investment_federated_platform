@@ -87,7 +87,6 @@ def test_a_missing_setting_stops_the_start_with_a_clear_message(env):
         ("IFP_SERVICE", "agent-client-m001"),  # not the agent in AGENT_ID
         ("AGENT_MAX_CONCURRENT_RUNS", "0"),
         ("AGENT_RUN_TIMEOUT_SECONDS", "601"),  # longer than a session lives
-        ("AGENT_GUIDED_MAX_OPERATIONS", "zero"),
     ],
 )
 def test_one_container_is_one_agent_and_one_wall_scope(env, monkeypatch, capsys, name, value):
@@ -103,8 +102,47 @@ def test_the_defaults_of_section_3(env):
     from app.config import load_settings
 
     settings = load_settings()
-    assert (settings.agent_max_concurrent_runs, settings.agent_run_timeout_seconds,
-            settings.agent_guided_max_operations) == (2, 540, 4)
+    assert (settings.agent_max_concurrent_runs, settings.agent_run_timeout_seconds) == (2, 540)
+
+
+def test_the_guided_operations_are_a_cap_not_a_setting(env, monkeypatch, tmp_path):
+    """Drawing 07 (branch 45): AGENT_GUIDED_MAX_OPERATIONS moved into policy/caps.yaml as
+    agent_guided_max_operations; the runtime reads it from the caps file of its image."""
+    from app.config import Settings, load_settings
+    from app.main import CAPS_FILE, Runtime
+    from conftest import write_caps
+
+    assert "agent_guided_max_operations" not in Settings.model_fields
+    assert CAPS_FILE == "/app/generated/policy/caps.json"
+    monkeypatch.setenv("AGENT_GUIDED_MAX_OPERATIONS", "9")  # a setting of that name changes nothing
+    runtime = Runtime(load_settings(), caps_file=write_caps(str(tmp_path / "caps.json"),
+                                                            {"agent_guided_max_operations": 3}))
+    assert runtime.caps == {"agent_guided_max_operations": 3}
+
+
+def test_without_the_cap_the_container_is_not_ready_and_refuses_runs(env, tmp_path):
+    from app.config import load_settings
+    from app.main import Runtime
+    from conftest import write_caps
+
+    for caps in ({}, {"agent_guided_max_operations": 0}):
+        runtime = Runtime(load_settings(), caps_file=write_caps(str(tmp_path / "caps.json"), caps))
+        assert runtime.caps is None and "agent_guided_max_operations" in runtime.problem
+    runtime = Runtime(load_settings(), caps_file=str(tmp_path / "absent.json"))
+    assert runtime.caps is None
+
+
+def test_the_image_holds_the_caps_and_no_other_policy_data():
+    """The caps file is the numbers of the policy data only (the image holds no wall or scope)."""
+    import json
+    import os
+
+    from app.main import CAPS_FILE
+
+    document = json.load(open(CAPS_FILE, encoding="utf-8"))
+    assert set(document) == {"ifp"} and set(document["ifp"]) == {"caps"}
+    assert all(isinstance(value, int) for value in document["ifp"]["caps"].values())
+    assert not os.path.exists("/app/generated/policy/data.json")
 
 
 def test_an_agent_image_refuses_another_agent_id(env, monkeypatch, capsys):

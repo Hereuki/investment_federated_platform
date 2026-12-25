@@ -35,8 +35,8 @@ class Settings(BaseSettings):
     agent_max_concurrent_runs: int = Field(2, ge=1, le=8)
     # AGENT_RUN_TIMEOUT_SECONDS: a run is abandoned after this (a session lives 600 seconds).
     agent_run_timeout_seconds: int = Field(540, ge=5, le=600)
-    # AGENT_GUIDED_MAX_OPERATIONS: most operations a guided run calls.
-    agent_guided_max_operations: int = Field(4, ge=1, le=16)
+    # The most operations a guided run calls is a cap, not a setting: agent_guided_max_operations
+    # in policy/caps.yaml (drawing 07, branch 45), read by app.main.Runtime from the caps file.
 
     @model_validator(mode="after")
     def _one_agent_one_scope(self) -> "Settings":

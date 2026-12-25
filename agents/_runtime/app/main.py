@@ -33,11 +33,17 @@ from ifp_common.request_id import accept_or_new, current_request_id
 from ifp_common.session import SessionClaims, verify_session_token
 from ifp_common.walls import NOT_HELD
 
+from ifp_common.caps import CapsProblem, load_caps
+
 from app import team as team_module
 from app.config import Settings, load_settings
 from app.runs import AlreadyStarted, Busy, Supervisor
 
 CALLERS = ("ask-service",)
+# The caps of the image (policy/caps.yaml): only the numbers, extracted from
+# generated/policy/data.json when the image is built, so the image still holds no policy data.
+CAPS_FILE = "/app/generated/policy/caps.json"
+RUNTIME_CAPS = ("agent_guided_max_operations",)
 _RUN_ID = re.compile(r"^run_[0-9a-f]{32}$")
 WRONG_CONTAINER_MESSAGE = "This container serves one agent and one wall scope; the session is for another."
 HOLDER_MESSAGE = "The session does not belong to this agent container."
@@ -94,16 +100,24 @@ class Runtime:
     """What the application holds: its settings, the team layer (or why it is not ready), the
     supervisor of the run processes."""
 
-    def __init__(self, settings: Settings, team_dir: str = team_module.TEAM_DIR, command: list[str] | None = None):
+    def __init__(self, settings: Settings, team_dir: str = team_module.TEAM_DIR, command: list[str] | None = None,
+                 caps_file: str = CAPS_FILE):
         self.settings = settings
         self.team_dir = team_dir
         self.team = None
         self.problem = None
+        self.caps = None
         try:
             self.team = team_module.load_team(settings.agent_id, settings.agent_surface, team_dir)
         except team_module.TeamProblem as problem:
             self.problem = str(problem)
             log_event("team_layer_not_ready", "error", problem=self.problem[:200])
+        try:
+            self.caps = load_caps(RUNTIME_CAPS, caps_file)
+        except CapsProblem as problem:
+            # Like a broken team layer: the container starts, is not ready, and refuses runs.
+            self.problem = str(problem)
+            log_event("caps_not_ready", "error", problem=self.problem[:200])
         operations = frozenset(self.team.tools) if self.team else frozenset()
         self.supervisor = Supervisor(max_runs=settings.agent_max_concurrent_runs,
                                      timeout_seconds=settings.agent_run_timeout_seconds,
@@ -119,7 +133,7 @@ def create_runtime_app(runtime: Runtime):
         return True
 
     async def generated_ready() -> bool:
-        return runtime.team is not None and runtime.team.agent == settings.agent_id
+        return runtime.team is not None and runtime.team.agent == settings.agent_id and runtime.caps is not None
 
     def health_of(url: str):
         async def check() -> bool:
@@ -151,7 +165,7 @@ def create_runtime_app(runtime: Runtime):
             raise invalid()
         if body.time_pair.mode == "fixed" and (body.time_pair.as_of is None or body.time_pair.known_at is None):
             raise invalid()
-        if runtime.team is None:
+        if runtime.team is None or runtime.caps is None:
             raise IfpError(503, "agent_error", NOT_READY_MESSAGE)
         request_id = accept_or_new(current_request_id())
         try:
@@ -165,7 +179,7 @@ def create_runtime_app(runtime: Runtime):
             "cross_region": body.cross_region, "token": token, "request_id": request_id,
             "time_mode": claims.tp.get("mode", "latest"),  # the token's tp counts, not the body's
             "agent": settings.agent_id, "surface": settings.agent_surface, "cell": settings.ifp_cell,
-            "scope": settings.scope_slug, "guided_max_operations": settings.agent_guided_max_operations,
+            "scope": settings.scope_slug, "guided_max_operations": runtime.caps["agent_guided_max_operations"],
             "query_url": settings.query_url, "llm_gateway_url": settings.llm_gateway_url,
             "team_dir": runtime.team_dir,
         }

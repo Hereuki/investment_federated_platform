@@ -228,6 +228,10 @@ images:
     - {name: "openpolicyagent/opa:1.23.3", digest: "sha256:012b67c82077e3cefb3e461a619d76f02edc1ecac8bb6c5eb1488946ecf92b74", digest_resolved: "2026-12-24"}
     - {name: "quay.io/keycloak/keycloak:26.8.4", digest: "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165", digest_resolved: "2026-12-24"}
     - {name: "ontop/ontop:5.5.0", digest: "sha256:d19a2055b02812c8ecc0a00cca1733c1669c4143dfeb728acbfdff92b45e94d7", digest_resolved: "2026-12-22"}
+    # Base of ifp/neo4j-slot (branch 40, deploy/images/neo4j-slot/Dockerfile; not in the start yet:
+    # its images.built entry, slots and volumes come with branches 41 and 44). GDS 2.13.16 is added
+    # by its SHA-256 in that Dockerfile.
+    - {name: "neo4j:5.26.35-community", digest: "sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5", digest_resolved: "2026-12-25"}
   # How the base images are built first: Compose builds images side by side and does not order
   # builds by depends_on. Every image whose Dockerfile says FROM ifp/python-base therefore
   # declares the build setting below, which makes Compose build the named service's image first
@@ -1884,3 +1888,17 @@ memory_budget:
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.
   containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 49, per_cell_jobs: 6, total: 121}
+  # Drawing 07 (Neo4j): measured in branch 40 (docs/runbook.md 3.6), PROPOSED and waiting for the
+  # owner's acceptance (topology.md 7.1, left-out.md item 24). Nothing above changes, and no service
+  # uses these figures, until the owner accepts them and branch 44 adds the Neo4j containers.
+  neo4j_proposed:
+    status: "accepted by the owner 2026-12-25; in force from branch 44 (slots) and 46 (steward instances)"
+    rule: "largest memory.peak of three runs + at least 20 %, rounded up to 128 MiB"
+    slot: {mem_mb: 2048, heap_mb: 768, pagecache_mb: 64, measured_peak_mb: 1689}          # Neo4j + GDS at build_row_cap
+    steward_instance: {mem_mb: 1152, heap_mb: 512, pagecache_mb: 64, measured_peak_mb: 944}  # Neo4j, no GDS, the demo record
+    idle_spare_measured_mb: 0.6     # no Java, no supervisor; it keeps the slot limit (it is loaded on request)
+    per_cell_change_after_54: 12800 # 10 x 2048 + 4 x 1152 - (10 x 1024 + 2 x 1024)
+    per_cell_standing_after_54: 36672
+    ceiling: 74752                  # 1408 + 2 x 36672 = 73.0 GiB, the default start after branch 54
+    migration_peak: 82944           # branch 53 at its gate (2 Ontop spares, 10 slots, both steward kinds) = 81.0 GiB
+    host_figure_gib: {during_migration: 81, after: 73}

@@ -1,0 +1,107 @@
+# The measuring run of branch 40 (TESTPLAN.md, NSM-* and NSF-*). A throw-away project: its own
+# name (ifp-t40), no published port, an internal network, named volumes only, no bind mount.
+# Driven by run.sh, which builds, runs one thing at a time, collects the figures and removes the
+# project with its volumes. Never part of the platform's start.
+#
+# The password below is a TEST value of this project only.
+
+name: ifp-t40
+
+x-hardened: &hardened
+  user: "10001:10001"
+  read_only: true
+  # /tmp must allow executing: JNA (inside Neo4j and neo4j-admin) unpacks a native library there
+  # and maps it; with Docker's default noexec memory file system the import stops (measured).
+  tmpfs: ["/tmp:exec,mode=1777,size=256m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+x-env: &env
+  NEO4J_PASSWORD: t40-throw-away-password
+  SLOT_KIND: ${SLOT_KIND:-slot}
+  NEO4J_HEAP: ${NEO4J_HEAP:-1g}
+  NEO4J_PAGECACHE: ${NEO4J_PAGECACHE:-512m}
+  IMPORT_HEAP: ${IMPORT_HEAP:-512m}
+  IMPORT_OFF_HEAP: ${IMPORT_OFF_HEAP:-256m}
+  MEASURE_PROCS: ${MEASURE_PROCS:-}
+  EXTRA_CONF: ${EXTRA_CONF:-}
+  EXTRA_CONF_RO: ${EXTRA_CONF_RO:-}
+  LAUNCH: ${LAUNCH:-console}
+  IMPORT_THREADS: ${IMPORT_THREADS:-1}
+
+services:
+  # ---- images (built, never run)
+  image-slot:
+    image: ifp-t40/neo4j-slot
+    pull_policy: build
+    build: {context: ../../../.., dockerfile: deploy/images/neo4j-slot/Dockerfile, target: runtime}
+    scale: 0
+    network_mode: none
+  image-slot-measure:
+    image: ifp-t40/neo4j-slot-measure
+    pull_policy: build
+    build:
+      context: ../../../..
+      dockerfile: deploy/images/neo4j-slot/measure/Dockerfile
+      target: slot-measure
+      additional_contexts: {"ifp/neo4j-slot": "service:image-slot"}
+    scale: 0
+    network_mode: none
+  image-runner:
+    image: ifp-t40/neo4j-measure-runner
+    pull_policy: build
+    build: {context: ../../../.., dockerfile: deploy/images/neo4j-slot/measure/Dockerfile, target: runner}
+    scale: 0
+    network_mode: none
+
+  # ---- the slot (or steward instance) under measurement: load.sh, then Neo4j keeps running
+  slot:
+    <<: *hardened
+    image: ifp-t40/neo4j-slot-measure
+    pull_policy: never
+    mem_limit: ${SLOT_MEM:-3g}
+    memswap_limit: ${SLOT_MEM:-3g}
+    cpus: ${SLOT_CPUS:-4}
+    environment: *env
+    networks: [t40]
+    volumes:
+      - {type: volume, source: slot-data, target: /slot}
+
+  # ---- the runner: shares the slot's network namespace (Neo4j is on 127.0.0.1) and volume
+  runner:
+    <<: *hardened
+    image: ifp-t40/neo4j-measure-runner
+    pull_policy: never
+    profiles: [run]
+    mem_limit: 768m
+    environment: *env
+    network_mode: "service:slot"
+    volumes:
+      - {type: volume, source: slot-data, target: /slot}
+
+  # ---- an idle spare: the image's own command, no Java
+  idle:
+    <<: *hardened
+    image: ifp-t40/neo4j-slot
+    pull_policy: never
+    profiles: [idle]
+    mem_limit: 256m
+    networks: [t40]
+
+  # ---- fact 10: what Docker does with a CPU set the host does not have
+  cpuset-probe:
+    <<: *hardened
+    image: ifp-t40/neo4j-slot
+    pull_policy: never
+    profiles: [probe]
+    mem_limit: 256m
+    cpuset: ${PROBE_CPUSET:-0-63}
+    command: ["sh", "-c", "nproc; grep Cpus_allowed_list /proc/self/status"]
+    network_mode: none
+
+networks:
+  t40: {internal: true}
+
+volumes:
+  slot-data: {}

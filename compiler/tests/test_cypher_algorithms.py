@@ -62,7 +62,12 @@ def test_cmp_48_each_algorithm_compiles(research, name):
     assert stream.startswith(alg.BUILD) and "NOT" in stream and "$deny" in stream
     assert " AS _prov_walls" in stream and "_prov_source" in stream
     if name in alg.SIMILARITY:
-        assert member["count"] is None and member["project"] is None and member["estimate"] is None
+        # stream-only (CMP-66): the size-rule count, then the stream; no projection, no estimate
+        assert member["project"] is None and member["estimate"] is None
+        assert "$_graph" not in member["count"] and "$_graph" not in stream and "gds.util.asNode" not in stream
+        assert member["count"].startswith(alg.BUILD) and "RETURN nodes, count(r) AS relationships" in member["count"]
+        assert "NOT c.id IN $deny" in member["count"] and "NOT s.id IN $deny" in member["count"] \
+            and "NOT t.id IN $deny" in member["count"]
         assert f"LIMIT {sp['node_cap']}" in stream                      # candidates within node_cap
         assert f"* {10 ** alg.SCALE}" in stream                           # a score as a scaled integer
     else:
@@ -77,6 +82,21 @@ def test_cmp_48_each_algorithm_compiles(research, name):
         assert "gds.util.asNode" in stream and "NOT n.id IN $deny" in stream  # deny again after the mapping
         assert "concurrency: 1" in stream
     assert "'" not in re.sub(r"'weight'|\['\*'\]", "", stream)            # no literal value of a parameter
+
+
+def test_cmp_66_a_similarity_counts_every_candidate_so_node_cap_never_cuts(research):
+    """The count covers every candidate the stream may compare (the given node included), so a
+    count above node_cap is refused by the supervisor before the stream's LIMIT could cut."""
+    for name in alg.SIMILARITY:
+        member = alg.compile_algorithm(algo(name), CONTRACT, CAPS, research)["algorithm"]
+        count, stream = member["count"], member["stream"]
+        candidates = re.search(r"MATCH \(c:(\w+)\) WHERE c <> a AND NOT c\.id IN \$deny( AND c\._fastrp IS NOT NULL)?", stream)
+        assert candidates, stream
+        assert f"MATCH (c:{candidates.group(1)}) WHERE NOT c.id IN $deny{candidates.group(2) or ''}\n" in count
+        assert ("_fastrp" in count) == (name == "cosine")
+        assert "WITH count(c) AS nodes" in count and "count(r) * 2" not in count   # nothing projected, each once
+        from test_cypher import assert_every_node_denied
+        assert_every_node_denied(count)                                    # $deny on every node of the count
 
 
 def test_cmp_48_settings_as_written(research):

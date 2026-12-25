@@ -127,6 +127,7 @@ communities, similarity; no centrality), within the 30 s mark. The owner accepte
 | Restrictions | The builder never reads restrictions. Build-time embeddings are withheld on builds holding a restricted entity while it is restricted; query-time results filter their input. A per-build membership record is kept as long as the audit trail. Slots receive the expanded deny list per query, parameter logging off. |
 | Caps (final) | 12 facts per envelope, 3,000 characters per turn, 20 s for traversals and algorithms only (look-ups keep today's timeouts), a node cap per template, 1 algorithm per cell at a time, at most 4 operations per guided run; one source, `policy/caps.yaml`. |
 | Data | Decimals stored as scaled integers. Similarity by shared neighbours and by FastRP embeddings (marked model-derived). The staging schema in serving-db stays. |
+| Similarity | Similarity (jaccard, cosine): size-rule count then stream, no projection (owner, 25 Dec 2026). |
 | Memory and migration | Measure one instance, then raise the ceiling. Migrate one agent at a time; two extra Neo4j spare slots per cell during the migration. |
 | Licence | GPLv3 accepted while both cells are one legal entity (open point 23 in [left-out.md](left-out.md)). |
 

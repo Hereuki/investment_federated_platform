@@ -217,12 +217,16 @@ def algorithm(d, exp: dict, build: str, operation: str, params: dict, deny: list
                  "project": standin.projection(tpl, con) if needs else None, "stream": standin.stream(tpl, con)}
     graph = None
     try:
-        if texts["project"]:
+        # As the supervisor runs it (api/neo4j-supervisor.md 6.1): the size-rule count whenever
+        # there is one (every compiled algorithm; jaccard and cosine are count then stream), the
+        # projection only when there is one.
+        if texts["count"]:
             size = run(d, texts["count"], {**platform(exp, build), "deny": deny})[0]
             rule = con["subgraphs"][tpl["algorithm"]["subgraph"]]["size_rule"]
             if (size["nodes"] > min(rule["max_nodes"], int(tpl["node_cap"]))
                     or size["relationships"] > rule["max_relationships"]):
                 raise RuntimeError("413 algorithm_too_large")
+        if texts["project"]:
             graph = "g_" + uuid.uuid4().hex
             run(d, texts["project"], {**platform(exp, build), "deny": deny, "_graph": graph})
         return run(d, texts["stream"], {**platform(exp, build), **params, "deny": deny, "_graph": graph})

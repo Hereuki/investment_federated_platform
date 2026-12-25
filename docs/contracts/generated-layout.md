@@ -1344,6 +1344,24 @@ supervisor in this order within one budget (`graph_budget_seconds`):
    by the compiler's text as a scaled integer at the column's scale, so no float reaches an
    envelope.
 
+**Similarity is stream-only** (owner's decision of 2026-12-25): `jaccard` and `cosine` compare the
+given node with the candidates on the stored graph (`gds.similarity.jaccard` and
+`gds.similarity.cosine` are functions), so they have no projection and no estimate. The compiler
+writes two texts and the supervisor runs them in this order within the one budget:
+
+1. **The count** (the size rule, as step 1): one query, with the `:Build` match and `$deny` on
+   every node, returning `nodes` = every candidate the stream may compare - every node of the
+   subject's class outside `$deny` (for `cosine` only those with `_fastrp`), the given node included -
+   and `relationships` = the relationships of the subgraph type that touch one of them, both ends
+   outside `$deny`, each counted once. Above the `size_rule` or above `node_cap` nodes: 413
+   `algorithm_too_large`, the stream is not run.
+2. **The stream**: the text of step 5 alone, with `$deny` bound. It keeps `ORDER BY c.id LIMIT
+   <node_cap>` on the candidates; because the count already refuses above `node_cap`, that limit
+   never cuts a candidate (it is a guard, not a truncation).
+
+`algorithm.project` and `algorithm.estimate` are null and no text of the two names `$_graph`: there is
+no graph to project, track or drop. Every other algorithm has all four texts.
+
 The supervisor drops the projection in `finally` and its sweeper drops any older than the budget
 (`api/neo4j-supervisor.md`). An algorithm over the budget answers 409 `operation_budget_spent`
 with no partial result. Every fact of an algorithm is marked `derived`; `cosine` facts are also
@@ -2186,7 +2204,7 @@ The members added for the Neo4j engine:
 | `node_cap` | integer or null | the template's node cap (4.4), at most `caps.projection_max_nodes`; null for a look-up |
 | `size_rule` | object or null | algorithm only: `{ "max_nodes", "max_relationships" }` of the subgraph type (4.2), at most the caps |
 | `traversal` | object or null | traversal only: `{ "form": "stepwise" or "bounded", "seed", "frontier_column", "step": <the compiled step text> }`; the supervisor binds `$_frontier` and `$_visited` |
-| `algorithm` | object or null | algorithm only: `{ "name", "subgraph", "parameters", "max_iterations", "max_levels", "random_seed": 42, "concurrency": 1, "count": <text>, "project": <text>, "estimate": <text>, "stream": <text> }`; `stream` includes the mapping back. The supervisor runs them in this order and drops `$_graph` in `finally` |
+| `algorithm` | object or null | algorithm only: `{ "name", "subgraph", "parameters", "max_iterations", "max_levels", "random_seed": 42, "concurrency": 1, "count": <text>, "project": <text>, "estimate": <text>, "stream": <text> }`; `stream` includes the mapping back. The supervisor runs them in this order and drops `$_graph` in `finally`. For `jaccard` and `cosine` (stream-only, 4.4): `count` and `stream` are texts, `project` and `estimate` are null, and no text names `$_graph`; the supervisor runs the count, then the stream, and projects, tracks and drops nothing. A null `project` or `estimate` on any other algorithm is malformed (the supervisor drops the template, `template_malformed`) |
 | `cypher_source_sha256` | string or null | the SHA-256 of the `.cypher` file (of the `.yaml` for an algorithm) |
 
 Rules: every `cypher`, `traversal.step` and `algorithm` text holds the `:Build` match; a `deny:

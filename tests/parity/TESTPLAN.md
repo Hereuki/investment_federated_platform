@@ -75,7 +75,7 @@ directly and holds no Neo4j password.
 | PAR-14 | L3 | **Trading** (`trading`): its 4 operations on the build of `eu-m001`. `latest_value` (live database) and `series_at` (build tables) do not use a slot and are left out | parity for all 4 | 51 |
 | PAR-15 | L3 | **Ops** (`ops`): its 7 operations on the build of `eu-public` | parity for all 7, the counts of the view (`fund_count`, `instrument_count`) included | 52 |
 | PAR-16 | L3 | **The sample system** (`sys-sample-dashboard`, on `systems-query`, the Ops projection and build): its 2 operations | parity for both; `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD` switches with `QUERY_ENGINE_OPS` | 52 |
-| PAR-17 | L3 | Research's graph operations (reach, paths, communities, similarity by neighbours and by embedding) | equal to the fixed expected answers of `questions.yaml`; communities as partitions; no Ontop twin | 48 |
+| PAR-17 | L3 | Research's graph operations (reach, paths, communities, similarity by neighbours and by embedding); each algorithm run as the supervisor runs it: the size-rule count, then the projection where there is one (none for `jaccard` and `cosine`, stream-only), then the stream | equal to the fixed expected answers of `questions.yaml`; communities as partitions; no Ontop twin; the two similarities pass their size rule | 48 |
 | PAR-18 | L3 | Each switch branch again from a clean start (step 6 of the switch procedure) | the same results as at the gate | 47, 49, 50, 51, 52 |
 
 The US cell runs from the same template; parity is run on EU (plan rule 6).

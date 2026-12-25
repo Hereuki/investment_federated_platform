@@ -4,12 +4,18 @@ A team names an approved subgraph type of its contract (`contract.yaml`, `subgra
 algorithm and its parameters; the compiler writes every line of Cypher:
 
 1. the count (the size rule, left-out item 24 (b)): the nodes and relationships the projection
-   would hold, with the :Build match and $deny;
+   would hold, with the :Build match and $deny; for a similarity, every candidate node (above
+   node_cap the supervisor refuses, so the stream's LIMIT node_cap never cuts) and the subgraph's
+   relationships that touch one;
 2. the projection: the Cypher-aggregation `gds.graph.project($_graph, ...)` from the deny-filtered
    input with the :Build match;
 3. the estimate on the projection's real counts;
 4. the stream call (`concurrency: 1`, `randomSeed: 42` where the algorithm takes one);
 5. the mapping back: `gds.util.asNode`, then `NOT n.id IN $deny` again, then the answer columns.
+
+`jaccard` and `cosine` are stream-only (owner's decision of 2026-12-25): the count, then the stream
+alone, plain Cypher on the stored graph; `project` and `estimate` are null and no text names
+$_graph.
 
 The supervisor binds $_graph (unique per request), $_build_id, $_projection, $_wall_scope,
 $_region, $deny and the declared parameters, and drops $_graph in `finally`. Nothing of the team's
@@ -289,7 +295,21 @@ def compile_algorithm(spec: dict, contract: dict, caps: dict, view=None) -> dict
         config["relationshipWeightProperty"] = "'weight'"
     fam = family(name)
     count = project = estimate = None
-    if fam != "similarity":
+    if fam == "similarity":
+        # The size rule of a stream-only similarity: every candidate (a node of the subject's class
+        # outside $deny; with an embedding for cosine), the given node included, so above node_cap
+        # the supervisor refuses (413) and the stream's LIMIT node_cap never cuts; and the
+        # relationships of the subgraph that touch one, both ends outside $deny, each counted once.
+        embedded = f" AND c.{gm.EMBEDDING_KEY} IS NOT NULL" if name == "cosine" else ""
+        count = "\n".join([
+            BUILD,
+            f"MATCH (c:{label}) WHERE NOT c.id IN $deny{embedded}",
+            "WITH count(c) AS nodes",
+            f"OPTIONAL MATCH (s)-[r:{_types(relations)}]->(t) WHERE (s:{label} OR t:{label}) AND "
+            f"{_labels_test('s', classes)} AND {_labels_test('t', classes)} AND NOT s.id IN $deny AND NOT t.id IN $deny",
+            "RETURN nodes, count(r) AS relationships",
+        ])
+    else:
         factor = " * 2" if undirected else ""
         count = "\n".join([
             BUILD,

@@ -167,7 +167,11 @@ writes the count (the size rule, left-out item 24 (b): above `size_rule`, at mos
 `projection_max_nodes` 17,728 and `projection_max_relationships` 62,520, or above `node_cap`: 413
 `algorithm_too_large`), the Cypher-aggregation projection, the estimate, and the stream call with the
 mapping back (`gds.util.asNode`, `$deny` again, the canonical community id = the smallest member id,
-scores and costs as scaled integers at scale 3, `_prov_walls`). The caps are read from
+scores and costs as scaled integers at scale 3, `_prov_walls`). `jaccard` and `cosine` are
+stream-only (owner's decision of 2026-12-25, CMP-66): the count, then the stream alone; `project` and
+`estimate` are null and no text names `$_graph`. Their count covers every candidate the stream may
+compare (the given node included), so the supervisor refuses above `node_cap` and the stream's
+`LIMIT node_cap` never cuts. The caps are read from
 `policy/caps.yaml` once branch 45 adds them; until then the compiler uses those two values.
 
 **The ontology on Neo4j** (`compiler/graphmap.py`): `graph/label_map.json`,
@@ -237,7 +241,7 @@ name, no published port, removed after the run).
 | CMP-18 | `tests/test_checks.py` (the compiled checks and pySHACL agree on a fixture row set) |
 | OLG-15 and the other generated files | `tests/test_outputs.py` |
 | CMP-23 to CMP-47, CMP-51, CMP-62, CMP-64: the Cypher checker, its conformance suite (the hostile cases), the generator, decimals, the slot's allow-list | `tests/test_cypher.py` (fixtures in `tests/fixtures/cypher/`) |
-| CMP-48 to CMP-50, CMP-52, CMP-53, CMP-55, CMP-58, CMP-59: algorithm and traversal templates, label map, deny expansion, export plan, two engines, a whole compile | `tests/test_cypher_algorithms.py` |
+| CMP-48 to CMP-50, CMP-52, CMP-53, CMP-55, CMP-58, CMP-59, CMP-65, CMP-66: algorithm and traversal templates, label map, deny expansion, export plan, two engines, a whole compile | `tests/test_cypher_algorithms.py` |
 | LIB-26 to LIB-28: the shared parser | `libs/ifp_common/tests/test_lib_26_28_cypher.py` (the base image's test stage) |
 
 Measured on the development machine: the unit tests take about four minutes*, the L2 run about a

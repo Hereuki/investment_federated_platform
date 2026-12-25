@@ -2,7 +2,7 @@
   "aggregate": false,
   "algorithm": {
     "concurrency": 1,
-    "count": null,
+    "count": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (c:Issuer) WHERE NOT c.id IN $deny\nWITH count(c) AS nodes\nOPTIONAL MATCH (s)-[r:PEER_OF|SUPPLIES_TO]->(t) WHERE (s:Issuer OR t:Issuer) AND (s:Issuer) AND (t:Issuer) AND NOT s.id IN $deny AND NOT t.id IN $deny\nRETURN nodes, count(r) AS relationships",
     "estimate": null,
     "max_iterations": null,
     "max_levels": null,

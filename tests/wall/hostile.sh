@@ -59,5 +59,15 @@ grep -v '^TURN ' "$OUT/drive.txt" | head -n 20 | sed 's/^/      | /'
 docker logs "$hostile" > "$OUT/hostile.log" 2>&1
 cat "$OUT/hostile.log" "$OUT/drive.txt" | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app judge-hostile
 code=$?
+# Branch 48: the algorithm loop against the lock and the per-session and per-person limits, driven
+# by two Research people through the front door (app/algorithms.py says why not by the hostile
+# agent). Reported as xfail until ALG_GATE=1 (integration/phase-h). ALG_LOOP=0 leaves it out.
+if [ "${ALG_LOOP:-1}" = 1 ]; then
+  docker run --rm -i --network "container:$edge" --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL \
+    --security-opt no-new-privileges:true -e "ALG_LOOPS=${ALG_LOOPS:-12}" "$IMAGE" python -m app alg-drive \
+    > "$OUT/alg.txt" 2>&1
+  tr -d '\r' < "$OUT/alg.txt" | docker run --rm -i --network none -e "ALG_GATE=${ALG_GATE:-0}" "$IMAGE" python -m app judge-alg \
+    || code=1
+fi
 rm -rf "$OUT"
 exit $code

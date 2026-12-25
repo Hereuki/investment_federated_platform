@@ -19,15 +19,15 @@ if [ -z "$peak" ] || [ "$peak" -ge 2147483648 ] || [ "$oom" != "false 0" ]; then
 else
   echo "ONT-17: passed"
 fi
-# NSL-10, supervisor half: the container log holds no deny marker, no password, no parameter.
+# ONT-40, supervisor half: the container log holds no deny marker, no password, no parameter.
 if docker logs "$slot" 2>&1 | grep -E -q 'ENT-RESTRICTED-L2-MARKER|l2-neo4j-password|DETACH DELETE'; then
-  echo "NSL-10 (container log): FAILED"; code=1
+  echo "ONT-40 (container log): FAILED"; code=1
 else
-  echo "NSL-10 (container log): passed"
+  echo "ONT-40 (container log): passed"
 fi
-# NSL-11: the freed slot runs no Java.
+# ONT-42: the freed slot runs no Java.
 java="$(docker exec "$slot" sh -c 'for f in /proc/[0-9]*/cmdline; do head -c 300 "$f" 2>/dev/null | tr "\000" "\n" | head -n 1; done' | grep -c '/java$')"
-echo "NSL-11: Java processes in the freed slot: ${java:-unknown}"
+echo "ONT-42: Java processes in the freed slot: ${java:-unknown}"
 [ "$java" = "0" ] || code=1
 # Stop: on SIGTERM the supervisor stops Neo4j first and ends with exit code 0.
 docker stop -t 40 "$slot" >/dev/null

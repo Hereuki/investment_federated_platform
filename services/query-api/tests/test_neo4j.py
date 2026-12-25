@@ -493,6 +493,26 @@ def test_qry_34_a_build_without_a_neo4j_slot_is_unavailable_never_the_other_engi
     assert neo.instance.slot.queries == []
 
 
+@pytest.mark.parametrize("operation, body", [("semantic_search", {"text": "Halcyon"}),
+                                             ("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})])
+def test_qry_34_a_platform_operation_of_a_contract_on_neo4j_needs_no_ontop_slot(neo, operation, body):
+    """A switched contract's build holds a Neo4j slot and no Ontop slot (registry-api.md 3, the two
+    pools). semantic_search and series_at read the build's tables as its reader and use no slot
+    (4.1), so the build resolves with the contract's engine, never the Ontop default: found by the
+    integration gate (Research's series_at refused build_unavailable)."""
+    build = neo.instance.registry.builds[("risk", "eu-m001", "latest")]
+    build["slot_no"], build["slot_identity"] = None, None
+    response = neo.ask(operation, body)
+    assert response.status_code == 200, response.text
+    assert neo.instance.slot.queries == [] and neo.slot.calls == []
+
+
+def test_qry_34_a_platform_operation_on_neo4j_without_its_neo4j_slot_is_unavailable(neo):
+    neo.instance.registry.builds[("risk", "eu-m001", "latest")]["graph_slot_no"] = None
+    response = neo.ask("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})
+    assert response.status_code == 503 and code_of(response) == "build_unavailable"
+
+
 def test_qry_34_a_re_pointed_slot_is_asked_once_more_then_refused(neo):
     neo.slot.assignments["neo4j-slot-12"]["build_id"] = "b_" + "9" * 32
     response = neo.ask()

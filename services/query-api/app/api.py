@@ -633,8 +633,9 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         """Steps 9 to 12 for a platform operation that reads the build's tables (semantic_search,
         series_at): the build, its labels, the credential file, the age, the policy (kind
         platform, with the build) and the SQL form of the identity probe. These operations do not
-        go through the slot, so the ASK form is not sent (4.1)."""
-        resolved = await resolve(session)                                         # 9
+        go through the slot, so the ASK form is not sent (4.1). The build resolves with the
+        contract's engine: a switched contract's build has a Neo4j slot and no Ontop slot."""
+        resolved = await resolve(session, rt.engines.get(contract, "ontop"))      # 9
         build = resolved["build"]
         state["build_id"] = build["build_id"]
         check_labels(build, session)

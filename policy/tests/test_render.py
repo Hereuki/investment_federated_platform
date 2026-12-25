@@ -178,6 +178,11 @@ def _copy_sources(tmp_path: Path) -> Path:
             target = root / folder / path.parent.name / "contract.yaml"
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
+            # Since branch 45 the renderer reads each operation's kind (operation_kinds) from
+            # templates/<operation>.yaml next to the contract: those files are sources too.
+            for template in (path.parent / "templates").glob("*.yaml"):
+                (target.parent / "templates").mkdir(exist_ok=True)
+                shutil.copyfile(template, target.parent / "templates" / template.name)
     return root
 
 

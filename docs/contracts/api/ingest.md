@@ -49,7 +49,7 @@ any time without loading anything twice.
 | Keys | `private/ingest-batch/assertion.key`; the public folder |
 | Memory limit | 768 MiB |
 | Waits for | `keys-init-<cell>`, `seed-data-<cell>`, `ref-publish` completed; `record-db-<cell>`, `catalog-api-<cell>`, `audit-service-<cell>` healthy |
-| Others wait for it | `tick-ingest`, the steward Ontop endpoints, `first-builds` and `welcome` start only after it exits with code 0 |
+| Others wait for it | `tick-ingest`, the steward Ontop endpoints (until branch 54; they leave the default start in branch 53), `first-builds` and `welcome` start only after it exits with code 0; from branch 46 also the two steward loaders (A14) |
 
 Who may call it: nobody. It has no listener.
 
@@ -257,6 +257,23 @@ error; products with `ingest.mode: stream` have no landing folder.
 | `record-db` | waits; then exit 3. During a batch: that batch is rolled back and marked failed |
 | landing volume empty | exit 0 with a warning; nothing to load |
 
+### A14. The steward reload trigger (drawing 07, from branch 46)
+
+The steward instances of drawing 07 serve **copies** of the record's current slice, not the
+record in place. A copy is made by the two steward loaders (`api/jobs.md`, section 7). This job
+triggers them; it does not call them and holds no steward credential.
+
+| Item | Rule |
+|---|---|
+| The trigger | Compose order: `steward-loader-ro-<cell>` and `steward-loader-allwalls-<cell>` wait for `ingest-batch-<cell>` completed. So every run of this job is followed by both loaders: at every start, and when a person runs a batch again with `docker compose up ingest-batch-<cell> steward-loader-ro-<cell> steward-loader-allwalls-<cell>` |
+| What the loaders compare | the source stamp: the largest `recorded_at` (and the `batch_id` of that row) over the `stw` views their role may read (`data-model.md`, 2.9). This job writes `recorded_at` and `batch_id` on every appended row already; no new column, table or view is needed, and neither steward role gets a right on `ctl` |
+| A run that loads nothing new | no row gets a later `recorded_at` (a file already loaded is skipped by its hash), so the loaders find the same stamp and write nothing, unless the newest copy was loaded on an earlier day (the current slice moved) |
+| A run that loads a batch | the loaders write a fresh copy into the standby sub-path; the standby instance loads it; `steward-query` then sends new queries to it (the ready instance with the newer load stamp) and the older instance drains |
+| Exit code of this job | unchanged. A run that ends with a code other than 0 does not trigger the loaders (Compose waits for "completed", code 0); the copies stay as they were until the next run that ends with 0 |
+
+Until branch 53 the loaders and the steward instances are in the profile `steward-neo4j`; the
+steward endpoints over the record in place (Ontop, until branch 54) need no trigger.
+
 ---
 
 ## Part B - `seed-data-<cell>` and `ref-publish`
@@ -363,6 +380,7 @@ cell's start with a clear message in this job's log.
 | 23 | product without availability dates (`internal.engagements`) | `known_at` = the batch's start |
 | 24 | quarantine rights | `ingest_writer` cannot read the quarantine; only `steward_allwalls` can |
 | 25 | logs and audit fields | no row content |
+| 25a | the steward reload trigger (L3 in a test project with the profile `steward-neo4j`, branch 46; on the default start, branch 53): a new landing file, then `docker compose up ingest-batch-<cell> steward-loader-ro-<cell> steward-loader-allwalls-<cell>` | a new batch; both loaders write a copy into their standby sub-path; the standby instances load it; `steward-query` moves to them. The same command with no new file writes no copy |
 
 `services/seed-data/tests/`:
 
@@ -399,3 +417,6 @@ cell's start with a clear message in this job's log.
   database's wall check is a barrier of its own.
 - An internal product behind no wall and without an approval keeps the reason code
   `missing_wall_tag` with `reason_detail` `public_approved_by`; no new code was added.
+- (Branch 41, drawing 07) The steward reload trigger is Compose order, not a call: the two steward
+  loaders wait for this job, and compare the newest `recorded_at` they can read. This job gains no
+  network, no credential and no code for it.

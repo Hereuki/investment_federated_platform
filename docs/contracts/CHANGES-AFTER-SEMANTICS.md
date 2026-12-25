@@ -1,5 +1,10 @@
 # Changes after the semantics alignment
 
+> **Drawing 07 (2026-12-25).** This is a history file. Where it says Ontop, SPARQL, the steward
+> endpoints or the translator, it describes the design that holds until branch 54, when Neo4j has
+> replaced Ontop (`docs/design/decisions.md` 4a; `docs/plan/delivery-plan.md`, phase H). The current
+> contracts say which parts go in branch 54.
+
 The ontology, the data products and the agent folders were written from the contracts. Their
 writers, reviewers and fixers left open points: places where the contracts were silent, wrong or
 did not fit each other. This file records every open point with its decision. The decisions are

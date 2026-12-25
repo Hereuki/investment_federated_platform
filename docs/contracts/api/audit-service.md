@@ -308,6 +308,11 @@ Response `201` - the receipt:
 | `envelope_ids` | array of strings | |
 | `anchored` | boolean | an anchor at or after `seq` exists |
 | `anchor_seq` | integer or null | the first such anchor |
+| `queries` | array | from branch 45: one entry per envelope of `envelope_ids`, taken from the `fields` of the `query.closed` event that recorded it (no payload is read): `envelope_id`, `operation`, `kind`, `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `caps`, `steps_reached`, `completion_state` (`complete`, `stopped` or null). A query recorded before branch 45 gives an entry with these members null except `envelope_id`, `operation` and `kind` |
+
+The `queries` part answers "how was this computed": which engine and versions, on which slot,
+with which seed and caps, and whether a traversal completed or stopped at the budget after how
+many steps (drawing 07, the receipt). It never holds a parameter, a fact value or the deny list.
 
 Example:
 
@@ -338,7 +343,13 @@ Example:
   "answer_hmac": "Zt8v0nYp1mHq7uV9sXw2bD4fG6jL8zQ0rT1yU3iO5aM",
   "envelope_ids": ["env_6a1c3e5f7b9d4f2a8c0e1b3d5f7a9c1e"],
   "anchored": false,
-  "anchor_seq": null
+  "anchor_seq": null,
+  "queries": [ { "envelope_id": "env_6a1c3e5f7b9d4f2a8c0e1b3d5f7a9c1e",
+                 "operation": "risk/fund_holding_weight", "kind": "graph",
+                 "engine": "neo4j", "engine_version": "5.26.35", "gds_version": "2.13.16",
+                 "slot_identity": "neo4j-slot-03", "seed": 42,
+                 "caps": { "budget_seconds": 20, "node_cap": null, "size_rule": null },
+                 "steps_reached": null, "completion_state": null } ]
 }
 ```
 
@@ -556,8 +567,8 @@ service sends are stated in that service's own contract.
 | `run.closed` | `llm-gateway` | A | `pair_of` | `status`, `steps`, `envelope_count`, `citation_count`, `unresolved_citations` | - |
 | `model.call.opened` | `llm-gateway` | A+S | `decision_id` | `step_no`, `route`, `backend`, `model`, `rule`, `data_resident`, `data_synthetic`, `cell_synthetic_demo`, `envelope_count` | `prompt` (json) |
 | `model.call.closed` | `llm-gateway` | A | `pair_of` | `step_no`, `stop_reason`, `answered_by_model`, `input_tokens`, `output_tokens`, `duration_ms`, `vendor_status`, `vendor_error_type` | `response` (json) |
-| `query.opened` | a query API instance | A+S | `operation` | `surface`, `caller`, `instance` | `parameters` (json) |
-| `query.closed` | a query API instance | A | `pair_of`; `build_id`, `decision_id` (added here, see 4.4) | `envelope_id` (null when none was made), `kind`, `fact_count`, `truncated`, `template_version`, `duration_ms`, `standing_restriction_notice` | `envelope` (json), with the data subjects in `subjects` |
+| `query.opened` | a query API instance | A+S | `operation` | `surface`, `caller`, `instance`; for a steward query `kind` (`steward_sparql` until branch 54, or `steward_cypher`) | `parameters` (json): the request body; for a steward query its text (SPARQL until branch 54, or Cypher), which goes nowhere else |
+| `query.closed` | a query API instance | A | `pair_of`; `build_id`, `decision_id` (added here, see 4.4) | `envelope_id` (null when none was made), `kind`, `fact_count`, `truncated`, `template_version`, `duration_ms`, `standing_restriction_notice`; from branch 45 also `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached`, `caps` (object: `budget_seconds`, `node_cap`, `size_rule`) (`api/query-api.md`, section 10) | `envelope` (json), with the data subjects in `subjects` |
 | `answer.filed` | itself (5.2) | | | `envelope_ids`, `question_ref`, and the request's `fields` | `answer` |
 | `answer.reopened` | itself (5.4), with `stage` = `released`; and `ask-service` (A+S), with what the person was shown | A+S | - | itself: `answer_ref`, `purpose`, `stage`. `ask-service`: `answer_ref`, `state` | - |
 | `feedback.recorded` | `ask-service` | A | `actor`, `turn_id`, `conversation_id`, `wall_scope` | `answer_ref`, `rating`, `category`, `incident` | - |
@@ -692,6 +703,9 @@ It opens the file in append mode only and never truncates or rewrites it.
 | 33 | opened event with no closed event, older than the grace period | `verify` reports `unclosed_opened` |
 | 34 | `audit-anchor`: lower `seq`; same `seq` with other hash; caller other than `audit-service` | 409 `anchor_out_of_order`; 409 `anchor_conflict`; 403 `caller_not_allowed` |
 | 35 | start | a `release.loaded` event of `audit-service` exists after every start |
+| 36 | (branch 45) `query.closed` with `engine`, `engine_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached` and `caps`; then a filed answer citing its envelope; a `caps` object four levels deep | 201; the receipt's `queries` entry holds the same values; 422 `fields_not_content_free` |
+| 37 | (branch 45) a receipt of an answer whose envelope was recorded before branch 45 | `queries` entry with `engine` and the other new members null |
+| 38 | (branch 46, test project) a steward Cypher query | `query.opened` has `fields.kind` `steward_cypher` and the Cypher text as its `parameters` payload; no field holds query text |
 
 ## Choices made here
 
@@ -724,3 +738,10 @@ It opens the file in append mode only and never truncates or rewrites it.
   anchor does not stop events either.
 - No idempotency across restarts: the key is remembered in memory for 120 seconds.
 - `audit-anchor` is specified here (section 9) because no separate file was assigned to it.
+- (Branch 41, drawing 07) The receipt shows how each envelope was computed (engine, versions,
+  slot, seed, caps, steps, complete or stopped), read from the `fields` of `query.closed`; the
+  `caps` object stays within the three levels of 4.2. The Cypher text of a steward query is a
+  payload of `query.opened`, as SPARQL is (until branch 54).
+- (Branch 41) The registry's membership record (the entity ids of each build) is not in the
+  audit trail and never in an event: it is kept by `registry-api` as long as this trail keeps the
+  build's envelopes (left-out items 1 and 6), so erasure must cover both stores.

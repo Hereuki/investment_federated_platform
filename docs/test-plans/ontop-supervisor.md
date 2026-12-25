@@ -1,5 +1,10 @@
 # Test plan - Ontop image and its supervisor
 
+**Until branch 54.** Drawing 07 replaces Ontop by Neo4j. This plan stays in force, as written, for
+the Ontop slots and the two steward endpoints until branch 54 removes them (the steward endpoints
+leave the default start in branch 53). Its successor is `neo4j-supervisor.md`, which keeps the ONT ids
+of the cases that carry over and lists the cases that go in 54.
+
 | | |
 |---|---|
 | Element | The derived Ontop image: Ontop 5.5.0 (pinned by fingerprint), the PostgreSQL driver and the in-house **supervisor** (Python). Runs as `ontop-slot-01..10-<cell>` and as `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` |

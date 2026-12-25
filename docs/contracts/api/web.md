@@ -233,6 +233,20 @@ A fact of a total names no entity and no record (`tokens.md`, 4.4): its `subject
 source fields are null. The Facts tab shows "-" for source data product, owner, dates and
 quality score of such a fact; the Graph tab draws no node for it.
 
+**Graph operations** (drawing 07; built in branch 48, when Research answers the graph questions).
+The envelopes of the kinds `traversal` and `algorithm` carry two things the tabs show
+(`tokens.md`, 4.3 and 4.4):
+
+| Envelope field | Facts tab | Graph tab |
+|---|---|---|
+| `facts[].marks` holds `derived` | the label "derived" beside the fact, with the hint "computed from the facts it cites; it carries the walls of all of them" | the node or link drawn with a dashed line |
+| `facts[].marks` holds `model-derived` (embedding similarity) | the label "model-derived" (it replaces "derived"), with the hint "similarity computed by a model from the graph's shape; only the two items are cited" | a dotted link between the two cited nodes, labelled with the column name; no other node |
+| `completion.state` is `stopped` | one line above the envelope's facts: "Stopped at the budget, N steps reached." (N = `completion.steps_reached`; reason `node_cap`: "Stopped at the node limit, N steps reached.") | the same line above the picture |
+| `completion.state` is `complete` | nothing extra | nothing extra |
+
+A fact without `marks` (an envelope stored before branch 45) is shown as before. The words are
+kept in `src/text/marks.ts`, next to the Withheld sentences.
+
 **An old turn** is read with `GET /api/v1/turns/{turn_id}` and drawn by `content_state`:
 
 | `content_state` | Shown |
@@ -290,9 +304,9 @@ of `oversight-service` is the authority for them and for their bodies.
 | `/steward/data-products` | Data products: owner, contract, quality, freshness | `GET /api/v1/steward/data-products` |
 | `/steward/data-products/:id` | One data product with its lineage | `GET /api/v1/steward/data-products/{id}` |
 | `/steward/contracts` | Agent contracts and their approved operations (read-only) | `GET /api/v1/steward/contracts`, `GET /api/v1/steward/contracts/{contract}` |
-| `/steward/builds` | Live views: agent, context, time pair, age, slot | `GET /api/v1/steward/builds` |
+| `/steward/builds` | Live views: agent, context, time pair, age, slot (from branch 44 the slot of each pool: the Ontop slot until branch 54, the Neo4j slot from `graph_slot_identity`) | `GET /api/v1/steward/builds` |
 | `/steward/feedback` | Feedback queue: turn id, rating, category, date. No text | `GET /api/v1/steward/feedback` |
-| `/steward/console` | Query console: pick an approved steward operation and its parameters; the result is shown as a Facts table. A switch "All walls" is offered. For a data steward it needs an approved request: the screen lists the person's own approved, still valid all-walls approvals (from `/steward/approvals`) to choose from, and a link "Request all-walls access" when there is none. The chosen `approval_id` is sent with the query | `GET /api/v1/steward/console/operations`, `POST /api/v1/steward/console/queries` |
+| `/steward/console` | Query console: pick an approved steward operation and its parameters; the result is shown as a Facts table. A switch "All walls" is offered. For a data steward it needs an approved request: the screen lists the person's own approved, still valid all-walls approvals (from `/steward/approvals`) to choose from, and a link "Request all-walls access" when there is none. The chosen `approval_id` is sent with the query. The query language is the one operation the list offers: SPARQL until branch 54, Cypher when `oversight-service` offers `cypher` (drawing 07; from branch 46 in a test project, from branch 53 in the default start); the screen labels the text box with the operation's `summary` and holds no setting of its own. With `cypher`, every answer shows above the table "Copy of the records loaded at <copy_loaded_at>, UTC" and, in a session that is not all-walls, the fixed note "Rows about restricted entities are not shown." | `GET /api/v1/steward/console/operations`, `POST /api/v1/steward/console/queries` |
 | `/steward/approvals` | "My requests": the person's own approval requests with kind, reason, status, who decided and until when an approval is valid. A button "Request all-walls access" opens a form with one field, the reason (one of the six reason codes of `tokens.md`, 5.2, shown as a list), and posts `{ "kind": "all_walls_session", "target": {}, "reason_code": "<code>" }`. "Cancel" on a pending or approved request of one's own. The screen states: "A compliance officer must approve each request. An approval lasts 30 minutes." This is how a data steward, who cannot open the Oversight area, asks for all-walls access | `GET /api/v1/oversight/approvals` (the platform returns the person's own requests to a steward), `POST /api/v1/oversight/approvals`, `POST /api/v1/oversight/approvals/{approval_id}/cancel` |
 
 ### 5.9 Oversight area (`/oversight/...`)
@@ -454,6 +468,8 @@ real front door at `http://localhost:8080`, `:8081`, `:8082`.
 | W14 | the switch for a context whose `cross_region` is `[]` (`rob.risk`), and with a fixed time pair | not shown; `cross_region: null` is sent |
 | W15 | (e2e) all-walls with two people: `stella.steward` opens `/steward/approvals`, requests all-walls access; `carl.compliance` approves it on `/oversight/approvals`; Stella runs a console query with "All walls" and that approval | the request shows as pending, then approved with a time limit; the query returns rows behind walls; before the approval the same query shows `all_walls_not_approved` |
 | W16 | the request forms of 5.9: add a restriction, lift one, erasure | each posts the body of 5.9; no form has a free-text field |
+| W17 | (branch 48) an answer with a fact marked `derived`, one marked `derived` and `model-derived`, and a traversal envelope with `completion.state` `stopped`, `steps_reached` 3 | the labels "derived" and "model-derived" on the Facts tab; a dashed and a dotted link on the Graph tab; "Stopped at the budget, 3 steps reached." above the facts and the picture; a stored fact without `marks` drawn as before |
+| W18 | (branch 46 in a test project; branch 53 on the default start) the console when the operation list offers `cypher`: a query by `stella.steward` | the text box carries the Cypher summary; the answer shows "Copy of the records loaded at ..., UTC" and the note about restricted entities; with "All walls" and an approval the note is not shown |
 
 **Each refusal**
 
@@ -511,3 +527,7 @@ real front door at `http://localhost:8080`, `:8081`, `:8082`.
 - A data steward asks for all-walls access on a screen of the Steward area (`/steward/approvals`),
   because the Oversight area is for compliance officers only.
 - Request forms have no free-text field: entities, ids and a reason from a fixed list.
+- (Branch 41, drawing 07) The marks `derived` and `model-derived` and the "stopped at the budget"
+  line are drawn from the envelope alone (built in branch 48). The console's query language comes
+  from the operation list, so the application has no steward engine setting; a Cypher answer
+  always shows the copy's load time.

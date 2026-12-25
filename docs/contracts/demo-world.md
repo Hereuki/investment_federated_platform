@@ -51,7 +51,7 @@ Every scope also sees rows behind no wall. "Public" means "behind no wall".
 ## 3. Standing builds, agent containers and slots
 
 Eight standing builds per cell, one agent container each (16 builds and 16 running Ontop
-containers in all; 10 slots per cell, so 2 are spare).
+containers in all, until branch 54, then 16 Neo4j slots; 10 slots per cell, so 2 are spare).
 
 | # | Agent | Scope | Agent container | Surface | Holds resident rows | Model route, no API key | Model route, API key set |
 |---|---|---|---|---|---|---|---|

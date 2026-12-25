@@ -1,5 +1,10 @@
 # Changes after the review of the contracts
 
+> **Drawing 07 (2026-12-25).** This is a history file. Where it says Ontop, SPARQL, the steward
+> endpoints or the translator, it describes the design that holds until branch 54, when Neo4j has
+> replaced Ontop (`docs/design/decisions.md` 4a; `docs/plan/delivery-plan.md`, phase H). The current
+> contracts say which parts go in branch 54.
+
 The contracts in this folder were written by four writers. Two reviewers then checked them: one
 looked for places where two files disagree ("fit"), the other for requirements of the design
 that no contract covered ("coverage"). They reported 46 findings: 5 blockers, 26 major and 15

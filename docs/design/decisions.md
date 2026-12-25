@@ -88,7 +88,8 @@ Terms used below, each defined once:
 
 - D15 (Ontop over an embedded store in the former "Option A") is moot: there is no embedded-store option any more.
 - D12 (a two-week timing test on Trino) no longer blocks anything.
-- Live Ontop per build (D11) x five agents x wall scopes x two cells means many Ontop containers. The design
+- Live Ontop per build (D11) x five agents x wall scopes x two cells means many Ontop containers (this holds
+  until branch 54, when Ontop is removed; section 4a and the Neo4j consequence below). The design
   must state the number for the demo data set and cap it. It does (see [design.md](design.md), section 7.6):
   - Per cell, 12 containers are declared from the Ontop image: a pool of 10 slots (8 serve the standing
     builds, 2 are spare) plus 2 steward endpoints over the record tables.
@@ -97,6 +98,18 @@ Terms used below, each defined once:
   - The cap is the pool: 10 live builds per cell.
   - Memory: 1 GB limit each, so about 10 GB of limits per cell for running translators* (* = an estimate,
     not yet measured).
+- One Neo4j instance per live build (D11 kept in spirit, section 4a) means as many Neo4j containers, stated
+  in the same way ([design.md](design.md), section 7.6; `docs/contracts/topology.md` sections 7.1 and 9):
+  - Per cell, from branch 54: 10 Neo4j slots (8 serve the standing builds, 2 are spare) plus 4 steward
+    instances (2 copies of the record, `steward_ro` and `steward_allwalls`, each active and standby; no GDS).
+    An idle slot runs no Java.
+  - During the migration (branches 44 to 53): 2 extra Neo4j spare slots per cell outside the cap, and during
+    one agent's switch a second slot for each of its live builds; the Ontop pool shrinks as each agent
+    switches. At most 14 slot containers per cell, at a switch's gate.
+  - The cap stays the pool: 10 live builds per cell.
+  - Memory (accepted by the owner 2026-12-25, measured in branch 40): 2,048 MiB per slot, 1,152 MiB per
+    steward instance; the ceiling of the default start 74,752 MiB (73.0 GiB) after branch 54; 81 GiB of
+    memory for Docker during the migration (the sum of limits at branch 53's gate), 73 GiB after it.
 
 ## 4a. Decisions of 25 December 2026: Neo4j replaces the virtual graph
 

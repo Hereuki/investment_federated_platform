@@ -317,7 +317,7 @@ service):
 | 16 | `live-db` down | history committed; offsets not committed until the latest values are written |
 | 17 | **barrier**: `live_reader` with `ifp.walls = '{}'` | sees the five public series, not `MARK-PRT-EU-M001`; with `'{M-EU-001}'` it sees all six; with no setting it sees nothing |
 | 18 | **barrier**: `live_reader` tries `INSERT` or `UPDATE`; `tick_writer` tries `UPDATE` on `ts.tick` | refused by the database |
-| 19 | **barrier**: network | `tick-ingest` cannot open a connection to `serving-db` or to any Ontop slot (not on those networks) |
+| 19 | **barrier**: network | `tick-ingest` cannot open a connection to `serving-db` or to any Ontop slot (until branch 54) or Neo4j slot (not on those networks) |
 | 20 | start | `release.loaded` written; migrations applied once |
 | 21 | logs and audit fields | no tick value |
 

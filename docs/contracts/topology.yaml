@@ -1318,6 +1318,12 @@ cell:
         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
         KAFKA_LOG_DIRS: /var/lib/kafka/data
         KAFKA_LOG_RETENTION_HOURS: "24"
+        # The idle-connection reaper closes the broker's own forwarding channel to its controller
+        # about 10 minutes after start and NetworkClient logs "Node 1 disconnected." at INFO, after
+        # the welcome text (JWL-08). That logger goes to WARN; every other line stays. The image's
+        # KafkaDockerWrapper writes it into /opt/kafka/config/log4j2.yaml at start (checked on
+        # apache/kafka:4.4.0).
+        KAFKA_LOG4J_LOGGERS: "org.apache.kafka.clients.NetworkClient=WARN"
 
     - name: tick-replay-<cell>
       kind: service

@@ -78,7 +78,7 @@ model servers (`local-llm`, `embedding`) are started on port 8000 too. The excep
 | `api-door-<cell>` | 8090 (EU), 8091 (US) |
 
 **What every in-house container has in common.** In-house means: built in this repository from
-`ifp/python-base` (directly, or through `ifp/agent-runtime`), and `ifp/ontop` (until branch 54), which runs the
+`ifp/python-base` (directly, or through `ifp/agent-runtime`), and `ifp/neo4j-slot`, which runs the
 in-house supervisor (`topology.yaml`, `conventions.in_house_base` and the image entries).
 
 | Item | Value |
@@ -111,7 +111,7 @@ comments.
 | `ifp/portal` | `ifp/python-base` | `portal-<cell>`, `portal-migrate-<cell>` |
 | `ifp/agent-runtime`, `ifp/agent-<agent>` | `ifp/python-base`, then the runtime | the agent containers |
 | `ifp/postgres` | `pgvector/pgvector:1.0.0-pg18` | every database server; `IFP_DB_ROLE` picks the first-start scripts (`data-model.md`, section 1) |
-| `ifp/ontop` | `ontop/ontop:5.5.0` | slots and steward endpoints; adds the PostgreSQL driver 42.7.15 and the Python supervisor. Ontop, until branch 54 (section 9 has its successor `ifp/neo4j-slot`) |
+| `ifp/neo4j-slot` | `neo4j:5.26.35-community` | the Neo4j slots and the steward instances; adds GDS 2.13.16 and the Python supervisor (`services/neo4j-supervisor/`; section 9.6) |
 | `ifp/opa` | `openpolicyagent/opa:1.23.3` | `opa-<cell>`; holds the policy bundle |
 | `ifp/keycloak` | `quay.io/keycloak/keycloak:26.8.4` | `keycloak`; holds the realm file |
 | `ifp/edge`, `ifp/api-door` | `caddy:2.11` (the React files are built with `node:26-alpine`) | the doors |
@@ -237,18 +237,18 @@ The eight agent containers of a cell, and the network each one sits on:
 | `agent-trading-m001-<cell>` | trading | `<cell>-m001` | REST | `<cell>-agent-trading-m001` |
 | `agent-ops-public-<cell>` | ops | `<cell>-public` | MCP | `<cell>-agent-ops-public` |
 
-**Zone `serving`.** Where builds live and are read. A build is one projection of the graph for one agent, one wall scope, one region and one time pair, written into its own schema of `serving-db-<cell>`. Each live build is served by one Ontop slot (Ontop translates SPARQL into SQL). Ontop serves until branch 54; from branch 44 Neo4j slots join, agent by agent (section 9).
+**Zone `serving`.** Where builds live and are read. A build is one projection of the graph for one agent, one wall scope, one region and one time pair, written into its own schema of `serving-db-<cell>`. Each live build is served by one Neo4j slot: the build's own Neo4j instance behind the slot supervisor, which runs compiled templates by id only (drawing 07; section 9).
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
 | `serving-db-<cell>` | service | `ifp/postgres` | 768 | postgres | `<cell>-serving-db` | Holds the build tables agents read and their vectors: one schema and one reader role per build. |
-| `ontop-slot-<nn>-<cell>` | service x 2, the spares only (10 until branch 47, 8 until branch 49, 6 until branch 50, 4 until branch 51, 3 until branch 52, section 9.2) | `ifp/ontop` | 1024 each | ontop | `<cell>-serving`, `<cell>-serving-db` | One translator per live build (SPARQL in, SQL out). The supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Idle slots run no Java. Ontop, until branch 54. |
+| `neo4j-slot-<nn>-<cell>` | service x 10 | `ifp/neo4j-slot` | 2048 each | neo4j | `<cell>-serving` | One Neo4j instance per live build behind the slot supervisor. Neo4j listens on 127.0.0.1:7687 only; the supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Runs compiled templates by id only. Idle slots run no Java. |
 | `embedding-<cell>` | service | `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10` | 768 | tei | `<cell>-embed` | Turns text into 384-number vectors with one shared model (bge-small-en-v1.5), so build and search always match. |
 | `projection-builder-<cell>` | service | `ifp/projection-builder` | 768 | in_house | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | EP2. Takes build requests from the registry queue one at a time: select (wall scope and region first), weight, analyse, embed, publish to a free slot, test, switch. |
 | `first-builds-<cell>` | job | `ifp/first-builds` | 64 | - | `<cell>-control` | Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0. |
 
-The ten slots were `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` (Ontop, until branch 54; the pool shrinks as agents switch, section 9.2: since branch 52, `ontop-slot-01` and `-02`, the spares only: every standing build is on a Neo4j slot). Eight served the standing
-builds; two are spare, for builds on request and for switching a build without downtime.
+The ten slots are `neo4j-slot-01-<cell>` ... `neo4j-slot-10-<cell>`, all inside the cap
+(`caps.slots_per_cell`, 10). Eight serve the standing builds; two are spare, for builds on request and for switching a build without downtime.
 Which slot serves which build is not fixed: `projection-builder-<cell>` writes each slot's
 assignment file (`tokens.md`, section 6).
 
@@ -269,13 +269,14 @@ assignment file (`tokens.md`, section 6).
 | `live-db-<cell>` | service | `ifp/postgres` | 128 | postgres | `<cell>-live-db` | Latest tick values only, in a small database of its own, under row-level security. |
 | `tick-ingest-<cell>` | service | `ifp/tick-ingest` | 128 | in_house | `<cell>-stream`, `<cell>-record`, `<cell>-live-db`, `<cell>-control` | EP1 for ticks. Reads ticks, validates, tags (walls, residency, receipt time), appends to tick history and updates the latest-value table; one audit event per window. |
 
-**Zone `steward`.** The steward route: free-form, read-only queries for data stewards and compliance officers over the record tables in place, and the service behind the steward and oversight screens. Nothing here is on an agent network.
+**Zone `steward`.** The steward route: free-form, read-only queries for data stewards and compliance officers over the two steward copies of the record (section 9.2), and the service behind the steward and oversight screens. Nothing here is on an agent network.
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `steward-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only queries for stewards and compliance: Cypher on the steward copies of the Neo4j steward instances from branch 53 (`STEWARD_ENGINE=neo4j`, section 9; SPARQL on the steward Ontop endpoints before). The only caller of the steward instances; not on any agent network. |
-| `ontop-steward-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall. Ontop, until branch 54 (left the default start in branch 53: the cell template no longer holds it). |
-| `ontop-steward-allwalls-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim. Ontop, until branch 54 (left the default start in branch 53: the cell template no longer holds it). |
+| `steward-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only queries for stewards and compliance: Cypher on the steward copies of the four Neo4j steward instances (section 9.2). The only caller of the steward instances; not on any agent network. |
+| `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>` | service x 2 | `ifp/neo4j-slot` | 1152 each | neo4j | `<cell>-steward` | The `steward_ro` copy (rows behind no wall, no quarantine) behind the supervisor in steward mode; active and standby (section 9.2). |
+| `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` | service x 2 | `ifp/neo4j-slot` | 1152 each | neo4j | `<cell>-steward` | The `steward_allwalls` copy (every row and the quarantine); the supervisor admits only sessions carrying a valid, unexpired all-walls claim. |
+| `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | job x 2 | `ifp/steward-loader` | 256 | - | `<cell>-record-steward` | Read the steward views as `steward_ro` or `steward_allwalls` and write the copy for their two instances (section 9.2). |
 | `oversight-service-<cell>` | service | `ifp/oversight-service` | 128 | in_house | `<cell>-control` | Steward and oversight actions: two-person approvals, all-walls steward sessions, adding or removing a restriction, steward console queries, audit reference look-up, erasure requests. Keeps no data of its own. |
 
 **Zone `systems`.** The way in for other internal systems (dashboards, notebooks, applications): a separate door on the host, a separate query API instance, and one sample system.
@@ -359,11 +360,11 @@ shares a network with it. Rules:
 | `<cell>-control` | `<prefix>.7.0/24` | yes | `ask-service-<cell>`, `session-service-<cell>`, `opa-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `query-api-<cell>`, `steward-query-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `llm-gateway-<cell>`, `oversight-service-<cell>`, `audit-service-<cell>`, `projection-builder-<cell>`, `ingest-batch-<cell>`, `tick-ingest-<cell>`, `first-builds-<cell>`, `wall-tests-<cell>` | Platform services talking to each other. Agents and the portal are not members. Who may call whom on it is fixed by allowed_calls and enforced by each callee. |
 | `<cell>-platform-db` | `<prefix>.8.0/24` | yes | `platform-db-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `session-service-<cell>`, `ask-service-<cell>` | Bookkeeping data; each service reaches only its own database. |
 | `<cell>-embed` | `<prefix>.9.0/24` | yes | `embedding-<cell>`, `query-api-<cell>`, `ask-service-<cell>`, `projection-builder-<cell>` | The shared embedding model. |
-| `<cell>-serving` | `<prefix>.10.0/24` | yes | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (2)`, `neo4j-slot-<nn>-<cell> (10)` | SPARQL to the slots (Ontop, until branch 54; the Neo4j slots join from branch 44, section 9.3). Each slot's supervisor still checks the caller and the session. |
-| `<cell>-serving-db` | `<prefix>.11.0/24` | yes | `serving-db-<cell>`, `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (2)` | Build tables. The Ontop slots are members until branch 54; Neo4j slots never join it. |
+| `<cell>-serving` | `<prefix>.10.0/24` | yes | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `neo4j-slot-<nn>-<cell> (10)` | Compiled templates to the slots (`POST /v1/run`). Each slot's supervisor still checks the caller and the session. |
+| `<cell>-serving-db` | `<prefix>.11.0/24` | yes | `serving-db-<cell>`, `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>` | Build tables (the staging schema of each build). A Neo4j slot reads no database and is not a member. |
 | `<cell>-record` | `<prefix>.12.0/24` | yes | `record-db-<cell>`, `projection-builder-<cell>`, `ingest-batch-<cell>`, `tick-ingest-<cell>` | The record tables. The query API instances and the slots are not members. |
-| `<cell>-record-steward` | `<prefix>.13.0/24` | yes | `record-db-<cell>`, `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | The two steward loaders read the steward views (from branch 53; before, the steward Ontop endpoints read the record tables in place, section 9.3). |
-| `<cell>-steward` | `<prefix>.14.0/24` | yes | `steward-query-<cell>`, `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>`, `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` | The steward route. steward-query is the only caller. The Ontop members left in branch 53, when the four Neo4j steward instances joined the default start. |
+| `<cell>-record-steward` | `<prefix>.13.0/24` | yes | `record-db-<cell>`, `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | The two steward loaders read the steward views (section 9.3). |
+| `<cell>-steward` | `<prefix>.14.0/24` | yes | `steward-query-<cell>`, `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>`, `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` | The steward route. steward-query is the only caller. |
 | `<cell>-audit` | `<prefix>.15.0/24` | yes | `audit-service-<cell>`, `audit-db-<cell>` | Only the single writer touches audit storage. |
 | `<cell>-anchor` | `<prefix>.16.0/24` | yes | `audit-service-<cell>`, `audit-anchor-<cell>` | Anchor lines from the audit service to the anchor keeper. |
 | `<cell>-stream` | `<prefix>.17.0/24` | yes | `kafka-<cell>`, `tick-replay-<cell>`, `tick-ingest-<cell>` | The tick path. |
@@ -415,7 +416,7 @@ A volume is a named Docker volume. Rules:
 | `<cell>-audit-db-data` | `audit-db-<cell>` | - | the audit trail |
 | `<cell>-kafka-data` | `kafka-<cell>` | - | the tick topic log |
 | `<cell>-keys` | `keys-init-<cell>` | every in-house service of the cell, by sub-path, xregion-broker | `private/<identity>/` and public/ (layout in tokens.md, section 1.4) |
-| `<cell>-slots` | `projection-builder-<cell>` | `ontop-slot-<nn>-<cell>` (until branch 54), each its own sub-path `slot-<nn>`; from branch 44 also `neo4j-slot-<nn>-<cell>`, sub-path `neo4j-slot-<nn>` (section 9.4) | `slot-<nn>/assignment.json` (tokens.md, section 6); for a Neo4j slot `neo4j-slot-<nn>/assignment.json` and `neo4j-slot-<nn>/export/` |
+| `<cell>-slots` | `projection-builder-<cell>` | `neo4j-slot-<nn>-<cell>`, each its own sub-path `neo4j-slot-<nn>` (section 9.4) | `neo4j-slot-<nn>/assignment.json` (tokens.md, section 6.1) and `neo4j-slot-<nn>/export/` |
 | `<cell>-build-creds` | `projection-builder-<cell>` | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>` | `<build_id>.json` per live build (tokens.md, section 6) |
 | `<cell>-landing` | `seed-data-<cell>` | `ingest-batch-<cell>` | this cell's synthetic regional data products as landing files |
 | `<cell>-audit-anchor` | `audit-anchor-<cell>` | - | anchor.log, one line per anchored chain hash |
@@ -466,7 +467,7 @@ exist.
 | `local-llm-<cell>` | `model-fetch` (completed) |
 | `agent-<agent>-<scope>-<cell>` | `keys-init-<cell>` (completed) |
 | `serving-db-<cell>` | nothing |
-| `ontop-slot-<nn>-<cell>` (until branch 54) | `volumes-init-<cell>` (completed), `keys-init-<cell>` (completed) |
+| `neo4j-slot-<nn>-<cell>` | `volumes-init-<cell>` (completed), `keys-init-<cell>` (completed) |
 | `embedding-<cell>` | `model-fetch` (completed) |
 | `projection-builder-<cell>` | `keys-init-<cell>` (completed), `volumes-init-<cell>` (completed), `record-db-<cell>` (healthy), `serving-db-<cell>` (healthy) |
 | `first-builds-<cell>` | `keys-init-<cell>` (completed), `volumes-init-<cell>` (completed), `ingest-batch-<cell>` (completed), `registry-api-<cell>` (healthy), `projection-builder-<cell>` (healthy), `embedding-<cell>` (healthy), `opa-<cell>` (healthy), `catalog-api-<cell>` (healthy), `audit-service-<cell>` (healthy), `session-service-<cell>` (healthy) |
@@ -478,8 +479,8 @@ exist.
 | `live-db-<cell>` | nothing |
 | `tick-ingest-<cell>` | `keys-init-<cell>` (completed), `kafka-<cell>` (healthy), `record-db-<cell>` (healthy), `live-db-<cell>` (healthy), `ingest-batch-<cell>` (completed), `audit-service-<cell>` (healthy) |
 | `steward-query-<cell>` | `keys-init-<cell>` (completed) |
-| `ontop-steward-<cell>` (until branch 54) | `keys-init-<cell>` (completed), `record-db-<cell>` (healthy), `ingest-batch-<cell>` (completed) |
-| `ontop-steward-allwalls-<cell>` (until branch 54) | `keys-init-<cell>` (completed), `record-db-<cell>` (healthy), `ingest-batch-<cell>` (completed) |
+| `neo4j-steward-a-<cell>`, `-b-<cell>`, `neo4j-steward-allwalls-a-<cell>`, `-b-<cell>` | `volumes-init-<cell>` (completed), `keys-init-<cell>` (completed) |
+| `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | `volumes-init-<cell>` (completed), `record-db-<cell>` (healthy), `ingest-batch-<cell>` (completed) |
 | `oversight-service-<cell>` | `keys-init-<cell>` (completed) |
 | `systems-query-<cell>` | `keys-init-<cell>` (completed), `volumes-init-<cell>` (completed) |
 | `api-door-<cell>` | nothing |
@@ -490,7 +491,7 @@ exist.
 | `xregion-query-<cell>` | `keys-init-<cell>` (completed), `volumes-init-<cell>` (completed) |
 
 `welcome` waits for the listed cell services of BOTH cells. For a service written with a
-placeholder (`agent-...`, `ontop-slot-<nn>-...`, the latter until branch 54) every instance has the same edges.
+placeholder (`agent-...`, `neo4j-slot-<nn>-...`) every instance has the same edges.
 
 ### 5.2 Edges of the profile services
 
@@ -512,10 +513,10 @@ start side by side.
 |---|---|
 | 1 | `preflight`, `python-base`, `agent-runtime`, `volumes-init`, `identity-db`, `edge`, `volumes-init-<cell>`, `portal-db-<cell>`, `platform-db-<cell>`, `opa-<cell>`, `llm-egress-<cell>`, `serving-db-<cell>`, `record-db-<cell>`, `kafka-<cell>`, `live-db-<cell>`, `api-door-<cell>`, `audit-db-<cell>` |
 | 2 | `model-fetch`, `ref-publish`, `keycloak`, `keys-init-<cell>`, `portal-migrate-<cell>`, `seed-data-<cell>`, `tick-replay-<cell>` |
-| 3 | `xregion-broker`, `portal-<cell>`, `session-service-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `ask-service-<cell>`, `query-api-<cell>`, `llm-gateway-<cell>`, `local-llm-<cell>`, `agent-<agent>-<scope>-<cell>`, `ontop-slot-<nn>-<cell>` (until branch 54), `embedding-<cell>`, `projection-builder-<cell>`, `steward-query-<cell>`, `oversight-service-<cell>`, `systems-query-<cell>`, `sample-system-<cell>`, `audit-anchor-<cell>`, `xregion-query-<cell>` |
+| 3 | `xregion-broker`, `portal-<cell>`, `session-service-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `ask-service-<cell>`, `query-api-<cell>`, `llm-gateway-<cell>`, `local-llm-<cell>`, `agent-<agent>-<scope>-<cell>`, `neo4j-slot-<nn>-<cell>`, the four steward instances, `embedding-<cell>`, `projection-builder-<cell>`, `steward-query-<cell>`, `oversight-service-<cell>`, `systems-query-<cell>`, `sample-system-<cell>`, `audit-anchor-<cell>`, `xregion-query-<cell>` |
 | 4 | `audit-service-<cell>` |
 | 5 | `ingest-batch-<cell>` |
-| 6 | `first-builds-<cell>`, `tick-ingest-<cell>`, `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` (the two Ontop steward endpoints until branch 54) |
+| 6 | `first-builds-<cell>`, `tick-ingest-<cell>`, `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` |
 | 7 | `welcome` |
 
 ### 5.4 What the edges do not cover
@@ -536,10 +537,10 @@ block the whole start. The rest is each service's own duty:
 4. **Each service that owns a database applies its own migrations at start**, as that database's
    owner role, before it answers `/healthz` with 200 (`data-model.md`, section 1). There is no
    shared "create all schemas" job. `ingest-batch-<cell>` applies the record-table migrations;
-   that is why the steward endpoints and `tick-ingest-<cell>` wait for it.
-5. **A slot starts empty.** `ontop-slot-<nn>-<cell>` (until branch 54) is healthy as soon as its supervisor
-   listens; it starts Ontop when `projection-builder-<cell>` writes its assignment file (Ontop,
-   until branch 54; a Neo4j slot behaves the same way, section 9.5).
+   that is why the steward loaders and `tick-ingest-<cell>` wait for it.
+5. **A slot starts empty.** `neo4j-slot-<nn>-<cell>` is healthy as soon as its supervisor
+   listens (state `idle`); it loads a build when `projection-builder-<cell>` writes its
+   assignment file and export (section 9.5).
 6. **`first-builds-<cell>` always exits 0.** It queues each of the eight standing builds that
    is missing or older than 84 hours, waits at most 15 minutes, and writes what happened to
    `<cell>-status`. A build that failed is reported in the welcome banner; it does not stop the
@@ -577,7 +578,7 @@ costs nothing, and the interval is long, which saves processor time.
 | `keycloak` | 300 s | imports the realm at the first start |
 | `llama` | 300 s | loads a model file of several gigabytes |
 | `kafka` | 300 s | a Java program that starts while a hundred other containers start (kept as it was; not measured again) |
-| `ontop` | 300 s | twelve supervisors start side by side in each cell (Ontop, until branch 54) |
+| `neo4j` | 300 s | two JVM starts per load, about 74 s at the cap (branch 40) |
 | `tei` | 300 s | loads the embedding model |
 | all others | 120 s | |
 
@@ -587,7 +588,7 @@ cost next to nothing, and it must be able to fail. No probe starts a Python or a
 | Health check | Used by | Probe |
 |---|---|---|
 | `in_house` | every image built from `ifp/python-base` | `bash`: open `127.0.0.1:8000`, send `GET /healthz`, want ` 200 ` in the first line |
-| `ontop` | slots and steward endpoints | the same against `/readyz` (`api/ontop-supervisor.md`, section 7). Ontop, until branch 54 |
+| `neo4j` | the Neo4j slots and steward instances | the same against `/readyz` (`api/neo4j-supervisor.md`, section 7) |
 | `keycloak` | `keycloak` | the same against port 9000, `/health/ready` |
 | `tei` | `embedding-<cell>` | the same against `/health` |
 | `kafka` | `kafka-<cell>` | `bash`: send a Kafka ApiVersions request (14 bytes) to port 9092 and want the same correlation id back |
@@ -598,7 +599,7 @@ cost next to nothing, and it must be able to fail. No probe starts a Python or a
 
 The bash probes call `bash` by name and use only built-ins (`/dev/tcp`, `read`, `case`; the
 Kafka probe also `head`, `tail`, `od`, `tr`), because `/bin/sh` may be a shell without
-`/dev/tcp`. `bash` is in `python:3.13-slim`, in `ontop/ontop` (until branch 54), in the Keycloak image, in the
+`/dev/tcp`. `bash` is in `python:3.13-slim`, in the Neo4j base image, in the Keycloak image, in the
 embedding image and in `apache/kafka`.
 
 Measured cost of one probe (processor time of the whole `docker exec`, inside a container):
@@ -618,7 +619,7 @@ what was not done and why.
 
 | Image | User | Read-only root | Memory file systems | Capabilities | No new privileges | Not done, and why |
 |---|---|---|---|---|---|---|
-| in-house (`ifp/python-base` and what starts from it, `ifp/ontop` until branch 54) | 10001 | yes | `/tmp` | none | yes | |
+| in-house (`ifp/python-base` and what starts from it) | 10001 | yes | `/tmp` | none | yes | |
 | `ifp/volumes-init` | root | yes | `/tmp` | CHOWN, DAC_OVERRIDE, FOWNER | yes | runs as root: it creates folders in new volumes and gives them to uid 10001 |
 | `ifp/edge`, `ifp/api-door` | 10001 (set in the image) | yes | `/tmp` (Caddy's data and config folders are under it) | none | yes | no init process: Caddy is process 1 and handles signals itself |
 | `ifp/postgres` | starts as root, changes to `postgres` | yes | `/tmp`, `/var/run/postgresql` | CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID | yes | the image's start script needs these five to hand the data folder to `postgres` and to change user; with fewer, the first or the second start fails |
@@ -643,7 +644,7 @@ written in `topology.yaml` as `declared_volumes` of the image entry:
 | `apache/kafka:4.4.0` | `/var/lib/kafka/data` | the named volume `<cell>-kafka-data` |
 | `apache/kafka:4.4.0` | `/etc/kafka/secrets`, `/mnt/shared/config` | a memory file system each (not used by this platform; they stay empty) |
 | `ifp/postgres` (from `pgvector/pgvector`) | `/var/lib/postgresql` | the data volume of each database |
-| `ifp/ontop` (from `ontop/ontop`; until branch 54) | `/tmp` | the memory file system of the in-house defaults |
+| `ifp/neo4j-slot` (from `neo4j:5.26.35-community`) | `/data`, `/logs` | a memory file system each (section 9.6) |
 
 No other image named in `topology.yaml` declares a volume (looked up with `docker image
 inspect` for each; `node:26-alpine` of profile `dev` included). The renderer stops when a
@@ -667,7 +668,10 @@ ones. Each row is enforced twice:
 Names are written without the cell suffix: `query-api` means `query-api-<cell>`, and the network
 `control` means `<cell>-control`. A call never crosses cells, except rows that name
 `xregion-broker`. `agent-*` means each of the eight agent containers, each on its own network.
-`ontop-slot-*` means each of the ten Ontop slots (until branch 54); `neo4j-slot-*` each Neo4j slot (section 9).
+`neo4j-slot-*` means each of the ten Neo4j slots (section 9). Rows 36, 45, 46, 52, 54, 55, 56, 79
+and 101 were the calls of the Ontop slots and steward endpoints; they went in branches 53 and 54
+(Ontop removed) and their numbers are not reused. The calls of the Neo4j slots and steward
+instances are rows 103 to 110 (section 9.7).
 
 Credentials (all defined in `tokens.md`):
 
@@ -724,7 +728,6 @@ credential. The callee's contract names the credential of each path.
 | 33 | `query-api` | `registry-api` | `control` | assertion | live build, slot, restrictions, build requests |
 | 34 | `query-api` | `catalog-api` | `control` | assertion+session | catalog look-ups |
 | 35 | `query-api` | `audit-service` | `control` | assertion; +session where the path needs it | query opened (with session) and closed (assertion only); build requested by a person |
-| 36 | `query-api` | `ontop-slot-*` | `serving` | assertion+session | filled-in SPARQL template. Ontop, until branch 54 (row 103 for Neo4j) |
 | 37 | `query-api` | `serving-db` | `serving-db` | `db:r_<build>` (the build's own reader) | identity probe, vector search, series slice |
 | 38 | `query-api` | `embedding` | `embed` | none | embed the search text |
 | 39 | `query-api` | `live-db` | `live-db` | db:live_reader under row-level security | latest tick values |
@@ -733,18 +736,12 @@ credential. The callee's contract names the credential of each path.
 | 42 | `steward-query` | `opa` | `control` | assertion | decide the request |
 | 43 | `steward-query` | `registry-api` | `control` | assertion | restrictions |
 | 44 | `steward-query` | `audit-service` | `control` | assertion; +session where the path needs it | query opened (with session) and closed (assertion only) |
-| 45 | `steward-query` | `ontop-steward` | `steward` | assertion+session | steward SPARQL over rows behind no wall. Ontop, until branch 54 (left the default start in branch 53; row 107) |
-| 46 | `steward-query` | `ontop-steward-allwalls` | `steward` | assertion+session (with the all-walls claim) | steward SPARQL over every row, approved sessions only. Ontop, until branch 54 (left the default start in branch 53; row 108) |
 | 47 | `systems-query` | `session-service` | `control` | assertion | is this session still open? |
 | 48 | `systems-query` | `opa` | `control` | assertion | decide the request |
 | 49 | `systems-query` | `registry-api` | `control` | assertion | live build, slot, restrictions |
 | 50 | `systems-query` | `catalog-api` | `control` | assertion+session | catalog look-ups |
 | 51 | `systems-query` | `audit-service` | `control` | assertion; +session where the path needs it | query opened (with session) and closed (assertion only) |
-| 52 | `systems-query` | `ontop-slot-*` | `serving` | assertion+session | filled-in SPARQL template. Ontop, until branch 54 (row 104 for Neo4j) |
 | 53 | `systems-query` | `serving-db` | `serving-db` | `db:r_<build>` | identity probe |
-| 54 | `ontop-slot-*` | `serving-db` | `serving-db` | `db:r_<build>` (its one build's reader) | generated SQL. Ontop, until branch 54: Neo4j slots read no database |
-| 55 | `ontop-steward` | `record-db` | `record-steward` | db:steward_ro | generated SQL over the steward views. Ontop, until branch 54 (replaced by row 109 from branch 53) |
-| 56 | `ontop-steward-allwalls` | `record-db` | `record-steward` | db:steward_allwalls | generated SQL over the steward views. Ontop, until branch 54 (replaced by row 110 from branch 53) |
 | 57 | `llm-gateway` | `session-service` | `control` | assertion | is this session still open? |
 | 58 | `llm-gateway` | `opa` | `control` | assertion | which model may this data go to? |
 | 59 | `llm-gateway` | `audit-service` | `control` | assertion; +session where the path needs it | run and model call opened (with session) and closed (assertion only); run transcript |
@@ -767,7 +764,6 @@ credential. The callee's contract names the credential of each path.
 | 76 | `projection-builder` | `audit-service` | `control` | assertion | build events |
 | 77 | `projection-builder` | `record-db` | `record` | db:builder_reader under row-level security | select in-scope rows |
 | 78 | `projection-builder` | `serving-db` | `serving-db` | db:builder; db:build_verifier | write and lock the build; independent publish check |
-| 79 | `projection-builder` | `ontop-slot-*` | `serving` | assertion+session (build-test session) | publish tests. Ontop, until branch 54 (row 106 for Neo4j) |
 | 80 | `projection-builder` | `embedding` | `embed` | none | embed chunks |
 | 81 | `first-builds` | `registry-api` | `control` | assertion | queue the standing builds; poll their state |
 | 82 | `ingest-batch` | `record-db` | `record` | db:record_owner (migrations), db:ingest_writer | record-table migrations; append tagged rows; quarantine |
@@ -789,7 +785,6 @@ credential. The callee's contract names the credential of each path.
 | 98 | `xregion-query` | `opa` | `control` | assertion | decide the request |
 | 99 | `xregion-query` | `registry-api` | `control` | assertion | live build, slot, restrictions |
 | 100 | `xregion-query` | `audit-service` | `control` | assertion; +session where the path needs it | query opened (with session) and closed (assertion only) |
-| 101 | `xregion-query` | `ontop-slot-*` | `serving` | assertion+session | aggregate templates. Ontop, until branch 54 (row 105 for Neo4j) |
 | 102 | `xregion-query` | `serving-db` | `serving-db` | `db:r_<build>` | identity probe |
 
 File hand-offs (a volume with one writer; no network call):
@@ -797,7 +792,7 @@ File hand-offs (a volume with one writer; no network call):
 | Writer | Volume | Readers | What |
 |---|---|---|---|
 | `keys-init` | `keys` | every in-house service | keys (tokens.md, section 1.4) |
-| `projection-builder` | `slots` | `ontop-slot-<nn>` (until branch 54) | `slot-<nn>/assignment.json` |
+| `projection-builder` | `slots` | `neo4j-slot-<nn>` | `neo4j-slot-<nn>/assignment.json`, `neo4j-slot-<nn>/export/` |
 | `projection-builder` | `build-creds` | query-api, systems-query, xregion-query | `<build_id>.json` |
 | `seed-data` | `landing` | ingest-batch | landing files (generated-layout.md, section 3.6) |
 | `ref-publish` | `global-ref` | ingest-batch | landing files of the GLOBAL data products |
@@ -807,7 +802,8 @@ File hand-offs (a volume with one writer; no network call):
 ## 7. Memory budget
 
 Every container has a memory limit (`mem_limit`). The limits of everything that keeps running in
-the default start add up to 49,152 MiB (48.0 GiB). The ceiling is 49,152 MiB (48 GiB); 0 MiB are left.
+the default start add up to 74,752 MiB (73.0 GiB). The ceiling is 74,752 MiB (73 GiB, accepted by the
+owner on 2026-12-25, section 7.1); 0 MiB are left.
 Jobs are not counted: they exit before or while the standing services reach their working size.
 Profile services are not counted either.
 
@@ -820,22 +816,22 @@ Profile services are not counted either.
 | one cell | portal | 2 | 512 |
 | one cell | access | 10 | 5,248 |
 | one cell | agent | 8 | 1,024 |
-| one cell | serving | 13 | 12,544 |
+| one cell | serving | 13 | 22,784 |
 | one cell | record | 1 | 512 |
 | one cell | stream | 4 | 832 |
-| one cell | steward | 4 | 2,336 |
+| one cell | steward | 6 | 4,896 |
 | one cell | systems | 3 | 288 |
 | one cell | audit | 3 | 416 |
 | one cell | xregion | 1 | 160 |
-| one cell | **total** | 49 | **23,872** |
-| **default start** | global + 2 cells | 102 | **49,152** |
+| one cell | **total** | 51 | **36,672** |
+| **default start** | global + 2 cells | 106 | **74,752** |
 
-Containers in the default start: 4 standing and 7 jobs in the global part, 49 standing and 6
-jobs per cell: 121 in all.
+Containers in the default start: 4 standing and 7 jobs in the global part, 51 standing and 8
+jobs per cell: 129 in all (106 standing, 23 jobs).
 
-The large items, per cell: the ten slots (1,024 MiB each; an idle slot runs no Java and uses
-far less than its limit), the local language model (3,584 MiB), the two steward endpoints
-(1,024 MiB each), the embedding model, the builder and the serving database (768 MiB each).
+The large items, per cell: the ten Neo4j slots (2,048 MiB each; an idle slot runs no Java and
+uses far less than its limit), the four steward instances (1,152 MiB each), the local language
+model (3,584 MiB), the embedding model, the builder and the serving database (768 MiB each).
 
 Two limits were changed after the skeleton ran, and the total stayed the same.
 `audit-anchor-<cell>` has 64 MiB instead of 32: at 32 MiB, on a host without swap, the health
@@ -850,18 +846,17 @@ request; `embedding-<cell>` 330 MiB idle and 640 MiB under load, of 768; `keyclo
 1,024; a database server 25 to 45 MiB.
 
 `preflight` reads how much memory and disk Docker really has and prints a plain warning when
-there is less than 32 GB of memory or 30 GB of free disk. It never stops the start.
+there is less than 73 GB of memory (the host figure, section 7.1), 30 GB of free disk or 5
+processors. It never stops the start.
 
 ### 7.1 Neo4j (drawing 07): measured, accepted by the owner on 2026-12-25
 
 Branch 40 measured one Neo4j slot at `build_row_cap` and one steward instance with the demo
 record (`docs/runbook.md` 3.6; `deploy/images/neo4j-slot/TESTPLAN.md`). The owner accepted the
 figures below and the host figure on 2026-12-25 (the merge gate of branch 40; decision 3: measure,
-then raise the ceiling; `docs/design/left-out.md` item 24). The table of section 7 still describes
-today's default start: it changes with the branch that adds each container (the migration table
-below says which). No Neo4j container joins the start before branch 44. `topology.yaml` carries
-the same figures under `memory_budget.neo4j_proposed` (the key keeps its name; its `status` says
-accepted) and the planned containers under `neo4j_planned` (section 9).
+then raise the ceiling; `docs/design/left-out.md` item 24). The table of section 7 holds them
+from branch 54. `topology.yaml` carries the same figures under `memory_budget.neo4j_proposed` (the
+key keeps its name; its `status` says accepted).
 
 **The limit of one instance.** The rule: the largest `memory.peak` of three runs plus at least
 20 %, rounded up to 128 MiB. Neo4j's heap is pre-touched (the distribution's `-XX:+AlwaysPreTouch`),
@@ -876,43 +871,19 @@ so the configured heap counts in full from the first second.
 Heap 512 MiB is too small for a slot: the per-request projection at the cap (nine relationship
 types with `weight`) ends in a Java heap OutOfMemoryError. The page cache needs 33 MiB at the cap.
 
-**Per cell, after branch 54** (10 Neo4j slots, 4 steward instances; Ontop serves until branch 54): 10 x 2,048 +
-4 x 1,152 = 25,088 MiB in place of 12,288 (10 Ontop slots and 2 steward endpoints at 1,024, until branch 54):
-**+12,800 MiB per cell**, so 36,672 MiB per cell instead of 23,872.
+**Per cell** (10 Neo4j slots, 4 steward instances): 10 x 2,048 + 4 x 1,152 = 25,088 MiB, so
+36,672 MiB per cell.
 
-**The new ceiling (accepted 2026-12-25): 74,752 MiB (73.0 GiB)** = 1,408 + 2 x 36,672, for the default start
-after branch 54.
+**The ceiling (accepted 2026-12-25): 74,752 MiB (73.0 GiB)** = 1,408 + 2 x 36,672, the default start
+from branch 54. The states of the migration (branches 44 to 53, up to 82,944 MiB, 81.0 GiB, at the
+gate of branch 53) are recorded with their branches in `docs/plan/delivery-plan.md`, phase H.
 
-**The migration** (the slot table of the delivery plan, phase H), per cell against today's 12,288:
-
-| State | Slot and steward instances | Per cell | Default start |
-|---|---|---|---|
-| today, up to 43 (Ontop, until branch 54) | 10 Ontop + 2 Ontop steward | 12,288 | 49,152 (48.0 GiB) |
-| from 44 (2 Neo4j spares, idle) | + 2 Neo4j | 16,384 | 57,344 (56.0 GiB) |
-| after 47 (Research switched: 8 Ontop + 4 Neo4j + 2 Ontop steward; recorded on integration/phase-h) | 8 Ontop + 4 Neo4j + 2 Ontop steward | 18,432 | 61,440 (60.0 GiB) |
-| after 49 (Risk switched; recorded in branch 49) | 6 Ontop + 6 Neo4j + 2 Ontop steward | 20,480 | 65,536 (64.0 GiB) |
-| after 50 (Client switched; recorded in branch 50) | 4 Ontop + 8 Neo4j + 2 Ontop steward | 22,528 | 69,632 (68.0 GiB) |
-| after 51 (Trading switched; recorded in branch 51) | 3 Ontop + 9 Neo4j + 2 Ontop steward | 23,552 | 71,680 (70.0 GiB) |
-| after 52 (Ops and the sample system switched; recorded in branch 52) | 2 Ontop spares + 10 Neo4j + 2 Ontop steward | 24,576 | 73,728 (72.0 GiB) |
-| after 53 (the steward route on Neo4j; recorded in branch 53) | 2 Ontop spares + 10 Neo4j + 4 Neo4j steward | 27,136 | 78,848 (77.0 GiB) |
-| the largest agent switch (Ops, at the gate of branch 52) | 3 Ontop + 10 Neo4j + 2 Ontop steward | 25,600 | 75,776 (74.0 GiB); Ontop until branch 54 |
-| branch 53 at its gate (both steward kinds running) | 2 Ontop + 10 Neo4j + 2 Ontop steward + 4 Neo4j steward | 29,184 | **82,944 (81.0 GiB)**; Ontop until branch 54 |
-| from 54 (Ontop gone: until branch 54 only) | 10 Neo4j + 4 Neo4j steward | 25,088 | 74,752 (73.0 GiB) |
-
-**The host figure (accepted 2026-12-25): 81 GiB of memory for Docker** during the migration (the sum of the
-limits at branch 53's gate), **73 GiB** after it. Drawing 07 estimated 52 to 80 GiB plus the
-migration peak; the first reviewer 68 to 88 GiB. The sum of limits is not the use: at rest the
-platform used 18.3 GiB of its 48 (runbook 3.3); a loaded slot uses about 1.5 GiB at rest and a
-steward instance about 0.9 GiB, each with a supervisor of about 41 MiB, so the use at rest after
-branch 54 would be about 44 GiB (derived from the measured figures, not measured end to end*).
-`preflight` warns at 32 GB until branch 43; from branch 44 it prints the host figure (81 GiB during
-the migration, 73 GiB after branch 54) and warns when Docker has less. The owner raises Docker's
-memory to about 84 GiB before the switch branches (47 onwards).
-
-Between the switches (after 47 to after 52) each cell has 12 slot containers: the Ontop slots (until branch 54)
-of the agents not yet switched, at 1,024 MiB, and the Neo4j slots, at 2,048 MiB. Every such state
-lies between the row "from 44" and the row "the largest agent switch"; the switch branch records
-its own sum in its gate.
+**The host figure (accepted 2026-12-25): 73 GiB of memory for Docker** (81 GiB during the migration).
+Drawing 07 estimated 52 to 80 GiB plus the migration peak; the first reviewer 68 to 88 GiB. The sum
+of limits is not the use: a loaded slot uses about 1.5 GiB at rest and a steward instance about
+0.9 GiB, each with a supervisor of about 41 MiB, so the use at rest is about 44 GiB (derived from
+the measured figures, not measured end to end*; branch 55 measures it). `preflight` prints the host
+figure and warns when Docker has less.
 
 **Options measured or sized, and what branch 41 decided** (not part of the accepted figure):
 
@@ -959,55 +930,32 @@ Notes on the test containers:
 There is no container for administration. Administrative commands run inside the service that
 owns the task: `docker compose exec <service> python -m app.cli <command>`.
 
-## 9. Neo4j (drawing 07): the planned topology per migration state (Ontop until branch 54)
+## 9. Neo4j (drawing 07): the serving and steward topology
 
-Drawing 07 (revision 7, accepted 2026-12-25; `docs/design/decisions.md` 4a) replaces Ontop by
-Neo4j Community and Graph Data Science Community, one instance per live build behind a slot
-supervisor. This section is the plan, written in branch 41 before any code. Sections 1 to 8 stay
-the description of today's rendered Compose files. Each change below is applied to
-`topology.yaml`, the cell template and the rendered files by the branch named, and only then do
-the tables of sections 1 to 8 change. `topology.yaml` holds the same plan as data under the key
-`neo4j_planned`, which no tool reads until those branches. Both cells get every change in the same
-branch (the US cell is rendered from the same template). Ontop and its steward endpoints stay
-until branch 54.
+Drawing 07 (revision 7, accepted 2026-12-25; `docs/design/decisions.md` 4a) serves every build
+from Neo4j Community and Graph Data Science Community, one instance per live build behind a slot
+supervisor, and the steward route from four Neo4j steward instances per cell. This section gives
+the detail; sections 1 to 8 hold the same services in their tables. Both cells are rendered from
+the same template.
 
-### 9.1 What changes, branch by branch (Ontop parts until branch 54)
+### 9.1 How it came
 
-| Branch | Change to the topology |
-|---|---|
-| 42 | the image `ifp/neo4j-slot` gets the supervisor (`services/neo4j-supervisor/`); no container of the default start uses it |
-| 44 | `neo4j-slot-01-<cell>` and `neo4j-slot-02-<cell>` join the default start, idle (the 2 extra spares); the Neo4j slots are on `<cell>-serving` only; their data volumes and the `<cell>-slots` sub-paths `neo4j-slot-<nn>`; allowed calls 103 to 106; `REGISTRY_GRAPH_SLOT_COUNT=2`; `preflight` prints the host figure (7.1) |
-| 45 | the query API instances get `GRAPH_SLOT_URL_TEMPLATE` and `QUERY_ENGINE_<CONTRACT>` (every one `ontop`) |
-| 46 | the four steward instances and the two loaders, in the profile `steward-neo4j` only (the default start does not grow); allowed calls 107 to 110 in that profile; `STEWARD_ENGINE=ontop` |
-| 47 (applied on integration/phase-h), 49 (applied in `feat/migrate-risk`), 50 (applied in `feat/migrate-client`), 51 (applied in `feat/migrate-trading`), 52 (applied in `feat/migrate-ops-and-systems`) | each switch: at its gate the switching agent's builds get second slots (`neo4j-slot-<nn>`, n = its live builds); after the switch its Ontop slots leave the template and its Neo4j slots stay (9.2); `QUERY_ENGINE_<CONTRACT>=neo4j` and `REGISTRY_ENGINE_<PROJECTION>=neo4j` in the rendered files |
-| 53 (applied in `feat/migrate-steward-route`) | the steward instances and loaders join the default start; `STEWARD_ENGINE=neo4j`; `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>` leave the template, and with them allowed calls 45, 46, 55, 56; `<cell>-record-steward` then holds `record-db-<cell>` and the two loaders |
-| 54 | Ontop goes: the image `ifp/ontop`, the Ontop slots, rows 36, 52, 54, 79, 101, the health check `ontop`, the settings `QUERY_ENGINE`, `QUERY_ENGINE_<CONTRACT>`, `STEWARD_ENGINE`, `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`; the Neo4j pool settles at 10 (8 live + 2 spare); `ontop-slot` session audience replaced by `graph-slot` |
+Branches 42 to 54 applied this topology step by step: the image (42), two idle spares (44), the
+query API settings (45), the steward instances in a profile (46), one agent's switch per branch
+(47, 49 to 52), the steward route in the default start (53), and in branch 54 the removal of the
+earlier engine with its slots, its health check, its allowed calls and its settings, the pool
+settling at 10 and the session audience `graph-slot`. The plan per branch is kept in
+`docs/plan/delivery-plan.md`, phase H.
 
-### 9.2 Slot containers per state (Ontop pool until branch 54)
+### 9.2 Slot containers
 
-Per cell, EU and US alike. "Inside the cap" (`caps.slots_per_cell`, 10) is always the Ontop pool
-plus the switched agents' Neo4j slots; the 2 extra spares and the second slots of a switching
-agent are outside it. The standing builds per agent: Research 2, Risk 2, Client 2, Trading 1,
-Ops 1.
+Per cell, EU and US alike: 10 Neo4j slots, `neo4j-slot-01` to `neo4j-slot-10`, all inside the cap
+(`caps.slots_per_cell`, 10; `REGISTRY_SLOT_COUNT`). The standing builds per agent: Research 2,
+Risk 2, Client 2, Trading 1, Ops 1, so 8 live builds and 2 spares for builds on request and for
+switching a build without downtime. A Neo4j slot runs no Java until it is loaded* (measured idle
+without the supervisor: 0.6 MiB, branch 40).
 
-| State | Ontop pool (`REGISTRY_SLOT_COUNT`; until branch 54) | Neo4j pool (`REGISTRY_GRAPH_SLOT_COUNT`) | Slot containers | Neo4j slot containers |
-|---|---|---|---|---|
-| up to 43 | 10 (8 live + 2 spare) | 0 | 10 | none |
-| from 44 | 10 | 2 extra spares, idle | 12 | `neo4j-slot-01`, `-02` |
-| at a switch's gate (agent with n live builds) | as before | as before + n second slots | 12 + n (at most 14) | the next n numbers |
-| after 47 (Research) | 8 | 4 (2 live + 2 extra) | 12 | `01` to `04` |
-| after 49 (Risk) | 6 | 6 | 12 | `01` to `06` |
-| after 50 (Client) | 4 | 8 | 12 | `01` to `08` |
-| after 51 (Trading) | 3 | 9 | 12 | `01` to `09` |
-| after 52 (Ops) | 2 (the spares only) | 10 | 12 | `01` to `10` |
-| from 54 | - | 10 (8 live + 2 spare) | 10 | `01` to `10` |
-
-The Ontop slots keep the numbers 1 to `REGISTRY_SLOT_COUNT` (until branch 54): a switch removes
-the highest-numbered Ontop slot containers. A Neo4j slot runs no Java until it is loaded*
-(measured idle without the supervisor: 0.6 MiB, branch 40).
-
-The steward route: the two Ontop steward endpoints until branch 53 (Ontop, until branch 54);
-from branch 53 four Neo4j instances per cell, two copies each with an active and a standby
+The steward route: four Neo4j instances per cell, two copies each with an active and a standby
 instance:
 
 | Container | Copy | Health check | Memory (MiB) | Networks | From |
@@ -1027,23 +975,18 @@ The Neo4j slot table, all cells:
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `neo4j-slot-<nn>-<cell>` | service x 2 to 10 (9.2) | `ifp/neo4j-slot` | 2048 each | `neo4j` | `<cell>-serving` | One Neo4j instance per live build behind the slot supervisor (the third barrier). Neo4j listens on 127.0.0.1:7687 only; the supervisor on port 8000 is the only listener on the network. Runs only compiled templates, by id (`api/neo4j-supervisor.md`). Idle: no Java |
+| `neo4j-slot-<nn>-<cell>` | service x 10 (9.2) | `ifp/neo4j-slot` | 2048 each | `neo4j` | `<cell>-serving` | One Neo4j instance per live build behind the slot supervisor (the third barrier). Neo4j listens on 127.0.0.1:7687 only; the supervisor on port 8000 is the only listener on the network. Runs only compiled templates, by id (`api/neo4j-supervisor.md`). Idle: no Java |
 
-Container counts of the default start: today 121 (102 standing, 19 jobs). From 44: 125 (106
-standing). At a switch's gate: 125 + 2 x n. From 53: 133 (110 standing, 23 jobs: per cell + 4
-steward instances and 2 loaders, - 2 Ontop steward endpoints). From 54: 129 (106 standing, 23
-jobs).
+Container counts of the default start: 129 (106 standing, 23 jobs; section 7).
 
-### 9.3 Networks (Ontop members until branch 54)
+### 9.3 Networks
 
-No network is added or removed. Membership changes:
-
-| Network | From branch | Members added | Members removed |
-|---|---|---|---|
-| `<cell>-serving` | 44 | `neo4j-slot-<nn>-<cell>` (each Neo4j slot) | the Ontop slots in 54 (until branch 54 they stay) |
-| `<cell>-serving-db` | - | none: a Neo4j slot reads no database, so it is never a member | the Ontop slots in 54 |
-| `<cell>-steward` | 46 (profile), 53 | the four steward instances | `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` in 53 |
-| `<cell>-record-steward` | 46 (profile), 53 | `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | the two Ontop steward endpoints in 53 |
+| Network | From branch | Members (Neo4j) |
+|---|---|---|
+| `<cell>-serving` | 44 | `neo4j-slot-<nn>-<cell>` (each Neo4j slot), beside the query API instances and the builder |
+| `<cell>-serving-db` | - | none: a Neo4j slot reads no database, so it is never a member |
+| `<cell>-steward` | 46 (profile), 53 | the four steward instances, beside `steward-query-<cell>` |
+| `<cell>-record-steward` | 46 (profile), 53 | `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>`, beside `record-db-<cell>` |
 
 So a slot can reach only the services on `<cell>-serving`, and a slot's own supervisor checks every
 caller. A steward instance cannot reach `record-db`; a loader cannot reach a steward instance (the
@@ -1063,10 +1006,10 @@ copy is a file hand-off).
 the two copy volumes and gives them to uid 10001. A data volume is mounted by its instance only
 (the rule for database volumes). It gets owner 10001 from the image's `/slot` folder, which Docker
 copies into a new named volume at its first mount*; if that does not hold, `volumes-init-<cell>`
-prepares it (to be settled in branch 42). In branch 54 `<cell>-slots` keeps only the
-`neo4j-slot-<nn>` sub-paths.
+prepares it (to be settled in branch 42). `<cell>-slots` holds only the `neo4j-slot-<nn>`
+sub-paths.
 
-### 9.5 Start-up edges and health checks (`ontop` check until branch 54)
+### 9.5 Start-up edges and health checks
 
 | Service | Waits for |
 |---|---|
@@ -1083,7 +1026,7 @@ of the load sequence (`api/neo4j-supervisor.md`).
 
 | Health check | Start period | Used by | Probe |
 |---|---|---|---|
-| `neo4j` | 300 s (two JVM starts per load, about 74 s at the cap, measured) | Neo4j slots and steward instances | `bash`: open `127.0.0.1:8000`, send `GET /readyz`, want ` 200 ` in the first line, as `ontop` (`bash` is in the Neo4j base image*) |
+| `neo4j` | 300 s (two JVM starts per load, about 74 s at the cap, measured) | Neo4j slots and steward instances | `bash`: open `127.0.0.1:8000`, send `GET /readyz`, want ` 200 ` in the first line (`bash` is in the Neo4j base image*) |
 
 ### 9.6 Hardening and declared volumes
 
@@ -1123,8 +1066,8 @@ Rows whose purpose grows:
 | 72 | `PUT /v1/builds/{build_id}/membership` (the build's entity ids) | 44 |
 | 37, 53, 102 | the deny expansion on staging; the algorithm lock (`pg_try_advisory_xact_lock` on a dedicated connection as the build's reader) | 45 |
 
-Rows that are Ontop and go: 36, 52, 54, 79, 101 (until branch 54); 45, 46, 55, 56 (Ontop, until
-branch 54; they leave the default start in branch 53).
+Rows 36, 45, 46, 52, 54, 55, 56, 79 and 101 of section 6 went in branches 53 and 54 (Ontop
+removed); their numbers are not reused.
 
 File hand-offs added: `projection-builder` -> `slots` -> `neo4j-slot-<nn>`
 (`neo4j-slot-<nn>/assignment.json`, `neo4j-slot-<nn>/export/`), from 44; each loader -> its copy
@@ -1134,11 +1077,10 @@ volume -> its two instances (`a/`, `b/`: CSV files and `stamp.json`), from 46.
 
 | Service | Variable | Value |
 |---|---|---|
-| query API instances (agents, systems, xregion) | `GRAPH_SLOT_URL_TEMPLATE` | `http://neo4j-slot-{nn}-<cell>:8000` |
-| same | `QUERY_ENGINE_<CONTRACT>` | `ontop` until the contract's switch, then `neo4j` (until branch 54) |
-| `steward-query`, `oversight-service` | `STEWARD_ENGINE` | `ontop` until 53, then `neo4j` (until branch 54) |
+| query API instances (agents, systems, xregion), `projection-builder` | `SLOT_URL_TEMPLATE` | `http://neo4j-slot-{nn}-<cell>:8000` (the slot of the build's `slot_no`; `api/query-api.md`, `api/projection-builder.md`) |
 | `steward-query` | `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | `http://neo4j-steward-a-<cell>:8000,http://neo4j-steward-b-<cell>:8000`; the allwalls pair likewise |
-| `registry-api` | `REGISTRY_SLOT_COUNT`, `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>` | per 9.2; `both` while the agent switches |
+| `registry-api` | `REGISTRY_SLOT_COUNT` | 10, the pool of 9.2 (`api/registry-api.md`) |
+| `volumes-init-<cell>` | `VOLUMES_INIT_GRAPH_SLOTS` | 10: the folders `neo4j-slot-<nn>/` (`api/jobs.md`) |
 | `neo4j-slot-<nn>-<cell>` | `IFP_SERVICE=neo4j-slot-<nn>`, `NEO4J_MODE=slot`, `SLOT_NO`, `SLOT_DIR=/run/ifp/slot`, `SLOT_DATA_DIR=/slot`, `NEO4J_HEAP_MB=768`, `NEO4J_PAGECACHE_MB=64` | |
 | steward instances | `IFP_SERVICE=neo4j-steward-a` (and so on), `NEO4J_MODE=steward` or `steward-allwalls`, `STEWARD_COPY_ROLE`, `NEO4J_HEAP_MB=512`, `NEO4J_PAGECACHE_MB=64` | |
 | loaders | `RECORD_DB_HOST`, `RECORD_DB_NAME`, `RECORD_DB_USER` (`steward_ro` or `steward_allwalls`), the role's password | |
@@ -1148,12 +1090,12 @@ Every Neo4j JVM runs under `taskset -c 4-<nproc-1>` when the host has at least 5
 `local-llm-<cell>` (`cpuset: "0-3"` from branch 48) keeps its own; with fewer the sets are shared
 and `preflight` warns (branch 40, NSF-10; decided in branch 41, `api/neo4j-supervisor.md`).
 
-### 9.9 Memory per state
+### 9.9 Memory
 
 Section 7.1, accepted 2026-12-25. The limits are written in `topology.yaml` and checked by the
-memory test (CPS-13) in the branch that adds each container; the ceiling of section 7 is raised
-in those branches: 57,344 MiB from 44, the switch states as each switch branch records them (61,440 MiB after 47, 65,536 MiB after 49, 69,632 MiB after 50, 71,680 MiB after 51, 73,728 MiB after 52, 78,848 MiB after 53),
-82,944 MiB at branch 53's gate, 74,752 MiB from 54.
+memory test (CPS-13): the default start adds up to the ceiling, 74,752 MiB (73.0 GiB), from
+branch 54. The ceilings of the migration states (57,344 MiB from 44 up to 82,944 MiB at branch
+53's gate) are recorded with their branches in the delivery plan, phase H.
 
 ## Choices made here
 
@@ -1176,7 +1118,7 @@ in those branches: 57,344 MiB from 44, the switch states as each switch branch r
   allows one host and port; it is the only standing container on `<cell>-egress`.
 - `audit-anchor-<cell>` is a separate small service: the only writer of the anchor volume, and
   it only appends.
-- The steward endpoints reach the record database over their own network,
+- The steward loaders reach the record database over their own network,
   `<cell>-record-steward`, so the steward route and the ingestion route never share one.
 - The portal reaches oversight functions only through `ask-service-<cell>`, which passes them on
   unchanged; the portal stays on one platform network.
@@ -1184,7 +1126,7 @@ in those branches: 57,344 MiB from 44, the switch states as each switch branch r
   `systems-query` and `xregion-query`.
 - Cross-region totals are part of the default start (review finding; the build brief says the
   feature is on by default once built). To make room, the limit of `xregion-broker` is 128 MiB
-  instead of 192. The default start now uses exactly the ceiling of 49,152 MiB.
+  instead of 192. The default start then used exactly the ceiling of 49,152 MiB.
 - `python-base` and `agent-runtime` are Compose jobs whose only purpose is build order; they are
   counted as jobs in the container count.
 - The running stack has no Keycloak administrator (`api/keycloak-realm.md`, 9.5).
@@ -1200,8 +1142,8 @@ in those branches: 57,344 MiB from 44, the switch states as each switch branch r
   for the reader only.
 - The fixed subnets `10.77`, `10.78` and `10.79` must be free in Docker; a start on a machine
   where another network uses them stops with Docker's own error.
-- Memory limits: a slot 1,024 MiB (Java heap 384 MB; an Ontop slot, until branch 54), the local
-  model 3,584 MiB with a context of 4,096 tokens, so that the default start stays under 48 GiB.
+- Memory limits: a slot 2,048 MiB (heap 768 MiB) and a steward instance 1,152 MiB (section 7.1),
+  the local model 3,584 MiB with a context of 4,096 tokens.
 - Test containers share a door's network instead of joining cell networks.
 - The EU cell routes as if its data were real; the US cell uses the synthetic-demo allowance.
 - (Branch 41) The Neo4j topology is written as a plan (section 9, `neo4j_planned` in
@@ -1210,7 +1152,7 @@ in those branches: 57,344 MiB from 44, the switch states as each switch branch r
 - (Branch 41) A Neo4j slot is on `<cell>-serving` only: it reads no database, so it leaves
   `<cell>-serving-db`. The steward instances are on `<cell>-steward` only; the loaders alone reach
   `record-db` over `<cell>-record-steward`, and hand the copy over as files.
-- (Branch 41) New allowed calls are numbered from 103; the Ontop rows keep their numbers (until branch 54), so earlier references stay valid.
+- (Branch 41) New allowed calls are numbered from 103; earlier rows keep their numbers, and the rows removed in branches 53 and 54 are not reused, so earlier references stay valid.
 - (Branch 41) The steward loaders are Compose jobs, run after `ingest-batch-<cell>`: each batch is
   followed by a load without a standing container, so the accepted memory figure (which counts
   four steward instances and no loader) holds.

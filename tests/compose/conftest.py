@@ -98,7 +98,7 @@ class Expected:
                 self.volumes[vol["name"]] = {**vol, "_cell": cell}
 
     def _members(self, members):
-        """Fill in member lists such as "ontop-slot-<nn>-eu (10)"."""
+        """Fill in member lists such as "neo4j-slot-<nn>-eu (10)"."""
         out = set()
         for member in members:
             match = re.match(r"^(.*)<nn>(.*?)(?: \((\d+)\))?$", member)

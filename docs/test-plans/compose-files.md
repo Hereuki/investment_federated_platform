@@ -14,8 +14,8 @@ the build, so they run on every change.
 
 1. Start everything with one command, `docker compose up --build`, from the repository root: one project
    named `ifp`, with no other tool on the host, no file to create, no `.env` file and no profile to name.
-2. Declare every container up front: per cell 10 Ontop slots and the 2 steward Ontop endpoints (12 containers
-   from the Ontop image), 8 agent containers and the four query API instances. Nothing mounts the Docker control socket.
+2. Declare every container up front: per cell 10 Neo4j slots and the 4 Neo4j steward instances (14 containers
+   from the image `ifp/neo4j-slot`), 8 agent containers and the four query API instances. Nothing mounts the Docker control socket.
 3. Render the two cell files from one template; every cell service carries the cell suffix, every cell network
    and volume the cell prefix. The rendered files are committed and current.
 4. Publish only five host ports, all on `127.0.0.1`: 8080, 8081, 8082 (`edge`), 8090, 8091 (`api-door`).
@@ -47,7 +47,7 @@ the build, so they run on every change.
 | CPS-01 | L1 | `docker compose config` on the root file, in a clean checkout with an empty environment | Valid; project name `ifp`; no warning about an unset variable | shape 1, 4 |
 | CPS-02 | L1 | Render the cell files in a container and compare with the committed ones | Identical | shape 2 |
 | CPS-03 | L1 | From the resolved configuration: list every name | No duplicates; every cell service ends in `-eu` or `-us`; every cell network and volume starts with `eu-` or `us-` | shape 2 |
-| CPS-04 | L1 | Count per cell: Ontop slots, steward Ontop endpoints, agent containers, query API instances, database servers | 10; 2 (so 12 containers from the Ontop image); 8; 4 (`query-api`, `steward-query`, `systems-query`, `xregion-query`); 6 | shape 7, fix A1, C4, C3 |
+| CPS-04 | L1 | Count per cell: Neo4j slots, Neo4j steward instances, agent containers, query API instances, database servers | 10; 4 (so 14 containers from `ifp/neo4j-slot`); 8; 4 (`query-api`, `steward-query`, `systems-query`, `xregion-query`); 6 | shape 7, fix A1, C4, C3 |
 | CPS-05 | L1 | List published ports | Exactly 8080, 8081, 8082, 8090, 8091, each on `127.0.0.1` | shape 3 |
 | CPS-06 | L1 | Search for the Docker socket and for bind mounts of host folders in the default profile; for every image that declares volume paths itself (`declared_volumes` in `docs/contracts/topology.yaml`), look at the mounts of each service that runs it | None; every declared path is covered by a named volume or a memory file system, so no volume without a name is made (on the running stack: the skeleton check "all healthy") | owner's rule, conventions |
 | CPS-07 | L1 | Every network: internal flag and address range | Internal except `public`, `fetch-egress`, and per cell `<cell>-systems-door` and `<cell>-egress`; every network has an explicit range; ranges do not overlap | design 7.2 |
@@ -56,7 +56,7 @@ the build, so they run on every change.
 | CPS-10 | L1 | Each agent container's network | Exactly four members: the agent container, `ask-service`, `query-api`, `llm-gateway`; no two agent containers share a network | fix A1 |
 | CPS-11 | L1 | Members of the record, audit, steward, live and identity networks | As in design 7.2: no `query-api` or slot on record; only `audit-service` and `audit-db` on audit; `steward-query` but not `query-api` on steward; no `tick-ingest` on serving networks; portal and session service on different identity networks | fix C3, C4, C5 |
 | CPS-12 | L1 | Networks, volumes and keys used by both cells | Only the listed shared ones | decision Q2 |
-| CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to exactly 49,152 MiB (48 GiB), the figure of `memory_budget` in `docs/contracts/topology.yaml` (the sum is printed) | fix H5 |
+| CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to exactly 74,752 MiB (73.0 GiB, from branch 54; topology.md 7.1 and 9.9), the figure of `memory_budget` in `docs/contracts/topology.yaml` (the sum is printed) | fix H5 |
 | CPS-14 | L1 | Every standing service has a health check of the kind listed for its image | Yes | fix H3 |
 | CPS-15 | L1 | The dependency graph | No cycle; every service that mounts a shared volume depends on `volumes-init`; only `welcome` depends on `first-builds`; every one-shot job has a dependant | fix H2, H4 |
 | CPS-16 | L1 | Services that would start with `docker compose up portal-eu ask-service-eu` | A short list - not the whole cell, no builder, no first builds | fix H2 |

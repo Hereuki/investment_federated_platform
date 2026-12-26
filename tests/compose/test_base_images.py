@@ -141,7 +141,7 @@ def test_cps_31_every_compose_file_names_its_third_party_images_by_digest(expect
 @pytest.mark.parametrize("name", ["python:3.13-slim", "node:26-alpine", "caddy:2.11", "pgvector/pgvector:1.0.0-pg18",
                                   "openpolicyagent/opa:1.23.3", "quay.io/keycloak/keycloak:26.8.4"])
 def test_cps_31_the_base_images_of_the_owners_list_are_pinned(expected, name):
-    """The images left-out.md 6, item 19 names (Ontop and llama.cpp were pinned before)."""
+    """The images left-out.md 6, item 19 names (llama.cpp was pinned before)."""
     assert name in _pins(expected)
 
 

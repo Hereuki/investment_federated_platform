@@ -1,7 +1,6 @@
 """Branch 26 on the real callees of ../../compose.test.yaml (levels L2 and L3): the MCP surface
 with the official client, the platform operations on real builds (the real embedding server,
-the real catalog), and the reserved fall-back QUERY_ENGINE=translated_sql. checks/l2.sh runs them
-one marker at a time; see TESTPLAN.md."""
+the real catalog). checks/l2.sh runs them one marker at a time; see TESTPLAN.md."""
 
 from __future__ import annotations
 
@@ -279,46 +278,5 @@ def test_qry_13_semantic_search_and_series_at_on_another_scopes_build(labels):
                               what="query.closed", timeout=30)[0]
             assert closed["outcome"] == "error" and closed["reason_code"] == "build_identity_mismatch"
             assert closed["fields"]["kind"] in ("search", "series") and closed["fields"]["envelope_id"] is None
-    finally:
-        lib.close_session(session["session"]["sid"])
-
-
-# ------------------------------------------------------------------ QRY-29, case 34: the reserved fall-back
-
-
-SQL_CASES = [("risk", "eu-m001", "fund_holding_weight", {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"}),
-             ("risk", "eu-m001", "factor_exposure_changes", {"portfolio": "PRT-EU-M001"}),
-             ("risk", "eu-m001", "portfolio_overview", {"portfolio": "PRT-EU-M001"}),
-             ("risk", "eu-m001", "holding_totals", {}),
-             ("client", "eu-m001", "mandate_restrictions", {"mandate": "MND-EU-001"}),
-             ("research", "eu-public", "issuer_peers", {"issuer": "ISS-GL-0001"}),
-             ("ops", "eu-public", "funds_by_domicile", {"jurisdiction": "JUR-LU"})]
-
-
-@pytest.mark.sql
-@pytest.mark.parametrize("agent,scope,operation,body", SQL_CASES)
-def test_qry_29_case_34_the_stored_sql_gives_the_same_facts_as_ontop(agent, scope, operation, body):
-    session = lib.open_session(agent, scope)
-    try:
-        by_ontop = envelope(lib.ask(session, operation, body), session)
-        by_sql = envelope(lib.ask(session, operation, body, base=lib.QUERY_SQL), session)
-    finally:
-        lib.close_session(session["session"]["sid"])
-    if operation in ("fund_holding_weight", "factor_exposure_changes", "mandate_restrictions", "funds_by_domicile",
-                     "issuer_peers", "portfolio_overview"):
-        assert by_ontop["facts"], (operation, "the case must hold facts to compare")
-    assert comparable(by_sql) == comparable(by_ontop)
-    if operation == "fund_holding_weight":
-        assert by_sql["facts"][0]["values"]["weight_pct"] == "4.5"
-
-
-@pytest.mark.identity_altered
-def test_case_34_a_wrong_build_is_refused_by_the_sql_instance_too():
-    """With the identity row altered (checks/l2.sh step 7), the instance that runs stored SQL
-    refuses as the Ontop one does: the SQL form of the probe runs for every engine."""
-    session = lib.open_session()
-    try:
-        response = lib.ask(session, base=lib.QUERY_SQL)
-        assert response.status_code == 409 and code_of(response) == "build_identity_mismatch"
     finally:
         lib.close_session(session["session"]["sid"])

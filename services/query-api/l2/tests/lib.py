@@ -33,12 +33,11 @@ from ifp_common.keys import KeySet  # noqa: E402
 
 QUERY = "http://query-api-eu:8000"
 QUERY_FAKEREG = "http://query-api-fakereg-eu:8000"
-QUERY_SQL = "http://query-api-sql-eu:8000"
 SESSION = "http://session-service-eu:8000"
 REGISTRY = "http://registry-api-eu:8000"
 FAKE_REGISTRY = "http://fake-registry-eu:8000"
 SCRATCH = "/tmp"
-AUDIENCE = {QUERY: "query-api", QUERY_FAKEREG: "query-api", QUERY_SQL: "query-api", SESSION: "session-service", REGISTRY: "registry-api",
+AUDIENCE = {QUERY: "query-api", QUERY_FAKEREG: "query-api", SESSION: "session-service", REGISTRY: "registry-api",
             FAKE_REGISTRY: "registry-api"}
 PORTAL_SECRET = os.environ.get("IFP_KC_SECRET_PORTAL_EU", "")
 

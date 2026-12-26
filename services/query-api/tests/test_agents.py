@@ -14,8 +14,8 @@ from ifp_common import _b64, _jws, clock
 from ifp_common.envelope import canonical_json, verify_envelope
 from ifp_common.errors import IfpError
 
-from conftest import (BUILD_ID, ID, MANIFEST, OTHER_BUILD_ID, KeyVolume, Tokens, a_build, literal, new_id,
-                      slice_bindings, write_creds)
+from conftest import (BUILD_ID, ID, MANIFEST, OTHER_BUILD_ID, SLICE_COLUMNS, KeyVolume, Tokens, a_build, literal,
+                      new_id, slice_rows, write_creds)
 
 PATH = "/v1/risk/factor_exposure_changes"
 SLICE = {"portfolio": "PRT-EU-M001"}
@@ -51,7 +51,7 @@ def test_case_1_38_the_slice_answers_a_signed_envelope_with_eight_facts(instance
     assert body["time_pair"] == {"mode": "latest", "as_of": "2026-12-18", "known_at": "2026-12-18T20:00:00Z"}
     release = json.load(open("/app/generated/release.json"))
     assert body["versions"] == {"contract": "1.0.0", "ontology": release["ontology_version"],
-                                "mapping": release["files"]["ontop/risk/mapping.obda"],
+                                "mapping": release["parts"]["graph"],
                                 "policy": release["parts"]["policy"], "release": release["release"]}
     assert body["withheld"] == {"items_outside_view": 117, "standing_restriction_notice": False}
     facts = body["facts"]
@@ -88,14 +88,14 @@ def test_case_1_38_the_slice_answers_a_signed_envelope_with_eight_facts(instance
                                                   "time_pair": {"mode": "latest"}}
 
 
-def test_the_identity_probe_runs_in_both_forms_on_every_request(instance):
+def test_the_identity_probe_runs_on_every_request_before_the_slot(instance):
+    """Step 12: the SQL form on the staging schema, on every request (the :Build match inside
+    every compiled Cypher and the supervisor's own check complete it)."""
     token, claims = instance.session()
     for _ in range(2):
         assert instance.ask(token=token, claims=claims).status_code == 200
     assert instance.build_db.reads == [BUILD_ID, BUILD_ID]
-    asks = [q for q in instance.slot.queries if "ASK" in q]
-    assert len(asks) == 2 and all(f'ifp:buildId "{BUILD_ID}"' in q and 'ifp:buildWallScope "eu-m001"' in q
-                                  for q in asks)
+    assert len(instance.slot.queries) == 2 and all(q["build_id"] == BUILD_ID for q in instance.slot.queries)
     assert instance.sessions.asked == [claims["sid"], claims["sid"]]
 
 
@@ -136,7 +136,7 @@ def test_qry_03_case_10_a_body_that_names_what_the_token_owns_is_refused(instanc
 def test_qry_03_the_build_is_looked_up_with_the_tokens_scope(instance):
     token, claims = instance.session(scope="eu-m002", holder="agent-risk-m002")
     instance.registry.builds[("risk", "eu-m002", "latest")] = a_build(OTHER_BUILD_ID, scope="eu-m002", slot_no=4)
-    instance.slot.assignments["ontop-slot-04"] = {"build_id": OTHER_BUILD_ID, "projection": "risk",
+    instance.slot.assignments["neo4j-slot-04"] = {"build_id": OTHER_BUILD_ID, "projection": "risk",
                                                   "wall_scope": "eu-m002", "region": "EU"}
     response = instance.ask(token=token, claims=claims, body={"portfolio": "PRT-EU-M001"})
     assert response.status_code == 200, response.text
@@ -217,7 +217,7 @@ def test_qry_05_case_6_session_missing_bad_expired_other_cell_keycloak_steward(i
                 + "." + _b64.encode(b"\x00" * 256))
     response = instance("agent-risk-m001", "POST", PATH, json=SLICE, bearer=keycloak)
     assert response.status_code == 401 and code_of(response) == "session_invalid"
-    steward = tokens.sign(tokens.claims(aud=["steward-query", "ontop-steward", "catalog-api", "audit-service"]))
+    steward = tokens.sign(tokens.claims(aud=["steward-query", "neo4j-steward", "catalog-api", "audit-service"]))
     response = instance("agent-risk-m001", "POST", PATH, json=SLICE, bearer=steward)
     assert response.status_code == 403 and code_of(response) == "session_wrong_audience"
     assert instance.registry.calls == [] and instance.audit.of_type("query.opened") == []
@@ -231,7 +231,7 @@ def test_case_7_an_agent_presenting_another_agents_session(instance):
 
 def test_step_3_a_session_of_another_kind(instance):
     token, claims = instance.session(kind="build_test", holder=None, sub="service:projection-builder",
-                                     sub_type="service", aud=["ontop-slot", "query-api"], roles=[], run=None,
+                                     sub_type="service", aud=["graph-slot", "query-api"], roles=[], run=None,
                                      cnv=None, trn=None)
     response = instance("ask-service", "POST", "/v1/risk/request_build",
                         json={"as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}, bearer=token)
@@ -295,15 +295,14 @@ def test_qry_08_case_11_a_value_the_encoder_refuses_never_reaches_the_slot(insta
     assert instance.slot.queries == [] and instance.registry.calls == []
 
 
-def test_qry_08_the_query_that_reaches_ontop_has_the_templates_shape_only(instance):
-    from ifp_common.templates import fill
-
+def test_qry_08_what_reaches_the_slot_is_the_template_id_and_the_bound_parameters_only(instance):
+    """No query text and no platform value leave this service: the supervisor binds $_build_id and
+    the other platform values itself (api/neo4j-supervisor.md)."""
     assert instance.ask().status_code == 200
-    template = json.load(open("/app/generated/templates/risk/factor_exposure_changes.json"))
-    expected = fill(template, SLICE, {"_build_id": BUILD_ID, "_projection": "risk", "_wall_scope": "eu-m001",
-                                      "_region": "EU"})
-    assert instance.slot.queries[-1] == expected
-    assert "<https://ifp.example/id/portfolio/PRT-EU-M001>" in expected
+    call = instance.slot.queries[-1]
+    assert call["template_id"] == "risk/factor_exposure_changes" and call["build_id"] == BUILD_ID
+    assert call["parameters"] == SLICE and call["identity"] == "neo4j-slot-03"
+    assert "deny" not in call
 
 
 @pytest.mark.parametrize("raw", [b"", b"not json", b"[1, 2]", b'"PRT-EU-M001"', b'{"portfolio": 1.5}',
@@ -449,13 +448,6 @@ def test_case_13_the_registry_points_at_a_build_of_another_scope(instance):
     assert instance.slot.queries == []
 
 
-def test_case_13_the_slots_ask_answers_false(instance):
-    instance.slot.ask = False
-    response = instance.ask()
-    assert response.status_code == 409 and code_of(response) == "build_identity_mismatch"
-    assert len(instance.slot.queries) == 1  # the ASK; the template is never sent
-
-
 def test_a_slot_that_was_re_pointed_is_asked_once_more_after_a_new_look_up(instance):
     calls = {"n": 0}
     original = instance.slot.handler
@@ -471,23 +463,23 @@ def test_a_slot_that_was_re_pointed_is_asked_once_more_after_a_new_look_up(insta
 
     import httpx
 
-    instance.rt.slots.transport = httpx.MockTransport(moved_once)
-    instance.rt.slots.clients.clear()
+    instance.rt.graph_slots.transport = httpx.MockTransport(moved_once)
+    instance.rt.graph_slots.clients.clear()
     response = instance.ask()
     assert response.status_code == 200, response.text
     assert len(instance.registry.calls) == 2
-    instance.slot.assignments["ontop-slot-03"]["build_id"] = OTHER_BUILD_ID  # always another build
-    instance.rt.slots.transport = httpx.MockTransport(original)
-    instance.rt.slots.clients.clear()
+    instance.slot.assignments["neo4j-slot-03"]["build_id"] = OTHER_BUILD_ID  # always another build
+    instance.rt.graph_slots.transport = httpx.MockTransport(original)
+    instance.rt.graph_slots.clients.clear()
     response = instance.ask()
     assert response.status_code == 409 and code_of(response) == "build_identity_mismatch"
 
 
 @pytest.mark.parametrize("status,code,expected", [
-    (504, "query_timeout", (504, "query_timeout")), (502, "ontop_error", (503, "build_unavailable")),
+    (504, "query_timeout", (504, "query_timeout")), (502, "neo4j_error", (503, "build_unavailable")),
     (503, "slot_not_ready", (503, "build_unavailable")), (413, "result_too_large", (503, "build_unavailable")),
     (403, "slot_assignment_mismatch", (409, "build_identity_mismatch")),
-    (422, "sparql_rejected", (500, "internal_error")),
+    (422, "validation_failed", (500, "internal_error")),
 ])
 def test_the_slots_refusals_become_the_codes_of_this_service(instance, status, code, expected):
     instance.slot.answer = (status, code)
@@ -541,7 +533,7 @@ def test_a_restricted_subject_removes_its_fact(instance):
 
 
 def test_case_12_the_portfolio_of_another_wall_gives_no_facts(instance):
-    instance.slot.bindings = []  # the build of eu-m001 holds nothing of PRT-EU-M002
+    instance.slot.results["risk/factor_exposure_changes"] = (SLICE_COLUMNS, [])  # eu-m001 holds nothing of M002
     response = instance.ask(body={"portfolio": "PRT-EU-M002"})
     assert response.status_code == 200
     body = response.json()["body"]
@@ -552,20 +544,21 @@ def test_case_12_the_portfolio_of_another_wall_gives_no_facts(instance):
 
 
 def test_case_25_more_rows_than_the_limit(instance):
-    rows = slice_bindings() * 13  # 104 rows; the template's limit is 100
-    instance.slot.bindings = rows[:101]
+    rows = slice_rows() * 13  # 104 rows; the template's limit is 100
+    instance.slot.results["risk/factor_exposure_changes"] = (SLICE_COLUMNS, rows[:101])
     body = instance.ask().json()["body"]
     assert len(body["facts"]) == 100 and body["truncated"] is True
 
 
-def total_rows(*bands) -> list[dict]:
-    INT = "http://www.w3.org/2001/XMLSchema#integer"
-    return [{"weight_band": literal(band), "holding_count": literal(str(n), INT), "group_size": literal(str(n), INT)}
-            for band, n in bands]
+TOTAL_COLUMNS = ["weight_band", "holding_count", "group_size"]
+
+
+def total_rows(*bands) -> list[list]:
+    return [[band, n, n] for band, n in bands]
 
 
 def test_case_37_a_total_in_an_ordinary_session_names_no_entity(instance):
-    instance.slot.bindings = total_rows(("large", 3), ("other", 7))
+    instance.slot.results["risk/holding_totals"] = (TOTAL_COLUMNS, total_rows(("large", 3), ("other", 7)))
     response = instance.ask("holding_totals", {})
     assert response.status_code == 200, response.text
     facts = response.json()["body"]["facts"]
@@ -580,13 +573,13 @@ def test_case_37_a_total_in_an_ordinary_session_names_no_entity(instance):
 
 
 @pytest.mark.parametrize("row", [
-    {"weight_band": literal("Aurora Pension Trust")},
-    {"weight_band": {"type": "uri", "value": "https://ifp.example/id/client/CLI-EU-0001"}},
-    {"weight_band": literal("large"), "holding_count": literal("https://ifp.example/id/holding/HLD-1")},
+    ["Aurora Pension Trust", 7, 7],
+    ["https://ifp.example/id/client/CLI-EU-0001", 7, 7],
+    ["large", "https://ifp.example/id/holding/HLD-1", 7],
 ])
 def test_case_39_a_total_with_a_label_outside_its_list_or_an_address_is_refused_whole(instance, row):
     good = total_rows(("other", 7))[0]
-    instance.slot.bindings = [good, dict(good, **row)]
+    instance.slot.results["risk/holding_totals"] = (TOTAL_COLUMNS, [good, row])
     response = instance.ask("holding_totals", {})
     assert response.status_code == 500 and code_of(response) == "internal_error"
     closed = instance.audit.of_type("query.closed")[0]
@@ -734,7 +727,7 @@ def test_qry_31_release_loaded_carries_the_fingerprints_of_the_baked_files(insta
     release = json.load(open("/app/generated/release.json"))
     assert event["fields"] == {name: release[name] for name in
                                ("release", "ontology_version", "compiler_version", "parts", "contract_versions")}
-    assert set(event["fields"]["parts"]) >= {"contracts", "mappings", "policy"}
+    assert set(event["fields"]["parts"]) >= {"contracts", "graph", "policy"}
     assert event["with_session"] is False and event["ids"] == {}
     assert instance.rt.released is True
 

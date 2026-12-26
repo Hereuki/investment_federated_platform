@@ -14,10 +14,10 @@ with:
 - stand-ins, each at least as strict as the real service where it matters here:
   session-service (GET /v1/sessions/{sid}/state), audit-service (the event rules of
   api/audit-service.md 4.4 and 6: who writes what with which credential, pairs, ids a closed
-  event may add), registry-api (assertion, caller, exact body of 5.2), an Ontop slot (assertion
-  with the slot's identity, session token with ontop-slot, the slot's assignment and build id;
-  it records every query it receives) and the build's own tables (identity row, source stamps,
-  withheld count).
+  event may add), registry-api (assertion, caller, exact body of 5.2), a Neo4j slot supervisor
+  (POST /v1/run: assertion with the slot's identity, session token with graph-slot, the slot's
+  assignment and build id, a template id and bound parameters, never Cypher; it records every
+  call it receives) and the build's own tables (identity row, source stamps, withheld count).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ ENV_OF_MODE = {
         "QUERY_API_MODE": "agents",
         "CATALOG_URL": "http://catalog-api-eu:8000",
         "EMBEDDING_URL": "http://embedding-eu:8000",
-        "SLOT_URL_TEMPLATE": "http://ontop-slot-{nn}-eu:8000",
+        "SLOT_URL_TEMPLATE": "http://neo4j-slot-{nn}-eu:8000",
         "SERVING_DB_HOST": "serving-db-eu",
         "SERVING_DB_NAME": "serving",
         "LIVE_DB_HOST": "live-db-eu",
@@ -80,21 +80,12 @@ ENV_OF_MODE = {
         "IFP_PW_LIVE_READER": "demo-eu-live-reader",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
         "XREGION_URL": "http://xregion-broker:8000",
-        # Branch 47 on integration: Research is switched (topology.md 9.1 and 9.8). Optional: a
-        # contract without its setting is on ontop (api/query-api.md 3).
-        "QUERY_ENGINE_RESEARCH": "neo4j",
-        "QUERY_ENGINE_RISK": "neo4j",  # branch 49: Risk switched
-        "QUERY_ENGINE_CLIENT": "neo4j",  # branch 50: Client switched
-        "QUERY_ENGINE_TRADING": "neo4j",  # branch 51: Trading switched
-        "QUERY_ENGINE_OPS": "neo4j",  # branch 52: Ops switched
     },
     "steward": {
         **_SHARED,
         "IFP_SERVICE": "steward-query",
         "QUERY_API_MODE": "steward",
-        # Branch 53: the steward route on the Neo4j steward copies (topology.md 9.1, 9.8); the two
-        # Ontop steward endpoints left the default start.
-        "STEWARD_ENGINE": "neo4j",
+        # The steward route on the Neo4j steward copies (topology.md 9.8).
         "STEWARD_NEO4J_URLS": "http://neo4j-steward-a-eu:8000,http://neo4j-steward-b-eu:8000",
         "STEWARD_ALLWALLS_NEO4J_URLS": "http://neo4j-steward-allwalls-a-eu:8000,http://neo4j-steward-allwalls-b-eu:8000",
     },
@@ -103,24 +94,19 @@ ENV_OF_MODE = {
         "IFP_SERVICE": "systems-query",
         "QUERY_API_MODE": "systems",
         "CATALOG_URL": "http://catalog-api-eu:8000",
-        "SLOT_URL_TEMPLATE": "http://ontop-slot-{nn}-eu:8000",
+        "SLOT_URL_TEMPLATE": "http://neo4j-slot-{nn}-eu:8000",
         "SERVING_DB_HOST": "serving-db-eu",
         "SERVING_DB_NAME": "serving",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
-        # Branch 52: the sample system's contract (and Ops, set on every query API instance).
-        "QUERY_ENGINE_OPS": "neo4j",
-        "QUERY_ENGINE_SYS_SAMPLE_DASHBOARD": "neo4j",
     },
     "xregion": {
         **_SHARED,
         "IFP_SERVICE": "xregion-query",
         "QUERY_API_MODE": "xregion",
-        "SLOT_URL_TEMPLATE": "http://ontop-slot-{nn}-eu:8000",
+        "SLOT_URL_TEMPLATE": "http://neo4j-slot-{nn}-eu:8000",
         "SERVING_DB_HOST": "serving-db-eu",
         "SERVING_DB_NAME": "serving",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
-        # Branch 49: xregion-query runs holding_totals over the Risk builds (delivery plan, 49).
-        "QUERY_ENGINE_RISK": "neo4j",
     },
 }
 
@@ -260,7 +246,7 @@ class Tokens:
         sid = new_id("ses")
         claims = {
             "iss": "session-service", "cell": "eu", "region": "EU",
-            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
             "sid": sid, "jti": sid, "kind": kind, "sub": "person:" + str(uuid.uuid4()), "sub_type": "person",
             "roles": ["risk-analyst"], "agent": agent, "projection": agent, "contract": agent,
             "holder": f"agent-{agent}-{wall_scope.slug}", "wall_scope": scope, "walls": wall_scope.token_walls(),
@@ -288,8 +274,8 @@ BUILD_ID = "b_" + "1" * 32
 OTHER_BUILD_ID = "b_" + "2" * 32
 MANIFEST = "ab" * 32
 
-# The eight factor exposures of PRT-EU-M001 (demo-world.md 7.3), as Ontop returns them: in the
-# order of the template (largest change first), decimals in the forms Ontop may write.
+# The eight factor exposures of PRT-EU-M001 (demo-world.md 7.3), in the order of the template
+# (largest change first), decimals as the record writes them.
 SLICE_ROWS = [
     ("MOMENTUM", "Momentum", "-0.3100", "-0.19", "-0.12"),
     ("SIZE", "Size", "0.18", "0.10", "0.08"),
@@ -305,29 +291,30 @@ DEC = "http://www.w3.org/2001/XMLSchema#decimal"
 
 
 def literal(value: str, datatype: str | None = None) -> dict:
+    """A value in the binding form app.shaping reads (app.graph.bindings_of_rows)."""
     out = {"type": "literal", "value": value}
     if datatype:
         out["datatype"] = datatype
     return out
 
 
-def slice_bindings(portfolio: str = "PRT-EU-M001") -> list[dict]:
-    rows = []
-    for code, name, value, previous, change in SLICE_ROWS:
-        rows.append({
-            "exposure": {"type": "uri", "value": f"{ID}factor_exposure/FEX-{portfolio}-FAC-{code}"},
-            "portfolio": {"type": "uri", "value": f"{ID}portfolio/{portfolio}"},
-            "portfolio_name": literal("Mandate M-EU-001 portfolio"),
-            "factor": {"type": "uri", "value": f"{ID}risk_factor/FAC-{code}"},
-            "factor_name": literal(name),
-            "exposure_value": literal(value, DEC),
-            "previous_value": literal(previous, DEC),
-            "weekly_change": literal(change, DEC),
-            "_prov_source": literal("derived.factor_exposures"),
-            "_prov_valid_from": literal("2026-12-18", "http://www.w3.org/2001/XMLSchema#date"),
-            "_prov_known_at": literal("2026-12-18T18:00:00+00:00", "http://www.w3.org/2001/XMLSchema#dateTime"),
-        })
-    return rows
+def _scaled2(text: str) -> int:
+    """A decimal of the record at the column's scale 2, as the Neo4j import stores it."""
+    from ifp_common.decimals import fixed, to_scaled
+
+    return to_scaled(fixed(text, 2), 2)
+
+
+SLICE_COLUMNS = ["exposure", "portfolio", "portfolio_name", "factor", "factor_name", "exposure_value",
+                 "previous_value", "weekly_change", "_prov_source", "_prov_valid_from", "_prov_valid_to",
+                 "_prov_known_at"]
+
+
+def slice_rows(portfolio: str = "PRT-EU-M001") -> list[list]:
+    """The slice's eight rows as the compiled Cypher returns them: ids, scaled decimals (scale 2)."""
+    return [[f"FEX-{portfolio}-FAC-{code}", portfolio, "Mandate M-EU-001 portfolio", f"FAC-{code}", name,
+             _scaled2(value), _scaled2(previous), _scaled2(change), "derived.factor_exposures", "2026-12-18", None,
+             "2026-12-18T18:00:00Z"] for code, name, value, previous, change in SLICE_ROWS]
 
 
 def a_build(build_id: str = BUILD_ID, *, scope: str = "eu-m001", projection: str = "risk", slot_no: int | None = 3,
@@ -336,7 +323,7 @@ def a_build(build_id: str = BUILD_ID, *, scope: str = "eu-m001", projection: str
         "build_id": build_id, "projection": projection, "wall_scope": scope,
         "walls": SCOPES.get(scope).token_walls(), "region": "EU", "kind": "standing" if mode == "latest" else "requested",
         "time_mode": mode, "as_of": "2026-12-18", "known_at": "2026-12-18T20:00:00Z", "cutoff": "2026-12-18T20:00:00Z",
-        "status": "live", "slot_no": slot_no, "slot_identity": None if slot_no is None else f"ontop-slot-{slot_no:02d}",
+        "status": "live", "slot_no": slot_no, "slot_identity": None if slot_no is None else f"neo4j-slot-{slot_no:02d}",
         "manifest_sha256": MANIFEST, "synthetic": True, "resident": True, "items_outside_view": 117,
         "sources_left_out": [], "request_id": new_id("req"), "created_at": "2026-12-22T08:00:00Z",
         "published_at": published_at or clock.ts(clock.now()), "live_at": "2026-12-22T08:01:00Z",
@@ -405,35 +392,42 @@ class FakeRegistry:
                                          "restricted_entities": list(self.restricted)})
 
 
+ENGINE = {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": None, "seed": 42}
+
+
 class FakeSlot:
-    """POST /v1/sparql of an Ontop slot (api/ontop-supervisor.md 6.1), with the admission checks
-    the query API must pass: assertion addressed to this slot, caller query-api, session token
-    with ontop-slot and the holder, projection / wall scope / region of the assignment, the
-    body's build id. Records every query that reaches it."""
+    """POST /v1/run of a Neo4j slot supervisor (api/neo4j-supervisor.md, slot mode), with the
+    admission checks the query API must pass: assertion addressed to this slot, caller query-api
+    (or systems-query), session token with graph-slot, projection / wall scope / region of the
+    assignment, the body's build id, a template id and bound parameters (no Cypher text, no
+    platform value). Answers the columns and rows of `results[template_id]`; `answer` (status,
+    code) refuses every call. Records every call that reaches it (`queries`)."""
 
     def __init__(self, keys: KeyVolume):
         self.keys = keys
         self.replay = ReplayCache()
         # slot identity -> assignment
-        self.assignments = {"ontop-slot-03": {"build_id": BUILD_ID, "projection": "risk", "wall_scope": "eu-m001",
+        self.assignments = {"neo4j-slot-03": {"build_id": BUILD_ID, "projection": "risk", "wall_scope": "eu-m001",
                                               "region": "EU"}}
-        self.bindings = slice_bindings()
-        self.ask = True
-        self.queries: list[str] = []
+        self.results: dict[str, tuple[list, list]] = {"risk/factor_exposure_changes": (SLICE_COLUMNS, slice_rows())}
+        self.queries: list[dict] = []
         self.answer: tuple[int, str] | None = None  # (status, code) to refuse with
         self.delay = 0.0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        match = re.fullmatch(r"ontop-slot-(\d{2})-eu", request.url.host)
+        match = re.fullmatch(r"neo4j-slot-(\d{2})-eu", request.url.host)
         assert match, request.url.host
-        identity = f"ontop-slot-{match.group(1)}"
+        identity = f"neo4j-slot-{match.group(1)}"
+        assert request.url.path == "/v1/run" and request.method == "POST"
         caller = verify_assertion(request.headers.get("X-IFP-Assertion"), request.method, request.url.path,
                                   self.keys.keyset(), audience=identity, cell="eu", replay=self.replay)
-        assert caller.identity == "query-api"
+        assert caller.identity in ("query-api", "systems-query")
         token = request.headers["Authorization"].split(" ", 1)[1]
-        claims = verify_session_token(token, "ontop-slot", self.keys.keyset(), caller, cell="eu")
+        claims = verify_session_token(token, "graph-slot", self.keys.keyset(), caller, cell="eu")
         body = json.loads(request.content)
-        assert set(body) <= {"query", "build_id", "timeout_seconds"}
+        assert set(body) - {"deny"} == {"template_id", "build_id", "parameters", "timeout_seconds"}, body
+        assert not {"query", "cypher", "statement"} & set(body)
+        assert not any(name.startswith("_") for name in body["parameters"]), body["parameters"]
         assignment = self.assignments.get(identity)
         if self.answer is not None:
             status, code = self.answer
@@ -447,14 +441,13 @@ class FakeSlot:
         if body["build_id"] != assignment["build_id"]:
             return httpx.Response(409, json={"error": {"code": "build_identity_mismatch", "message": "x",
                                                        "audit_ref": None}})
-        self.queries.append(body["query"])
+        self.queries.append(dict(body, identity=identity))
         if self.delay:
             time.sleep(self.delay)
-        if "\nASK " in body["query"] or body["query"].split("\n")[-1].startswith("ASK"):
-            holds = self.ask and f'ifp:buildId "{assignment["build_id"]}"' in body["query"]
-            return httpx.Response(200, json={"head": {}, "boolean": holds},
-                                  headers={"X-IFP-Slot-Generation": "17"})
-        return httpx.Response(200, json={"head": {"vars": []}, "results": {"bindings": self.bindings}},
+        columns, rows = self.results.get(body["template_id"], ([], []))
+        return httpx.Response(200, json={"columns": columns, "rows": rows, "completion": None,
+                                         "engine": dict(ENGINE, slot=identity), "generation": 17,
+                                         "ended_confirmed": True},
                               headers={"X-IFP-Slot-Generation": "17"})
 
 
@@ -518,8 +511,6 @@ class FakeBuildDb:
         self.withheld = 117
         self.refuse = False
         self.reads: list[str] = []
-        self.translated: list[dict] = []
-        self.translated_rows: list[dict] = []
         self.chunks: dict[str, list[dict]] = {BUILD_ID: risk_chunks()}
         self.ticks: dict[str, list[dict]] = {BUILD_ID: eod_ticks()}
         self.searches: list[dict] = []
@@ -535,19 +526,6 @@ class FakeBuildDb:
         self.reads.append(creds["build_id"])
         return BuildFacts(identity=list(self.identity.get(creds["build_id"], [])), stamps=dict(self.stamps),
                           items_outside_view=self.withheld)
-
-    async def run_translated(self, creds, translated, values):
-        """The reserved fall-back: the stored SQL bound with `values`. Records what was bound and
-        answers `translated_rows` (rows as the stored SQL's columns would give them)."""
-        from app.clients import build_unavailable
-
-        if self.refuse:
-            raise build_unavailable()
-        params = [values[name] for name in translated["parameters"]]
-        self.translated.append({"build_id": creds["build_id"], "sql": translated["sql"], "params": params})
-        if params.count(creds["build_id"]) == 0:
-            return []  # a wrong build id bound: the identity join gives no row
-        return [dict(row) for row in self.translated_rows]
 
     def _holds(self, creds: dict, identity: tuple) -> bool:
         assert creds["db"]["user"] == "r_" + creds["build_id"][2:]
@@ -911,21 +889,12 @@ class Instance:
 
 @pytest.fixture
 def instance(agents_env, tmp_path, real_opa, monkeypatch):
-    """The agents instance as app.startup builds it, with the stand-ins and the real opa.
-
-    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and the builds of Risk, Client,
-    Trading and Ops. Since branches 49 to 52 the topology puts them on Neo4j (agents_env), so this
-    world sets their QUERY_ENGINE_<CONTRACT> to ontop to keep testing the Ontop engine, which stays
-    in the code (and serves any contract set back to ontop) until branch 54. Risk on Neo4j is tested by
-    test_neo4j.py (Neo4jWorld)."""
+    """The agents instance as app.startup builds it, with the stand-ins and the real opa: a
+    Neo4j slot (FakeSlot) that holds the Risk build of eu-m001. The kinds traversal and algorithm
+    and the lock are tested by test_neo4j.py (Neo4jWorld)."""
     from fastapi.testclient import TestClient
 
     from ifp_common.http import ServiceClient
-
-    monkeypatch.setenv("QUERY_ENGINE_RISK", "ontop")
-    monkeypatch.setenv("QUERY_ENGINE_CLIENT", "ontop")
-    monkeypatch.setenv("QUERY_ENGINE_TRADING", "ontop")
-    monkeypatch.setenv("QUERY_ENGINE_OPS", "ontop")
 
     keys = KeyVolume(str(tmp_path / "keys"))
     creds = str(tmp_path / "build-creds")
@@ -933,7 +902,7 @@ def instance(agents_env, tmp_path, real_opa, monkeypatch):
     write_creds(creds, BUILD_ID)
     write_creds(creds, OTHER_BUILD_ID)
     _fresh_app_modules()
-    from app import clients
+    from app import clients, graph
     from app.api import create_agents_app
     from app.config import load_settings
     from app.startup import build_runtime
@@ -947,7 +916,7 @@ def instance(agents_env, tmp_path, real_opa, monkeypatch):
     rt.registry = clients.Registry(settings.registry_url, client=ServiceClient(
         "registry-api", settings.registry_url, transport=httpx.MockTransport(registry.handler)))
     rt.policy = clients.Policy(real_opa)
-    rt.slots = clients.Slots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
+    rt.graph_slots = graph.GraphSlots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
     rt.build_db = build_db
     embedding, catalog = FakeEmbedding(), FakeCatalog(keys)
 

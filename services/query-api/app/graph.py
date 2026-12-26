@@ -2,7 +2,7 @@
 its answer means. From branch 45.
 
     POST http://neo4j-slot-<nn>-<cell>:8000/v1/run
-    X-IFP-Assertion: audience neo4j-slot-<nn> (the build's graph_slot_identity)
+    X-IFP-Assertion: audience neo4j-slot-<nn> (the build's slot_identity)
     Authorization: Bearer <session token>
     {"template_id": "<contract>/<operation>", "build_id": "b_...", "parameters": {...},
      "deny": [...] (traversal and algorithm only), "timeout_seconds": 20}
@@ -53,7 +53,7 @@ _BUILD_UNAVAILABLE = {"neo4j_error", "slot_idle", "slot_loading", "slot_not_read
 
 
 def slot_identity(build: dict) -> str:
-    return build.get("graph_slot_identity") or f"neo4j-slot-{build['graph_slot_no']:02d}"
+    return build.get("slot_identity") or f"neo4j-slot-{build['slot_no']:02d}"
 
 
 @dataclass
@@ -77,7 +77,7 @@ class GraphCallFailed(IfpError):
 
 class GraphSlots:
     """POST /v1/run at the build's Neo4j slot. The assertion's audience is the slot's identity
-    (neo4j-slot-NN); the session token goes along (its aud holds ontop-slot or graph-slot)."""
+    (neo4j-slot-NN); the session token goes along (its aud holds graph-slot)."""
 
     def __init__(self, url_template: str, transport: httpx.AsyncBaseTransport | None = None):
         self.url_template = url_template
@@ -95,7 +95,7 @@ class GraphSlots:
                   timeout_seconds: int, deny: list[str] | None = None) -> GraphAnswer:
         timeout_seconds = max(1, int(timeout_seconds))
         identity = slot_identity(build)
-        client = self.client(build["graph_slot_no"], identity, timeout_seconds + CONFIRM_EXTRA_SECONDS)
+        client = self.client(build["slot_no"], identity, timeout_seconds + CONFIRM_EXTRA_SECONDS)
         body = {"template_id": template_id, "build_id": build["build_id"], "parameters": parameters,
                 "timeout_seconds": timeout_seconds}
         if deny is not None:
@@ -199,8 +199,8 @@ def _literal(value) -> dict | None:
 
 
 def bindings_of_rows(template: dict, columns: list[str], rows: list[list]) -> tuple[list[dict], list]:
-    """The supervisor's rows in the binding form app.shaping reads (the form of a SPARQL JSON
-    result), so that both engines give their facts through the same code. Decimals are restored
+    """The supervisor's rows in the binding form app.shaping reads (variable -> {"type",
+    "value"}), so that every answer gives its facts through the same code. Decimals are restored
     first (ifp_common.templates.restore: from the scaled integer, written at the column's scale);
     an entity column (and the subject) becomes an address of its class; every other value a
     literal. Also returns, per row, the `_prov_walls` list (null when the row has none).

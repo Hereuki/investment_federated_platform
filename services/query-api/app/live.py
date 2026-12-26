@@ -9,7 +9,7 @@ The request goes through the sequence of section 4 like every operation:
      9  build                         the session's live build is still found (POST /v1/builds/resolve)
     10  staleness                     published_at within max_build_age_hours
     11  policy                        opa, request kind "platform", with the build
-    12  identity probe                SQL as the build's reader (no slot: nothing goes through Ontop)
+    12  identity probe                SQL as the build's reader (no slot)
     13  run                           live.latest_value in live-db as live_reader, inside a
                                       transaction that starts with SET LOCAL ifp.walls = the token's
                                       walls; row-level security hides every series behind a wall
@@ -219,9 +219,9 @@ async def run_latest_value(rt, steps: Steps, *, caller, session, token: str, con
             raise IfpError(409, "live_needs_latest", LIVE_NEEDS_LATEST_MESSAGE)
         try:
             async with asyncio.timeout(settings.query_timeout_seconds):
-                # The contract's engine: a switched contract's build has a Neo4j slot and no Ontop
-                # slot, and latest_value uses neither (it reads live-db and the build's tables).
-                resolved = await steps.resolve(session, rt.engines.get(contract, "ontop"))     # 9
+                # latest_value uses no slot (it reads live-db and the build's tables); the build
+                # must still have its slot, as for every operation.
+                resolved = await steps.resolve(session)                                       # 9
                 build = resolved["build"]
                 state["build_id"] = build["build_id"]
                 steps.check_labels(build, session)

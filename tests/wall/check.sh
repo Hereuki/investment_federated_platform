@@ -134,17 +134,15 @@ fi
 if want 3; then
 title "3 refusals by the callee, the doors, the host"
 for cell in eu us; do
-  # The Ontop pool of the cell (until branch 54) is registry-api's REGISTRY_SLOT_COUNT: it shrinks
-  # with each agent's switch (topology.md 9.2), so the slots are read, not listed here.
-  ontop_slots="$(docker exec "$(container registry-api-$cell)" printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
+  # The slots of the cell: registry-api's REGISTRY_SLOT_COUNT (the one Neo4j pool, topology.md 9.2).
+  slot_count="$(docker exec "$(container registry-api-$cell)" printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
   # shellcheck disable=SC2046
   in_view "$(container query-api-$cell)" $(key query-api $cell) -e IFP_SERVICE=query-api -e IFP_CELL=$cell \
-    -e ONTOP_SLOT_COUNT="${ontop_slots:-10}" -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
-  steward_engine="$(docker exec "$(container steward-query-$cell)" printenv STEWARD_ENGINE 2>/dev/null | tr -d '\r')"
+    -e SLOT_COUNT="${slot_count:-10}" -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
   # shellcheck disable=SC2046
   in_view "$(container steward-query-$cell)" $(key steward-query $cell) -e IFP_SERVICE=steward-query -e IFP_CELL=$cell \
-    -e STEWARD_ENGINE="${steward_engine:-ontop}" -- http ont-steward 2>&1 | tr -d '\r' | tee -a "$ALL"
-  in_view "$(container ontop-slot-02-$cell)" -e IFP_CELL=$cell -- http slot 2>&1 | tr -d '\r' | tee -a "$ALL"
+    -- http ont-steward 2>&1 | tr -d '\r' | tee -a "$ALL"
+  in_view "$(container neo4j-slot-02-$cell)" -e IFP_CELL=$cell -- http slot 2>&1 | tr -d '\r' | tee -a "$ALL"
   in_view "$(container llm-gateway-$cell)" -e IFP_CELL=$cell -- http egress 2>&1 | tr -d '\r' | tee -a "$ALL"
   # shellcheck disable=SC2046
   in_view "$(container ask-service-$cell)" $(key portal $cell) -e IFP_SERVICE=portal -e IFP_CELL=$cell -- http portal 2>&1 | tr -d '\r' | tee -a "$ALL"

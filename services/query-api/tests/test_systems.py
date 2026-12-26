@@ -6,7 +6,7 @@ stand-ins of conftest.py and the REAL policy engine. Two things differ from the 
 fixtures, both here:
 
 - the key folder holds the own keys of systems-query (assertion.key, envelope.key);
-- registry-api and the Ontop slot stand-ins check the assertion as before, and additionally that
+- registry-api and the Neo4j slot stand-ins check the assertion as before, and additionally that
   the caller is systems-query (`as_systems_query`); their own check of the caller then sees it
   pass.
 
@@ -29,16 +29,13 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import conftest
-from conftest import (ENV_OF_MODE, ID, FakeAudit, FakeBuildDb, FakeRegistry, FakeSessionService, FakeSlot,
-                      KeyVolume, _clear_env, _fresh_app_modules, _private_pem, _write, a_build, literal, new_id,
-                      write_creds)
+from conftest import (ENV_OF_MODE, FakeAudit, FakeBuildDb, FakeRegistry, FakeSessionService, FakeSlot, KeyVolume,
+                      _clear_env, _fresh_app_modules, _private_pem, _write, a_build, new_id, write_creds)
 
 SYSTEM = "sys-sample-dashboard"
 CONTRACT = "sys-sample-dashboard"
 BUILD = "b_" + "5" * 32
 SOURCE = "reference.funds"
-DATE = "http://www.w3.org/2001/XMLSchema#date"
-DATETIME = "http://www.w3.org/2001/XMLSchema#dateTime"
 
 until = lambda branch: pytest.mark.xfail(strict=True, reason=f"expected to fail until {branch}")  # noqa: E731
 
@@ -67,7 +64,7 @@ def system_claims(**changes) -> dict:
     sid = new_id("ses")
     claims = {
         "iss": "session-service", "cell": "eu", "region": "EU",
-        "aud": ["systems-query", "ontop-slot", "catalog-api", "audit-service"],
+        "aud": ["systems-query", "graph-slot", "catalog-api", "audit-service"],
         "sid": sid, "jti": sid, "kind": "system", "sub": "system:sample-dashboard", "sub_type": "system",
         "roles": [], "agent": None, "projection": "ops", "contract": CONTRACT, "holder": SYSTEM,
         "wall_scope": "eu-public", "walls": [], "all_walls": False, "purpose": "system_integration",
@@ -80,28 +77,21 @@ def system_claims(**changes) -> dict:
     return claims
 
 
-def fund_row(fund: str, name: str, jurisdiction: str = "JUR-LU") -> dict:
-    return {
-        "fund": {"type": "uri", "value": f"{ID}fund/{fund}"},
-        "fund_name": literal(name),
-        "jurisdiction": {"type": "uri", "value": f"{ID}jurisdiction/{jurisdiction}"},
-        "jurisdiction_name": literal("Luxembourg"),
-        "_prov_source": literal(SOURCE),
-        "_prov_valid_from": literal("2026-01-01", DATE),
-        "_prov_known_at": literal("2026-12-18T18:00:00+00:00", DATETIME),
-    }
+# The rows of the two templates as the compiled Cypher returns them (generated/templates/
+# sys-sample-dashboard/*.json, the RETURN aliases in order).
+FUND_COLUMNS = ["fund", "fund_name", "jurisdiction", "jurisdiction_name", "_prov_source", "_prov_valid_from",
+                "_prov_valid_to", "_prov_known_at"]
+REGULATION_COLUMNS = ["fund", "fund_name", "regulation", "regulation_name", "_prov_source", "_prov_valid_from",
+                      "_prov_valid_to", "_prov_known_at"]
 
 
-def regulation_row(fund: str = "FND-EU-0001") -> dict:
-    return {
-        "fund": {"type": "uri", "value": f"{ID}fund/{fund}"},
-        "fund_name": literal("Atlas Europe Equity Fund"),
-        "regulation": {"type": "uri", "value": f"{ID}regulation/REG-EU-02"},
-        "regulation_name": literal("Stand-in EU retail fund rule"),
-        "_prov_source": literal(SOURCE),
-        "_prov_valid_from": literal("2026-01-01", DATE),
-        "_prov_known_at": literal("2026-12-18T18:00:00+00:00", DATETIME),
-    }
+def fund_row(fund: str, name: str, jurisdiction: str = "JUR-LU") -> list:
+    return [fund, name, jurisdiction, "Luxembourg", SOURCE, "2026-01-01", None, "2026-12-18T18:00:00Z"]
+
+
+def regulation_row(fund: str = "FND-EU-0001") -> list:
+    return [fund, "Atlas Europe Equity Fund", "REG-EU-02", "Stand-in EU retail fund rule", SOURCE, "2026-01-01", None,
+            "2026-12-18T18:00:00Z"]
 
 
 class Systems:
@@ -169,9 +159,6 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     _clear_env(monkeypatch)
     for name, value in ENV_OF_MODE["systems"].items():
         monkeypatch.setenv(name, value)
-    # The Ontop path (FakeSlot): since branch 52 the topology puts the sample system's contract on
-    # Neo4j; this world keeps testing the Ontop engine, which stays until branch 54.
-    monkeypatch.setenv("QUERY_ENGINE_SYS_SAMPLE_DASHBOARD", "ontop")
     monkeypatch.setenv("IFP_KEYS_DIR", str(tmp_path / "keys"))
     monkeypatch.setenv("BUILD_CREDS_DIR", str(tmp_path / "build-creds"))
     monkeypatch.setattr(ifp_logging, "_threshold", None)
@@ -179,7 +166,7 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     os.makedirs(tmp_path / "build-creds", exist_ok=True)
     write_creds(str(tmp_path / "build-creds"), BUILD)
     _fresh_app_modules()
-    from app import clients
+    from app import clients, graph
     from app.config import load_settings
     from app.startup import build_runtime
     from app.systems import create_systems_app
@@ -189,10 +176,11 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     audit, sessions = FakeAudit(), FakeSessionService()
     registry, slot, build_db = FakeRegistry(keys), FakeSlot(keys), FakeBuildDb()
     registry.builds = {("ops", "eu-public", "latest"): a_build(BUILD, scope="eu-public", projection="ops", slot_no=5)}
-    slot.assignments = {"ontop-slot-05": {"build_id": BUILD, "projection": "ops", "wall_scope": "eu-public",
+    slot.assignments = {"neo4j-slot-05": {"build_id": BUILD, "projection": "ops", "wall_scope": "eu-public",
                                           "region": "EU"}}
-    slot.bindings = [fund_row("FND-EU-0001", "Atlas Europe Equity Fund"),
-                     fund_row("FND-EU-0002", "Borealis Euro Bond Fund")]
+    slot.results = {f"{CONTRACT}/funds_by_domicile": (FUND_COLUMNS, [fund_row("FND-EU-0001", "Atlas Europe Equity Fund"),
+                                                                    fund_row("FND-EU-0002", "Borealis Euro Bond Fund")]),
+                    f"{CONTRACT}/fund_regulation": (REGULATION_COLUMNS, [regulation_row()])}
     build_db.identity = {BUILD: [(BUILD, "ops", "eu-public", "EU")]}
     build_db.stamps = {SOURCE: {"owner": "reference-data", "quality_score": "1.000", "freshness_ok": True,
                                 "synthetic": True}}
@@ -203,27 +191,12 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     rt.registry = clients.Registry(settings.registry_url, client=ServiceClient(
         "registry-api", settings.registry_url, transport=httpx.MockTransport(registry.handler)))
     rt.policy = clients.Policy(real_opa)
-    rt.slots = clients.Slots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
+    rt.graph_slots = graph.GraphSlots(settings.slot_url_template, transport=httpx.MockTransport(slot.handler))
     rt.build_db = build_db
     app = create_systems_app(rt, start_tasks=False)
     with TestClient(app) as client:
         yield Systems(client, rt, keys, audit, sessions, registry, slot, build_db)
     clock.unfreeze()
-
-
-def test_qry_32_the_topology_puts_the_sample_systems_contract_on_neo4j(monkeypatch, tmp_path):
-    """Branch 52: systems-query's environment switches sys-sample-dashboard
-    (QUERY_ENGINE_SYS_SAMPLE_DASHBOARD, the name branch 41 fixed for a hyphenated id)."""
-    _clear_env(monkeypatch)
-    for name, value in ENV_OF_MODE["systems"].items():
-        monkeypatch.setenv(name, value)
-    _fresh_app_modules()
-    from app import startup
-    from app.config import load_settings
-
-    settings = load_settings()
-    engines, caps = startup.read_engines(settings, startup.read_generated(settings))
-    assert engines == {"sys-sample-dashboard": "neo4j"} and caps is not None
 
 
 def code_of(response) -> str | None:
@@ -241,8 +214,6 @@ def code_of(response) -> str | None:
 def test_qry25_case27_the_sample_system_calls_its_operations(systems, as_systems_query, operation, count):
     from ifp_common.envelope import verify_envelope
 
-    if operation == "fund_regulation":
-        systems.slot.bindings = [regulation_row()]
     token, claims = systems.token()
     response = systems.ask(operation, token=token)
     assert response.status_code == 200, response.text
@@ -258,7 +229,7 @@ def test_qry25_case27_the_sample_system_calls_its_operations(systems, as_systems
     # The build was looked up with the token's projection and scope, and asked by systems-query.
     assert systems.registry.calls[-1]["body"] == {"projection": "ops", "wall_scope": "eu-public",
                                                   "time_pair": {"mode": "latest"}}
-    assert "registry-api" in as_systems_query and "ontop-slot-05" in as_systems_query
+    assert "registry-api" in as_systems_query and "neo4j-slot-05" in as_systems_query
     # Audited with the system's name: query.opened with the session token (actor
     # system:sample-dashboard at audit-service), the caller and instance in the fields.
     opened, closed = systems.audit.of_type("query.opened")[-1], systems.audit.of_type("query.closed")[-1]
@@ -351,7 +322,7 @@ def test_case27_an_agent_token_or_another_holder(systems):
     token, _ = systems.token(kind="agent", sub="person:" + str(uuid.uuid4()), sub_type="person",
                              roles=["ops-analyst"], agent="ops", contract="ops", holder="agent-ops-public",
                              purpose="operations_reporting",
-                             aud=["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"])
+                             aud=["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"])
     response = systems.ask(token=token)
     assert response.status_code == 403 and code_of(response) in ("session_holder_mismatch", "session_wrong_audience")
     response = systems.ask(token=token, identity="agent-ops-public")
@@ -360,7 +331,7 @@ def test_case27_an_agent_token_or_another_holder(systems):
     token, _ = systems.token(holder="sys-other-system")
     assert code_of(systems.ask(token=token)) == "session_holder_mismatch"
     # A token not issued for systems-query.
-    token, _ = systems.token(aud=["query-api", "ontop-slot"])
+    token, _ = systems.token(aud=["query-api", "graph-slot"])
     assert code_of(systems.ask(token=token)) == "session_wrong_audience"
     # A token signed with another key.
     token, _ = systems.token(key=Ed25519PrivateKey.generate())
@@ -374,7 +345,7 @@ def test_case27_an_agent_token_or_another_holder(systems):
     f"/v1/{CONTRACT}/fund_profile",
     "/v1/risk/fund_holding_weight",               # api-door.md D6
     "/v1/risk/factor_exposure_changes",
-    "/v1/steward/sparql",                         # D6: no steward path here
+    "/v1/steward/cypher",                         # D6: no steward path here
     f"/v1/{CONTRACT}/semantic_search",            # no network to embedding, not in the contract
     f"/v1/{CONTRACT}/latest_value",               # no network to live-db, not in the contract
     f"/v1/{CONTRACT}/catalog_lookup",

@@ -19,12 +19,11 @@
 #     session-service-eu, opa-eu
 #   keycloak                                      the real realm (branch 09): people sign in with the
 #                                                 code flow, tokens are exchanged for ifp-platform-eu
-#   ontop-slot-01-eu .. ontop-slot-10-eu          the real ifp/ontop image (branch 14), ten slots
+#   neo4j-slot-01-eu .. neo4j-slot-10-eu          the real ifp/neo4j-slot image (branch 42), ten slots
 #   projection-builder-eu, first-builds-eu        the real EP2 (branch 16): the eight EU builds
 #   embedding-eu                                  the real embedding server (TEI, bge-small-en-v1.5) on
 #                                                 the external volume ifp-main_models, read-only
 #   query-api-eu                                  the image under test, as the platform runs it
-#   query-api-sql-eu                              the same with QUERY_ENGINE=translated_sql (case 34)
 #   fake-registry-eu, query-api-fakereg-eu        QRY-12: a registry that points a session at a build of
 #                                                 another wall scope, and an instance that asks it
 #   test                                          pytest (profile test; started with "run")
@@ -134,8 +133,10 @@ x-job: &job
 
 x-slot: &slot
   <<: *service
-  image: ${L2_PROJECT:-ifp-t18}/ontop
-  mem_limit: 1024m
+  image: ${L2_PROJECT:-ifp-t18}/neo4j-slot
+  # /tmp must allow executing: JNA (inside Neo4j and neo4j-admin) maps a native library there
+  tmpfs: ["/tmp:exec", /data, /logs]
+  mem_limit: 2048m
   healthcheck:
     test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
     interval: 30s
@@ -144,20 +145,20 @@ x-slot: &slot
     start_period: 300s
     start_interval: 2s
   depends_on:
-    image-ontop: {condition: service_started}
+    image-neo4j-slot: {condition: service_started}
     keys-init-eu: {condition: service_completed_successfully}
+    volumes-init-eu: {condition: service_completed_successfully}
 
 x-slot-env: &slot-env
   IFP_CELL: eu
   IFP_REGION: EU
   IFP_KEYS_DIR: /run/ifp/keys
   IFP_LOG_LEVEL: info
-  ONTOP_MODE: slot
+  NEO4J_MODE: slot
   SLOT_DIR: /run/ifp/slot
-  SERVING_DB_HOST: serving-db-eu
-  SERVING_DB_NAME: serving
-  JAVA_HEAP_MB: "384"
-  ONTOP_POOL_MAX: "4"
+  SLOT_DATA_DIR: /slot
+  NEO4J_HEAP_MB: "768"
+  NEO4J_PAGECACHE_MB: "64"
 
 # query-api-eu as deploy/compose/cell-eu.yaml sets it.
 x-query-env: &query-env
@@ -173,7 +174,7 @@ x-query-env: &query-env
   CATALOG_URL: "http://catalog-api-eu:8000"
   AUDIT_URL: "http://audit-service-eu:8000"
   EMBEDDING_URL: "http://embedding-eu:8000"
-  SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+  SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
   SERVING_DB_HOST: serving-db-eu
   SERVING_DB_NAME: serving
   LIVE_DB_HOST: live-db-eu
@@ -203,10 +204,10 @@ services:
     <<: *image
     image: ${L2_PROJECT:-ifp-t18}/opa
     build: {context: ../.., dockerfile: deploy/images/opa/Dockerfile}
-  image-ontop:
+  image-neo4j-slot:
     <<: *image
-    image: ${L2_PROJECT:-ifp-t18}/ontop
-    build: {context: ../.., dockerfile: deploy/images/ontop/Dockerfile}
+    image: ${L2_PROJECT:-ifp-t18}/neo4j-slot
+    build: {context: ../.., dockerfile: deploy/images/neo4j-slot/Dockerfile}
   image-keycloak:
     <<: *image
     image: ${L2_PROJECT:-ifp-t18}/keycloak
@@ -283,7 +284,7 @@ services:
     user: "0:0"
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     mem_limit: 64m
-    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "10"}
+    environment: {IFP_CELL: eu, IFP_REGION: EU, IFP_SERVICE: volumes-init, VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_GRAPH_SLOTS: "10"}
     volumes:
       - {type: volume, source: keys, target: /vol/keys}
       - {type: volume, source: slots, target: /vol/slots}
@@ -581,67 +582,77 @@ services:
     depends_on:
       image-opa: {condition: service_started}
 
-  # ---- ten Ontop slots, as the cell has them
-  ontop-slot-01-eu:
+  # ---- ten Neo4j slots, as the cell has them (8 live + 2 spare)
+  neo4j-slot-01-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-01, SLOT_NO: "01"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-01, SLOT_NO: "01"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
-  ontop-slot-02-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-01}}
+      - {type: volume, source: neo4j-slot-01-data, target: /slot}
+  neo4j-slot-02-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-02, SLOT_NO: "02"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-02, SLOT_NO: "02"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
-  ontop-slot-03-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-02}}
+      - {type: volume, source: neo4j-slot-02-data, target: /slot}
+  neo4j-slot-03-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-03, SLOT_NO: "03"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-03, SLOT_NO: "03"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-03}}
-  ontop-slot-04-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-03}}
+      - {type: volume, source: neo4j-slot-03-data, target: /slot}
+  neo4j-slot-04-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-04, SLOT_NO: "04"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-04, SLOT_NO: "04"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
-  ontop-slot-05-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-04}}
+      - {type: volume, source: neo4j-slot-04-data, target: /slot}
+  neo4j-slot-05-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-05, SLOT_NO: "05"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-05, SLOT_NO: "05"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-05}}
-  ontop-slot-06-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-05}}
+      - {type: volume, source: neo4j-slot-05-data, target: /slot}
+  neo4j-slot-06-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-06, SLOT_NO: "06"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-06, SLOT_NO: "06"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-06}}
-  ontop-slot-07-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-06}}
+      - {type: volume, source: neo4j-slot-06-data, target: /slot}
+  neo4j-slot-07-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-07, SLOT_NO: "07"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-07, SLOT_NO: "07"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-07}}
-  ontop-slot-08-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-07}}
+      - {type: volume, source: neo4j-slot-07-data, target: /slot}
+  neo4j-slot-08-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-08, SLOT_NO: "08"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-08, SLOT_NO: "08"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-08}}
-  ontop-slot-09-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-08}}
+      - {type: volume, source: neo4j-slot-08-data, target: /slot}
+  neo4j-slot-09-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-09, SLOT_NO: "09"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-09, SLOT_NO: "09"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-09}}
-  ontop-slot-10-eu:
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-09}}
+      - {type: volume, source: neo4j-slot-09-data, target: /slot}
+  neo4j-slot-10-eu:
     <<: *slot
-    environment: {<<: *slot-env, IFP_SERVICE: ontop-slot-10, SLOT_NO: "10"}
+    environment: {<<: *slot-env, IFP_SERVICE: neo4j-slot-10, SLOT_NO: "10"}
     volumes:
       - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: slot-10}}
+      - {type: volume, source: slots, target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-10}}
+      - {type: volume, source: neo4j-slot-10-data, target: /slot}
 
   # ---- the builder and its first builds (branch 16)
   projection-builder-eu:
@@ -667,7 +678,7 @@ services:
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
       EMBEDDING_URL: "http://embedding-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SLOTS_DIR: /run/ifp/slots
       BUILD_CREDS_DIR: /run/ifp/build-creds
       IFP_DEMO_DATE: "2026-12-18"
@@ -751,21 +762,6 @@ services:
       image-query-api: {condition: service_started}
       keys-init-eu: {condition: service_completed_successfully}
 
-  # ---- QRY-29, case 34: the reserved fall-back (decision D14). The same image with
-  # QUERY_ENGINE=translated_sql: it runs the stored SQL of each template on serving-db as the
-  # build's reader instead of asking the slot.
-  query-api-sql-eu:
-    <<: *service
-    image: ${L2_PROJECT:-ifp-t18}/query-api
-    mem_limit: 256m
-    environment: {<<: *query-env, QUERY_ENGINE: translated_sql}
-    volumes: *query-volumes
-    healthcheck: *http-health
-    depends_on:
-      image-query-api: {condition: service_started}
-      keys-init-eu: {condition: service_completed_successfully}
-      volumes-init-eu: {condition: service_completed_successfully}
-
   # ---- the tests
   test:
     <<: *service
@@ -795,6 +791,16 @@ networks:
 volumes:
   keys: {}
   slots: {}
+  neo4j-slot-01-data: {}
+  neo4j-slot-02-data: {}
+  neo4j-slot-03-data: {}
+  neo4j-slot-04-data: {}
+  neo4j-slot-05-data: {}
+  neo4j-slot-06-data: {}
+  neo4j-slot-07-data: {}
+  neo4j-slot-08-data: {}
+  neo4j-slot-09-data: {}
+  neo4j-slot-10-data: {}
   build-creds: {}
   landing: {}
   audit-anchor: {}

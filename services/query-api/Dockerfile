@@ -38,7 +38,7 @@ EXPOSE 8000
 CMD ["python", "-m", "ifp_common.serve", "app.main:app"]
 
 # ---- test: the unit tests run while this stage is built. Build with --target test.
-# They need no network: session-service, audit-service, registry-api, the Ontop slot and the
+# They need no network: session-service, audit-service, registry-api, the Neo4j slot and the
 # build's tables are stand-ins inside the tests. The policy engine is the real one: the opa
 # binary of the platform's image (the version of deploy/images/opa/Dockerfile) with the
 # generated bundle, started by the tests on 127.0.0.1. The test form of the questions is
@@ -51,8 +51,6 @@ COPY generated/policy/bundle /opt/opa/bundle
 COPY generated/questions /opt/test-data/questions
 COPY services/query-api/checks /app/checks
 COPY services/query-api/tests /app/tests
-# the parity suite's harness (branch 45), run here on a fixture Cypher version of the slice
-COPY tests/parity/parity.py /app/tests/parity.py
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests
 

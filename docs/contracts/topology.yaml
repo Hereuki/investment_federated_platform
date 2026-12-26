@@ -638,7 +638,7 @@ cell:
         - {volume: <cell>-status, mount: /vol/status, ro: false}
       ports: []
       profile: ""
-      env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "8", VOLUMES_INIT_GRAPH_SLOTS: "4"}  # after branch 47 (topology.md 9.2)
+      env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "2", VOLUMES_INIT_GRAPH_SLOTS: "10"}  # after branch 52 (topology.md 9.2)
 
     - name: keys-init-<cell>
       kind: job
@@ -810,11 +810,16 @@ cell:
         IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER}"
         IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP}"
         AUDIT_URL: "http://audit-service-<cell>:8000"
-        # After branch 47 (Research switched; topology.md 9.2): the Ontop pool 8 (until branch 54),
-        # the Neo4j pool 4 (Research's 2 live builds + the 2 extra spares).
-        REGISTRY_SLOT_COUNT: "8"
-        REGISTRY_GRAPH_SLOT_COUNT: "4"
-        REGISTRY_ENGINE_RESEARCH: neo4j  # from branch 47; the other projections stay ontop (the default)
+        # After branch 52 (every agent switched; topology.md 9.2): the Ontop pool 2, its spares only
+        # (until branch 54), the Neo4j pool 10 (the 8 live builds + the 2 extra spares). Inside the
+        # cap: 2 + 2 + 2 + 2 + 1 + 1 = 10.
+        REGISTRY_SLOT_COUNT: "2"
+        REGISTRY_GRAPH_SLOT_COUNT: "10"
+        REGISTRY_ENGINE_RESEARCH: neo4j  # from branch 47; the projections not named stay ontop (the default)
+        REGISTRY_ENGINE_RISK: neo4j  # from branch 49
+        REGISTRY_ENGINE_CLIENT: neo4j  # from branch 50
+        REGISTRY_ENGINE_TRADING: neo4j  # from branch 51
+        REGISTRY_ENGINE_OPS: neo4j  # from branch 52 (the Ops build also serves sys-sample-dashboard)
 
     - name: catalog-api-<cell>
       kind: service
@@ -927,6 +932,10 @@ cell:
         IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER}"
         BUILD_CREDS_DIR: /run/ifp/build-creds
         QUERY_ENGINE_RESEARCH: neo4j  # branch 47 (topology.md 9.8); an unset contract stays on ontop until its switch
+        QUERY_ENGINE_RISK: neo4j  # branch 49
+        QUERY_ENGINE_CLIENT: neo4j  # branch 50
+        QUERY_ENGINE_TRADING: neo4j  # branch 51
+        QUERY_ENGINE_OPS: neo4j  # branch 52
         XREGION_URL: "http://xregion-broker:8000"
 
     - name: llm-gateway-<cell>
@@ -1061,14 +1070,10 @@ cell:
       for_each:
         - {nn: "01"}
         - {nn: "02"}
-        - {nn: "03"}
-        - {nn: "04"}
-        - {nn: "05"}
-        - {nn: "06"}
-        - {nn: "07"}
-        - {nn: "08"}
-      # 09 and 10 left in branch 47 (Research switched; topology.md 9.2: a switch removes the
-      # highest-numbered Ontop slots).
+      # 09 and 10 left in branch 47 (Research switched), 07 and 08 in branch 49 (Risk switched),
+      # 05 and 06 in branch 50 (Client switched), 04 in branch 51 (Trading switched), 03 in branch
+      # 52 (Ops switched; topology.md 9.2: a switch removes the highest-numbered Ontop slots).
+      # 01 and 02 stay until branch 54: the Ontop pool's 2 spares, for builds on request.
       kind: service
       # Ontop, until branch 54
       build: ifp/ontop
@@ -1098,13 +1103,21 @@ cell:
 
     # From branch 44 (drawing 07; topology.md 9): the Neo4j pool, the 2 extra spares outside the
     # cap, idle (no Java until loaded). Each switch branch adds numbers (topology.md 9.2): 03 and
-    # 04 from branch 47 (Research's 2 live builds, inside the cap).
+    # 04 from branch 47 (Research's 2 live builds), 05 and 06 from branch 49 (Risk's), 07 and 08
+    # from branch 50 (Client's), 09 from branch 51 (Trading's 1), 10 from branch 52 (Ops's 1),
+    # inside the cap.
     - name: neo4j-slot-<nn>-<cell>
       for_each:
         - {nn: "01"}
         - {nn: "02"}
         - {nn: "03"}
         - {nn: "04"}
+        - {nn: "05"}
+        - {nn: "06"}
+        - {nn: "07"}
+        - {nn: "08"}
+        - {nn: "09"}
+        - {nn: "10"}
       kind: service
       build: ifp/neo4j-slot
       does: "One Neo4j instance per live build behind the slot supervisor (slot mode). Neo4j listens on 127.0.0.1:7687 only; the supervisor is the only listener. Runs compiled templates by id only. Idle: no Java."
@@ -1208,7 +1221,7 @@ cell:
       profile: ""
       env:
         REGISTRY_URL: "http://registry-api-<cell>:8000"
-        FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+        FIRST_BUILDS_TIMEOUT_SECONDS: "1500"
         FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
 
     # ---------------------------------------------------------------- record zone
@@ -1309,6 +1322,12 @@ cell:
         KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
         KAFKA_LOG_DIRS: /var/lib/kafka/data
         KAFKA_LOG_RETENTION_HOURS: "24"
+        # The idle-connection reaper closes the broker's own forwarding channel to its controller
+        # about 10 minutes after start and NetworkClient logs "Node 1 disconnected." at INFO, after
+        # the welcome text (JWL-08). That logger goes to WARN; every other line stays. The image's
+        # KafkaDockerWrapper writes it into /opt/kafka/config/log4j2.yaml at start (checked on
+        # apache/kafka:4.4.0).
+        KAFKA_LOG4J_LOGGERS: "org.apache.kafka.clients.NetworkClient=WARN"
 
     - name: tick-replay-<cell>
       kind: service
@@ -1662,6 +1681,12 @@ cell:
         SERVING_DB_NAME: serving
         BUILD_CREDS_DIR: /run/ifp/build-creds
         QUERY_ENGINE_RESEARCH: neo4j  # branch 47 (topology.md 9.8: every query API instance; unused where not served)
+        QUERY_ENGINE_RISK: neo4j  # branch 49 (xregion-query runs holding_totals over the Risk builds)
+        QUERY_ENGINE_CLIENT: neo4j  # branch 50 (topology.md 9.8: every query API instance; unused where not served)
+        QUERY_ENGINE_TRADING: neo4j  # branch 51
+        QUERY_ENGINE_OPS: neo4j  # branch 52
+        # branch 52: the sample system's contract (api/query-api.md 3: hyphens written as "_")
+        QUERY_ENGINE_SYS_SAMPLE_DASHBOARD: neo4j
 
     - name: api-door-<cell>
       kind: service
@@ -1804,6 +1829,10 @@ cell:
         SERVING_DB_NAME: serving
         BUILD_CREDS_DIR: /run/ifp/build-creds
         QUERY_ENGINE_RESEARCH: neo4j  # branch 47 (topology.md 9.8: every query API instance; unused where not served)
+        QUERY_ENGINE_RISK: neo4j  # branch 49 (xregion-query runs holding_totals over the Risk builds)
+        QUERY_ENGINE_CLIENT: neo4j  # branch 50 (topology.md 9.8: every query API instance; unused where not served)
+        QUERY_ENGINE_TRADING: neo4j  # branch 51
+        QUERY_ENGINE_OPS: neo4j  # branch 52
         # The minimum group size and the per-session limit are not settings: they are read from
         # policy/data.json (caps.xregion_min_group_size, caps.xregion_queries_per_session).
 
@@ -1896,8 +1925,8 @@ cell:
     - {name: <cell>-control, internal: true, subnet_index: 7, members: [ask-service-<cell>, session-service-<cell>, opa-<cell>, registry-api-<cell>, catalog-api-<cell>, query-api-<cell>, steward-query-<cell>, systems-query-<cell>, xregion-query-<cell>, llm-gateway-<cell>, oversight-service-<cell>, audit-service-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>, first-builds-<cell>, wall-tests-<cell>], purpose: "Platform services talking to each other. Agents and the portal are not members. Who may call whom on it is fixed by allowed_calls and enforced by each callee."}
     - {name: <cell>-platform-db, internal: true, subnet_index: 8, members: [platform-db-<cell>, registry-api-<cell>, catalog-api-<cell>, session-service-<cell>, ask-service-<cell>], purpose: "Bookkeeping data; each service reaches only its own database."}
     - {name: <cell>-embed, internal: true, subnet_index: 9, members: [embedding-<cell>, query-api-<cell>, ask-service-<cell>, projection-builder-<cell>], purpose: "The shared embedding model."}
-    - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (8)", "neo4j-slot-<nn>-<cell> (4)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
-    - {name: <cell>-serving-db, internal: true, subnet_index: 11, members: [serving-db-<cell>, query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (8)"], purpose: "Build tables."}  # Ontop, until branch 54
+    - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (2)", "neo4j-slot-<nn>-<cell> (10)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
+    - {name: <cell>-serving-db, internal: true, subnet_index: 11, members: [serving-db-<cell>, query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (2)"], purpose: "Build tables."}  # Ontop, until branch 54
     - {name: <cell>-record, internal: true, subnet_index: 12, members: [record-db-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>], purpose: "The record tables. The query API instances and the slots are not members."}
     - {name: <cell>-record-steward, internal: true, subnet_index: 13, members: [record-db-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>, steward-loader-ro-<cell>, steward-loader-allwalls-<cell>], purpose: "The steward Ontop endpoints read the record tables in place (until branch 54); the steward loaders read the steward views (branch 46, profile steward-neo4j)."}
     - {name: <cell>-steward, internal: true, subnet_index: 14, members: [steward-query-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>, neo4j-steward-a-<cell>, neo4j-steward-b-<cell>, neo4j-steward-allwalls-a-<cell>, neo4j-steward-allwalls-b-<cell>], purpose: "The steward route. steward-query is the only caller."}  # the Ontop members until branch 54
@@ -1936,6 +1965,12 @@ cell:
     - {name: <cell>-neo4j-slot-02-data, writer: neo4j-slot-02-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
     - {name: <cell>-neo4j-slot-03-data, writer: neo4j-slot-03-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
     - {name: <cell>-neo4j-slot-04-data, writer: neo4j-slot-04-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-05-data, writer: neo4j-slot-05-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-06-data, writer: neo4j-slot-06-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-07-data, writer: neo4j-slot-07-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-08-data, writer: neo4j-slot-08-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-09-data, writer: neo4j-slot-09-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
+    - {name: <cell>-neo4j-slot-10-data, writer: neo4j-slot-10-<cell>, readers: [], holds: "the database, transaction logs, log files, the configuration copy; emptied when the slot is freed or re-pointed"}
     - {name: <cell>-build-creds, writer: projection-builder-<cell>, readers: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>], holds: "<build_id>.json per live build (tokens.md, section 6)", prepared_by: volumes-init-<cell>}
     - {name: <cell>-landing, writer: seed-data-<cell>, readers: [ingest-batch-<cell>], holds: "this cell's synthetic regional data products as landing files", prepared_by: volumes-init-<cell>}
     - {name: <cell>-audit-anchor, writer: audit-anchor-<cell>, readers: [], holds: "anchor.log, one line per anchored chain hash", prepared_by: volumes-init-<cell>}
@@ -2116,10 +2151,10 @@ file_handoffs:
 # tools/render_compose.py recomputes these figures and a test fails if they disagree.
 memory_budget:
   unit: MiB
-  ceiling: 61440            # 60 GiB after branch 47 (56 GiB from 44; topology.md 9.9: each switch records its sum; host figure 81 GiB accepted 2026-12-25)
+  ceiling: 73728            # 72 GiB after branch 52 (56 GiB from 44, 60 after 47, 64 after 49, 68 after 50, 70 after 51; topology.md 9.9: each switch records its sum; host figure 81 GiB accepted 2026-12-25)
   global_standing: 1408     # identity-db 192, keycloak 1024, edge 64, xregion-broker 128
-  per_cell_standing: 30016  # portal 512, access 5248, agents 1024, serving 18688 (after branch 47: 8 Ontop slots x 1024 + 4 Neo4j slots x 2048), record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
-  total_default_start: 61440  # 1408 + 2 x 30016 = 60.0 GiB: exactly the ceiling after branch 47 (57344 from 44: + 2 x (2 x 2048 - 2 x 1024)).
+  per_cell_standing: 36160  # portal 512, access 5248, agents 1024, serving 24832 (after branch 52: 2 Ontop slots x 1024 + 10 Neo4j slots x 2048), record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
+  total_default_start: 73728  # 1408 + 2 x 36160 = 72.0 GiB: exactly the ceiling after branch 52 (71680 after 51: + 2 x (2048 - 1024)).
   # After the skeleton: audit-anchor 32 -> 64 per cell (at 32 it was killed for lack of memory
   # as soon as the host had no swap; measured), paid for by identity-db 256 -> 192 (measured
   # peak 45 MiB with its final load: Keycloak's 17 users). The total did not change.
@@ -2287,6 +2322,10 @@ neo4j_planned:
     - {state: "up to 43", total: 49152}
     - {state: "from 44", total: 57344}
     - {state: "after 47 (Research: 8 Ontop + 4 Neo4j slots per cell)", total: 61440}
+    - {state: "after 49 (Risk: 6 Ontop + 6 Neo4j slots per cell)", total: 65536}
+    - {state: "after 50 (Client: 4 Ontop + 8 Neo4j slots per cell)", total: 69632}
+    - {state: "after 51 (Trading: 3 Ontop + 9 Neo4j slots per cell)", total: 71680}
+    - {state: "after 52 (Ops: 2 Ontop spares + 10 Neo4j slots per cell)", total: 73728}
     - {state: "the largest switch (ops, gate of 52)", total: 75776}
     - {state: "gate of 53 (both steward kinds)", total: 82944}
     - {state: "from 54", total: 74752}

@@ -424,7 +424,7 @@ their state").
 |---|---|---|---|
 | common settings | | | `IFP_SERVICE=first-builds` |
 | `REGISTRY_URL` | string | required | `http://registry-api-<cell>:8000` |
-| `FIRST_BUILDS_TIMEOUT_SECONDS` | integer | `900` | how long to wait for the builds in all |
+| `FIRST_BUILDS_TIMEOUT_SECONDS` | integer | `1500` | how long to wait for the builds in all |
 | `FIRST_BUILDS_STATUS_FILE` | string | `/status/first-builds.json` | where the outcome is written |
 | `FIRST_BUILDS_POLL_SECONDS` | integer | `5` | pause between polls |
 
@@ -498,8 +498,9 @@ Always 0: all live, some failed, timed out, or the registry never answered (then
 `pending`, `timed_out` is true). The builder keeps working after this job has ended; a build
 that finishes later is live all the same, it is only missing from the banner.
 
-`FIRST_BUILDS_TIMEOUT_SECONDS` (900) changes only what the banner says. On a slow machine eight
-builds may take longer; they then show as `still building` and go live later without any action.
+`FIRST_BUILDS_TIMEOUT_SECONDS` (1500) changes only what the banner says. It was 900 until every
+standing build loaded into a Neo4j slot one after the other (branch 52: a clean start took over 900 s);
+the slots load one build at a time per cell. On a slow machine eight builds may take longer; they then show as `still building` and go live later without any action.
 No request is cancelled when the limit passes.
 
 **State of the skeleton** (until branch 16 builds the real job). The job does not call the

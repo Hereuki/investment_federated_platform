@@ -134,8 +134,12 @@ fi
 if want 3; then
 title "3 refusals by the callee, the doors, the host"
 for cell in eu us; do
+  # The Ontop pool of the cell (until branch 54) is registry-api's REGISTRY_SLOT_COUNT: it shrinks
+  # with each agent's switch (topology.md 9.2), so the slots are read, not listed here.
+  ontop_slots="$(docker exec "$(container registry-api-$cell)" printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
   # shellcheck disable=SC2046
-  in_view "$(container query-api-$cell)" $(key query-api $cell) -e IFP_SERVICE=query-api -e IFP_CELL=$cell -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
+  in_view "$(container query-api-$cell)" $(key query-api $cell) -e IFP_SERVICE=query-api -e IFP_CELL=$cell \
+    -e ONTOP_SLOT_COUNT="${ontop_slots:-10}" -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
   # shellcheck disable=SC2046
   in_view "$(container steward-query-$cell)" $(key steward-query $cell) -e IFP_SERVICE=steward-query -e IFP_CELL=$cell -- http ont-steward 2>&1 | tr -d '\r' | tee -a "$ALL"
   in_view "$(container ontop-slot-02-$cell)" -e IFP_CELL=$cell -- http slot 2>&1 | tr -d '\r' | tee -a "$ALL"
@@ -232,11 +236,26 @@ for cell in eu us; do
 done
 search_db identity-db keycloak identity eu
 # Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed). The table is searched
-# with every other table above; here its ids are judged by cell. Expected to fail until 47.
+# with every other table above; here its ids are judged by cell: by their residency in the cell's
+# record (every rec table with the columns id and residency, read only), not by the id's text, so
+# shared reference rows (residency GLOBAL) are not taken for the other cell's.
 for cell in eu us; do
   docker exec "$(container platform-db-$cell)" psql -X -q -U postgres -d registry -At \
-    -c "BEGIN READ ONLY; SELECT entity_id FROM reg.build_membership; COMMIT;" 2>/dev/null | grep -v -E '^(BEGIN|COMMIT)$' \
-    | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j membership "$cell" 2>&1 | tr -d '\r' | tee -a "$ALL"
+    -c "BEGIN READ ONLY; SELECT DISTINCT entity_id FROM reg.build_membership; COMMIT;" 2>/dev/null \
+    | grep -v -E '^(BEGIN|COMMIT)$' | tr -d '\r' > "$OUT/membership-$cell.txt"
+  tables="$(docker exec "$(container record-db-$cell)" psql -X -q -U postgres -d record -At -c \
+    "SELECT table_name FROM information_schema.columns WHERE table_schema = 'rec' AND column_name IN ('id', 'residency') GROUP BY table_name HAVING count(*) = 2 ORDER BY table_name" 2>/dev/null | tr -d '\r')"
+  union=""
+  for t in $tables; do union="${union:+$union UNION ALL }SELECT id::text, residency::text FROM rec.\"$t\""; done
+  : > "$OUT/residency-$cell.txt"
+  if [ -n "$union" ]; then
+    docker exec "$(container record-db-$cell)" psql -X -q -U postgres -d record -At -F ' ' \
+      -c "BEGIN READ ONLY; $union; COMMIT;" 2>/dev/null | grep -v -E '^(BEGIN|COMMIT)$' | tr -d '\r' > "$OUT/residency-$cell.txt"
+  fi
+  # "id residency" per membership id; "-" when no rec table holds the id.
+  awk 'NR == FNR { if (!($1 in r)) r[$1] = $2; next } { print $1, (($1 in r) ? r[$1] : "-") }' \
+      "$OUT/residency-$cell.txt" "$OUT/membership-$cell.txt" \
+    | docker run --rm -i --network none "$IMAGE" python -m app neo4j membership "$cell" 2>&1 | tr -d '\r' | tee -a "$ALL"
 done
 
 fi

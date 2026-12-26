@@ -9,7 +9,7 @@ Full plans: `docs/test-plans/registry-api.md` (REG-01 to REG-18), `docs/test-pla
 |---|---|---|
 | L1, unit | `tests/` | `docker build -f services/registry-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp/python-base .` |
 | L2, real PostgreSQL, real keys, audit stand-in | `l2/tests/` | `services/registry-api/checks/l2.sh` (throw-away Compose project `b13-registry`; another name with `L2_PROJECT=<name>`) |
-| slice check | `checks/stack.sh` | by hand against the running stack; step 6 of `checks/l2.sh` runs it against the throw-away project |
+| slice check | `checks/stack.sh` | by hand against the running stack; step 6 of `checks/l2.sh` runs it against the throw-away project. It stops `projection-builder-<cell>` before it queues its test build (the running builder claimed it first on three gates), claims in the builder's name from a one-off container of that service (`docker compose run`), and starts the builder again on every path (a trap), waiting until it is healthy; lines "builder stopped" and "builder started again"; the test build ends retired and its slot idle |
 
 A test name shows its case id (`test_reg_06_...`, `test_dbp_08_...`, `test_contract_17_...`).
 Every L2 test of the main suite starts from an empty registry and ends with a check of the

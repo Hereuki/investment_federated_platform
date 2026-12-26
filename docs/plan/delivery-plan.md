@@ -1170,7 +1170,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   rules of `holding_totals` (a `group_size` column, enum and boolean parameters only, no entity) at L2 of
   `xregion-query` (the broker is left out, so wall cases W1 and W2 stay expected failures); the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched and gated (26 Dec 2026: 8 of 8, agents' questions, ATR-05, e2e, contract tests 9/9 per cell, wall 271 ok, DBO, browser and real-model suites, audit intact; fixes found on the way: S5n refusals, ONT-21's Neo4j form, Kafka console line, LLC-11 route; merged with 50 to 52) (`feat/migrate-risk`: `QUERY_ENGINE_RISK=neo4j`, `REGISTRY_ENGINE_RISK=neo4j`,
+  Ontop pool 6, Neo4j pool 6).
 
 **50 `feat/migrate-client`**
 
@@ -1182,7 +1183,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Test plan**: `agent-client.md`, `agents/client/TESTPLAN.md`, `tests/parity/`.
 - **Acceptance checks**: the ACL cases on Neo4j; part 7 all hold; the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched and gated (26 Dec 2026: the hostile agent against Client on Neo4j, wall 281 ok, ONT-21 Neo4j form first run; fixes: S5n identity refusal, the registry check's builder stop, NW-19 by residency) (`feat/migrate-client`: `QUERY_ENGINE_CLIENT=neo4j`, `REGISTRY_ENGINE_CLIENT=neo4j`,
+  Ontop pool 4, Neo4j pool 8).
 
 **51 `feat/migrate-trading`**
 
@@ -1195,7 +1197,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Acceptance checks**: ATR-01 to ATR-08 on Neo4j (ATR-05 run before the build-on-request checks or on its own
   volumes, as in branch 39); the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched and gated (26 Dec 2026: ATR-05 on a Neo4j spare, wall 291 ok; fix: latest_value resolves with the contract's engine; build on request runs before ATR-05) (`feat/migrate-trading`: `QUERY_ENGINE_TRADING=neo4j`, `REGISTRY_ENGINE_TRADING=neo4j`,
+  Ontop pool 3, Neo4j pool 9).
 
 **52 `feat/migrate-ops-and-systems`** (milestone N1)
 
@@ -1214,7 +1217,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   `contract-tests` (QRY-27 on `sys-sample-dashboard`); the sample system's rounds succeed; every live build of
   the cell has `slot_no` null; the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched and gated, milestone N1 (26 Dec 2026: every live build of each cell has slot_no null; all agents and sys-sample-dashboard on Neo4j; e2e, contract tests 9/9 per cell incl. QRY-27, the systems door, wall 297 ok, build on request, the real-model suites, audit intact; full L1 of 51 images and the 7 L2 runs green; FIRST_BUILDS_TIMEOUT_SECONDS 1500) (`feat/migrate-ops-and-systems`: `QUERY_ENGINE_OPS=neo4j`,
+  `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j`, `REGISTRY_ENGINE_OPS=neo4j`, Ontop pool 2 (the spares), Neo4j pool 10).
 
 **53 `feat/migrate-steward-route`**
 

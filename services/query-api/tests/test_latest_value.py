@@ -236,6 +236,21 @@ def test_the_build_is_still_probed(instance, live):
     assert live.asked == []
 
 
+def test_latest_value_of_a_contract_on_neo4j_needs_no_ontop_slot(instance, live):
+    """After Trading's switch its build has a Neo4j slot and no Ontop slot; latest_value reads
+    live-db and the build's tables and uses no slot, so the build resolves with the contract's
+    engine (found at the Trading switch's gate: trading-q3 refused build_unavailable)."""
+    instance.rt.engines["trading"] = "neo4j"
+    build = instance.registry.builds[("trading", "eu-m001", "latest")]
+    build["slot_no"], build["slot_identity"] = None, None
+    build["graph_slot_no"], build["graph_slot_identity"] = 3, "neo4j-slot-03"
+    response = ask(instance)
+    assert response.status_code == 200, response.text
+    assert [fact["values"]["series"] for fact in response.json()["body"]["facts"]] == ["TICK-INS-GL-0001"]
+    build["graph_slot_no"] = None
+    assert code_of(ask(instance)) == "build_unavailable"
+
+
 def test_no_live_build_for_latest_is_build_unavailable(instance, live):
     del instance.registry.builds[("trading", "eu-m001", "latest")]
     response = ask(instance)

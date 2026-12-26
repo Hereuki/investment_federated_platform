@@ -434,6 +434,10 @@ def test_bld_28_to_31_a_failed_neo4j_test_fails_the_build_and_frees_the_slot(gse
 
 @pytest.mark.parametrize("others,passes", [(error(403, "slot_assignment_mismatch"), True),
                                            (error(503, "slot_idle"), True),
+                                           (error(503, "slot_loading"), True), (error(503, "slot_not_ready"), True),
+                                           # the same scope's other build (standing beside requested)
+                                           (error(409, "build_identity_mismatch"), True),
+                                           (error(503, "build_unavailable"), False),
                                            ((200, {"rows": []}), False), (error(404, "not_found"), False)])
 def test_bld_31_s5n_the_session_on_another_neo4j_slot(gsettings, gen, others, passes):
     journal = Journal()

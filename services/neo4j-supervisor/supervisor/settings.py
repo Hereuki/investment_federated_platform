@@ -16,15 +16,16 @@ import re
 
 import pydantic
 
+from ifp_common.session import SLOT_SESSION_AUDIENCES
 from ifp_common.settings import BaseSettings
 
 MODES = ("slot", "steward", "steward-allwalls")
 BUILT_MODES = ("slot",)
 # Who may call a slot (topology.yaml, allowed_calls 103 to 106).
 ALLOWED_CALLERS = ("query-api", "systems-query", "xregion-query", "projection-builder")
-# The session audience of a slot: "ontop-slot" until branch 54 ("graph-slot" from branch 54,
-# with both accepted for one token lifetime after session-service switches; tokens.md 3.2).
-SESSION_AUDIENCE = "ontop-slot"
+# The session audience of a slot (tokens.md 3.2): "graph-slot"; the former name "ontop-slot"
+# passes the verifier too and is then held to its window (app.py, slot_audience_check).
+SESSION_AUDIENCE = SLOT_SESSION_AUDIENCES
 
 _SLOT_NO = re.compile(r"^(0[1-9]|10)$")
 
@@ -94,5 +95,5 @@ class Settings(BaseSettings):
         return ALLOWED_CALLERS
 
     @property
-    def session_audience(self) -> str:
+    def session_audience(self) -> tuple[str, ...]:
         return SESSION_AUDIENCE

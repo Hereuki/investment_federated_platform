@@ -7,7 +7,7 @@
 | Contract | `docs/contracts/api/neo4j-supervisor.md` |
 | Design | drawing 07 (revision 7); decisions D3 (replaced), D11 (kept in spirit), D14 (replaced), `decisions.md` 4a; left-out items 23 and 24 (decided 2026-12-25) |
 | Enforcement | back end of EP3. The supervisor's admission check is the barrier that does not depend on the query API. On the steward instances guard 1 (the closed clause list) is the only barrier against `SHOW`, `TERMINATE`, `CALL` and `dbms.*` |
-| Replaces | `docs/test-plans/ontop-supervisor.md` in branch 54. ONT ids are kept where a case carries over; new cases are numbered from ONT-26 |
+| Replaced | the Ontop supervisor's plan, removed in branch 54. ONT ids are kept where a case carried over; new cases are numbered from ONT-26 |
 
 ## What it must do
 
@@ -55,13 +55,12 @@ test code is written earlier and fails until branch NN.
 | ONT-01 | L1 | Carries over. Supervisor unit (Neo4j faked): a valid assertion, a token matching the assignment, a known template id | The compiled Cypher of that id runs with the parameters bound; the answer is returned in the `/v1/run` form | fix C1 | 42 |
 | ONT-02 | L1 | Carries over. Token for another wall scope; another projection; another region | Each 403 `slot_assignment_mismatch`; Neo4j not called | fix C1, D1 | 42 |
 | ONT-03 | L1 | Carries over. No assertion; a caller not on the list (`agent-risk-m001`, `ask-service`, `steward-query`); expired; replayed; audience `neo4j-slot-04` sent to slot 03 | Each refused with the code of `tokens.md` 1.2 or 403 `caller_not_allowed` | design 7.2 | 42 |
-| ONT-04 | L1 | Carries over. No token; bad signature; expired; signed by the other cell's key; audience without `ontop-slot` | 401 / 401 / 401 / 403 `wrong_cell` / 403 `session_wrong_audience` | risk 4 | 42 |
+| ONT-04 | L1 | Carries over. No token; bad signature; expired; signed by the other cell's key; audience with neither `graph-slot` nor `ontop-slot` | 401 / 401 / 401 / 403 `wrong_cell` / 403 `session_wrong_audience` | risk 4 | 42 |
 | ONT-06 | L1 | Carries over, Neo4j form. Assignment replaced by rename with a new generation | Neo4j stopped, the data volume emptied, the load sequence run once for the new build | fix C1 | 42 |
 | ONT-07 | L1 | Carries over. Only `assignment.json.tmp` appears | Ignored: nothing is loaded until the rename | review 1 finding 1.8 | 42 |
 | ONT-08 | L1 | Carries over, Neo4j form. No assignment (a spare) | State `idle`; no Java process; `/readyz` 200; `/v1/run` 503 `slot_idle` | shape 7; drawing 07 "a spare runs no JVM" | 42 |
 | ONT-09 | L1 | Carries over, Neo4j form. Neo4j dies while `ready` | State `failed`, then restarted read-only from the data volume without an import, `:Build` checked, `ready`; repeated failure stays `failed` with a reason | design 7.4 | 42 |
 | ONT-10 | L2 | Carries over, Neo4j form. Real Neo4j with a hand-made fixture build and a hand-written compiled slice template (`factor_exposure_changes`) | Rows equal the SQL-computed expected answer on the fixture's staging tables (decimals as scaled integers) | decision D3 replaced | 42 |
-| ONT-11 | L2 | Replaced. Which user ran the query | Not applicable to Neo4j (one user). Replaced by ONT-41 (Cypher body refused) and ONT-26 (only compiled ids run) | drawing 07 | goes in 54 in its Ontop form |
 | ONT-12 | L2 | Carries over, Neo4j form. Slot loaded with build A; ask with build B's id | 409 `build_identity_mismatch`; Neo4j not called. A template run with A's id returns only A's rows: no data of B exists in the slot | EP3; drawing 07 | 42 |
 | ONT-13 | L2 | Carries over, Neo4j form. Re-point from build A to build B; query | During the load 503 `slot_loading`; then rows of B; A's data, transaction logs and log files are gone from `/slot` | design 7.6 | 42 |
 | ONT-16 | L2 | Carries over, Neo4j form. 8 parallel look-ups | All answered; each in its own transaction; none waits longer than its timeout | fix C2 | 42 |
@@ -87,11 +86,11 @@ test code is written earlier and fails until branch NN.
 | ONT-38 | L2 | A projection left in the catalog by a test hook (no `finally`) | The sweeper drops it within `SWEEP_SECONDS` after it is older than the budget | drawing 07 sweeper | 42 |
 | ONT-39 | L1 | Neo4j does not end a call within `RUN_CONFIRM_SECONDS` after the timeout (Neo4j faked to hang) | 503 `run_unconfirmed`; Neo4j stopped; restarted read-only from the data volume; `:Build` checked; `ready` again; no answer before Neo4j stopped | names sheet; review r5 m3 | 42 |
 | ONT-40 | L2 | **The log test.** Runs of traversals and algorithms whose `deny` list holds marker ids that are not ids of the build, a failing query with a marker parameter, a query ended by the timeout | No marker in any file under `/slot` (`query.log` empty; `debug.log`, `security.log`, `neo4j.log`, the transaction logs, the store files), nor in the supervisor's output | review r5 M6; NSF-04; owner's answer 5 | 42 |
-| ONT-41 | L1 | Logs and the status route after every case above | No query text, no parameter value, no deny id, no password, no token | the Ontop supervisor's contract test 28 carried over | 42 |
+| ONT-41 | L1 | Logs and the status route after every case above | No query text, no parameter value, no deny id, no password, no token | the former supervisor's contract test 28, carried over | 42 |
 | ONT-42 | L1 | A freed slot: an idle assignment after a build | Neo4j stopped; `/slot` holds no database, no transaction log, no log file; no Java process | drawing 07 | 42 |
 | ONT-43 | L2 | `/v1/run` of each `_platform/` publish template on the fixture with a build-test session; one node given a `walls` element outside the build's walls; one with another residency | `publish_counts` equal the fixture's staging counts; `publish_walls` 1 and `publish_residency` 1 for the doctored fixture, 0 for the clean one | review r5 M4 | 42 |
 | ONT-44 | L4 | A live build on a Neo4j slot answers the slice question through `query-api` | The facts of `demo-world.md` 7.3; `engine.name` `neo4j` in the envelope | drawing 07 | 47 (expected to fail until 47) |
-| ONT-45 | L2 | Session audience at the cut-over: a token with `ontop-slot`, one with `graph-slot`, after the window one with `ontop-slot` | Until branch 54: `ontop-slot` accepted, `graph-slot` refused. In branch 54, within one token lifetime after the switch, both accepted; after it `ontop-slot` refused 403 `session_wrong_audience` | names sheet; review r5 remark | 54 |
+| ONT-45 | L1, L2 | Session audience after the rename: a token with `graph-slot`; a token with `ontop-slot` (and not `graph-slot`) whose `exp` is at most 900 s after the supervisor's start (a 600 s token, a 900 s build-test token); one whose `exp` is 901 s or more after it; a token with neither name | `graph-slot` accepted always; `ontop-slot` accepted within the window, then refused 403 `session_wrong_audience` (Neo4j not called); neither name refused 403 | names sheet; review r5 remark; `tokens.md` 3.2 | 54 |
 | ONT-46 | L1 | Processors: the supervisor started on a 12-processor and on a 4-processor host (faked `nproc`) | Java under `taskset -c 4-11`; without `taskset`, one log line `cpu_sets_shared` | NSF-10 | 42 |
 | ONT-84 | L1, L2 | A stream-only `jaccard` template (`project` and `estimate` null): served under the size rule; its count above `size_rule`, and above `node_cap`; past the budget | 200 after exactly two statements, the count then the stream, `$deny` bound, no `$_graph` bound, nothing tracked or dropped; 413 `algorithm_too_large` after the count alone (so `LIMIT node_cap` in the stream never cuts); 409 `operation_budget_spent`, the transaction ended, nothing to drop | owner's decision of 2026-12-25 | integration of phase H |
 | ONT-85 | L1, L2 | The same for a stream-only `cosine` template | as ONT-84; on L2 the scores of the fixture's chain worked out by hand for `jaccard`, every candidate but the denied one for `cosine` | owner's decision of 2026-12-25 | integration of phase H |
@@ -165,16 +164,13 @@ run again on the default start in branch 53 and in every gate that touches the s
 | ONT-82a | `SHOW FUNCTIONS` |
 | ONT-82b | `SHOW CURRENT USER` |
 
-### Cases that go in 54
+### Cases removed in branch 54
 
-These Ontop-only cases stay in `ontop-supervisor.md` until branch 54 and have no Neo4j form:
-
-| Id | Why it goes |
-|---|---|
-| ONT-11 | "the build's reader user ran the SQL": a slot has no database user per build; replaced by ONT-12, ONT-26, ONT-27 |
-| ONT-14 | SPARQL update and Ontop's development endpoints: replaced by ONT-31 (writes refused) and ONT-26/27 (only compiled ids) |
-| ONT-15 | the reformulation endpoint for the translated-SQL fall-back: decision D14 replaced, no fall-back |
-| ONT-20 (Ontop form), ONT-22 (Ontop count), ONT-24 (Ontop image) | replaced by their Neo4j forms above |
+Removed in branch 54: ONT-11 (the build's reader user ran the SQL: a slot has no database user per
+build; covered by ONT-12, ONT-26, ONT-27), ONT-14 (SPARQL update and the development endpoints;
+covered by ONT-31, ONT-26, ONT-27), ONT-15 (the reformulation endpoint of the translated-SQL
+fall-back: no fall-back), and the Ontop forms of ONT-20, ONT-22 and ONT-24 (their Neo4j forms are
+above) - Ontop removed (branch 54).
 
 ## Test data
 

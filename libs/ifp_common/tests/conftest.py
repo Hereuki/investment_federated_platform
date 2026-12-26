@@ -269,7 +269,7 @@ def image_policy_data(tmp_path, monkeypatch):
 @pytest.fixture
 def no_policy_data(image_policy_data):
     """The image of the service under test holds no policy data (ifp/audit-service,
-    ifp/catalog-api, ifp/ontop: generated-layout.md, 7.1)."""
+    ifp/catalog-api: generated-layout.md, 7.1)."""
     image_policy_data.unlink()
 
 
@@ -278,7 +278,7 @@ def session_claims(**over) -> dict:
     Risk agent (the example of tokens.md, 3.1), issued at NOW. `...` removes a claim."""
     claims = {
         "region": "EU",
-        "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+        "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
         "sid": "ses_0b6e1f4a9c2d4e7f8a1b3c5d7e9f0a2b",
         "kind": "agent",
         "sub": "person:7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10", "sub_type": "person",

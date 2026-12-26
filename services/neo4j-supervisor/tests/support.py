@@ -93,7 +93,7 @@ def session_claims(cell: str = "eu", *, kind: str = "agent", **override) -> dict
     sid = "ses_" + secrets.token_hex(16)
     base = {
         "iss": "session-service", "cell": cell, "region": cell.upper(),
-        "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+        "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
         "sid": sid, "jti": sid, "kind": kind,
         "sub": "person:7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10", "sub_type": "person",
         "roles": ["risk-analyst"], "agent": "risk", "projection": "risk", "contract": "risk",
@@ -106,16 +106,16 @@ def session_claims(cell: str = "eu", *, kind: str = "agent", **override) -> dict
     }
     if kind == "build_test":
         base.update(sub="service:projection-builder", sub_type="service", roles=[], agent=None,
-                    holder=None, run=None, aud=["ontop-slot"], exp=now + 900)
+                    holder=None, run=None, aud=["graph-slot"], exp=now + 900)
     elif kind == "system":
         base.update(sub="system:sys-sample-dashboard", sub_type="system", roles=[], agent=None,
                     projection="ops", contract="sys-sample-dashboard", holder="sys-sample-dashboard",
                     wall_scope=f"{cell}-public", walls=[],
-                    aud=["systems-query", "ontop-slot", "catalog-api", "audit-service"])
+                    aud=["systems-query", "graph-slot", "catalog-api", "audit-service"])
     elif kind == "steward":
         base.update(agent=None, projection=None, contract="steward", holder=None, roles=["data-steward"],
                     wall_scope=f"{cell}-public", walls=[], purpose="stewardship",
-                    aud=["steward-query", "ontop-steward", "catalog-api", "audit-service"])
+                    aud=["steward-query", "neo4j-steward", "catalog-api", "audit-service"])
         base["flags"] = dict(base["flags"], steward=True)
     flags = override.pop("flags", None)
     base.update(override)
@@ -193,7 +193,7 @@ TEMPLATES = {
     "risk/node": _t(cypher=B + "RETURN _b // NODE"),
     "risk/broken": _t(cypher=B + "RETURN 1 AS one // BROKEN"),
     "risk/repoint": _t(cypher=B + "RETURN 1 AS one // REPOINT"),
-    "risk/sparql_only": {"kind": "graph", "engines": ["ontop"], "sparql": "SELECT ?x WHERE { ?x ?p ?o }"},
+    "risk/no_neo4j_form": {"kind": "graph", "engines": [], "cypher": None},
     "client/mandate_profile": _t(cypher=B + "RETURN 1 AS one"),
     "sys-sample-dashboard/funds_by_domicile": _t(cypher=B + "RETURN 1 AS one"),
     "_platform/build_node": _t(cypher=B + "RETURN _b.buildId, _b.projection, _b.wallScope, _b.region, _b.asOf, _b.knownAt // BUILDNODE"),
@@ -514,10 +514,24 @@ class Supervisor:
         self.release = Release(generated, policy)
         self.manager = Manager(self.settings, self.release, process=self.process,
                                graph_factory=lambda password: FakeGraph(self.server, password))
-        self.app = build_app(self.settings, self.manager, self.release)
+        self.started_at = time.time()
+        self.app = build_app(self.settings, self.manager, self.release, started_at=self.started_at)
         self.app.state.keyset = self.keys.keyset()
         from fastapi.testclient import TestClient
 
+        self.client = TestClient(self.app, raise_server_exceptions=False)
+
+    def restart_http(self, started_at: float) -> None:
+        """The HTTP side built again with a chosen start time (the window of the former slot
+        audience, tokens.md 3.2), over the same manager, release and keys."""
+        from fastapi.testclient import TestClient
+        from supervisor.app import build_app
+
+        self.client.close()
+        self.app.state.executor.shutdown(wait=False, cancel_futures=True)
+        self.started_at = started_at
+        self.app = build_app(self.settings, self.manager, self.release, started_at=started_at)
+        self.app.state.keyset = self.keys.keyset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
 
     def close(self) -> None:

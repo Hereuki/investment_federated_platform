@@ -110,7 +110,7 @@ L1 run: the test stage builds in about 75 s (Neo4j starts in about 28 s inside t
 | | The projection's memory by form (one load) | 9 types + `weight`: 328.6 MiB; no `weight`: 39.4; one type + `weight`: 37.9; 9 types + `weight`, directed: 328.6 |
 | NSM-05 | Steward instance, the demo record (all-walls copy, 513 nodes, 1,010 relationships), no GDS | import **9.9 s**; first start **10.0 s**; read-only restart **9.2 s**; whole load **44 s**; memory at the peak **944 MiB** of 1,280 (944, 938, 931); server JVM 809 MiB committed (heap 512, metaspace 95, symbols 45, GC 52, code 32, class 16, other 29); boot loader 131 MiB; heap used 369 MiB sampled; store 2.3 MiB |
 | | Free-form read-only queries (READ access mode), slowest of 3 x 3 | counts by label 0.29 s; supply paths of 1 to 4 steps 0.38 s; a string search over every property 0.31 s; holdings per mandate 0.29 s; the whole copy streamed (1,010 rows) 0.69 s |
-| NSM-06 | An idle spare: the image's own command (tini and a sleeping shell), no Java | **0.6 MiB** (peak 5.5 MiB). The supervisor of branch 41 onwards comes on top (the Ontop supervisor, the same Python stack: 41 MiB, runbook 3.3; not measured here) |
+| NSM-06 | An idle spare: the image's own command (tini and a sleeping shell), no Java | **0.6 MiB** (peak 5.5 MiB). The supervisor of branch 41 onwards comes on top (about 41 MiB, the Python stack measured in runbook 3.3; not measured here) |
 | NSM-07 | The server started by its own command line (`neo4j console --dry-run` prints it), without the boot loader JVM (one run each) | slot peak **1,548 MiB** (-141); steward **839 MiB** (-105); start times unchanged (21.5 s, 21.6 s; 9.4 s, 8.8 s) |
 
 ### NSF: the facts the reviews could not verify
@@ -200,8 +200,9 @@ and with what result.
 |---|---|---|---|
 | ONT-01 | L1 | a known id runs its compiled text with the parameters bound; the `/v1/run` answer form; every allowed caller | pass |
 | ONT-02 | L1 | another wall scope, projection, region; an assignment of another region | pass |
-| ONT-03 | L1 | no assertion, callers not on the list, expired, replayed, `neo4j-slot-04` and `ontop-slot-03` audiences, other cell, wrong path | pass |
-| ONT-04 | L1 | no token, bad signature, expired, other cell's key, audience without `ontop-slot`, `graph-slot` before branch 54 | pass |
+| ONT-03 | L1 | no assertion, callers not on the list, expired, replayed, the `neo4j-slot-04` audience, other cell, wrong path | pass |
+| ONT-04 | L1 | no token, bad signature, expired, other cell's key, an audience with neither slot name, a steward instance's audience | pass |
+| ONT-45 | L1, L2 | branch 54: `graph-slot` always accepted; `ontop-slot` alone accepted while `exp` <= the supervisor's start + 900 s (600 s and 900 s tokens at the edge), refused 403 `session_wrong_audience` at start + 901 s and later, Neo4j not called; neither name refused. L1 `test_supervisor.py::test_ont45_*` (the HTTP side restarted with chosen start times); L2 `l2/ont45.py` after a restart of the real slot (idle: an accepted token gets 503 `slot_idle`, a refused one 403) | L1 pass; L2 pass (branch 54) |
 | ONT-06 | L1 | a new generation: Neo4j stopped, the data volume emptied, one load of the new build | pass |
 | ONT-07 | L1 | only `assignment.json.tmp`: nothing loaded until the rename | pass |
 | ONT-08 | L1, L2 | no assignment: `idle`, no Java, `/readyz` 200, `slot_idle` | pass, pass |
@@ -251,3 +252,14 @@ freed slot, the stop ends with exit code 0, the project removed with its volumes
   switch branches, on the integration stack.
 - The real compiled templates, label map and export plans: branch 43; the builder's export and
   the restricted-membership record: branch 44.
+
+### Branch 54 (`feat/retire-ontop`)
+
+The slot session audience is `graph-slot`; `ontop-slot` alone is accepted only while the token's
+`exp` is at most 900 s after the supervisor's start (ONT-45). L1 (`--target test`): 73 tests, OK.
+L2 (`sh deploy/images/neo4j-slot/l2/run.sh`, project `ifp-t42`): 22 tests OK; ONT-87 passed (build
+A none failed, doctored B S1n and S2n); ONT-17 `memory.peak` 1,733,980,160 bytes of 2,147,483,648,
+no OOM kill; ONT-45 passed (after a restart of the idle slot: `graph-slot` and a 600 s `ontop-slot`
+token 503 `slot_idle`, a 900 s `ontop-slot` build-test token issued after the start and a token with
+neither name 403 `session_wrong_audience`); ONT-40 and ONT-42 passed; stop exit code 0. ONT-45 runs
+after the ONT-17 reading, because a restart starts a new memory count.

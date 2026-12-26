@@ -36,7 +36,7 @@ inside `ifp/neo4j-slot` (branch 42's image; `README.md` says the two lines); ses
 carry `neo4j-steward` (session-service).
 
 **L3, in a test project with the profile `steward-neo4j`** (integration): both instances of each
-copy, `steward-query` with `STEWARD_ENGINE=neo4j` moving to the newer stamp, OVS cases, W18, WEB-20
+copy, `steward-query` moving to the newer stamp, OVS cases, W18, WEB-20
 and WEB-21 (STL-11 to STL-13).
 
 ## Results (branch 46, 2026-12-25)

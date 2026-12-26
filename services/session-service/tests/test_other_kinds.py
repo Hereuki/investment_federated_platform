@@ -25,13 +25,13 @@ def test_case16_the_builder_gets_a_build_test_session(call, parts):
     assert response.status_code == 201, response.text
     answer = response.json()
     token = answer["session_token"]
-    claims = verify_session_token(token, "ontop-slot", parts.keys.keyset())
+    claims = verify_session_token(token, "graph-slot", parts.keys.keyset())
     raw = decode(token)[1]
     assert raw["exp"] == raw["iat"] + 900
     assert (raw["kind"], raw["sub"], raw["sub_type"], raw["roles"]) == ("build_test", "service:projection-builder",
                                                                          "service", [])
     assert (raw["agent"], raw["projection"], raw["contract"], raw["holder"]) == (None, "risk", "risk", None)
-    assert raw["purpose"] == "build_verification" and raw["aud"] == ["ontop-slot"]
+    assert raw["purpose"] == "build_verification" and raw["aud"] == ["graph-slot"]  # case 30
     assert (raw["wall_scope"], raw["walls"]) == ("eu-m001", ["M-EU-001"]) and claims.region == "EU"
     assert (raw["run"], raw["cnv"], raw["trn"], raw["qh"]) == (None, None, None, None)
     [event] = parts.audit.of_type("session.opened")
@@ -101,7 +101,7 @@ def test_case27_a_token_exchanged_by_the_other_cells_portal(call, parts):
     assert response.status_code == 201, response.text
     raw = decode(response.json()["session_token"])[1]
     assert raw["kind"] == "xregion" and raw["flags"]["aggregate_only"] is True and raw["holder"] is None
-    assert raw["purpose"] == "cross_region_aggregate" and raw["aud"] == ["xregion-query", "ontop-slot",
+    assert raw["purpose"] == "cross_region_aggregate" and raw["aud"] == ["xregion-query", "graph-slot",
                                                                           "audit-service"]
     assert (raw["run"], raw["cnv"], raw["trn"], raw["qh"], raw["tp"]) == (None, None, None, None, {"mode": "latest"})
     assert raw["sub"] == "person:" + SUBS["gina.global"] and raw["wall_scope"] == "eu-m001"

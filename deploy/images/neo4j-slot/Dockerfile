@@ -16,8 +16,8 @@
 # SHA-256 (no checksum is published next to the jar: it is computed at the first download and
 # fixed here), run the test target, update TESTPLAN.md and docs/accepted-risks/neo4j.md.
 #
-# The Neo4j image has no Python. The supervisor needs one, so the same self-contained Python
-# build as ifp/ontop is added (one archive, pinned by its SHA-256), with the pinned packages of
+# The Neo4j image has no Python. The supervisor needs one, so a self-contained Python
+# build is added (one archive, pinned by its SHA-256), with the pinned packages of
 # libs/ifp_common and the Neo4j driver (services/neo4j-supervisor/requirements.txt, by hash);
 # then pip is removed.
 #
@@ -36,7 +36,7 @@ COPY libs/ifp_common/ifp_common /src/ifp_common/ifp_common
 RUN pip wheel --no-deps --wheel-dir /wheels /src/ifp_common
 
 # ---------------------------------------------------------------------------
-# Python for the supervisor (python-build-standalone 3.13.18, release 20261215), as in ifp/ontop.
+# Python for the supervisor (python-build-standalone 3.13.18, release 20261215).
 # One stage per processor type; the build picks the one that matches.
 # ---------------------------------------------------------------------------
 FROM neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5 AS python-amd64

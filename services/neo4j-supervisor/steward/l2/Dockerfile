@@ -12,7 +12,7 @@
 #
 # Neo4j 5.26.35 Community by fingerprint, as ifp/neo4j-slot; no plugin folder content (GDS is not
 # loaded on a steward instance; here it is not even present). A self-contained Python build as in
-# deploy/images/ontop/Dockerfile; the packages of libs/ifp_common/requirements.txt and the Neo4j
+# deploy/images/neo4j-slot/Dockerfile; the packages of libs/ifp_common/requirements.txt and the Neo4j
 # driver (steward/requirements.txt). Never pushed (phase H rule 8).
 
 FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS wheel

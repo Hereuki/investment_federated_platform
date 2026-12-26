@@ -25,6 +25,7 @@ import concurrent.futures
 import json
 import re
 import secrets
+import time
 
 import fastapi
 from fastapi import Depends, Request
@@ -35,7 +36,7 @@ from ifp_common.assertion import Caller
 from ifp_common.deps import require_caller, require_session
 from ifp_common.errors import IfpError
 from ifp_common.logging import log_event
-from ifp_common.session import SessionClaims
+from ifp_common.session import SessionClaims, slot_audience_check
 
 from . import runner
 from .manager import IDLE, INVALID, LOADING, READY, Manager
@@ -50,6 +51,7 @@ WORKERS = 8
 
 MESSAGES = {
     "session_kind_not_allowed": "This kind of session is not accepted from this caller.",
+    "session_wrong_audience": "The session was not issued for this service.",
     "slot_idle": "The slot serves no build.",
     "slot_loading": "The slot is loading a build.",
     "slot_not_ready": "The slot is not ready to serve.",
@@ -105,9 +107,13 @@ def parse_body(raw: bytes | None) -> tuple[dict | None, str | None]:
     return body, None
 
 
-def build_app(settings: Settings, manager: Manager, release: Release) -> fastapi.FastAPI:
+def build_app(settings: Settings, manager: Manager, release: Release,
+              started_at: float | None = None) -> fastapi.FastAPI:
     allowed = require_caller(*settings.allowed_callers)
     session_dep = require_session(settings.session_audience)
+    # The supervisor's own start: a token of the former slot audience "ontop-slot" is accepted
+    # only if it expires at most 900 s after it (tokens.md 3.2). No setting holds a date.
+    started = time.time() if started_at is None else started_at
     executor = concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="run")
 
     async def assignment_ok() -> bool:
@@ -130,6 +136,11 @@ def build_app(settings: Settings, manager: Manager, release: Release) -> fastapi
                   session: SessionClaims = Depends(session_dep)):
         # Checks 1 to 3 ran in the two dependencies: the assertion (audience = own identity, cell,
         # method and path, replay), the allowed caller, the session token.
+        # 3, the audience: "graph-slot"; "ontop-slot" alone only within its window
+        try:
+            slot_audience_check(session, started)
+        except IfpError:
+            raise refuse(403, "session_wrong_audience", caller) from None
         # 4: a build-test session from the builder, and only from it
         if (session.kind == "build_test") != (caller.identity == "projection-builder"):
             raise refuse(403, "session_kind_not_allowed", caller, kind=session.kind)

@@ -170,7 +170,7 @@ def test_build_test_session_and_its_close(serving):
     response = ses.call("projection-builder", "POST", "/v1/build-test-sessions", json=body)
     assert response.status_code == 201, response.text
     raw = claims_of(response.json()["session_token"])
-    assert raw["exp"] - raw["iat"] == 900 and raw["aud"] == ["ontop-slot"] and raw["kind"] == "build_test"
+    assert raw["exp"] - raw["iat"] == 900 and raw["aud"] == ["graph-slot"] and raw["kind"] == "build_test"
     closed = ses.call("projection-builder", "POST", f"/v1/sessions/{raw['sid']}/close", json={"reason": "work_done"})
     assert closed.status_code == 200
     assert ses.row(raw["sid"])["close_reason"] == "work_done"

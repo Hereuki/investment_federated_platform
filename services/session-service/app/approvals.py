@@ -47,9 +47,10 @@ STEWARD_ROLES = ("data-steward", "compliance-officer")
 MAX_ENTITIES = 50
 DEFAULT_LIMIT, MAX_LIMIT = 50, 200
 
-# tokens.md, 3.2: the audience of a steward session token.
-AUD_STEWARD = ["steward-query", "ontop-steward", "catalog-api", "audit-service"]
-AUD_ALL_WALLS = "ontop-steward-allwalls"
+# tokens.md, 3.2: the audience of a steward session token: the two instances of a steward copy
+# share one name; the all-walls name only in an all-walls session.
+AUD_STEWARD = ["steward-query", "neo4j-steward", "catalog-api", "audit-service"]
+AUD_ALL_WALLS = "neo4j-steward-allwalls"
 STEWARD_CONTRACT = "steward"
 
 _ENTITY_CLASS = re.compile(r"^[a-z][a-z0-9]{0,31}:[A-Za-z][A-Za-z0-9_]{0,127}$")

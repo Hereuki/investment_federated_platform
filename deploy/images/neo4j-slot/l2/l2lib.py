@@ -77,7 +77,7 @@ class Credentials:
         sid = "ses_" + secrets.token_hex(16)
         claims = {
             "iss": "session-service", "cell": CELL, "region": "EU",
-            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
             "sid": sid, "jti": sid, "kind": kind,
             "sub": "person:7d0c4d2e-3b57-4f0e-9a43-2a4c1e6f8b10", "sub_type": "person",
             "roles": ["risk-analyst"], "agent": "risk", "projection": "risk", "contract": "risk",
@@ -90,7 +90,7 @@ class Credentials:
         }
         if kind == "build_test":
             claims.update(sub="service:projection-builder", sub_type="service", roles=[], agent=None, holder=None,
-                          run=None, aud=["ontop-slot"], exp=now + 900)
+                          run=None, aud=["graph-slot"], exp=now + 900)
         claims.update(override)
         return _jws.encode("ifp-session+jwt", f"{CELL}.session-service.session", claims,
                            self._key("session-service", "session"))

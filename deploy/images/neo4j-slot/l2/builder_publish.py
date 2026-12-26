@@ -40,11 +40,11 @@ LOAD_WAIT_SECONDS = 420
 
 
 class NoOtherSlots:
-    async def slots(self, pool):
+    async def slots(self):
         return []
 
 
-def graph_slots() -> GraphSlots:
+def slot_client() -> GraphSlots:
     slots = GraphSlots(URL)
     signer = AssertionSigner("projection-builder", l2lib.CELL, CRED._key("projection-builder", "assertion"))
     slots._clients[SLOT_NO] = ServiceClient(GraphSlots.name(SLOT_NO), URL, signer=signer, timeout=60)
@@ -84,7 +84,7 @@ async def publish_tests(slots: GraphSlots, build: str, generation: int, password
 
 
 async def main() -> int:
-    slots = graph_slots()
+    slots = slot_client()
     code = 0
     for build, generation, password, expected in ((l2lib.BUILD_A, 5, l2lib.PASSWORD_A, []),
                                                   (l2lib.BUILD_B, 6, l2lib.PASSWORD_B, ["S1n", "S2n"])):

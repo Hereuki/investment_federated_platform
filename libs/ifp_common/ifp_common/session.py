@@ -44,10 +44,14 @@ MAX_LIFETIME_SECONDS = 600
 MAX_LIFETIME_BUILD_TEST_SECONDS = 900
 APPROVAL_LIFETIME_SECONDS = 120
 MAX_SESSION_TOKEN_CHARS = 8192
-# The session audience of the slots during its rename (drawing 07, migration 3): a slot
-# supervisor accepts a token that names either, for one token lifetime after session-service
-# switches to graph-slot. "ontop-slot" goes in branch 54.
-SLOT_SESSION_AUDIENCES = ("ontop-slot", "graph-slot")
+# The session audience every slot shares (tokens.md 3.2): session-service writes "graph-slot".
+# The earlier name "ontop-slot" is accepted by a slot supervisor for one token lifetime after
+# its own start (900 s, the longest lifetime, that of build_test), then refused:
+# slot_audience_check below. No setting holds a date.
+SLOT_SESSION_AUDIENCE = "graph-slot"
+FORMER_SLOT_SESSION_AUDIENCE = "ontop-slot"
+FORMER_SLOT_AUDIENCE_WINDOW_SECONDS = MAX_LIFETIME_BUILD_TEST_SECONDS
+SLOT_SESSION_AUDIENCES = (FORMER_SLOT_SESSION_AUDIENCE, SLOT_SESSION_AUDIENCE)
 
 KINDS = ("agent", "steward", "system", "build_test", "xregion")
 SUB_TYPE_OF_KIND = {"agent": "person", "steward": "person", "xregion": "person",
@@ -374,10 +378,9 @@ def verify_session_token(
 ) -> SessionClaims:
     """Checks 1 to 6 of tokens.md, section 3.3, in that order. Returns the claims.
 
-    `audience` is the verifier's audience name (its identity; "ontop-slot" for every slot), or
-    a tuple of names during a rename: SLOT_SESSION_AUDIENCES, the session audience of the slots
-    while session-service moves from "ontop-slot" to "graph-slot" (drawing 07, migration 3: the
-    supervisors accept both for one token lifetime).
+    `audience` is the verifier's audience name (its identity; "graph-slot" for every slot), or
+    a tuple of names: SLOT_SESSION_AUDIENCES, which a slot supervisor passes so that a token of
+    the former name reaches slot_audience_check (the window of one token lifetime).
     `caller` is the checked assertion of the same request: check 6 needs it. `cell` defaults
     to IFP_CELL. Raises IfpError with the code of the first check that fails.
 
@@ -437,6 +440,24 @@ def verify_session_token(
     )
 
 
+def slot_audience_check(claims: SessionClaims, started_at: float) -> None:
+    """The slot session audience after its rename (tokens.md 3.2; api/neo4j-supervisor.md 2).
+
+    A token whose `aud` holds "graph-slot" passes. A token that holds the former name
+    "ontop-slot" and not "graph-slot" passes only if its `exp` is at most
+    FORMER_SLOT_AUDIENCE_WINDOW_SECONDS (900) after `started_at`, the supervisor's own start
+    (seconds since the epoch): a token issued before session-service switched lives out its
+    lifetime; a later one cannot carry the old name. Otherwise 403 session_wrong_audience.
+    Run after verify_session_token(..., SLOT_SESSION_AUDIENCES, ...).
+    """
+    if SLOT_SESSION_AUDIENCE in claims.aud:
+        return
+    if FORMER_SLOT_SESSION_AUDIENCE in claims.aud and _jws.is_int(claims.exp) \
+            and claims.exp <= started_at + FORMER_SLOT_AUDIENCE_WINDOW_SECONDS:
+        return
+    raise IfpError(403, "session_wrong_audience", AUDIENCE_MESSAGE)
+
+
 async def require_open(claims: SessionClaims, session_client) -> None:
     """Check 7 of tokens.md, section 3.3: ask session-service whether the session is still
     open (GET /v1/sessions/{sid}/state). Asked on every request, never cached.
@@ -464,9 +485,10 @@ async def require_open(claims: SessionClaims, session_client) -> None:
         raise IfpError(401, "session_closed", CLOSED_MESSAGE)
 
 
-def require_session(audience: str, *, check_open: bool = False):
+def require_session(audience: str | tuple[str, ...], *, check_open: bool = False):
     """A FastAPI dependency that checks the service assertion and the session token of the
-    request (Authorization: Bearer) and returns the SessionClaims.
+    request (Authorization: Bearer) and returns the SessionClaims. `audience` is one name, or
+    a tuple of names (SLOT_SESSION_AUDIENCES for a slot supervisor).
 
         @app.post("/v1/risk/{operation}")
         async def run(caller: Caller = Depends(require_caller("agent-risk-*")),

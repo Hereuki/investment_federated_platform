@@ -26,7 +26,7 @@ answers a question. Nobody calls it: it serves `GET /healthz` and `GET /readyz` 
 | `app/generated.py` | reads and checks the plans (BLD-14), contracts, test forms, templates, policy data, release |
 | `app/cli.py` | `python -m app.cli rebuild|rollback|expire|refresh|reconcile|status` (section 14) |
 
-The shared routines `ifp_common.templates.fill`, `ifp_common.questions.matches` and
+The shared routines `ifp_common.templates.bind`, `ifp_common.questions.matches` and
 `ifp_common.decimals.fixed` (tokens.md 8.11, 8.12) are added to the shared library by this
 branch; the query API (branch 18) uses the same ones.
 

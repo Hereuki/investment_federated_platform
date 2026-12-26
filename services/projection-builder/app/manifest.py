@@ -77,7 +77,7 @@ def manifest(*, ctx, plan: dict, contract_version: str, release: dict, stamps: l
         "spec_version": plan["version"],
         "contract_version": contract_version,
         "ontology_version": release.get("ontology_version"),
-        "mapping_version": release.get("parts", {}).get("mappings"),
+        "mapping_version": release.get("parts", {}).get("graph"),  # versions.mapping quotes graph (generated-layout.md 7.9)
         "policy_version": release.get("parts", {}).get("policy"),
         "release": release.get("release"),
         "embedding_model": EMBEDDING_MODEL,

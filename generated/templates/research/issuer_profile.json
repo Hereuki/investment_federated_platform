@@ -1,8 +1,24 @@
 {
   "aggregate": false,
+  "algorithm": null,
   "contract": "research",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (issuer:Issuer {id: $issuer})-[link:CLASSIFIED_AS]->(sector:SectorNode) WHERE issuer.name IS NOT NULL AND sector.name IS NOT NULL AND sector.code IS NOT NULL\nRETURN issuer.id AS issuer, issuer.name AS issuer_name, issuer.countryCode AS country_code, sector.id AS sector, sector.name AS sector_name, sector.code AS sector_code, link.source AS _prov_source, link.validFrom AS _prov_valid_from, link.validTo AS _prov_valid_to, link.knownAt AS _prov_known_at ORDER BY sector LIMIT 11",
+  "cypher_parameters": [
+    {
+      "encoder": "entity",
+      "name": "issuer",
+      "scale": null
+    }
+  ],
+  "cypher_source_sha256": "sha256:8bf9e95c1328f05c425a222660f1d0dd164896d296c2c101c7207e4ed98266d7",
+  "deny": false,
+  "engines": [
+    "neo4j",
+    "ontop"
+  ],
   "identity_check": true,
   "kind": "graph",
+  "node_cap": null,
   "operation": "issuer_profile",
   "parameters": [
     {
@@ -59,6 +75,7 @@
       "var": "issuer"
     }
   },
+  "size_rule": null,
   "source_sha256": "sha256:3481fd85365379d3a82f6d4bdde919a490e2804f85497ddc3a11876025649d99",
   "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?country_code ?sector ?sector_name ?sector_code ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name ; ifp:classifiedAs ?sector .\n  ?sector a ifp:SectorNode ; ifp:name ?sector_name ; ifp:code ?sector_code .\n  ?link a ifp:Link ; ifp:linkRelation ifp:classifiedAs ; ifp:linkFrom {{issuer}} ; ifp:linkTo ?sector .\n  OPTIONAL { {{issuer}} ifp:countryCode ?country_code }\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?sector\nLIMIT 11",
   "translated_sql": {
@@ -92,5 +109,6 @@
     ],
     "sql": "SELECT ('https://ifp.example/id/link/classified_as/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($1, '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D') || '/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m2\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"link\", ('https://ifp.example/id/issuer/' || $2) AS \"issuer\", q.\"name8m33\" AS \"issuer_name\", q.\"country_code1m38\" AS \"country_code\", ('https://ifp.example/id/sector_node/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m2\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"sector\", q.\"name8m5\" AS \"sector_name\", q.\"code2m18\" AS \"sector_code\", q.\"source32m15\" AS \"_prov_source\", TO_CHAR(q.\"valid_from32m35\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to32m26\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v3.\"code\" AS \"code2m18\", v1.\"country_code\" AS \"country_code1m38\", v2.\"dst_id\" AS \"dst_id1m2\", v1.\"name\" AS \"name8m33\", v3.\"name\" AS \"name8m5\", v2.\"source\" AS \"source32m15\", TO_JSON(v2.\"known_at\")#>>'{}' AS \"v0\", v2.\"valid_from\" AS \"valid_from32m35\", v2.\"valid_to\" AS \"valid_to32m26\"\nFROM \"n_issuer\" v1, \"e_classified_as\" v2, \"n_sector_node\" v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $3 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $4 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"projection\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"wall_scope\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($9 = v16.\"build_id\" AND $10 = v16.\"region\")\nLIMIT 1) v18\nWHERE (v1.\"name\" IS NOT NULL AND v3.\"name\" IS NOT NULL AND v3.\"code\" IS NOT NULL AND v2.\"dst_id\" = v3.\"id\" AND $11 = v1.\"id\" AND $12 = v2.\"src_id\")\nORDER BY ('https://ifp.example/id/sector_node/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 11\n) q"
   },
+  "traversal": null,
   "version": "1.0.0"
 }

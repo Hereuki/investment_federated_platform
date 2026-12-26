@@ -1,0 +1,23 @@
+{
+ "contract": "risk",
+ "operation": "l2_fund_holdings",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "graph",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (f:Fund {id: $fund})-[:HAS_PORTFOLIO]->(p:Portfolio)<-[:HELD_IN]-(h:Holding)-[:HOLDS]->(i:Instrument)\nRETURN h.id AS holding, i.name AS instrument_name, h.weightPct AS weight_pct ORDER BY holding LIMIT 101",
+ "cypher_parameters": [
+  {
+   "name": "fund",
+   "encoder": "entity",
+   "scale": null
+  }
+ ],
+ "deny": false,
+ "node_cap": null,
+ "size_rule": null,
+ "traversal": null,
+ "algorithm": null
+}

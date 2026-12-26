@@ -64,6 +64,35 @@ schemas:
       operations: { type: array, minItems: 1, items: { $ref: "#/$defs/snake" } }
       platform_operations: { type: array, items: { $ref: "#/$defs/platform_operation" } }
       guarantees: { $ref: "#/$defs/guarantees" }
+      # From branch 43 (Neo4j): the approved subgraph types and the deny expansion (4.2, 7.13).
+      subgraphs:
+        type: object
+        additionalProperties: false
+        patternProperties:
+          "^[a-z][a-z0-9]*(_[a-z0-9]+)*$":
+            type: object
+            additionalProperties: false
+            required: [classes, relations]
+            properties:
+              classes: { type: array, minItems: 1, items: { $ref: "#/$defs/class_term" } }
+              relations: { type: array, items: { $ref: "#/$defs/lower_term" } }
+              weight: { type: boolean }
+              orientation: { enum: [undirected, natural] }
+              size_rule:
+                type: object
+                additionalProperties: false
+                properties:
+                  max_nodes: { type: integer, minimum: 1 }
+                  max_relationships: { type: integer, minimum: 1 }
+      defining_relations:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [relation, deny]
+          properties:
+            relation: { $ref: "#/$defs/lower_term" }
+            deny: { enum: [subject, object] }
 
   # 4.3 projection.yaml
   projection:
@@ -221,7 +250,9 @@ schemas:
       result:
         type: object
         additionalProperties: false
-        required: [subject, columns, statement, limit]
+        # limit: required for a look-up and an algorithm; a traversal has none (the node cap
+        # bounds it): the allOf of the template below.
+        required: [subject, columns, statement]
         properties:
           # A total (aggregate: true) has a subject with a label only and no
           # provenance_of; agentlib.py checks which form a template needs.
@@ -254,6 +285,44 @@ schemas:
           limit: { type: integer, minimum: 1, maximum: 1000 }
       aggregate: { type: boolean }
       cross_region: { const: false }   # branch 39: a total that stays in its cell (layout 4.4)
+      # From branch 43 (layout 4.4, "Three kinds"): graph (a look-up, the default), traversal
+      # and algorithm (Neo4j only). The compiler checks the values against the caps
+      # (traversal_rule, algorithm_rule); this schema checks the form.
+      kind: { enum: [graph, traversal, algorithm] }
+      node_cap: { type: integer, minimum: 1 }
+      traversal:
+        type: object
+        additionalProperties: false
+        required: [form, seed]
+        properties:
+          form: { enum: [stepwise, bounded] }
+          seed: { $ref: "#/$defs/snake" }
+          frontier_column: { $ref: "#/$defs/snake" }
+        if: { properties: { form: { const: stepwise } } }
+        then: { required: [frontier_column] }
+      algorithm:
+        type: object
+        additionalProperties: false
+        required: [name, subgraph]
+        properties:
+          name: { enum: [louvain, leiden, wcc, bfs, dijkstra, yens, jaccard, cosine] }
+          subgraph: { $ref: "#/$defs/snake" }
+          parameters: { type: object }
+    allOf:
+      - if: { required: [kind], properties: { kind: { const: traversal } } }
+        then:
+          required: [node_cap, traversal]
+          not: { required: [algorithm] }
+          properties: { result: { not: { required: [limit] } }, aggregate: { const: false } }
+      - if: { required: [kind], properties: { kind: { const: algorithm } } }
+        then:
+          required: [node_cap, algorithm]
+          not: { required: [traversal] }
+          properties: { result: { required: [limit] }, aggregate: { const: false } }
+      - if: { anyOf: [ { not: { required: [kind] } }, { properties: { kind: { const: graph } } } ] }
+        then:
+          not: { anyOf: [ { required: [node_cap] }, { required: [traversal] }, { required: [algorithm] } ] }
+          properties: { result: { required: [limit] } }
 
   # 4.5 questions.yaml. "cells": the cells an entry holds for; without it
   # the entry holds in both cells.

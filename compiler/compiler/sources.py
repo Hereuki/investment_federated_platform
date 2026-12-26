@@ -30,11 +30,19 @@ class Product:
 @dataclass
 class Template:
     operation: str
-    rq: str
+    rq: str | None              # the SPARQL (until branch 54); None for a template written in Cypher only
     spec: dict
-    rq_path: str
+    rq_path: str | None
     spec_path: str
     source_bytes: bytes
+    cypher: str | None = None   # templates/<operation>.cypher (drawing 07); None when there is none
+    cypher_path: str | None = None
+    cypher_bytes: bytes = b""   # the .cypher file (of the .yaml for an algorithm): cypher_source_sha256
+
+    @property
+    def paths(self) -> list:
+        """The source files of the template: .rq and/or .cypher, and the .yaml."""
+        return [p for p in (self.rq_path, self.cypher_path) if p] + [self.spec_path]
 
 
 @dataclass
@@ -141,16 +149,29 @@ def _agents(root: pathlib.Path, problems: Problems) -> dict:
         if not (folder / "contract.yaml").is_file():
             continue
         templates = {}
-        names = sorted({p.stem for p in listdir(folder / "templates") if p.suffix in (".rq", ".yaml")})
+        names = sorted({p.stem for p in listdir(folder / "templates") if p.suffix in (".rq", ".cypher", ".yaml")})
         for name in names:
             rq_path, spec_path = folder / "templates" / f"{name}.rq", folder / "templates" / f"{name}.yaml"
-            if not rq_path.is_file() or not spec_path.is_file():
-                missing = rq_path if not rq_path.is_file() else spec_path
-                problems.add(missing, "unknown_operation", f"templates/{name}.rq and templates/{name}.yaml must both exist")
+            cypher_path = folder / "templates" / f"{name}.cypher"
+            if not spec_path.is_file():
+                problems.add(rq_path if rq_path.is_file() else cypher_path, "unknown_operation",
+                             f"templates/{name}.rq and templates/{name}.yaml must both exist")
                 continue
-            rq_bytes, spec_bytes = rq_path.read_bytes(), spec_path.read_bytes()
-            templates[name] = Template(name, rq_bytes.decode("utf-8"), _yaml(problems, spec_path, {}),
-                                       rel(root, rq_path), rel(root, spec_path), rq_bytes + b"\n" + spec_bytes)
+            spec_bytes = spec_path.read_bytes()
+            spec = _yaml(problems, spec_path, {})
+            has_rq, has_cypher = rq_path.is_file(), cypher_path.is_file()
+            if not has_rq and not has_cypher and spec.get("kind") != "algorithm":
+                # a template without a query file is an algorithm template (drawing 07)
+                problems.add(spec_path, "unknown_operation", f"templates/{name}.rq and templates/{name}.yaml must both exist")
+                continue
+            rq_bytes = rq_path.read_bytes() if has_rq else b""
+            cypher_bytes = cypher_path.read_bytes() if has_cypher else b""
+            # source_sha256: the .rq, a newline and the .yaml (as before); without a .rq the .cypher in its place.
+            source = (rq_bytes if has_rq else cypher_bytes) + b"\n" + spec_bytes
+            templates[name] = Template(
+                name, rq_bytes.decode("utf-8") if has_rq else None, spec, rel(root, rq_path) if has_rq else None,
+                rel(root, spec_path), source, cypher_bytes.decode("utf-8") if has_cypher else None,
+                rel(root, cypher_path) if has_cypher else None, cypher_bytes if has_cypher else spec_bytes)
         instructions_path = folder / "instructions.md"
         out[folder.name] = Agent(
             name=folder.name,

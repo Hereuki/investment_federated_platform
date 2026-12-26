@@ -173,6 +173,68 @@ def test_a_slot_count_that_differs_from_the_policy_cap_stops_the_start(monkeypat
     assert "REGISTRY_SLOT_COUNT" in stopped.value.message and "slots_per_cell" in stopped.value.message
 
 
+# The pools per migration state (api/registry-api.md, section 3): caps.slots_per_cell (10) is the
+# Ontop pool plus one Neo4j slot per standing build of a switched projection; the 2 extra spares
+# and the second slots at a switch's gate (engine both) are outside it. The demo's standing builds
+# per cell: research 2, risk 2, client 2, trading 1, ops 1.
+ALL_ON = {name: "neo4j" for name in ("RESEARCH", "RISK", "CLIENT", "TRADING", "OPS")}
+
+
+@pytest.mark.parametrize("state,ontop,neo4j,engines", [
+    ("up to 43", 10, 0, {}),
+    ("from 44", 10, 2, {}),
+    ("at the gate of 47 (both: not inside)", 10, 4, {"RESEARCH": "both"}),
+    ("after 47", 8, 4, {"RESEARCH": "neo4j"}),
+    ("after 49", 6, 6, {"RESEARCH": "neo4j", "RISK": "neo4j"}),
+    ("after 52", 2, 10, ALL_ON),
+])
+def test_the_slots_inside_the_cap_fit_the_policy_cap_in_every_state(monkeypatch, state, ontop, neo4j, engines):
+    from app.config import load_settings
+    from app.startup import read_policy, slots_inside_the_cap
+
+    monkeypatch.setenv("REGISTRY_SLOT_COUNT", str(ontop))
+    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", str(neo4j))
+    for name, engine in engines.items():
+        monkeypatch.setenv(f"REGISTRY_ENGINE_{name}", engine)
+    settings = load_settings()
+    policy = read_policy(settings, POLICY_DATA)
+    assert policy.slots_per_cell == 10 == slots_inside_the_cap(settings, policy), state
+
+
+@pytest.mark.parametrize("ontop,neo4j,engines", [
+    (8, 4, {}),                         # the Ontop pool shrank but Research was not switched
+    (8, 4, {"RESEARCH": "both"}),       # at the gate the second slots are outside the cap
+    (10, 4, {"RESEARCH": "neo4j"}),     # switched, but the Ontop slots did not leave
+    (2, 10, {"RESEARCH": "neo4j"}),     # four agents left unswitched
+])
+def test_slots_inside_the_cap_that_differ_from_the_policy_cap_stop_the_start(monkeypatch, ontop, neo4j, engines):
+    from app.config import load_settings
+    from app.startup import StartProblem, read_policy
+
+    monkeypatch.setenv("REGISTRY_SLOT_COUNT", str(ontop))
+    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", str(neo4j))
+    for name, engine in engines.items():
+        monkeypatch.setenv(f"REGISTRY_ENGINE_{name}", engine)
+    with pytest.raises(StartProblem) as stopped:
+        read_policy(load_settings(), POLICY_DATA)
+    assert "REGISTRY_SLOT_COUNT" in stopped.value.message and "slots_per_cell" in stopped.value.message
+
+
+def test_the_standing_builds_are_read_with_their_projections(policy):
+    assert sorted(policy.standing_projections) == sorted(
+        ["research", "research", "risk", "risk", "client", "client", "trading", "ops"])
+
+
+def test_a_standing_build_of_an_agent_without_a_contract_is_refused(tmp_path):
+    from app.policy import PolicyDataProblem, load_policy
+
+    path = tmp_path / "data.json"
+    path.write_text(json.dumps({"ifp": {"standing_builds": [{"agent": "ghost", "scope": "public"}]}}))
+    with pytest.raises(PolicyDataProblem) as problem:
+        load_policy("eu", str(path))
+    assert "ghost" in str(problem.value)
+
+
 def test_the_image_holds_the_policy_data_of_the_repository():
     """generated-layout.md, 7.1: the image copies generated/policy/data.json."""
     from app.policy import load_policy

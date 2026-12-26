@@ -31,6 +31,11 @@ COPY generated/questions/research.tests.json /opt/test-data/research.tests.json
 COPY generated/templates/research /opt/test-data/templates/research
 COPY agents/research/contract.yaml /opt/test-data/contract.yaml
 COPY agents/research/projection.yaml /opt/test-data/projection.yaml
+# Branches 47 and 48: the team's source files for tests/test_cypher_templates.py (the Cypher
+# rewrites, the graph operations, their questions and the parity answers).
+COPY agents/research/contract.yaml agents/research/questions.yaml agents/research/instructions.md /opt/test-data/source/
+COPY agents/research/templates /opt/test-data/source/templates
+COPY tests/parity/research/expected.yaml /opt/test-data/source/parity/expected.yaml
 COPY agents/research/tests /app/tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider -rxX /app/tests

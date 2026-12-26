@@ -2,10 +2,12 @@
 // A fact of a total names no entity and no record: "-" for source, owner, dates and quality.
 // Branch 38: a Mantine table that scrolls on a narrow screen, the marker in the agent's colour,
 // the source data product as a label with its owner beside it, the marks as badges.
+// Branch 48: the marks derived and model-derived, and "stopped at the budget, N steps reached"
+// for the facts of a traversal that did not finish.
 
 import { Badge, Table, Text } from "@mantine/core";
 import { useEffect, useRef } from "react";
-import type { Citation, EvidenceItem, Fact } from "../api/content";
+import type { Citation, Envelope, EvidenceItem, Fact } from "../api/content";
 import { formatDate, formatDateTime } from "../lib/dates";
 
 interface Row {
@@ -13,6 +15,13 @@ interface Row {
   marker: number | null;
   verified: boolean;
   totalFrom: string | null;
+  stopped: Envelope["stopped"];
+}
+
+/** "stopped at the budget, N steps reached" (tokens.md 4.3), or at the node cap. */
+export function stoppedText(stopped: NonNullable<Envelope["stopped"]>): string {
+  const where = stopped.reason === "node_cap" ? "the node cap" : "the budget";
+  return `stopped at ${where}, ${stopped.steps} ${stopped.steps === 1 ? "step" : "steps"} reached`;
 }
 
 export function factRows(evidence: EvidenceItem[], citations: Citation[]): Row[] {
@@ -26,6 +35,7 @@ export function factRows(evidence: EvidenceItem[], citations: Citation[]): Row[]
       marker: markerOf.get(fact.fact_id) ?? null,
       verified: item.verified,
       totalFrom: item.envelope.origin ? item.envelope.origin.region || item.envelope.origin.cell.toUpperCase() : null,
+      stopped: item.envelope.stopped,
     })),
   );
   // cited facts first, in marker order; the others keep their order
@@ -98,7 +108,7 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ fact, marker, verified, totalFrom }) => {
+          {rows.map(({ fact, marker, verified, totalFrom, stopped }) => {
             const p = fact.provenance;
             const total = fact.subject.id === null && p.data_product === null;
             return (
@@ -144,6 +154,16 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
                   {p.synthetic && (
                     <Badge component="span" variant="light" color="gray" radius="sm" className="mark synthetic">
                       synthetic
+                    </Badge>
+                  )}
+                  {fact.marks.map((mark) => (
+                    <Badge key={mark} component="span" variant="light" color="research" radius="sm" className={`mark ${mark}`}>
+                      {mark}
+                    </Badge>
+                  ))}
+                  {stopped !== null && (
+                    <Badge component="span" variant="light" color="orange" radius="sm" className="mark stopped">
+                      {stoppedText(stopped)}
                     </Badge>
                   )}
                 </td>

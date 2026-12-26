@@ -80,6 +80,9 @@ ENV_OF_MODE = {
         "IFP_PW_LIVE_READER": "demo-eu-live-reader",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
         "XREGION_URL": "http://xregion-broker:8000",
+        # Branch 47 on integration: Research is switched (topology.md 9.1 and 9.8). Optional: a
+        # contract without its setting is on ontop (api/query-api.md 3).
+        "QUERY_ENGINE_RESEARCH": "neo4j",
     },
     "steward": {
         **_SHARED,
@@ -346,6 +349,9 @@ class FakeRegistry:
         self.down = False
         self.status: int | None = None  # answer this status to every call
         self.calls: list[dict] = []
+        # branch 45: the membership record's answer per build (POST /v1/builds/restricted-membership)
+        self.membership: dict[str, bool | None] = {}  # a build not listed: false
+        self.membership_asked: list[list[str]] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if self.down:
@@ -364,6 +370,16 @@ class FakeRegistry:
                       "removed_by": None, "remove_approved_by": None}] if self.restricted else []
             return httpx.Response(200, json={"items": items, "next_cursor": None,
                                              "last_restriction_change_at": self.last_change})
+        if request.url.path == "/v1/builds/restricted-membership":
+            # drawing 07: yes or no per build, nothing of the build; exactly {"build_ids": [...]}
+            assert request.method == "POST"
+            body = json.loads(request.content)
+            assert set(body) == {"build_ids"} and body["build_ids"] == sorted(set(body["build_ids"])), body
+            assert 1 <= len(body["build_ids"]) <= 50
+            self.membership_asked.append(body["build_ids"])
+            return httpx.Response(200, json={"items": [
+                {"build_id": build_id, "holds_restricted_entity": self.membership.get(build_id, False)}
+                for build_id in body["build_ids"]]})
         assert request.url.path == "/v1/builds/resolve" and request.method == "POST"
         body = json.loads(request.content)
         assert set(body) == {"projection", "wall_scope", "time_pair"}, body

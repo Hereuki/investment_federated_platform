@@ -219,3 +219,13 @@ def error_code(response) -> str | None:
 def main_module():
     fresh_app_modules()
     return importlib.import_module("app.main")
+
+
+@pytest.fixture
+def neo4j_service(env, tmp_path, realm_key, monkeypatch):
+    """oversight-service with STEWARD_ENGINE=neo4j (branch 46)."""
+    client, rt, keys, platform, realm = build_service(env, tmp_path, realm_key,
+                                                      settings_changes={"STEWARD_ENGINE": "neo4j"},
+                                                      monkeypatch=monkeypatch)
+    with client:
+        yield Service(client, rt, keys, platform, realm)

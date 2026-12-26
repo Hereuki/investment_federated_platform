@@ -67,7 +67,7 @@ def test_every_topology_service_is_present_and_nothing_else(expected, rendered):
 def test_container_count_of_the_default_start(expected, rendered):
     default = [n for n, s in rendered.services.items() if not s.get("profiles")]
     counts = expected.topo["memory_budget"]["containers_default_start"]
-    assert len(default) == counts["total"] == 121
+    assert len(default) == counts["total"] == 125  # 121 + the 2 Neo4j spares per cell (branch 44)
     jobs = [n for n in default if expected.services[n]["kind"] == "job"]
     assert len(jobs) == counts["global_jobs"] + len(expected.cells) * counts["per_cell_jobs"]
 
@@ -174,7 +174,9 @@ def test_profiles(expected, rendered):
     for name, entry in expected.services.items():
         want = [entry["profile"]] if entry.get("profile") else None
         assert rendered.services[name].get("profiles") == want, name
-    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile"}
+    # steward-neo4j: the Neo4j steward instances and loaders, branch 46 until 53
+    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile",
+                                                                                       "steward-neo4j"}
     # The hostile agent answers to the Client agent's network name: never started with the test
     # profile, only by tests/wall/hostile.sh (branch 37).
     assert {n for n, e in expected.services.items() if e.get("profile") == "hostile"} == {
@@ -228,7 +230,10 @@ def test_in_house_defaults(expected, rendered):
         root = service["user"] == "0:0"
         assert root or service["user"] == defaults["user"] == "10001:10001", name
         assert service["read_only"] is True, name
-        assert service["tmpfs"] == defaults["tmpfs"] == ["/tmp"], name
+        if service["image"] == "ifp/neo4j-slot":  # topology.md 9.6: executable /tmp, /data and /logs covered
+            assert service["tmpfs"] == ["/tmp:exec", "/data", "/logs"], name
+        else:
+            assert service["tmpfs"] == defaults["tmpfs"] == ["/tmp"], name
         assert service["init"] is True, name
         assert service["cap_drop"] == ["ALL"], name
         assert service["security_opt"] == ["no-new-privileges:true"], name
@@ -239,7 +244,8 @@ def test_in_house_defaults(expected, rendered):
     roots = {n for n, s in rendered.services.items() if s.get("user") == "0:0"}
     assert roots == {"volumes-init", *(f"volumes-init-{c}" for c in expected.cells)}
     also = {e["name"] for e in expected.topo["images"]["built"] if e.get("in_house_defaults")}
-    assert also == {"ifp/ontop"}, "the one image that is in-house without the in-house base"
+    # ifp/ontop (until branch 54) and ifp/neo4j-slot (from branch 44): in-house supervisors on a third-party base
+    assert also == {"ifp/ontop", "ifp/neo4j-slot"}, "the images that are in-house without the in-house base"
 
 
 def test_no_container_is_left_without_hardening(expected, rendered):
@@ -282,7 +288,9 @@ QUIET_PER_CELL = (
     # The always-on loops and the services they call on every round (owner's decision on JWL-08).
     + ["tick-ingest", "tick-replay", "sample-system", "api-door", "systems-query", "session-service",
        "audit-service", "catalog-api"]
-    + [f"ontop-slot-{nn:02d}" for nn in range(1, 11)]
+    + [f"ontop-slot-{nn:02d}" for nn in range(1, 9)]  # 8 after branch 47 (topology.md 9.2)
+    # The Neo4j slots (from branch 44) log every run of the slot they serve, as the Ontop slots do.
+    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 5)]  # 4 after branch 47
 )
 
 
@@ -500,6 +508,7 @@ def test_no_container_gets_a_volume_without_a_name(expected, rendered):
         "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
         "ifp/postgres": ["/var/lib/postgresql"],
         "ifp/ontop": ["/tmp"],
+        "ifp/neo4j-slot": ["/data", "/logs"],  # from the base image neo4j:5.26.35-community (NSI-09)
     }, "what docker image inspect shows for the images of this file (Config.Volumes)"
     seen = set()
     for name, entry in expected.services.items():
@@ -575,7 +584,7 @@ def test_private_key_folders_are_identities_of_the_token_contract(rendered):
 def test_health_checks(expected, rendered):
     base_timing = expected.conv["healthcheck_timing"]
     overrides = expected.conv["healthcheck_timing_overrides"]
-    assert set(overrides) == {"keycloak", "llama", "kafka", "ontop", "tei"}
+    assert set(overrides) == {"keycloak", "llama", "kafka", "ontop", "tei", "neo4j"}
     for name, entry in expected.services.items():
         have = rendered.services[name].get("healthcheck")
         if not entry.get("healthcheck"):
@@ -612,7 +621,7 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
     cost of the probe decides the idle load. bash built-ins, or one small program."""
     checks = expected.conv["healthchecks"]
     assert set(checks) == {"in_house", "ontop", "postgres", "keycloak", "opa", "caddy_edge",
-                           "caddy_door", "llama", "tei", "kafka"}
+                           "caddy_door", "llama", "tei", "kafka", "neo4j"}
     for name, text in checks.items():
         test = json.loads(text)
         assert test[0] in ("CMD", "CMD-SHELL"), name
@@ -626,6 +635,7 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
     assert in_house_checks == {"in_house"}
     assert "GET /healthz " in checks["in_house"] and "/dev/tcp/127.0.0.1/8000" in checks["in_house"]
     assert "GET /readyz " in checks["ontop"]
+    assert "GET /readyz " in checks["neo4j"]
 
 
 def test_the_opa_probe_can_fail(expected):
@@ -692,7 +702,7 @@ def test_memory_budget(expected, rendered):
                if not e.get("profile") and e["kind"] == "service"}
     contract = {n: e["mem_mb"] for n, e in default.items()}
     assert sum(contract.values()) == budget["total_default_start"]
-    assert budget["ceiling"] == 48 * 1024
+    assert budget["ceiling"] == 60 * 1024  # 61,440 MiB after branch 47 (57,344 from 44; topology.md 9.9)
     in_global = sum(v for n, v in contract.items() if default[n]["_cell"] == "global")
     assert in_global == budget["global_standing"]
     for cell in expected.cells:
@@ -704,7 +714,7 @@ def test_memory_budget(expected, rendered):
     standing = {n: int(s["mem_limit"][:-1]) for n, s in rendered.services.items()
                 if not s.get("profiles") and expected.services[n]["kind"] == "service"}
     assert standing == contract
-    assert sum(standing.values()) == budget["ceiling"], "exactly 48 GiB of limits in the default start"
+    assert sum(standing.values()) == budget["ceiling"], "exactly the ceiling of limits in the default start"
 
 
 # -- identities ------------------------------------------------------------------------------------

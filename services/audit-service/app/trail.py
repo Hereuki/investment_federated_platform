@@ -290,7 +290,27 @@ class Trail:
             "envelope_ids": list(row["fields"].get("envelope_ids") or []),
             "anchored": anchor is not None,
             "anchor_seq": anchor["seq"] if anchor is not None else None,
+            "queries": [self._query_of(tx, envelope_id, row["session_id"])
+                        for envelope_id in row["fields"].get("envelope_ids") or []],
         }
+
+    # The receipt's "how was this computed" (api/audit-service.md 5.2, from branch 45): from the
+    # fields of the query.closed event that recorded each envelope; no payload is read.
+    RECEIPT_QUERY_FIELDS = ("engine", "engine_version", "gds_version", "slot_identity", "seed", "caps",
+                            "steps_reached", "completion_state")
+
+    @classmethod
+    def _query_of(cls, tx, envelope_id: str, session_id: str) -> dict:
+        closed = next((event for event in tx.query_closed_for_envelope(envelope_id)
+                       if event["session_id"] == session_id), None)
+        fields = (closed or {}).get("fields") or {}
+        operation = (closed or {}).get("operation")
+        if operation is None and closed is not None and closed.get("pair_of"):
+            opened = tx.event(closed["pair_of"])
+            operation = (opened or {}).get("operation")
+        entry = {"envelope_id": envelope_id, "operation": operation, "kind": fields.get("kind")}
+        entry.update({name: fields.get(name) for name in cls.RECEIPT_QUERY_FIELDS})  # null before branch 45
+        return entry
 
     def file_answer(self, session: SessionClaims, answer: AnswerIn) -> dict:
         """POST /v1/answers: writes answer.filed and returns the receipt."""

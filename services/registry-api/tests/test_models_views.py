@@ -68,10 +68,13 @@ def test_the_command_line_prints_aligned_tables():
     slots = [{"slot_no": 1, "state": "assigned", "build_id": "b_" + "a" * 32, "generation": 5, "updated_at": T0},
              {"slot_no": 10, "state": "idle", "build_id": None, "generation": 0, "updated_at": T0}]
     lines = cli.slots_table(slots).split("\n")
-    assert lines[0].split() == ["SLOT", "IDENTITY", "STATE", "BUILD", "GENERATION", "UPDATED"]
-    assert lines[1].split() == ["1", "ontop-slot-01", "assigned", "b_" + "a" * 32, "5", "2026-12-21T08:40:11Z"]
-    assert lines[2].split() == ["10", "ontop-slot-10", "idle", "-", "0", "2026-12-21T08:40:11Z"]
-    assert lines[1].index("ontop") == lines[2].index("ontop") == lines[0].index("IDENTITY")
+    assert lines[0].split() == ["POOL", "SLOT", "IDENTITY", "STATE", "BUILD", "GENERATION", "UPDATED"]
+    assert lines[1].split() == ["ontop", "1", "ontop-slot-01", "assigned", "b_" + "a" * 32, "5", "2026-12-21T08:40:11Z"]
+    assert lines[2].split() == ["ontop", "10", "ontop-slot-10", "idle", "-", "0", "2026-12-21T08:40:11Z"]
+    graph = cli.slots_table([{"pool": "neo4j", "slot_no": 2, "state": "idle", "build_id": None, "generation": 0,
+                              "updated_at": T0}]).split("\n")
+    assert graph[1].split()[:3] == ["neo4j", "2", "neo4j-slot-02"]  # drawing 07, from branch 44
+    assert lines[1].index("ontop-slot") == lines[2].index("ontop-slot") == lines[0].index("IDENTITY")
     builds = [{"build_id": "b_" + "a" * 32, "projection": "risk", "wall_scope": "eu-m001", "kind": "standing",
                "status": "live", "slot_no": 1, "published_at": T0, "live_at": T0},
               {"build_id": "b_" + "b" * 32, "projection": "risk", "wall_scope": "eu-m001", "kind": "standing",

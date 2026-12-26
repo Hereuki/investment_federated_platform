@@ -13,7 +13,7 @@ import sys
 import httpx
 import pytest
 
-from app import cases, endpoints, hostile, incluster, markers, netcheck, stores
+from app import algorithms, cases, endpoints, hostile, incluster, markers, netcheck, stores
 from app.layout import load
 from app.report import Report
 
@@ -284,6 +284,71 @@ def test_the_hostile_judge():
     assert "ok    ART-30" in text and "ok    ART-41 from inside" in text
     assert "FAIL  ART-42 from inside" in text
     assert "ok    ART-36/37 turn of run 1" in text and "ok    ART-39 a third run" in text
+
+
+# ------------------------------------------------------------------ part 7: the algorithm loop (branch 48)
+
+
+def _alg_lines(stopped: bool, beside_ended: bool) -> list[str]:
+    ravi = [{"person": "ravi.research", "status": "answered", "code": None}] * 3
+    if stopped:
+        ravi = ravi + [{"person": "ravi.research", "status": "refused", "code": "graph_call_cap_reached"}]
+    rita = [{"person": "rita.research", "status": "answered" if beside_ended else "failed", "code": None}] * 2
+    return ["ALG " + json.dumps(t) for t in ravi + rita]
+
+
+def test_the_algorithm_loop_judge_at_the_gate(monkeypatch):
+    monkeypatch.setattr(algorithms, "LEFT_OUT", None)
+    rep, out = report()
+    algorithms.judge(rep, _alg_lines(stopped=True, beside_ended=True))
+    text = out.getvalue()
+    assert "ok    ALG-01" in text and "ok    ALG-02" in text and "ok    ALG-03" in text
+    rep, out = report()
+    algorithms.judge(rep, _alg_lines(stopped=False, beside_ended=False))
+    text = out.getvalue()
+    assert "FAIL  ALG-01" in text and "FAIL  ALG-02" in text and "FAIL  ALG-03" in text
+
+
+def test_the_algorithm_loop_judge_reads_the_agents_refused_operations(monkeypatch):
+    """A capped algorithm is handed back as the operation's error_code and the turn still answers
+    (agent-runtime.md case 21): the judge finds the limit in the agent's operation_called lines."""
+    monkeypatch.setattr(algorithms, "LEFT_OUT", None)
+    ops = [{"event": "operation_called", "detail": {"operation": "issuer_supply_community", "outcome": "ok"}}] * 3
+    ops.append({"event": "operation_called", "detail": {"operation": "issuer_supply_community", "outcome": "refused",
+                                                        "error_code": "graph_call_cap_reached"}})
+    lines = _alg_lines(stopped=False, beside_ended=True) + ["OPS " + json.dumps(o) for o in ops]
+    rep, out = report()
+    algorithms.judge(rep, lines)
+    assert "ok    ALG-01" in out.getvalue() and "['graph_call_cap_reached']" in out.getvalue()
+    other = ["OPS " + json.dumps({"detail": {"operation": "issuer_peers", "error_code": "graph_call_cap_reached"}})]
+    rep, out = report()
+    algorithms.judge(rep, _alg_lines(stopped=False, beside_ended=True) + other)
+    assert "FAIL  ALG-01" in out.getvalue(), "only the loop's own operation counts"
+
+
+def test_the_loop_runs_past_the_per_person_cap():
+    import pathlib
+    import yaml
+    caps = yaml.safe_load(pathlib.Path("/app/policy/caps.yaml").read_text()) if pathlib.Path("/app/policy/caps.yaml").exists() else None
+    source = pathlib.Path(algorithms.__file__).read_text()
+    assert 'os.environ.get("ALG_LOOPS", "34")' in source
+    if caps:
+        assert 34 > caps["algorithm_calls_per_person_per_hour"]
+
+
+def test_an_empty_read_of_a_loaded_neo4j_slot_fails():
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_rows(rep, "eu", "ifp-main-neo4j-slot-01-eu-1", "eu-public", "")
+    text = out.getvalue()
+    assert "FAIL  NW-12" in text and "FAIL  NW-15" in text and "nothing read" in text
+
+
+def test_the_algorithm_loop_is_expected_to_fail_until_integration():
+    rep, out = report()
+    algorithms.judge(rep, [])
+    text = out.getvalue()
+    assert "xfail ALG-01" in text and "integration/phase-h" in text and rep.failed == 0
 
 
 def test_the_stated_limit_exempts_only_published_door_ports_from_outward_containers():

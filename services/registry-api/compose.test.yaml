@@ -112,7 +112,14 @@ x-registry: &registry
     IFP_PW_REGISTRY_OWNER: throw-away-registry-owner
     IFP_PW_REGISTRY_APP: throw-away-registry-app
     AUDIT_URL: "http://audit-service-eu:8000"
-    REGISTRY_SLOT_COUNT: "10"
+    # One state that the cap rule accepts (api/registry-api.md 3: caps.slots_per_cell = the Ontop
+    # pool + one Neo4j slot per standing build of a switched projection): Trading switched, so
+    # 9 Ontop slots + Trading's 1 standing build = 10. Every instance on this database says the
+    # same; registry-api-graph-eu also has Research at its switch's gate (both: outside the cap).
+    REGISTRY_SLOT_COUNT: "9"
+    # Drawing 07 (branch 44): the 2 extra Neo4j spares of every cell.
+    REGISTRY_GRAPH_SLOT_COUNT: "2"
+    REGISTRY_ENGINE_TRADING: neo4j
   volumes:
     - {type: volume, source: keys, target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
     - {type: volume, source: keys, target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
@@ -302,6 +309,16 @@ services:
     image: ${L2_PROJECT:-b13-registry}/registry-api-demo
     depends_on: *registry-needs
 
+  # Drawing 07 (branch 44): the same image on the same database, with Research switching (both
+  # pools); Trading is on Neo4j only on every instance (above). l2/tests/test_neo4j_pool.py claims through it.
+  registry-api-graph-eu:
+    <<: *registry
+    image: ${L2_PROJECT:-b13-registry}/registry-api-demo
+    environment:
+      <<: *registry-env
+      REGISTRY_ENGINE_RESEARCH: both
+    depends_on: *registry-needs
+
   registry-api-bare-eu:
     <<: *registry
     image: ${L2_PROJECT:-b13-registry}/registry-api-bare
@@ -371,6 +388,7 @@ services:
       REGISTRY_URL: "http://registry-api-eu:8000"
       REGISTRY_TWIN_URL: "http://registry-api-twin-eu:8000"
       REGISTRY_BARE_URL: "http://registry-api-bare-eu:8000"
+      REGISTRY_GRAPH_URL: "http://registry-api-graph-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
       PLATFORM_DB_HOST: platform-db-eu
       SCRATCH_DB_HOST: platform-db-scratch-eu

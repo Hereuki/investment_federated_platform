@@ -435,3 +435,16 @@ Branch 26, on the same machine (two other branches ran throw-away projects at th
   `docker compose up --build -d` returned after 403 s, `welcome` exited 0 at 405 s (`EU 8 of 8
   live    US 8 of 8 live`), the 16 agents healthy; the agents' L4 check (every Research and Ops
   question now over MCP): no FAIL; `checks/slice_check.sh`: all ok.
+
+## Neo4j (branch 45)
+
+From branch 45 each contract has its engine, `QUERY_ENGINE_<CONTRACT>` (`ontop`, the default until
+branch 54, or `neo4j`; `<CONTRACT>` in upper case with `-` written `_`). On `neo4j` step 13 is
+`POST /v1/run` on the build's Neo4j slot (`GRAPH_SLOT_URL_TEMPLATE`, default
+`http://neo4j-slot-{nn}-<cell>:8000`) by template id with the parameters bound
+(`ifp_common.templates.bind`); the kinds `traversal` and `algorithm` add the call caps, the deny
+expansion (`generated/graph/deny/<contract>.json`), the embedding check and, for an algorithm,
+the cell's lock (`app/algolock.py`). Their numbers are caps of `policy/caps.yaml`
+(`graph_budget_seconds`, `algorithm_lock_wait_seconds`, `graph_calls_per_session`,
+`algorithm_calls_per_person_per_hour`, ...), never settings. Code: `app/engine.py`, `app/graph.py`,
+`app/algolock.py`, `app/calls.py`; tests `tests/test_neo4j.py`, `checks/lock_check.py`.

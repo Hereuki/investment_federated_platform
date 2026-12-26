@@ -15,26 +15,51 @@
   "operations": [
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "mandate_client",
       "summary": "The client behind one mandate and the contact at that client."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "mandate_portfolio",
       "summary": "The portfolio of one mandate, with its value and benchmark."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "mandate_profile",
       "summary": "Objective of one mandate and the regulation it is subject to."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "mandate_restrictions",
       "summary": "Investment restrictions of one mandate."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "stewardship_engagements",
       "summary": "Stewardship engagements with issuers, by status."
     }

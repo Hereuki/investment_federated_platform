@@ -123,3 +123,106 @@ def fill(template: dict, parameters: dict, platform_values: dict) -> str:
         return encode(declared[name], parameters[name])
 
     return SLOT.sub(replace, template["sparql"])
+
+
+# ------------------------------------------------------------------ Neo4j: bind and restore (tokens.md 8.11)
+#
+# On a Neo4j slot nothing is filled into a text: the supervisor runs the compiled Cypher baked into
+# its release, and every value is a bound parameter. bind gives those values, checked by the same
+# encoders as above (a value refused for SPARQL is refused here too), in the form the compiled
+# Cypher compares them with (generated-layout.md 7.5, `cypher_parameters`):
+#
+#     entity    the business id (the node's `id` property), not an address
+#     decimal   the scaled integer at the scale `cypher_parameters` names for it (the scale of the
+#               property it is compared with); more decimals than that scale, or a value beyond
+#               the int64 range at it, is refused
+#     integer   the whole number;  boolean  true or false
+#     string, enum, date, dateTime   the text as given (the compiled Cypher converts dates)
+#
+# Only the declared parameters are bound: the platform values ($_build_id, $_projection,
+# $_wall_scope, $_region) and $deny are bound by the supervisor from the checked request, so a
+# name that starts with "_", and the name `deny`, are refused.
+
+RESERVED_CYPHER_NAMES = frozenset({"deny"})
+
+
+def _bound_scale(template: dict, parameter: dict):
+    for entry in template.get("cypher_parameters") or []:
+        if isinstance(entry, dict) and entry.get("name") == parameter.get("name"):
+            return entry.get("scale")
+    return parameter.get("scale")
+
+
+def bind_value(template: dict, parameter: dict, value):
+    """The bound value of one parameter on a Neo4j slot (see the section text)."""
+    encode(parameter, value)  # the same checks as SPARQL: ValueError when refused
+    if parameter.get("encoder") == "decimal":
+        from ifp_common.decimals import to_scaled
+
+        scale = _bound_scale(template, parameter)
+        if isinstance(scale, bool) or not isinstance(scale, int):
+            raise ValueError(f"parameter {parameter.get('name', '?')}: the template names no scale")
+        try:
+            return to_scaled(value, scale)
+        except (ValueError, TypeError):
+            raise ValueError(f"parameter {parameter.get('name', '?')}: not exact at the scale of its property") from None
+    return value
+
+
+def bind(template: dict, parameters: dict) -> dict:
+    """The parameters of one compiled template as the Neo4j slot binds them (tokens.md 8.11):
+    the declared parameters that were given, each checked by its encoder. Raises ValueError (the
+    query API answers 422 validation_failed); never Cypher text."""
+    declared = {p["name"]: p for p in template.get("parameters", [])}
+    unknown = set(parameters) - set(declared)
+    if unknown:
+        raise ValueError("a parameter the template does not declare: " + ", ".join(sorted(unknown)))
+    out: dict = {}
+    for name, parameter in declared.items():
+        if name in RESERVED_CYPHER_NAMES or name.startswith("_"):
+            raise ValueError(f"the template declares the reserved name {name}")
+        if name not in parameters:
+            if parameter.get("required", True):
+                raise ValueError(f"parameter {name} is required")
+            continue
+        out[name] = bind_value(template, parameter, parameters[name])
+    return out
+
+
+def _moment_text(value: str) -> str:
+    moment = datetime.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def restore(template: dict, columns: list[str], rows: list[list]) -> list[dict]:
+    """The slot's rows (a list of values per row, in the order of `columns`) as column -> value
+    (tokens.md 8.11): a decimal column restored from its scaled integer
+    (ifp_common.decimals.from_scaled) and written with fixed at its scale; a dateTime column, and
+    a provenance moment, in UTC with Z; every other value as the slot gave it (a string, an
+    integer, true or false, null, a list). A decimal that is not a whole number, a float, a row
+    of another length or a column named twice is refused (ValueError): the slot gave a value
+    that went through another form."""
+    from ifp_common.decimals import fixed, from_scaled
+
+    if not isinstance(columns, list) or len(set(columns)) != len(columns):
+        raise ValueError("the columns of a slot's answer are names, each once")
+    kinds = {column["var"]: column for column in (template.get("result") or {}).get("columns", [])}
+    out = []
+    for row in rows:
+        if not isinstance(row, list) or len(row) != len(columns):
+            raise ValueError("a row of a slot's answer has one value per column")
+        values = {}
+        for name, value in zip(columns, row):
+            if isinstance(value, float):
+                raise ValueError("a value of a Neo4j slot is never a float")
+            column = kinds.get(name) or {}
+            if value is not None and column.get("type") == "decimal":
+                values[name] = fixed(from_scaled(value, int(column.get("scale", 2))), int(column.get("scale", 2)))
+            elif isinstance(value, str) and (column.get("type") == "dateTime" or name == "_prov_known_at"):
+                values[name] = _moment_text(value)
+            else:
+                values[name] = value
+        out.append(values)
+    return out

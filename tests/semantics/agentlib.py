@@ -190,6 +190,30 @@ def all_templates() -> list[tuple[str, str]]:
     return [(agent, operation) for agent in AGENTS for operation in template_names(agent)]
 
 
+# generated-layout.md 4.4, "Three kinds" (from branch 43): a look-up (graph, the default) has a
+# .rq (until branch 54) and may have a .cypher; a traversal is .yaml + .cypher; an algorithm is
+# the .yaml alone. The kinds traversal and algorithm run on Neo4j only: they have no SPARQL form,
+# so the checks that read or run the .rq do not apply to them. The compiler's checker
+# (traversal_rule, algorithm_rule, the deny filter) and the Cypher checks are theirs.
+NEO4J_ONLY_KINDS = ("traversal", "algorithm")
+TEMPLATE_FILES = {"graph": {".rq", ".yaml"}, "traversal": {".yaml", ".cypher"}, "algorithm": {".yaml"}}
+
+
+def template_kind(agent: str, operation: str) -> str:
+    """The kind of a template (its .yaml), graph when the key or the file is absent."""
+    path = agent_dir(agent) / "templates" / f"{operation}.yaml"
+    if not path.is_file():
+        return "graph"
+    spec = template_spec(agent, operation)
+    return spec.get("kind", "graph") if isinstance(spec, dict) else "graph"
+
+
+def sparql_templates() -> list[tuple[str, str]]:
+    """The templates with a SPARQL form: the look-ups (kind graph)."""
+    return [(agent, operation) for agent, operation in all_templates()
+            if template_kind(agent, operation) not in NEO4J_ONLY_KINDS]
+
+
 def yaml_files(agent: str) -> list[pathlib.Path]:
     return sorted(agent_dir(agent).rglob("*.yaml"))
 
@@ -416,14 +440,28 @@ def check_contract(agent: str, document: dict, operations_found: dict[str, set[s
             if term(text) not in class_properties(cls):
                 out.append(Finding("unknown_term", f"terms.properties: {cls_text} has no property {text}"))
 
+    # From branch 43: the deny expansion names relations of this contract only (deny_expansion_rule).
+    for entry in document.get("defining_relations") or []:
+        if entry.get("relation") not in (document["terms"].get("relations") or []) or \
+                entry.get("deny") not in ("subject", "object"):
+            out.append(Finding("deny_expansion_rule", f"defining_relations: {entry} is not a relation of the "
+                                                      f"contract with deny subject or object"))
+
     listed_operations = document["operations"]
     if len(set(listed_operations)) != len(listed_operations):
         out.append(Finding("duplicate", "operations: a name is listed twice"))
     for name in listed_operations:
-        if operations_found.get(name) != {".rq", ".yaml"}:
-            out.append(
-                Finding("unknown_operation", f"operation {name}: templates/{name}.rq and .yaml must both exist")
-            )
+        found = operations_found.get(name, set())
+        kind = template_kind(agent, name) if ".yaml" in found else "graph"
+        if kind == "graph":
+            # Phase H: the Cypher form (.cypher) may stand beside the pair until branch 54.
+            if found - {".cypher"} != TEMPLATE_FILES["graph"]:
+                out.append(
+                    Finding("unknown_operation", f"operation {name}: templates/{name}.rq and .yaml must both exist")
+                )
+        elif found != TEMPLATE_FILES.get(kind, set()):
+            wanted = " and ".join(f"{name}{suffix}" for suffix in sorted(TEMPLATE_FILES.get(kind, ())))
+            out.append(Finding("unknown_operation", f"operation {name} ({kind}): templates/ holds exactly {wanted}"))
         if name in PLATFORM_OPERATIONS:
             out.append(Finding("duplicate", f"operation {name} has the name of a platform operation"))
         if name.endswith("__other_region"):
@@ -1584,8 +1622,10 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
                 )
         if "provenance" in fact and spec["aggregate"]:
             out.append(Finding("question_rule", f"{name}: {operation} is a total; a total has no provenance"))
-    if count is not None and count > spec["result"]["limit"]:
-        out.append(Finding("fact_count", f"{name}: fact_count {count} is above the limit {spec['result']['limit']} of {operation}"))
+    # A traversal has no limit: its node cap bounds it (layout 4.4, "Traversal templates").
+    most = spec["result"].get("limit", spec.get("node_cap"))
+    if count is not None and most is not None and count > most:
+        out.append(Finding("fact_count", f"{name}: fact_count {count} is above the limit {most} of {operation}"))
     if "publish_test" in question["use"] and not expect["facts"] and count is None:
         out.append(
             Finding("question_rule", f"{name}: a publish test states facts or a fact_count; this one passes whatever the build holds")

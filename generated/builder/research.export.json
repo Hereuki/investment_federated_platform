@@ -1,0 +1,907 @@
+{
+  "build_node": {
+    "build_table": "build_identity",
+    "columns": [
+      {
+        "column": "build_id",
+        "header": "buildId"
+      },
+      {
+        "column": "projection",
+        "header": "projection"
+      },
+      {
+        "column": "wall_scope",
+        "header": "wallScope"
+      },
+      {
+        "column": "region",
+        "header": "region"
+      },
+      {
+        "column": "as_of",
+        "header": "asOf:date"
+      },
+      {
+        "column": "known_at",
+        "header": "knownAt:datetime"
+      }
+    ],
+    "file": "nodes_Build.csv",
+    "label": "Build"
+  },
+  "constraints": [
+    {
+      "kind": "unique",
+      "label": "DealEvent",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "EsgAssessment",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Instrument",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Issuer",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "MacroIndicator",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "Person",
+      "property": "id"
+    },
+    {
+      "kind": "unique",
+      "label": "SectorNode",
+      "property": "id"
+    }
+  ],
+  "fastrp": {
+    "concurrency": 1,
+    "embedding_dimension": 256,
+    "node_labels": "all",
+    "property": "_fastrp",
+    "random_seed": 42,
+    "relationship_types": "all"
+  },
+  "import": {
+    "array_delimiter": ";",
+    "id_type": "string",
+    "ignore_empty_strings": true,
+    "max_off_heap_memory": "256m",
+    "threads": 1
+  },
+  "label_map": "sha256:eedb9f0f9036f5095b9abe6c8cbc6396eeb24966387dcef79f707a983f8d7021",
+  "nodes": [
+    {
+      "build_table": "n_issuer",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "country_code",
+          "header": "countryCode"
+        },
+        {
+          "column": "lei",
+          "header": "lei"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Issuer.csv",
+      "label": "Issuer",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_instrument",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "instrument_type",
+          "header": "instrumentType"
+        },
+        {
+          "column": "isin",
+          "header": "isin"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Instrument.csv",
+      "label": "Instrument",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_sector_node",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "code",
+          "header": "code"
+        },
+        {
+          "column": "hierarchy_level",
+          "header": "hierarchyLevel:long"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_SectorNode.csv",
+      "label": "SectorNode",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_person",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_Person.csv",
+      "label": "Person",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_esg_assessment",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "assessment_date",
+          "header": "assessmentDate:date"
+        },
+        {
+          "column": "environment_score",
+          "header": "environmentScore:long",
+          "scale": 0
+        },
+        {
+          "column": "governance_score",
+          "header": "governanceScore:long",
+          "scale": 0
+        },
+        {
+          "column": "social_score",
+          "header": "socialScore:long",
+          "scale": 0
+        },
+        {
+          "column": "total_score",
+          "header": "totalScore:long",
+          "scale": 0
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_EsgAssessment.csv",
+      "label": "EsgAssessment",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_macro_indicator",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "code",
+          "header": "code"
+        },
+        {
+          "column": "name",
+          "header": "name"
+        },
+        {
+          "column": "unit",
+          "header": "unit"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_MacroIndicator.csv",
+      "label": "MacroIndicator",
+      "order_by": [
+        "id"
+      ]
+    },
+    {
+      "build_table": "n_deal_event",
+      "columns": [
+        {
+          "column": "id",
+          "header": "id:ID"
+        },
+        {
+          "column": "currency",
+          "header": "currency"
+        },
+        {
+          "column": "deal_status",
+          "header": "dealStatus"
+        },
+        {
+          "column": "headline",
+          "header": "headline"
+        },
+        {
+          "column": "indicative_value",
+          "header": "indicativeValue:long",
+          "scale": 2
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "nodes_DealEvent.csv",
+      "label": "DealEvent",
+      "order_by": [
+        "id"
+      ]
+    }
+  ],
+  "not_exported": [
+    "chunk",
+    "d_similar_issuer",
+    "manifest",
+    "reach_issuer_sector",
+    "reach_supply_chain",
+    "score",
+    "source_stamp",
+    "tick_slice",
+    "withheld_count"
+  ],
+  "projection": "research",
+  "relationships": [
+    {
+      "build_table": "e_issued_by",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_ISSUED_BY.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "ISSUED_BY"
+    },
+    {
+      "build_table": "e_classified_as",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_CLASSIFIED_AS.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "CLASSIFIED_AS"
+    },
+    {
+      "build_table": "e_part_of_sector",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_PART_OF_SECTOR.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "PART_OF_SECTOR"
+    },
+    {
+      "build_table": "e_peer_of",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_PEER_OF.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "PEER_OF"
+    },
+    {
+      "build_table": "e_supplies_to",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "revenue_share_pct",
+          "header": "revenueSharePct:long",
+          "scale": 1
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_SUPPLIES_TO.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "SUPPLIES_TO"
+    },
+    {
+      "build_table": "e_sensitive_to",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "sensitivity_beta",
+          "header": "sensitivityBeta:long",
+          "scale": 2
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_SENSITIVE_TO.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "SENSITIVE_TO"
+    },
+    {
+      "build_table": "e_holds_role_at",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "governance_body",
+          "header": "governanceBody"
+        },
+        {
+          "column": "role_title",
+          "header": "roleTitle"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_HOLDS_ROLE_AT.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "HOLDS_ROLE_AT"
+    },
+    {
+      "build_table": "e_assesses",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_ASSESSES.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "ASSESSES"
+    },
+    {
+      "build_table": "e_targets",
+      "columns": [
+        {
+          "column": "src_id",
+          "header": ":START_ID"
+        },
+        {
+          "column": "dst_id",
+          "header": ":END_ID"
+        },
+        {
+          "column": "weight",
+          "header": "weight:double"
+        },
+        {
+          "column": "walls",
+          "header": "walls:string[]"
+        },
+        {
+          "column": "residency",
+          "header": "residency"
+        },
+        {
+          "column": "valid_from",
+          "header": "validFrom:date"
+        },
+        {
+          "column": "valid_to",
+          "header": "validTo:date"
+        },
+        {
+          "column": "known_at",
+          "header": "knownAt:datetime"
+        },
+        {
+          "column": "source",
+          "header": "source"
+        }
+      ],
+      "file": "rels_TARGETS.csv",
+      "order_by": [
+        "src_id",
+        "dst_id"
+      ],
+      "type": "TARGETS"
+    }
+  ],
+  "version": "1.0.0"
+}

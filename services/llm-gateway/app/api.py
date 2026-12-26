@@ -400,11 +400,11 @@ async def open_run(body: OpenBody, request: Request,
     run = Run(run_id=claims.run, sid=claims.sid, claims=claims, agent=agent, question=body.question,
               build=body.build.model_dump(), history=[], history_stamps=history_stamps, route=info,
               rule=decision.rule, decision_id=decision.decision_id, opened_ref="",
-              facts_per_envelope=settings.local_facts_per_envelope)
+              facts_per_envelope=rt.release.caps["local_facts_per_envelope"])
     # 7: the local route keeps the newest history turns that fit; too much history is never a refusal.
     kept = list(turns)
     if info.route == "local":
-        room = settings.local_prompt_budget_chars - settings.local_results_reserve_chars
+        room = rt.release.caps["local_prompt_budget_chars"] - rt.release.caps["local_results_reserve_chars"]
         while True:
             trial = Run(**{**run.__dict__, "facts": [], "refs": {}, "history": kept})
             for turn in kept:
@@ -721,7 +721,7 @@ async def tool_results(run_id: str, body: ToolResultsBody, request: Request,
         for result in results:
             if result.envelope is not None:
                 run.add_facts(result.envelope)
-        if run.route.route == "local" and run.prompt_chars(extra_results=results) > rt.settings.local_prompt_budget_chars:
+        if run.route.route == "local" and run.prompt_chars(extra_results=results) > rt.release.caps["local_prompt_budget_chars"]:
             for fact in run.facts[facts_before:]:
                 del run.refs[fact.fact_id]
             del run.facts[facts_before:]

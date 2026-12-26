@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 
 from . import COMPILER_VERSION, agents, catalog, ontop, policy, products, records, surface
+from . import graphmap as gm
 from . import translate as trl
 from . import sources as src
 from . import templates as tpl
@@ -16,6 +17,7 @@ PARTS = {
     "checks": ("checks/", "ingest/", "catalog/", "taxonomies/"),
     "contracts": ("contracts/", "openapi/", "mcp/", "instructions/", "questions/", "builder/"),
     "mappings": ("ontop/",),
+    "graph": ("graph/",),  # and builder/*.export.json (7.9; from branch 43)
     "policy": ("policy/",),
     "record_migrations": ("db/record/",),
     "templates": ("templates/",),
@@ -71,17 +73,32 @@ def validate(root: pathlib.Path) -> src.Sources:
         for operation, found in agents.check_templates(sources, name, agent).items():
             template = agent.templates[operation]
             for code, message in found:
-                where = template.rq_path if code in ("forbidden_sparql", "unknown_term", "term_outside_contract") \
-                    else template.spec_path
-                problems.add(where, code, message, needle=_needle(message))
+                problems.add(_template_file(template, code), code, message, needle=_needle(message))
         for code, message in agents.check_questions(sources, name, agent):
             problems.add(f"{base}/questions.yaml", code, message, needle=message.split(":", 1)[0])
     for name, system in sources.systems.items():
         for code, message in agents.check_system(sources, name, system):
             problems.add(f"{system.folder}/registration.yaml" if code == "unknown_scope" else f"{system.folder}/contract.yaml",
                          code, message, needle=_needle(message))
+    for code, message in gm.problems(sources.ontology):
+        problems.add(sources.ontology.source_files[0] if sources.ontology.source_files else "ontology", code, message)
     problems.raise_if_any()
     return sources
+
+
+# Codes that the Cypher checker gives for the text of a .cypher file (drawing 07).
+CYPHER_TEXT_CODES = ("cypher_syntax", "clause_not_allowed", "function_not_allowed", "procedure_not_allowed",
+                     "compiler_only_function", "unbounded_pattern", "limit_in_template", "label_not_in_contract",
+                     "decimal_expression", "deny_unfilterable", "pattern_kind")
+
+
+def _template_file(template, code: str) -> str:
+    """The file a template problem is reported in: the query file for a rule of the query."""
+    if code in ("forbidden_sparql", "unknown_term", "term_outside_contract") and template.rq_path:
+        return template.rq_path
+    if code in CYPHER_TEXT_CODES + ("unknown_term", "term_outside_contract") and template.cypher_path:
+        return template.cypher_path
+    return template.spec_path
 
 
 def _needle(message: str) -> str | None:
@@ -127,19 +144,19 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
         agent = sources.agents[document["projection"]] if is_system else owner
         own = [f"{owner.folder}/contract.yaml"] + ([f"{owner.folder}/registration.yaml"] if is_system else [])
         agent_files = [f"{agent.folder}/contract.yaml", f"{agent.folder}/projection.yaml"]
-        template_files = [p for op in document.get("operations") or [] for p in
-                          (agent.templates[op].rq_path, agent.templates[op].spec_path)]
+        template_files = [p for op in document.get("operations") or [] for p in agent.templates[op].paths]
 
         compiled = agents.compiled_templates(sources, name, document, agent)
         for operation, item in compiled.items():
             t = agent.templates[operation]
-            out.put(f"templates/{name}/{operation}.json", item, own + [t.rq_path, t.spec_path] + onto_files)
+            out.put(f"templates/{name}/{operation}.json", item, own + t.paths + onto_files)
         display = owner.registration.get("display_name") if is_system else agent.settings.get("display_name")
         settings = None if is_system else agent.settings
         out.put(f"contracts/{name}.json", agents.compiled_contract(document, agent, settings, display),
                 own + template_files + ([] if is_system else [f"{agent.folder}/agent.yaml"]))
 
         view = tpl.ContractView(onto, agent.contract.get("terms"))
+        out.put(f"graph/deny/{name}.json", gm.deny_expansion(name, agent.contract), agent_files)
         out.put(f"ontop/{name}/mapping.obda", ontop.contract_mapping(view), agent_files + onto_files)
         out.put(f"ontop/{name}/ontology.ttl",
                 ontop.ontology_ttl(onto, view.classes, view.relations, view.all_props(), view.attributes(), build=True),
@@ -155,17 +172,25 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
     if parity:
         raise CompileError(parity)
 
+    label_map_bytes = dump_json(gm.label_map(onto))
+    out.put("graph/label_map.json", label_map_bytes, onto_files)
     for name, agent in sources.agents.items():
         projection = agent.projection["projection"]
         out.put(f"builder/{projection}.plan.json", agents.builder_plan(sources, agent),
                 [f"{agent.folder}/projection.yaml", f"{agent.folder}/contract.yaml"] + onto_files
                 + [f"{p.folder}/mapping.yaml" for p in sources.products])
+        out.put(f"builder/{projection}.export.json",
+                gm.export_plan(onto, tpl.ContractView(onto, agent.contract.get("terms")), agent.projection,
+                               label_map_bytes),
+                [f"{agent.folder}/projection.yaml", f"{agent.folder}/contract.yaml"] + onto_files)
         routing, tests = agents.question_forms(name, agent.questions)
         out.put(f"questions/{name}.json", routing, [f"{agent.folder}/questions.yaml"])
         out.put(f"questions/{name}.tests.json", tests, [f"{agent.folder}/questions.yaml"])
         out.put(f"instructions/{name}.md", agent.instructions, [f"{agent.folder}/instructions.md"])
 
     out.put("templates/_platform/identity_probe.json", tpl.IDENTITY_PROBE, ["compiler/compiler/templates.py"])
+    for name, template in sorted(tpl.PLATFORM_NEO4J.items()):
+        out.put(f"templates/_platform/{name}.json", template, ["compiler/compiler/templates.py"])
     out.put("ontop/steward/mapping.obda", ontop.steward_mapping(onto), onto_files)
     out.put("ontop/steward/lenses.json", ontop.steward_lenses(onto), onto_files)
     out.put("ontop/steward/ontology.ttl",
@@ -219,11 +244,17 @@ def _part(lines) -> str:
     return "sha256:" + sha256_hex("".join(f"{path} {digest}\n" for path, digest in sorted(lines)).encode("utf-8"))
 
 
+def _part_of(path: str) -> str | None:
+    if path.startswith("builder/") and path.endswith(".export.json"):
+        return "graph"
+    return next((name for name, prefixes in PARTS.items() if path.startswith(prefixes)), None)
+
+
 def _parts(files: dict, onto) -> dict:
     parts = {"ontology": _part(onto.source_digests.items())}
-    for name, prefixes in PARTS.items():
+    for name in PARTS:
         parts[name] = _part((p, sha256_hex(d)) for p, d in files.items()
-                            if p.startswith(prefixes) and p != MANIFEST_PATH)
+                            if _part_of(p) == name and p != MANIFEST_PATH)
     return parts
 
 

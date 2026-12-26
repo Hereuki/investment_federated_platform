@@ -144,10 +144,12 @@ def test_dbp_08_six_instances_migrating_at_the_same_moment_apply_each_migration_
             empty_scratch()
             start_at = time.time() + 0.3
             results = pool.map(_migrate, [(start_at, _start_env(), None)] * 6)
-            assert sorted(results) == [[]] * 5 + [["0001_registry.sql"]], (number, results)
-            assert scratch("SELECT version, name FROM reg.schema_migration") == [
-                {"version": "0001", "name": "0001_registry.sql"}]
-            slots = scratch("SELECT slot_no, state, generation FROM reg.slot ORDER BY slot_no")
+            assert sorted(results) == [[]] * 5 + [["0001_registry.sql", "0002_neo4j_pool_and_membership.sql"]], \
+                (number, results)
+            assert scratch("SELECT version, name FROM reg.schema_migration ORDER BY version") == [
+                {"version": "0001", "name": "0001_registry.sql"},
+                {"version": "0002", "name": "0002_neo4j_pool_and_membership.sql"}]
+            slots = scratch("SELECT slot_no, state, generation FROM reg.slot WHERE pool = 'ontop' ORDER BY slot_no")
             assert slots == [{"slot_no": n, "state": "idle", "generation": 0} for n in range(1, 11)]
             assert scratch("SELECT count(*) AS n FROM reg.cell_state") == [{"n": 1}]
 
@@ -187,16 +189,16 @@ def test_dbp_09_a_migration_that_fails_half_way_is_rolled_back_and_the_next_star
     applies it."""
     folder, keys = service_copy
     empty_scratch()
-    broken = os.path.join(folder, "migrations", "0002_half.sql")
+    broken = os.path.join(folder, "migrations", "0003_half.sql")
     with open(broken, "w", encoding="utf-8") as handle:
         handle.write("CREATE TABLE reg.half (x integer);\nINSERT INTO reg.half VALUES (1);\n"
                      "ALTER TABLE reg.slot ADD COLUMN half integer;\nSELECT 1 / 0;\n")
     stopped = _start(folder, keys)
     assert stopped.returncode == 1
-    assert "registry-api cannot start" in stopped.stderr and "0002_half.sql" in stopped.stderr
+    assert "registry-api cannot start" in stopped.stderr and "0003_half.sql" in stopped.stderr
     assert "Traceback" not in stopped.stderr
     assert os.environ["IFP_PW_REGISTRY_OWNER"] not in stopped.stderr + stopped.stdout
-    assert scratch("SELECT version FROM reg.schema_migration ORDER BY version") == [{"version": "0001"}]
+    assert scratch("SELECT version FROM reg.schema_migration ORDER BY version") == [{"version": "0001"}, {"version": "0002"}]
     assert scratch("SELECT to_regclass('reg.half') AS t") == [{"t": None}]
     columns = {row["column_name"] for row in scratch(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'reg' AND table_name = 'slot'")}
@@ -209,8 +211,8 @@ def test_dbp_09_a_migration_that_fails_half_way_is_rolled_back_and_the_next_star
         handle.write("CREATE TABLE reg.half (x integer);\nINSERT INTO reg.half VALUES (1);\n")
     started = _start(folder, keys)
     assert started.returncode == 0, started.stderr
-    assert scratch("SELECT version FROM reg.schema_migration ORDER BY version") == [{"version": "0001"},
-                                                                                   {"version": "0002"}]
+    assert scratch("SELECT version FROM reg.schema_migration ORDER BY version") == [
+        {"version": "0001"}, {"version": "0002"}, {"version": "0003"}]
     assert scratch("SELECT x FROM reg.half") == [{"x": 1}]
     assert _start(folder, keys).returncode == 0
     assert scratch("SELECT x FROM reg.half") == [{"x": 1}]  # not applied a second time
@@ -241,12 +243,15 @@ def test_a_start_stops_when_the_slot_count_was_lowered_on_a_used_database(servic
     folder, keys = service_copy
     empty_scratch()
     assert _start(folder, keys).returncode == 0
-    env = {**os.environ, **_start_env(), "IFP_KEYS_DIR": keys, "PYTHONPATH": folder, "REGISTRY_SLOT_COUNT": "8"}
+    # 8 Ontop slots with Research switched (8 + 2 = caps.slots_per_cell, so the cap check passes):
+    # the start must stop because the used database holds 10 Ontop slots.
+    env = {**os.environ, **_start_env(), "IFP_KEYS_DIR": keys, "PYTHONPATH": folder, "REGISTRY_SLOT_COUNT": "8",
+           "REGISTRY_ENGINE_RESEARCH": "neo4j", "REGISTRY_GRAPH_SLOT_COUNT": "2"}
     stopped = subprocess.run([sys.executable, "-c", "import app.main"], cwd=folder, env=env, capture_output=True,
                              text=True, timeout=120)
     assert stopped.returncode == 1 and "Traceback" not in stopped.stderr
-    assert "REGISTRY_SLOT_COUNT" in stopped.stderr
-    assert scratch("SELECT count(*) AS n FROM reg.slot") == [{"n": 10}]
+    assert "reg.slot holds slot 10, but REGISTRY_SLOT_COUNT is 8" in stopped.stderr
+    assert scratch("SELECT count(*) AS n FROM reg.slot WHERE pool = 'ontop'") == [{"n": 10}]
 
 
 def test_a_start_stops_with_a_plain_sentence_when_the_database_password_is_wrong(service_copy):

@@ -17,6 +17,11 @@ CONTRACTS = ("research", "risk", "client", "trading", "ops", "sys-sample-dashboa
 
 
 def compiled(real):
+    """The compiled templates with a SPARQL form (until branch 54); the Cypher forms: tests/test_cypher*.py."""
+    return {path: template for path, template in all_compiled(real).items() if template.get("sparql")}
+
+
+def all_compiled(real):
     return {path: json.loads(data) for path, data in real.files.items()
             if path.startswith("templates/") and not path.startswith("templates/_platform/")}
 
@@ -47,6 +52,37 @@ def test_cmp06_the_identity_probe(real):
     assert probe == IDENTITY_PROBE
     assert IDENTITY_LINE in probe["sparql"] and probe["platform_slots"] == PLATFORM_SLOTS
     parseQuery(fill({"parameters": [], "sparql": probe["sparql"]}, {}, PLATFORM))
+
+
+def test_cmp67_the_platform_neo4j_templates(real):
+    """CMP-67: the five platform templates of generated-layout.md 7.5 are generated, in the form the
+    slot supervisor loads (kind graph, engines neo4j, deny false) and the builder's S1n to S8n read."""
+    from compiler.templates import CYPHER_BUILD, PLATFORM_NEO4J
+
+    names = {"build_node", "publish_counts", "publish_walls", "publish_residency", "write_probe"}
+    assert set(PLATFORM_NEO4J) == names
+    for name in names:
+        template = doc(real, f"templates/_platform/{name}.json")
+        assert template == PLATFORM_NEO4J[name], name
+        assert (template["contract"], template["operation"], template["kind"], template["engines"]) == \
+            ("_platform", name, "graph", ["neo4j"]), name
+        assert template["deny"] is False and template["platform_slots"] == PLATFORM_SLOTS, name
+        text = template["cypher"]
+        for part in text.split("\nUNION ALL\n"):
+            assert part.startswith(CYPHER_BUILD + "\n"), name                 # every part holds the :Build match
+        assert ("CREATE" in text) == (name == "write_probe"), name          # the only write clause
+        assert {p["name"] for p in template["cypher_parameters"]} == \
+            {"publish_walls": {"walls"}, "publish_residency": {"region"}}.get(name, set()), name
+    build_node = doc(real, "templates/_platform/build_node.json")["cypher"]
+    assert build_node.endswith("RETURN _b.buildId AS buildId, _b.projection AS projection, _b.wallScope AS wallScope, "
+                               "_b.region AS region, _b.asOf AS asOf, _b.knownAt AS knownAt")
+    counts = doc(real, "templates/_platform/publish_counts.json")["cypher"]
+    assert "'label' AS kind, name, count(*) AS n" in counts and "'type' AS kind, type(r) AS name" in counts
+    assert "NOT n:Build" not in counts                                     # the one :Build node is counted
+    for name in ("publish_walls", "publish_residency"):
+        # the aggregate in its own WITH: Neo4j 5 refuses `nodes + count(r)` (found at L2, ONT-43)
+        assert doc(real, f"templates/_platform/{name}.json")["cypher"].endswith(
+            "WITH nodes, count(r) AS relationships\nRETURN nodes + relationships AS outside")
 
 
 @pytest.mark.parametrize("contract", CONTRACTS)

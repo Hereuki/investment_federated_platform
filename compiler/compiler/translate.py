@@ -290,7 +290,7 @@ def graph_templates(files: dict) -> dict:
     for path, data in files.items():
         if path.startswith("templates/") and not path.startswith("templates/_platform/") and path.endswith(".json"):
             template = json.loads(data)
-            if template.get("kind") == "graph":
+            if template.get("kind") == "graph" and template.get("sparql"):  # a Cypher-only template has none
                 out[path] = template
     return out
 

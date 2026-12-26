@@ -66,7 +66,9 @@ Environment variables only, read through `ifp_common.settings` in `app/config.py
 | `IFP_PW_REGISTRY_OWNER` | secret text | Password of the role `registry_owner` (migrations only). | demo secret (tokens.md, section 7.1) |
 | `IFP_PW_REGISTRY_APP` | secret text | Password of the role `registry_app` (everything else). | demo secret (tokens.md, section 7.1) |
 | `AUDIT_URL` | text | Address of this cell's audit-service (`http://` or `https://`). | `http://audit-service-<cell>:8000` |
-| `REGISTRY_SLOT_COUNT` | whole number, optional | How many Ontop slots this cell has, 1 to 99. Default `10`. Must equal `caps.slots_per_cell` of the policy data when that is given. | `10` |
+| `REGISTRY_SLOT_COUNT` | whole number, optional | How many Ontop slots this cell has, 1 to 99. Default `10`. With one slot per standing build of each projection switched to Neo4j (`REGISTRY_ENGINE_<PROJECTION>=neo4j`; `both` does not count) it must equal `caps.slots_per_cell` of the policy data when that is given: the slots inside the cap (api/registry-api.md, 3). | `10` |
+| `REGISTRY_GRAPH_SLOT_COUNT` | whole number, optional | From branch 44 (drawing 07): how many Neo4j slots this cell has, 0 to 99; rows of `reg.slot` with pool `neo4j`. Default `0`. Goes in branch 54. | `2` |
+| `REGISTRY_ENGINE_<PROJECTION>` | `ontop`, `both` or `neo4j`, optional | From branch 44: the pools a build of the projection is published to (`RESEARCH`, `RISK`, `CLIENT`, `TRADING`, `OPS`). Default `ontop`. `both` or `neo4j` without a Neo4j pool, or another word, stops the start. Goes in branch 54. | `ontop` |
 
 ## API
 

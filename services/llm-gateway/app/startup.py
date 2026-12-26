@@ -24,14 +24,23 @@ from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 
 from app.config import Settings
-from app.generated import GENERATED_DIR, GeneratedProblem, Release
+from app.generated import GENERATED_DIR, CapsInvalid, GeneratedProblem, Release
 
 
 class StartProblem(SystemExit):
-    """llm-gateway cannot start. Python prints the message on stderr and exits with code 1."""
+    """llm-gateway cannot start. Python prints the message on stderr and exits with `code` (1; 2
+    for caps that cannot be used, api/llm-gateway.md 3)."""
 
-    def __init__(self, message: str):
-        super().__init__("llm-gateway cannot start: " + message)
+    def __init__(self, message: str, code: int = 1):
+        text = "llm-gateway cannot start: " + message
+        if code == 1:
+            super().__init__(text)
+        else:
+            import sys
+
+            sys.stderr.write(text + "\n")
+            sys.stderr.flush()
+            super().__init__(code)
         self.message = message
 
 
@@ -64,6 +73,9 @@ def read_generated(folder: str = GENERATED_DIR) -> Release:
     except GeneratedProblem as problem:
         log_event("generated_files_unusable", "error")
         raise StartProblem(str(problem)) from None
+    except CapsInvalid as problem:
+        log_event("caps_invalid", "error")
+        raise StartProblem(str(problem), code=2) from None
     if not release.ready():
         log_event("instructions_unregistered", "error",
                   agents=[agent for agent, files in sorted(release.agents.items()) if not files.registered],

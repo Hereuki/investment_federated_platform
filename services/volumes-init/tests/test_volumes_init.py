@@ -317,3 +317,32 @@ def test_28_scope_global_in_a_cell_is_refused():
     result = run_job(environment)
     assert result.returncode == EXIT_BAD_SETTINGS
     assert "IFP_CELL" in result.stderr
+
+
+# ------------------------------------------------------------------ drawing 07 (branch 44)
+
+
+def test_30_the_neo4j_slot_folders_are_made_for_the_neo4j_pool(tmp_path):
+    """topology.md 9.4: volumes-init makes neo4j-slot-<nn>/ in <cell>-slots and gives them to
+    10001, mode 0750 like the Ontop slot folders; a Neo4j slot mounts its sub-path read-only."""
+    make_mounts(tmp_path, "cell")
+    chosen = Settings(ifp_cell="eu", ifp_region="EU", ifp_service="volumes-init", volumes_init_scope="cell",
+                      volumes_init_slots=10, volumes_init_graph_slots=2)
+    assert run(chosen, str(tmp_path), ALWAYS) == 0
+    names = sorted(os.listdir(tmp_path / "slots"))
+    assert names[:2] == ["neo4j-slot-01", "neo4j-slot-02"] and len(names) == 12
+    found = tree(tmp_path)
+    assert found["slots/neo4j-slot-02"] == ("dir", 0o750, UID, GID)
+
+
+def test_30_without_the_setting_no_neo4j_folder_is_made(tmp_path):
+    make_mounts(tmp_path, "cell")
+    assert run(settings("cell", 10), str(tmp_path), ALWAYS) == 0
+    assert not [n for n in os.listdir(tmp_path / "slots") if n.startswith("neo4j-")]
+
+
+@pytest.mark.parametrize("value", [-1, 100])
+def test_30_a_neo4j_pool_size_out_of_range_is_refused(value):
+    with pytest.raises(Exception):
+        Settings(ifp_cell="eu", ifp_region="EU", ifp_service="volumes-init", volumes_init_scope="cell",
+                 volumes_init_graph_slots=value)

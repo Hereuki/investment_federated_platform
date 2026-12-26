@@ -64,6 +64,8 @@ class Ctx:
     requested_by: str = ""
     reason: str | None = None
     sources: list = field(default_factory=list)
+    # Drawing 07: the pools the build is published to, from the claim (the agent's engine).
+    engines: list = field(default_factory=lambda: ["ontop"])
 
     @property
     def reader(self) -> str:
@@ -477,6 +479,42 @@ def drop(settings, build_id: str) -> bool:
         raise DatabaseDown("serving_db") from None
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ drawing 07: the export to a Neo4j slot
+
+
+def export_rows(settings, tables: dict, ctx: Ctx, reader_password: str) -> tuple[dict, dict]:
+    """After the lock (5n): the rows of the tables the export plan names ({table: [columns]},
+    n_ and e_ tables only) and the build_identity row, read as the build's own reader r_<hex>
+    in one read-only REPEATABLE READ transaction, ordered by each table's primary key
+    (data-model.md 3.5). The builder has no right left on the schema after the lock."""
+    b = ctx.build_id
+    out: dict = {}
+    conn = connect_serving(settings, ctx.reader, reader_password)
+    try:
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        conn.read_only = True
+        with conn.transaction(), conn.cursor() as cur:
+            for table, columns in tables.items():
+                if not table.startswith(("n_", "e_")):
+                    raise ValueError("only n_ and e_ tables are exported")
+                order = ["id"] if table.startswith("n_") else ["src_id", "dst_id"]
+                cur.execute(sql.SQL("SELECT {} FROM {}.{} ORDER BY {}").format(
+                    sql.SQL(", ").join(_ident(c) for c in columns), _ident(b), _ident(table),
+                    sql.SQL(", ").join(_ident(c) for c in order)))
+                out[table] = [dict(zip(columns, row)) for row in cur.fetchall()]
+            cur.execute(sql.SQL("SELECT build_id, projection, wall_scope, region, as_of, known_at, cutoff, "
+                                "manifest_sha256 FROM {}.build_identity").format(_ident(b)))
+            names = [d.name for d in cur.description]
+            rows = cur.fetchall()
+    except psycopg.OperationalError:
+        raise DatabaseDown("serving_db") from None
+    finally:
+        conn.close()
+    if len(rows) != 1:
+        raise ValueError("a build has exactly one build_identity row")
+    return out, dict(zip(names, rows[0]))
 
 
 # ------------------------------------------------------------------ structural tests S1 to S6

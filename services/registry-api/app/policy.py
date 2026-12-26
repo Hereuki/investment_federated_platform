@@ -2,7 +2,9 @@
 
 File: /app/generated/policy/data.json, key "ifp" (generated-layout.md, 7.8):
   wall_scopes, walls   the registered wall scopes (read with ifp_common.walls)
-  contracts            which projections exist
+  contracts            which projections exist (and the projection of each agent's contract)
+  standing_builds      the standing builds of each cell ({agent, scope}); their projections
+                       count inside caps.slots_per_cell once switched to Neo4j (section 3)
   caps                 requested_build_ttl_hours (default 24),
                        requested_builds_per_person_per_day (default 3), slots_per_cell,
                        build_row_cap (default 50000)
@@ -39,6 +41,9 @@ class Policy:
     requested_builds_per_person_per_day: int
     slots_per_cell: int | None  # None: the file does not say
     build_row_cap: int = DEFAULT_BUILD_ROW_CAP
+    # The projection of each standing build of a cell (one entry per build; the same list holds
+    # in each cell): research, research, risk, ...
+    standing_projections: tuple[str, ...] = ()
 
     def scope(self, scope_id: object) -> WallScope | None:
         """The registered wall scope of THIS cell with this id; None for an unknown id and
@@ -81,6 +86,7 @@ def from_document(document: object, cell: str, path: str = DEFAULT_POLICY_DATA) 
     if not isinstance(contracts, dict):
         raise PolicyDataProblem(f'The policy data file {path} cannot be used: "contracts" is not an object.')
     projections = set()
+    agent_projection: dict[str, str] = {}
     for name, contract in contracts.items():
         projection = contract.get("projection") if isinstance(contract, dict) else None
         if not isinstance(projection, str) or not projection:
@@ -88,6 +94,22 @@ def from_document(document: object, cell: str, path: str = DEFAULT_POLICY_DATA) 
                 f"The policy data file {path} cannot be used: the contract {name!r} names no projection."
             )
         projections.add(projection)
+        caller = contract.get("caller")
+        if isinstance(caller, dict) and caller.get("kind") == "agent" and isinstance(caller.get("agent"), str):
+            agent_projection[caller["agent"]] = projection
+
+    standing = data.get("standing_builds", [])
+    if not isinstance(standing, list):
+        raise PolicyDataProblem(f'The policy data file {path} cannot be used: "standing_builds" is not a list.')
+    standing_projections = []
+    for entry in standing:
+        agent = entry.get("agent") if isinstance(entry, dict) else None
+        if agent not in agent_projection:
+            raise PolicyDataProblem(
+                f"The policy data file {path} cannot be used: a standing build names the agent {agent!r}, "
+                "which has no contract."
+            )
+        standing_projections.append(agent_projection[agent])
 
     caps = data.get("caps", {})
     if not isinstance(caps, dict):
@@ -102,6 +124,7 @@ def from_document(document: object, cell: str, path: str = DEFAULT_POLICY_DATA) 
         ),
         slots_per_cell=_cap(caps, "slots_per_cell", None, path),
         build_row_cap=_cap(caps, "build_row_cap", DEFAULT_BUILD_ROW_CAP, path),
+        standing_projections=tuple(standing_projections),
     )
 
 

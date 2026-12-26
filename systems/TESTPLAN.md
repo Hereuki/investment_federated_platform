@@ -50,3 +50,16 @@ The sample system's own cases (S1 to S6): `services/sample-system/TESTPLAN.md`.
 | config | `docker compose -p ifp-t33 -f services/query-api/compose.test.yaml -f services/sample-system/checks/compose.l3.yaml config -q`: valid; the merged networks are those of the platform (door on four networks, sample system on `eu-systems-client` only) |
 | L3 `services/sample-system/checks/l3.sh` | passes (integration of phase D) |
 | L4 `services/sample-system/checks/stack_check.sh` | all ok on the full stack `ifp-main` (integration of phase D, stub, after a clean start: 38 ok, 1 xfail for the US path, 769 s, most of it EDG-15's name look-ups; memory after the full gate: sample-system-eu peak 56 MiB of 64, systems-query-eu 90 of 160, api-door-eu 23 of 64, oom_kill 0). Its first run failed twice in the check: EDG-14's host requests used `curl -o /dev/null`, which a native Windows curl cannot open under `MSYS_NO_PATHCONV=1` (every code read "404000"); JKI-12 counted `sample-system-us`, which mounts the same sub-path of the US cell's own key volume. Both fixed |
+
+## Phase H - the sample system on Neo4j (branch 52, built on `feat/agents-neo4j`)
+
+`sys-sample-dashboard` calls `funds_by_domicile` and `fund_regulation` of the Ops contract on the
+Ops build of the public scope, so its operations run the Ops agent's `.cypher` files
+(`agents/ops/TESTPLAN.md`, phase H) and switch with Ops. Nothing in `systems/` changes: a system
+has no templates of its own, and its deny expansion is that of the Ops contract (`generated-layout.md` 7.10).
+
+| Level | Case | Where | State |
+|---|---|---|---|
+| L1 | the system calls switched operations only; its expectations (`tests/parity/expected/sys-sample-dashboard.yaml`, 4 cases, the public scope) are the Ops rows of the same questions, named for `systems-query` | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
+| L2 | its 4 cases on Neo4j | `sh tests/parity/l2/l2.sh sys-sample-dashboard` | pass |
+| Integration | with the engine of `sys-sample-dashboard` on `neo4j` on `systems-query` (`QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`, switched with `QUERY_ENGINE_OPS`; `tests/parity/TESTPLAN.md` PAR-16): QRY-25, QRY-26, EDG-13 to EDG-15, `contract-tests` (QRY-27), the sample system's rounds | `integration/phase-h` | expected to fail until integration/phase-h |

@@ -261,10 +261,12 @@ async def run_latest_value(rt, steps: Steps, *, caller, session, token: str, con
                       "built_at": build["published_at"]},
             "time_pair": {"mode": build["time_mode"], "as_of": build["as_of"], "known_at": build["known_at"]},
             "versions": generated.versions(contract),
-            "facts": facts,
+            "facts": [dict(fact, marks=[], provenance=dict(fact["provenance"], walls=None)) for fact in facts],
             "withheld": {"items_outside_view": withheld, "standing_restriction_notice": notice},
             "truncated": False,
             "origin": None,
+            "completion": None,   # from branch 45 (tokens.md 4.3): no slot, no traversal
+            "engine": None,
         })
     except Exception as exc:
         error = exc if isinstance(exc, IfpError) else IfpError(500, "internal_error", INTERNAL_MESSAGE)

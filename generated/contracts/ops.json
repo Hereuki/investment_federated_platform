@@ -16,37 +16,72 @@
     {
       "aggregate": true,
       "cross_region": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_count",
       "summary": "Number of funds in this view."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_count_by_domicile",
       "summary": "Number of funds in this view by country of domicile."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_holdings",
       "summary": "The holdings of one fund."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_profile",
       "summary": "Domicile, portfolio, registration number and benchmark of one fund."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_regulation",
       "summary": "The regulations that govern one fund."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "funds_by_domicile",
       "summary": "The funds domiciled in one jurisdiction."
     },
     {
       "aggregate": true,
       "cross_region": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "instrument_count",
       "summary": "Number of instruments in this view."
     }

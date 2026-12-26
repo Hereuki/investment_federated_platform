@@ -868,7 +868,27 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   branch 54".
 - **Merge gate**: documents only - the standard gate items 3 and 5. `policy/caps.yaml` itself changes in 45,
   with the code that reads it.
-- **Status**: planned.
+- **Status**: written on the branch, not merged (2026-12-25). New: `api/neo4j-supervisor.md`,
+  `test-plans/neo4j-supervisor.md`, `test-plans/steward-loader.md`, `tests/parity/TESTPLAN.md`; every other
+  file of "Delivers" amended; the shared names (containers, settings, caps, codes, routes) are the same in
+  every file. Checks: every line of `docs/contracts/` that names Ontop is marked for branch 54; the
+  Compose files are unchanged (`tools/render.Dockerfile` targets `check` and `test`: 91 passed); no
+  OpenAPI file changed. An independent reviewer read the allow-list and the steward guards against B1,
+  B2 and R5 (its findings are taken in). **Open points for the owner** (each written where it applies):
+  (1) the values of the two new limits, `graph_calls_per_session` (proposed 4) and
+  `algorithm_calls_per_person_per_hour` (proposed 30): the drawing names them without values;
+  (2) the steward result rule asks for the restriction list "expanded", but a steward copy has no
+  staging schema to expand it on: branch 46 applies the list as it stands until the owner decides where
+  the expansion runs; (3) hosts with fewer than 5 processors cannot give the slots and `local-llm`
+  disjoint processor sets: written as "shared, logged, `preflight` warns" (branch 40 NSF-10 left it to
+  41); (4) the loaders are Compose jobs that run after every `ingest-batch` run (at start, or a batch run
+  again by hand): nothing reloads the steward copies on a timer, so the copy's current slice stays
+  frozen until the next batch; (5) a bounded traversal (one query, at most `chain_depth_cap` steps) cannot
+  stop part-way: it completes or answers 409 `operation_budget_spent`; only the stepwise form gives
+  "stopped at the budget, N steps reached"; (6) Neo4j is started with `neo4j console` as measured and
+  accepted (the direct start that would save about 130 to 156 MiB per instance is not taken); (7) to
+  check in 42 and 45: that a new data volume takes uid 10001 from the image (else `volumes-init` mounts
+  it), and that GDS's own memory guard gives the 413.
 
 **42 `feat/serving-neo4j-slot`**
 
@@ -1055,7 +1075,19 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   - A new load goes to the standby; `steward-query` moves to it; the older drains.
   - OVS cases, WEB-20 and WEB-21 in a test project with the steward engine on `neo4j`.
 - **Merge gate**: the standard gate + L2 + L3 in a test project. The default start is unchanged.
-- **Status**: planned.
+- **Status**: built on `feat/steward-route-neo4j`, written in parallel (owner, 25 Dec 2026), to be
+  merged on `integration/phase-h`. L1 green: steward mode 67 tests (`services/neo4j-supervisor/steward`,
+  ONT-58 to ONT-82 one test each), loaders 15 + 1 expected failure, query-api 451, oversight 86,
+  web 256, the Compose tests 91. L2 green in `ifp-t46` on a real Neo4j and a real record database:
+  STL-07 to STL-09, ONT-05, ONT-18, ONT-48, ONT-50 to ONT-57, ONT-58 to ONT-82, the log test. Left
+  for integration: the steward package inside `ifp/neo4j-slot` (branch 42: two lines,
+  `services/neo4j-supervisor/steward/README.md`); guard 1 with the compiler's parser
+  `ifp_common.cypher` (43; a fail-closed lexer stands alone until then); the export plan
+  `generated/graph/steward.export.json` and decimal scales (43); `steward_cypher` in the rego and
+  the envelope fields `engine` and `marks` (45); `neo4j-steward` in steward tokens
+  (session-service); `a/` and `b/` of the copy volumes (volumes-init); then L3 (STL-11 to STL-13,
+  OVS 28 and 31, W18, WEB-20, WEB-21). Open: where the restriction expansion runs for steward
+  copies (an expected failure until the owner decides).
 
 **47 `feat/migrate-research`** (the first switch)
 

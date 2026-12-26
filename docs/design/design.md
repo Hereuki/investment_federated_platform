@@ -898,7 +898,38 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Later loads; audit check | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose exec audit-service-<cell> python -m app.cli verify` |
 | Erasure | no command: requested and approved by two people through `oversight-service`, executed by `audit-service` |
 
-### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose)
+### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose; Ontop until branch 54)
+
+**Drawing 07 (accepted 2026-12-25; [decisions.md](decisions.md) 4a) replaces Ontop by Neo4j.** The
+rest of this section, after the list below, describes the Ontop slots, which serve until branch 54. The rule stays the
+same in spirit (D11): one container per live build, a fixed pool declared up front, the old build live
+until the switch. The Neo4j form, per migration state (`docs/contracts/topology.md` section 9; delivery
+plan, phase H):
+
+- **A Neo4j slot** (`neo4j-slot-<nn>-<cell>`, image `ifp/neo4j-slot`) holds one build in its own Neo4j
+  Community instance with GDS Community, behind the slot supervisor (`api/neo4j-supervisor.md`). Neo4j
+  listens on 127.0.0.1 only; the supervisor is the only listener and runs only compiled templates, by id.
+  The slot is on `<cell>-serving` only (it reads no database) and has its own data volume.
+- **Publish:** after the lock the builder exports the staging tables as `r_<hex>`, sorted by id, into the
+  slot's sub-path of `<cell>-slots` and writes its assignment (with the Neo4j password). The supervisor
+  loads: import (one thread), start writable on loopback, indexes, FastRP written, stop, read-only, start
+  again, check `:Build`, ready. About 74 to 85 s at `build_row_cap` (measured, branch 40; runbook 3.6).
+  Then the builder runs the publish tests through the supervisor, deletes the CSV and tells the registry to
+  switch. Rolling back to the previous build needs a full reload.
+- **The pools during the migration** (owner, 25 Dec 2026): the Ontop pool keeps its 10 slots (8 live + 2
+  spare) and shrinks by each agent's live builds when that agent switches; the Neo4j pool gets 2 extra
+  spares from branch 44 (outside the cap of 10) and, during a switch, a second slot for each of the switching
+  agent's builds. After the switch its Neo4j slots count inside the cap. Per cell 12 slot containers between
+  the switches, at most 14 at a switch's gate; from branch 54 10 Neo4j slots (8 live + 2 spare).
+- **Steward route:** the two Ontop steward endpoints (until branch 54; out of the default start in branch 53)
+  are replaced by four Neo4j steward instances per cell, two copies (`steward_ro`, `steward_allwalls`) each
+  with an active and a standby instance, no GDS loaded, loaded by two loader jobs that each hold one
+  credential.
+- **Memory (accepted 2026-12-25):** 2,048 MiB per slot, 1,152 MiB per steward instance; the ceiling of the
+  default start 74,752 MiB after branch 54; 81 GiB for Docker during the migration (topology.md 7.1).
+- **Cap:** still 10 live builds per cell inside the cap; the 2 extra spares and the second slots of a
+  switching agent are outside it until branch 54.
+
 
 - Compose cannot start a container on demand unless a service is given control of Docker, which is
   administrator-level power. So the Compose files declare a **fixed pool of 10 generic slots per cell**
@@ -922,19 +953,19 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Client | no wall + `M-EU-001`; no wall + `M-EU-002` | 2 | 2 |
 | Trading | no wall + `M-EU-001` | 1 | 1 |
 | Ops | no wall | 1 | 1 |
-| **Per cell** | | **8 builds = 8 slots running Ontop** | **8** |
+| **Per cell** | | **8 builds = 8 slots running Ontop (until branch 54; then 8 Neo4j slots)** | **8** |
 
-- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 slots running Ontop and 16 agent
+- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 slots running Ontop (until branch 54) and 16 agent
   containers**.
-- **The number of Ontop containers, stated** (the owner asked for it; [decisions.md](decisions.md),
+- **The number of Ontop containers, stated** (until branch 54; the owner asked for it; [decisions.md](decisions.md),
   section 4). Per cell the Compose files declare **12 containers from the Ontop image**:
   - 10 pool slots. 8 serve the standing builds; 2 are spare. An idle slot runs its supervisor but no Java.
   - `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>`, over the record tables. Both are in the
     default start, with a 1 GB limit each.
 
-  So the default start runs **10 Ontop translators per cell, 20 in all**: 8 build slots + 2 steward
+  So the default start runs **10 Ontop translators per cell, 20 in all** (until branch 54): 8 build slots + 2 steward
   endpoints, per cell.
-- **Ontop memory:** 1 GB limit each (384 MB Java heap). Running translators use about **10 GB of limits per
+- **Ontop memory** (until branch 54): 1 GB limit each (384 MB Java heap). Running translators use about **10 GB of limits per
   cell, 20 GB for both***. A spare slot adds 1 GB only while it is assigned.
 - **Cap:** 10 live builds per cell (the pool): 8 standing + 2 spare for switch-overs and temporary builds for
   earlier dates. A request that finds no free slot is refused with "try later". The two steward endpoints
@@ -1395,16 +1426,21 @@ it says otherwise.
 | `query-api` | `registry-api` | `control` | assertion | live build, slot, restrictions (deny list), build requests |
 | `query-api` | `catalog-api` | `control` | assertion + session token | quality and freshness of the source data products; catalog look-ups, filtered by wall scope |
 | `query-api` | `audit-service` | `control` | assertion + session token | query opened and closed; stored answers for reopening (the audit service checks owner and scope itself) |
-| `query-api` | supervisor of an Ontop slot | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | filled-in SPARQL template |
-| `query-api` | `serving-db` | `serving-db` | the build's own database user | identity probe, vector search, series |
+| `query-api` | supervisor of an Ontop slot (until branch 54) | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | filled-in SPARQL template |
+| `query-api`, `systems-query`, `xregion-query` | supervisor of a Neo4j slot (from branch 44; used from the contract's switch) | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | `POST /v1/run`: a compiled template by id, typed parameters, the expanded deny list for traversals and algorithms only |
+| `query-api` | `serving-db` | `serving-db` | the build's own database user | identity probe, vector search, series; with Neo4j also the deny expansion and the algorithm lock |
+| `query-api`, `systems-query`, `xregion-query` | `registry-api` | `control` | assertion | with Neo4j also the restricted-membership route (yes or no per build) |
 | `query-api` | `live-db` | `live` | a read-only user under RLS | latest values |
 | `query-api` | `embedding` | `embed` | - (network membership) | embed the search text |
 | `steward-query` | `session-service`, `opa`, `registry-api`, `catalog-api`, `audit-service` | `control` | as `query-api` | as `query-api`, for the steward route |
-| `steward-query` | supervisor of a steward Ontop endpoint | `steward` | assertion + session token; for the all-walls endpoint also the approval claim and its expiry | steward SPARQL |
+| `steward-query` | supervisor of a steward Ontop endpoint (until branch 54; leaves the default start in branch 53) | `steward` | assertion + session token; for the all-walls endpoint also the approval claim and its expiry | steward SPARQL |
+| `steward-query` | supervisor of a Neo4j steward instance, `a` or `b` of each copy (from branch 53; profile `steward-neo4j` from 46) | `steward` | assertion + session token; for the all-walls copy also the approval claim and its expiry | free-form read-only Cypher, guards 1 to 4; the result rule applied in `steward-query` |
 | `systems-query` | as `query-api`, without the agent networks, the live values, the embedding server and the cross-region network | `control`, `systems`, `serving`, `serving-db` | as `query-api` | operations of a registered system's contract, "no wall" scope |
-| `xregion-query` | `session-service`, `opa`, `registry-api`, `audit-service`; an Ontop slot; `serving-db` | `control`, `serving`, `serving-db` | as `query-api` | aggregate templates for the cross-region broker, and nothing else |
-| Ontop slot | `serving-db` | `serving-db` | its one build's database user | generated SQL |
-| steward Ontop endpoint | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls` | generated SQL over record views |
+| `xregion-query` | `session-service`, `opa`, `registry-api`, `audit-service`; an Ontop slot (until branch 54) or a Neo4j slot; `serving-db` | `control`, `serving`, `serving-db` | as `query-api` | aggregate templates for the cross-region broker, and nothing else |
+| Ontop slot (until branch 54) | `serving-db` | `serving-db` | its one build's database user | generated SQL |
+| steward Ontop endpoint (until branch 54) | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls` | generated SQL over record views |
+| `steward-loader-ro`, `steward-loader-allwalls` (jobs, from branch 53; profile from 46) | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls`, one each | read the steward views; write a copy into their own volume (a file hand-off to the steward instances) |
+| Neo4j slot, Neo4j steward instance | nothing | - | - | a Neo4j container calls no service: its supervisor only answers |
 | `llm-gateway` | `session-service` | `control` | assertion | is this session closed? |
 | `llm-gateway` | `opa` | `control` | assertion | which model may this data go to? |
 | `llm-gateway` | `audit-service` | `control` | assertion + session token | model call opened (before forwarding) and closed |
@@ -1412,7 +1448,8 @@ it says otherwise.
 | `llm-gateway` | `llm-egress` -> hosted API | `llm-out`, then `<cell>-egress` | vendor API key, only if one was supplied | hosted model, one allowed host |
 | `projection-builder` | `record-db` | `record` | `builder_reader` under RLS | select in-scope rows |
 | `projection-builder` | `serving-db` | `serving-db` | builder user; a separate verifier user | write, hand over, create the build user; verify "walls within scope" |
-| `projection-builder` | supervisor of an Ontop slot | `serving` | assertion + a build-scoped session token | publish tests; SQL capture for the fallback |
+| `projection-builder` | supervisor of an Ontop slot (until branch 54) | `serving` | assertion + a build-scoped session token | publish tests; SQL capture for the fallback |
+| `projection-builder` | supervisor of a Neo4j slot (from branch 44) | `serving` | assertion; + a build-scoped session token for the tests | status route; publish tests through platform templates (counts, walls, residency, `:Build`, writes refused) |
 | `projection-builder` | `embedding` | `embed` | - (network membership) | embed chunks |
 | `projection-builder` | `registry-api`, `opa`, `catalog-api`, `audit-service` | `control` | assertion | claim requests, publish, lineage and the synthetic flag, build events |
 | `first-builds` | `registry-api` | `control` | assertion | queue the demo builds; read their state |
@@ -1440,10 +1477,26 @@ it says otherwise.
 - browser -> anything but the doors;
 - portal -> anything but Keycloak, its database and `ask-service` (in particular not `session-service`);
 - agent container -> anything but `query-api` and `llm-gateway`; agent container -> agent container;
-- `query-api`, `systems-query` or an Ontop slot -> `record-db`;
-- `query-api` (the agents' instance) -> a steward Ontop endpoint;
-- `tick-ingest` -> `serving-db` or an Ontop slot;
-- a caller with no matching session -> Ontop through the supervisor; any caller -> Ontop's own port;
+- `query-api`, `systems-query` or an Ontop slot (until branch 54) -> `record-db`;
+- `query-api` (the agents' instance) -> a steward Ontop endpoint (until branch 54);
+- `tick-ingest` -> `serving-db` or an Ontop slot (until branch 54);
+- a caller with no matching session -> Ontop through the supervisor; any caller -> Ontop's own port (until
+  branch 54);
+- Neo4j (drawing 07, from branch 44): a Neo4j slot -> `serving-db`, `record-db` or any other service (it is on
+  `<cell>-serving` only and calls nothing); a steward instance -> `record-db`; any caller -> Neo4j's port 7687
+  (it listens on 127.0.0.1 inside the container); `query-api` (the agents' instance) or an agent -> a steward
+  instance;
+- a caller with no matching session -> Neo4j through the slot supervisor. The supervisor is the only barrier
+  in front of Bolt: Community has no roles, its one user is an administrator, and administration commands go to
+  the `system` database, which is never read-only. So a slot runs only compiled templates by id; a body with
+  Cypher text is refused;
+- on a steward instance, `SHOW`, `TERMINATE`, `CALL` (every procedure, `dbms.*` included), `USE` and every
+  administration command: refused by guard 1, the parser's closed clause list, which is the ONLY barrier
+  against them (EXPLAIN reports `r` for `SHOW TRANSACTIONS`, `TERMINATE TRANSACTIONS` and `SHOW SETTINGS`,
+  and a READ session runs them and `dbms.*`; measured, branch 40, NSF-01 and NSF-02). One hostile test per
+  command in every gate;
+- the expanded deny list -> anywhere but the supervisor's memory during one call: never logged (query log
+  and parameter logging off), never stored; a log test inside each slot proves it;
 - anything but `audit-service` -> `audit-db`;
 - any standing container except the doors, `llm-egress` and (while it runs) `model-fetch` -> the internet;
 - the Keycloak admin console from the host;

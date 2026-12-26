@@ -61,7 +61,7 @@ def test_every_template_returns_a_row_on_the_generated_data():
         expect = agentlib.for_cell(question["expect"], cell)
         if generatedworld.run(agent, expect["operation"], cell, scope, expect["parameters"])["rows"]:
             returned.add((agent, expect["operation"]))
-    assert returned == set(agentlib.all_templates()), sorted(set(agentlib.all_templates()) - returned)
+    assert returned == set(agentlib.sparql_templates()), sorted(set(agentlib.sparql_templates()) - returned)
 
 
 def test_a_wrong_expected_value_is_found_on_the_generated_data():

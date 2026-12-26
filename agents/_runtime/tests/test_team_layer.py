@@ -141,6 +141,10 @@ def _break(folder: str, how: str) -> None:
         shutil.copy(f"{TEST_DATA}/generated/questions/risk.tests.json", f"{folder}/generated/questions/")
     elif how == "extra_file":
         open(f"{folder}/generated/mcp/hack.tools.json", "w").write("{}")
+    elif how == "policy_extra":
+        open(f"{folder}/generated/policy/other.json", "w").write("{}")
+    elif how == "policy_missing":
+        os.remove(f"{folder}/generated/policy/data.json")
     elif how == "missing":
         os.remove(f"{folder}/generated/openapi/risk.openapi.json")
     elif how == "other_contract":
@@ -148,7 +152,7 @@ def _break(folder: str, how: str) -> None:
 
 
 @pytest.mark.parametrize("how", ["max_steps", "citations", "extra", "agent", "tests_form", "extra_file", "missing",
-                                 "other_contract"])
+                                 "other_contract", "policy_extra", "policy_missing"])
 def test_case11_a_layer_beyond_its_limits_is_not_ready_and_starts_no_run(env, tmp_path, monkeypatch, how):
     from fastapi.testclient import TestClient
 

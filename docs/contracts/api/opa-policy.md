@@ -187,7 +187,9 @@ Asked by every query API instance, once per request.
 | `session` | object | these claims of the verified session token, unchanged: `sid`, `kind`, `sub_type`, `roles`, `agent`, `projection`, `contract`, `holder`, `wall_scope`, `walls`, `all_walls`, `region`, `purpose`, `tp`, `flags` |
 | `request.contract` | string | contract named in the path (`steward` in steward mode) |
 | `request.operation` | string | operation name |
-| `request.kind` | string | `template`, `platform`, `aggregate`, `other_region`, `steward_sparql`, `restriction_list` or `restriction_check` (`api/query-api.md` says which path sends which) |
+| `request.kind` | string | `template` (a look-up template, kind `graph`), `traversal`, `algorithm` (from branch 45, engine `neo4j`), `platform`, `aggregate`, `other_region`, `steward_sparql` (until branch 54), `steward_cypher` (from branch 46), `restriction_list` or `restriction_check` (`api/query-api.md` says which path sends which) |
+| `request.graph_calls_in_session` | integer | from branch 45, kinds `traversal` and `algorithm` only (0 otherwise): the traversals and algorithms this session has already run, counted by the asking instance (`api/query-api.md`, 4.3), this one not counted |
+| `request.algorithm_calls_by_person_last_hour` | integer | from branch 45, kind `algorithm` only (0 otherwise): the algorithms the session's `sub` has run in the last hour, counted by the asking instance, this one not counted |
 | `request.surface` | string | `rest` or `mcp` |
 | `request.all_walls` | boolean | steward mode only: the query asks for the all-walls endpoint; false elsewhere |
 | `build` | object or null | the build the registry named: `build_id`, `projection`, `wall_scope`, `region`, `status`, `time_mode`, `as_of`, `known_at`. Null when the operation reads no build |
@@ -233,13 +235,16 @@ Example:
 | `steward-query`: `caller` is `oversight-service`. `xregion-query`: `caller` is `xregion-broker` | `caller_not_holder` |
 | `session.region` equals `region`; `session.wall_scope` is a scope of this `cell`; `session.walls` is the same set as that scope's walls | `scope_mismatch` |
 | except in steward mode: `request.contract` equals `session.contract`; that contract exists in `data.ifp.contracts`; its `projection` equals `session.projection` and its `purpose` equals `session.purpose` | `contract_mismatch` |
-| kind `template`, `aggregate` or `other_region`: the operation is in the contract's `operations`. Kind `platform`: it is in the contract's `platform_operations`. Kinds `restriction_check` and `restriction_list`: the operation has the same name as the kind | `operation_not_in_contract` |
+| kind `template`, `traversal`, `algorithm`, `aggregate` or `other_region`: the operation is in the contract's `operations`. Kind `platform`: it is in the contract's `platform_operations`. Kinds `restriction_check` and `restriction_list`: the operation has the same name as the kind | `operation_not_in_contract` |
 | kind `restriction_check`: `instance` is `query-api` and `caller` is `ask-service`. Kind `other_region`: `instance` is `query-api`. Kind `restriction_list`: `instance` is `steward-query` | `instance_kind_mismatch` |
-| `build` is given for kinds `template` and `aggregate`, and for the platform operations `semantic_search`, `series_at` and `latest_value`. Kind `other_region` reads no build of this cell: `build` is null | `build_required` |
+| `build` is given for kinds `template`, `traversal`, `algorithm` and `aggregate`, and for the platform operations `semantic_search`, `series_at` and `latest_value`. Kind `other_region` reads no build of this cell: `build` is null | `build_required` |
 | when `build` is given: its `projection`, `wall_scope` and `region` equal the session's; `status` is `live`; `time_mode` equals `session.tp.mode`; for `fixed`, `as_of` and `known_at` equal the session's | `build_mismatch` |
 | operation `latest_value`: `session.tp.mode` is `latest` | `live_needs_latest` |
 | `xregion-query`: `session.flags.aggregate_only` is true and `request.kind` is `aggregate` | `aggregate_only` |
-| `steward-query`: `session.flags.steward` is true and `request.kind` is `steward_sparql` or `restriction_list` | `steward_session_required` |
+| `steward-query`: `session.flags.steward` is true and `request.kind` is `steward_sparql` (until branch 54), `steward_cypher` or `restriction_list` | `steward_session_required` |
+| kinds `traversal` and `algorithm` (from branch 45): `instance` is `query-api` or `systems-query` (an aggregate template is a look-up, so `xregion-query` never sends these kinds) | `instance_kind_mismatch` |
+| kinds `traversal` and `algorithm` (from branch 45): `request.graph_calls_in_session` is below `caps.graph_calls_per_session` | `graph_call_cap_reached` |
+| kind `algorithm` (from branch 45): `request.algorithm_calls_by_person_last_hour` is below `caps.algorithm_calls_per_person_per_hour` | `graph_call_cap_reached` |
 | `steward-query` with `request.all_walls` true: `session.all_walls` is true and `session.flags.all_walls_basis` is not null | `all_walls_not_approved` |
 | kind `restriction_list`: `session.flags.oversight` is true. The list names restricted entities, which only the compliance function may see. `steward-query` makes the same check itself first and answers 403 `oversight_session_required` | `oversight_session_required` |
 
@@ -333,7 +338,7 @@ Asked by `projection-builder` before it starts a build.
 | `request.known_at` | timestamp or null | |
 | `request.requested_by` | string | `service:first-builds`, `service:projection-builder` or `person:<sub>` |
 | `spec.row_cap` | integer | the `row_cap` of the projection spec |
-| `state.free_slots` | integer | idle slots the registry reports, counted before this build takes one |
+| `state.free_slots` | integer | idle slots the registry reports, counted before this build takes one. From branch 44, with two slot pools, the fewest idle slots among the pools this build is published to (Ontop pool until branch 54, Neo4j pool, or both while its agent switches; `api/registry-api.md`), so the rule below is the requested-build rule per pool |
 | `state.requested_today` | integer | builds of kind `requested` this requester has asked for in the last 24 hours, this one not counted |
 
 Example:
@@ -416,7 +421,7 @@ What the rules read from `data.ifp` (`generated-layout.md`, section 7.8):
 
 | Key | Shape |
 |---|---|
-| `caps` | the eight numbers of `policy/caps.yaml` (`generated-layout.md`, section 5) |
+| `caps` | the numbers of `policy/caps.yaml` (`generated-layout.md`, section 5): eight until branch 45; from branch 45 also `local_facts_per_envelope`, `local_results_reserve_chars`, `local_prompt_budget_chars`, `agent_guided_max_operations`, `graph_budget_seconds`, `algorithms_per_cell`, `algorithm_lock_wait_seconds`, `projection_max_nodes`, `projection_max_relationships`, `graph_calls_per_session` and `algorithm_calls_per_person_per_hour`. The rules here read only the last two and the eight; the services read the rest from the same `generated/policy/data.json` |
 | `contracts.<contract>` | `caller` (`kind`, and `agent` or `system`), `operations`, `platform_operations`, `projection`, `purpose`, `surface` |
 | `model_routing` | `rules` (each `id`, `when`, `permit`), `prefer`, `on_none`, `routes` |
 | `purposes.<id>` | `agent`, or `session_kind` with an optional `role` |
@@ -471,6 +476,9 @@ Unit tests are the `<name>_test.rego` files, run with `opa test` in the `test` b
 | 14 | API: `GET /health?bundles` | 200 |
 | 15 | bundle: `.manifest` roots are `ifp` and `system`; `data.json` equals `generated/policy/data.json` byte for byte; `revision` equals the `policy` part of `release.json` | pass |
 | 16 | every service that calls OPA, with OPA stopped | 503 `policy_unavailable` (shown in that service's own tests) |
+| 17 | (branch 45) query, kinds `traversal` and `algorithm`: the example of 6.1 with each kind and a live build; `graph_calls_in_session` = cap - 1 and = cap; `algorithm_calls_by_person_last_hour` = cap - 1 and = cap; kind `traversal` on `xregion-query`; kind `algorithm` without a build | allowed; allowed then `graph_call_cap_reached`; allowed then `graph_call_cap_reached`; `deny` holds `instance_kind_mismatch` and `aggregate_only`; `build_required` |
+| 18 | (branch 46) query, kind `steward_cypher` with a steward session; with an agent session on `steward-query`; all-walls without the claim | allowed; `instance_kind_mismatch`; `all_walls_not_approved` |
+| 19 | (branch 45) the caps the rules read are those of `generated/policy/data.json`; a test bundle with `graph_calls_per_session: 1` | the second traversal of a session is refused; no number is written in a rule |
 
 ## Choices made here
 
@@ -491,3 +499,10 @@ Unit tests are the `<name>_test.rego` files, run with `opa test` in the `test` b
   standing rebuilds and rollbacks.
 - The restriction list needs `flags.oversight` in the session; the policy repeats the check that
   `steward-query` makes.
+- (Branch 41, drawing 07) The kinds `traversal` and `algorithm` are policy kinds of their own, so
+  a rule can treat them apart from look-ups. The policy engine keeps no state: the asking
+  instance counts the calls per session and per person and passes the counts; the rule compares
+  them with the caps. The cap values are proposed (4 per session, 30 algorithms per person per
+  hour) and wait for the owner.
+- (Branch 41) With two slot pools the builder passes the fewest idle slots among the pools a
+  build goes to, so the rule "a requested build needs two idle slots" holds per pool unchanged.

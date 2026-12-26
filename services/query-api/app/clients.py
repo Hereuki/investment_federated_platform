@@ -1,8 +1,10 @@
 """The callees of the query API (api/query-api.md, section 11) and what their answers mean.
 
-    Registry     POST /v1/builds/resolve, GET /v1/restrictions          (registry-api, 5.2, 5.4)
+    Registry     POST /v1/builds/resolve, GET /v1/restrictions,          (registry-api, 5.2, 5.4)
+                 POST /v1/builds/restricted-membership (from branch 45)
     Policy       POST /v1/data/ifp/query                                 (opa, api/opa-policy.md 4, 6)
-    Slots        POST /v1/sparql at ontop-slot-<nn>                      (api/ontop-supervisor.md 6.1)
+    Slots        POST /v1/sparql at ontop-slot-<nn>                      (api/ontop-supervisor.md 6.1, until branch 54)
+    GraphSlots   POST /v1/run at neo4j-slot-<nn>                         (api/neo4j-supervisor.md; app/graph.py)
     BuildDb      the build's own tables, as the build's reader r_<hex>   (tokens.md 6)
     Embedding    POST /embed at embedding-<cell>                         (api/embedding.md 4.1)
     Catalog      GET /v1/products, /v1/glossary at catalog-api           (api/catalog-api.md 5.7-5.11)
@@ -35,6 +37,7 @@ BUILD_UNAVAILABLE_MESSAGE = "The view of this session cannot be read now. Try ag
 REGISTRY_UNAVAILABLE_MESSAGE = "The registry of views cannot be reached."
 POLICY_UNAVAILABLE_MESSAGE = "The policy engine cannot be reached."
 POLICY_DENIED_MESSAGE = "The policy does not allow this request."
+GRAPH_CALL_CAP_MESSAGE = "This session or person has run as many graph traversals or algorithms as allowed for now."
 NO_BUILD_MESSAGE = "There is no view for the date of this session. One can be requested."
 IDENTITY_MESSAGE = "The view does not match this session, so nothing was read."
 TIMEOUT_MESSAGE = "The operation took longer than allowed."
@@ -113,6 +116,14 @@ def _check_build(build: object) -> dict:
     identity = build.get("slot_identity")
     if slot_no is not None and (not isinstance(identity, str) or identity != f"ontop-slot-{slot_no:02d}"):
         raise ValueError("slot_identity")
+    # The Neo4j slot of the build during the migration (drawing 07, migration 2; registry-api.md 4).
+    graph_slot_no = build.get("graph_slot_no")
+    if graph_slot_no is not None and (isinstance(graph_slot_no, bool) or not isinstance(graph_slot_no, int)
+                                      or not 1 <= graph_slot_no <= 99):
+        raise ValueError("graph_slot_no")
+    graph_identity = build.get("graph_slot_identity")
+    if graph_slot_no is not None and graph_identity is not None and graph_identity != f"neo4j-slot-{graph_slot_no:02d}":
+        raise ValueError("graph_slot_identity")
     return build
 
 
@@ -181,6 +192,37 @@ class Registry:
             raise registry_unavailable() from None
         return {"entities": entities, "last_restriction_change_at": changed}
 
+    async def restricted_membership(self, build_ids: list[str]) -> dict[str, bool | None]:
+        """POST /v1/builds/restricted-membership {"build_ids": [1..50]} (api/registry-api.md):
+        per build, whether its membership record holds an entity restricted now: true, false, or
+        null (no membership record; the caller treats it as true, fail closed). Yes or no only,
+        nothing of the build. Every asked build must be answered, else 503: a missing answer
+        would let a withheld fact through."""
+        asked = sorted(set(build_ids))
+        if not 1 <= len(asked) <= 50:
+            raise ValueError("1 to 50 build ids")
+        try:
+            response = await _starting_retry(lambda: self.client.request(
+                "POST", "/v1/builds/restricted-membership", json={"build_ids": asked}))
+        except IfpError:
+            raise registry_unavailable() from None
+        if response.status_code != 200:
+            log_event("registry_refused", "error", status=response.status_code, code=_error_code(response))
+            raise registry_unavailable()
+        try:
+            out: dict[str, bool | None] = {}
+            for item in response.json()["items"]:
+                holds = item["holds_restricted_entity"]
+                if holds not in (True, False, None) or item.get("build_id") not in asked:
+                    raise ValueError("items")
+                out[item["build_id"]] = holds
+            if set(out) != set(asked):
+                raise ValueError("items")
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            log_event("registry_answer_invalid", "error", field=str(exc)[:60])
+            raise registry_unavailable() from None
+        return out
+
     async def aclose(self) -> None:
         await self.client.aclose()
 
@@ -227,7 +269,11 @@ class Policy:
             reasons = [code for code in deny if isinstance(code, str)][:10] if isinstance(deny, list) else []
             log_event("policy_denied", "warning", ids={"decision_id": decision_id}, status=response.status_code,
                       reasons=reasons)
-            error = IfpError(403, "policy_denied", POLICY_DENIED_MESSAGE)
+            if reasons == ["graph_call_cap_reached"]:
+                # api/query-api.md 4.3, step 1: the call caps, decided by the policy on the counts
+                error = IfpError(429, "graph_call_cap_reached", GRAPH_CALL_CAP_MESSAGE)
+            else:
+                error = IfpError(403, "policy_denied", POLICY_DENIED_MESSAGE)
             error.decision_id = decision_id  # type: ignore[attr-defined]
             raise error
         return decision_id
@@ -446,6 +492,36 @@ class BuildDb:
         return await self._rows(creds, SEARCH_SQL, {
             **_identity_params(identity), "vector": vector_text(vector), "profile": profile,
             "classes": subject_classes, "restricted": sorted(restricted), "limit": limit})
+
+    async def deny_expansion(self, creds: dict, document: dict, restricted: frozenset[str]) -> list[str]:
+        """The deny list (api/query-api.md 4.3, step 2): the restricted ids expanded to their
+        dependants with graph/deny/<contract>.json (generated-layout.md 7.13), run on the build's
+        staging tables as its reader: the steps in order, `rounds` times, each with every id found
+        so far, stopping early when a round finds nothing new. Sorted, without repeats. The list and
+        its ids are never logged or stored (an error names the build only)."""
+        import psycopg
+
+        deny = set(restricted)
+        steps = document.get("steps") or []
+        if not deny or not steps:
+            return sorted(deny)
+        async with self._gate(creds["build_id"]):
+            try:
+                async with await self._connect(creds) as connection:
+                    for _ in range(int(document.get("rounds") or 0)):
+                        before = len(deny)
+                        for step in steps:
+                            cursor = await connection.execute(_positional(step["sql"]), [sorted(deny)])
+                            for row in await cursor.fetchall():
+                                if row and isinstance(row[0], str):
+                                    deny.add(row[0])
+                        if len(deny) == before:
+                            break
+            except psycopg.Error as exc:
+                log_event("build_db_refused", "warning", ids={"build_id": creds["build_id"]},
+                          error=type(exc).__name__)
+                raise build_unavailable() from None
+        return sorted(deny)
 
     async def series(self, creds: dict, identity: tuple, series: str, *, date_from, date_to, limit: int) -> list[dict]:
         """series_at (api/query-api.md 6.2): the points of one series of the build's tick_slice,

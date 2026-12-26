@@ -96,7 +96,9 @@ def test_cmp05_removing_a_property_names_every_contract_and_template(root):
     sources = {p.source for p in error.problems}
     assert "agents/risk/templates/portfolio_overview.rq" in sources
     assert "agents/client/templates/mandate_portfolio.rq" in sources
-    assert all(p.code in ("term_outside_contract", "unknown_term", "unknown_column", "breaking_ontology_change")
+    # missing_scale: a decimal column bound to the removed property has no scale left (the Cypher form)
+    assert all(p.code in ("term_outside_contract", "unknown_term", "unknown_column", "breaking_ontology_change",
+                          "missing_scale")
                for p in error.problems), error
 
 

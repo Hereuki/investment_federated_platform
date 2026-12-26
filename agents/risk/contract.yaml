@@ -21,6 +21,12 @@ terms:
 operations: [factor_exposure_changes, fund_holding_weight, holding_totals,
              portfolio_factor_exposures, portfolio_overview]
 platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
+# The deny expansion of traversals and algorithms (generated-layout.md 4.2 and 7.13), in this
+# order, repeated until nothing new is found. Look-ups and totals keep the query API's output
+# filter: no template of this contract is a traversal or an algorithm yet.
+defining_relations:
+  - { relation: ifp:holdsInstrument, deny: subject }   # a holding of a restricted instrument is denied
+  - { relation: ifp:issuedBy,        deny: subject }   # an instrument of a restricted issuer is denied
 guarantees:
   max_build_age_hours: 168
   min_quality_score: "0.900"

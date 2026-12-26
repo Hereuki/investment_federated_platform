@@ -1,0 +1,11 @@
+{
+  "contract": "client",
+  "rounds": 1,
+  "steps": [
+    {
+      "deny": "subject",
+      "relation": "ifp:engagesWith",
+      "sql": "SELECT src_id FROM e_engages_with WHERE dst_id = ANY($1::text[])"
+    }
+  ]
+}

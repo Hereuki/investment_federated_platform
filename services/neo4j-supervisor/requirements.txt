@@ -1,0 +1,5 @@
+# The supervisor's packages beyond libs/ifp_common/requirements.txt: the Neo4j driver (Bolt to the
+# slot's own server on 127.0.0.1) and its one dependency. Exact versions and hashes, as in the
+# measuring runner of branch 40 (deploy/images/neo4j-slot/measure/requirements.txt).
+neo4j==5.28.8 --hash=sha256:f8ecdad94be88f0f7a766a284a9a7023db9e7bd92d1b0a4fe6d6e191feb97f91
+pytz==2026.6 --hash=sha256:7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3

@@ -1,0 +1,25 @@
+operation: issuer_customer_reach
+version: 1.0.0
+kind: traversal
+summary: Customers of one issuer at any depth down the supply chain.
+description: >-
+  Follows the supply links of the given issuer downstream, step by step, to any depth: the
+  issuers it supplies, the issuers they supply, and so on, as of the view's time pair. Each
+  issuer reached is returned once, with the step at which it was first reached and the issuer
+  that supplies it on that step. The answer is complete, or says that it stopped at the budget
+  and how many steps it reached.
+parameters:
+  - { name: issuer, type: entity, class: ifp:Issuer, required: true,
+      description: "Id of the supplying issuer, for example ISS-GL-0005" }
+traversal: { form: stepwise, seed: issuer, frontier_column: reached }
+node_cap: 500
+result:
+  subject: { var: reached, class: ifp:Issuer, label: "{reached_name}" }
+  columns:
+    - { name: reached,      var: reached,      type: entity }
+    - { name: reached_name, var: reached_name, type: string }
+    - { name: via,          var: via,          type: entity }
+    - { name: via_name,     var: via_name,     type: string }
+  statement: "{reached_name} is downstream at step {_step}: {via_name} supplies it."
+  provenance_of: link
+aggregate: false

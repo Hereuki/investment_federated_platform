@@ -9,7 +9,8 @@ import pytest
 
 SECTION3 = ["/app/agent.yaml", "/app/generated/contracts/ops.json", "/app/generated/mcp/ops.tools.json",
             "/app/generated/openapi/ops.openapi.json", "/app/generated/instructions/ops.md",
-            "/app/generated/questions/ops.json"]
+            "/app/generated/questions/ops.json",
+            "/app/generated/policy/data.json"]  # added by the runtime image (branch 45)
 
 
 def test_healthz_answers_200(client):

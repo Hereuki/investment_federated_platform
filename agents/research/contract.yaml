@@ -13,10 +13,42 @@ terms:
   relations: [ifp:issuedBy, ifp:classifiedAs, ifp:partOfSector, ifp:peerOf, ifp:suppliesTo,
               ifp:sensitiveTo, ifp:holdsRoleAt, ifp:assesses, ifp:targets]
   properties: {}
-operations: [instrument_count, issuer_count, issuer_count_by_sector, issuer_deal_events, issuer_esg,
-             issuer_instruments, issuer_macro_sensitivities, issuer_officers, issuer_peers, issuer_profile,
-             issuer_suppliers, issuer_suppliers_of_suppliers]
+# Look-ups (kind graph, Cypher beside SPARQL since branch 47), then the graph operations of the
+# owner's requirement (branch 48): two traversals of unknown depth and four algorithm templates.
+operations: [instrument_count, issuer_count, issuer_count_by_sector, issuer_customer_reach, issuer_deal_events,
+             issuer_esg, issuer_instruments, issuer_macro_sensitivities, issuer_officers, issuer_peers, issuer_profile,
+             issuer_similar_by_embedding, issuer_similar_by_neighbours, issuer_supplier_reach, issuer_suppliers,
+             issuer_suppliers_of_suppliers, issuer_supply_community, issuer_supply_paths]
 platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
 guarantees:
   max_build_age_hours: 168
   min_quality_score: "0.900"
+# Branch 48 (generated-layout.md 4.2): the approved subgraph types of the algorithm templates.
+# Every relation listed has a weight in the projection. Only supply_chain projects it: Yen's paths
+# run on a weighted subgraph (the weight of suppliesTo is its revenue share in percent, divided by 100).
+subgraphs:
+  supply_chain:                       # paths along supply, from a supplier to its customers
+    classes: [ifp:Issuer]
+    relations: [ifp:suppliesTo]
+    weight: true
+    orientation: natural
+    size_rule: { max_nodes: 5000, max_relationships: 20000 }
+  supply_network:                     # communities: supply links in either direction
+    classes: [ifp:Issuer]
+    relations: [ifp:suppliesTo]
+    weight: false
+    orientation: undirected
+    size_rule: { max_nodes: 5000, max_relationships: 20000 }
+  issuer_network:                     # neighbours for similarity: suppliers, customers and peers
+    classes: [ifp:Issuer]
+    relations: [ifp:suppliesTo, ifp:peerOf]
+    weight: false
+    orientation: undirected
+    size_rule: { max_nodes: 5000, max_relationships: 20000 }
+# The deny expansion (generated-layout.md 7.13), in this order: what a restricted issuer brings
+# with it. Its instruments, the ESG assessments of it and the deal events that target it. People
+# and sector nodes are not expanded: they stand for many issuers.
+defining_relations:
+  - { relation: ifp:issuedBy, deny: subject }   # an instrument of a restricted issuer is denied
+  - { relation: ifp:assesses, deny: subject }   # an ESG assessment of a restricted issuer is denied
+  - { relation: ifp:targets,  deny: subject }   # a deal event that targets a restricted issuer is denied

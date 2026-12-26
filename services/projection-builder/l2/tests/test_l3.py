@@ -197,7 +197,7 @@ def ask_for_build(projection: str, wall_scope: str, pair: dict, person: str = "p
 
 
 def idle_slots() -> set:
-    return {s["slot_no"] for s in registry("GET", "/v1/slots").json()["items"] if s["state"] == "idle"}
+    return {s["slot_no"] for s in registry("GET", "/v1/slots", params={"pool": "ontop"}).json()["items"] if s["state"] == "idle"}
 
 
 def expire_and_retire(build_id: str) -> None:

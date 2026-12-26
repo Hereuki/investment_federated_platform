@@ -103,6 +103,7 @@ class Platform:
         # steward-query
         self.envelope_mode = "good"            # good, broken, query-api
         self.sparql_bodies: list[dict] = []
+        self.steward_paths: list[str] = []
         self.steward_refusal_code: tuple[int, str] | None = None
 
     # ---------------------------------------------------------------- the transport
@@ -379,9 +380,10 @@ class Platform:
             items = [r for r in self.restrictions.values() if state == "all" or r["removed_at"] is None]
             return ok({"items": items, "next_cursor": None, "last_restriction_change_at": None,
                        "audit_ref": new_id("evt")})
-        if path == "/v1/steward/sparql":
+        if path in ("/v1/steward/sparql", "/v1/steward/cypher"):
             body = json.loads(request.content)
             self.sparql_bodies.append(body)
+            self.steward_paths.append(path)
             if self.steward_refusal_code:
                 return error(*self.steward_refusal_code)
             if body["all_walls"] and not session.all_walls:

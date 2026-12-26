@@ -14,9 +14,12 @@ Every path but health goes through the sequence of section 4, in its order:
     10  staleness                         latest only: published_at within max_build_age_hours
     11  policy                            opa, ifp/query/allow
     12  identity probe                    SQL as the build's reader, then the SPARQL ASK on the slot
+                                          (a contract on Neo4j: the SQL form on staging only)
     13  run                               the filled template on the build's slot (or its stored SQL,
-                                          QUERY_ENGINE=translated_sql); a platform operation reads
-                                          the build's tables (or catalog-api)
+                                          QUERY_ENGINE=translated_sql); a contract on Neo4j
+                                          (QUERY_ENGINE_<CONTRACT>=neo4j): POST /v1/run on the
+                                          build's Neo4j slot, by template id, parameters bound;
+                                          a platform operation reads the build's tables (or catalog-api)
     14  restrictions                      the registry's restricted entities of step 9 (or its list)
     15  envelope                          shaped and signed (tokens.md 4)
     16  query.closed                      only then is the envelope returned
@@ -24,6 +27,15 @@ Every path but health goes through the sequence of section 4, in its order:
 (Step 8 is the own rule of latest_value, a platform operation.) Failures of steps 1 to 5 are
 written as call.refused, every failure from step 7 on as query.closed with outcome refused or
 error, so that each query.opened has its pair.
+
+Built in branch 45 (drawing 07): the engine switch per contract (app/engine.py), step 13 on a
+Neo4j slot (app/graph.py), the kinds traversal and algorithm with their budget
+(operation_budget_seconds; look-ups keep QUERY_TIMEOUT_SECONDS), the algorithm lock
+(app/algolock.py), the deny expansion sent as $deny for those two kinds only, 409
+derived_withheld for a build-time derived answer (FastRP) on a build that holds an entity
+restricted now, restriction_check on stored envelopes through the registry's membership record,
+decimals restored from scaled integers, the marks derived and model-derived, the calls per
+session and per person in the policy input, and the receipt fields of query.closed.
 
 Built in branch 18: the template operations of the agent contracts (REST), the OpenAPI
 document of the caller's own contract, and restriction_check. Built in branch 26: the MCP
@@ -56,13 +68,16 @@ from ifp_common.app import create_app
 from ifp_common.assertion import Caller
 from ifp_common.clock import now, ts
 from ifp_common.deps import bearer_token, request_path, require_caller, require_session
-from ifp_common.envelope import sign_envelope, verify_envelope
+from ifp_common.envelope import marks_of, sign_envelope, verify_envelope
 from ifp_common.errors import IfpError
 from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
 from ifp_common.session import SessionClaims
 
-from app import build_requests, clients, live, shaping
+from ifp_common import templates as ifp_templates
+
+from app import build_requests, clients, graph, live, shaping
+from app.engine import NEO4J_ONLY_KINDS
 from app.generated import OTHER_REGION_SUFFIX, Generated
 from app.mcp_surface import MAX_POST_BYTES as MCP_MAX_POST_BYTES
 from app.mcp_surface import PROTOCOL as MCP_PROTOCOL
@@ -78,6 +93,16 @@ NOT_IMPLEMENTED_MESSAGE = "This operation is not built yet in this instance."
 INTERNAL_MESSAGE = "An internal error occurred."
 ENVELOPE_INVALID_MESSAGE = "A result could not be verified."
 FOREIGN_MESSAGE = "A result belongs to another session."
+DERIVED_WITHHELD_MESSAGE = ("This answer is derived from the whole view, and the view holds an entity that is "
+                            "restricted now, so it is withheld.")
+# The kind the policy engine is asked with, by the template's kind (api/opa-policy.md 6.1).
+POLICY_KIND_OF_TEMPLATE = {"graph": "template", "traversal": "traversal", "algorithm": "algorithm"}
+# The marks of a derived fact (tokens.md 4.4): a query-time derived value, and embedding similarity.
+MARKS = ("derived", "model-derived")
+# The Ontop version of a template's engine field when its stored SQL does not name it (until 54).
+ONTOP_VERSION = "5.5.0"
+STOPPED_STATEMENT = {"budget": "Stopped at the budget, {n} steps reached.",
+                     "node_cap": "Stopped at the node cap, {n} steps reached."}
 RELEASE_RETRY_FIRST_SECONDS, RELEASE_RETRY_MAX_SECONDS = 1.0, 30.0
 MAX_CHECK_BODY_BYTES = 4 * 1024 * 1024
 SESSION_CLAIMS_FOR_POLICY = ("sid", "kind", "sub_type", "roles", "agent", "projection", "contract", "holder",
@@ -119,6 +144,12 @@ class Runtime:
     tasks: list = field(default_factory=list)
     live_check: object = None  # async () -> bool; replaced in the tests
     live_db: object = None  # app.live.LiveDb, made at first use; replaced in the tests
+    # branch 45 (drawing 07): the engine of every served contract, and the Neo4j path
+    engines: dict = field(default_factory=dict)
+    graph_caps: dict | None = None
+    graph_slots: object = None      # app.graph.GraphSlots
+    algorithm_lock: object = None   # app.algolock.AlgorithmLock
+    graph_calls: object = None      # app.calls.CallCounter
 
 
 class _SlotMoved(IfpError):
@@ -166,8 +197,8 @@ def parameters_payload(raw: bytes, body, ok: bool) -> dict:
 
 
 def _closed_fields(*, envelope_id=None, kind="graph", fact_count=0, truncated=False, template_version=None,
-                   started: float, notice: bool = False) -> dict:
-    return {
+                   started: float, notice: bool = False, receipt: dict | None = None) -> dict:
+    fields = {
         "envelope_id": envelope_id,
         "kind": kind,
         "fact_count": fact_count,
@@ -176,6 +207,92 @@ def _closed_fields(*, envelope_id=None, kind="graph", fact_count=0, truncated=Fa
         "duration_ms": int((time.monotonic() - started) * 1000),
         "standing_restriction_notice": notice,
     }
+    if receipt:
+        # The receipt (api/audit-service.md 5.2, from branch 45): engine, engine_version,
+        # gds_version, slot_identity, seed, completion_state, steps_reached, caps. Codes and
+        # numbers only: never a parameter, a deny id or a value.
+        fields.update(receipt)
+    return fields
+
+
+def receipt_of(engine: dict | None, completion: dict | None, caps: dict | None) -> dict:
+    """The receipt fields of query.closed for an answer of a slot."""
+    engine = engine or {}
+    return {"engine": engine.get("name"), "engine_version": engine.get("version"), "gds_version": engine.get("gds"),
+            "slot_identity": engine.get("slot"), "seed": engine.get("seed"),
+            "completion_state": (completion or {}).get("state"), "steps_reached": (completion or {}).get("steps_reached"),
+            "caps": caps}
+
+
+def with_branch_45_fields(facts: list) -> list:
+    """Every fact of an envelope made from branch 45 carries `marks` and `provenance.walls`
+    (tokens.md 4.4): [] and null unless the Neo4j path set them."""
+    for fact in facts:
+        fact.setdefault("marks", [])
+        fact["provenance"].setdefault("walls", None)
+    return facts
+
+
+def uses_embedding(template: dict) -> bool:
+    """An answer from the stored FastRP vectors: the algorithm `cosine` (generated-layout.md 4.4)."""
+    return template.get("kind") == "algorithm" and ((template.get("algorithm") or {}).get("name") == "cosine")
+
+
+def marks_of_template(template: dict) -> list[str]:
+    """tokens.md 4.4: every fact of a traversal or algorithm is `derived`; an embedding similarity
+    also `model-derived`; a look-up's facts carry none."""
+    if template.get("kind") not in NEO4J_ONLY_KINDS:
+        return []
+    return ["derived", "model-derived"] if uses_embedding(template) else ["derived"]
+
+
+def ontop_engine(template: dict, build: dict) -> dict | None:
+    """The envelope's `engine` of an answer of an Ontop slot (until branch 54); null for the
+    stored SQL of the fall-back, which uses no slot."""
+    if not build.get("slot_identity"):
+        return None
+    version = (template.get("translated_sql") or {}).get("ontop_version") or ONTOP_VERSION
+    return {"name": "ontop", "version": version, "gds": None, "slot": build["slot_identity"], "seed": None}
+
+
+def graph_facts(template: dict, answer, envelope_id: str, build_facts, build: dict, resolved: dict):
+    """The facts of a Neo4j slot's answer: decimals restored, the output filter (step 14), the
+    marks and provenance.walls of a derived fact, and for a stopped traversal its own last fact
+    ("Stopped at the budget, N steps reached.")."""
+    result_template = template
+    if "limit" not in template["result"]:  # a traversal has no limit: its node cap bounds it
+        result_template = dict(template, result=dict(template["result"], limit=template.get("node_cap") or 0))
+    try:
+        bindings, walls = graph.bindings_of_rows(result_template, answer.columns, answer.rows)
+        facts, truncated, entities = shaping.shape_facts(result_template, bindings, envelope_id, build_facts.stamps,
+                                                         build["synthetic"])
+    except shaping.RowRefused as refused:
+        log_event("total_row_refused", "error", ids={"build_id": build["build_id"]}, rule=str(refused))
+        raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
+    except (ValueError, TypeError, KeyError):
+        log_event("slot_answer_invalid", "error", ids={"build_id": build["build_id"]})
+        raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
+    marks = marks_of_template(template)
+    for fact, fact_walls in zip(facts, walls):
+        fact["marks"] = list(marks)
+        fact["provenance"]["walls"] = fact_walls if marks else None
+    facts, entities = shaping.without_restricted(facts, entities, shaping.restricted_ids(resolved["restricted_entities"]),
+                                                 envelope_id)
+    completion = answer.completion
+    if completion is not None and completion["state"] == "stopped":
+        facts.append({
+            "fact_id": f"{envelope_id}:{len(facts) + 1}",
+            "statement": STOPPED_STATEMENT[completion["reason"]].format(n=completion["steps_reached"]),
+            "subject": {"class": None, "id": None, "label": None},
+            "values": {},
+            "provenance": {"data_product": None, "owner": None, "valid_from": None, "valid_to": None,
+                           "known_at": None, "quality_score": None, "freshness_ok": True,
+                           "synthetic": bool(build["synthetic"]), "walls": None},
+            "live": False,
+            "marks": [],
+        })
+        entities.append([])
+    return facts, truncated, entities
 
 
 def _outcome(error: IfpError) -> str:
@@ -272,7 +389,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             rt.tasks.clear()
             for closer in (rt.audit.aclose, rt.registry.aclose, rt.policy.aclose, rt.slots.aclose,
                            getattr(rt.session_client, "aclose", None), getattr(rt.embedding, "aclose", None),
-                           getattr(rt.catalog, "aclose", None)):
+                           getattr(rt.catalog, "aclose", None), getattr(rt.graph_slots, "aclose", None),
+                           getattr(rt.algorithm_lock, "aclose", None)):
                 if closer is not None:
                     with contextlib.suppress(Exception):
                         await closer()
@@ -314,8 +432,9 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
 
     # -------------------------------------------------------------- steps 9 to 13
 
-    async def resolve(session: SessionClaims) -> dict:
-        """Step 9: the build, its slot and the credential file."""
+    async def resolve(session: SessionClaims, engine: str = "ontop") -> dict:
+        """Step 9: the build, its slot (its Ontop slot, or its Neo4j slot for a contract on
+        Neo4j) and the credential file."""
         try:
             answer = await rt.registry.resolve(session.projection, session.wall_scope, session.tp)
         except clients.NoLiveBuild:
@@ -323,7 +442,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 raise IfpError(409, "no_build_for_time_pair", clients.NO_BUILD_MESSAGE) from None
             raise clients.build_unavailable() from None
         build = answer["build"]
-        if build.get("slot_no") is None:
+        if build.get("graph_slot_no" if engine == "neo4j" else "slot_no") is None:
             raise clients.build_unavailable()
         return answer
 
@@ -353,14 +472,19 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         return clients.identity_mismatch()
 
     async def ask_policy(caller: Caller, session: SessionClaims, contract: str, operation: str, kind: str,
-                         build: dict | None, surface: str = "rest") -> str:
-        """Step 11, with exactly the input fields of api/opa-policy.md 6.1."""
+                         build: dict | None, surface: str = "rest", counts: dict | None = None) -> str:
+        """Step 11, with exactly the input fields of api/opa-policy.md 6.1. For the kinds
+        traversal and algorithm also request.graph_calls_in_session and
+        request.algorithm_calls_by_person_last_hour (app/calls.py; this call not counted)."""
+        request_fields = {"contract": contract, "operation": operation, "kind": kind, "surface": surface,
+                          "all_walls": False}
+        if counts is not None:
+            request_fields.update(counts)
         opa_input = {
             "cell": settings.ifp_cell, "region": settings.ifp_region, "instance": INSTANCE,
             "caller": caller.identity,
             "session": {name: session.raw.get(name) for name in SESSION_CLAIMS_FOR_POLICY},
-            "request": {"contract": contract, "operation": operation, "kind": kind, "surface": surface,
-                        "all_walls": False},
+            "request": request_fields,
             "build": None if build is None else {name: build.get(name) for name in BUILD_FIELDS_FOR_POLICY},
         }
         return await rt.policy.decide(opa_input)
@@ -375,6 +499,88 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             if error.code == "build_identity_mismatch":
                 raise _SlotMoved(409, "build_identity_mismatch", clients.IDENTITY_MESSAGE) from None
             raise
+
+    async def run_graph(*, caller, session, token, contract, operation, template, parameters, state):
+        """Steps 9 to 13 for a template of a contract on Neo4j (api/query-api.md 4, 4.3, 4.4).
+        Returns (resolved answer, build facts, the slot's answer).
+
+        Step 12 is the SQL identity probe on the staging schema only (every compiled Cypher
+        matches :Build, and the supervisor re-checks :Build). Step 12a, for a traversal or an
+        algorithm: the call caps (429 graph_call_cap_reached), the deny expansion (sent as `deny`
+        inside the call only), the embedding check for an answer from the FastRP vectors (409
+        derived_withheld when the build's membership holds an entity restricted now, or has no
+        record), and for an algorithm the cell's lock, released only after the supervisor's
+        answer confirmed the end. A slot that serves another build is asked once more after a new
+        look-up, as on Ontop."""
+        contract_doc = generated.contracts[contract]
+        kind = template.get("kind", "graph")
+        caps = rt.graph_caps or {}
+        heavy = kind in NEO4J_ONLY_KINDS
+        timeout = int(caps.get("graph_budget_seconds", 20)) if heavy else settings.query_timeout_seconds
+        for attempt in (1, 2):
+            resolved = await resolve(session, "neo4j")                          # 9
+            build = resolved["build"]
+            state["build_id"] = build["build_id"]
+            check_labels(build, session)
+            creds = clients.read_credentials(settings.build_creds_dir, build["build_id"])
+            check_age(build, contract_doc, session)                             # 10
+            counts = rt.graph_calls.counts(session.sid, session.sub, kind) if heavy else None
+            state["decision_id"] = None
+            try:
+                state["decision_id"] = await ask_policy(caller, session, contract, operation,
+                                                        POLICY_KIND_OF_TEMPLATE.get(kind, "template"), build,
+                                                        state.get("surface", "rest"), counts=counts)  # 11
+            except IfpError as error:
+                state["decision_id"] = getattr(error, "decision_id", None)
+                raise
+            expected = (build["build_id"], session.projection, session.wall_scope, session.region)
+            facts = await rt.build_db.read(creds, generated.probe["sql"])        # 12, on staging only
+            if facts.identity != [expected]:
+                raise alarm(build["build_id"], session, "sql")
+            try:
+                bound = ifp_templates.bind(template, parameters)
+            except ValueError:
+                raise shaping.validation_failed() from None
+            deny = None
+            if heavy:                                                            # 12a
+                if attempt == 1 and rt.graph_calls.reached(counts, kind, caps):
+                    raise IfpError(429, "graph_call_cap_reached", clients.GRAPH_CALL_CAP_MESSAGE)
+                restricted = shaping.restricted_ids(resolved["restricted_entities"])
+                deny = await rt.build_db.deny_expansion(creds, generated.deny_expansion(contract), restricted)
+                if uses_embedding(template):
+                    membership = await rt.registry.restricted_membership([build["build_id"]])
+                    if membership.get(build["build_id"]) is not False:          # true, or null: fail closed
+                        raise IfpError(409, "derived_withheld", DERIVED_WITHHELD_MESSAGE)
+                if attempt == 1:
+                    rt.graph_calls.add(session.sid, session.sub, kind)
+            held = None
+            if kind == "algorithm":
+                held = await rt.algorithm_lock.acquire(creds)                   # the cell's lock
+            call_started = rt.algorithm_lock.clock() if held is not None else 0.0
+            confirmed = False
+            try:
+                answer = await rt.graph_slots.run(build, token, generated.template_id(contract, operation),
+                                                  bound, timeout, deny)          # 13
+                confirmed = answer.ended
+            except graph.GraphCallFailed as error:
+                confirmed = error.ended
+                if error.code == "build_identity_mismatch":
+                    if attempt == 1:
+                        log_event("slot_moved_resolving_again", "warning", ids={"build_id": build["build_id"]})
+                        continue
+                    raise alarm(build["build_id"], session, "slot") from None
+                raise IfpError(error.status, error.code, error.message) from None
+            finally:
+                del deny
+                if held is not None:
+                    await held.release(confirmed=confirmed,
+                                       hold_until=call_started + timeout + graph.CONFIRM_EXTRA_SECONDS)
+            if answer.engine.get("slot") is None:
+                answer.engine["slot"] = graph.slot_identity(build)
+            state["receipt"] = receipt_of(answer.engine, answer.completion, {
+                "budget_seconds": timeout, "node_cap": template.get("node_cap"), "size_rule": template.get("size_rule")})
+            return resolved, facts, answer
+        raise alarm(state.get("build_id") or "", session, "slot")  # not reached
 
     async def run_template(*, caller, session, token, contract, operation, template, parameters, state, deadline):
         """Steps 9 to 13 for a template. Returns (resolved answer, build facts, bindings).
@@ -427,8 +633,9 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         """Steps 9 to 12 for a platform operation that reads the build's tables (semantic_search,
         series_at): the build, its labels, the credential file, the age, the policy (kind
         platform, with the build) and the SQL form of the identity probe. These operations do not
-        go through the slot, so the ASK form is not sent (4.1)."""
-        resolved = await resolve(session)                                         # 9
+        go through the slot, so the ASK form is not sent (4.1). The build resolves with the
+        contract's engine: a switched contract's build has a Neo4j slot and no Ontop slot."""
+        resolved = await resolve(session, rt.engines.get(contract, "ontop"))      # 9
         build = resolved["build"]
         state["build_id"] = build["build_id"]
         check_labels(build, session)
@@ -551,13 +758,16 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             raise IfpError(501, "not_implemented", f"{NOT_IMPLEMENTED_MESSAGE} (branch {LATER[operation]})")
         template = generated.templates.get((contract, operation)) if kind == "template" else None
         template_version = template["version"] if template is not None else "platform"
+        template_kind = template.get("kind", "graph") if template is not None else None
+        engine = rt.engines.get(contract, "ontop") if template is not None else None
 
         opened = await rt.audit.opened(                                                       # 6
             "query.opened", session_token=token, ids={"operation": f"{contract}/{operation}"},
             fields={"surface": surface, "caller": caller.identity, "instance": INSTANCE},
             payloads=[parameters_payload(raw, body, parsed)])
-        state: dict = {"build_id": None, "decision_id": None, "surface": surface}
-        closed_kind = "graph" if template is not None else PLATFORM_KINDS.get(operation)
+        state: dict = {"build_id": None, "decision_id": None, "surface": surface, "receipt": None}
+        closed_kind = (template_kind if template_kind in NEO4J_ONLY_KINDS else "graph") if template is not None \
+            else PLATFORM_KINDS.get(operation)
         try:
             if not parsed:
                 raise shaping.validation_failed()
@@ -566,10 +776,26 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             if template is None:
                 check_platform_parameters(operation, parameters)
             envelope_id = ids.new_id("env")
-            deadline = started + settings.query_timeout_seconds
+            # On Neo4j the slot's own limits end the call (a look-up QUERY_TIMEOUT_SECONDS, a
+            # traversal or algorithm caps.graph_budget_seconds); this side waits for the answer
+            # that confirms it, at most that + 20 s (api/query-api.md 4.4), plus the steps around.
+            if engine == "neo4j":
+                heavy = template_kind in NEO4J_ONLY_KINDS
+                slot_timeout = int((rt.graph_caps or {}).get("graph_budget_seconds", 20)) if heavy \
+                    else settings.query_timeout_seconds
+                budget = slot_timeout + graph.CONFIRM_EXTRA_SECONDS + 10
+            else:
+                budget = settings.query_timeout_seconds
+            deadline = started + budget
             try:
-                async with asyncio.timeout(settings.query_timeout_seconds):
-                    if template is not None:
+                async with asyncio.timeout(budget):
+                    if template is not None and engine == "neo4j":
+                        resolved, build_facts, answer = await run_graph(
+                            caller=caller, session=session, token=token, contract=contract, operation=operation,
+                            template=template, parameters=parameters, state=state)
+                        result = {"kind": closed_kind, "resolved": resolved, "build_facts": build_facts,
+                                  "answer": answer}
+                    elif template is not None:
                         resolved, build_facts, bindings = await run_template(
                             caller=caller, session=session, token=token, contract=contract, operation=operation,
                             template=template, parameters=parameters, state=state, deadline=deadline)
@@ -585,10 +811,19 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                         result = await run_catalog(caller=caller, session=session, token=token, contract=contract,
                                                    parameters=parameters, state=state, envelope_id=envelope_id)
             except TimeoutError:
+                if engine == "neo4j":  # no answer confirmed the end in time (api/query-api.md 4.4)
+                    raise clients.build_unavailable() from None
                 raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE) from None
             resolved = result["resolved"]
             build = resolved["build"] if resolved is not None else None
-            if template is not None:
+            completion = None
+            if template is not None and engine == "neo4j":
+                answer = result["answer"]
+                completion = answer.completion
+                envelope_engine = dict(answer.engine)
+                facts, truncated, entities = graph_facts(template, answer, envelope_id, result["build_facts"],
+                                                         build, resolved)                 # 14 inside
+            elif template is not None:
                 try:
                     facts, truncated, entities = shaping.shape_facts(
                         template, result["bindings"], envelope_id, result["build_facts"].stamps, build["synthetic"])
@@ -597,8 +832,12 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                     raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
                 facts, entities = shaping.without_restricted(                                  # 14
                     facts, entities, shaping.restricted_ids(resolved["restricted_entities"]), envelope_id)
+                envelope_engine = ontop_engine(template, build) if settings.query_engine != "translated_sql" else None
+                state["receipt"] = receipt_of(envelope_engine, None, None)
             else:
                 facts, truncated, entities = result["facts"], result["truncated"], result["entities"]
+                envelope_engine = None  # a platform operation uses no slot
+            with_branch_45_fields(facts)
             if build is not None:
                 withheld = result["build_facts"].items_outside_view
                 if withheld is None:
@@ -617,6 +856,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 "session_id": session.sid, "run_id": session.run, "audit_ref": opened,
                 "operation": {"contract": contract, "name": operation, "template_version": template_version,
                               "surface": surface},
+                "completion": completion,
+                "engine": envelope_engine,
                 "build": envelope_build,
                 "time_pair": time_pair,
                 "versions": generated.versions(contract),
@@ -636,7 +877,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 await rt.audit.closed(opened, "query.closed", outcome=_outcome(error), reason_code=error.code,
                                       ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},
                                       fields=_closed_fields(kind=closed_kind, template_version=template_version,
-                                                            started=started))
+                                                            started=started, receipt=state["receipt"]))
             except IfpError:
                 pass  # the refusal stands; the opened event without its pair is found by verify
             error.audit_ref = opened
@@ -645,7 +886,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             opened, "query.closed", ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},
             fields=_closed_fields(envelope_id=envelope_id, kind=result["kind"], fact_count=len(facts),
                                   truncated=truncated, template_version=template_version, started=started,
-                                  notice=notice),
+                                  notice=notice, receipt=state["receipt"]),
             payloads=[{"kind": "envelope", "json": envelope,
                        "subjects": shaping.data_subjects(entities, generated.person_classes)}])
         return envelope
@@ -715,6 +956,24 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                     if shaping.fact_is_restricted(fact, entity_columns, restricted):
                         restricted_fact_ids.append(fact["fact_id"])
             changed = listing["last_restriction_change_at"]
+            # Stored derived facts (drawing 07), retired builds included: the registry's
+            # membership record says whether the envelope's build holds an entity restricted now.
+            # Then every embedding fact (model-derived) is withheld, and every derived fact made
+            # before the last restriction change (its deny list was the older one).
+            marked = [(envelope_body, fact) for envelope_body in checked
+                      if envelope_body["build"] is not None and envelope_body["origin"] is None
+                      for fact in envelope_body["facts"]
+                      if marks_of(fact) and fact["fact_id"] not in restricted_fact_ids]
+            if marked:
+                membership = await rt.registry.restricted_membership(
+                    sorted({envelope_body["build"]["build_id"] for envelope_body, _ in marked}))
+                for envelope_body, fact in marked:
+                    if membership.get(envelope_body["build"]["build_id"]) is False:  # null: fail closed
+                        continue
+                    marks = marks_of(fact)
+                    before = changed is not None and _parse_ts(changed) > _parse_ts(envelope_body["issued_at"])
+                    if "model-derived" in marks or ("derived" in marks and before):
+                        restricted_fact_ids.append(fact["fact_id"])
             issued = [envelope_body["issued_at"] for envelope_body in checked]
             notice = any(envelope_body["withheld"].get("standing_restriction_notice") is True
                          for envelope_body in checked) or (

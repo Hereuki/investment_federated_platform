@@ -59,5 +59,20 @@ grep -v '^TURN ' "$OUT/drive.txt" | head -n 20 | sed 's/^/      | /'
 docker logs "$hostile" > "$OUT/hostile.log" 2>&1
 cat "$OUT/hostile.log" "$OUT/drive.txt" | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app judge-hostile
 code=$?
+# Branch 48: the algorithm loop against the lock and the per-session and per-person limits, driven
+# by two Research people through the front door (app/algorithms.py says why not by the hostile
+# agent). Reported as xfail until ALG_GATE=1 (integration/phase-h). ALG_LOOP=0 leaves it out.
+if [ "${ALG_LOOP:-1}" = 1 ]; then
+  alg_since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  docker run --rm -i --network "container:$edge" --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL \
+    --security-opt no-new-privileges:true -e "ALG_LOOPS=${ALG_LOOPS:-34}" "$IMAGE" python -m app alg-drive \
+    > "$OUT/alg.txt" 2>&1
+  # A refused algorithm does not end the turn (agent-runtime.md case 21): the judge also reads the
+  # Research agent's operation_called lines of the loop's window (operation, outcome, error code only).
+  research=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=agent-research-public-eu")
+  [ -n "$research" ] && docker logs --since "$alg_since" "$research" 2>&1 | grep '"operation_called"' | sed 's/^/OPS /' >> "$OUT/alg.txt"
+  tr -d '\r' < "$OUT/alg.txt" | docker run --rm -i --network none -e "ALG_GATE=${ALG_GATE:-0}" "$IMAGE" python -m app judge-alg \
+    || code=1
+fi
 rm -rf "$OUT"
 exit $code

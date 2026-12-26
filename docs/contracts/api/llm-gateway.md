@@ -54,12 +54,21 @@ Terms used here:
 | `LOCAL_MAX_TOKENS` | integer | `512` | most tokens the local model may write |
 | `LOCAL_TIMEOUT_SECONDS` | integer | `300` | time limit of one local call |
 | `LOCAL_HEALTH_INTERVAL_SECONDS` | integer | `5` | how often the gateway asks the llama.cpp server's `GET /health` (`LOCAL_ROUTE=llama`); its last answer is `available.local` (5.3, branch 39) |
-| `LOCAL_PROMPT_BUDGET_CHARS` | integer | `9000` | largest transcript the local route accepts (the model's window is 4096 tokens) |
-| `LOCAL_RESULTS_RESERVE_CHARS` | integer | `3000` | the part of that budget kept free at open for this turn's own envelopes; history may use the rest |
-| `LOCAL_FACTS_PER_ENVELOPE` | integer | `12` | most facts of one envelope shown to the local model |
+| `LOCAL_PROMPT_BUDGET_CHARS` | integer | `9000` | largest transcript the local route accepts (the model's window is 4096 tokens). Until branch 45; then `caps.local_prompt_budget_chars` (below) |
+| `LOCAL_RESULTS_RESERVE_CHARS` | integer | `3000` | the part of that budget kept free at open for this turn's own envelopes; history may use the rest. Until branch 45; then `caps.local_results_reserve_chars` |
+| `LOCAL_FACTS_PER_ENVELOPE` | integer | `12` | most facts of one envelope shown to the local model (the envelope itself keeps every fact; the hosted route and registered systems are not cut). Until branch 45; then `caps.local_facts_per_envelope` |
 | `MAX_STEPS_PER_RUN` | integer | `8` | hard cap on steps of one run |
 | `MAX_ENVELOPES_PER_RUN` | integer | `16` | hard cap on envelopes handed back in one run |
 | `RUN_KEEP_SECONDS` | integer | `900` | how long a finished run stays readable in memory |
+
+**The three local-route numbers move into `policy/caps.yaml` in branch 45** (drawing 07, "Caps
+- final values"; decision 4a). From branch 45 the gateway reads `caps.local_prompt_budget_chars`
+(9000), `caps.local_results_reserve_chars` (3000) and `caps.local_facts_per_envelope` (12) from
+`generated/policy/data.json`, which the image holds; the three settings above are removed in the
+same branch, and a Compose file that still sets one of them stops the start (exit 1, the
+variable named, as for any unknown setting of `ifp_common.settings`*). The start check that the
+reserve is smaller than the budget then compares two numbers of one source: a release whose caps
+break it does not start (exit 2, log event `caps_invalid`). The values do not change.
 
 ## 4. Credentials and what is checked in them
 
@@ -125,7 +134,7 @@ Both modes produce the same events, envelopes and audit records.
 | Question | the text given at open |
 | Tool list (`model` mode) | the tools of `generated/mcp/<contract>.tools.json`: `name`, `description`, `inputSchema` |
 | Each envelope, hosted route | one JSON text: `{ "envelope": <the body, without sig>, "refs": { "<fact_id>": "F<n>" } }` in canonical form (`tokens.md`, 4.1), the same bytes at every step |
-| Each envelope, local route | a short form, because the local model reads about 9000 characters in all: `{ "operation": "<operation.name>", "facts": [ { "ref": "F<n>", "statement": "<the fact's statement>" } ], "more_facts_not_shown": <integer> }`. Only the first `LOCAL_FACTS_PER_ENVELOPE` facts are listed; `more_facts_not_shown` counts the rest, so the model can say that more exist. Nothing else of the body is shown. The whole signed envelope is still checked, kept and filed |
+| Each envelope, local route | a short form, because the local model reads about 9000 characters in all: `{ "operation": "<operation.name>", "facts": [ { "ref": "F<n>", "statement": "<the fact's statement>" } ], "more_facts_not_shown": <integer> }`. Only the first `LOCAL_FACTS_PER_ENVELOPE` facts are listed (`caps.local_facts_per_envelope` from branch 45); `more_facts_not_shown` counts the rest, so the model can say that more exist. From branch 45 a fact whose `marks` is not empty also carries `"marks": [...]` (`derived`, `model-derived`), so the model can say a value was computed or estimated by an embedding; a stopped traversal's own fact ("Stopped at the budget, N steps reached.", `api/query-api.md`, 4.3) is always listed, last, even beyond the limit. Nothing else of the body is shown. The whole signed envelope is still checked, kept and filed |
 
 `F<n>` is a short reference the gateway gives every fact, numbered from 1 in the order facts
 enter the transcript (history first). The model cites a fact by writing `[F<n>]`. In the answer
@@ -667,6 +676,8 @@ service, the stub backend, and the fake hosted server started in the same test n
 | 26 | local route: this turn's own envelopes exceed the budget | 413 `transcript_too_large`; the transcript is unchanged; a smaller hand-back is accepted |
 | 27 | history holding an envelope of kind `catalog` (`build` null) and a total from the other cell (`origin` not null) | accepted; an ordinary envelope of another wall scope: 403 `envelope_foreign_session` |
 | 28 | `model` mode: the tool `holding_totals__other_region` is requested and the envelope's `operation.name` is `holding_totals/other-region` | accepted; with `operation.name` `holding_totals`: 409 `tool_request_unknown` |
+| 30 | (branch 45) the three local-route numbers come from `caps` of `generated/policy/data.json`: a test release with `local_facts_per_envelope: 3`; one with `local_results_reserve_chars` equal to `local_prompt_budget_chars`; a Compose file that still sets `LOCAL_FACTS_PER_ENVELOPE` | 3 statements shown; the gateway does not start (`caps_invalid`); the gateway does not start, the variable named |
+| 31 | (branch 45) local route: an envelope of kind `algorithm` with facts marked `derived` and `model-derived`; a traversal envelope of 20 facts that stopped at the budget | the short form carries the marks; 12 facts plus the stopped fact are listed, `more_facts_not_shown` counts the other 8 |
 
 ## Choices made here
 
@@ -698,6 +709,9 @@ service, the stub backend, and the fake hosted server started in the same test n
 - A tool named `<operation>__other_region` answers with an envelope whose operation name is
   `<operation>/other-region`.
 - The content decision of EP4 has one barrier; this is a stated limit.
+- (Branch 41, drawing 07) The three local-route numbers move into `policy/caps.yaml` in branch 45,
+  so the start check reads one source; the values stay 9000, 3000 and 12. The local short form
+  shows a fact's marks and always shows a stopped traversal's own fact.
 - Codes added here: `run_already_open`, `run_closed`, `run_not_finished`,
   `model_route_not_accepted`, `tool_results_incomplete`, `tool_request_unknown`,
   `step_limit_reached`, `envelope_limit_reached`, `transcript_too_large`,

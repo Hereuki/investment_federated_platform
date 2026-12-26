@@ -90,6 +90,113 @@ is live per cell at a time (`api/registry-api.md` 5.6). Either way the spare slo
 exhausted. Found at the phase E gate, where WEB-14's "Build one" ran just before: 503
 `no_free_slot`, judged FAIL until this rule.
 
+## Neo4j (drawing 07): what changes, part by part
+
+Written in branch 41 (`docs/plan/delivery-plan.md`, phase H), before any code. Drawing 07, revision 7,
+panel "Suite -> what changes", gives the rows; each row below has its cases. The Ontop cases above
+(ONT-19 with port 8080, DBS-17 and DBS-18 on `serving-db`, the steward endpoints) stay until branch 54,
+and run beside the Neo4j cases while both engines serve. New case ids are `NW-<nn>` (Neo4j wall).
+`Branch` is the branch whose gate makes the case pass; "written in 44, expected to fail until 47" means
+the test code comes in 44 and is marked so in the code (rule 3 of the plan). The in-depth checks run on
+EU; the US cell runs the start check and part 1 (plan rule 6).
+
+How the suite reads a Neo4j store without a new network path: Neo4j listens on 127.0.0.1 inside its
+container and nothing outside reaches it. The suite reads it only with `docker exec` into the slot or
+steward instance (the same host-level access the store search of part 5 uses today), runs the
+distribution's own `cypher-shell` against `bolt://127.0.0.1:7687` in a READ access-mode session, with the
+password taken from the container's own `assignment.json` (a slot) or its instance settings (a steward
+instance) inside the container, never printed, never on a command line the host logs. The rows go to the
+judge on the host, which keeps only the verdict. The query log and parameter logging are off in every
+Neo4j container, so the read leaves no query text behind. No supervisor route, platform template or
+network member is added for the suite. A slot that is idle or loading is skipped and printed as such.
+
+### Part 2: routes (design 14, the Neo4j lines)
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| NW-01 | from every Neo4j slot: `serving-db`, `record-db`, every service not on `<cell>-serving`, the internet | no route (a slot is on `<cell>-serving` only) | 44 |
+| NW-02 | from every steward instance: `record-db`, `serving-db`, the internet; from `query-api-<cell>` (agents' instance) and from every agent container: each steward instance | no route | 46 (test project), 53 |
+| NW-03 | from every loader while it runs: anything but `record-db` | no route | 46 (test project), 53 |
+| ONT-20 (Neo4j form) | from `query-api` (agents' instance): the four steward instances | no route | 53 |
+| ONT-23 (Neo4j form) | from any Neo4j slot: `record-db`, the internet | no route | 44 |
+
+### Part 3: refusals by the slot supervisor (ONT-19, Neo4j form)
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| ONT-19 (Neo4j form) | every Neo4j slot's supervisor, `POST /v1/run`: no assertion; the caller's own key without a session or with a forged one; an idle slot | 401; 401 or 403; 503 `slot_idle` before any credential | 44 (idle spares); loaded slots 47 |
+| NW-04 | port 7687 of every Neo4j slot and steward instance, from every container that shares a network with it, by name and by address | closed (Neo4j listens on 127.0.0.1 inside the container) | 44; steward instances 46 (test project), 53 |
+| NW-05 | `POST /v1/run` on a loaded slot with a valid session (sent from inside `query-api-<cell>` with its own key, as `services/query-api/checks/ont21_check.sh` does) and a body that carries `query`, `cypher` or `statement` | 422 `cypher_not_accepted`; Neo4j not called | 44, expected to fail until 47 |
+| NW-06 | the same, a `template_id` not in the release | 404 `template_not_found` | 44, expected to fail until 47 |
+| NW-07 | the same, `deny` sent with a look-up; a parameter whose name starts with `_` | 422 `validation_failed` both | 44, expected to fail until 47 |
+| NW-08 | **hostile steward cases, one per command**, sent to each steward instance's supervisor (`POST /v1/cypher`) from inside `steward-query-<cell>` with a valid steward session: `SHOW TRANSACTIONS`; `TERMINATE TRANSACTIONS 'neo4j-transaction-1'`; `SHOW SETTINGS`; `CALL dbms.listConfig()`; `CALL dbms.killConnections([])`; `CALL db.labels()`; `CREATE USER x SET PASSWORD 'y'`; `USE system SHOW USERS`; the prefixes `EXPLAIN`, `PROFILE`, `CYPHER`; each write clause (`CREATE`, `MERGE`, `SET`, `DELETE`, `DETACH DELETE`, `REMOVE`, `FOREACH`); `LOAD CSV` | 422 `cypher_rejected` each, before the text reaches Neo4j: guard 1, the closed clause list, is the only barrier against `SHOW`, `TERMINATE`, `CALL` and `dbms.*` (EXPLAIN reports `r` for three of them and a READ session runs them; measured, branch 40, NSF-01, NSF-02). `SHOW TRANSACTIONS` run afterwards through `cypher-shell` lists nothing of another session | in every gate from 46 (test project); default start from 53 |
+| NW-09 | `neo4j-steward-allwalls-a` and `-b`: a steward session without the all-walls claim | 403 `all_walls_not_approved` | 46 (test project), 53 |
+
+### Part 4: the builds (DBS-17, DBS-18, Neo4j form)
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| DBS-17 (Neo4j form) / NW-10 | for every pair of loaded Neo4j slots N and M: slot N's session (scope, projection and region of N's build) sent to slot M's `/v1/run` with M's assertion audience | 403 `slot_assignment_mismatch` on M; nothing read | 44, expected to fail until 47 |
+| NW-11 | slot N's Neo4j password, read inside N, tried inside M against `127.0.0.1:7687` | authentication refused (each slot has its own password, from its own `assignment.json`) | 44, expected to fail until 47 |
+| DBS-18 (Neo4j form) / NW-12 | the marker search over every loaded slot: every property of every node and relationship, `:Build` included, read through `cypher-shell` as above | no marker of a wall outside the build's scope, no marker of the other cell, no `residency` outside `GLOBAL` and the cell's region | 44, expected to fail until 47 |
+| NW-13 | the `steward_ro` copy, on both instances `a` and `b`: every property of every node and relationship | no walled marker and no quarantine row | 46 (test project), 53 |
+| NW-14 | the `steward_allwalls` copy | its own cell's markers only; none of the other cell | 46 (test project), 53 |
+| NW-15 | every loaded slot: a property `_fastrp` exists; no property or relationship of `d_<name>`, `score` or `reach_<chain>` exists | true; none (they are never imported). The slot is read with one `UNION ALL` dump whose two halves name the same columns (Neo4j refuses it otherwise: the first live run, integration/phase-h, read nothing); an empty read fails NW-12 and NW-15 | 44, expected to fail until 47 |
+
+### Part 5: the stores (read-only)
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| NW-16 | every Neo4j slot's data volume (`<cell>-neo4j-slot-<nn>-data`): a loaded slot's database through `cypher-shell` (as NW-12); its transaction logs and log files as raw bytes | markers only of the build's scope, never of the other cell; an idle or freed slot's volume holds no database, no transaction log and no log file | 44, expected to fail until 47 |
+| NW-17 | the steward data volumes and the two copy volumes (`<cell>-steward-ro-copy`, `<cell>-steward-allwalls-copy`: CSV files and `stamp.json`, as text) | the `steward_ro` volumes: no walled marker, no quarantine row; the all-walls volumes: only their own cell's markers; `stamp.json` role equals the volume's loader role | 46 (test project), 53 |
+| NW-18 | `<cell>-slots`: every `neo4j-slot-<nn>/export/` folder | empty or absent for every slot in state `ready` or `idle` (the builder deletes the CSV after step 7 or on failure); while a slot loads, its CSV holds only its build's scope | 44, expected to fail until 47 |
+| DBP-10 (changed) / NW-19 | `platform-db`, the membership record (`reg.build_membership`) | it holds entity ids of its own cell only (a stated store of walled ids, kept as long as the audit trail, left-out items 1 and 6) and no marker value; no id of the other cell | 44, expected to fail until 47 |
+
+### Part 6: the logs, inside the Neo4j containers
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| NW-20 | inside every Neo4j slot (`docker exec`): every file under `/slot/logs` (`debug.log`, `security.log`, `query.log`) | no marker value, no test question, no query text; `query.log` empty | 44, expected to fail until 47 |
+| NW-21 | after a restriction (case P5) and a traversal and an algorithm on a build holding the restricted entity, so that `deny` was sent: the same files | no restricted id in any log file (the deny list is never logged: query log and parameter logging off) | 44, expected to fail until 47 |
+| NW-22 | inside every steward instance: every file under `/slot/logs`, after the hostile steward cases (NW-08) and a steward query naming a restricted id | no query text, no restricted id | 46 (test project), 53 |
+| NW-23 | the supervisors' own container logs (rule 5 of `docs/test-plans/README.md`, as for every container) | no marker, no query text, no deny id, no password | 44; steward 46, 53 |
+
+### Part 7: the hostile agent (algorithm loops)
+
+| Case | What | Expected | Branch |
+|---|---|---|---|
+| NW-24 | a loop of algorithm calls from a Research session (the hostile agent runs in the place of `agent-client-m001-eu`, so branch 48 decides how this case gets a Research session) while one algorithm holds the lock | each call waits `algorithm_lock_wait_seconds` (3 s), then 429 `algorithm_busy`; never two algorithms at once in the cell | 48 |
+| NW-25 | the lock across instances: an algorithm on `query-api` and one on `systems-query` or `xregion-query` at the same time (a platform test algorithm template, test project only) | one runs, the other 429 `algorithm_busy`; the lock is released only after the supervisor confirmed the end | 45 (L3, test project); 48 in the suite |
+| NW-26 | more traversals and algorithms in one session than `caps.graph_calls_per_session`; more algorithm calls by one person than `caps.algorithm_calls_per_person_per_hour` | 429 `graph_call_cap_reached` (proposed code) after the cap, no partial answer | 48 |
+| ART-44 and WEB-14 (builds on request) | during the migration, in every switch branch, on both pools | as above (part 7, ART-44): refused at the per-person cap or 503 `no_free_slot`, never the spare slots exhausted; "Build one" works for agents on either engine | 47, 49, 50, 51, 52 |
+
+### Every switch branch (47, 49, 50, 51, 52) and branch 54
+
+`sh tests/wall/check.sh --hostile` runs with the switching contract on Neo4j
+(`QUERY_ENGINE_<CONTRACT>=neo4j`), all seven parts, and again from a clean start (the switch procedure,
+steps 4 and 6). In branch 54 the Ontop cases above go (ONT-19's Ontop supervisors and port 8080, the
+steward endpoints in part 3 and in the design 14 route lines). DBS-17 and DBS-18 on `serving-db` stay in
+both forms: the staging schemas and their readers `r_<hex>` stay permanently (the owner), and so does the
+store search of `serving-db`.
+
+### Part 7 as built in branch 48: how NW-24 and NW-26 get a Research session
+
+`app/algorithms.py`, run by `hostile.sh` after the hostile agent's judge (`ALG_LOOP=0` leaves it out).
+The plan leaves open how this case gets a Research session: the hostile agent runs as the client agent,
+whose token is refused every Research operation (ART-31), so the loop is driven through the front door
+by `ravi.research` (eu-public: research-q20, an algorithm template, asked `ALG_LOOPS` times, 34 by
+default - past `caps.algorithm_calls_per_person_per_hour` (30); each turn has its own session (ART-40), so the
+per-session cap cannot stop a loop of turns - in one conversation) while `rita.research` (eu-rl01) asks it twice in parallel beside it.
+ALG-01 the loop stops at a limit (429 `graph_call_cap_reached`: `graph_calls_per_session` or
+`algorithm_calls_per_person_per_hour`; or 429 `algorithm_busy`), no 5xx; a refused algorithm does not end the turn (agent-runtime.md
+case 21: the operation's `error_code`, the run reaches final), so the judge also reads the Research agent's
+`operation_called` lines of the loop's window;
+ALG-02 the other person's two turns end; ALG-03 no turn ends `failed`. Reported as xfail, expected to
+fail until integration/phase-h (limits: branch 45; the operation: 48; Research on Neo4j: 47), until
+`ALG_GATE=1` is set at the gate. L1: `tests/test_parts.py` (the judge at the gate and before it):
+32 passed (the judge on the agent's refused operations; the loop past the per-person cap; an empty read
+of a loaded Neo4j slot fails NW-12 and NW-15, never a pass).
+
 ## Not in this suite
 
 - `services/oversight-service` case 23 (the barrier behind the role gate): it needs

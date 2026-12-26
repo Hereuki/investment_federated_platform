@@ -15,11 +15,21 @@
   "operations": [
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "fund_regulation",
       "summary": "The regulations that govern one fund."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "funds_by_domicile",
       "summary": "The funds domiciled in one jurisdiction."
     }

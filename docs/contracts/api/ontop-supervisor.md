@@ -1,4 +1,11 @@
-# ontop-supervisor: the Ontop image (slots and steward endpoints)
+# ontop-supervisor: the Ontop image (slots and steward endpoints), until branch 54
+
+**Until branch 54.** Drawing 07 (Neo4j replaces the virtual graph, accepted 2026-12-25) replaces
+this contract by `api/neo4j-supervisor.md`. Every section below stays in force, as written, until
+branch 54 removes Ontop: the Ontop pool serves the agents that have not switched (it shrinks with each
+switch, branches 47 to 52: 10, 8, 6, 4, 3, then 2 spares), and the two steward endpoints serve the
+steward route until they leave the default start in branch 53. A switch is undone by reverting its
+merge, so nothing here is removed before branch 54.
 
 Terms used here:
 
@@ -14,7 +21,7 @@ Terms used here:
 - **Re-pointing**: making a slot serve another build, by stopping the child and starting it
   again with the new assignment. The container itself is not restarted.
 
-## 1. Purpose
+## 1. Purpose (until branch 54)
 
 The image `ifp/ontop` runs Ontop behind a supervisor. The supervisor admits a query only if the
 caller is a known platform service **and** the session token it carries matches what this
@@ -22,7 +29,7 @@ endpoint serves; this is a barrier independent of the query API's own checks. On
 listens on the loopback address only. The supervisor writes nothing, decides nothing about
 policy and holds no private key.
 
-## 2. Runs as
+## 2. Runs as (until branch 54)
 
 One image, three modes (`ONTOP_MODE`):
 
@@ -52,7 +59,7 @@ Who may call it (`topology.yaml`, `allowed_calls`), always with assertion + sess
 | `steward` | `steward-query` | `ontop-steward` | `ontop-steward` |
 | `steward-allwalls` | `steward-query` | `ontop-steward-allwalls` | `ontop-steward-allwalls` |
 
-## 3. Settings
+## 3. Settings (until branch 54)
 
 | Variable | Type | Default | Meaning |
 |---|---|---|---|
@@ -83,7 +90,7 @@ Who may call it (`topology.yaml`, `allowed_calls`), always with assertion + sess
 The supervisor refuses to start if `ONTOP_MODE` and `RECORD_DB_USER` do not go together
 (`steward` with `steward_ro`, `steward-allwalls` with `steward_allwalls`).
 
-## 4. The child process
+## 4. The child process (until branch 54)
 
 | Item | Value |
 |---|---|
@@ -111,7 +118,7 @@ Baked files per mode: slot - `/opt/ifp/generated/ontop/<mapping>/mapping.obda` a
 The files under `/tmp/ontop/` hold a password; they are mode `0600` and are deleted when the
 child stops. The password is never logged.
 
-## 5. Assignment file and re-pointing (slot mode)
+## 5. Assignment file and re-pointing (slot mode) (until branch 54)
 
 File: `SLOT_DIR/assignment.json`. Format and writer: `tokens.md`, section 6. The builder writes
 `assignment.json.tmp` and renames it, so the supervisor never reads half a file.
@@ -167,13 +174,13 @@ Re-pointing, step by step, on a new valid generation:
 Steward modes have no assignment file: the child is started once at start-up with the fixed
 role. Their probe is `ASK { ?s ?p ?o }`; any answer without an error passes.
 
-## 6. API
+## 6. API (until branch 54)
 
 The supervisor listens on port 8000. Errors have the platform's shape (`README.md`, 4.4) with
 `audit_ref` always null: the supervisor cannot reach `audit-service`. Refusals are logged as
 event `admission_refused` with the code and the caller, never with the query text.
 
-### 6.1 `POST /v1/sparql` - run one query
+### 6.1 `POST /v1/sparql` - run one query (until branch 54)
 
 Request (JSON):
 
@@ -244,7 +251,7 @@ Errors after admission:
 | 413 | `result_too_large` | the result is larger than `ONTOP_MAX_RESULT_BYTES` |
 | 503 | `slot_not_ready` | the state changed while the query ran (re-pointing): the result is thrown away |
 
-### 6.2 `GET /v1/status` - what this endpoint serves
+### 6.2 `GET /v1/status` - what this endpoint serves (until branch 54)
 
 Callers: the allowed callers of the mode. Credential: the assertion only (the builder asks
 before it has a build-test session). It returns no password and no data.
@@ -269,14 +276,14 @@ before it has a build-test session). It returns no password and no data.
 `wall_scope` are null. The builder treats a slot as ready for a build when `state` is `ready`
 **and** `generation` and `build_id` are the ones it wrote.
 
-### 6.3 `GET /healthz` and `GET /readyz`
+### 6.3 `GET /healthz` and `GET /readyz` (until branch 54)
 
 No credential. `GET /healthz`: 200 `{"status": "ok", "service": "ontop-slot-03", "cell": "eu"}`
 as soon as the supervisor listens. `GET /readyz`: checks `assignment` (false in state
 `assignment_invalid`) and `endpoint` (true in state `idle` or `ready`):
 200 `{"status": "ready", "checks": {"assignment": true, "endpoint": true}}`, else 503.
 
-## 7. Health check
+## 7. Health check (until branch 54)
 
 Docker's probe is a `bash` one-liner with built-ins only (`topology.yaml`,
 `conventions.healthchecks.ontop`): it asks `http://127.0.0.1:8000/readyz` and exits 0 on status
@@ -303,7 +310,7 @@ both checks `true`, as this contract says; the two steward modes answer `/readyz
 paths answer 501 `not_implemented`. Branch 14 replaces all of this with sections 6.1 to 6.3 as
 written. The image still holds `/opt/ifp/supervisor/healthcheck.py`; branch 14 removes it.
 
-## 8. Calls it makes, data, start-up, failure behaviour
+## 8. Calls it makes, data, start-up, failure behaviour (until branch 54)
 
 | Callee | How | When |
 |---|---|---|
@@ -324,7 +331,7 @@ assignment file and act on it; steward modes: start the child.
 | `public/keys.json` missing at start | the supervisor waits and retries; `/healthz` does not answer until it is read |
 | unknown `kid` in a token | the key index is read again (at most once every 5 seconds); still unknown: 401 `assertion_invalid` or `session_invalid` |
 
-## 9. Test plan
+## 9. Test plan (until branch 54)
 
 Unit tests run without Java (the child is replaced by a stub that answers on a loopback port);
 one integration test in the image build runs real Ontop against a PostgreSQL container.
@@ -360,13 +367,13 @@ one integration test in the image build runs real Ontop against a PostgreSQL con
 | 27 | status route | no password in the answer; session token not needed; caller list enforced |
 | 28 | logs | no query text, no password, no token |
 
-## 10. Dependency risk: accepted alerts and the reserved fall-back
+## 10. Dependency risk: accepted alerts and the reserved fall-back (until branch 54)
 
 The owner's decision on Ontop: accept it, pin the exact version, keep it on an internal network
 with no outside access, document the known alerts as accepted, and keep "translate at build
 time" as a fall-back. This section is where that is written down.
 
-### 10.1 Accepted alerts
+### 10.1 Accepted alerts (until branch 54)
 
 An **alert** here is a known weakness of the dependency that we decided to live with. Facts are
 those of the research report (checked 21 December 2026).
@@ -382,7 +389,7 @@ What stays true whatever the alerts are: a query reaches Ontop only as a compile
 on the steward endpoints, a checked read-only SPARQL query), the answer is only rows, and the
 rows a slot can read are fixed by the database role, not by Ontop.
 
-### 10.2 The reserved fall-back: translated SQL
+### 10.2 The reserved fall-back: translated SQL (until branch 54)
 
 If Ontop must be taken out of the answering path (a serious alert with no fix, or the project
 ending), the platform can run the SQL that Ontop produced at build time instead of asking Ontop
@@ -401,7 +408,7 @@ In this build the default start uses `ontop`. The committed release carries `tra
 at least the one operation of the equivalence test; carrying it for every template is the step
 to take when the fall-back is needed.
 
-## Choices made here
+## Choices made here (until branch 54)
 
 - One route, `POST /v1/sparql`, with a JSON request and the standard SPARQL JSON result passed
   back unchanged.

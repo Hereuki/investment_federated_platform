@@ -80,12 +80,14 @@ services:
     volumes:
       - {type: volume, source: slot-data, target: /slot}
 
-  # ---- an idle spare: the image's own command, no Java
+  # ---- an idle spare: tini and a sleeping shell, no Java (branch 40's figure; since branch 42 the
+  # image's entry point is the supervisor, so the measuring run names the old command)
   idle:
     <<: *hardened
     image: ifp-t40/neo4j-slot
     pull_policy: never
     profiles: [idle]
+    entrypoint: ["/usr/bin/tini", "-g", "--", "sh", "-c", "exec sleep infinity"]
     mem_limit: 256m
     networks: [t40]
 
@@ -97,6 +99,7 @@ services:
     profiles: [probe]
     mem_limit: 256m
     cpuset: ${PROBE_CPUSET:-0-63}
+    entrypoint: ["/usr/bin/tini", "--"]
     command: ["sh", "-c", "nproc; grep Cpus_allowed_list /proc/self/status"]
     network_mode: none
 

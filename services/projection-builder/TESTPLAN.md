@@ -67,3 +67,34 @@ left out, structural tests only, the retiring of expired builds, the command `ex
 (`checks/l2.sh`, step 6: BLD-18, BLD-19): pass (integration of phase D; the expected-failure mark is gone). The full path through the
 query API and ask-service: `services/query-api/checks/l2.sh` step 7b,
 `services/ask-service/checks/build_on_request_check.sh` (integration).
+
+## Branch 44 (drawing 07: publish to a Neo4j slot)
+
+Cases of `docs/test-plans/projection-builder.md`, BLD-26 to BLD-42, and contract cases 41 to 58 of
+`api/projection-builder.md`. The supervisor of the Neo4j slot is branch 42 (written in parallel): at
+L1 it is the stand-in `FakeGraphSlots` of `tests/test_neo4j_publish.py`, answering as
+`api/neo4j-supervisor.md` says (status route, `POST /v1/run`, the `_platform/` templates). Until
+branch 43 writes `generated/builder/<projection>.export.json`, the export plan is derived from the
+build plan (`app/graph.py`, `derive_export_plan`); a numeric column without a scale is then written as
+exact text and listed in the export manifest (`unscaled`).
+
+| Case | Level | Test | Status |
+|---|---|---|---|
+| BLD-26 export as `r_<hex>`, sorted, typed, no `d_`/`score`/`reach_`/`chunk`/`tick_slice`, same bytes twice; the manifest `export/_manifest.json` in the supervisor's form (entries `name` and `sha256`, exactly the CSV files, its SHA-256 the assignment's; the stand-in checks the same on load) | L1 (files); L2 with a fixture build | `test_bld_26_*` | L1 pass; L2 expected to fail until integration/phase-h |
+| BLD-27 `decimal_out_of_range`, nothing left in `export/` | L1 | `test_bld_27_*` | pass |
+| BLD-28 S1n, BLD-29 S2n, BLD-30 S3n/S4n, BLD-31 S5n to S8n | L1 (stand-in); L2 on a real slot; L3 | `test_bld_28_to_31_*`, `test_bld_31_*`; L2: ONT-87 of the slot L2 (`deploy/images/neo4j-slot/l2/builder_publish.py` runs this image's `graph_tests` against a real slot with the compiled `_platform/` templates) | L1 pass; L2 pass (fixture build A: none failed; doctored B: S1n and S2n); L3 on the stack |
+| BLD-32 a platform test build published to a Neo4j spare | L1 (stand-in); L3 | `test_bld_32_*` | L1 pass; L3 expected to fail until integration/phase-h |
+| BLD-33 the load fails: `slot_load_failed`; never ends: `slot_not_ready`; `export/` deleted | L1; L3 | `test_bld_33_*` | L1 pass; L3 expected to fail until integration/phase-h |
+| BLD-34 the builder and restrictions; the record is the build's own ids | L1; L2 | `test_bld_34_*` | L1 pass |
+| BLD-35 determinism on two slots (FastRP, partitions) | L3 | the builder's half (same bytes) in `test_bld_26_the_same_build_exported_twice_*` | L3 expected to fail until integration/phase-h |
+| BLD-36 a `both` build: both pools, one failure fails both | L1; L3 | `test_bld_36_*` | L1 pass; L3 on a test projection at integration, Research in 47 |
+| BLD-37 requested build per pool | L2 of registry-api (REG-21); L3 | registry `l2/tests/test_neo4j_pool.py::test_reg_21_*` | registry L2 |
+| BLD-38 rollback onto a Neo4j slot (export again) | L3 | - | expected to fail until integration/phase-h |
+| BLD-39 a freed Neo4j slot (switch, retire): released `?pool=neo4j`, idle file | L1; L3 (data volume emptied: the supervisor) | `test_bld_39_*` | L1 pass |
+| BLD-40 question tests on a Neo4j slot | L3 | - | expected to fail until 47 |
+| BLD-41 the build-test session audience on a Neo4j slot | L2 | - | expected to fail until integration/phase-h (the supervisor accepts `ontop-slot`) |
+| BLD-42 no password, no exported value, no membership id in logs and audit fields | L1 | `test_bld_42_*` | pass |
+| contract 57 reconciliation: stray `export/` deleted; a Neo4j slot file is never rewritten | L1 | `test_contract_57_*` | pass |
+
+L1 (`--target test`): 136 passed. The Ontop slot list is now read with `?pool=ontop` (`GET /v1/slots`
+lists both pools from branch 44).

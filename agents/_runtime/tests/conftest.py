@@ -68,14 +68,24 @@ def client(env):
 
 
 def team_layer(folder: str, agent: str = "risk") -> str:
-    """The files agents/<agent>/Dockerfile copies into /app (api/agent-runtime.md, 3)."""
+    """The files agents/<agent>/Dockerfile copies into /app, plus the runtime's policy data (api/agent-runtime.md, 3)."""
     shutil.copy(f"{TEST_DATA}/agents/{agent}/agent.yaml", f"{folder}/agent.yaml")
     for kind, name in (("contracts", f"{agent}.json"), ("mcp", f"{agent}.tools.json"),
                        ("openapi", f"{agent}.openapi.json"), ("instructions", f"{agent}.md"),
                        ("questions", f"{agent}.json")):
         os.makedirs(f"{folder}/generated/{kind}", exist_ok=True)
         shutil.copy(f"{TEST_DATA}/generated/{kind}/{name}", f"{folder}/generated/{kind}/{name}")
+    # The one file the runtime image itself adds under /app/generated (branch 45).
+    os.makedirs(f"{folder}/generated/policy", exist_ok=True)
+    shutil.copy("/app/generated/policy/data.json", f"{folder}/generated/policy/data.json")
     return folder
+
+
+def write_caps(path: str, caps: dict) -> str:
+    """A caps file as the image's build writes it: {"ifp": {"caps": {...}}}."""
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump({"ifp": {"caps": caps}}, handle)
+    return path
 
 
 def tool_schemas(agent: str = "risk") -> dict:
@@ -109,7 +119,9 @@ class World:
         from app.config import load_settings
 
         self.settings = load_settings()
-        self.runtime = main.Runtime(self.settings, team_dir=self.team_dir)
+        # The caps file the image extracts from generated/policy/data.json (policy/caps.yaml).
+        self.caps_file = write_caps(f"{root}/caps.json", {"agent_guided_max_operations": 4})
+        self.runtime = main.Runtime(self.settings, team_dir=self.team_dir, caps_file=self.caps_file)
         self.app = main.create_runtime_app(self.runtime)
         self.client = TestClient(self.app)
         self.client.__enter__()

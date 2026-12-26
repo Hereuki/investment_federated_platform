@@ -120,6 +120,13 @@ ROUTES = [
     ("builder", "POST", f"/v1/builds/{BUILD}/retire", None, {}),
     ("builder", "POST", "/v1/slots/3/release", None, {}),
     ("builder", "GET", "/v1/builds/due-for-retire", None, None),
+    # Drawing 07 (branch 44)
+    ("builds_and_slots", "GET", "/v1/slots", {"wall_scope": "eu-m001", "pool": "neo4j"}, None),
+    ("builder", "POST", "/v1/slots/1/release", {"pool": "neo4j"}, {}),
+    ("builder", "POST", f"/v1/builds/{BUILD}/reserve-slot", None, {"pool": "neo4j"}),
+    ("builder", "PUT", f"/v1/builds/{BUILD}/membership", None,
+     {"entity_ids": ["ISS-GL-0042"], "count": 1, "sha256": repo.membership_sha256(["ISS-GL-0042"])}),
+    ("restricted_membership", "POST", "/v1/builds/restricted-membership", None, {"build_ids": [BUILD]}),
 ]
 NOT_CALLERS = [(line, method, path, params, body, identity)
                for line, method, path, params, body in ROUTES
@@ -154,6 +161,8 @@ def test_the_routes_are_exactly_those_of_the_contract(parts):
         ("POST", "/v1/builds/{build_id}/fail"), ("POST", "/v1/builds/{build_id}/expire"),
         ("POST", "/v1/builds/{build_id}/retire"), ("POST", "/v1/slots/{slot_no}/release"),
         ("GET", "/v1/builds/due-for-retire"),
+        # Drawing 07 (branch 44): the membership record and the restricted-membership route.
+        ("PUT", "/v1/builds/{build_id}/membership"), ("POST", "/v1/builds/restricted-membership"),
     }
 
 
@@ -196,7 +205,8 @@ def test_every_caller_on_the_list_of_a_route_gets_past_the_list(call, parts, row
          fail=IfpError(404, "not_found", "x"), expire=IfpError(404, "not_found", "x"),
          retire=IfpError(404, "not_found", "x"), release_slot=IfpError(404, "not_found", "x"),
          add_restriction=IfpError(409, "approval_already_used", "x"),
-         remove_restriction=IfpError(404, "not_found", "x"))
+         remove_restriction=IfpError(404, "not_found", "x"),
+         write_membership=IfpError(404, "not_found", "x"), restricted_membership={BUILD: True})
     _, audit, _, keys = parts
     for identity in api.CALLERS[line]:
         headers = None
@@ -855,8 +865,10 @@ def test_a_switch_is_audited_before_the_commit(call, parts, rows, at_0841):
     switched = audit.of_type("build.switched")
     assert len(switched) == 1 and response.json()["audit_ref"] == switched[0]["event_id"]
     assert switched[0]["ids"] == {"build_id": BUILD, "wall_scope": "eu-m001"}
+    # membership_count from branch 44 (drawing 07): null for a build without a Neo4j slot
     assert switched[0]["fields"] == {"projection": "risk", "kind": "standing", "time_mode": "latest", "slot_no": 3,
-                                     "previous_build_id": "b_" + "1" * 32, "rollback": False}
+                                     "membership_count": None, "previous_build_id": "b_" + "1" * 32,
+                                     "rollback": False}
     assert response.json()["replaced"] == {"build_id": "b_" + "1" * 32, "slot_no": 2}
     assert database.transactions == [{"read_only": False, "outcome": "committed"}]
 

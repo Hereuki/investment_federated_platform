@@ -10,6 +10,9 @@ How concurrent changes are kept apart (isolation READ COMMITTED):
 - a claim takes a transaction-level advisory lock, so two claims never look at the queue at
   the same moment;
 - an idle slot is taken with FOR UPDATE SKIP LOCKED, so two reservations never take one slot;
+- the Neo4j pool (drawing 07, from branch 44) is the rows of reg.slot with pool 'neo4j' and
+  follows the same rules as the Ontop pool (until branch 54); a build that goes to both pools
+  locks its Ontop slot row before its Neo4j slot row;
 - restriction changes lock the one row of reg.cell_state;
 - the unique indexes of the migration hold whatever this code does: one live standing build
   per projection and scope, one build per slot, one claimed request, one open request per key.
@@ -38,6 +41,8 @@ from ifp_common.walls import WallScope
 from app.manifest import ManifestFacts
 from app.policy import Policy
 
+ENGINE_POOLS = {"ontop": ("ontop",), "both": ("ontop", "neo4j"), "neo4j": ("neo4j",)}
+
 # Transaction-level advisory locks: (LOCK_SPACE, n). The migration lock is the single key 7802.
 LOCK_SPACE = 7802
 LOCK_CLAIM = 1
@@ -47,8 +52,10 @@ BUILD_COLUMNS = (
     "b.build_id, b.projection, b.wall_scope, b.walls, b.region, b.kind, b.time_mode, b.as_of, b.known_at, "
     "b.cutoff, b.status, b.slot_no, b.manifest_sha256, b.synthetic, b.resident, b.items_outside_view, "
     "b.sources_left_out, b.request_id, b.created_at, b.published_at, b.live_at, b.retired_at, b.expires_at, "
-    "b.failure_code"
+    "b.failure_code, b.graph_slot_no"
 )
+# The two pools (drawing 07): the build column that names the build's slot of each pool.
+POOLS = {"ontop": "slot_no", "neo4j": "graph_slot_no"}
 REQUEST_SELECT = (
     "SELECT r.request_id, r.projection, r.wall_scope, r.kind, r.time_mode, r.as_of, r.known_at, r.requested_by, "
     "r.reason, r.requested_at, r.status, r.claimed_at, r.finished_at, r.build_id, r.refusal_code, "
@@ -196,12 +203,16 @@ async def get_build(conn, build_id: str, scope: WallScope | None) -> dict | None
     )
 
 
-async def slots(conn) -> list[dict]:
-    """Every slot, with the walls of the build it serves (for the wall filter)."""
+async def slots(conn, pool: str | None = None) -> list[dict]:
+    """Every slot (of one pool, or of both), with the walls of the build it serves (for the wall
+    filter). Ordered by pool (ontop first, until branch 54), then number."""
+    where, params = ("WHERE s.pool = %s ", [pool]) if pool else ("", [])
     return await _all(
         conn,
-        "SELECT s.slot_no, s.state, s.build_id, s.generation, s.updated_at, b.walls AS build_walls "
-        "FROM reg.slot s LEFT JOIN reg.build b ON b.build_id = s.build_id ORDER BY s.slot_no",
+        "SELECT s.pool, s.slot_no, s.state, s.build_id, s.generation, s.updated_at, b.walls AS build_walls "
+        f"FROM reg.slot s LEFT JOIN reg.build b ON b.build_id = s.build_id {where}"
+        "ORDER BY s.pool = 'neo4j', s.slot_no",
+        params,
     )
 
 
@@ -246,8 +257,13 @@ async def tables(conn) -> dict:
 # ------------------------------------------------------------------ the queue
 
 
-async def _idle_slots(conn) -> int:
-    return (await _one(conn, "SELECT count(*) AS n FROM reg.slot WHERE state = 'idle'"))["n"]
+async def _idle_slots(conn, pool: str = "ontop") -> int:
+    return (await _one(conn, "SELECT count(*) AS n FROM reg.slot WHERE pool = %s AND state = 'idle'", (pool,)))["n"]
+
+
+async def _idle_in_pools(conn, engines) -> int:
+    """The idle slots a build of these engines can count on: the fewest of its pools."""
+    return min([await _idle_slots(conn, pool) for pool in engines] or [0])
 
 
 async def _requested_since(conn, requested_by: str, since: datetime.datetime, *, without: str | None = None) -> int:
@@ -264,9 +280,11 @@ async def _requested_since(conn, requested_by: str, since: datetime.datetime, *,
 async def queue_request(conn, *, projection: str, wall_scope: str, kind: str, time_mode: str,
                         as_of: datetime.date | None, known_at: datetime.datetime | None, requested_by: str,
                         reason: str, only_if_no_live_build: bool, rebuild_if_older_than_seconds: int | None,
-                        cap_per_day: int, now: datetime.datetime) -> tuple[dict, bool]:
+                        cap_per_day: int, now: datetime.datetime,
+                        engines: tuple[str, ...] = ("ontop",)) -> tuple[dict, bool]:
     """Put a build in the queue (5.6). Returns (request, existing): existing is True when no
-    row was made because an open request, or the live build's request, answers the call."""
+    row was made because an open request, or the live build's request, answers the call.
+    The requested-build rule holds per pool: every pool the build goes to has 2 idle slots."""
     if kind == "standing":
         if only_if_no_live_build:
             live = await _one(
@@ -310,7 +328,7 @@ async def queue_request(conn, *, projection: str, wall_scope: str, kind: str, ti
         if await _requested_since(conn, requested_by, now - DAY) >= cap_per_day:
             raise IfpError(429, "queue_cap_reached",
                            "This person has asked for the daily number of views for an earlier date already.")
-        if await _idle_slots(conn) < 2:
+        if await _idle_in_pools(conn, engines) < 2:
             raise IfpError(503, "no_free_slot", "No slot is free for a view for an earlier date. Try again later.")
 
     if kind == "standing":
@@ -346,8 +364,10 @@ async def queue_request(conn, *, projection: str, wall_scope: str, kind: str, ti
     return await _request(conn, request_id), False
 
 
-async def claim(conn, policy: Policy, now: datetime.datetime) -> dict | None:
-    """The builder takes the next request (5.8). None when the queue is empty."""
+async def claim(conn, policy: Policy, now: datetime.datetime, engine_of=lambda projection: "ontop") -> dict | None:
+    """The builder takes the next request (5.8). None when the queue is empty. engine_of:
+    projection -> its engine (ontop, both, neo4j); the answer names it, and free_slots counts the
+    idle slots of the pools it publishes to."""
     await conn.execute("SELECT pg_advisory_xact_lock(%s, %s)", (LOCK_SPACE, LOCK_CLAIM))
     resumed = True
     request = await _one(conn, REQUEST_SELECT + "WHERE r.status = 'claimed' ORDER BY r.claimed_at LIMIT 1")
@@ -389,12 +409,15 @@ async def claim(conn, policy: Policy, now: datetime.datetime) -> dict | None:
     if request["kind"] == "requested":
         requested_today = await _requested_since(conn, request["requested_by"], now - DAY,
                                                  without=request["request_id"])
+    engine = engine_of(build["projection"])
+    free = min([await _idle_slots(conn, pool) for pool in ENGINE_POOLS[engine]])
     return {
         "request": request,
         "build_id": build["build_id"],
         "walls": sorted(build["walls"]),
         "region": build["region"],
-        "state": {"free_slots": await _idle_slots(conn), "requested_today": requested_today},
+        "engine": engine,
+        "state": {"free_slots": free, "requested_today": requested_today, "engine": engine},
         "resumed": resumed,
     }
 
@@ -426,35 +449,45 @@ async def refuse(conn, request_id: str, refusal_code: str, now: datetime.datetim
 # ------------------------------------------------------------------ slots
 
 
-async def reserve_slot(conn, build_id: str, now: datetime.datetime) -> dict:
-    """Give the build the idle slot with the lowest number (5.10)."""
+async def reserve_slot(conn, build_id: str, now: datetime.datetime, pool: str = "ontop",
+                       engines_of=lambda projection: ("ontop",)) -> dict:
+    """Give the build the idle slot with the lowest number of one pool (5.10). A build of two
+    pools reserves one after the other: the first moves it to testing, the second finds it there.
+    `engines_of`: projection -> the pools it publishes to (REGISTRY_ENGINE_<PROJECTION>)."""
     build = await _lock_build(conn, build_id)
-    rollback = build["status"] == "previous" and build["slot_no"] is None
-    if build["status"] != "building" and not rollback:
+    column = POOLS[pool]
+    if pool not in engines_of(build["projection"]):
+        raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
+    first = build["status"] == "building"
+    second = build["status"] == "testing" and build[column] is None
+    rollback = build["status"] == "previous" and build[column] is None
+    if not (first or second or rollback):
         raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
     # SKIP LOCKED: a slot another reservation is taking at this moment is not looked at, so
     # two reservations get two slots, and neither waits for the other.
     slot = await _one(
         conn,
-        "SELECT slot_no FROM reg.slot WHERE state = 'idle' ORDER BY slot_no LIMIT 1 FOR UPDATE SKIP LOCKED",
+        "SELECT slot_no FROM reg.slot WHERE pool = %s AND state = 'idle' ORDER BY slot_no LIMIT 1 "
+        "FOR UPDATE SKIP LOCKED",
+        (pool,),
     )
     if slot is None:
         raise conflict("no_free_slot", "No slot is free. Try again later.")
     taken = await _one(
         conn,
         "UPDATE reg.slot SET state = 'assigned', build_id = %s, generation = generation + 1, updated_at = %s "
-        "WHERE slot_no = %s AND state = 'idle' RETURNING slot_no, generation",
-        (build_id, now, slot["slot_no"]),
+        "WHERE pool = %s AND slot_no = %s AND state = 'idle' RETURNING slot_no, generation",
+        (build_id, now, pool, slot["slot_no"]),
     )
     await conn.execute(
-        "UPDATE reg.build SET slot_no = %s, status = CASE WHEN status = 'building' THEN 'testing' ELSE status END "
-        "WHERE build_id = %s",
+        f"UPDATE reg.build SET {column} = %s, "
+        "status = CASE WHEN status = 'building' THEN 'testing' ELSE status END WHERE build_id = %s",
         (taken["slot_no"], build_id),
     )
-    return taken
+    return {**taken, "pool": pool}
 
 
-async def release_slot(conn, slot_no: int, now: datetime.datetime) -> dict:
+async def release_slot(conn, slot_no: int, now: datetime.datetime, pool: str = "ontop") -> dict:
     """A slot becomes idle (5.13): a drained slot, or a slot that was reserved for a rollback
     that is not carried out (state `assigned`, its build `previous`).
 
@@ -462,13 +495,15 @@ async def release_slot(conn, slot_no: int, now: datetime.datetime) -> dict:
     live requested build that has not expired, keeps its slot whatever the slot's state is.
     The build row is locked before the slot row, like everywhere else.
     """
-    seen = await _one(conn, "SELECT state, build_id FROM reg.slot WHERE slot_no = %s", (slot_no,))
+    column = POOLS[pool]
+    seen = await _one(conn, "SELECT state, build_id FROM reg.slot WHERE pool = %s AND slot_no = %s", (pool, slot_no))
     if seen is None:
         raise not_found()
     if seen["build_id"] is None:
         raise conflict("slot_state_conflict", SLOT_STATE_MESSAGE)  # idle already
     build = await _lock_build(conn, seen["build_id"])
-    slot = await _one(conn, "SELECT slot_no, state, build_id FROM reg.slot WHERE slot_no = %s FOR UPDATE", (slot_no,))
+    slot = await _one(conn, "SELECT slot_no, state, build_id FROM reg.slot WHERE pool = %s AND slot_no = %s FOR UPDATE",
+                      (pool, slot_no))
     if slot["build_id"] != build["build_id"]:
         # Released (and maybe taken by another build) while this call waited for the build row.
         raise conflict("slot_state_conflict", SLOT_STATE_MESSAGE)
@@ -479,31 +514,34 @@ async def release_slot(conn, slot_no: int, now: datetime.datetime) -> dict:
     if rollback_given_up:
         # The tables know one way to idle: through draining. No question was ever sent to this
         # slot for this build (the build was not live), so there is nothing to wait for.
-        await conn.execute("UPDATE reg.slot SET state = 'draining', updated_at = %s WHERE slot_no = %s", (now, slot_no))
+        await conn.execute("UPDATE reg.slot SET state = 'draining', updated_at = %s WHERE pool = %s AND slot_no = %s",
+                           (now, pool, slot_no))
     await conn.execute(
-        "UPDATE reg.build SET slot_no = NULL WHERE build_id = %s AND slot_no = %s", (build["build_id"], slot_no)
+        f"UPDATE reg.build SET {column} = NULL WHERE build_id = %s AND {column} = %s", (build["build_id"], slot_no)
     )
     return await _one(
         conn,
         "UPDATE reg.slot SET state = 'idle', build_id = NULL, generation = generation + 1, updated_at = %s "
-        "WHERE slot_no = %s RETURNING slot_no, generation",
-        (now, slot_no),
+        "WHERE pool = %s AND slot_no = %s RETURNING slot_no, generation",
+        (now, pool, slot_no),
     )
 
 
 async def _drain_slot_of(conn, build: dict, now: datetime.datetime) -> None:
-    if build["slot_no"] is not None:
-        await conn.execute(
-            "UPDATE reg.slot SET state = 'draining', updated_at = %s "
-            "WHERE slot_no = %s AND build_id = %s AND state = 'assigned'",
-            (now, build["slot_no"], build["build_id"]),
-        )
+    """The build's slot in each pool starts to drain (the Ontop row first, as everywhere)."""
+    for pool, column in POOLS.items():
+        if build.get(column) is not None:
+            await conn.execute(
+                "UPDATE reg.slot SET state = 'draining', updated_at = %s "
+                "WHERE pool = %s AND slot_no = %s AND build_id = %s AND state = 'assigned'",
+                (now, pool, build[column], build["build_id"]),
+            )
 
 
 # ------------------------------------------------------------------ builds
 
 
-async def lock_build_for_publish(conn, build_id: str, *, rollback: bool) -> dict:
+async def lock_build_for_publish(conn, build_id: str, *, rollback: bool, engines_of=lambda projection: ("ontop",)) -> dict:
     """The build row, locked, if it may be published now: testing, or - for a rollback - a
     previous build that has a reserved slot. A build that never reached its tests is refused.
 
@@ -512,16 +550,35 @@ async def lock_build_for_publish(conn, build_id: str, *, rollback: bool) -> dict
     build made live on it would lose its slot. The row returned carries "slot_generation".
     """
     build = await _lock_build(conn, build_id)
-    slot = None
-    if build["status"] == ("previous" if rollback else "testing") and build["slot_no"] is not None:
-        slot = await _one(
-            conn,
-            "SELECT state, generation FROM reg.slot WHERE slot_no = %s AND build_id = %s FOR UPDATE",
-            (build["slot_no"], build_id),
-        )
-    if slot is None or slot["state"] != "assigned":
+    if build["status"] != ("previous" if rollback else "testing"):
         raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
-    return {**build, "slot_generation": slot["generation"]}
+    # Every pool of the build holds a reserved slot for it (drawing 07: both while its agent
+    # switches); a build of the Neo4j pool has its complete membership record.
+    generations = []
+    engines = engines_of(build["projection"])
+    for pool in ("ontop", "neo4j"):
+        if pool not in engines:
+            continue
+        column = POOLS[pool]
+        slot = None
+        if build[column] is not None:
+            slot = await _one(
+                conn,
+                "SELECT state, generation FROM reg.slot WHERE pool = %s AND slot_no = %s AND build_id = %s FOR UPDATE",
+                (pool, build[column], build_id),
+            )
+        if slot is None or slot["state"] != "assigned":
+            raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
+        generations.append(slot["generation"])
+    membership_count = None
+    if build["graph_slot_no"] is not None:
+        record = await _one(conn, "SELECT count FROM reg.build_member_set WHERE build_id = %s", (build_id,))
+        if record is None:
+            raise conflict("membership_missing", "The build has no membership record.")
+        membership_count = record["count"]
+    # One number for one pool (as before); "<ontop>/<neo4j>" for two.
+    generation = generations[0] if len(generations) == 1 else "/".join(str(g) for g in generations)
+    return {**build, "slot_generation": generation, "membership_count": membership_count}
 
 
 async def switch(conn, build: dict, manifest: dict, sha256: str, facts: ManifestFacts, *, ttl_hours: int,
@@ -535,14 +592,15 @@ async def switch(conn, build: dict, manifest: dict, sha256: str, facts: Manifest
     if build["kind"] == "standing":
         old = await _one(
             conn,
-            "SELECT build_id, slot_no FROM reg.build WHERE status = 'live' AND time_mode = 'latest' "
+            "SELECT build_id, slot_no, graph_slot_no FROM reg.build WHERE status = 'live' AND time_mode = 'latest' "
             "AND projection = %s AND wall_scope = %s AND build_id <> %s FOR UPDATE",
             (build["projection"], build["wall_scope"], build["build_id"]),
         )
         if old is not None:
             await conn.execute("UPDATE reg.build SET status = 'previous' WHERE build_id = %s", (old["build_id"],))
             await _drain_slot_of(conn, old, now)
-            replaced = {"build_id": old["build_id"], "slot_no": old["slot_no"]}
+            replaced = {"build_id": old["build_id"], "slot_no": old["slot_no"],
+                        "graph_slot_no": old["graph_slot_no"]}
     expires_at = now + datetime.timedelta(hours=ttl_hours) if build["kind"] == "requested" else None
     try:
         await conn.execute(
@@ -626,7 +684,7 @@ async def retire(conn, build_id: str, now: datetime.datetime) -> dict:
         raise conflict("build_is_live", "The build is live.")
     if build["status"] in ("building", "testing"):
         raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
-    if build["slot_no"] is not None:
+    if build["slot_no"] is not None or build["graph_slot_no"] is not None:
         raise conflict("slot_state_conflict", "The build still holds a slot.")
     await conn.execute(
         "UPDATE reg.build SET retired_at = %s, status = CASE WHEN status = 'failed' THEN 'failed' ELSE 'retired' END "
@@ -705,3 +763,51 @@ async def remove_restriction(conn, *, restriction_id: str, approval_id: str, req
     )
     await _touch_restrictions(conn, now)
     return await _restriction(conn, restriction_id)
+
+
+# ------------------------------------------------------------------ the membership record (drawing 07)
+
+
+def membership_sha256(entity_ids: list[str]) -> str:
+    """SHA-256 of the ids joined by one line feed, UTF-8 (5.16)."""
+    return hashlib.sha256("\n".join(entity_ids).encode("utf-8")).hexdigest()
+
+
+async def write_membership(conn, build_id: str, entity_ids: list[str], count: int, sha256: str,
+                           now: datetime.datetime) -> dict:
+    """5.16: write the build's entity ids once. The same ids again: 200, nothing changes."""
+    if entity_ids != sorted(set(entity_ids)) or count != len(entity_ids) or sha256 != membership_sha256(entity_ids):
+        raise IfpError(422, "membership_mismatch", "The ids are not sorted and unique, or the count or hash does not match.")
+    build = await _lock_build(conn, build_id)
+    recorded = await _one(conn, "SELECT count, sha256 FROM reg.build_member_set WHERE build_id = %s", (build_id,))
+    if recorded is not None:
+        if recorded["sha256"] == sha256 and recorded["count"] == count:
+            return {"build_id": build_id, "count": count, "sha256": sha256}
+        raise conflict("membership_already_recorded", "The membership record of this build was written before.")
+    if build["status"] not in ("building", "testing"):
+        raise conflict("build_state_conflict", BUILD_STATE_MESSAGE)
+    if entity_ids:
+        await conn.execute(
+            "INSERT INTO reg.build_membership (build_id, entity_id) SELECT %s, unnest(%s::text[])",
+            (build_id, entity_ids),
+        )
+    await conn.execute(
+        "INSERT INTO reg.build_member_set (build_id, count, sha256, recorded_at) VALUES (%s, %s, %s, %s)",
+        (build_id, count, sha256, now),
+    )
+    return {"build_id": build_id, "count": count, "sha256": sha256}
+
+
+async def restricted_membership(conn, build_ids: list[str]) -> dict[str, bool | None]:
+    """5.17: for each build, True if its membership record holds an entity of a restriction in
+    force, False if not, None if it has no record."""
+    rows = await _all(
+        conn,
+        "SELECT s.build_id, EXISTS ("
+        "  SELECT 1 FROM reg.restriction r, jsonb_array_elements(r.entities) AS e, reg.build_membership m "
+        "  WHERE r.removed_at IS NULL AND m.build_id = s.build_id AND m.entity_id = e->>'id') AS holds "
+        "FROM reg.build_member_set s WHERE s.build_id = ANY(%s)",
+        (list(build_ids),),
+    )
+    found = {row["build_id"]: bool(row["holds"]) for row in rows}
+    return {build_id: found.get(build_id) for build_id in build_ids}

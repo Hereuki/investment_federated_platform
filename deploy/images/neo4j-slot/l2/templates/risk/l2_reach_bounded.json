@@ -1,0 +1,28 @@
+{
+ "contract": "risk",
+ "operation": "l2_reach_bounded",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42; the compiler writes real ones from branch 43",
+ "kind": "traversal",
+ "engines": [
+  "neo4j"
+ ],
+ "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH p = (s:Issuer {id: $issuer})-[:SUPPLIES*1..4]->(x:Issuer)\nWHERE all(n IN nodes(p) WHERE NOT n.id IN $deny)\nRETURN DISTINCT x.id AS node ORDER BY node LIMIT 101",
+ "cypher_parameters": [
+  {
+   "name": "issuer",
+   "encoder": "entity",
+   "scale": null
+  }
+ ],
+ "deny": true,
+ "node_cap": 100,
+ "size_rule": null,
+ "traversal": {
+  "form": "bounded",
+  "seed": "issuer",
+  "frontier_column": null,
+  "step": null
+ },
+ "algorithm": null
+}

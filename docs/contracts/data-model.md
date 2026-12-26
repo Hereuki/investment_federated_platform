@@ -83,8 +83,8 @@ Rules that hold everywhere:
 | `ingest_writer` | LOGIN | `ingest-batch` | `rec.*`, `ts.series_value`: INSERT, SELECT. `quarantine.rejected_record`: INSERT. `ctl.wall`: SELECT only. `ctl.data_product`: INSERT, SELECT. `ctl.ingest_batch`: INSERT, SELECT, UPDATE |
 | `tick_writer` | LOGIN | `tick-ingest` | `ts.tick`: INSERT, SELECT. `quarantine.rejected_record`: INSERT. `ctl.wall`, `ctl.data_product`: SELECT |
 | `builder_reader` | LOGIN | `projection-builder` | `rec.*`, `ts.*`: SELECT under RLS (2.5). EXECUTE on `ctl.count_outside_scope`. `ctl.data_product`: SELECT |
-| `steward_ro` | LOGIN | `ontop-steward` | SELECT on the `stw.*` views except `stw.rejected_record`, and SELECT on the tables of `rec` and `ts` under them (2.9); RLS shows it only rows with `walls = '{}'` |
-| `steward_allwalls` | LOGIN | `ontop-steward-allwalls` | SELECT on every `stw.*` view including `stw.rejected_record`, and SELECT on the tables of `rec` and `ts` under them (2.9); RLS shows it every row. No right on `quarantine.*` itself |
+| `steward_ro` | LOGIN | `ontop-steward` (until branch 54; it leaves the default start in branch 53); `steward-loader-ro` (from branch 46) | SELECT on the `stw.*` views except `stw.rejected_record`, and SELECT on the tables of `rec` and `ts` under them (2.9); RLS shows it only rows with `walls = '{}'` |
+| `steward_allwalls` | LOGIN | `ontop-steward-allwalls` (until branch 54; it leaves the default start in branch 53); `steward-loader-allwalls` (from branch 46) | SELECT on every `stw.*` view including `stw.rejected_record`, and SELECT on the tables of `rec` and `ts` under them (2.9); RLS shows it every row. No right on `quarantine.*` itself |
 
 Database settings made at first start: `ALTER DATABASE record SET ifp.region = '<REGION>'`
 (`EU` or `US`, from `IFP_REGION`); every LOGIN role gets `statement_timeout = '60s'`.
@@ -390,7 +390,16 @@ reads `quarantine.rejected_record` with the rights of its owner `record_owner`, 
 `quarantine` or `ctl`. A direct read of `rec.holding` by `steward_ro` is allowed by the grant and
 limited by the same RLS policy, so it shows nothing the view does not.
 
-Ontop reads these views through the generated steward mapping and lenses.
+Ontop reads these views through the generated steward mapping and lenses (until branch 54).
+
+From branch 46 the two steward loaders of drawing 07 read the same views, each as its own role
+(`steward-loader-ro` as `steward_ro`, `steward-loader-allwalls` as `steward_allwalls`), and write
+a copy for the Neo4j steward instances (`generated-layout.md`, 7.3, the steward export;
+`api/jobs.md`). The roles and grants above do not change: row-level security decides which rows a
+copy holds, as it decides today which rows a steward endpoint reads. A copy freezes the current
+slice at load time (`:as_of` = the load date, `:known_at` = the load time); every steward answer
+shows that time. The load stamp of a copy records `current_user` of the loader's session, so a
+steward instance can refuse a copy made under the other role.
 
 ---
 
@@ -404,7 +413,7 @@ Ontop reads these views through the generated steward mapping and lenses.
 | `build_owner` | NOLOGIN | nobody; owns every locked build | owner of locked schemas and tables |
 | `builder` | LOGIN | `projection-builder` | CREATE on database `serving`; owns a build schema until it is locked; EXECUTE on the functions in 3.2 |
 | `build_verifier` | LOGIN | `projection-builder`, for the independent publish check only | member of `pg_read_all_data`; no write right anywhere |
-| `r_<32 hex>` | LOGIN, CONNECTION LIMIT 8 | the build's Ontop slot and the query API instance | USAGE on its own schema, SELECT on its tables; `search_path` = its schema; `default_transaction_read_only = on`; `statement_timeout = '30s'` |
+| `r_<32 hex>` | LOGIN, CONNECTION LIMIT 8 | the build's Ontop slot (until branch 54) and the query API instance; from branch 44 also the builder's export to a Neo4j slot, and from branch 45 the query API's deny expansion and algorithm lock (below) | USAGE on its own schema, SELECT on its tables; `search_path` = its schema; `default_transaction_read_only = on`; `statement_timeout = '30s'` |
 
 Server settings: `max_connections = 200`, shared memory 256 MB (Compose `shm_size`).
 Extension `vector` is created in database `serving` at first start, in schema `public`. A
@@ -453,7 +462,8 @@ wall scope; and, signed in as the new `r_<hex>`, that every other build schema r
 Notes:
 
 - `n_` and `e_` rows are the rows selected by the rule of 2.8, one per entity or pair, so plain
-  primary and foreign keys hold and Ontop reads them from the database by itself.
+  primary and foreign keys hold and Ontop (until branch 54) reads them from the database by
+  itself; the export to Neo4j sorts by these keys.
 - An `n_` table has only the property columns the projection's contract has for the class
   (`terms.properties`, `generated-layout.md`, 4.2). An `e_` table has one column per attribute
   of the relation.
@@ -461,8 +471,9 @@ Notes:
   ontology is checked at ingestion and applied when a value is written into an envelope
   (`generated-layout.md`, 2.4).
 - `d_<name>`, `score` and `reach_<chain>` have no ontology terms in the first build: no
-  template reads them.
-- `build_identity` is mapped to the ontology term `ifp:Build`; every template joins it (see
+  template reads them. They are never imported into Neo4j (3.5).
+- `build_identity` is mapped to the ontology term `ifp:Build` (the Ontop mapping, until branch 54);
+  in a Neo4j slot it is the one `:Build` node (3.5). Every template joins or matches it (see
   `generated-layout.md`), and the query API probes it on every request.
 - `synthetic` is true only if every row of `source_stamp` is synthetic. `resident` is true if any
   business row has `residency <> 'GLOBAL'`.
@@ -512,6 +523,51 @@ for an earlier date. `built_at` is the moment the publish tests passed; the regi
 same value as `reg.build.published_at`, and every `built_at` shown to a caller or a person
 (envelope, receipt, contexts list) is this value. `sources_left_out` is an array of data
 product ids.
+
+### 3.5 The staging schema and the Neo4j slot (drawing 07; from branch 44)
+
+The build schema of 3.3 **stays** (the owner's decision, drawing 07: "the staging schema stays
+permanently"). With the Neo4j engine it has four jobs:
+
+| Job | Who, as which role |
+|---|---|
+| **The load source.** After `ctl.lock_build`, the builder reads the `n_`, `e_` and `build_identity` tables as the build's reader `r_<hex>` (it has no right left as `builder`), sorted by their primary keys, and writes them as CSV into the slot's `export/` folder on `<cell>-slots` (the export plan, `generated-layout.md`, 7.6). The slot imports them; the builder deletes the CSV after load step 7 or on failure | `projection-builder` as `r_<hex>` |
+| **The build's second barrier copy.** The `walls_in_scope` constraint, the independent recount as `build_verifier` and the refusal of `r_<hex>` on every other schema still hold for the staging copy. The Neo4j copy gets its own wall recount, residency check and `:Build` check through the supervisor (publish tests, `api/projection-builder.md`), because a CSV import has no constraint | `projection-builder` |
+| **What the query API reads besides the slot**: `chunk` (vectors), `tick_slice` (series slices), `source_stamp`, `withheld_count`, the SQL identity probe on `build_identity` (step 12), and the deny expansion (`generated-layout.md`, 7.13) | the query API instances as `r_<hex>` |
+| **The algorithm lock**: `pg_try_advisory_xact_lock(hashtextextended('ifp.algorithm.<cell>', 0))`, taken in a transaction on a dedicated connection (not from the pool) and released when that transaction ends, after the supervisor confirmed the algorithm's end (`api/query-api.md`). An advisory lock needs no table and no right beyond `CONNECT`; it is one lock for the whole database, whichever reader holds it | `query-api`, `systems-query`, `xregion-query` as `r_<hex>` |
+| **The parity suite and the publish tests** compare the slot's answers with staging (`tests/parity/TESTPLAN.md`) | the test containers, the builder |
+
+Connections of one reader, within `CONNECTION LIMIT 8`: at most 4 from the query API's pool and
+1 dedicated lock connection (only while an algorithm runs), and 1 for the builder's export (only
+before the build is served). While the build's agent switches, its Ontop slot (until branch 54)
+also holds its pool, which keeps 1 connection open when no query reaches it (`jdbc.pool.initialSize`)
+and grows to 4 only while the contract still runs on `ontop` (until branch 54), when no algorithm can run.
+
+**What is imported into Neo4j, and what is not**:
+
+| Table | In the slot |
+|---|---|
+| `n_<class>` | nodes with the class's label (`ifp:Holding` -> `:Holding`), property `id` and the property columns; decimals as scaled integers (below) |
+| `e_<relation>` | relationships of the relation's type (`ifp:holdsInstrument` -> `:HOLDS_INSTRUMENT`), with `weight` and the attribute columns; a link is a relationship, never a node |
+| the tag columns `walls`, `residency`, `valid_from`, `valid_to`, `known_at`, `source` | properties `walls`, `residency`, `validFrom`, `validTo`, `knownAt`, `source` on every node and relationship |
+| `build_identity` | the one `:Build` node: `buildId`, `projection`, `wallScope`, `region`, `asOf`, `knownAt` |
+| `d_<name>`, `score`, `reach_<chain>` | **never imported**: build-time derived results, and `score` holds centrality; no build-time influence escapes the restriction rule, and no centrality is served |
+| `chunk`, `tick_slice`, `source_stamp`, `manifest`, `withheld_count` | not imported: the platform operations and the envelope read them on staging |
+
+The **ontology-to-label map** that fixes these names is a generated file,
+`generated/graph/label_map.json` (`generated-layout.md`, 7.13): per class the label, the build
+table and per property the Neo4j property, the column, the type and the decimal scale; per
+relation the type, the build table, both ends and the attributes; the tag properties; the
+`:Build` node; the platform property `_fastrp` (the FastRP vector written at load step 4); and the
+list of tables that are not imported.
+
+**Scaled decimals and their range.** A `numeric` column of a decimal property or attribute is
+exported as the integer value x 10^scale (`ifp:scale`, `generated-layout.md`, 2.4): `weight_pct`
+4.5 at scale 1 is 45. Neo4j stores a signed 64-bit INTEGER, so a value whose scaled form is
+below -9,223,372,036,854,775,808 or above 9,223,372,036,854,775,807 cannot be stored: the export
+fails the build with `failure_code` `decimal_out_of_range` before anything is written to the
+slot, and the live build stays live. `weight` (`double precision`) stays a float; it is never
+an envelope value.
 
 ---
 
@@ -581,7 +637,8 @@ Dynamic state only. Contracts, templates and policy are baked into images.
 | `known_at` | `timestamptz` | |
 | `cutoff` | `timestamptz` | |
 | `status` | `text` NOT NULL | `'building'`, `'testing'`, `'live'`, `'previous'`, `'retired'`, `'failed'`. A row is created as `'building'` when the builder claims a request; waiting is a state of the request (`reg.build_request.status = 'queued'`), not of a build |
-| `slot_no` | `integer` | 1-10 while `testing`, `live` or draining; else NULL |
+| `slot_no` | `integer` | the slot of the Ontop pool (until branch 54): 1-10 while `testing`, `live` or draining; else NULL. After its agent's switch a build has `slot_no` NULL. From branch 54 it takes the Neo4j slot number |
+| `graph_slot_no` | `integer` | from branch 44: the slot of the Neo4j pool, 1 to `REGISTRY_GRAPH_SLOT_COUNT`, while `testing`, `live` or draining; else NULL. While its agent switches a build has both numbers. Goes in branch 54 (its value moves to `slot_no`) |
 | `manifest` | `jsonb` | section 3.4 |
 | `manifest_sha256` | `text` | |
 | `synthetic`, `resident` | `boolean` | |
@@ -595,15 +652,44 @@ Partial unique index: at most one row with `status = 'live'` per
 (`projection`, `wall_scope`, `time_mode = 'latest'`). At most one `previous` build per pair is
 kept for rollback.
 
-`reg.slot` (ten rows, `slot_no` 1-10):
+`reg.slot` (ten rows, `slot_no` 1-10, until branch 44; from branch 44 one row per slot of each
+pool: `REGISTRY_SLOT_COUNT` rows of pool `ontop` (until branch 54) and `REGISTRY_GRAPH_SLOT_COUNT` rows of pool
+`neo4j`, the sizes of the migration states in `api/registry-api.md`):
 
 | Column | Type | Notes |
 |---|---|---|
-| `slot_no` | `integer` PRIMARY KEY | |
+| `pool` | `text` NOT NULL DEFAULT `'ontop'` | from branch 44: `'ontop'` (until branch 54) or `'neo4j'`. The primary key becomes (`pool`, `slot_no`). From branch 54 only `'neo4j'` rows remain |
+| `slot_no` | `integer` NOT NULL | 1 .. the pool's size; with `pool` the primary key |
 | `state` | `text` NOT NULL | `'idle'`, `'assigned'`, `'draining'` |
 | `build_id` | `text` REFERENCES `reg.build` | NULL when idle |
 | `generation` | `bigint` NOT NULL DEFAULT 0 | equals `generation` in the slot's assignment file |
-| `updated_at` | `timestamptz` NOT NULL | |
+| `updated_at` | `timestamptz` NOT NULL |
+
+The slot identity is derived, not stored: `ontop-slot-<nn>` for pool `ontop` (until branch 54),
+`neo4j-slot-<nn>` for pool `neo4j` (the registry returns it as `slot_identity` and
+`graph_slot_identity`, `api/registry-api.md`).
+
+`reg.build_membership` (from branch 44; the membership record of drawing 07):
+
+| Column | Type | Notes |
+|---|---|---|
+| `build_id` | `text` NOT NULL REFERENCES `reg.build` | |
+| `entity_id` | `text` NOT NULL | one entity id the build holds (every `id` of its `n_` tables); business ids are unique across classes |
+| | | PRIMARY KEY (`build_id`, `entity_id`); index on `entity_id` |
+
+Written once per build, at publish, by `PUT /v1/builds/{build_id}/membership` (caller
+`projection-builder`); a second write of the same build is refused. `reg.build_member_set` holds
+one row per written build: `build_id` PRIMARY KEY, `count` `integer` NOT NULL, `sha256` `text`
+NOT NULL (of the sorted ids, one per line), `recorded_at` `timestamptz` NOT NULL. The registry
+answers the restricted-membership route (`POST /v1/builds/restricted-membership`, yes or no per
+build) from these rows and `reg.restriction`.
+
+**Retention and erasure.** A build's rows are kept as long as the audit trail keeps that build's
+envelopes (left-out item 1: everything is kept until compliance sets a period), not until the
+build is retired: `restriction_check` judges stored envelopes of retired builds from them. This
+table is a store of walled entity ids of every scope of the cell. It is named in the erasure item
+(left-out item 6: the designed erasure process must cover it) and is searched by the barrier
+suite's store search (part 5, the platform database). Up to 50,000 ids per build (`build_row_cap`). |
 
 `reg.build_request` (the queue):
 
@@ -918,3 +1004,11 @@ tables. Nothing else connects. The realm `ifp` is imported from the image at fir
   on the tables under the security-invoker views; `source_stamp.quality_score` and
   `last_loaded_at` may be NULL; a standing build's `:as_of` is `IFP_DEMO_DATE` when set; a series
   window ends at the newest point not later than `:as_of`; the ID token is not stored.
+- Branch 41 (drawing 07): the staging schema of every build stays and is the load source of its
+  Neo4j slot, read as the build's own reader after the lock; `d_`, `score`, `reach_`, `chunk`
+  and `tick_slice` are never imported; decimals are exported as scaled 64-bit integers and a value
+  out of range fails the build (`decimal_out_of_range`); the algorithm lock is an advisory lock in
+  `serving-db`, taken by the query API instances as a build's reader.
+- Branch 41: the registry gets two slot pools (`reg.slot.pool`), `graph_slot_no` on a build, and
+  the membership record (`reg.build_membership`, `reg.build_member_set`), kept as long as the
+  audit trail and covered by the erasure item and the store search.

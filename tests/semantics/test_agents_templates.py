@@ -16,9 +16,13 @@ semlib.require_folder("agents")
 
 TEMPLATES = agentlib.all_templates()
 IDS = [f"{agent}/{operation}" for agent, operation in TEMPLATES]
+# The checks that read or run the .rq: the look-ups only. Traversal and algorithm templates have
+# no SPARQL form (layout 4.4, "Three kinds"); the compiler and test_agents_cypher.py check them.
+SPARQL = agentlib.sparql_templates()
+SPARQL_IDS = [f"{agent}/{operation}" for agent, operation in SPARQL]
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=IDS)
+@pytest.mark.parametrize(("agent", "operation"), SPARQL, ids=SPARQL_IDS)
 def test_template_follows_every_rule(agent, operation):
     """SELECT or ASK only, no open path, no SERVICE, contract terms only, blanks = parameters, result fits."""
     findings = agentlib.check_template(
@@ -27,7 +31,7 @@ def test_template_follows_every_rule(agent, operation):
     assert not findings, f"agents/{agent}/templates/{operation}:\n{agentlib.report(findings)}"
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=IDS)
+@pytest.mark.parametrize(("agent", "operation"), SPARQL, ids=SPARQL_IDS)
 def test_template_parses_and_runs_with_sample_values(agent, operation):
     """With a sample value in every blank the query parses, has no blank left and runs."""
     spec = agentlib.template_spec(agent, operation)
@@ -46,7 +50,7 @@ def test_template_description_holds_no_sql_and_no_code(agent, operation):
     assert not findings, f"agents/{agent}/templates/{operation}.yaml:\n{agentlib.report(findings)}"
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=IDS)
+@pytest.mark.parametrize(("agent", "operation"), SPARQL, ids=SPARQL_IDS)
 def test_template_orders_its_rows(agent, operation):
     """Every SELECT template ends with an ORDER BY, so a cut at the limit is the same every time.
 
@@ -65,7 +69,7 @@ def test_template_orders_its_rows(agent, operation):
     assert last[1:] in unique, f"the last key of the ORDER BY, {last}, is not the subject or an entity column"
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=IDS)
+@pytest.mark.parametrize(("agent", "operation"), SPARQL, ids=SPARQL_IDS)
 def test_template_shows_the_entity_it_was_asked_about(agent, operation):
     """Every entity parameter comes back as an entity column of the same name.
 
@@ -84,7 +88,7 @@ def test_template_shows_the_entity_it_was_asked_about(agent, operation):
             )
 
 
-@pytest.mark.parametrize(("agent", "operation"), TEMPLATES, ids=IDS)
+@pytest.mark.parametrize(("agent", "operation"), SPARQL, ids=SPARQL_IDS)
 def test_every_decimal_column_has_its_scale(agent, operation):
     """A decimal is written with the fixed scale of the property it is bound to (section 2.4)."""
     spec = agentlib.template_spec(agent, operation)

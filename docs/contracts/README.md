@@ -10,8 +10,11 @@ changed first, in the same branch. A contract never describes how a service work
 
 ## 1. The platform in one page
 
-The platform answers investment questions from one shared knowledge graph. The graph is
-*virtual*: the data stays in PostgreSQL tables, and a translator (Ontop) reads them as a graph.
+The platform answers investment questions from one shared knowledge graph. The record stays in
+PostgreSQL tables. Until branch 54 the graph is *virtual*: a translator (Ontop, until branch 54)
+reads the build tables as a graph. Drawing 07 (decided 2026-12-25, `docs/design/decisions.md` 4a)
+replaces it, one agent at a time from branch 47: each live build is loaded into its own Neo4j
+instance (a *Neo4j slot*), and the steward route reads two steward copies of the record in Neo4j.
 Five AI agents (Research, Risk, Client, Trading, Ops) each see only their own cut of that graph.
 
 Three kinds of limit are enforced in several independent places:
@@ -54,7 +57,7 @@ Shared contracts. Read them in this order.
 | `README.md` | this index, the fixed conventions, what every HTTP API shares, the glossary |
 | `topology.yaml` | the single source for what runs: services, images, networks, volumes, memory limits, start-up order, the complete list of allowed calls, the wiring variables of each service |
 | `topology.md` | the same in words: one table per zone, the start-up order, the allowed calls |
-| `tokens.md` | every credential: service assertion, Keycloak token, session token, signed envelope, approval record, per-build database credentials, demo secrets; the helper functions of `libs/ifp_common` |
+| `tokens.md` | every credential: service assertion, Keycloak token, session token, signed envelope, approval record, per-build database credentials and the Neo4j slot's assignment, demo secrets; the helper functions of `libs/ifp_common` |
 | `data-model.md` | every database: roles and rights, tables and columns, the record-table pattern, row-level security, the point-in-time rule, the build schema, the audit trail |
 | `generated-layout.md` | the source files teams write (ontology, data products, agents, policy, systems) and the files the compiler generates from them; the compiler's commands |
 | `demo-world.md` | the synthetic world: walls, wall scopes, standing builds, demo users, data products, planted cases with exact ids and expected results, test questions |
@@ -76,7 +79,9 @@ service and job of `topology.yaml` (named without the cell suffix) to its contra
 | `opa` (decision inputs and results) | access | `api/opa-policy.md` |
 | `agent-<agent>-<scope>` (the run protocol between `ask-service`, the agent and the gateway) | agent | `api/agent-runtime.md` |
 | `projection-builder` | serving | `api/projection-builder.md` |
-| `ontop-slot-<nn>`, `ontop-steward`, `ontop-steward-allwalls` (the supervisor) | serving, steward | `api/ontop-supervisor.md` |
+| `ontop-slot-<nn>`, `ontop-steward`, `ontop-steward-allwalls` (the supervisor; until branch 54) | serving, steward | `api/ontop-supervisor.md` (until branch 54) |
+| `neo4j-slot-<nn>`, `neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`, `neo4j-steward-allwalls-b` (the Neo4j supervisor, slot mode and steward mode; from branch 44 and 46) | serving, steward | `api/neo4j-supervisor.md` |
+| `steward-loader-ro`, `steward-loader-allwalls` (from branch 46) | steward | `api/jobs.md` |
 | `embedding` | serving | `api/embedding.md` |
 | `first-builds` | serving | `api/jobs.md`, section 5 |
 | `ingest-batch` | record | `api/ingest.md`, part A |
@@ -98,6 +103,14 @@ service and job of `topology.yaml` (named without the cell suffix) to its contra
 | test containers (`e2e`, `wall-tests`, `contract-tests`, `agent-hostile`) | test | the "Test plan" section of each contract; wiring in `topology.yaml` |
 
 `CHANGES-AFTER-REVIEW.md` lists what the review of these contracts found and what was changed.
+
+**Neo4j replaces the virtual graph (branch 41).** The contracts describe the target of drawing
+07 and the migration states (two engines and two slot pools side by side, delivery plan phase
+H). Whatever names Ontop, SPARQL, `.rq` files or the translator is marked "until branch 54",
+the branch that removes them. The test plans of the change: `docs/test-plans/neo4j-supervisor.md`
+(from `ontop-supervisor.md`, which stays until branch 54), `docs/test-plans/steward-loader.md`, `tests/parity/TESTPLAN.md`,
+and new cases in `schema-compiler.md`, `query-api.md`, `projection-builder.md`,
+`registry-api.md`, `db-serving.md` and `tests/wall/TESTPLAN.md`.
 
 Where two files could both say something, the shared file wins, in the order of the first table.
 
@@ -136,7 +149,7 @@ line of the brief, the row says so.
 | Models | Local language model `Qwen/Qwen3-4B-GGUF`, file `Qwen3-4B-Q4_K_M.gguf`, served by `ghcr.io/ggml-org/llama.cpp:server` (pinned by digest) with tool calling (`--jinja`), thinking switched off. How thinking is off (the flag `--reasoning-budget 0` alone still let answers begin with thinking-style prose): the server starts with `--reasoning off` and `--chat-template-kwargs '{"enable_thinking":false}'`, so the model's template closes an empty think block before the answer; `--reasoning-format deepseek` moves any thought that still appears out of the answer text into `reasoning_content`; the gateway sends `chat_template_kwargs: {"enable_thinking": false}` with every request and never uses `reasoning_content` or a `<think>` block as answer text (`api/llm-gateway.md`, 7.2). Embedding model `BAAI/bge-small-en-v1.5` (384 dimensions), served by `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. Both are fetched once by `model-fetch` into the volume `models`, with pinned checksums |
 | Plan modes | The agent runtime has two. `model`: the model chooses tools (hosted model). `guided`: the runtime picks the best-matching approved templates and asks the model only to write the answer from the signed envelopes (local model). Both produce the same events, envelopes and audit records |
 | Model routes | `LOCAL_ROUTE=llama` by default, `LOCAL_ROUTE=stub` for tests and weak machines. The hosted route is on only when `ANTHROPIC_API_KEY` is set |
-| Images | `pgvector/pgvector:1.0.0-pg18`, `ontop/ontop:5.5.0`, `quay.io/keycloak/keycloak:26.8.4`, `openpolicyagent/opa:1.23.3`, `caddy:2.11`, `node:26-alpine`, `python:3.13-slim`, `apache/kafka:4.4.0`, `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. An image is named by a version tag, in `topology.yaml` and in every `FROM` line. Only an image whose single tag moves is named by digest: `ghcr.io/ggml-org/llama.cpp:server`, whose digest and the day it was resolved are fields of its entry in `topology.yaml`. A version tag can be pushed again by its publisher; this demo accepts that (a stated limit), and what is installed on top of an image is pinned exactly |
+| Images | `pgvector/pgvector:1.0.0-pg18`, `ontop/ontop:5.5.0` (until branch 54), `neo4j:5.26.35-community` by digest with GDS 2.13.16 by checksum (`ifp/neo4j-slot`, from branch 44; built and pushed nowhere: `pull_policy: never`, decision 4a, GPLv3 inside one legal entity), `quay.io/keycloak/keycloak:26.8.4`, `openpolicyagent/opa:1.23.3`, `caddy:2.11`, `node:26-alpine`, `python:3.13-slim`, `apache/kafka:4.4.0`, `ghcr.io/ggml-org/llama.cpp:server`, `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. An image is named by a version tag, in `topology.yaml` and in every `FROM` line. Only an image whose single tag moves is named by digest: `ghcr.io/ggml-org/llama.cpp:server`, whose digest and the day it was resolved are fields of its entry in `topology.yaml`. A version tag can be pushed again by its publisher; this demo accepts that (a stated limit), and what is installed on top of an image is pinned exactly |
 | One command | `docker compose up --build` in the repository root starts everything, cross-region totals included. There is no second command. One Compose project, `ifp` |
 
 ## 4. What every in-house HTTP API shares
@@ -236,6 +249,26 @@ Codes any service may return:
 | 503 | `identity_unavailable` | Keycloak's public keys cannot be fetched and none are cached |
 | 503 | `<callee>_unavailable` | any other called service cannot be reached; `<callee>` is its name with `-` written as `_`: `registry_api_unavailable`, `llm_gateway_unavailable` |
 
+Codes of drawing 07 (Neo4j), used by several contracts from branch 42 to 46. Each is defined
+where named; they are listed here so that no two contracts give one code two meanings:
+
+| Status | Code | Returned by | When |
+|---|---|---|---|
+| 409 | `derived_withheld` | query API instances | an answer built on the FastRP embeddings, on a build whose membership record holds an entity restricted now (`api/query-api.md`, 4.3) |
+| 409 | `operation_budget_spent` | Neo4j supervisor, passed on by the query API | an algorithm did not finish within `caps.graph_budget_seconds`; no partial result |
+| 413 | `algorithm_too_large` | Neo4j supervisor, passed on by the query API | the projection an algorithm needs is above its size rule, or GDS's memory guard refused |
+| 429 | `algorithm_busy` | query API instances | another algorithm holds the cell's algorithm lock for longer than `caps.algorithm_lock_wait_seconds` |
+| 429 | `graph_call_cap_reached` | query API instances | the session's traversals and algorithms, or the person's algorithms in the last hour, reached their cap |
+| 404 | `template_not_found` | Neo4j supervisor, slot mode | the template id is not in the release baked into the slot |
+| 422 | `cypher_not_accepted` | Neo4j supervisor, slot mode | a request body carries query text (`query`, `cypher` or `statement`): a slot runs compiled templates only |
+| 422 | `cypher_rejected` | Neo4j supervisor, steward mode | a steward query failed a guard (the closed clause list, the EXPLAIN type, the read-only run); `steward-query` answers it as 422 `query_not_allowed` |
+| 502 | `neo4j_error` | Neo4j supervisor | Neo4j answered with an error that is none of the above, or broke the connection; its message is never passed on |
+| 503 | `slot_loading` | Neo4j supervisor | the slot is between load steps 1 and 6; nothing is admitted before step 7 |
+| 503 | `run_unconfirmed` | Neo4j supervisor | Neo4j did not end a call within `RUN_CONFIRM_SECONDS` after its transaction timeout; the supervisor stops and restarts Neo4j |
+| 503 | `steward_copy_unavailable` | `steward-query` | no instance of the asked steward copy is ready |
+| 409 | `membership_already_recorded` | `registry-api` | a build's membership record is written a second time |
+| 422 | `membership_mismatch` | `registry-api` | the membership record's count or hash does not match its ids |
+
 Every other code belongs to one service and is defined in that service's contract.
 
 ### 4.5 Logs
@@ -315,7 +348,17 @@ Words are used with exactly these meanings in every contract.
 | Manifest | the document stored with a build that says exactly what went into it: data cut-off, versions of spec, policy, mapping and embedding model |
 | Mandate | a client's investment assignment. Each mandate is a wall |
 | Ontology | the shared vocabulary of classes, relations and properties in which the graph is described |
-| Ontop | the translator that turns a graph query (SPARQL) into SQL over PostgreSQL tables. It is what makes the graph "virtual" |
+| Ontop | until branch 54: the translator that turns a graph query (SPARQL) into SQL over PostgreSQL tables. It is what makes the graph "virtual". Replaced by Neo4j slots, one agent at a time (drawing 07) |
+| Canonical community id | the smallest member id of a community found by an algorithm, so that two loads of one build name it the same |
+| Cypher | Neo4j's query language. Teams write look-ups and traversals in parameterised Cypher, which the compiler parses and checks; stewards write free-form read-only Cypher |
+| FastRP | fast random projection: a node embedding GDS writes once into a Neo4j slot at load (step 4), with a fixed seed. The only build-time value in a slot |
+| GDS | Graph Data Science, Neo4j's algorithm library (Community edition, at most 4 threads; run single-threaded here) |
+| Kind (of an operation) | `graph` (a look-up), `traversal` (reach and paths of unknown depth) or `algorithm` (communities, similarity; written by the compiler) |
+| Membership record | the entity ids of one build, sent by the builder at publish and kept by the registry as long as the audit trail keeps that build's envelopes |
+| Neo4j slot | one container per live build from drawing 07: a supervisor in front of one Neo4j instance listening on 127.0.0.1 only |
+| Parity suite | every approved operation run on Ontop (until branch 54) and on Neo4j over the same build, every value compared with no tolerance (`tests/parity/`) |
+| Scaled integer | a decimal stored as value x 10^scale in Neo4j, which has no decimal type; the scale is in the compiler's label map |
+| Steward copy | the record (rows behind no wall, or every row and the quarantine) loaded into a Neo4j steward instance; each copy has an active and a standby instance |
 | Operation | one approved, named query with typed parameters, for example `fund_holding_weight`. Agents can call operations and nothing else |
 | Oversight | what compliance officers do: approve, restrict, look up audit references, request erasure |
 | Plan mode | how an agent run decides which operations to call: `model` or `guided` (section 3) |
@@ -327,7 +370,7 @@ Words are used with exactly these meanings in every contract.
 | Record tables | the append-only tables that are the system of record of a cell. A correction is a new row; nothing is updated or deleted |
 | Region | `EU` or `US` |
 | Registered system | another internal system (a dashboard, a notebook) allowed to call the query API through the systems door |
-| Registry | the service that knows which builds exist, which are live, which slot serves each, and which entities are restricted |
+| Registry | the service that knows which builds exist, which are live, which slot serves each, which entities each build held (the membership record), and which entities are restricted |
 | Release fingerprint | hashes of the policy, contracts, mappings and ontology an image was built with. Written to the audit trail at every start |
 | Residency | where a row may be stored: `GLOBAL` (both cells) or one region |
 | Restricted list | a list of issuers about which a team holds inside information. Each list is a wall |
@@ -337,15 +380,15 @@ Words are used with exactly these meanings in every contract.
 | Semantic contract | what an agent (or a registered system) may use: classes, relations, operations, guarantees |
 | Service assertion | a short signed statement, valid for 60 seconds and one use, in which a service says who it is and which path it is calling |
 | Session | the platform's permission for one run: one person, one agent, one wall scope, one region, one time pair. Closed when the answer is filed |
-| Slot | one Ontop container. Each live build is served by exactly one slot |
+| Slot | one container that serves one live build: an Ontop slot (until branch 54) or a Neo4j slot. While its agent switches, a build has one of each |
 | Standing build | a build that always exists: eight per cell |
 | Standing notice | the notice every view shows once any restriction exists in the cell and its build is older than the restriction |
 | Steward | a data steward: checks data quality and lineage through the steward route |
-| Steward route | free-form read-only queries over the record tables in place. No agent, no build |
+| Steward route | free-form read-only queries for stewards. No agent, no build. SPARQL over the record tables in place (Ontop, until branch 54); from branch 53 Cypher over the two steward copies |
 | Stub model | a built-in stand-in for a language model, for tests and weak machines. It can choose an operation; it cannot invent fact values |
 | Synthetic | invented data. A build is stamped synthetic only if every data product in it is registered synthetic |
 | Systems door | `api-door-<cell>`: the separate way in for registered systems |
-| Template | the query behind an operation, written in SPARQL with typed blanks |
+| Template | the query behind an operation: SPARQL with typed blanks (`.rq`, until branch 54), or parameterised Cypher (`.cypher`; an algorithm template is a subgraph type, an algorithm and parameters, and the compiler writes its Cypher) |
 | Time pair | as-of plus known-at, or the word `latest` |
 | Turn | one question and its answer inside a conversation. A conversation is pinned to one working context and one time pair |
 | Wall | an information barrier around one mandate or one restricted list. A row carries the set of walls it lies behind; an empty set means "behind no wall" |

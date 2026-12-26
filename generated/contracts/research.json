@@ -16,64 +16,178 @@
     {
       "aggregate": true,
       "cross_region": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "instrument_count",
       "summary": "Number of instruments in this view."
     },
     {
       "aggregate": true,
       "cross_region": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_count",
       "summary": "Number of issuers in this view."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_count_by_sector",
       "summary": "Number of issuers in this view in each sector."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "traversal",
+      "name": "issuer_customer_reach",
+      "summary": "Customers of one issuer at any depth down the supply chain."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_deal_events",
       "summary": "Deal events that target one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_esg",
       "summary": "ESG scores of one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_instruments",
       "summary": "Instruments one issuer has issued."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_macro_sensitivities",
       "summary": "Macro indicators one issuer moves with."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_officers",
       "summary": "Board members and officers of one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_peers",
       "summary": "Peers of one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_profile",
       "summary": "Sector node and country of one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "algorithm",
+      "name": "issuer_similar_by_embedding",
+      "summary": "Issuers similar to one issuer by their graph embedding (model-derived)."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "algorithm",
+      "name": "issuer_similar_by_neighbours",
+      "summary": "Issuers similar to one issuer by shared neighbours."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "traversal",
+      "name": "issuer_supplier_reach",
+      "summary": "Suppliers of one issuer at any depth of its supply chain."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_suppliers",
       "summary": "Suppliers of one issuer."
     },
     {
       "aggregate": false,
+      "engines": [
+        "neo4j",
+        "ontop"
+      ],
+      "kind": "graph",
       "name": "issuer_suppliers_of_suppliers",
       "summary": "Suppliers of the suppliers of one issuer (the second step of its supply chain)."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "algorithm",
+      "name": "issuer_supply_community",
+      "summary": "The supply communities of the issuers of this view."
+    },
+    {
+      "aggregate": false,
+      "engines": [
+        "neo4j"
+      ],
+      "kind": "algorithm",
+      "name": "issuer_supply_paths",
+      "summary": "Supply paths from one issuer to another."
     }
   ],
   "owner": "research-team",

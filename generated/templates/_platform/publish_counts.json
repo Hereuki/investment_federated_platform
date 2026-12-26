@@ -1,0 +1,22 @@
+{
+  "algorithm": null,
+  "contract": "_platform",
+  "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (n) UNWIND labels(n) AS name\nRETURN 'label' AS kind, name, count(*) AS n\nUNION ALL\nMATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH ()-[r]->()\nRETURN 'type' AS kind, type(r) AS name, count(*) AS n",
+  "cypher_parameters": [],
+  "deny": false,
+  "engines": [
+    "neo4j"
+  ],
+  "kind": "graph",
+  "node_cap": null,
+  "operation": "publish_counts",
+  "platform_slots": [
+    "_build_id",
+    "_projection",
+    "_wall_scope",
+    "_region"
+  ],
+  "size_rule": null,
+  "traversal": null,
+  "version": "1.0.0"
+}

@@ -161,6 +161,101 @@
         "us"
       ],
       "expect": {
+        "operation": "issuer_supplier_reach",
+        "parameters": {
+          "issuer": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q16",
+      "question": "Which issuers are in the supply chain of Halcyon Robotics AG, at any depth?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_customer_reach",
+        "parameters": {
+          "issuer": "ISS-GL-0005"
+        }
+      },
+      "id": "research-q17",
+      "question": "Which issuers does Meridian Power SA supply, directly or further down the chain?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_supplier_reach",
+        "parameters": {
+          "issuer": "ISS-GL-0020"
+        }
+      },
+      "id": "research-q18",
+      "question": "How deep does the supply chain of Caldova Power SpA go?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_supply_paths",
+        "parameters": {
+          "source": "ISS-GL-0005",
+          "target": "ISS-GL-0042"
+        }
+      },
+      "id": "research-q19",
+      "question": "How do the supplies of Meridian Power SA reach Halcyon Robotics AG?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing",
+        "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
         "operation": "issuer_suppliers",
         "parameters": {
           "issuer": "ISS-GL-0042"
@@ -177,6 +272,73 @@
         "publish_test",
         "routing",
         "suggestion"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_supply_community",
+        "parameters": {}
+      },
+      "id": "research-q20",
+      "question": "Which issuers are in the same supply community as Halcyon Robotics AG?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_similar_by_neighbours",
+        "parameters": {
+          "node": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q21",
+      "question": "Which issuers are most similar to Northwind Energy SE by shared neighbours?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
+      ]
+    },
+    {
+      "cells": [
+        "eu",
+        "us"
+      ],
+      "expect": {
+        "operation": "issuer_similar_by_embedding",
+        "parameters": {
+          "node": "ISS-GL-0001"
+        }
+      },
+      "id": "research-q22",
+      "question": "Which issuers have a graph embedding close to that of Northwind Energy SE?",
+      "scopes": [
+        "public",
+        "rl01"
+      ],
+      "time": "latest",
+      "use": [
+        "publish_test",
+        "routing"
       ]
     },
     {

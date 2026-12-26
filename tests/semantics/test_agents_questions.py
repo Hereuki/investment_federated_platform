@@ -21,7 +21,9 @@ def _specs(agent):
 
 
 def _queries(agent):
-    return {operation: agentlib.template_text(agent, operation) for operation in agentlib.template_names(agent)}
+    """The .rq texts: look-ups only (a traversal or an algorithm has no SPARQL form)."""
+    return {operation: agentlib.template_text(agent, operation)
+            for owner, operation in agentlib.sparql_templates() if owner == agent}
 
 
 def _name(question):

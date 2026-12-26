@@ -1,0 +1,145 @@
+{
+ "projection": "risk",
+ "version": "1.0.0",
+ "note": "hand-written L2 fixture of branch 42 (generated-layout.md 7.6 form)",
+ "nodes": [
+  {
+   "build_table": "n_fund",
+   "label": "Fund",
+   "file": "nodes_Fund.csv",
+   "order_by": [
+    "id"
+   ]
+  },
+  {
+   "build_table": "n_portfolio",
+   "label": "Portfolio",
+   "file": "nodes_Portfolio.csv",
+   "order_by": [
+    "id"
+   ]
+  },
+  {
+   "build_table": "n_issuer",
+   "label": "Issuer",
+   "file": "nodes_Issuer.csv",
+   "order_by": [
+    "id"
+   ]
+  },
+  {
+   "build_table": "n_instrument",
+   "label": "Instrument",
+   "file": "nodes_Instrument.csv",
+   "order_by": [
+    "id"
+   ]
+  },
+  {
+   "build_table": "n_holding",
+   "label": "Holding",
+   "file": "nodes_Holding.csv",
+   "order_by": [
+    "id"
+   ]
+  }
+ ],
+ "relationships": [
+  {
+   "build_table": "e_has_portfolio",
+   "type": "HAS_PORTFOLIO",
+   "file": "rels_HAS_PORTFOLIO.csv",
+   "order_by": [
+    "src_id",
+    "dst_id"
+   ]
+  },
+  {
+   "build_table": "e_held_in",
+   "type": "HELD_IN",
+   "file": "rels_HELD_IN.csv",
+   "order_by": [
+    "src_id",
+    "dst_id"
+   ]
+  },
+  {
+   "build_table": "e_holds",
+   "type": "HOLDS",
+   "file": "rels_HOLDS.csv",
+   "order_by": [
+    "src_id",
+    "dst_id"
+   ]
+  },
+  {
+   "build_table": "e_issued_by",
+   "type": "ISSUED_BY",
+   "file": "rels_ISSUED_BY.csv",
+   "order_by": [
+    "src_id",
+    "dst_id"
+   ]
+  },
+  {
+   "build_table": "e_supplies",
+   "type": "SUPPLIES",
+   "file": "rels_SUPPLIES.csv",
+   "order_by": [
+    "src_id",
+    "dst_id"
+   ]
+  }
+ ],
+ "build_node": {
+  "build_table": "build_identity",
+  "label": "Build",
+  "file": "nodes_Build.csv"
+ },
+ "not_exported": [
+  "chunk",
+  "score"
+ ],
+ "import": {
+  "id_type": "string",
+  "array_delimiter": ";",
+  "ignore_empty_strings": true,
+  "threads": 1,
+  "max_off_heap_memory": "256m"
+ },
+ "constraints": [
+  {
+   "label": "Fund",
+   "property": "id",
+   "kind": "unique"
+  },
+  {
+   "label": "Portfolio",
+   "property": "id",
+   "kind": "unique"
+  },
+  {
+   "label": "Issuer",
+   "property": "id",
+   "kind": "unique"
+  },
+  {
+   "label": "Instrument",
+   "property": "id",
+   "kind": "unique"
+  },
+  {
+   "label": "Holding",
+   "property": "id",
+   "kind": "unique"
+  }
+ ],
+ "fastrp": {
+  "property": "_fastrp",
+  "embedding_dimension": 256,
+  "random_seed": 42,
+  "concurrency": 1,
+  "node_labels": "all",
+  "relationship_types": "all"
+ }
+}

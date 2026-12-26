@@ -183,7 +183,7 @@ def retire(registry: Registry, build_id: str) -> None:
         fail(what, why(answer) if answer.status_code != 200 else "status " + answer.json()["status"])
 
     what = "the slot is idle again"
-    slots = registry.call("GET", "/v1/slots")
+    slots = registry.call("GET", "/v1/slots", params={"pool": "ontop"})
     if slots.status_code == 200 and slot_no is not None:
         slot = [item for item in slots.json()["items"] if item["slot_no"] == slot_no][0]
         if slot["state"] == "idle" and slot["build_id"] is None:

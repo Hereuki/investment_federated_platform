@@ -1,0 +1,118 @@
+# The compiler's Cypher L2 cases (branch 43; docs/test-plans/schema-compiler.md):
+#   CMP-54  the deny expansion of a contract run on a fixture build schema in PostgreSQL;
+#   CMP-63  an OPTIONAL MATCH traversal step whose neighbour is in $deny, on a real Neo4j 5.26;
+#   and every compiled team-Cypher text of the L1 fixtures accepted by Neo4j's own parser (EXPLAIN).
+#
+# A throw-away Compose project: its own name, no published port, no bind mount, memory limits on
+# every container, one Neo4j instance. Run it with compiler/l2/cypher/run.sh, which builds, runs the
+# tests and removes everything again. The project name is ifp-t43-l2; set L2_PROJECT for another copy.
+# The passwords are for this throw-away project only.
+#
+# The Neo4j here is the stock image of the slot's version without GDS (the algorithm texts need the
+# slot image and its supervisor: CMP-61, expected to fail until branch 42 and integration/phase-h).
+
+name: ${L2_PROJECT:-ifp-t43-l2}
+
+x-passwords: &passwords
+  POSTGRES_PASSWORD: throw-away-pg-record
+  IFP_PW_RECORD_OWNER: throw-away-record-owner
+  IFP_PW_INGEST_WRITER: throw-away-ingest-writer
+  IFP_PW_TICK_WRITER: throw-away-tick-writer
+  IFP_PW_BUILDER_READER: throw-away-builder-reader
+  IFP_PW_STEWARD_RO: throw-away-steward-ro
+  IFP_PW_STEWARD_ALLWALLS: throw-away-steward-allwalls
+
+services:
+  python-base:
+    image: ${L2_PROJECT:-ifp-t43-l2}/python-base
+    pull_policy: build
+    build:
+      context: ../../..
+      dockerfile: deploy/images/python-base/Dockerfile
+    scale: 0
+    network_mode: none
+
+  image-postgres:
+    image: ${L2_PROJECT:-ifp-t43-l2}/postgres
+    pull_policy: build
+    build:
+      context: ../../..
+      dockerfile: deploy/images/postgres/Dockerfile
+    scale: 0
+    network_mode: none
+
+  staging-db:
+    image: ${L2_PROJECT:-ifp-t43-l2}/postgres
+    pull_policy: never
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql, /var/lib/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    mem_limit: 256m
+    environment:
+      <<: *passwords
+      IFP_DB_ROLE: record
+      IFP_REGION: EU
+    networks: [test]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+      start_interval: 2s
+    depends_on:
+      image-postgres: {condition: service_started}
+
+  neo4j:
+    image: neo4j:5.26.35-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+    pull_policy: missing
+    restart: "no"
+    mem_limit: 1024m
+    environment:
+      NEO4J_AUTH: neo4j/throw-away-neo4j-pw
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 64m
+      NEO4J_db_logs_query_enabled: "OFF"
+    tmpfs: [/data, /logs]
+    networks: [test]
+    healthcheck:
+      test: [CMD-SHELL, "cypher-shell -u neo4j -p throw-away-neo4j-pw 'RETURN 1' >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 120s
+      start_interval: 3s
+
+  test:
+    image: ${L2_PROJECT:-ifp-t43-l2}/test
+    pull_policy: build
+    build:
+      context: ../../..
+      dockerfile: compiler/l2/cypher/Dockerfile
+      additional_contexts:
+        "ifp/python-base": "service:python-base"
+    profiles: [test]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      IFP_PW_RECORD_OWNER: throw-away-record-owner
+      STAGING_DB_HOST: staging-db
+      NEO4J_URL: http://neo4j:7474
+      NEO4J_PASSWORD: throw-away-neo4j-pw
+    networks: [test]
+    depends_on:
+      staging-db: {condition: service_healthy}
+      neo4j: {condition: service_healthy}
+
+networks:
+  test:
+    internal: true

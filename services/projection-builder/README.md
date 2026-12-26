@@ -68,7 +68,8 @@ Environment variables only (`app/config.py`); the contract's table, section 3. D
 `SLOT_DRAIN_SECONDS` 30, `BUILDER_EMBED_BATCH` 32 (1 to 32), `BUILDER_MAX_ATTEMPTS` 3,
 `IFP_DEMO_DATE` not set (today; the Compose files give `2026-12-18`),
 `STANDING_REBUILD_AFTER_HOURS` 84, `BUILDER_REFRESH_SECONDS` 3600. Required: the three
-passwords, the seven URLs, `SLOT_URL_TEMPLATE` (must hold `{nn}`). A missing or wrong setting
+passwords, the seven URLs, `SLOT_URL_TEMPLATE` (must hold `{nn}`), `GRAPH_SLOT_URL_TEMPLATE` (from
+branch 44: the Neo4j pool, `http://neo4j-slot-{nn}-<cell>:8000`; empty = no Neo4j pool). A missing or wrong setting
 stops the start with a plain message that names it and never shows a value.
 
 ## How it runs

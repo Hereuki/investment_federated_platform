@@ -16,7 +16,9 @@ only the verdict; nothing of a value is printed.
                                   stdin: cypher-shell output of every node and relationship
                                   (NW-12, DBS-18 Neo4j form; NW-15)
     neo4j logs <cell> <container> stdin: "#file <name> <bytes>" and the files' lines (NW-20, NW-21)
-    neo4j membership <cell>       stdin: the entity ids of reg.build_membership (NW-19, DBP-10)
+    neo4j membership <cell>       stdin: "id residency" per entity id of reg.build_membership, the
+                                  residency read from the cell's record ("-" when the id is in no
+                                  rec table) (NW-19, DBP-10)
     neo4j cross <cell>            stdin: "<from> <to> <status> <code>" of slot N's session on slot M,
                                   and "auth <from> <to> refused|accepted" (NW-10, NW-11)
 """
@@ -112,18 +114,29 @@ def judge_logs(report: Report, cell: str, container: str, lines) -> None:
 
 
 def judge_membership(report: Report, cell: str, lines) -> None:
-    """NW-19 / DBP-10 (changed): the membership record holds entity ids of its own cell only and no
-    marker value."""
-    ids = [line.strip() for line in lines if line.strip()]
+    """NW-19 / DBP-10 (changed): the membership record holds no entity of the other cell and no
+    marker value. "Of the other cell" is read from the record, not from the id: each line is
+    "<id> <residency>" with the residency of the id in the cell's record ("-" when no rec table
+    holds it). Shared reference rows (residency GLOBAL, such as REG-US-01 in the regulations table,
+    demo-world.md) are not the other cell's. An id resident in the other cell's region, or one the
+    cell's record does not hold, fails."""
+    pairs = []
+    for line in lines:
+        parts = line.split()
+        if parts:
+            pairs.append((parts[0], parts[1] if len(parts) > 1 else "-"))
     other = REGION["us" if cell == "eu" else "eu"]
-    foreign = [i for i in ids if f"-{other}-" in i]
-    found = markers.find("\n".join(ids))
-    if not ids:
+    foreign = [i for i, residency in pairs if residency == other]
+    missing = [i for i, residency in pairs if residency == "-"]
+    found = markers.find("\n".join(i for i, _ in pairs))
+    if not pairs:
         report.check(f"NW-19 / DBP-10 ({cell})", False, "the membership record is empty", left_out=UNTIL_47)
         return
-    report.check(f"NW-19 / DBP-10 ({cell})", not foreign and not found,
-                 f"{len(ids)} ids: own cell only, no marker value" if not foreign and not found
-                 else f"{len(foreign)} ids of the other cell, {len(found)} marker values")
+    holds = not foreign and not missing and not found
+    report.check(f"NW-19 / DBP-10 ({cell})", holds,
+                 f"{len(pairs)} ids: none resident in {other}, each in the cell's record, no marker value" if holds
+                 else f"{len(foreign)} ids resident in {other} ({', '.join(foreign[:5])}), {len(missing)} not in "
+                      f"the cell's record ({', '.join(missing[:5])}), {len(found)} marker values")
 
 
 def judge_cross(report: Report, cell: str, lines) -> None:

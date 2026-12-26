@@ -32,8 +32,8 @@ services:
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
       VOLUMES_INIT_SCOPE: cell
-      VOLUMES_INIT_SLOTS: "4"
-      VOLUMES_INIT_GRAPH_SLOTS: "8"
+      VOLUMES_INIT_SLOTS: "3"
+      VOLUMES_INIT_GRAPH_SLOTS: "9"
     network_mode: none
     volumes:
       - {type: volume, source: "<cell>-keys", target: /vol/keys, read_only: false}
@@ -329,11 +329,12 @@ services:
       IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER:-demo-<cell>-registry-owner}"  # DEMO
       IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP:-demo-<cell>-registry-app}"  # DEMO
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      REGISTRY_SLOT_COUNT: "4"
-      REGISTRY_GRAPH_SLOT_COUNT: "8"
+      REGISTRY_SLOT_COUNT: "3"
+      REGISTRY_GRAPH_SLOT_COUNT: "9"
       REGISTRY_ENGINE_RESEARCH: neo4j
       REGISTRY_ENGINE_RISK: neo4j
       REGISTRY_ENGINE_CLIENT: neo4j
+      REGISTRY_ENGINE_TRADING: neo4j
     networks: ["<cell>-control", "<cell>-platform-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
@@ -491,6 +492,7 @@ services:
       QUERY_ENGINE_RESEARCH: neo4j
       QUERY_ENGINE_RISK: neo4j
       QUERY_ENGINE_CLIENT: neo4j
+      QUERY_ENGINE_TRADING: neo4j
       XREGION_URL: "http://xregion-broker:8000"
     networks: ["<cell>-control", "<cell>-serving", "<cell>-serving-db", "<cell>-embed", "<cell>-live-db", "<cell>-xr", "<cell>-agent-research-public", "<cell>-agent-research-rl01", "<cell>-agent-risk-m001", "<cell>-agent-risk-m002", "<cell>-agent-client-m001", "<cell>-agent-client-m002", "<cell>-agent-trading-m001", "<cell>-agent-ops-public"]
     volumes:
@@ -1137,53 +1139,6 @@ services:
     attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
 
-  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
-  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
-  # slots run no Java.
-  ontop-slot-04-<cell>:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "<cell>"
-      IFP_REGION: "<CELL>"
-      IFP_SERVICE: ontop-slot-04
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: slot
-      SLOT_NO: "04"
-      SLOT_DIR: /run/ifp/slot
-      SERVING_DB_HOST: "serving-db-<cell>"
-      SERVING_DB_NAME: serving
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["<cell>-serving", "<cell>-serving-db"]
-    volumes:
-      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-04}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      volumes-init-<cell>: {condition: service_completed_successfully}
-      keys-init-<cell>: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    attach: false
-    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
-
   # [serving] service. One Neo4j instance per live build behind the slot supervisor (slot mode).
   # Neo4j listens on 127.0.0.1:7687 only; the supervisor is the only listener. Runs compiled
   # templates by id only. Idle: no Java.
@@ -1545,6 +1500,53 @@ services:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
       - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-08}}
       - {type: volume, source: "<cell>-neo4j-slot-08-data", target: /slot, read_only: false}
+    healthcheck:
+      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 4
+      start_period: "300s"
+      start_interval: "2s"
+    depends_on:
+      image-neo4j-slot: {condition: service_started}
+      volumes-init-<cell>: {condition: service_completed_successfully}
+      keys-init-<cell>: {condition: service_completed_successfully}
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
+    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
+
+  # [serving] service. One Neo4j instance per live build behind the slot supervisor (slot mode).
+  # Neo4j listens on 127.0.0.1:7687 only; the supervisor is the only listener. Runs compiled
+  # templates by id only. Idle: no Java.
+  neo4j-slot-09-<cell>:
+    image: ifp/neo4j-slot
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:exec", /data, /logs]
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: "30s"
+    mem_limit: "2048m"
+    environment:
+      IFP_CELL: "<cell>"
+      IFP_REGION: "<CELL>"
+      IFP_SERVICE: neo4j-slot-09
+      IFP_KEYS_DIR: /run/ifp/keys
+      IFP_LOG_LEVEL: info
+      NEO4J_MODE: slot
+      SLOT_NO: "09"
+      SLOT_DIR: /run/ifp/slot
+      SLOT_DATA_DIR: /slot
+      NEO4J_HEAP_MB: "768"
+      NEO4J_PAGECACHE_MB: "64"
+    networks: ["<cell>-serving"]
+    volumes:
+      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
+      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: neo4j-slot-09}}
+      - {type: volume, source: "<cell>-neo4j-slot-09-data", target: /slot, read_only: false}
     healthcheck:
       test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
       interval: "30s"
@@ -2470,6 +2472,7 @@ services:
       QUERY_ENGINE_RESEARCH: neo4j
       QUERY_ENGINE_RISK: neo4j
       QUERY_ENGINE_CLIENT: neo4j
+      QUERY_ENGINE_TRADING: neo4j
     networks: ["<cell>-control", "<cell>-systems", "<cell>-serving", "<cell>-serving-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
@@ -2718,6 +2721,7 @@ services:
       QUERY_ENGINE_RESEARCH: neo4j
       QUERY_ENGINE_RISK: neo4j
       QUERY_ENGINE_CLIENT: neo4j
+      QUERY_ENGINE_TRADING: neo4j
     networks: ["<cell>-xr", "<cell>-control", "<cell>-serving", "<cell>-serving-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/xregion-query}}
@@ -3113,6 +3117,10 @@ volumes:
   # Writer: neo4j-slot-08-<cell>. Holds: the database, transaction logs, log files, the
   # configuration copy; emptied when the slot is freed or re-pointed
   <cell>-neo4j-slot-08-data: {}
+
+  # Writer: neo4j-slot-09-<cell>. Holds: the database, transaction logs, log files, the
+  # configuration copy; emptied when the slot is freed or re-pointed
+  <cell>-neo4j-slot-09-data: {}
 
   # Writer: projection-builder-<cell>. Holds: <build_id>.json per live build (tokens.md, section 6)
   <cell>-build-creds: {}

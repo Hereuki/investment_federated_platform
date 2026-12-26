@@ -41,6 +41,7 @@ the source.
 | ATR-11 | L4 | Venue question | Venues from reference data behind no wall, cited | drawing 01 |
 | ATR-12 | L4 | Walled question in the EU cell with the hosted route on (fake) | Local model only | decision Q6 |
 | ATR-13 | L2 | The build's tick slice | Holds only instruments in the contract and only values at or before the cut-off | EP2 |
+| ATR-14 | L4 | Branch 51 (switched; gate pending): ATR-01 to ATR-08 with `QUERY_ENGINE_TRADING=neo4j` on query-api, systems-query and xregion-query and Trading's build on a Neo4j slot only; ATR-05 with "Build one" (run before the build-on-request checks or on its own volumes); parity of every operation (`tests/parity/l2/l2.sh trading`) | the same answers as on Ontop; the earlier build on a Neo4j spare; `latest_value` and `series_at` unchanged (no slot) | delivery plan, 51; switch procedure |
 
 ## Test data
 

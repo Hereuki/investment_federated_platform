@@ -1197,7 +1197,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Acceptance checks**: ATR-01 to ATR-08 on Neo4j (ATR-05 run before the build-on-request checks or on its own
   volumes, as in branch 39); the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched; gate pending (`feat/migrate-trading`: `QUERY_ENGINE_TRADING=neo4j`, `REGISTRY_ENGINE_TRADING=neo4j`,
+  Ontop pool 3, Neo4j pool 9).
 
 **52 `feat/migrate-ops-and-systems`** (milestone N1)
 

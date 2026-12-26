@@ -16,12 +16,13 @@ wall scope, the version in force, the projection), and
      the provenance properties source, validFrom, validTo and knownAt (generated-layout.md 4.4,
      "The Cypher form"). The tag properties walls and residency are not written: no template
      reads them and the publish wall tests are the builder's (branch 44).
-  2. with --write-expected, writes expected.yaml next to this file: for every test question of
-     agents/research/questions.yaml on one of the 12 look-ups, in each of its cells and wall
-     scopes, every row the SPARQL template gives on that build (values in order, provenance) -
-     the answer the Cypher rewrite must give too (the parity of the switch procedure, step 3);
-     and for the graph operations of branch 48 the answers computed here with networkx,
-     independently of Neo4j and GDS (reach, paths, the planted community, shared neighbours).
+  2. with --write-expected, writes expected.yaml next to this file again: the builds and, for
+     the graph operations of branch 48, the answers computed here with networkx, independently
+     of Neo4j and GDS (reach, paths, the planted community, shared neighbours). The expected
+     rows of the 12 look-ups (`scales`, `lookups`: every test question of
+     agents/research/questions.yaml, in each of its cells and wall scopes, every row in order
+     with its provenance) are fixed data: computed from the generated demo data before branch
+     54 and kept as they are written in expected.yaml.
 
 Run inside the semantics checker image, or any Python with tests/semantics/requirements.txt
 and networkx:
@@ -56,9 +57,6 @@ AGENT = "research"
 IFP = semlib.IFP
 CELLS = ("eu", "us")
 SCOPES = ("public", "rl01")
-LOOKUPS = ["instrument_count", "issuer_count", "issuer_count_by_sector", "issuer_deal_events", "issuer_esg",
-           "issuer_instruments", "issuer_macro_sensitivities", "issuer_officers", "issuer_peers", "issuer_profile",
-           "issuer_suppliers", "issuer_suppliers_of_suppliers"]
 LINK_TERMS = {IFP.linkRelation, IFP.linkFrom, IFP.linkTo}
 BUILD_ID = {f"{c}-{s}": "b_47" + f"{c}{s}".encode().hex().ljust(28, "0")[:28] for c in CELLS for s in SCOPES}
 
@@ -181,33 +179,6 @@ def write_build(out: pathlib.Path, key: str, nodes: dict, rels: list, cell: str,
                 "relationships": len(rels)}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     return manifest
-
-
-# ------------------------------------------------------------------ expected answers: look-ups
-
-
-def column_scales(operation: str) -> dict:
-    spec = agentlib.template_spec(AGENT, operation)
-    query, _ = agentlib.parse(agentlib.template_text(AGENT, operation))
-    return {c["name"]: agentlib.column_scale(query, c) for c in spec["result"]["columns"] if c["type"] == "decimal"}
-
-
-def lookup_expectations() -> list[dict]:
-    """Every test question on a look-up, in each of its cells and scopes: every row SPARQL gives."""
-    out = []
-    questions = yaml.safe_load((ROOT / "agents" / AGENT / "questions.yaml").read_text(encoding="utf-8"))["questions"]
-    for question in questions:
-        operation = question["expect"]["operation"]
-        if operation not in LOOKUPS:
-            continue
-        for cell in agentlib.question_cells(question):
-            expect = agentlib.for_cell(question["expect"], cell)
-            for scope in question["scopes"]:
-                result = generatedworld.run(AGENT, operation, cell, scope, expect["parameters"])
-                out.append({"question": question["id"], "build": f"{cell}-{scope}", "operation": operation,
-                            "parameters": expect["parameters"], "truncated": result["truncated"],
-                            "rows": [{"values": r["values"], "provenance": r["provenance"]} for r in result["rows"]]})
-    return out
 
 
 # ------------------------------------------------------------------ expected answers: graph operations
@@ -354,12 +325,14 @@ def main() -> int:
             manifests[key] = write_build(out, key, nodes, rels, cell, scope)
             print(key, manifests[key]["nodes"], "nodes", manifests[key]["relationships"], "relationships")
     if a.write_expected:
+        committed = yaml.safe_load((HERE / "expected.yaml").read_text(encoding="utf-8"))
         expected = {
             "comment": "Written by tests/parity/research/export.py --write-expected from the generated demo data; "
                        "checked on Neo4j by neo4j_check.py (run_l2.sh). Do not edit by hand.",
             "builds": {k: m["build"] for k, m in manifests.items()},
-            "scales": {op: column_scales(op) for op in LOOKUPS},
-            "lookups": lookup_expectations(),
+            # fixed data (see the module text): kept as written
+            "scales": committed["scales"],
+            "lookups": committed["lookups"],
             "graph": graph_expectations(builds),
         }
         text = yaml.safe_dump(expected, sort_keys=False, allow_unicode=False, width=120)

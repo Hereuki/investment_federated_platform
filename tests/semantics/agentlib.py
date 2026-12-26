@@ -6,7 +6,7 @@ docs/contracts/demo-world.md. Each check is a function that returns a list of
 findings. A finding has a code and a plain sentence. Codes that the compiler
 of the contract also has (section 8) carry the same name here:
 
-    unknown_term, term_outside_contract, forbidden_sparql, parameter_mismatch,
+    unknown_term, term_outside_contract, parameter_mismatch,
     subject_class, column_type, row_cap_too_high, unknown_operation,
     unknown_scope, aggregate_rule, missing_scale, chain_rule, chunk_rule,
     question_rule, instructions_rule
@@ -28,12 +28,8 @@ from typing import NamedTuple
 
 import jsonschema
 import yaml
-from pyparsing import ParseResults
-from rdflib import Literal, URIRef, Variable
+from rdflib import URIRef
 from rdflib.namespace import RDF, RDFS, XSD
-from rdflib.plugins.sparql.algebra import translateQuery
-from rdflib.plugins.sparql.parser import parseQuery, parseUpdate
-from rdflib.plugins.sparql.parserutils import CompValue
 
 import semlib
 from semlib import HERE, ID, IFP, ROOT
@@ -177,8 +173,27 @@ def template_names(agent: str) -> list[str]:
     return sorted({path.stem for path in folder.iterdir() if path.is_file()}) if folder.is_dir() else []
 
 
-def template_text(agent: str, operation: str) -> str:
-    return (agent_dir(agent) / "templates" / f"{operation}.rq").read_text(encoding="utf-8")
+def cypher_text(agent: str, operation: str) -> str:
+    return (agent_dir(agent) / "templates" / f"{operation}.cypher").read_text(encoding="utf-8")
+
+
+_RETURN_ITEM_RE = re.compile(r"(?<![\w$.])([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s+AS\s+([A-Za-z_]\w*)")
+
+
+def column_scales(agent: str, operation: str) -> dict:
+    """{returned name: scale} of the decimals a look-up returns straight from a property (the
+    scale of the property, generated-layout.md 2.4); {} for a template without a .cypher file."""
+    path = agent_dir(agent) / "templates" / f"{operation}.cypher"
+    if not path.is_file():
+        return {}
+    code = "\n".join(line.split("//", 1)[0] for line in path.read_text(encoding="utf-8").splitlines())
+    final = re.split(r"\bRETURN\b", code)[-1]
+    out = {}
+    for _, prop, name in _RETURN_ITEM_RE.findall(final):
+        scale = scales().get(term(f"ifp:{prop}"))
+        if scale is not None:
+            out[name] = scale
+    return out
 
 
 @functools.lru_cache(maxsize=None)
@@ -190,13 +205,12 @@ def all_templates() -> list[tuple[str, str]]:
     return [(agent, operation) for agent in AGENTS for operation in template_names(agent)]
 
 
-# generated-layout.md 4.4, "Three kinds" (from branch 43): a look-up (graph, the default) has a
-# .rq (until branch 54) and may have a .cypher; a traversal is .yaml + .cypher; an algorithm is
-# the .yaml alone. The kinds traversal and algorithm run on Neo4j only: they have no SPARQL form,
-# so the checks that read or run the .rq do not apply to them. The compiler's checker
-# (traversal_rule, algorithm_rule, the deny filter) and the Cypher checks are theirs.
+# generated-layout.md 4.4, "Three kinds" (from branch 43): a look-up (graph, the default) and a
+# traversal are .yaml + .cypher; an algorithm is the .yaml alone. The compiler's checker
+# (traversal_rule, algorithm_rule, the deny filter) checks traversals and algorithms; the lint of
+# cypherlib the look-ups.
 NEO4J_ONLY_KINDS = ("traversal", "algorithm")
-TEMPLATE_FILES = {"graph": {".rq", ".yaml"}, "traversal": {".yaml", ".cypher"}, "algorithm": {".yaml"}}
+TEMPLATE_FILES = {"graph": {".cypher", ".yaml"}, "traversal": {".yaml", ".cypher"}, "algorithm": {".yaml"}}
 
 
 def template_kind(agent: str, operation: str) -> str:
@@ -206,12 +220,6 @@ def template_kind(agent: str, operation: str) -> str:
         return "graph"
     spec = template_spec(agent, operation)
     return spec.get("kind", "graph") if isinstance(spec, dict) else "graph"
-
-
-def sparql_templates() -> list[tuple[str, str]]:
-    """The templates with a SPARQL form: the look-ups (kind graph)."""
-    return [(agent, operation) for agent, operation in all_templates()
-            if template_kind(agent, operation) not in NEO4J_ONLY_KINDS]
 
 
 def yaml_files(agent: str) -> list[pathlib.Path]:
@@ -454,10 +462,9 @@ def check_contract(agent: str, document: dict, operations_found: dict[str, set[s
         found = operations_found.get(name, set())
         kind = template_kind(agent, name) if ".yaml" in found else "graph"
         if kind == "graph":
-            # Phase H: the Cypher form (.cypher) may stand beside the pair until branch 54.
-            if found - {".cypher"} != TEMPLATE_FILES["graph"]:
+            if found != TEMPLATE_FILES["graph"]:
                 out.append(
-                    Finding("unknown_operation", f"operation {name}: templates/{name}.rq and .yaml must both exist")
+                    Finding("unknown_operation", f"operation {name}: templates/{name}.cypher and .yaml must both exist")
                 )
         elif found != TEMPLATE_FILES.get(kind, set()):
             wanted = " and ".join(f"{name}{suffix}" for suffix in sorted(TEMPLATE_FILES.get(kind, ())))
@@ -762,457 +769,19 @@ def check_projection_serves(agent: str, spec: dict, contract_document: dict) -> 
     return out
 
 
-# --- SPARQL ------------------------------------------------------------------------
+# --- Parameter values: the encoders ----------------------------------------------------
 
-BLANK_RE = re.compile(r"\?_p_([A-Za-z0-9_]+)")
-
-
-def _item(node, key):
-    """A member of a parse node, or None. CompValue.get would return the key."""
-    return dict.get(node, key)
-
-
-def _walk(node, visit, optional=False):
-    if isinstance(node, CompValue):
-        visit(node, optional)
-        inside = optional or node.name == "OptionalGraphPattern"
-        for value in dict.values(node):
-            _walk(value, visit, inside)
-    elif isinstance(node, (list, tuple, set, frozenset, ParseResults)):
-        for value in node:
-            _walk(value, visit, optional)
-    else:
-        visit(node, optional)
-
-
-def _variables_in(node) -> list[str]:
-    found = []
-
-    def visit(item, _optional):
-        if isinstance(item, Variable):
-            found.append(str(item))
-
-    _walk(node, visit)
-    return found
-
-
-class _Groups:
-    """Which variables are tied together by a pattern, a BIND, a total or a FILTER."""
-
-    def __init__(self):
-        self.parent = {}
-
-    def find(self, name):
-        self.parent.setdefault(name, name)
-        while self.parent[name] != name:
-            name = self.parent[name]
-        return name
-
-    def tie(self, names):
-        names = list(names)
-        for name in names:
-            self.parent[self.find(name)] = self.find(names[0])
-
-    def parts(self) -> tuple:
-        groups = {}
-        for name in self.parent:
-            groups.setdefault(self.find(name), set()).add(name)
-        return tuple(sorted(tuple(sorted(group)) for group in groups.values()))
-
-
-def _link_problems(triples: list) -> list[str]:
-    """A link node is read together with its relation.
-
-    The pattern of a link node names the relation and both ends, and the
-    query also holds the relation itself between those two ends. Without it
-    the link of another pair could be read.
-    """
-    out = []
-    for link in sorted({s for s, p, o in triples if p == RDF.type and o == IFP.Link}, key=str):
-        parts = {}
-        for name in ("linkRelation", "linkFrom", "linkTo"):
-            found = [o for s, p, o in triples if s == link and p == IFP[name]]
-            if len(found) != 1:
-                out.append(f"?{link}: a link node names ifp:{name} once")
-            else:
-                parts[name] = found[0]
-        if len(parts) == 3 and (parts["linkFrom"], parts["linkRelation"], parts["linkTo"]) not in triples:
-            out.append(f"?{link}: the query does not hold the relation itself between the two ends of the link")
-    return out
-
-
-class Query(NamedTuple):
-    form: str  # SelectQuery, AskQuery, ...
-    names: frozenset  # the kinds of parse nodes
-    variables: frozenset  # every variable name
-    required: frozenset  # variables seen outside every OPTIONAL
-    selected: tuple  # the variables of the outer SELECT, in order; () for SELECT *
-    addresses: frozenset  # every address written in the query
-    path_mods: tuple  # the *, + and ? found on paths
-    has_top_limit: bool
-    variable_predicates: tuple
-    parts: tuple  # groups of variables that no pattern ties together
-    link_problems: tuple  # link nodes that are not read together with their relation
-    triples: tuple  # every triple pattern, sub-queries included
-    binds: tuple  # (variable, what it is bound to): BIND and (expression AS ?variable)
-    counts: frozenset  # the variables that hold the result of a COUNT
-    ordered: bool  # the outer query ends with an ORDER BY
-    subqueries: int  # the number of sub-queries
-    nested_subquery: bool  # a sub-query inside a sub-query
-    outer_total: bool  # GROUP BY or an aggregate function outside every sub-query
-
-
-def parse(text: str) -> tuple[Query | None, list[Finding]]:
-    """Parse one query. Returns what was found in it, and why it is refused."""
-    try:
-        tree = parseQuery(text)
-    except Exception as error:  # noqa: BLE001 - pyparsing raises its own classes
-        try:
-            parseUpdate(text)
-        except Exception:  # noqa: BLE001
-            first_line = str(error).strip().splitlines()[0] if str(error).strip() else type(error).__name__
-            return None, [Finding("sparql_syntax", f"the query does not parse: {first_line}")]
-        return None, [Finding("forbidden_sparql", "an update is not allowed, only SELECT or ASK")]
-
-    prologue, query = tree[0], tree[1]
-    prefixes = {}
-    for declaration in prologue:
-        if isinstance(declaration, CompValue) and declaration.name == "PrefixDecl":
-            prefixes[_item(declaration, "prefix") or ""] = str(_item(declaration, "iri"))
-
-    names, variables, required, addresses, mods, unknown_prefixes = set(), set(), set(), set(), [], set()
-
-    def visit(node, _optional):
-        if isinstance(node, CompValue):
-            names.add(node.name)
-            if node.name == "pname":
-                prefix = _item(node, "prefix") or ""
-                if prefix in prefixes:
-                    addresses.add(URIRef(prefixes[prefix] + _item(node, "localname")))
-                else:
-                    unknown_prefixes.add(prefix)
-            if node.name == "PathElt" and _item(node, "mod"):
-                mods.append(str(_item(node, "mod")))
-        elif isinstance(node, Variable):
-            variables.add(str(node))
-        elif isinstance(node, URIRef):
-            addresses.add(node)
-
-    def visit_pattern(node, optional):
-        if isinstance(node, Variable) and not optional:
-            required.add(str(node))
-
-    _walk(query, visit)
-    # A variable is surely bound when the pattern names it outside every OPTIONAL.
-    _walk(_item(query, "where"), visit_pattern)
-
-    findings = []
-    for prefix in sorted(unknown_prefixes):
-        findings.append(Finding("sparql_syntax", f"the prefix {prefix}: is not declared"))
-    if "ifp" in prefixes and prefixes["ifp"] != str(IFP):
-        findings.append(Finding("sparql_syntax", f"the prefix ifp: must stand for {IFP}"))
-
-    selected = []
-    for item in _item(query, "projection") or []:
-        variable = _item(item, "var") or _item(item, "evar")
-        if variable is not None:
-            selected.append(str(variable))
-        # (expression AS ?v) in the outer SELECT binds ?v when every variable
-        # of the expression is bound; a COUNT or another aggregate always
-        # gives a value.
-        if _item(item, "evar") is not None:
-            inside = {str(name) for name in _variables_in(_item(item, "expr"))}
-            kinds = set()
-            _walk(_item(item, "expr"), lambda node, _optional: kinds.add(node.name) if isinstance(node, CompValue) else None)
-            if inside <= required or any(kind.startswith("Aggregate_") for kind in kinds):
-                required.add(str(_item(item, "evar")))
-
-    # Sub-queries, and totals outside them.
-    depths = []
-    outer_total = [_item(query, "groupby") is not None]
-
-    def visit_depth(node, depth):
-        if isinstance(node, CompValue):
-            if node.name == "SubSelect":
-                depth += 1
-                depths.append(depth)
-            elif depth == 0 and node.name.startswith("Aggregate_"):
-                outer_total[0] = True
-            for value in dict.values(node):
-                visit_depth(value, depth)
-        elif isinstance(node, (list, tuple, set, frozenset, ParseResults)):
-            for value in node:
-                visit_depth(value, depth)
-
-    visit_depth(query, 0)
-
-    variable_predicates = []
-    groups = _Groups()
-    triples = []
-    binds = []
-    counts = set()
-    if not unknown_prefixes:
-        try:
-            algebra = translateQuery(parseQuery(text)).algebra
-        except Exception as error:  # noqa: BLE001
-            findings.append(Finding("sparql_syntax", f"the query cannot be read: {error}"))
-        else:
-
-            def visit_algebra(node, _optional):
-                if not isinstance(node, CompValue):
-                    return
-                if node.name == "BGP":
-                    for triple in _item(node, "triples") or []:
-                        if isinstance(triple[1], Variable):
-                            variable_predicates.append(str(triple[1]))
-                        groups.tie(_variables_in(triple))
-                        triples.append(tuple(triple))
-                elif node.name == "Extend":
-                    binds.append((str(_item(node, "var")), _item(node, "expr")))
-                    if _variables_in(_item(node, "expr")):  # a BIND of a fixed value ties nothing
-                        groups.tie(_variables_in([_item(node, "var"), _item(node, "expr")]))
-                elif node.name.startswith("Aggregate_"):
-                    if node.name == "Aggregate_Count":
-                        counts.add(str(_item(node, "res")))
-                    groups.tie(_variables_in([_item(node, "vars"), _item(node, "res")]))
-                elif node.name == "Filter":
-                    groups.tie(_variables_in(_item(node, "expr")))
-
-            _walk(algebra, visit_algebra)
-
-    return (
-        Query(
-            form=query.name,
-            names=frozenset(names),
-            variables=frozenset(variables),
-            required=frozenset(required),
-            selected=tuple(selected),
-            addresses=frozenset(addresses),
-            path_mods=tuple(mods),
-            has_top_limit=_item(query, "limitoffset") is not None,
-            variable_predicates=tuple(variable_predicates),
-            parts=groups.parts(),
-            link_problems=tuple(_link_problems(triples)),
-            triples=tuple(triples),
-            binds=tuple(binds),
-            counts=frozenset(counts),
-            ordered=_item(query, "orderby") is not None,
-            subqueries=len(depths),
-            nested_subquery=any(depth > 1 for depth in depths),
-            outer_total=outer_total[0],
-        ),
-        findings,
-    )
-
-
-def check_query_form(query: Query) -> list[Finding]:
-    """The rules for the .rq file (section 4.4) and the rules of this checker."""
-    out = []
-    if query.form not in ("SelectQuery", "AskQuery"):
-        out.append(Finding("forbidden_sparql", f"{query.form}: only SELECT or ASK is allowed"))
-    if "ServiceGraphPattern" in query.names:
-        out.append(Finding("forbidden_sparql", "SERVICE is not allowed"))
-    for mod in query.path_mods:
-        out.append(Finding("forbidden_sparql", f"a path of unknown length ({mod}) is not allowed"))
-    if "PathNegatedPropertySet" in query.names:
-        out.append(Finding("term_outside_contract", "a negated path (!) reaches terms outside the contract"))
-    for name in query.variable_predicates:
-        out.append(Finding("term_outside_contract", f"?{name} stands where a relation or property must be named"))
-    if "DatasetClause" in query.names or "GraphGraphPattern" in query.names:
-        out.append(Finding("forbidden_sparql", "FROM and GRAPH are not allowed: a build is one graph"))
-    if query.has_top_limit:
-        out.append(Finding("forbidden_sparql", "LIMIT and OFFSET are not written by the team: the compiler sets LIMIT"))
-    if query.form == "SelectQuery" and not query.selected:
-        out.append(Finding("forbidden_sparql", "SELECT * is not allowed: name the variables"))
-    if query.form == "SelectQuery" and not query.ordered:
-        out.append(
-            Finding("forbidden_sparql", "a SELECT template ends with an ORDER BY, so that a cut at the limit is the same every time")
-        )
-    if query.subqueries > 1 or query.nested_subquery:
-        out.append(Finding("forbidden_sparql", "at most one sub-query, not nested"))
-    if len(query.parts) > 1:
-        shown = "; ".join(", ".join(f"?{name}" for name in part if not name.startswith("__")) for part in query.parts)
-        out.append(Finding("cross_product", f"the query has parts that share no variable: {shown}"))
-    for problem in query.link_problems:
-        out.append(Finding("link_untied", problem))
-    for name in sorted(query.variables):
-        if name.startswith("_") and not name.startswith("_p_"):
-            out.append(Finding("reserved_variable", f"?{name}: names that start with _ belong to the compiler"))
-    return out
-
-
-def typed_classes(query: Query, spec: dict | None) -> dict[str, set]:
-    """Variable -> the classes the query gives it: "?x a <class>", or an entity parameter."""
-    out: dict[str, set] = {}
-    for subject, predicate, value in query.triples:
-        if predicate == RDF.type and isinstance(subject, Variable) and isinstance(value, URIRef):
-            out.setdefault(str(subject), set()).add(value)
-    for parameter in (spec or {}).get("parameters", []):
-        if parameter["type"] == "entity" and term(parameter.get("class", "")):
-            out.setdefault(f"_p_{parameter['name']}", set()).add(term(parameter["class"]))
-    return out
-
-
-def check_property_reads(query: Query, spec: dict | None, contract_document: dict) -> list[Finding]:
-    """terms.properties, read class by class (section 4.2).
-
-    A read "?x ifp:<property> ?v" is admitted when ?x is typed in the query
-    and the contract has the property for that class. A subject without a
-    type is covered by check_query_terms: one class of the contract has it.
-    """
-    out = []
-    has = contract_properties(contract_document)
-    types = typed_classes(query, spec)
-    seen = set()
-    for subject, predicate, _ in query.triples:
-        if not isinstance(subject, Variable) or predicate not in value_properties():
-            continue
-        found = types.get(str(subject), set()) - {IFP.Link}
-        if not found or (str(subject), predicate) in seen:
-            continue
-        seen.add((str(subject), predicate))
-        if not any(predicate in has.get(cls, ()) for cls in found):
-            shown = " or ".join(sorted(semlib.curie(cls) for cls in found))
-            out.append(
-                Finding(
-                    "term_outside_contract",
-                    f"?{subject} is a {shown}; the contract has no {semlib.curie(predicate)} for that class",
-                )
-            )
-    return out
-
-
-def check_query_terms(query: Query, words: Vocabulary) -> list[Finding]:
-    out = []
-    for address in sorted(query.addresses):
-        if address == RDF.type or str(address).startswith(str(XSD)):
-            continue
-        if address in COMPILER_TERMS:
-            out.append(
-                Finding("compiler_term", f"{semlib.curie(address)} belongs to the compiler (identity check, provenance)")
-            )
-        elif address in LINK_TERMS or words.holds(address):
-            continue
-        elif str(address).startswith(str(IFP)) and not known_term(address):
-            out.append(Finding("unknown_term", f"{semlib.curie(address)} is not in the ontology"))
-        else:
-            out.append(Finding("term_outside_contract", f"{semlib.curie(address)} is not a term of the contract"))
-    return out
-
-
-def variable_types(query: Query, spec: dict) -> dict[str, set]:
-    """For each variable: the column types its place in the query gives it.
-
-    "entity" for the subject of a pattern and for the end of a relation or of
-    a link node; the type of the ontology for the value of a property or of a
-    relation attribute; the type of the parameter for a blank ("enum" for
-    an enum parameter); "integer" for a COUNT. A BIND of one variable passes
-    its types on. A variable that only an expression fills is left out: its
-    type cannot be read off the query.
-    """
-    out: dict[str, set] = {}
-
-    def add(name, kinds):
-        before = len(out.setdefault(name, set()))
-        out[name] |= set(kinds)
-        return len(out[name]) != before
-
-    for parameter in spec["parameters"]:
-        add(f"_p_{parameter['name']}", {parameter["type"]})
-    for subject, predicate, value in query.triples:
-        if isinstance(subject, Variable):
-            add(str(subject), {"entity"})
-        if not isinstance(value, Variable):
-            continue
-        if predicate in relations() or predicate in (IFP.linkFrom, IFP.linkTo):
-            add(str(value), {"entity"})
-        elif predicate in value_types():
-            add(str(value), value_types()[predicate])
-    for name in query.counts:
-        add(name, {"integer"})
-    changed = True
-    while changed:
-        changed = False
-        for name, source in query.binds:
-            if isinstance(source, Variable) and str(source) in out:
-                changed = add(name, out[str(source)]) or changed
-            elif isinstance(source, Literal) and source.datatype in COLUMN_TYPE:
-                changed = add(name, {COLUMN_TYPE[source.datatype]}) or changed
-            elif isinstance(source, Literal) and source.datatype is None and source.language is None:
-                # A fixed text can be the one text of an enum column.
-                changed = add(name, {"string", "enum"}) or changed
-    return out
-
-
-def variable_scales(query: Query) -> dict[str, set]:
-    """For each variable: the scales of the decimal properties and attributes it is bound to."""
-    out: dict[str, set] = {}
-    for _, predicate, value in query.triples:
-        if isinstance(value, Variable) and predicate in scales():
-            out.setdefault(str(value), set()).add(scales()[predicate])
-    changed = True
-    while changed:
-        changed = False
-        for name, source in query.binds:
-            if isinstance(source, Variable) and str(source) in out:
-                before = len(out.setdefault(name, set()))
-                out[name] |= out[str(source)]
-                changed = changed or len(out[name]) != before
-    return out
-
-
-def column_scale(query: Query, column: dict) -> int | None:
-    """The scale of a decimal column: stated, or that of the one property it is bound to."""
-    if "scale" in column:
-        return column["scale"]
-    found = variable_scales(query).get(column["var"], set())
-    return next(iter(found)) if len(found) == 1 else None
-
-
-def bound_from(query: Query, blank: str) -> set[str]:
-    """The variables that a BIND fills from one typed blank, the blank itself included."""
-    out = {blank}
-    changed = True
-    while changed:
-        changed = False
-        for name, source in query.binds:
-            if isinstance(source, Variable) and str(source) in out and name not in out:
-                out.add(name)
-                changed = True
-    return out
-
-
-def subject_classes(query: Query, spec: dict, name: str) -> set:
-    """The classes the query gives a variable: "?x a <class>", or the BIND of an entity blank."""
-    found = {value for subject, predicate, value in query.triples if predicate == RDF.type and subject == Variable(name)}
-    blanks = {f"_p_{p['name']}": term(p["class"]) for p in spec["parameters"] if p["type"] == "entity"}
-    for variable, source in query.binds:
-        if variable == name and isinstance(source, Variable) and str(source) in blanks:
-            found.add(blanks[str(source)])
-    return found
-
-
-# --- Filling the blanks ----------------------------------------------------------------
-
-SAMPLE_VALUES = {
-    "entity": "SAMPLE-0001",
-    "string": "sample text",
-    "integer": 1,
-    "decimal": "1.5",
-    "date": "2026-01-31",
-    "dateTime": "2026-01-31T00:00:00Z",
-    "boolean": True,
-}
 DECIMAL_RE = re.compile(r"^-?\d{1,18}(\.\d{1,8})?$")
 
 
-def encode(parameter: dict, value) -> str:
-    """One value as it is written into the SPARQL (the table of section 4.4)."""
+def encode(parameter: dict, value):
+    """Check one parameter value by its type (the encoders of section 4.4); returns it unchanged.
+    ValueError when the value is refused: it never reaches the query."""
     kind = parameter["type"]
     if kind == "entity":
         if not isinstance(value, str) or not semlib.ENTITY_ID_RE.match(value):
             raise ValueError(f"{value!r} is not an entity id")
-        return f"<{ID}{semlib.snake(semlib.local(term(parameter['class'])))}/{value}>"
+        return value
     if kind in ("string", "enum"):
         if not isinstance(value, str) or any(ord(c) < 0x20 and c != "\t" for c in value):
             raise ValueError(f"{value!r} is not a text")
@@ -1220,49 +789,28 @@ def encode(parameter: dict, value) -> str:
             raise ValueError(f"{value!r} is not one of {parameter['values']}")
         if kind == "string" and len(value) > parameter.get("max_length", 200):
             raise ValueError("the text is too long")
-        escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t")
-        return f'"{escaped}"'
+        return value
     if kind == "integer":
         if isinstance(value, bool) or not isinstance(value, int):
             raise ValueError(f"{value!r} is not a whole number")
-        return f'"{value}"^^<{XSD.integer}>'
+        return value
     if kind == "decimal":
         if not isinstance(value, str) or not DECIMAL_RE.match(value):
             raise ValueError(f"{value!r} is not a decimal number written as text")
-        return f'"{value}"^^<{XSD.decimal}>'
+        return value
     if kind == "date":
         if not isinstance(value, str) or not re.match(r"^\d{4}-\d{2}-\d{2}$", value):
             raise ValueError(f"{value!r} is not a date")
-        return f'"{value}"^^<{XSD.date}>'
+        return value
     if kind == "dateTime":
         if not isinstance(value, str) or not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", value):
             raise ValueError(f"{value!r} is not a UTC time")
-        return f'"{value}"^^<{XSD.dateTime}>'
+        return value
     if kind == "boolean":
         if not isinstance(value, bool):
             raise ValueError(f"{value!r} is not true or false")
-        return "true" if value else "false"
+        return value
     raise ValueError(f"unknown parameter type {kind!r}")
-
-
-def sample_values(spec: dict) -> dict:
-    return {
-        p["name"]: (p["values"][0] if p["type"] == "enum" else SAMPLE_VALUES[p["type"]])
-        for p in spec["parameters"]
-    }
-
-
-def fill(text: str, spec: dict, values: dict) -> str:
-    """The query with every blank replaced by its encoded value."""
-    by_name = {p["name"]: p for p in spec["parameters"]}
-
-    def replace(match):
-        name = match.group(1)
-        if name not in by_name or name not in values:
-            return match.group(0)
-        return encode(by_name[name], values[name])
-
-    return BLANK_RE.sub(replace, text)
 
 
 # --- Templates ------------------------------------------------------------------------
@@ -1290,212 +838,6 @@ def code_findings(document) -> list[Finding]:
             out.append(Finding("sql_in_spec", f"{path}: looks like SQL: {SQL_RE.search(value).group(0)!r}"))
         if CODE_RE.search(value):
             out.append(Finding("code_in_spec", f"{path}: looks like program code: {CODE_RE.search(value).group(0)!r}"))
-    return out
-
-
-TOTAL_COLUMN_TYPES = ("integer", "decimal", "boolean", "enum")
-
-
-def check_template(operation: str, text: str, spec: dict, contract_document: dict) -> list[Finding]:
-    """Every rule for one template: the .rq file, the .yaml file and how they fit."""
-    out = []
-    if spec["operation"] != operation:
-        out.append(Finding("wrong_name", f"operation is {spec['operation']!r}, the file is {operation}.yaml"))
-    if spec["operation"].endswith("__other_region"):
-        out.append(Finding("aggregate_rule", "an operation name must not end in __other_region"))
-
-    words = vocabulary(contract_document)
-    query, findings = parse(text)
-    out += findings
-    if query is None:
-        return out
-    out += check_query_form(query)
-    out += check_query_terms(query, words)
-    out += check_property_reads(query, spec, contract_document)
-    total = spec["aggregate"]
-    if not total and query.outer_total:
-        out.append(
-            Finding(
-                "forbidden_sparql",
-                "a template with aggregate: false has no GROUP BY and no aggregate function outside the sub-query",
-            )
-        )
-
-    # Blanks and parameters are the same set (parameter_mismatch).
-    declared = [p["name"] for p in spec["parameters"]]
-    blanks = {name[3:] for name in query.variables if name.startswith("_p_")}
-    if len(set(declared)) != len(declared):
-        out.append(Finding("parameter_mismatch", "a parameter is declared twice"))
-    for name in sorted(blanks - set(declared)):
-        out.append(Finding("parameter_mismatch", f"?_p_{name} is not a declared parameter"))
-    for name in sorted(set(declared) - blanks):
-        out.append(Finding("parameter_mismatch", f"the parameter {name} is not used in the query"))
-    for parameter in spec["parameters"]:
-        if parameter["type"] == "entity" and term(parameter["class"]) not in words.classes:
-            out.append(
-                Finding("term_outside_contract", f"parameter {parameter['name']}: {parameter['class']} is not a class of the contract")
-            )
-
-    # The result names variables the query selects. A total has a subject
-    # with a label only and no provenance_of; every other template has both.
-    result = spec["result"]
-    subject = result["subject"]
-    subject_var = subject.get("var")
-    provenance_var = result.get("provenance_of")
-    if total:
-        if "var" in subject or "class" in subject:
-            out.append(Finding("aggregate_rule", "a total names no entity: result.subject has a label only"))
-        if provenance_var is not None:
-            out.append(Finding("aggregate_rule", "a total has no provenance_of: it is not the fact of one record"))
-    else:
-        if "var" not in subject or "class" not in subject:
-            out.append(Finding("result_mismatch", "result.subject needs var and class"))
-        if provenance_var is None:
-            out.append(Finding("result_mismatch", "result.provenance_of is missing"))
-    if "class" in subject and term(subject["class"]) not in words.classes:
-        out.append(Finding("term_outside_contract", f"result.subject: {subject['class']} is not a class of the contract"))
-    if query.form == "SelectQuery" and query.selected:
-        selected = set(query.selected)
-        if len(selected) != len(query.selected):
-            out.append(Finding("result_mismatch", "a variable is selected twice"))
-        wanted = []
-        if subject_var is not None:
-            wanted.append(("result.subject.var", subject_var))
-        if provenance_var is not None:
-            wanted.append(("result.provenance_of", provenance_var))
-        anchors = len(wanted)
-        wanted += [(f"column {column['name']}", column["var"]) for column in result["columns"]]
-        for where, name in wanted:
-            if name not in selected:
-                out.append(Finding("result_mismatch", f"{where}: ?{name} is not selected by the query"))
-        for where, name in wanted[:anchors]:
-            if name in selected and name not in query.required:
-                out.append(Finding("result_mismatch", f"{where}: ?{name} is bound only inside OPTIONAL"))
-        for where, sentence in (("result.statement", result["statement"]), ("result.subject.label", subject["label"])):
-            for name in PLACEHOLDER_RE.findall(sentence):
-                if name not in selected:
-                    out.append(Finding("result_mismatch", f"{where}: {{{name}}} is not selected by the query"))
-                elif name not in query.required:
-                    out.append(Finding("result_mismatch", f"{where}: {{{name}}} may be empty: it is bound only inside OPTIONAL"))
-            rest = PLACEHOLDER_RE.sub("", sentence)
-            if "{" in rest or "}" in rest:
-                out.append(Finding("result_mismatch", f"{where}: a brace is not closed"))
-        columns_used = {column["var"] for column in result["columns"]} | {name for _, name in wanted[:anchors]}
-        columns_used |= set(PLACEHOLDER_RE.findall(result["statement"])) | set(PLACEHOLDER_RE.findall(subject["label"]))
-        for name in sorted(selected - columns_used):
-            out.append(Finding("result_mismatch", f"?{name} is selected, but no column, label or statement uses it"))
-
-        # The next rules read the patterns of the query. A query that could
-        # not be read (reported above) has none.
-        if not findings:
-            # A column has the type of the property, attribute, entity or blank its variable holds.
-            types = variable_types(query, spec)
-            for column in result["columns"]:
-                found = types.get(column["var"])
-                if found and column["type"] not in found:
-                    out.append(
-                        Finding(
-                            "column_type",
-                            f"column {column['name']}: declared {column['type']}, but ?{column['var']} holds {' or '.join(sorted(found))}",
-                        )
-                    )
-                # A decimal column has a scale: that of the one property or
-                # attribute it is bound to, or the one it states. A variable
-                # of another type, or one the query does not bind, is
-                # reported above; it gets no second finding here.
-                computed = not found and column["var"] in selected and column["var"] in {name for name, _ in query.binds}
-                if column["type"] == "decimal" and column_scale(query, column) is None and ("decimal" in (found or ()) or computed):
-                    out.append(
-                        Finding(
-                            "missing_scale",
-                            f"column {column['name']}: ?{column['var']} is computed or bound to more than one property; state its scale",
-                        )
-                    )
-
-            # The query itself says that the subject is of the declared class. The
-            # restriction rule and the per-person keys take the class from the fact.
-            if (
-                subject_var in selected
-                and "class" in subject
-                and term(subject["class"]) not in subject_classes(query, spec, subject_var)
-            ):
-                out.append(
-                    Finding(
-                        "subject_class",
-                        f"result.subject: the query does not say that ?{subject_var} is a {subject['class']} "
-                        f"(write ?{subject_var} a {subject['class']}, or bind an entity parameter of that class)",
-                    )
-                )
-
-            # Every entity parameter comes back in every row, as an entity
-            # column or as the subject, so that the restriction rule sees it.
-            entity_columns = {column["var"] for column in result["columns"] if column["type"] == "entity"}
-            for parameter in spec["parameters"]:
-                if parameter["type"] != "entity" or parameter["name"] not in blanks:
-                    continue
-                shown = bound_from(query, f"_p_{parameter['name']}") & selected
-                if not shown & (entity_columns | {subject_var}):
-                    out.append(
-                        Finding(
-                            "parameter_mismatch",
-                            f"the entity parameter {parameter['name']} is not returned as an entity column or as the subject",
-                        )
-                    )
-    names = [column["name"] for column in result["columns"]]
-    if len(set(names)) != len(names):
-        out.append(Finding("result_mismatch", "two columns have the same name"))
-    for column in result["columns"]:
-        if "values" in column and column["type"] != "enum":
-            out.append(Finding("result_mismatch", f"column {column['name']}: only an enum column states values"))
-        if "scale" in column and column["type"] != "decimal":
-            out.append(Finding("result_mismatch", f"column {column['name']}: only a decimal column states a scale"))
-
-    # Totals over groups (aggregate_rule).
-    if total:
-        group_size = [c for c in result["columns"] if c["name"] == "group_size"]
-        if not group_size or group_size[0]["type"] != "integer":
-            out.append(Finding("aggregate_rule", "an aggregate needs a column group_size of type integer"))
-        for parameter in spec["parameters"]:
-            if parameter["type"] not in ("enum", "boolean"):
-                out.append(
-                    Finding("aggregate_rule", f"an aggregate takes only enum or boolean parameters; {parameter['name']} is {parameter['type']}")
-                )
-        if "GroupClause" not in query.names:
-            out.append(Finding("aggregate_rule", "an aggregate must group its rows (GROUP BY)"))
-        for column in result["columns"]:
-            if column["type"] not in TOTAL_COLUMN_TYPES:
-                out.append(
-                    Finding(
-                        "aggregate_rule",
-                        f"a total carries no record and no free text: column {column['name']} is {column['type']}, "
-                        f"not one of {', '.join(TOTAL_COLUMN_TYPES)}",
-                    )
-                )
-            elif column["type"] == "enum" and not column.get("values"):
-                out.append(Finding("aggregate_rule", f"a total states the values of an enum column: {column['name']} has none"))
-        column_vars = {column["var"] for column in result["columns"]}
-        if query.form == "SelectQuery" and query.selected and set(query.selected) != column_vars:
-            extra = sorted(set(query.selected) - column_vars)
-            if extra:
-                out.append(Finding("aggregate_rule", f"a total returns exactly the variables of its columns; also selected: {extra}"))
-        enum_vars = {column["var"] for column in result["columns"] if column["type"] == "enum"}
-        for name in PLACEHOLDER_RE.findall(subject["label"]):
-            if name not in enum_vars:
-                out.append(Finding("aggregate_rule", f"the label of a total names enum columns only; {{{name}}} is not one"))
-        for name in PLACEHOLDER_RE.findall(result["statement"]):
-            if name not in column_vars:
-                out.append(Finding("aggregate_rule", f"the statement of a total names columns only; {{{name}}} is not one"))
-    elif any(column["name"] == "group_size" for column in result["columns"]):
-        out.append(Finding("aggregate_rule", "a column group_size belongs to an aggregate only"))
-
-    # The query still parses when every blank holds a value.
-    filled = fill(text, spec, sample_values(spec))
-    if BLANK_RE.search(re.sub(r"#[^\n]*", "", filled)):
-        pass  # reported above as parameter_mismatch
-    else:
-        _, problems = parse(filled)
-        if problems and not findings:
-            out.append(Finding("blank_misplaced", f"with values in the blanks the query no longer parses: {problems[0].message}"))
     return out
 
 
@@ -1543,12 +885,12 @@ def check_question_ids(document: dict) -> list[Finding]:
     return out
 
 
-def check_question(agent: str, question: dict, contract_document: dict, specs: dict[str, dict], queries: dict | None = None) -> list[Finding]:
+def check_question(agent: str, question: dict, contract_document: dict, specs: dict[str, dict], scales: dict | None = None) -> list[Finding]:
     """One entry of questions.yaml against the contract and the templates.
 
     specs: operation -> the .yaml file of its template.
-    queries: operation -> the text of its .rq file; with it the written form
-    of an expected decimal is checked against the scale of its column.
+    scales: operation -> {column var: scale} (column_scales); with it the written form of an
+    expected decimal is checked against the scale of its column.
     """
     out = []
     name = question["id"]
@@ -1604,13 +946,13 @@ def check_question(agent: str, question: dict, contract_document: dict, specs: d
                 except ValueError as error:
                     out.append(Finding("parameter_mismatch", f"{name}: parameter {parameter}: {error}"))
     columns = {column["name"]: column for column in spec["result"]["columns"]}
-    query = parse(queries[operation])[0] if queries and operation in queries else None
+    column_scale_of = (scales or {}).get(operation) or {}
     for fact in expect["facts"]:
         for column, value in fact.get("values", {}).items():
             if column not in columns:
                 out.append(Finding("question_rule", f"{name}: {operation} has no column {column}"))
                 continue
-            problem = written_form_problem(columns[column], value, query)
+            problem = written_form_problem(columns[column], value, column_scale_of.get(columns[column]["var"]))
             if problem:
                 out.append(Finding("value_form", f"{name}: column {column}: {problem}"))
         for column in fact.get("contains", {}):
@@ -1639,7 +981,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MOMENT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
-def written_form_problem(column: dict, value, query: Query | None = None) -> str | None:
+def written_form_problem(column: dict, value, scale: int | None = None) -> str | None:
     """Why an expected value is not written the way its column type asks, or None."""
     kind = column["type"]
     if kind == "integer":
@@ -1651,7 +993,7 @@ def written_form_problem(column: dict, value, query: Query | None = None) -> str
     if kind == "decimal":
         if not DECIMAL_RE.match(value):
             return f"{value!r} is not a decimal number"
-        scale = column_scale(query, column) if query is not None else column.get("scale")
+        scale = scale if scale is not None else column.get("scale")
         if scale is not None and value != fixed(value, scale):
             return f"{value!r} is not written with the {scale} decimals of the column: {fixed(value, scale)!r}"
     if kind == "entity" and not semlib.ENTITY_ID_RE.match(for_cell(value, CELLS[0])):
@@ -1706,46 +1048,6 @@ def provenance_equal(key: str, expected, actual) -> bool:
         except ValueError:
             return False
     return str(actual) == str(expected)
-
-
-def fact_matches(fact: dict, row: dict, spec: dict) -> bool:
-    """One entry of expect.facts against one result row.
-
-    row: {"values": column name -> returned value, "provenance": key -> value}.
-    The row holds all the values, contains every text of "contains" in the
-    named column, and has every value of "provenance".
-    """
-    kinds = {column["name"]: column["type"] for column in spec["result"]["columns"]}
-    values = row["values"]
-    for name, expected in fact.get("values", {}).items():
-        if not value_equal(kinds.get(name, "string"), expected, values.get(name)):
-            return False
-    for name, text in fact.get("contains", {}).items():
-        if values.get(name) is None or str(text) not in str(values[name]):
-            return False
-    for key, expected in fact.get("provenance", {}).items():
-        if not provenance_equal(key, expected, (row.get("provenance") or {}).get(key)):
-            return False
-    return True
-
-
-def publish_test_failures(expect: dict, rows: list[dict], spec: dict, raw_texts=()) -> list[str]:
-    """A publish test the way the builder judges it (api/projection-builder.md, 7).
-
-    Every expected fact is met by some row; the number of rows equals
-    fact_count when given; no text of must_not_contain is anywhere in the
-    result. Returns what fails, as plain sentences without a returned value.
-    """
-    out = []
-    for number, fact in enumerate(expect["facts"], 1):
-        if not any(fact_matches(fact, row, spec) for row in rows):
-            out.append(f"no row holds the expected fact {number}: {fact}")
-    if expect.get("fact_count") is not None and len(rows) != expect["fact_count"]:
-        out.append(f"{len(rows)} rows, fact_count is {expect['fact_count']}")
-    for forbidden in expect.get("must_not_contain", []):
-        if any(forbidden in str(text) for text in raw_texts):
-            out.append(f"the forbidden text {forbidden!r} is in the result")
-    return out
 
 
 def check_binding(name: str, binding: dict, question: dict, contract_document: dict) -> list[Finding]:

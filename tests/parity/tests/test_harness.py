@@ -1,12 +1,11 @@
-"""L1 of the parity harness (tests/parity/parity.py): PAR-01 to PAR-04 of tests/parity/TESTPLAN.md.
+"""L1 of the parity comparators (tests/parity/parity.py): PAR-01 to PAR-04 of tests/parity/TESTPLAN.md.
 
-The harness must find every difference that "no tolerance" forbids and nothing else: a decimal
-written differently, another order, a fact more or less, another provenance; communities are
-compared as partitions; the expected answers of the test questions are those of the builder's
-test form (generated/questions/<agent>.tests.json). The stack run of every contract is done on
-integration/phase-h (expected to fail until then: it needs the Neo4j slots of 42 and 44 and the
-Cypher templates of 43 and the switch branches); query-api's L1 runs this harness on a fixture
-Cypher version of the slice template (services/query-api/tests/test_neo4j.py, case 1).
+The comparators must find every difference that "no tolerance" forbids and nothing else: a
+decimal written differently, another order, a fact more or less, another provenance; communities
+are compared as partitions; the expected answers of the test questions are those of the
+builder's test form (generated/questions/<agent>.tests.json). The answers compared here are two
+answers of one build (two loads on two slots, PAR-08). The Cypher of every contract against the
+expected answers runs at L2 (sh tests/parity/l2/l2.sh; tests/parity/research/run_l2.sh).
 """
 
 from __future__ import annotations
@@ -37,8 +36,8 @@ def fact(number, values, statement="s", subject=None, provenance=None):
 
 
 def envelope(facts, **body):
-    out = {"completion": None, "engine": {"name": "ontop", "version": "5.5.0", "gds": None, "slot": "ontop-slot-03",
-                                          "seed": None},
+    out = {"completion": None, "engine": {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16",
+                                          "slot": "neo4j-slot-03", "seed": 42},
            "envelope_id": "env_" + "a" * 32, "kind": "graph", "issued_at": "2026-12-25T10:00:00Z",
            "audit_ref": "evt_" + "b" * 32, "session_id": "ses_" + "c" * 32, "run_id": None,
            "operation": {"contract": "risk", "name": "portfolio_factor_exposures", "template_version": "1.0.0",
@@ -51,18 +50,17 @@ def envelope(facts, **body):
     return {"body": out, "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope", "value": "x"}}
 
 
-ONTOP = envelope([fact(1, {"factor": "FAC-VALUE", "exposure_value": "0.42"}),
+FIRST = envelope([fact(1, {"factor": "FAC-VALUE", "exposure_value": "0.42"}),
                   fact(2, {"factor": "FAC-MOMENTUM", "exposure_value": "-0.31"})])
 
 
-def neo4j_copy():
-    other = copy.deepcopy(ONTOP)
+def second_load():
+    """The same build loaded on another slot (PAR-08): another envelope, the same answer."""
+    other = copy.deepcopy(FIRST)
     other["body"]["envelope_id"] = "env_" + "d" * 32
     other["body"]["issued_at"] = "2026-12-25T10:00:01Z"
     other["body"]["audit_ref"] = "evt_" + "e" * 32
-    other["body"]["engine"] = {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03",
-                               "seed": 42}
-    other["body"]["versions"] = dict(other["body"]["versions"], mapping="sha256:" + "f" * 64)
+    other["body"]["engine"] = dict(other["body"]["engine"], slot="neo4j-slot-05")
     other["sig"]["value"] = "y"
     for item in other["body"]["facts"]:
         item["fact_id"] = item["fact_id"].replace("a" * 32, "d" * 32)
@@ -70,8 +68,8 @@ def neo4j_copy():
 
 
 def test_par_01_two_answers_that_differ_only_in_the_fields_not_compared_are_equal():
-    """envelope_id, issued_at, audit_ref, the fact ids' prefix, engine, versions.mapping."""
-    assert parity.compare_envelopes(ONTOP, neo4j_copy()) == []
+    """envelope_id, issued_at, audit_ref, the fact ids' prefix, engine."""
+    assert parity.compare_envelopes(FIRST, second_load()) == []
 
 
 @pytest.mark.parametrize("change,expected", [
@@ -79,7 +77,7 @@ def test_par_01_two_answers_that_differ_only_in_the_fields_not_compared_are_equa
     (lambda b: b["facts"].reverse(), "fact 1: values.exposure_value"),                 # ORDER BY counts
     (lambda b: b["facts"].pop(), "fact_count: 2 against 1"),
     (lambda b: b["facts"][1]["provenance"].update(known_at="2026-12-18T18:00:01Z"), "fact 2: provenance.known_at"),
-    (lambda b: b["facts"][1]["provenance"].update(walls=["M-EU-001"]), "fact 2: provenance.walls missing on one engine"),
+    (lambda b: b["facts"][1]["provenance"].update(walls=["M-EU-001"]), "fact 2: provenance.walls missing in one answer"),
     (lambda b: b["facts"][1].update(marks=["derived"]), "fact 2: marks"),
     (lambda b: b.update(completion={"state": "complete", "reason": None, "steps_reached": 1}), "envelope: completion"),
     (lambda b: b["versions"].update(contract="2"), "envelope: versions"),
@@ -92,16 +90,16 @@ def test_par_01_two_answers_that_differ_only_in_the_fields_not_compared_are_equa
     (lambda b: b["facts"][0]["values"].update(exposure_value=0.42), "fact 1: values.exposure_value"),
 ])
 def test_par_01_every_difference_no_tolerance_forbids_is_found(change, expected):
-    other = neo4j_copy()
+    other = second_load()
     change(other["body"])
-    differences = parity.compare_envelopes(ONTOP, other)
+    differences = parity.compare_envelopes(FIRST, other)
     assert expected in differences
 
 
 def test_par_01_a_difference_names_the_fact_and_field_never_a_value():
-    other = neo4j_copy()
+    other = second_load()
     other["body"]["facts"][0]["values"]["exposure_value"] = "SECRET-0.99"
-    text = json.dumps(parity.compare_envelopes(ONTOP, other))
+    text = json.dumps(parity.compare_envelopes(FIRST, other))
     assert "SECRET" not in text and "0.42" not in text
 
 
@@ -150,20 +148,20 @@ def test_par_03_outside_the_int64_range_is_refused():
 
 
 def test_par_04_the_harness_refuses_two_envelopes_of_different_builds(tmp_path, capsys):
-    other = neo4j_copy()
+    other = second_load()
     other["body"]["build"] = {"build_id": "b_" + "2" * 32}
     with pytest.raises(parity.DifferentBuilds):
-        parity.compare_envelopes(ONTOP, other)
-    first, second = tmp_path / "ontop.json", tmp_path / "neo4j.json"
-    first.write_text(json.dumps(ONTOP))
+        parity.compare_envelopes(FIRST, other)
+    first, second = tmp_path / "first.json", tmp_path / "second.json"
+    first.write_text(json.dumps(FIRST))
     second.write_text(json.dumps(other))
     assert parity.main([str(first), str(second)]) == 1
     assert "refused" in capsys.readouterr().out
-    second.write_text(json.dumps(neo4j_copy()))
+    second.write_text(json.dumps(second_load()))
     assert parity.main([str(first), str(second)]) == 0
 
 
-def test_both_engines_against_the_sql_computed_expected_answer():
+def test_an_answer_against_the_sql_computed_expected_answer():
     """risk-q1 of the builder's test form: the eight exposures of PRT-EU-M001."""
     entry, template = _risk_q1()
     exposures = [("FAC-VALUE", "0.42"), ("FAC-MOMENTUM", "-0.31"), ("FAC-SIZE", "0.18"), ("FAC-GROWTH", "0.09"),
@@ -181,28 +179,26 @@ def test_run_contract_reports_per_operation():
     entry, template = _risk_q1()
     calls = []
 
-    def ask(engine, operation, parameters):
-        calls.append((engine, operation, parameters))
-        return ONTOP if engine == "ontop" else neo4j_copy()
+    exposures = [("FAC-VALUE", "0.42"), ("FAC-MOMENTUM", "-0.31"), ("FAC-SIZE", "0.18"), ("FAC-GROWTH", "0.09"),
+                 ("FAC-QUALITY", "0.07"), ("FAC-LOWVOL", "-0.05"), ("FAC-CARRY", "0.03"), ("FAC-TERM", "-0.02")]
+    answer = envelope([fact(n, {"portfolio": "PRT-EU-M001", "factor": f, "exposure_value": v})
+                       for n, (f, v) in enumerate(exposures, start=1)])
 
-    cases = [parity.Case("portfolio_factor_exposures", {"portfolio": "PRT-EU-M001"}, template),
-             parity.Case("issuer_communities", {"algorithm": "wcc"}, template, both_engines=False)]
+    def ask(operation, parameters):
+        calls.append((operation, parameters))
+        return answer
+
+    cases = [parity.Case("portfolio_factor_exposures", {"portfolio": "PRT-EU-M001"}, template, expected=entry),
+             parity.Case("issuer_communities", {"algorithm": "wcc"}, template, partition=("issuer", "community"))]
     report = parity.run_contract("risk", cases, ask)
     assert report.equal and report.lines() == ["risk/issuer_communities #2: equal",
                                                "risk/portfolio_factor_exposures #1: equal"]
-    assert [c[0] for c in calls] == ["neo4j", "ontop", "neo4j"]   # an algorithm runs on Neo4j only
+    assert [c[0] for c in calls] == ["portfolio_factor_exposures", "issuer_communities"]
 
-    def ask_wrong(engine, operation, parameters):
-        other = neo4j_copy()
-        other["body"]["facts"][1]["values"]["exposure_value"] = "-0.310"
-        return ONTOP if engine == "ontop" else other
+    def ask_wrong(operation, parameters):
+        other = copy.deepcopy(answer)
+        other["body"]["facts"][1]["values"]["exposure_value"] = "-0.32"
+        return other
 
     report = parity.run_contract("risk", cases[:1], ask_wrong)
-    assert not report.equal and "fact 2: values.exposure_value" in report.lines()[0]
-
-
-@pytest.mark.xfail(strict=True, reason="expected to fail until integration/phase-h: the stack run needs the Neo4j "
-                                       "slots (42, 44), the Cypher templates (43 and the switch branches)")
-def test_the_stack_run_of_every_contract():
-    stack = os.environ.get("PARITY_STACK")
-    assert stack, "PARITY_STACK names the two query API instances of one cell (integration/phase-h)"
+    assert not report.equal and "no row" in report.lines()[0]

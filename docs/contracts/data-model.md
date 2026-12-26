@@ -510,13 +510,15 @@ the canonical JSON form (`tokens.md`, section 4.1) is the `manifest_ref` in ever
   "synthetic": true,
   "resident": true,
   "items_outside_view": 117,
-  "publish_tests": { "mode": "full", "passed": 14, "failed": 0 },
+  "publish_tests": { "mode": "full", "passed": 20, "failed": 0 },
   "built_at": "2026-12-21T08:40:58Z"
 }
 ```
 
 `publish_tests.mode` is `full` for a standing build and `structural` for a build made on request
-for an earlier date. `built_at` is the moment the publish tests passed; the registry stores the
+for an earlier date. `publish_tests.passed` is the number of tests the build runs: S1 to S6 and S1n to
+S8n (14), plus in mode `full` the question tests of its contract that hold for its cell and scope
+(`api/projection-builder.md`, section 7; 6 for `risk` in `eu-m001`, so 20 in the example). `built_at` is the moment the publish tests passed; the registry stores the
 same value as `reg.build.published_at`, and every `built_at` shown to a caller or a person
 (envelope, receipt, contexts list) is this value. `sources_left_out` is an array of data
 product ids.

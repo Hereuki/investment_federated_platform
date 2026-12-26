@@ -145,8 +145,11 @@ def phase_down(person: str) -> None:
     codes = [e.get("code") for e in kinds.get("error") or []]
     check(f"LLC-11 the turn fails ({done.get('status')}, {codes}) with no text and no citation ({seconds:.1f} s)",
           done.get("status") in ("failed", "refused") and not kinds.get("text") and not kinds.get("citation"))
-    check(f"LLC-11 nothing goes to the hosted route: the route stays local ({route['model_route']['route']})",
-          route["model_route"]["route"] == "local" and "hosted_api" not in raw)
+    # The route shown before sending is "local" while llm-gateway has not yet noticed the stop, and
+    # "none" (no model available, the O1 behaviour) once it has: either is right. What must never
+    # appear is the hosted route.
+    check(f"LLC-11 nothing goes to the hosted route: the route stays local or none ({route['model_route']['route']})",
+          route["model_route"]["route"] in ("local", "none") and "hosted_api" not in raw)
 
 
 def llc_main(argv) -> int:

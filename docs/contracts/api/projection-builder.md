@@ -292,7 +292,7 @@ recount; S5-S8 the slot refusals" is S1n to S8n:
 | S2n | through the slot | `_platform/publish_residency`: nodes and relationships whose `residency` is not `GLOBAL` and not this cell's region | 0 |
 | S3n | through the slot, and `build_verifier` on staging | `_platform/publish_counts`: nodes per label and relationships per type equal the staging row counts of the exported tables; exactly one `:Build` node | equal; one |
 | S4n | through the slot | `_platform/build_node`: the `:Build` node's `buildId`, `projection`, `wallScope`, `region`, `asOf`, `knownAt` equal the `build_identity` row (the four values and the time pair) | equal |
-| S5n | another Neo4j slot of the pool | this build's build-test session sent to a slot that serves another build (or is idle) | 403 `slot_assignment_mismatch` (or 503 `slot_idle`) |
+| S5n | another Neo4j slot of the pool | this build's build-test session sent to a slot that serves another build, or that is idle, loading another build, failed or draining | 403 `slot_assignment_mismatch`, or 503 `slot_idle`, `slot_loading` or `slot_not_ready` (each admits nothing; another build may be loading on a spare at the same moment) |
 | S6n | through the slot | `_platform/write_probe`: the one platform template that tries a write; the supervisor admits it only with a `build_test` session | the write is refused by Neo4j (the database is read-only): the supervisor answers `write_refused = true` |
 | S7n | through the slot | `_platform/build_node` with the build's own `build_id` in the body | 200, one row |
 | S8n | through the slot | the same with another `build_id` in the body; and a body that carries Cypher text | 409 `build_identity_mismatch`; 422 `cypher_not_accepted` |

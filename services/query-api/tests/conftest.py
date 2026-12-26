@@ -83,6 +83,7 @@ ENV_OF_MODE = {
         # Branch 47 on integration: Research is switched (topology.md 9.1 and 9.8). Optional: a
         # contract without its setting is on ontop (api/query-api.md 3).
         "QUERY_ENGINE_RESEARCH": "neo4j",
+        "QUERY_ENGINE_RISK": "neo4j",  # branch 49: Risk switched
     },
     "steward": {
         **_SHARED,
@@ -109,6 +110,8 @@ ENV_OF_MODE = {
         "SERVING_DB_HOST": "serving-db-eu",
         "SERVING_DB_NAME": "serving",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
+        # Branch 49: xregion-query runs holding_totals over the Risk builds (delivery plan, 49).
+        "QUERY_ENGINE_RISK": "neo4j",
     },
 }
 
@@ -898,11 +901,18 @@ class Instance:
 
 
 @pytest.fixture
-def instance(agents_env, tmp_path, real_opa):
-    """The agents instance as app.startup builds it, with the stand-ins and the real opa."""
+def instance(agents_env, tmp_path, real_opa, monkeypatch):
+    """The agents instance as app.startup builds it, with the stand-ins and the real opa.
+
+    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and Risk's builds. Since branch 49
+    the topology puts Risk on Neo4j (agents_env), so this world sets QUERY_ENGINE_RISK=ontop to
+    keep testing the Ontop engine, which the contracts not yet switched (client, trading, ops)
+    use until branch 54. Risk on Neo4j is tested by test_neo4j.py (Neo4jWorld)."""
     from fastapi.testclient import TestClient
 
     from ifp_common.http import ServiceClient
+
+    monkeypatch.setenv("QUERY_ENGINE_RISK", "ontop")
 
     keys = KeyVolume(str(tmp_path / "keys"))
     creds = str(tmp_path / "build-creds")

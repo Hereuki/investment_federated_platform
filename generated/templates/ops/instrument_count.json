@@ -5,11 +5,10 @@
   "cross_region": false,
   "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (instrument:Instrument)\nWITH 'view' AS counted_in, instrument\nRETURN counted_in, count(DISTINCT instrument) AS instrument_count, count(DISTINCT instrument) AS group_size ORDER BY counted_in LIMIT 2",
   "cypher_parameters": [],
-  "cypher_source_sha256": "sha256:52022581e2a73d12ea8849487c0a0808509f0d1415911ab0ce90292898210009",
+  "cypher_source_sha256": "sha256:e20e1b6d905a9c5f3dfdf84dd72cb44649d892992d1ec9ca2e6cbb7e724b9487",
   "deny": false,
   "engines": [
-    "neo4j",
-    "ontop"
+    "neo4j"
   ],
   "identity_check": true,
   "kind": "graph",
@@ -52,27 +51,7 @@
     }
   },
   "size_rule": null,
-  "source_sha256": "sha256:af7411337093585893478a6145b0fa528c20b70ff49c45256236829473523d48",
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?counted_in (COUNT(DISTINCT ?instrument) AS ?instrument_count) (COUNT(DISTINCT ?instrument) AS ?group_size)\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  ?instrument a ifp:Instrument .\n  BIND (IF(BOUND(?instrument), \"view\", \"none\") AS ?counted_in)\n}\nGROUP BY ?counted_in\nORDER BY ?counted_in\nLIMIT 2",
-  "translated_sql": {
-    "columns": [
-      "counted_in",
-      "instrument_count",
-      "group_size"
-    ],
-    "ontop_version": "5.5.0",
-    "parameters": [
-      "_build_id",
-      "_build_id",
-      "_build_id",
-      "_projection",
-      "_build_id",
-      "_wall_scope",
-      "_build_id",
-      "_region"
-    ],
-    "sql": "SELECT 'view' AS \"counted_in\", CAST(q.\"v2\" AS text) AS \"instrument_count\", CAST(q.\"v1\" AS text) AS \"group_size\"\nFROM (\nSELECT v24.\"aggv\" AS \"aggv\", v24.\"v1\" AS \"v1\", v24.\"v2\" AS \"v2\"\nFROM (SELECT MIN(1) AS \"aggv\", COUNT(DISTINCT(v22.\"id0m36\")) AS \"v1\", COUNT(DISTINCT(v22.\"id0m36\")) AS \"v2\"\nFROM (SELECT DISTINCT v20.\"id0m36\" AS \"id0m36\"\nFROM (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v1\nWHERE $1 = v1.\"build_id\"\nLIMIT 1) v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $2 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE ($3 = v7.\"build_id\" AND $4 = v7.\"projection\")\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"wall_scope\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"region\")\nLIMIT 1) v15, ((SELECT v16.\"id\" AS \"id0m36\"\nFROM \"n_instrument\" v16\n)UNION ALL \n(SELECT v18.\"dst_id\" AS \"id0m36\"\nFROM \"e_holds_instrument\" v18\n)) v20\n) v22\n) v24\nWHERE v24.\"aggv\" IS NOT NULL\nLIMIT 2\n) q"
-  },
+  "source_sha256": "sha256:8ce01d2c9922dc6667cabb3d4e2e888762c16776b0e0f1f7a7d8db3f3b0bb463",
   "traversal": null,
   "version": "1.0.0"
 }

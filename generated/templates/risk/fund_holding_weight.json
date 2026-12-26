@@ -15,11 +15,10 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:2e0e908835a76f5f837e6c67489a05c6ec8ceab374a6ebcc0df25c2472cc52d6",
+  "cypher_source_sha256": "sha256:8934fce1096f7b8418d87cf0bd07b99105c9dd901153e37e7615935fdb043fd3",
   "deny": false,
   "engines": [
-    "neo4j",
-    "ontop"
+    "neo4j"
   ],
   "identity_check": true,
   "kind": "graph",
@@ -73,40 +72,7 @@
     }
   },
   "size_rule": null,
-  "source_sha256": "sha256:d91ac781779fe0f2aab5b1f51708578c0d14aff900e7d55b7f3a78e10b62edda",
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument {{instrument}} ; ifp:weightPct ?weight_pct .\n  {{instrument}} ifp:name ?instrument_name .\n  BIND ({{fund}} AS ?fund)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?holding\nLIMIT 101",
-  "translated_sql": {
-    "columns": [
-      "holding",
-      "fund",
-      "fund_name",
-      "instrument",
-      "instrument_name",
-      "weight_pct",
-      "_prov_source",
-      "_prov_valid_from",
-      "_prov_valid_to",
-      "_prov_known_at"
-    ],
-    "ontop_version": "5.5.0",
-    "parameters": [
-      "fund",
-      "instrument",
-      "_build_id",
-      "_build_id",
-      "_build_id",
-      "_projection",
-      "_build_id",
-      "_wall_scope",
-      "_build_id",
-      "_region",
-      "fund",
-      "fund",
-      "instrument",
-      "instrument"
-    ],
-    "sql": "SELECT ('https://ifp.example/id/holding/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"src_id1m11\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"holding\", ('https://ifp.example/id/fund/' || $1) AS \"fund\", q.\"name15m29\" AS \"fund_name\", ('https://ifp.example/id/instrument/' || $2) AS \"instrument\", q.\"name15m4\" AS \"instrument_name\", CAST(q.\"weight_pct1m35\" AS text) AS \"weight_pct\", q.\"source40m14\" AS \"_prov_source\", TO_CHAR(q.\"valid_from40m32\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to40m24\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v1.\"name\" AS \"name15m29\", v6.\"name\" AS \"name15m4\", v5.\"source\" AS \"source40m14\", v3.\"src_id\" AS \"src_id1m11\", TO_JSON(v5.\"known_at\")#>>'{}' AS \"v0\", v5.\"valid_from\" AS \"valid_from40m32\", v5.\"valid_to\" AS \"valid_to40m24\", v5.\"weight_pct\" AS \"weight_pct1m35\"\nFROM \"n_fund\" v1, \"e_has_portfolio\" v2, \"e_held_in\" v3, \"e_holds_instrument\" v4, \"n_holding\" v5, \"n_instrument\" v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $3 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE $4 = v10.\"build_id\"\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($5 = v13.\"build_id\" AND $6 = v13.\"projection\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($7 = v16.\"build_id\" AND $8 = v16.\"wall_scope\")\nLIMIT 1) v18, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v19\nWHERE ($9 = v19.\"build_id\" AND $10 = v19.\"region\")\nLIMIT 1) v21\nWHERE (v1.\"name\" IS NOT NULL AND v5.\"weight_pct\" IS NOT NULL AND v6.\"name\" IS NOT NULL AND v2.\"dst_id\" = v3.\"dst_id\" AND v3.\"src_id\" = v4.\"src_id\" AND v3.\"src_id\" = v5.\"id\" AND $11 = v1.\"id\" AND $12 = v2.\"src_id\" AND $13 = v4.\"dst_id\" AND $14 = v6.\"id\")\nORDER BY ('https://ifp.example/id/holding/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v3.\"src_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 101\n) q"
-  },
+  "source_sha256": "sha256:69df5bd0db4418d953c6bac86aac85c53479141376b1f5d9e22d1c166e9a2bcc",
   "traversal": null,
   "version": "1.0.0"
 }

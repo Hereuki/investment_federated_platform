@@ -299,6 +299,28 @@ def _research_ctx():
                      known_at=moment, cutoff=moment)
 
 
+def test_bld_40_rows_are_cut_to_the_template_limit_before_they_are_judged(settings, gen):
+    """The branch 54 gate (research-q22 on the demo data): a compiled query reads limit + 1 rows to see
+    a cut; the test judges the `limit` rows a person is given, as the query API cuts them (5.1)."""
+    template = gen.templates[("research", "issuer_similar_by_embedding")]
+    limit = int(template["result"]["limit"])
+    columns = ["node", "similar", "score"]
+    rows = [["ISS-GL-0001", "ISS-GL-0002", 990], ["ISS-GL-0001", "ISS-GL-0005", 980]]
+    rows += [["ISS-GL-0001", f"ISS-GL-{n:04d}", 900 - n] for n in range(10, 10 + limit - 1)]   # limit + 1 rows
+    assert len(rows) == limit + 1
+    entry = {"id": "q-cut", "expect": {"operation": "issuer_similar_by_embedding", "parameters": {"node": "ISS-GL-0001"},
+                                       "facts": [{"values": {"node": "ISS-GL-0001", "similar": "ISS-GL-0002"}},
+                                                 {"values": {"node": "ISS-GL-0001", "similar": "ISS-GL-0005"}}],
+                                       "fact_count": limit}}
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j, answer=lambda: httpx.Response(200, json={"columns": columns, "rows": rows,
+                                                                     "ended_confirmed": True}))
+    assert run(w.question_failures(_research_ctx(), 1, "token", [entry], reader_password="pw")) == []
+    short = dict(entry, expect=dict(entry["expect"], fact_count=limit + 1))   # the extra row is never judged
+    assert run(w.question_failures(_research_ctx(), 1, "token", [short], reader_password="pw")) == ["q-cut"]
+
+
 def test_bld_40_an_algorithm_question_holds_the_cell_lock_from_before_the_call_until_the_confirmed_end(settings, gen):
     j = Journal()
     w = worker(settings, gen, journal=j)

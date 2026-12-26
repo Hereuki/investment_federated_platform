@@ -329,7 +329,11 @@ written to a log, an audit payload or a database, and never leaves this service.
    `query_timeout`) fails the test, since no entry of a test form expects a refusal; a slot that
    does not answer or answers 503 is a dependency that is down (the test phase is tried again,
    `dependency_unavailable` after `BUILDER_MAX_ATTEMPTS`). A traversal that stopped at its node
-   cap or budget is compared like any answer;
+   cap or budget is compared like any answer. The restored rows are then cut to the template's
+   `result.limit`, as the query API cuts them before it shapes facts (`api/query-api.md`, 5.1):
+   a compiled query reads one row more than the limit to see that an answer was cut, and the test
+   judges what a person would be given (found by the branch 54 gate: `research-q22`, limit 10,
+   read 11 rows on the demo data);
 4. the test passes if: for every entry of `expect.facts`, some result row holds all its
    `values`, contains every text of its `contains` in the named column, and has every value of
    its `provenance` in the provenance columns (`data_product` in `_prov_source`, `valid_from`

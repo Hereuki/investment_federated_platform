@@ -317,7 +317,8 @@ def default_driver(password: str):
 
     return neo4j.GraphDatabase.driver("bolt://127.0.0.1:7687", auth=("neo4j", password),
                                       max_connection_pool_size=8, connection_timeout=5,
-                                      user_agent="ifp-steward-supervisor")
+                                      notifications_min_severity="OFF",   # as the slot's supervisor (graph.py):
+                                      user_agent="ifp-steward-supervisor")  # no warning per check (JWL-08)
 
 
 def bolt_ready(driver) -> bool:

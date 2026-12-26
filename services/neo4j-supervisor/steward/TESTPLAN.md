@@ -24,6 +24,7 @@ cases, ONT-05, ONT-18, ONT-47 to ONT-82). This file says where each is tested an
 | ONT-56 guard 4: row limit, timeout, transaction memory* | `test_app...test_ont56_*` | `test_ont56_the_limits` |
 | ONT-57 free-form reads, typed values, `load_stamp` | `test_app...test_ont57_*`, `Values` | `test_ont57_...` |
 | ONT-58 to ONT-82 hostile statements, one test each, refused before EXPLAIN | `test_clauses.PlanCases` (every case), `test_app...test_ont58_to_82_*` (through the route: no text reaches the driver) | `test_ont58_to_ont82_...` (every case on a real server; node count and state unchanged) |
+| the driver asks for no server notifications (the stamp check names labels a copy may not hold; found by the branch 54 gate, JWL-08) | `test_instance.DriverTest` | the gate's welcome check (JWL-08) |
 | the log test (no query text or marker in any file of the instance) | `test_app...test_the_text_is_never_logged` | `run.sh`: `grep -r` over `/slot` and `/tmp` after marker queries |
 
 Guard 1 has more L1 cases than the plan lists (`test_clauses`): comment and Unicode tricks, refused

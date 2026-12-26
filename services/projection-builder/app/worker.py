@@ -63,6 +63,11 @@ def status_path() -> pathlib.Path:
     return pathlib.Path(os.environ.get("BUILDER_STATUS_FILE", "/tmp/projection-builder.status.json"))
 
 
+
+# S5n (api/projection-builder.md 7): the refusals of another Neo4j slot that admit nothing.
+S5N_REFUSALS = frozenset({(403, "slot_assignment_mismatch"), (503, "slot_idle"), (503, "slot_loading"),
+                          (503, "slot_not_ready")})
+
 class Stopping(Exception):
     """The service is stopping."""
 
@@ -708,13 +713,16 @@ class Worker:
                      "asOf": ctx.as_of.isoformat(), "knownAt": clock.ts(ctx.known_at)}
         if node is None or len(node) != 1 or {k: _moment(node[0].get(k)) for k in want_node} != want_node:
             failed.append("S4n")
-        # S5n: this build's session on another Neo4j slot of the pool.
+        # S5n: this build's session on another Neo4j slot of the pool (another slot may be loading a
+        # build of its own at the same moment: 503 slot_loading is a refusal too).
         for other_slot in await self._other_graph_slots(slot_no):
             try:
                 answer = await self.graph.run(other_slot, token, graph.T_BUILD_NODE, {}, b, graph.RUN_TIMEOUT_SECONDS)
             except Unavailable:
                 continue  # nothing answered: nothing was admitted
-            if (answer.status_code, graph.code_of(answer)) not in ((403, "slot_assignment_mismatch"), (503, "slot_idle")):
+            # Every refusal that admits nothing (api/neo4j-supervisor.md 5, 6): the slot serves another
+            # build, or it is idle, loading another build, failed, draining or has an invalid file.
+            if (answer.status_code, graph.code_of(answer)) not in S5N_REFUSALS:
                 failed.append("S5n")
                 break
         write = await self._run(slot_no, token, graph.T_WRITE, {}, b)

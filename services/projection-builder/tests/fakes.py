@@ -427,6 +427,49 @@ class FakeDb:
         return out, identity
 
 
+class FakeLockDb:
+    """The serving database as the builder's algorithm lock sees it (app/algolock.py): the real
+    AlgorithmLock with this connection, this pg_try_advisory_xact_lock and a clock that its sleeps
+    move. `busy_polls`: how many tries find the lock held by another; None: always held."""
+
+    def __init__(self, journal, busy_polls=0):
+        self.journal = journal
+        self.busy_polls = busy_polls
+        self.now = 0.0
+        self.held = False
+
+    def connect(self, settings, reader, password):
+        self.journal.append(("lock.connect", reader))
+        return object()
+
+    def try_lock(self, connection, key):
+        self.journal.append(("lock.try", key))
+        if self.busy_polls is None:
+            return False
+        if self.busy_polls > 0:
+            self.busy_polls -= 1
+            return False
+        self.held = True
+        return True
+
+    def end(self, connection):
+        self.journal.append(("lock.end", self.held))
+        self.held = False
+
+    def clock(self):
+        return self.now
+
+    async def sleep(self, seconds):
+        self.now += seconds
+        self.journal.append(("lock.sleep", seconds))
+
+    def lock(self, settings, wait_seconds=40):
+        from app.algolock import AlgorithmLock
+
+        return AlgorithmLock(settings, wait_seconds=wait_seconds, connect=self.connect, try_lock=self.try_lock,
+                             end=self.end, sleep=self.sleep, clock=self.clock)
+
+
 def worker(settings, gen, journal=None, **parts):
     from app.worker import Worker
 
@@ -435,6 +478,7 @@ def worker(settings, gen, journal=None, **parts):
     async def no_sleep(seconds):
         journal.append(("sleep", seconds))
 
+    lockdb = parts.pop("lockdb", None) or FakeLockDb(journal)
     w = Worker(
         settings, gen,
         registry=parts.pop("registry", None) or FakeRegistry(journal),
@@ -445,8 +489,10 @@ def worker(settings, gen, journal=None, **parts):
         embedding=parts.pop("embedding", None) or FakeEmbedding(journal),
         audit=parts.pop("audit", None) or FakeAudit(journal),
         db=parts.pop("db", None) or FakeDb(journal),
+        algorithm_lock=parts.pop("algorithm_lock", None) or lockdb.lock(settings),
         sleep=no_sleep, **parts)
     w.journal = journal
+    w.lockdb = lockdb
     clock.freeze(NOW)
     return w
 

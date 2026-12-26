@@ -269,5 +269,9 @@ BLD-40 (branch 54, written after the runs above, not run yet): the ONT-87 runner
 unchanged) on build A with a test form written for the fixture (`question_form`): the holdings of
 a fund (an entity, a text and a decimal of scale 2), a stepwise traversal and an algorithm (both
 sent with `deny` []), and one question whose expected answer is wrong. Expected line:
-`BLD-40 b_a1...: question tests failed ['l2-wrong'], expected ['l2-wrong']: passed`. The runner image
+`BLD-40 b_a1...: question tests failed ['l2-wrong'], expected ['l2-wrong']: passed`. This project
+has no `serving-db`, so the cell's algorithm lock is a stand-in here that records that the algorithm
+question asked for it and released it after the supervisor's confirmed end (line `BLD-40 ...: the
+algorithm question asked for the cell lock and released it after the confirmed end: passed`); the
+lock itself is proven at L1 (`test_bld_40_*lock*`). The runner image
 (`l2/Dockerfile.builder`) now also holds `l2/templates/` for the builder side of that form.

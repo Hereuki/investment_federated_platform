@@ -40,6 +40,7 @@ from ifp_common.questions import fill_cell, holds_here, matches
 from ifp_common.templates import bind, restore
 
 from app import files, graph, manifest as manifest_module, pipeline, store
+from app.algolock import SLOT_LIMIT_MARGIN_SECONDS, AlgorithmLock
 from app.clients import Catalog, Embedding, EmbeddingCallerError, GraphSlots, Opa, Refused, Registry, Sessions, Unavailable
 from app.failures import FAIL_STEPS, BuildFailed, Retry  # noqa: F401 (re-exported for the tests)
 
@@ -47,6 +48,17 @@ WAIT_START, WAIT_MAX = 1.0, 10.0
 # Template kinds that run with a deny list (api/neo4j-supervisor.md 6.1, check 10): the field is
 # required for them and refused for a look-up. The builder reads no restriction, so it is [].
 DENY_KINDS = ("traversal", "algorithm")
+
+
+def _end_confirmed(response) -> bool:
+    """The supervisor confirmed that the Neo4j transaction ended: any error answer of the run, or a
+    200 with ended_confirmed true (api/query-api.md 4.4, step 2; api/neo4j-supervisor.md)."""
+    if response.status_code != 200:
+        return True
+    try:
+        return response.json().get("ended_confirmed") is True
+    except (ValueError, AttributeError):
+        return False
 
 
 def status_path() -> pathlib.Path:
@@ -97,7 +109,7 @@ def extract(plan: dict, data, gateway=None) -> bool:
 class Worker:
     def __init__(self, settings, generated, *, registry=None, catalog=None, opa=None, sessions=None,
                  embedding=None, audit=None, db=store, sleep=asyncio.sleep, gateway=None,
-                 graph_slots=None):
+                 graph_slots=None, algorithm_lock=None):
         self.settings = settings
         self.gen = generated
         self.cell = settings.ifp_cell
@@ -107,6 +119,11 @@ class Worker:
         self.opa = opa or Opa(settings.opa_url)
         self.sessions = sessions or Sessions(settings.session_url)
         self.graph = graph_slots or GraphSlots(settings.slot_url_template)
+        # The cell's algorithm lock for the algorithm questions (app/algolock.py): waited for up to
+        # the longest a person's algorithm can hold it.
+        budget = int(generated.policy.get("caps", {}).get("graph_budget_seconds", graph.RUN_TIMEOUT_SECONDS))
+        self.algolock = algorithm_lock or AlgorithmLock(
+            settings, wait_seconds=budget + SLOT_LIMIT_MARGIN_SECONDS, sleep=sleep)
         self.embedding = embedding or Embedding(settings.embedding_url)
         self.audit = audit or AuditClient(settings.audit_url)
         self.db = db
@@ -530,7 +547,8 @@ class Worker:
                 out.append(fill_cell(entry, self.cell))
         return out
 
-    async def question_failures(self, ctx: store.Ctx, slot_no: int, token: str, tests: list[dict]) -> list[str]:
+    async def question_failures(self, ctx: store.Ctx, slot_no: int, token: str, tests: list[dict],
+                                reader_password: str | None = None) -> list[str]:
         """Section 7, the question tests: each entry's compiled template through the build's slot
         (POST /v1/run with the build-test session), one after the other. The parameters are
         bound as the query API binds them (ifp_common.templates.bind: decimals as scaled
@@ -540,8 +558,11 @@ class Worker:
         are restored (ifp_common.templates.restore) and compared with
         ifp_common.questions.matches; a marker of `must_not_contain` anywhere in the raw answer
         fails too. A refusal (4xx, 502 neo4j_error, 504) fails the question; a slot that does not
-        answer or answers 503 is Unavailable (the test phase is tried again). Returns the ids of
-        the failed questions; no expected or returned value is ever logged."""
+        answer or answers 503 is Unavailable (the test phase is tried again). An algorithm
+        question holds the cell's algorithm lock (app/algolock.py, as the build's reader with
+        `reader_password`) from before the call until the supervisor confirmed the end; a lock
+        that stays busy is Unavailable too. Look-ups and traversals take no lock. Returns the ids
+        of the failed questions; no expected or returned value is ever logged."""
         contract = self.gen.contract_of(ctx.projection)
         budget = int(self.gen.policy.get("caps", {}).get("graph_budget_seconds", graph.RUN_TIMEOUT_SECONDS))
         failed: list[str] = []
@@ -557,9 +578,21 @@ class Worker:
                 failed.append(entry["id"])
                 continue
             heavy = template.get("kind", "graph") in DENY_KINDS
-            response = await self.graph.run(slot_no, token, f"{contract}/{expect['operation']}", parameters,
-                                            ctx.build_id, budget if heavy else graph.RUN_TIMEOUT_SECONDS,
-                                            deny=[] if heavy else None)
+            timeout = budget if heavy else graph.RUN_TIMEOUT_SECONDS
+            held = None
+            if template.get("kind") == "algorithm":
+                held = await self.algolock.acquire(ctx.build_id, "r_" + ctx.build_id[2:], reader_password or "")
+            started = self.algolock.clock()
+            try:
+                response = await self.graph.run(slot_no, token, f"{contract}/{expect['operation']}", parameters,
+                                                ctx.build_id, timeout, deny=[] if heavy else None)
+            except BaseException:
+                if held is not None:      # no answer: kept until the slot's own limits have passed
+                    await held.release(confirmed=False, hold_until=started + timeout + SLOT_LIMIT_MARGIN_SECONDS)
+                raise
+            if held is not None:
+                await held.release(confirmed=_end_confirmed(response),
+                                   hold_until=started + timeout + SLOT_LIMIT_MARGIN_SECONDS)
             if response.status_code >= 500 and response.status_code not in (502, 504):
                 raise Unavailable(GraphSlots.name(slot_no), response.status_code)
             if response.status_code != 200:
@@ -620,7 +653,7 @@ class Worker:
         try:
             failed.extend(await self.graph_tests(ctx, slot_no, token, export))
             if tests:
-                failed.extend(await self.question_failures(ctx, slot_no, token, tests))
+                failed.extend(await self.question_failures(ctx, slot_no, token, tests, reader_password=password))
         finally:
             try:
                 await self.sessions.close(sid)

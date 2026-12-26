@@ -21,8 +21,8 @@ from app import files, graph
 from app.clients import Refused, Unavailable
 from app.worker import BuildFailed, extract
 from conftest import run
-from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeGraphSlots, FakeOpa, FakeRegistry,
-                   FakeSessions, Journal, claim, ready, worker)
+from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeGraphSlots, FakeLockDb, FakeOpa,
+                   FakeRegistry, FakeSessions, Journal, claim, ready, worker)
 
 
 def handle(w, c=None):
@@ -262,6 +262,110 @@ def test_bld_40_traversals_and_algorithms_send_an_empty_deny_list_and_the_graph_
         kind = gen.templates[tuple(template_id.split("/"))]["kind"]
         assert (deny, timeout) == (([], 20) if kind in ("traversal", "algorithm") else (None, 20)), template_id
     assert {gen.templates[tuple(t.split("/"))]["kind"] for t, _, _ in w.graph.calls} >= {"traversal", "algorithm"}
+
+
+# ------------------------------------------------------------------ BLD-40: the cell's algorithm lock (owner, 2026-12-26)
+
+
+class LockSlot:
+    """A slot that journals each run and answers 200 with ended_confirmed true (or `answer`)."""
+
+    def __init__(self, journal, answer=None):
+        self.journal = journal
+        self.answer = answer
+
+    async def run(self, slot_no, token, template_id, parameters, build_id, timeout, deny=None):
+        self.journal.append(("slot.run", template_id, timeout))
+        if self.answer is not None:
+            return self.answer() if callable(self.answer) else self.answer
+        return httpx.Response(200, json={"columns": [], "rows": [], "ended_confirmed": True})
+
+
+def _research(gen, kind):
+    for (contract, operation), template in sorted(gen.templates.items()):
+        if contract == "research" and template["kind"] == kind:
+            params = {p["name"]: "ISS-GL-0001" for p in template.get("parameters", []) if p.get("encoder") == "entity"}
+            if all(p["name"] in params or not p.get("required", True) for p in template.get("parameters", [])):
+                return [{"id": f"t-{operation}", "expect": {"operation": operation, "parameters": params, "facts": []}}]
+    raise AssertionError(f"no research {kind} template without other parameters")
+
+
+def _research_ctx():
+    from app import store
+
+    moment = datetime.datetime(2026, 12, 21, tzinfo=datetime.timezone.utc)
+    return store.Ctx(build_id=BUILD_ID, request_id="req_" + "0" * 32, projection="research", wall_scope="eu-public",
+                     walls=[], region="EU", kind="standing", time_mode="latest", as_of=datetime.date(2026, 12, 18),
+                     known_at=moment, cutoff=moment)
+
+
+def test_bld_40_an_algorithm_question_holds_the_cell_lock_from_before_the_call_until_the_confirmed_end(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j)
+    assert run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw")) == []
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "slot.run", "lock.end"], names
+    assert ("lock.connect", "r_" + BUILD_ID[2:]) in j            # the build's own reader, no new grant
+    assert ("lock.try", "ifp.algorithm.eu") in j                  # the key of api/query-api.md 4.4
+    assert ("lock.end", True) in j and not [e for e in j if e[0] == "lock.sleep"]
+
+
+def test_bld_40_a_busy_lock_is_waited_for_then_taken(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j, lockdb=FakeLockDb(j, busy_polls=3))
+    w.graph = LockSlot(j)
+    assert run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw")) == []
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "lock.sleep", "lock.try", "lock.sleep", "lock.try", "lock.sleep",
+                     "lock.try", "slot.run", "lock.end"], names
+
+
+def test_bld_40_a_lock_busy_beyond_the_bound_is_unavailable_and_the_build_is_never_published_without_it(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j, lockdb=FakeLockDb(j, busy_polls=None))
+    w.graph = LockSlot(j)
+    with pytest.raises(Unavailable) as caught:
+        run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    assert caught.value.callee == "algorithm_lock"
+    assert "slot.run" not in j.names()                            # the algorithm never ran
+    assert j[-1] == ("lock.end", False)                            # the transaction was ended
+    waited = sum(e[1] for e in j if e[0] == "lock.sleep")
+    assert 39 <= waited <= 40                                      # graph_budget_seconds + 5 + 10 + 5
+    # the test phase is tried again and then fails dependency_unavailable (run_tests, as for a slot
+    # that stops answering: test_bld_40_a_slot_that_stops_answering_...)
+
+
+def test_bld_40_look_ups_and_traversals_take_no_lock(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j)
+    tests = _research(gen, "graph") + _research(gen, "traversal")
+    assert run(w.question_failures(_research_ctx(), 1, "token", tests, reader_password="pw")) == []
+    assert j.names().count("slot.run") == 2 and not [e for e in j if e[0].startswith("lock.")]
+
+
+def test_bld_40_without_an_answer_the_lock_is_kept_until_the_slot_limits_have_passed(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+
+    def broken():
+        raise Unavailable("neo4j-slot-01")
+
+    w.graph = LockSlot(j, answer=broken)
+    with pytest.raises(Unavailable):
+        run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "slot.run", "lock.sleep", "lock.end"], names
+    assert [e[1] for e in j if e[0] == "lock.sleep"] == [20 + 5 + 10 + 5]
+
+
+def test_bld_40_a_200_that_does_not_confirm_the_end_keeps_the_lock_until_the_slot_limits(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j, answer=httpx.Response(200, json={"columns": [], "rows": []}))
+    run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    assert [e[1] for e in j if e[0] == "lock.sleep"] == [40] and j.names()[-1] == "lock.end"
 
 
 def test_record_db_down_after_schema_retried(settings, gen):

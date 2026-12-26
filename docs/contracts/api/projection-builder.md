@@ -311,7 +311,18 @@ written to a log, an audit payload or a database, and never leaves this service.
    algorithm carries `"deny": []`, because the supervisor requires the field for those kinds
    (`api/neo4j-supervisor.md` 6.1, check 10) and the builder reads no restriction. The questions
    run one after the other, in the order of the test form, after S1n to S8n, with the same
-   build-test session; the builder takes no algorithm lock (the build is not live yet);
+   build-test session. An algorithm question takes the cell's algorithm lock first, the lock of
+   `api/query-api.md` 4.4 (owner's decision of 2026-12-26: one algorithm at a time per cell holds
+   also while a build is published): a dedicated connection to `serving-db` as the build's reader
+   `r_<hex>` (whose password the builder made in step 1; an advisory lock needs no grant), a
+   transaction, `pg_try_advisory_xact_lock(hashtextextended('ifp.algorithm.<cell>', 0))` every
+   0.5 s for at most `caps.graph_budget_seconds` + 20 s (40 s: the longest a person's algorithm
+   holds it). Still busy: the dependency is down (the test phase is tried again,
+   `dependency_unavailable` after `BUILDER_MAX_ATTEMPTS`); the build is never published without
+   the question. The lock is released as in the query API: at once after a 200 with
+   `ended_confirmed: true` or any error answer of the run; without an answer, or a 200 that does
+   not confirm the end, only after the call's start + `timeout_seconds` + 20 s. Look-ups and
+   traversals take no lock;
 3. the answer: a 200 is restored (`ifp_common.templates.restore`: decimal columns from their
    scaled integers, moments in UTC with `Z`); any refusal of the slot (a 4xx such as 413
    `algorithm_too_large` or 409 `operation_budget_spent`, 502 `neo4j_error`, 504
@@ -564,7 +575,7 @@ that makes the case pass; the plan's ids are in `docs/test-plans/projection-buil
 | 52 | rollback of a `previous` build onto a Neo4j slot | the previous schema is exported again; the slot loads it; structural tests pass; `build.switched` with `rollback: true` | 44 |
 | 53 | a freed Neo4j slot (switch, failure, expiry) | idle assignment written; the slot's data volume, transaction logs and log files are deleted; no JVM runs | 44 |
 | 54 | determinism (case 26 for Neo4j, the drawing's "test 26"): one build loaded twice, on two slots | equal FastRP vectors on every node; equal Louvain, Leiden and WCC partitions (compared as partitions) | 44 |
-| 55 | question tests on a Neo4j slot: a decimal column (`weight_pct`), an entity column, the provenance columns; one wrong expected value; one refused call (413, 409, 504, 502, 404); a traversal and an algorithm | values restored from scaled integers compare as numbers and the build is published; the wrong one and each refusal fail the publish with `publish_test_failed` and the question's id in the log; the traversal and the algorithm are sent with `deny` [] and `caps.graph_budget_seconds` | 54 (built in branch 54; from 47 to 53 a build on a Neo4j slot ran no question test) |
+| 55 | question tests on a Neo4j slot: a decimal column (`weight_pct`), an entity column, the provenance columns; one wrong expected value; one refused call (413, 409, 504, 502, 404); a traversal and an algorithm | values restored from scaled integers compare as numbers and the build is published; the wrong one and each refusal fail the publish with `publish_test_failed` and the question's id in the log; the traversal and the algorithm are sent with `deny` [] and `caps.graph_budget_seconds`; the algorithm question holds the cell's algorithm lock from before the call until the confirmed end, waits while another algorithm holds it, and a lock busy beyond 40 s is `dependency_unavailable`; look-ups and traversals take no lock | 54 (built in branch 54; from 47 to 53 a build on a Neo4j slot ran no question test) |
 | 56 | the build-test session on a Neo4j slot | audience `graph-slot` accepted; `ontop-slot` only within 900 s of the supervisor's start, then refused | 54 |
 | 57 | reconciliation: a stray `export/` folder; a Neo4j slot file that disagrees with the registry | deleted; written idle, `live_build_unservable`, a standing rebuild queued | 44 |
 | 58 | logs and audit fields of a Neo4j publish | no Neo4j password, no exported value, no entity id of the membership record | 44 |

@@ -111,6 +111,27 @@ def question_form(fixture: dict) -> tuple[dict, list[dict]]:
     return templates, tests
 
 
+class NoServingDbLock:
+    """The builder's algorithm lock (app/algolock.py) without a serving database: this project has
+    none, so the lock is not taken here. Its taking, waiting and release are proven at L1
+    (services/projection-builder/tests/test_worker.py, BLD-40). It records that the algorithm
+    question asked for it and that the supervisor confirmed the end before it was released."""
+
+    def __init__(self):
+        self.calls = []
+        self.clock = time.monotonic
+
+    async def acquire(self, build_id, reader, password):
+        self.calls.append("acquire")
+        lock = self
+
+        class Held:
+            async def release(self, *, confirmed, hold_until):
+                lock.calls.append(f"release confirmed={confirmed}")
+
+        return Held()
+
+
 async def publish_tests(slots: GraphSlots, build: str, generation: int, password: str) -> list[str]:
     data = l2lib.write_build(SLOTS, build, generation, password)
     started = time.time()
@@ -130,7 +151,13 @@ async def publish_tests(slots: GraphSlots, build: str, generation: int, password
         templates, tests = question_form(l2lib.fixture(build))
         worker.gen = types.SimpleNamespace(templates=templates, policy={"caps": {"graph_budget_seconds": 20}},
                                            contract_of=lambda projection: "risk")
+        worker.algolock = NoServingDbLock()   # this project has no serving-db; the lock is proven at L1
         questions = await Worker.question_failures(worker, ctx, SLOT_NO, token, tests)
+        lock_ok = worker.algolock.calls == ["acquire", "release confirmed=True"]
+        print(f"BLD-40 {build}: the algorithm question asked for the cell lock and released it after the "
+              f"confirmed end: {'passed' if lock_ok else 'FAILED ' + str(worker.algolock.calls)}", flush=True)
+        if not lock_ok:
+            questions = questions + ["lock"]
         verdict = "passed" if questions == ["l2-wrong"] else "FAILED"
         print(f"BLD-40 {build}: question tests failed {questions}, expected ['l2-wrong']: {verdict}", flush=True)
         if questions != ["l2-wrong"]:

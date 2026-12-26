@@ -169,6 +169,9 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     _clear_env(monkeypatch)
     for name, value in ENV_OF_MODE["systems"].items():
         monkeypatch.setenv(name, value)
+    # The Ontop path (FakeSlot): since branch 52 the topology puts the sample system's contract on
+    # Neo4j; this world keeps testing the Ontop engine, which stays until branch 54.
+    monkeypatch.setenv("QUERY_ENGINE_SYS_SAMPLE_DASHBOARD", "ontop")
     monkeypatch.setenv("IFP_KEYS_DIR", str(tmp_path / "keys"))
     monkeypatch.setenv("BUILD_CREDS_DIR", str(tmp_path / "build-creds"))
     monkeypatch.setattr(ifp_logging, "_threshold", None)
@@ -206,6 +209,21 @@ def systems(monkeypatch, tmp_path, real_opa, as_systems_query):
     with TestClient(app) as client:
         yield Systems(client, rt, keys, audit, sessions, registry, slot, build_db)
     clock.unfreeze()
+
+
+def test_qry_32_the_topology_puts_the_sample_systems_contract_on_neo4j(monkeypatch, tmp_path):
+    """Branch 52: systems-query's environment switches sys-sample-dashboard
+    (QUERY_ENGINE_SYS_SAMPLE_DASHBOARD, the name branch 41 fixed for a hyphenated id)."""
+    _clear_env(monkeypatch)
+    for name, value in ENV_OF_MODE["systems"].items():
+        monkeypatch.setenv(name, value)
+    _fresh_app_modules()
+    from app import startup
+    from app.config import load_settings
+
+    settings = load_settings()
+    engines, caps = startup.read_engines(settings, startup.read_generated(settings))
+    assert engines == {"sys-sample-dashboard": "neo4j"} and caps is not None
 
 
 def code_of(response) -> str | None:

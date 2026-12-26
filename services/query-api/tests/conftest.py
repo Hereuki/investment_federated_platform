@@ -86,6 +86,7 @@ ENV_OF_MODE = {
         "QUERY_ENGINE_RISK": "neo4j",  # branch 49: Risk switched
         "QUERY_ENGINE_CLIENT": "neo4j",  # branch 50: Client switched
         "QUERY_ENGINE_TRADING": "neo4j",  # branch 51: Trading switched
+        "QUERY_ENGINE_OPS": "neo4j",  # branch 52: Ops switched
     },
     "steward": {
         **_SHARED,
@@ -103,6 +104,9 @@ ENV_OF_MODE = {
         "SERVING_DB_HOST": "serving-db-eu",
         "SERVING_DB_NAME": "serving",
         "BUILD_CREDS_DIR": "/run/ifp/build-creds",
+        # Branch 52: the sample system's contract (and Ops, set on every query API instance).
+        "QUERY_ENGINE_OPS": "neo4j",
+        "QUERY_ENGINE_SYS_SAMPLE_DASHBOARD": "neo4j",
     },
     "xregion": {
         **_SHARED,
@@ -906,10 +910,10 @@ class Instance:
 def instance(agents_env, tmp_path, real_opa, monkeypatch):
     """The agents instance as app.startup builds it, with the stand-ins and the real opa.
 
-    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and the builds of Risk, Client and
-    Trading. Since branches 49 to 51 the topology puts them on Neo4j (agents_env), so this world
-    sets their QUERY_ENGINE_<CONTRACT> to ontop to keep testing the Ontop engine, which the
-    contracts not yet switched (ops) use until branch 54. Risk on Neo4j is tested by
+    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and the builds of Risk, Client,
+    Trading and Ops. Since branches 49 to 52 the topology puts them on Neo4j (agents_env), so this
+    world sets their QUERY_ENGINE_<CONTRACT> to ontop to keep testing the Ontop engine, which stays
+    in the code (and serves any contract set back to ontop) until branch 54. Risk on Neo4j is tested by
     test_neo4j.py (Neo4jWorld)."""
     from fastapi.testclient import TestClient
 
@@ -918,6 +922,7 @@ def instance(agents_env, tmp_path, real_opa, monkeypatch):
     monkeypatch.setenv("QUERY_ENGINE_RISK", "ontop")
     monkeypatch.setenv("QUERY_ENGINE_CLIENT", "ontop")
     monkeypatch.setenv("QUERY_ENGINE_TRADING", "ontop")
+    monkeypatch.setenv("QUERY_ENGINE_OPS", "ontop")
 
     keys = KeyVolume(str(tmp_path / "keys"))
     creds = str(tmp_path / "build-creds")

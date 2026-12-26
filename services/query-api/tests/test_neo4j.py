@@ -322,9 +322,9 @@ def closed_of(instance) -> dict:
 # ------------------------------------------------------------------ QRY-32 the engine switch
 
 
-def test_qry_32_the_topology_switches_four_agents_and_leaves_the_others_on_ontop(agents_env):
-    """The topology's environment after branch 51: Research, Risk, Client and Trading on neo4j;
-    every contract without its setting on ontop."""
+def test_qry_32_the_topology_switches_every_agent_contract(agents_env):
+    """The topology's environment after branch 52: every agent contract on neo4j (N1); a contract
+    without its setting would be on ontop."""
     from conftest import _fresh_app_modules
 
     _fresh_app_modules()
@@ -335,12 +335,14 @@ def test_qry_32_the_topology_switches_four_agents_and_leaves_the_others_on_ontop
     engines, caps = startup.read_engines(settings, startup.read_generated(settings))
     assert engines.pop("research") == "neo4j" and engines.pop("risk") == "neo4j" and caps is not None
     assert engines.pop("client") == "neo4j" and engines.pop("trading") == "neo4j"
-    assert set(engines.values()) == {"ontop"}
+    assert engines.pop("ops") == "neo4j" and engines == {}
+    assert startup.read_engines(settings, startup.read_generated(settings),
+                                environ={"QUERY_ENGINE_RESEARCH": "neo4j"})[0]["ops"] == "ontop"
 
 
 def test_qry_32_every_contract_defaults_to_ontop_and_answers_as_before(instance):
     """Also QRY-33 in small: on ontop the slice answers as before, with the fields of branch 45
-    (engine ontop, completion null, marks [], walls null). The Ontop world sets Risk, Client and Trading on ontop
+    (engine ontop, completion null, marks [], walls null). The Ontop world sets Risk, Client, Trading and Ops on ontop
     (conftest.instance); Research is on neo4j (branch 47), so the graph caps are read; every other
     contract is unset and on ontop."""
     assert instance.rt.engines.pop("research") == "neo4j"

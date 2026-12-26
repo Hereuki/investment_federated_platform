@@ -36,7 +36,7 @@ REGION_OF_CELL = {"eu": "EU", "us": "US"}
 
 class _NotHeld:
     """Marks "the image of this service holds no policy data" (ifp/audit-service,
-    ifp/catalog-api, ifp/ontop: generated-layout.md, 7.1). Saying it is a decision:
+    ifp/catalog-api: generated-layout.md, 7.1). Saying it is a decision:
     nothing in this package assumes it."""
 
     def __repr__(self) -> str:

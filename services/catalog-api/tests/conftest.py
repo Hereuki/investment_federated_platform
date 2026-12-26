@@ -61,9 +61,9 @@ IDENTITIES = (
 # The wall scopes of the EU cell (generated/policy/data.json).
 WALLS_OF_SCOPE = {"eu-public": [], "eu-m001": ["M-EU-001"], "eu-m002": ["M-EU-002"], "eu-rl01": ["RL-EU-01"],
                   "eu-all": []}
-AGENT_SESSION_AUD = ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
-STEWARD_SESSION_AUD = ["steward-query", "ontop-steward", "catalog-api", "audit-service"]
-SYSTEM_SESSION_AUD = ["systems-query", "ontop-slot", "catalog-api", "audit-service"]
+AGENT_SESSION_AUD = ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"]
+STEWARD_SESSION_AUD = ["steward-query", "neo4j-steward", "catalog-api", "audit-service"]
+SYSTEM_SESSION_AUD = ["systems-query", "graph-slot", "catalog-api", "audit-service"]
 
 # Variables Python and pytest need themselves; everything else is removed before a test.
 _KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "PYTHON", "PIP_", "GPG_KEY", "PYTEST_")

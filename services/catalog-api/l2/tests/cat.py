@@ -71,8 +71,8 @@ def session(scope: str = "eu-m001", *, kind: str = "agent", holder: str = "agent
         "purpose": "stewardship" if steward else "risk_oversight", "run": None, "cnv": None, "trn": None,
         "qh": None, "tp": {"mode": "latest"}, "flags": flags, "pdi": "d5b7c9e1-2f4a-4c6e-8b0d-1f3a5c7e9b2d",
         "iat": at, "nbf": at, "exp": at + 600,
-        "aud": aud or (["steward-query", "ontop-steward", "catalog-api", "audit-service"] if steward
-                       else ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]),
+        "aud": aud or (["steward-query", "neo4j-steward", "catalog-api", "audit-service"] if steward
+                       else ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"]),
     }
     return jwt.encode(claims, _private_key("session-service", "session.key"), algorithm="EdDSA",
                       headers={"typ": "ifp-session+jwt", "kid": f"{CELL}.session-service.session"})

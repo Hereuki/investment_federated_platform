@@ -82,7 +82,7 @@ def test_contract_15_session_token_missing_expired_wrong_audience_other_cell(loa
     refused(loaded.request("query-api", "GET", "/v1/products"), 401, "session_missing")
     expired = loaded.token("eu-m001", age=700)
     refused(loaded.request("query-api", "GET", "/v1/products", session=expired), 401, "session_expired")
-    elsewhere = loaded.token("eu-m001", aud=["query-api", "llm-gateway", "ontop-slot", "audit-service"])
+    elsewhere = loaded.token("eu-m001", aud=["query-api", "llm-gateway", "graph-slot", "audit-service"])
     refused(loaded.request("query-api", "GET", "/v1/products", session=elsewhere), 403, "session_wrong_audience")
     other_cell = loaded.token("us-m001", cell="us", key=Ed25519PrivateKey.generate(), holder="agent-risk-m001")
     refused(loaded.request("query-api", "GET", "/v1/products", session=other_cell), 403, "wrong_cell")

@@ -75,7 +75,7 @@ and catalog-api (`l2/fake_control.py`), the image under test as the platform run
 
 | Case | Step | Result |
 |---|---|---|
-| TIN-11, case 19: no route to `serving-db-eu` or any Ontop slot | 1 | pass (integration of phase D) |
+| TIN-11, case 19: no route to `serving-db-eu` or any slot | 1 | pass (integration of phase D) |
 | DBL-12, DBL-13: nobody else reaches live-db; the live network holds three containers | 1 | pass (integration of phase D) |
 | case 17 on the platform (live_reader by wall setting) | 2 | pass (integration of phase D) |
 | TIN-12, QRY-16, QRY-17, ATR-06, the cross-service case (43.38 to 53.02, at most 60 s old) | 3 | pass (integration of phase D) |

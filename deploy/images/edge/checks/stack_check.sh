@@ -142,7 +142,7 @@ step "EDG-09 from edge, no other service has a name"
 names_left=""
 for name in ask-service-eu query-api-eu session-service-eu llm-gateway-eu audit-service-eu registry-api-eu \
             agent-risk-m001-eu platform-db-eu portal-db-eu audit-db-eu record-db-eu serving-db-eu live-db-eu \
-            identity-db kafka-eu ontop-slot-01-eu ask-service-us query-api-us session-service-us portal-db-us \
+            identity-db kafka-eu neo4j-slot-01-eu ask-service-us query-api-us session-service-us portal-db-us \
             api-door-eu xregion-broker local-llm embedding; do
   if docker exec "$edge" nslookup "$name" >/dev/null 2>&1; then names_left="$names_left $name"; fi
 done

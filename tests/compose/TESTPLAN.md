@@ -81,3 +81,21 @@ line per check, `ok` or the failure with the first matches; exit code 1 if any c
 - CPS-16: no test at all (CPS-09 since branch 39). CPS-27 and CPS-30: a manual procedure of the clean run (branch 37), no script.
 - CPS-28: counted since branch 37.
 - The parts named "no test" in CPS-01, CPS-03, CPS-04 and CPS-29 (CPS-15's graph rules have tests since branch 55; CPS-18's repository search is `tools/dod_check.sh`).
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- CPS-16: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): no test computes what `docker compose up portal-eu ask-service-eu` would start; it would need `docker compose config` with that service list (an L1 with the Compose binary in the test image).
+
+## To record from the branch 55 clean run
+
+Not counted until the run has been made; the result replaces the placeholder.
+
+- CPS-30: not run yet, to be closed by the branch 55 clean run; memory in use at rest and during answers, disk (images, volumes, build cache), cold and warm start: <<MEASURE: figures of the branch 55 clean run, recorded in `docs/runbook.md` section 3>>
+- JFB-12: not run yet, to be closed by the branch 55 clean run; the time of the sixteen first builds (with import, FastRP and two JVM starts each): <<MEASURE: seconds, from `docker compose logs first-builds-eu first-builds-us`>>
+- JPF-10: not run yet, to be closed by the branch 55 clean run; the figures preflight prints compared with `docker info` on the host: <<MEASURE: preflight's last line and `docker info` memory and processors, noted in `docs/runbook.md`>>
+- JKI-10: not run yet, to be closed by the branch 55 clean run; `docker compose down` (no `-v`) and up: the same keys, tokens from before still verify (the second-start procedure): <<MEASURE: public keys compared before and after>>
+- JKI-11: not run yet, to be closed by the branch 55 clean run; `docker compose down -v` and up: new keys, everything works (the second-start procedure): <<MEASURE: public keys differ; welcome exit code>>
+- DBA-14: not run yet, to be closed by the branch 55 clean run; `docker compose down` (no `-v`) and up: the audit chain continues and verify says intact (the second-start procedure): <<MEASURE: `audit-service-<cell> python -m app.cli verify` output after the second start>>
+- JVI-07: not run yet, to be closed by the branch 55 clean run; a fresh start: no container log says "permission denied" on a volume: <<MEASURE: count of matching lines over every container's log after the clean start>>

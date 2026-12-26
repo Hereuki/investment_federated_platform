@@ -78,3 +78,14 @@ answered on 2026-12-22.
   that a wrong status is noticed.
 
 \* Not tried.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- EMB-06: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): search quality inside a build: needs the builder, the query API and a judged question set (L3).
+- EMB-07: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): search quality inside a build, as EMB-06.
+- EMB-10: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): the network membership of the embedding server, covered in substance by the Compose tests and the barrier suite.
+- EMB-11: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): search quality inside a build, as EMB-06.
+- EMB-12: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): search quality inside a build, as EMB-06.
+- EMB-13: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): search quality inside a build, as EMB-06.

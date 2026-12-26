@@ -275,3 +275,9 @@ question asked for it and released it after the supervisor's confirmed end (line
 algorithm question asked for the cell lock and released it after the confirmed end: passed`); the
 lock itself is proven at L1 (`test_bld_40_*lock*`). The runner image
 (`l2/Dockerfile.builder`) now also holds `l2/templates/` for the builder side of that form.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- ONT-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the slice question through `query-api` from a Neo4j slot with `engine.name` `neo4j` in the envelope: the browser slice suite and the parity suite give the answers; no L4 script checks the envelope's engine for the slice question.

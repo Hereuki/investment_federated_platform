@@ -98,3 +98,9 @@ the query API returns it (decimals restored), with subject, label, statement and
 | L2 | every `.cypher` on Neo4j 5.26.35 Community (the slot image's base, by digest) against the expectations: each build of the generated data loaded as a slot holds it, the compiler's additions done as drawing 07 states them (literal scaling, provenance columns, LIMIT limit + 1; no `:Build` match, one build per database); every value compared with no tolerance | `sh tests/parity/l2/l2.sh` (project `ifp-t49`, no published port, removed at the end) | pass: 12 cases equal |
 | Branch 51 (switched; gate pending) | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines (`tests/parity/TESTPLAN.md`, PAR-14; these rows serve the L2 of the Cypher, the harness compares with the expected answers of `questions.yaml`); with the contract on Neo4j: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, ATR-01 to ATR-08 (ATR-05 with "Build one" puts the earlier build on a Neo4j spare), WEB-14 and ART-44 on both pools of the switch, LLC-05 and LLC-10; the setting committed and the old slots removed; step 4 again from a clean start | `integration/phase-h` | expected to fail until integration/phase-h |
 | Branch 54 | Ontop removed: the `.rq` files, the engine settings and the engine-against-engine half of the parity suite go; the L1 and L2 rows above, the ATR cases, WEB-14 and ART-44 on the settled pool of 10; every suite from a clean start | `feat/retire-ontop` | built; gate pending |
+
+## To record from the branch 55 clean run
+
+Not counted until the run has been made; the result replaces the placeholder.
+
+- ATR-14: not run yet, to be closed by the branch 55 clean run; switched in branch 51, gate pending: the ATR cases and the parity of every operation on Neo4j: <<MEASURE: result of the branch 55 run of these suites>>

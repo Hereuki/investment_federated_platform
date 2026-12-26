@@ -193,7 +193,7 @@ recording stand-in):
 | the restriction list expanded to dependants | `test_the_restriction_list_expanded_to_dependants` - **expected to fail** until the owner decides where the expansion runs for steward copies (open point of 8.2) |
 | switch-over by load stamp; hand-over when the chosen instance starts to drain; no ready copy 503 | `test_queries_go_to_the_ready_instance_with_the_newer_stamp`, `test_an_instance_that_starts_to_drain_meanwhile_hands_over`, `test_no_ready_copy` |
 | the supervisor's 403, 413, 502, 504 passed on; `limit` + 1; `truncated` after the rule | `test_the_supervisors_codes_are_passed_on`, `test_the_limit_cuts_after_the_result_rule` |
-| `STEWARD_ENGINE`, `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | `test_the_engine_setting` |
+| `STEWARD_ENGINE`, `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | `test_the_engine_setting`: from branch 53 the default is `neo4j` and the URLs default to the cell's own instances (api/query-api.md 3); the topology's environment (`ENV_OF_MODE`) sets `neo4j`; the SPARQL tests (`test_steward.py`) set `ontop` and the two Ontop endpoint URLs to keep testing that route (until branch 54) |
 | the real policy allows `steward_cypher` | `test_the_real_policy_allows_steward_cypher` - **expected to fail until integration/phase-h** (the rego gains the kind) |
 
 The envelope fields `engine` and fact `marks` (tokens.md 4.3, 4.4) are written as soon as

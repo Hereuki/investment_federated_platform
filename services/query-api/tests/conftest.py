@@ -92,8 +92,11 @@ ENV_OF_MODE = {
         **_SHARED,
         "IFP_SERVICE": "steward-query",
         "QUERY_API_MODE": "steward",
-        "STEWARD_ONTOP_URL": "http://ontop-steward-eu:8000",
-        "STEWARD_ALLWALLS_ONTOP_URL": "http://ontop-steward-allwalls-eu:8000",
+        # Branch 53: the steward route on the Neo4j steward copies (topology.md 9.1, 9.8); the two
+        # Ontop steward endpoints left the default start.
+        "STEWARD_ENGINE": "neo4j",
+        "STEWARD_NEO4J_URLS": "http://neo4j-steward-a-eu:8000,http://neo4j-steward-b-eu:8000",
+        "STEWARD_ALLWALLS_NEO4J_URLS": "http://neo4j-steward-allwalls-a-eu:8000,http://neo4j-steward-allwalls-b-eu:8000",
     },
     "systems": {
         **_SHARED,

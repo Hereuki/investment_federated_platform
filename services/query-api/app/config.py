@@ -107,26 +107,43 @@ class AgentsSettings(QuerySettings):
 class StewardSettings(QuerySettings):
     """steward-query-<cell>: the steward route."""
 
-    # STEWARD_ONTOP_URL: Address of the steward Ontop endpoint (rows behind no wall).
-    steward_ontop_url: str
-    # STEWARD_ALLWALLS_ONTOP_URL: Address of the all-walls steward Ontop endpoint.
-    steward_allwalls_ontop_url: str
+    # STEWARD_ONTOP_URL: Address of the steward Ontop endpoint (rows behind no wall). Default
+    # http://ontop-steward-<cell>:8000 (api/query-api.md 3); the endpoints leave the default start
+    # in branch 53 and the setting goes in 54.
+    steward_ontop_url: str | None = None
+    # STEWARD_ALLWALLS_ONTOP_URL: Address of the all-walls steward Ontop endpoint. Default
+    # http://ontop-steward-allwalls-<cell>:8000.
+    steward_allwalls_ontop_url: str | None = None
 
     # ---- api/query-api.md, section 3, with its default (the topology does not set it)
     # STEWARD_ROW_LIMIT: most rows of one steward query.
     steward_row_limit: int = Field(default=1000, ge=1, le=10000)
 
-    # ---- the steward engine switch (branch 46; drawing 07; api/query-api.md 3 and 8.2): until
-    # branch 53 the default stays ontop. STEWARD_ENGINE=neo4j serves POST /v1/steward/cypher on the
-    # steward copies (the ready instance with the newer load stamp); goes in 54.
-    steward_engine: Literal["ontop", "neo4j"] = "ontop"
+    # ---- the steward engine switch (branch 46; drawing 07; api/query-api.md 3 and 8.2): the
+    # default was ontop until branch 53, which sets neo4j. STEWARD_ENGINE=neo4j serves
+    # POST /v1/steward/cypher on the steward copies (the ready instance with the newer load stamp);
+    # ontop serves POST /v1/steward/sparql (until branch 54). The setting goes in 54.
+    steward_engine: Literal["ontop", "neo4j"] = "neo4j"
     # STEWARD_NEO4J_URLS: the two instances of the steward_ro copy (a, b), comma separated.
+    # Default http://neo4j-steward-a-<cell>:8000,http://neo4j-steward-b-<cell>:8000.
     steward_neo4j_urls: str | None = None
     # STEWARD_ALLWALLS_NEO4J_URLS: the two instances of the all-walls copy (a, b), comma separated.
+    # Default the two neo4j-steward-allwalls-<a|b>-<cell> instances.
     steward_allwalls_neo4j_urls: str | None = None
 
     @model_validator(mode="after")
     def _neo4j_urls(self):
+        # The defaults of api/query-api.md 3 name the cell's own containers; the settings are
+        # frozen, so they are set once, here.
+        cell = self.ifp_cell
+        for name, value in (
+                ("steward_ontop_url", f"http://ontop-steward-{cell}:8000"),
+                ("steward_allwalls_ontop_url", f"http://ontop-steward-allwalls-{cell}:8000"),
+                ("steward_neo4j_urls", f"http://neo4j-steward-a-{cell}:8000,http://neo4j-steward-b-{cell}:8000"),
+                ("steward_allwalls_neo4j_urls",
+                 f"http://neo4j-steward-allwalls-a-{cell}:8000,http://neo4j-steward-allwalls-b-{cell}:8000")):
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, value)
         if self.steward_engine == "neo4j":
             for name in ("steward_neo4j_urls", "steward_allwalls_neo4j_urls"):
                 urls = [u.strip() for u in (getattr(self, name) or "").split(",") if u.strip()]

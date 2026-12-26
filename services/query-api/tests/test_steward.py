@@ -174,6 +174,11 @@ def steward(monkeypatch, tmp_path, real_opa):
     _clear_env(monkeypatch)
     for name, value in ENV_OF_MODE["steward"].items():
         monkeypatch.setenv(name, value)
+    # The SPARQL route on the Ontop steward endpoints (until branch 54): since branch 53 the
+    # topology sets STEWARD_ENGINE=neo4j, so this world sets ontop to keep testing that route.
+    monkeypatch.setenv("STEWARD_ENGINE", "ontop")
+    monkeypatch.setenv("STEWARD_ONTOP_URL", "http://ontop-steward-eu:8000")
+    monkeypatch.setenv("STEWARD_ALLWALLS_ONTOP_URL", "http://ontop-steward-allwalls-eu:8000")
     monkeypatch.setenv("IFP_KEYS_DIR", str(tmp_path / "keys"))
     monkeypatch.setattr(ifp_logging, "_threshold", None)
     keys = KeyVolume(str(tmp_path / "keys"))

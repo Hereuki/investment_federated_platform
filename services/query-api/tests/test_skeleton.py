@@ -14,8 +14,10 @@ from ifp_common.stub import NOT_IMPLEMENTED_MESSAGE
 
 from conftest import ENV_OF_MODE, MODES, STUB_MODES
 
-# QUERY_ENGINE_<CONTRACT> has a default (ontop): leaving it out is not a missing setting.
-REQUIRED = [(mode, name) for mode in MODES for name in ENV_OF_MODE[mode] if not name.startswith("QUERY_ENGINE_")]
+# QUERY_ENGINE_<CONTRACT> (ontop) and the STEWARD_* settings (api/query-api.md 3) have defaults:
+# leaving one out is not a missing setting.
+REQUIRED = [(mode, name) for mode in MODES for name in ENV_OF_MODE[mode]
+            if not name.startswith(("QUERY_ENGINE_", "STEWARD_"))]
 
 
 @pytest.mark.parametrize("mode", STUB_MODES)

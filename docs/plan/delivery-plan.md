@@ -1234,7 +1234,9 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   instances); a new ingest batch reloads the standby copies and `steward-query` moves to them; the barrier suite
   with the steward copies in parts 4 to 6; the steward instances' memory recorded.
 - **Merge gate**: the standard gate + L3 + the barrier suite.
-- **Status**: planned.
+- **Status**: built; gate pending (`feat/migrate-steward-route`: the four steward instances and the two loaders in the
+  default start, `STEWARD_ENGINE=neo4j` on steward-query and oversight-service, the Ontop steward endpoints and calls 45,
+  46, 55, 56 gone; volumes-init makes the copies' `a/` and `b/`).
 
 **54 `feat/retire-ontop`**
 

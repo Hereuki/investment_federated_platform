@@ -525,15 +525,12 @@ global:
         xregion-broker: healthy
         xregion-query-eu: healthy
         xregion-query-us: healthy
-        # The steward endpoints load their mappings for about a minute and log each refused
-        # health probe (503) until they are ready. On a second start the first builds are already
-        # live, so welcome would finish first and those lines would come after the banner
-        # (JWL-08, found on the clean run of branch 37). Waiting for them costs nothing on a
-        # first start: they are ready long before the sixteen builds end.
-        ontop-steward-eu: healthy  # Ontop, until branch 54
-        ontop-steward-allwalls-eu: healthy  # Ontop, until branch 54
-        ontop-steward-us: healthy  # Ontop, until branch 54
-        ontop-steward-allwalls-us: healthy  # Ontop, until branch 54
+        # From branch 53 (topology.md 9.5): the steward loaders of both cells, so the steward
+        # copies are written before the banner (the Ontop steward endpoints left the template).
+        steward-loader-ro-eu: completed
+        steward-loader-allwalls-eu: completed
+        steward-loader-ro-us: completed
+        steward-loader-allwalls-us: completed
       healthcheck: null
       mem_mb: 64
       volumes:
@@ -636,6 +633,9 @@ cell:
         - {volume: <cell>-landing, mount: /vol/landing, ro: false}
         - {volume: <cell>-audit-anchor, mount: /vol/audit-anchor, ro: false}
         - {volume: <cell>-status, mount: /vol/status, ro: false}
+        # From branch 53 in the default start (api/jobs.md 2): a/ and b/ of the two steward copies.
+        - {volume: <cell>-steward-ro-copy, mount: /vol/steward-ro-copy, ro: false}
+        - {volume: <cell>-steward-allwalls-copy, mount: /vol/steward-allwalls-copy, ro: false}
       ports: []
       profile: ""
       env: {VOLUMES_INIT_SCOPE: cell, VOLUMES_INIT_SLOTS: "2", VOLUMES_INIT_GRAPH_SLOTS: "10"}  # after branch 52 (topology.md 9.2)
@@ -1410,7 +1410,7 @@ cell:
     - name: steward-query-<cell>
       kind: service
       build: ifp/query-api
-      does: "The query API image in steward mode: free-form read-only SPARQL for stewards and compliance. The only caller of the steward Ontop endpoints; not on any agent network."  # Ontop, until branch 54
+      does: "The query API image in steward mode: free-form read-only Cypher for stewards and compliance on the steward copies (from branch 53). The only caller of the Neo4j steward instances; not on any agent network."
       zone: steward
       networks: [<cell>-control, <cell>-steward]
       depends_on: {keys-init-<cell>: completed}
@@ -1427,59 +1427,11 @@ cell:
         OPA_URL: "http://opa-<cell>:8181"
         REGISTRY_URL: "http://registry-api-<cell>:8000"
         AUDIT_URL: "http://audit-service-<cell>:8000"
-        STEWARD_ONTOP_URL: "http://ontop-steward-<cell>:8000"  # Ontop, until branch 54
-        STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-<cell>:8000"  # Ontop, until branch 54
-        STEWARD_ENGINE: ontop
+        STEWARD_ENGINE: neo4j  # from branch 53 (topology.md 9.8); the Ontop steward endpoints left the template
         STEWARD_NEO4J_URLS: "http://neo4j-steward-a-<cell>:8000,http://neo4j-steward-b-<cell>:8000"
         STEWARD_ALLWALLS_NEO4J_URLS: "http://neo4j-steward-allwalls-a-<cell>:8000,http://neo4j-steward-allwalls-b-<cell>:8000"
 
-    - name: ontop-steward-<cell>  # Ontop, until branch 54
-      kind: service
-      # Ontop, until branch 54
-      build: ifp/ontop
-      does: "Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall."  # Ontop, until branch 54
-      zone: steward
-      networks: [<cell>-steward, <cell>-record-steward]
-      depends_on: {keys-init-<cell>: completed, record-db-<cell>: healthy, ingest-batch-<cell>: completed}
-      healthcheck: ontop  # Ontop, until branch 54
-      mem_mb: 1024
-      keys: {own: false, public: true}
-      volumes: []
-      ports: []
-      profile: ""
-      env:
-        IFP_SERVICE: ontop-steward  # Ontop, until branch 54
-        ONTOP_MODE: steward  # Ontop, until branch 54
-        RECORD_DB_HOST: record-db-<cell>
-        RECORD_DB_NAME: record
-        RECORD_DB_USER: steward_ro
-        IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO}"
-        JAVA_HEAP_MB: "384"
-        ONTOP_POOL_MAX: "4"  # Ontop, until branch 54
-
-    - name: ontop-steward-allwalls-<cell>  # Ontop, until branch 54
-      kind: service
-      # Ontop, until branch 54
-      build: ifp/ontop
-      does: "Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim."  # Ontop, until branch 54
-      zone: steward
-      networks: [<cell>-steward, <cell>-record-steward]
-      depends_on: {keys-init-<cell>: completed, record-db-<cell>: healthy, ingest-batch-<cell>: completed}
-      healthcheck: ontop  # Ontop, until branch 54
-      mem_mb: 1024
-      keys: {own: false, public: true}
-      volumes: []
-      ports: []
-      profile: ""
-      env:
-        IFP_SERVICE: ontop-steward-allwalls  # Ontop, until branch 54
-        ONTOP_MODE: steward-allwalls  # Ontop, until branch 54
-        RECORD_DB_HOST: record-db-<cell>
-        RECORD_DB_NAME: record
-        RECORD_DB_USER: steward_allwalls
-        IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS}"
-        JAVA_HEAP_MB: "384"
-        ONTOP_POOL_MAX: "4"  # Ontop, until branch 54
+    # The two Ontop steward endpoints left the cell template in branch 53 (topology.md 9.1).
     - name: neo4j-steward-a-<cell>
       kind: service
       build: ifp/neo4j-slot
@@ -1494,7 +1446,7 @@ cell:
         - {volume: <cell>-steward-ro-copy, subpath: a, mount: /run/ifp/copy, ro: true}
         - {volume: <cell>-neo4j-steward-a-data, mount: /slot, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: neo4j-steward-a
         NEO4J_MODE: steward
@@ -1519,7 +1471,7 @@ cell:
         - {volume: <cell>-steward-ro-copy, subpath: b, mount: /run/ifp/copy, ro: true}
         - {volume: <cell>-neo4j-steward-b-data, mount: /slot, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: neo4j-steward-b
         NEO4J_MODE: steward
@@ -1544,7 +1496,7 @@ cell:
         - {volume: <cell>-steward-allwalls-copy, subpath: a, mount: /run/ifp/copy, ro: true}
         - {volume: <cell>-neo4j-steward-allwalls-a-data, mount: /slot, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: neo4j-steward-allwalls-a
         NEO4J_MODE: steward-allwalls
@@ -1569,7 +1521,7 @@ cell:
         - {volume: <cell>-steward-allwalls-copy, subpath: b, mount: /run/ifp/copy, ro: true}
         - {volume: <cell>-neo4j-steward-allwalls-b-data, mount: /slot, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: neo4j-steward-allwalls-b
         NEO4J_MODE: steward-allwalls
@@ -1593,7 +1545,7 @@ cell:
       volumes:
         - {volume: <cell>-steward-ro-copy, mount: /copy, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: steward-loader-ro
         STEWARD_COPY_ROLE: steward_ro
@@ -1616,7 +1568,7 @@ cell:
       volumes:
         - {volume: <cell>-steward-allwalls-copy, mount: /copy, ro: false}
       ports: []
-      profile: steward-neo4j
+      profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
       env:
         IFP_SERVICE: steward-loader-allwalls
         STEWARD_COPY_ROLE: steward_allwalls
@@ -1648,7 +1600,7 @@ cell:
         CATALOG_URL: "http://catalog-api-<cell>:8000"
         AUDIT_URL: "http://audit-service-<cell>:8000"
         STEWARD_QUERY_URL: "http://steward-query-<cell>:8000"
-        STEWARD_ENGINE: ontop
+        STEWARD_ENGINE: neo4j  # the same value as steward-query (from branch 53)
 
     # ---------------------------------------------------------------- systems part (default start)
     - name: systems-query-<cell>
@@ -1928,8 +1880,8 @@ cell:
     - {name: <cell>-serving, internal: true, subnet_index: 10, members: [query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (2)", "neo4j-slot-<nn>-<cell> (10)"], purpose: "SPARQL to the slots. Each slot's supervisor still checks the caller and the session."}
     - {name: <cell>-serving-db, internal: true, subnet_index: 11, members: [serving-db-<cell>, query-api-<cell>, systems-query-<cell>, xregion-query-<cell>, projection-builder-<cell>, "ontop-slot-<nn>-<cell> (2)"], purpose: "Build tables."}  # Ontop, until branch 54
     - {name: <cell>-record, internal: true, subnet_index: 12, members: [record-db-<cell>, projection-builder-<cell>, ingest-batch-<cell>, tick-ingest-<cell>], purpose: "The record tables. The query API instances and the slots are not members."}
-    - {name: <cell>-record-steward, internal: true, subnet_index: 13, members: [record-db-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>, steward-loader-ro-<cell>, steward-loader-allwalls-<cell>], purpose: "The steward Ontop endpoints read the record tables in place (until branch 54); the steward loaders read the steward views (branch 46, profile steward-neo4j)."}
-    - {name: <cell>-steward, internal: true, subnet_index: 14, members: [steward-query-<cell>, ontop-steward-<cell>, ontop-steward-allwalls-<cell>, neo4j-steward-a-<cell>, neo4j-steward-b-<cell>, neo4j-steward-allwalls-a-<cell>, neo4j-steward-allwalls-b-<cell>], purpose: "The steward route. steward-query is the only caller."}  # the Ontop members until branch 54
+    - {name: <cell>-record-steward, internal: true, subnet_index: 13, members: [record-db-<cell>, steward-loader-ro-<cell>, steward-loader-allwalls-<cell>], purpose: "The two steward loaders read the steward views (from branch 53 in the default start); the Ontop steward endpoints left in 53."}
+    - {name: <cell>-steward, internal: true, subnet_index: 14, members: [steward-query-<cell>, neo4j-steward-a-<cell>, neo4j-steward-b-<cell>, neo4j-steward-allwalls-a-<cell>, neo4j-steward-allwalls-b-<cell>], purpose: "The steward route. steward-query is the only caller."}
     - {name: <cell>-audit, internal: true, subnet_index: 15, members: [audit-service-<cell>, audit-db-<cell>], purpose: "Only the single writer touches audit storage."}
     - {name: <cell>-anchor, internal: true, subnet_index: 16, members: [audit-service-<cell>, audit-anchor-<cell>], purpose: "Anchor lines from the audit service to the anchor keeper."}
     - {name: <cell>-stream, internal: true, subnet_index: 17, members: [kafka-<cell>, tick-replay-<cell>, tick-ingest-<cell>], purpose: "The tick path."}
@@ -1975,8 +1927,8 @@ cell:
     - {name: <cell>-landing, writer: seed-data-<cell>, readers: [ingest-batch-<cell>], holds: "this cell's synthetic regional data products as landing files", prepared_by: volumes-init-<cell>}
     - {name: <cell>-audit-anchor, writer: audit-anchor-<cell>, readers: [], holds: "anchor.log, one line per anchored chain hash", prepared_by: volumes-init-<cell>}
     - {name: <cell>-status, writer: first-builds-<cell>, readers: [welcome], holds: "first-builds.json: agent, scope, state per standing build; no business content", prepared_by: volumes-init-<cell>}
-    - {name: <cell>-steward-ro-copy, writer: steward-loader-ro-<cell>, readers: ["neo4j-steward-a-<cell> sub-path a", "neo4j-steward-b-<cell> sub-path b"], holds: "copy/ with the CSV files and stamp.json of the steward_ro copy (branch 46)"}
-    - {name: <cell>-steward-allwalls-copy, writer: steward-loader-allwalls-<cell>, readers: ["neo4j-steward-allwalls-a-<cell> sub-path a", "neo4j-steward-allwalls-b-<cell> sub-path b"], holds: "copy/ with the CSV files and stamp.json of the steward_allwalls copy (branch 46)"}
+    - {name: <cell>-steward-ro-copy, writer: steward-loader-ro-<cell>, readers: ["neo4j-steward-a-<cell> sub-path a", "neo4j-steward-b-<cell> sub-path b"], holds: "copy/ with the CSV files and stamp.json of the steward_ro copy (branch 46)", prepared_by: volumes-init-<cell>}
+    - {name: <cell>-steward-allwalls-copy, writer: steward-loader-allwalls-<cell>, readers: ["neo4j-steward-allwalls-a-<cell> sub-path a", "neo4j-steward-allwalls-b-<cell> sub-path b"], holds: "copy/ with the CSV files and stamp.json of the steward_allwalls copy (branch 46)", prepared_by: volumes-init-<cell>}
     - {name: <cell>-neo4j-steward-a-data, writer: neo4j-steward-a-<cell>, readers: [], holds: "the database, transaction logs, log files and configuration copy of the instance (branch 46)"}
     - {name: <cell>-neo4j-steward-b-data, writer: neo4j-steward-b-<cell>, readers: [], holds: "as above"}
     - {name: <cell>-neo4j-steward-allwalls-a-data, writer: neo4j-steward-allwalls-a-<cell>, readers: [], holds: "as above"}
@@ -2053,8 +2005,6 @@ allowed_calls:
   - {caller: steward-query, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
   - {caller: steward-query, callee: registry-api, network: control, credential: assertion, purpose: "restrictions"}
   - {caller: steward-query, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only)"}
-  - {caller: steward-query, callee: ontop-steward, network: steward, credential: "assertion+session", purpose: "steward SPARQL over rows behind no wall"}  # Ontop, until branch 54
-  - {caller: steward-query, callee: ontop-steward-allwalls, network: steward, credential: "assertion+session (with the all-walls claim)", purpose: "steward SPARQL over every row, approved sessions only"}  # Ontop, until branch 54
   # ---- systems-query
   - {caller: systems-query, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
   - {caller: systems-query, callee: opa, network: control, credential: assertion, purpose: "decide the request"}
@@ -2065,8 +2015,6 @@ allowed_calls:
   - {caller: systems-query, callee: serving-db, network: serving-db, credential: "db:r_<build>", purpose: "identity probe"}
   # ---- Ontop (until branch 54)
   - {caller: "ontop-slot-*", callee: serving-db, network: serving-db, credential: "db:r_<build> (its one build's reader)", purpose: "generated SQL"}  # Ontop, until branch 54
-  - {caller: ontop-steward, callee: record-db, network: record-steward, credential: "db:steward_ro", purpose: "generated SQL over the steward views"}  # Ontop, until branch 54
-  - {caller: ontop-steward-allwalls, callee: record-db, network: record-steward, credential: "db:steward_allwalls", purpose: "generated SQL over the steward views"}  # Ontop, until branch 54
   # ---- llm-gateway
   - {caller: llm-gateway, callee: session-service, network: control, credential: assertion, purpose: "is this session still open?"}
   - {caller: llm-gateway, callee: opa, network: control, credential: assertion, purpose: "which model may this data go to?"}
@@ -2126,7 +2074,8 @@ allowed_calls:
   - {caller: xregion-query, callee: audit-service, network: control, credential: "assertion; +session where the path needs it", purpose: "query opened (with session) and closed (assertion only)"}
   - {caller: xregion-query, callee: "ontop-slot-*", network: serving, credential: "assertion+session", purpose: "aggregate templates"}  # Ontop, until branch 54
   - {caller: xregion-query, callee: serving-db, network: serving-db, credential: "db:r_<build>", purpose: "identity probe"}
-  # ---- steward route on Neo4j (branch 46, profile steward-neo4j until 53)
+  # ---- steward route on Neo4j (branch 46 in the profile steward-neo4j; the default start from 53,
+  # replacing the Ontop steward calls 45, 46, 55 and 56)
   - {caller: steward-query, callee: neo4j-steward-a, network: steward, credential: "assertion+session; status route assertion only", purpose: "POST /v1/cypher, rows behind no wall"}
   - {caller: steward-query, callee: neo4j-steward-b, network: steward, credential: "assertion+session; status route assertion only", purpose: "POST /v1/cypher, rows behind no wall"}
   - {caller: steward-query, callee: neo4j-steward-allwalls-a, network: steward, credential: "assertion+session (with the all-walls claim); status route assertion only", purpose: "POST /v1/cypher, every row, approved sessions only"}
@@ -2151,17 +2100,17 @@ file_handoffs:
 # tools/render_compose.py recomputes these figures and a test fails if they disagree.
 memory_budget:
   unit: MiB
-  ceiling: 73728            # 72 GiB after branch 52 (56 GiB from 44, 60 after 47, 64 after 49, 68 after 50, 70 after 51; topology.md 9.9: each switch records its sum; host figure 81 GiB accepted 2026-12-25)
+  ceiling: 78848            # 77 GiB after branch 53 (56 GiB from 44, 60 after 47, 64 after 49, 68 after 50, 70 after 51, 72 after 52; topology.md 9.9: each switch records its sum; host figure 81 GiB accepted 2026-12-25)
   global_standing: 1408     # identity-db 192, keycloak 1024, edge 64, xregion-broker 128
-  per_cell_standing: 36160  # portal 512, access 5248, agents 1024, serving 24832 (after branch 52: 2 Ontop slots x 1024 + 10 Neo4j slots x 2048), record 512, stream 832, steward 2336, systems 288, audit 416, xregion 160
-  total_default_start: 73728  # 1408 + 2 x 36160 = 72.0 GiB: exactly the ceiling after branch 52 (71680 after 51: + 2 x (2048 - 1024)).
+  per_cell_standing: 38720  # portal 512, access 5248, agents 1024, serving 24832 (after branch 52: 2 Ontop slots x 1024 + 10 Neo4j slots x 2048), record 512, stream 832, steward 4896 (after branch 53: steward-query 160, oversight-service 128, 4 Neo4j steward instances x 1152), systems 288, audit 416, xregion 160
+  total_default_start: 78848  # 1408 + 2 x 38720 = 77.0 GiB: exactly the ceiling after branch 53 (73728 after 52: + 2 x (4 x 1152 - 2 x 1024)).
   # After the skeleton: audit-anchor 32 -> 64 per cell (at 32 it was killed for lack of memory
   # as soon as the host had no swap; measured), paid for by identity-db 256 -> 192 (measured
   # peak 45 MiB with its final load: Keycloak's 17 users). The total did not change.
   # Cross-region moved into the default start after the review: + xregion-broker (limit lowered
   # from 192 to 128; it is a relay that keeps at most 200 small records in memory) and
   # + xregion-query 160 per cell. No other limit changed.
-  containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 51, per_cell_jobs: 6, total: 125}  # + 2 Neo4j spares per cell from branch 44
+  containers_default_start: {global_standing: 4, global_jobs: 7, per_cell_standing: 53, per_cell_jobs: 8, total: 133}  # + 2 Neo4j spares per cell from branch 44; from 53 + 4 steward instances - 2 Ontop steward endpoints and + 2 loaders per cell
   # Drawing 07 (Neo4j): measured in branch 40 (docs/runbook.md 3.6), accepted by the owner on
   # 2026-12-25 (topology.md 7.1, left-out.md item 24). The key keeps its name. From branch 44 the
   # default start has 2 idle Neo4j spares per cell (the planned entries are under neo4j_planned below).
@@ -2328,4 +2277,5 @@ neo4j_planned:
     - {state: "after 52 (Ops: 2 Ontop spares + 10 Neo4j slots per cell)", total: 73728}
     - {state: "the largest switch (ops, gate of 52)", total: 75776}
     - {state: "gate of 53 (both steward kinds)", total: 82944}
+    - {state: "after 53 (4 Neo4j steward instances per cell, the Ontop steward endpoints gone)", total: 78848}
     - {state: "from 54", total: 74752}

@@ -273,9 +273,9 @@ assignment file (`tokens.md`, section 6).
 
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
-| `steward-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only SPARQL for stewards and compliance. The only caller of the steward Ontop endpoints (until branch 54; from branch 53 of the Neo4j steward instances, section 9); not on any agent network. |
-| `ontop-steward-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall. Ontop, until branch 54 (leaves the default start in branch 53). |
-| `ontop-steward-allwalls-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim. Ontop, until branch 54 (leaves the default start in branch 53). |
+| `steward-query-<cell>` | service | `ifp/query-api` | 160 | in_house | `<cell>-control`, `<cell>-steward` | The query API image in steward mode: free-form read-only queries for stewards and compliance: Cypher on the steward copies of the Neo4j steward instances from branch 53 (`STEWARD_ENGINE=neo4j`, section 9; SPARQL on the steward Ontop endpoints before). The only caller of the steward instances; not on any agent network. |
+| `ontop-steward-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_ro: sees only rows behind no wall. Ontop, until branch 54 (left the default start in branch 53: the cell template no longer holds it). |
+| `ontop-steward-allwalls-<cell>` | service | `ifp/ontop` | 1024 | ontop | `<cell>-steward`, `<cell>-record-steward` | Ontop over views of the record tables, signed in as steward_allwalls: sees every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls claim. Ontop, until branch 54 (left the default start in branch 53: the cell template no longer holds it). |
 | `oversight-service-<cell>` | service | `ifp/oversight-service` | 128 | in_house | `<cell>-control` | Steward and oversight actions: two-person approvals, all-walls steward sessions, adding or removing a restriction, steward console queries, audit reference look-up, erasure requests. Keeps no data of its own. |
 
 **Zone `systems`.** The way in for other internal systems (dashboards, notebooks, applications): a separate door on the host, a separate query API instance, and one sample system.
@@ -304,8 +304,8 @@ assignment file (`tokens.md`, section 6).
 
 A profile is a Compose switch: `docker compose --profile <name> up`. The default start uses none.
 The profiles of today are `test`, `dev` and `hostile` (section 8; `hostile` since branch 37). From
-branch 46 until branch 53 a fourth, `steward-neo4j`, holds the Neo4j steward instances and their
-loaders (section 9). Cross-region totals are part of the default start.
+branch 46 until branch 53 a fourth, `steward-neo4j`, held the Neo4j steward instances and their
+loaders (section 9); from branch 53 they are in the default start. Cross-region totals are part of the default start.
 
 | Service | Part | Profile | Kind | Image | Memory (MiB) | Networks | What it does |
 |---|---|---|---|---|---|---|---|
@@ -362,8 +362,8 @@ shares a network with it. Rules:
 | `<cell>-serving` | `<prefix>.10.0/24` | yes | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (2)`, `neo4j-slot-<nn>-<cell> (10)` | SPARQL to the slots (Ontop, until branch 54; the Neo4j slots join from branch 44, section 9.3). Each slot's supervisor still checks the caller and the session. |
 | `<cell>-serving-db` | `<prefix>.11.0/24` | yes | `serving-db-<cell>`, `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (2)` | Build tables. The Ontop slots are members until branch 54; Neo4j slots never join it. |
 | `<cell>-record` | `<prefix>.12.0/24` | yes | `record-db-<cell>`, `projection-builder-<cell>`, `ingest-batch-<cell>`, `tick-ingest-<cell>` | The record tables. The query API instances and the slots are not members. |
-| `<cell>-record-steward` | `<prefix>.13.0/24` | yes | `record-db-<cell>`, `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | The steward Ontop endpoints read the record tables in place (until branch 54; from branch 53 the two steward loaders instead, section 9.3). |
-| `<cell>-steward` | `<prefix>.14.0/24` | yes | `steward-query-<cell>`, `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | The steward route. steward-query is the only caller. Ontop members until branch 54; the four Neo4j steward instances join from branch 46 (profile) and 53 (default start). |
+| `<cell>-record-steward` | `<prefix>.13.0/24` | yes | `record-db-<cell>`, `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` | The two steward loaders read the steward views (from branch 53; before, the steward Ontop endpoints read the record tables in place, section 9.3). |
+| `<cell>-steward` | `<prefix>.14.0/24` | yes | `steward-query-<cell>`, `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>`, `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` | The steward route. steward-query is the only caller. The Ontop members left in branch 53, when the four Neo4j steward instances joined the default start. |
 | `<cell>-audit` | `<prefix>.15.0/24` | yes | `audit-service-<cell>`, `audit-db-<cell>` | Only the single writer touches audit storage. |
 | `<cell>-anchor` | `<prefix>.16.0/24` | yes | `audit-service-<cell>`, `audit-anchor-<cell>` | Anchor lines from the audit service to the anchor keeper. |
 | `<cell>-stream` | `<prefix>.17.0/24` | yes | `kafka-<cell>`, `tick-replay-<cell>`, `tick-ingest-<cell>` | The tick path. |
@@ -733,8 +733,8 @@ credential. The callee's contract names the credential of each path.
 | 42 | `steward-query` | `opa` | `control` | assertion | decide the request |
 | 43 | `steward-query` | `registry-api` | `control` | assertion | restrictions |
 | 44 | `steward-query` | `audit-service` | `control` | assertion; +session where the path needs it | query opened (with session) and closed (assertion only) |
-| 45 | `steward-query` | `ontop-steward` | `steward` | assertion+session | steward SPARQL over rows behind no wall. Ontop, until branch 54 (leaves the default start in branch 53; row 107) |
-| 46 | `steward-query` | `ontop-steward-allwalls` | `steward` | assertion+session (with the all-walls claim) | steward SPARQL over every row, approved sessions only. Ontop, until branch 54 (leaves the default start in branch 53; row 108) |
+| 45 | `steward-query` | `ontop-steward` | `steward` | assertion+session | steward SPARQL over rows behind no wall. Ontop, until branch 54 (left the default start in branch 53; row 107) |
+| 46 | `steward-query` | `ontop-steward-allwalls` | `steward` | assertion+session (with the all-walls claim) | steward SPARQL over every row, approved sessions only. Ontop, until branch 54 (left the default start in branch 53; row 108) |
 | 47 | `systems-query` | `session-service` | `control` | assertion | is this session still open? |
 | 48 | `systems-query` | `opa` | `control` | assertion | decide the request |
 | 49 | `systems-query` | `registry-api` | `control` | assertion | live build, slot, restrictions |
@@ -894,6 +894,7 @@ after branch 54.
 | after 50 (Client switched; recorded in branch 50) | 4 Ontop + 8 Neo4j + 2 Ontop steward | 22,528 | 69,632 (68.0 GiB) |
 | after 51 (Trading switched; recorded in branch 51) | 3 Ontop + 9 Neo4j + 2 Ontop steward | 23,552 | 71,680 (70.0 GiB) |
 | after 52 (Ops and the sample system switched; recorded in branch 52) | 2 Ontop spares + 10 Neo4j + 2 Ontop steward | 24,576 | 73,728 (72.0 GiB) |
+| after 53 (the steward route on Neo4j; recorded in branch 53) | 2 Ontop spares + 10 Neo4j + 4 Neo4j steward | 27,136 | 78,848 (77.0 GiB) |
 | the largest agent switch (Ops, at the gate of branch 52) | 3 Ontop + 10 Neo4j + 2 Ontop steward | 25,600 | 75,776 (74.0 GiB); Ontop until branch 54 |
 | branch 53 at its gate (both steward kinds running) | 2 Ontop + 10 Neo4j + 2 Ontop steward + 4 Neo4j steward | 29,184 | **82,944 (81.0 GiB)**; Ontop until branch 54 |
 | from 54 (Ontop gone: until branch 54 only) | 10 Neo4j + 4 Neo4j steward | 25,088 | 74,752 (73.0 GiB) |
@@ -979,7 +980,7 @@ until branch 54.
 | 45 | the query API instances get `GRAPH_SLOT_URL_TEMPLATE` and `QUERY_ENGINE_<CONTRACT>` (every one `ontop`) |
 | 46 | the four steward instances and the two loaders, in the profile `steward-neo4j` only (the default start does not grow); allowed calls 107 to 110 in that profile; `STEWARD_ENGINE=ontop` |
 | 47 (applied on integration/phase-h), 49 (applied in `feat/migrate-risk`), 50 (applied in `feat/migrate-client`), 51 (applied in `feat/migrate-trading`), 52 (applied in `feat/migrate-ops-and-systems`) | each switch: at its gate the switching agent's builds get second slots (`neo4j-slot-<nn>`, n = its live builds); after the switch its Ontop slots leave the template and its Neo4j slots stay (9.2); `QUERY_ENGINE_<CONTRACT>=neo4j` and `REGISTRY_ENGINE_<PROJECTION>=neo4j` in the rendered files |
-| 53 | the steward instances and loaders join the default start; `STEWARD_ENGINE=neo4j`; `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>` leave the template, and with them allowed calls 45, 46, 55, 56; `<cell>-record-steward` then holds `record-db-<cell>` and the two loaders |
+| 53 (applied in `feat/migrate-steward-route`) | the steward instances and loaders join the default start; `STEWARD_ENGINE=neo4j`; `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>` leave the template, and with them allowed calls 45, 46, 55, 56; `<cell>-record-steward` then holds `record-db-<cell>` and the two loaders |
 | 54 | Ontop goes: the image `ifp/ontop`, the Ontop slots, rows 36, 52, 54, 79, 101, the health check `ontop`, the settings `QUERY_ENGINE`, `QUERY_ENGINE_<CONTRACT>`, `STEWARD_ENGINE`, `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`; the Neo4j pool settles at 10 (8 live + 2 spare); `ontop-slot` session audience replaced by `graph-slot` |
 
 ### 9.2 Slot containers per state (Ontop pool until branch 54)
@@ -1151,7 +1152,7 @@ and `preflight` warns (branch 40, NSF-10; decided in branch 41, `api/neo4j-super
 
 Section 7.1, accepted 2026-12-25. The limits are written in `topology.yaml` and checked by the
 memory test (CPS-13) in the branch that adds each container; the ceiling of section 7 is raised
-in those branches: 57,344 MiB from 44, the switch states as each switch branch records them (61,440 MiB after 47, 65,536 MiB after 49, 69,632 MiB after 50, 71,680 MiB after 51, 73,728 MiB after 52),
+in those branches: 57,344 MiB from 44, the switch states as each switch branch records them (61,440 MiB after 47, 65,536 MiB after 49, 69,632 MiB after 50, 71,680 MiB after 51, 73,728 MiB after 52, 78,848 MiB after 53),
 82,944 MiB at branch 53's gate, 74,752 MiB from 54.
 
 ## Choices made here

@@ -5,13 +5,8 @@ Terms used here:
 - **Build**: one finished copy of a projection for one wall scope and one time pair, in its own
   schema of `serving-db`. A **standing** build is rebuilt and kept live; a **requested** build is
   made once for an earlier date and expires.
-- **Slot**: one container that serves one build at a time. A cell has two **pools** of slots
-  while Neo4j replaces Ontop (drawing 07): the Ontop pool (`ontop-slot-<nn>`, until branch 54)
-  and the Neo4j pool (`neo4j-slot-<nn>`, from branch 44). From branch 54 there is one pool, of
-  Neo4j slots.
-- **Pool**: `ontop` (until branch 54) or `neo4j`. Each pool numbers its slots from 1.
-- **Engine of a projection**: which pool its builds are published to: `ontop` (until branch 54),
-  `both` (while its agent switches) or `neo4j` (setting `REGISTRY_ENGINE_<PROJECTION>`).
+- **Slot**: one Neo4j slot container (`neo4j-slot-<nn>`, drawing 07) that serves one build at a
+  time. A cell has one pool of slots, numbered from 1.
 - **Membership record**: the sorted entity ids one build holds, sent by the builder at publish
   and kept as long as the audit trail keeps that build's envelopes (from branch 44).
 - **Generation**: a counter per slot that grows by one on every change of what the slot serves.
@@ -64,29 +59,12 @@ the two routes added in branch 44.
 | `IFP_PW_REGISTRY_OWNER` | string | required | role `registry_owner`, migrations only |
 | `IFP_PW_REGISTRY_APP` | string | required | role `registry_app` |
 | `AUDIT_URL` | string | required | `http://audit-service-<cell>:8000` |
-| `REGISTRY_SLOT_COUNT` | integer | `10` | rows of `reg.slot` with `pool = 'ontop'`; must equal the number of Ontop slot containers (until branch 54; the sizes per state are in the table below). From branch 54 it counts the Neo4j pool, which is then the only one |
-| `REGISTRY_GRAPH_SLOT_COUNT` | integer | `0` | rows of `reg.slot` with `pool = 'neo4j'`; must equal the number of Neo4j slot containers (from branch 44; goes in 54) |
-| `REGISTRY_ENGINE_<PROJECTION>` | string | `ontop` (until branch 54) | one per projection: `REGISTRY_ENGINE_RESEARCH`, `REGISTRY_ENGINE_RISK`, `REGISTRY_ENGINE_CLIENT`, `REGISTRY_ENGINE_TRADING`, `REGISTRY_ENGINE_OPS`. `ontop`: its builds go to the Ontop pool; `both`: to both pools (while its agent switches); `neo4j`: to the Neo4j pool. Committed in the rendered cell files by each switch branch (from branch 44; goes in 54). An unknown value stops the start (exit 2) |
+| `REGISTRY_SLOT_COUNT` | integer | `10` | rows of `reg.slot`; must equal the number of Neo4j slot containers of the cell (10: 8 live builds + 2 spares) and `caps.slots_per_cell` of the policy data, else the start stops (exit 1) |
 
-**The pools per migration state** (per cell, EU and US alike; the delivery plan's slot table).
-The registry makes the rows of both pools at start; the switch branches change the two counts
-in the rendered cell files together with the slot containers.
-
-| State | `REGISTRY_SLOT_COUNT` (Ontop pool, until branch 54) | `REGISTRY_GRAPH_SLOT_COUNT` (Neo4j pool) | Slot containers |
-|---|---|---|---|
-| up to branch 43 | 10 (8 live + 2 spare) | 0 | 10 |
-| from branch 44 | 10 | 2 extra spares, idle | 12 |
-| at a switch's gate (agent with n live builds) | as before | as before + n second slots | 12 + n (at most 14) |
-| after 47 (Research) | 8 | 4 (2 + 2 extra) | 12 |
-| after 49 (Risk) | 6 | 6 | 12 |
-| after 50 (Client) | 4 | 8 | 12 |
-| after 51 (Trading) | 3 | 9 | 12 |
-| after 52 (Ops) | 2 (the spares only) | 10 | 12 |
-| from branch 54 | 10, now the Neo4j pool | - (setting gone) | 10 |
-
-`caps.slots_per_cell` (10) is the cap "inside the cap": the Ontop pool (until branch 54) plus the
-Neo4j slots of the switched agents. The 2 extra Neo4j spares and the second slots of a switching agent are
-outside it until branch 54 (owner, 25 Dec 2026).
+Every slot of the cell is inside the cap (`caps.slots_per_cell`, 10; owner, 25 Dec 2026). The pool
+sizes of the migration from Ontop to Neo4j (branches 44 to 53, two pools and the settings
+`REGISTRY_GRAPH_SLOT_COUNT` and `REGISTRY_ENGINE_<PROJECTION>`) are recorded in
+`docs/plan/delivery-plan.md`, phase H; branch 54 removed them.
 
 Read from `generated/policy/data.json` (key `ifp`): `wall_scopes` (id, slug, walls, region,
 cell), `standing_builds`, `contracts` (which projections exist), and `caps`
@@ -139,9 +117,7 @@ A build as returned by every route below (fields are always present; null when n
   "cutoff": "2026-12-21T08:40:11Z",
   "status": "live",
   "slot_no": 3,
-  "slot_identity": "ontop-slot-03",
-  "graph_slot_no": null,
-  "graph_slot_identity": null,
+  "slot_identity": "neo4j-slot-03",
   "manifest_sha256": "1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e",
   "synthetic": true,
   "resident": true,
@@ -157,36 +133,19 @@ A build as returned by every route below (fields are always present; null when n
 }
 ```
 
-(In this example `slot_identity` `ontop-slot-03` is a slot of the Ontop pool, until branch 54; a build
-on a Neo4j slot has `graph_slot_no` and `graph_slot_identity` `neo4j-slot-<nn>`.)
-
 `sources_left_out` is the manifest's list of the same name: the ids of the data products a build
 for an earlier date had to leave out because they do not state when their rows became
 available (for example `["internal.engagements"]`). It is `[]` for a standing build and until
 the build is published. Callers that show a view to a person (`ask-service`) pass it on.
 
-`slot_identity` is `ontop-slot-` + the slot number with two digits (until branch 54: the Ontop
-pool); it is the audience of the assertion a caller sends to that slot. The manifest document is
-returned only by 5.3 (one build).
+`slot_identity` is `neo4j-slot-` + the slot number with two digits; it is the audience of the
+assertion a caller sends to that slot. `slot_no` is null when the build holds no slot (before its
+reservation, a `previous` build after its slot was released, a retired build). A query API
+instance answers 503 `build_unavailable` for a build whose `slot_no` is null. The manifest
+document is returned only by 5.3 (one build).
 
-**The slot fields during the migration** (from branch 44; the example above is a Risk build
-before its switch, so its Neo4j fields are null):
-
-| Field | Meaning |
-|---|---|
-| `slot_no`, `slot_identity` | the build's slot in the Ontop pool (`ontop-slot-<nn>`, until branch 54). Null for a build of a projection whose engine is `neo4j`, and null after its agent's switch |
-| `graph_slot_no`, `graph_slot_identity` | the build's slot in the Neo4j pool (`neo4j-slot-<nn>`, from branch 44). Null while the projection's engine is `ontop` (until branch 54) |
-
-| Engine of the projection | `slot_no` | `graph_slot_no` |
-|---|---|---|
-| `ontop` (until its switch; until branch 54) | set | null |
-| `both` (during its switch branch) | set | set: the build has a second slot, outside the cap |
-| `neo4j` (after its switch) | null | set |
-| from branch 54 | the Neo4j number (`slot_identity` = `neo4j-slot-<nn>`) | field gone |
-
-A query API instance reads the field of the engine its contract uses (`QUERY_ENGINE_<CONTRACT>`,
-`api/query-api.md`): `slot_no` for `ontop` (until branch 54), `graph_slot_no` for `neo4j`. A null field there is
-503 `build_unavailable`, as a null `slot_no` is today.
+(Branch 54 removed the fields `graph_slot_no` and `graph_slot_identity` of the migration: a
+migration moved the Neo4j number into `slot_no`, section 7.)
 
 ## 5. API
 
@@ -244,12 +203,7 @@ Response `200`:
 Errors: 404 `no_live_build` (no such build; the caller may offer to request one for a fixed time
 pair); 422 `validation_failed`.
 
-From branch 44 the `build` carries `graph_slot_no` and `graph_slot_identity` (section 4). A build
-of a projection whose engine is `both` is returned only once it is live, and it is live only
-after it passed the publish tests in both pools (5.11). The answer does not say which engine a
-contract uses: that is the query API's setting.
-
-Example (a build on the Ontop pool, until branch 54):
+Example:
 
 ```json
 { "projection": "risk", "wall_scope": "eu-m001", "time_pair": { "mode": "latest" } }
@@ -260,8 +214,7 @@ Example (a build on the Ontop pool, until branch 54):
   "build": { "build_id": "b_2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c1e", "projection": "risk", "wall_scope": "eu-m001",
              "walls": ["M-EU-001"], "region": "EU", "kind": "standing", "time_mode": "latest",
              "as_of": "2026-12-21", "known_at": "2026-12-21T08:40:11Z", "cutoff": "2026-12-21T08:40:11Z",
-             "status": "live", "slot_no": 3, "slot_identity": "ontop-slot-03",
-             "graph_slot_no": null, "graph_slot_identity": null,
+             "status": "live", "slot_no": 3, "slot_identity": "neo4j-slot-03",
              "manifest_sha256": "1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e",
              "synthetic": true, "resident": true, "items_outside_view": 117, "sources_left_out": [],
              "request_id": "req_8f7e6d5c4b3a29180f7e6d5c4b3a2918",
@@ -274,9 +227,6 @@ Example (a build on the Ontop pool, until branch 54):
 }
 ```
 
-(In this example `slot_identity` `ontop-slot-03` is a slot of the Ontop pool, until branch 54; a build
-on a Neo4j slot has `graph_slot_no` and `graph_slot_identity` `neo4j-slot-<nn>`.)
-
 ### 5.3 `GET /v1/builds`, `GET /v1/builds/{build_id}`, `GET /v1/slots`
 
 Callers: `oversight-service`, `projection-builder`.
@@ -285,7 +235,7 @@ Callers: `oversight-service`, `projection-builder`.
 |---|---|---|
 | `GET /v1/builds` | `wall_scope` (required for `oversight-service`: the steward session's scope; optional for `projection-builder`), `status` (repeatable), `projection`, `kind`, `limit`, `cursor` | `{ "items": [ <build> ], "next_cursor": ... }`, newest first, filtered by the wall rule of section 4 |
 | `GET /v1/builds/{build_id}` | `wall_scope` as above | the build, plus `manifest` (the manifest document, `data-model.md` 3.4, or null) |
-| `GET /v1/slots` | `pool` (optional: `ontop` or `neo4j`; default both pools, from branch 44) | `{ "items": [ { "pool": "ontop", "slot_no": 3, "slot_identity": "ontop-slot-03", "state": "assigned", "build_id": "b_...", "generation": 17, "updated_at": "..." } ], "next_cursor": null }` (an Ontop slot, until branch 54; a Neo4j slot has `"pool": "neo4j"` and `"slot_identity": "neo4j-slot-01"`). Ordered by pool, then slot number. For `oversight-service` the `build_id` of a slot whose build fails the wall filter is null |
+| `GET /v1/slots` | `wall_scope` as above (no other parameter) | `{ "items": [ { "slot_no": 3, "slot_identity": "neo4j-slot-03", "state": "assigned", "build_id": "b_...", "generation": 17, "updated_at": "..." } ], "next_cursor": null }`, ordered by slot number. For `oversight-service` the `build_id` of a slot whose build fails the wall filter is null |
 
 Errors: 404 `not_found` (unknown, or outside the wall filter); 422 `validation_failed`
 (`oversight-service` without `wall_scope`).
@@ -394,7 +344,7 @@ builder with the policy engine, decision point `ifp/build/allow`):
 | `standing` goes with `latest` and a `service:` requester; `requested` goes with `fixed`, both times, and a `person:` requester | 422 `validation_failed` |
 | `first-builds` and `projection-builder` may send `standing` only; `query-api` may send `requested` only | 403 `caller_not_allowed` |
 | `requested` only, early refusal: the requester has already made `caps.requested_builds_per_person_per_day` (3) requests of kind `requested` in the last 24 hours | 429 `queue_cap_reached`; no row is made |
-| `requested` only, early refusal: fewer than 2 slots are `idle` in a pool the projection publishes to (`REGISTRY_ENGINE_<PROJECTION>`: `ontop` the Ontop pool, until branch 54; `neo4j` the Neo4j pool; `both` each of the two). One idle slot per pool is always kept for a standing rebuild or a rollback | 503 `no_free_slot`; no row is made |
+| `requested` only, early refusal: fewer than 2 slots are `idle`. One idle slot is always kept for a standing rebuild or a rollback | 503 `no_free_slot`; no row is made |
 | a request by a service (`standing`): the audit event `build.requested` is written | 503 `audit_unavailable` |
 
 The two early refusals let a person hear "no" at once. The policy engine applies the same rules
@@ -474,10 +424,7 @@ Response `200`, or `204` with no body when the queue is empty:
 }
 ```
 
-`request` also carries `reason`. `state.free_slots` counts slots in state `idle`; from branch 44
-it is the smallest count of idle slots among the pools the projection publishes to, so the
-policy rule "two free slots" stays one number, and the answer also carries `engine` (the
-projection's `REGISTRY_ENGINE_<PROJECTION>`), which the builder uses to know where to publish.
+`request` also carries `reason`. `state.free_slots` counts slots in state `idle`.
 `state.requested_today` counts requests of kind
 `requested` by the same `requested_by` in the last 24 hours, this one not counted. Both go into
 the policy input unchanged.
@@ -491,22 +438,16 @@ Response `200`: the request. Errors: 409 `request_not_claimed`.
 
 ### 5.10 `POST /v1/builds/{build_id}/reserve-slot`
 
-Caller: `projection-builder`, when the build is locked and ready to be served. Body `{}`, or
-from branch 44 `{ "pool": "ontop" | "neo4j" }` (default `ontop` until branch 54; from branch 54
-the field goes and the one pool is meant).
+Caller: `projection-builder`, when the build is locked and ready to be served. Body `{}` (any
+member, `pool` included, is 422 `validation_failed`).
 
-Takes the idle slot with the lowest number in that pool: `state` becomes `assigned`, `build_id`
-is set, `generation` grows by one. The build becomes `testing` with that `slot_no` (pool
-`ontop`, until branch 54) or `graph_slot_no` (pool `neo4j`). For a projection whose engine is `both` the builder
-calls this route twice, once per pool; the build is `testing` after the first call.
+Takes the idle slot with the lowest number: `state` becomes `assigned`, `build_id` is set,
+`generation` grows by one. The build becomes `testing` with that `slot_no`.
 
-Response `200` (the Ontop pool, until branch 54): `{ "pool": "ontop", "slot_no": 9, "slot_identity": "ontop-slot-09", "generation": 18 }`
-(the Ontop pool, until branch 54; the Neo4j pool answers `"pool": "neo4j"`, `"slot_identity":
-"neo4j-slot-02"`). The builder writes this `generation` into the slot's assignment file.
-Errors: 409 `no_free_slot` (none idle in that pool); 409 `build_state_conflict` (the build is
-not `building` or `testing`, already has a slot in that pool, is a `previous` build being rolled
-back and already has a slot, or the pool is not one its projection publishes to); 422
-`validation_failed` (an unknown pool).
+Response `200`: `{ "slot_no": 9, "slot_identity": "neo4j-slot-09", "generation": 18 }`. The
+builder writes this `generation` into the slot's assignment file.
+Errors: 409 `no_free_slot` (none idle); 409 `build_state_conflict` (the build is not
+`building`, or is a `previous` build being rolled back that already has a slot).
 
 ### 5.11 `POST /v1/builds/{build_id}/publish` - switch
 
@@ -522,12 +463,9 @@ Request:
 
 Checks: the build is `testing` (or `previous` with a reserved slot when `rollback` is true),
 else 409 `build_state_conflict`; the manifest's `build_id`, `projection`, `wall_scope`, `walls`
-and `region` equal the row, and the hash matches, else 422 `manifest_mismatch`. From branch 44
-also: the build holds a slot in every pool its projection publishes to (`both`: both
-`slot_no` and `graph_slot_no`), else 409 `build_state_conflict`; and when it holds a Neo4j slot
-its membership record is recorded (5.16), else 409 `membership_missing`. The builder calls this
-route only after the publish tests passed in every pool, so a build of a projection in state
-`both` is live only when both of its slots passed.
+and `region` equal the row, and the hash matches, else 422 `manifest_mismatch`; the build holds
+its reserved slot, else 409 `build_state_conflict`; its membership record is recorded (5.16),
+else 409 `membership_missing` (every build is loaded into a Neo4j slot).
 
 Effect, in one transaction:
 
@@ -535,7 +473,7 @@ Effect, in one transaction:
    and `sources_left_out` from the manifest; `published_at` = the manifest's `built_at`; `status` = `live`;
    `live_at` = now; for a requested build `expires_at` = `live_at` + 24 hours;
 2. standing build: the build that was live for the same projection and scope becomes `previous`
-   and its slots (in every pool) become `draining`; a build that was `previous` before stays
+   and its slot becomes `draining`; a build that was `previous` before stays
    `previous` until the builder retires it (it appears in 5.14);
 3. the request becomes `done`;
 4. the audit event `build.switched` is written.
@@ -551,22 +489,7 @@ Response `200`:
 ```
 
 `replaced` is null when no build was live before. The builder then drains and releases the old
-slot (5.13). From branch 44 `replaced` also carries `graph_slot_no` (null when the old build had
-none).
-
-**A switch branch** (47, 49, 50, 51, 52; the delivery plan's switch procedure) changes no route:
-it sets `REGISTRY_ENGINE_<PROJECTION>` to `both`, so the next standing build of each of the
-agent's scopes gets a second slot in the Neo4j pool; then, at the switch, to `neo4j`. At the
-first start after the switch the registry sets `slot_no` and `slot_identity` to null on every
-build of that projection whose engine is now `neo4j` and puts their Ontop slots (until branch 54)
-in `draining`, so the builder releases them (5.13); the switch branch removes those slot
-containers and lowers `REGISTRY_SLOT_COUNT`. Undoing a switch is reverting its merge commit:
-the setting and the old slots come back together, and the next standing build is published to
-the old pool again (possible until branch 54).
-
-**From branch 54** there is one pool: `slot_no` and `slot_identity` take the Neo4j values
-(`neo4j-slot-<nn>`), `graph_slot_no`, `graph_slot_identity`, `pool`, `REGISTRY_GRAPH_SLOT_COUNT`
-and `REGISTRY_ENGINE_<PROJECTION>` go (a migration moves the values).
+slot (5.13).
 
 ### 5.12 `POST /v1/builds/{build_id}/fail`
 
@@ -578,20 +501,19 @@ Caller: `projection-builder`. Body: `{ "failure_code": "publish_test_failed", "s
 decimal outside the 64-bit integer range)); `step` is one of `policy`, `select`, `weight`,
 `augment`, `embed`, `publish`, `test`.
 
-Effect: the build becomes `failed`; its slots, if it had any (in either pool), become
-`draining`; the request becomes `failed`. The live build is not touched. Response `200`:
-`{ "build": { ... }, "slot_no": 9, "graph_slot_no": null }` (each null if none was reserved;
-`graph_slot_no` from branch 44). Errors: 409 `build_state_conflict` (the build is `live`,
+Effect: the build becomes `failed`; its slot, if it had one, becomes `draining`; the request
+becomes `failed`. The live build is not touched. Response `200`:
+`{ "build": { ... }, "slot_no": 9 }` (null if none was reserved). Errors: 409 `build_state_conflict` (the build is `live`,
 `previous` or `retired`).
 
 ### 5.13 `POST /v1/slots/{slot_no}/release`
 
-Caller: `projection-builder`, after the slot's grace period. Body `{}`. Query `pool` =
-`ontop` (default until branch 54) or `neo4j` (from branch 44). The slot must be `draining` (else 409
+Caller: `projection-builder`, after the slot's grace period. Body `{}`; no query parameter (any,
+`pool` included, is 422 `validation_failed`). The slot must be `draining` (else 409
 `slot_state_conflict`). It becomes `idle`, `build_id` NULL, `generation` grows by one. Response
-`200`: `{ "pool": "ontop", "slot_no": 3, "generation": 19 }` (pool `ontop` until branch 54). The builder writes an idle
-assignment file with this generation; a Neo4j slot then deletes its data volume, transaction
-logs and log files (`api/neo4j-supervisor.md`).
+`200`: `{ "slot_no": 3, "generation": 19 }`. The builder writes an idle assignment file with this
+generation; the slot then deletes its data volume, transaction logs and log files
+(`api/neo4j-supervisor.md`).
 
 ### 5.14 `GET /v1/builds/due-for-retire`, `POST /v1/builds/{build_id}/expire` and `POST /v1/builds/{build_id}/retire`
 
@@ -614,7 +536,7 @@ Response `200`: the build.
 `POST /v1/builds/{build_id}/retire` (body `{}`), called after the builder has removed the files
 and dropped the schema: `retired_at` = now; `status` = `retired` (a `failed` build keeps
 `failed`). Errors: 409 `build_is_live` (a live standing build, or a requested build that has not
-expired); 409 `slot_state_conflict` (the build still holds a slot, in either pool). Retiring a
+expired); 409 `slot_state_conflict` (the build still holds a slot). Retiring a
 build never deletes its membership record (5.16).
 
 ### 5.15 Health and error codes
@@ -626,8 +548,8 @@ build never deletes its membership record (5.16).
 | 403 | `approval_invalid` | 5.5 |
 | 404 | `no_live_build` | 5.2 |
 | 409 | `approval_already_used`, `restriction_not_active` | 5.5 |
-| 409 | `no_free_slot`, `build_state_conflict`, `slot_state_conflict`, `request_not_claimed`, `build_is_live` | 5.9 to 5.14 (`no_free_slot` here: reserve-slot found no idle slot in the pool asked for) |
-| 409 | `membership_missing` | 5.11: a build with a Neo4j slot has no membership record (from branch 44) |
+| 409 | `no_free_slot`, `build_state_conflict`, `slot_state_conflict`, `request_not_claimed`, `build_is_live` | 5.9 to 5.14 (`no_free_slot` here: reserve-slot found no idle slot) |
+| 409 | `membership_missing` | 5.11: the build has no membership record (from branch 44) |
 | 409 | `membership_already_recorded` | 5.16: the build's record was written before with other ids (from branch 44) |
 | 422 | `membership_mismatch` | 5.16: `count` or `sha256` does not match the ids, or the ids are not sorted and unique (from branch 44) |
 | 429 | `queue_cap_reached` | 5.6: the person's daily cap of requested builds |
@@ -638,8 +560,8 @@ build never deletes its membership record (5.16).
 
 ### 5.16 `PUT /v1/builds/{build_id}/membership` - the build's entity ids (from branch 44)
 
-Caller: `projection-builder`, once per build, after the lock and before the publish tests of a
-build that goes to the Neo4j pool (drawing 07: "send the build's entity ids to the registry").
+Caller: `projection-builder`, once per build, after the lock and before the publish tests
+(drawing 07: "send the build's entity ids to the registry").
 The builder reads the ids from the build's own staging tables (every `id` of every `n_` table),
 never from a restriction.
 
@@ -714,31 +636,26 @@ or with the builder's own `build.failed`.
 | `audit-service-<cell>` | `POST /v1/events` | section 6 |
 
 Data it owns: database `registry`, schema `reg` (`data-model.md`, section 5.1): `reg.build`,
-`reg.slot`, `reg.build_request`, `reg.restriction`, `reg.cell_state`. From branch 44:
-`reg.build` gains `graph_slot_no` (null, or a slot number of the Neo4j pool); `reg.slot` gains
-`pool` (`ontop` until branch 54, or `neo4j`; key `(pool, slot_no)`); the new table `reg.build_membership`
-(`build_id`, `entity_id`; key both; no foreign key that a retirement could cascade) and its
-summary `reg.build_member_set` (`build_id`, `count`, `sha256`; one row per build; `data-model.md` 5.1). In branch 54
-a migration moves `graph_slot_no` into `slot_no` and drops `graph_slot_no` and `pool`.
-Migrations: `services/registry-api/migrations/`, lock key `7802`.
+`reg.slot`, `reg.build_request`, `reg.restriction`, `reg.cell_state`; from branch 44 the table
+`reg.build_membership` (`build_id`, `entity_id`; key both; no foreign key that a retirement could
+cascade) and its summary `reg.build_member_set` (`build_id`, `count`, `sha256`; one row per build;
+`data-model.md` 5.1). Migrations: `services/registry-api/migrations/`, lock key `7802`.
 
-Start-up, before `/healthz` answers 200: read keys; read the policy data; apply migrations;
-make sure `reg.slot` has rows 1 to `REGISTRY_SLOT_COUNT` of the Ontop pool (until branch 54) and, from branch 44,
-rows 1 to `REGISTRY_GRAPH_SLOT_COUNT` of the Neo4j pool (a row above the count that is `idle`
-is removed; one above the count that holds a build stays until the builder releases it, and is
-never given a new build), and `reg.cell_state` has its one row. A `REGISTRY_ENGINE_<PROJECTION>`
-of `both` or `neo4j` while `REGISTRY_GRAPH_SLOT_COUNT` is 0 stops the start (exit 2).
+**The migration of branch 54** (`0003_one_pool.sql`; case 38). Branches 44 to 53 had two pools:
+`reg.slot.pool` (`ontop` or `neo4j`, key `(pool, slot_no)`) and `reg.build.graph_slot_no` (the
+build's Neo4j slot) beside `slot_no` (its Ontop slot). The migration, in one transaction: refuses
+and changes nothing if a build that is `testing`, or `live` and answering questions (standing,
+or requested and not expired), holds only an Ontop slot; sets every build's `slot_no` to its
+former `graph_slot_no` (a build that held only an Ontop slot then holds none, and can be retired);
+deletes the Ontop rows of `reg.slot`; drops `graph_slot_no` and `pool`; and restores the rules of
+`0001` on one pool (key `slot_no`, one slot per build, one build per slot, a slot keeps its
+number).
 
-**Shrinking the Ontop pool at a switch** (branches 47 to 52, until branch 54). A switch lowers
-`REGISTRY_SLOT_COUNT` and removes the highest-numbered Ontop slot containers (`topology.md` 9). A
-build of another agent may sit on one of those numbers, because a rebuild takes the lowest idle slot
-and the old one is released. So, before the switch's step 5, every `live` or `previous` build on an
-Ontop slot above the new count is moved: a standing rebuild (the builder's `rebuild` command) puts
-its replacement on a lower idle slot, the old build becomes `previous` and its slot drains and is
-released; a `previous` build above the count is retired. The switch branch checks with
-`GET /v1/slots` that every Ontop slot above the new count is `idle` before the containers go; the
-start-up rule above then removes those rows. The same rule holds for the Neo4j pool when a switch's
-second slots go.
+Start-up, before `/healthz` answers 200: read keys; read the policy data (`REGISTRY_SLOT_COUNT`
+other than `caps.slots_per_cell` stops the start); apply migrations; make sure `reg.slot` has rows
+1 to `REGISTRY_SLOT_COUNT` and `reg.cell_state` has its one row. A database that holds a slot
+above `REGISTRY_SLOT_COUNT` stops the start: the slots of a cell are not made fewer on a used
+database.
 Then, in the background, write `release.loaded`; until that succeeded every `/v1/` route answers
 503 `registry_api_unavailable` and `/readyz` shows `release_recorded: false`.
 
@@ -756,7 +673,7 @@ Failure behaviour:
 | Command | What it does | Exit code |
 |---|---|---|
 | `builds [--status S]` | prints the build table (ids, projection, scope, status, slot) | 0 |
-| `slots` | prints the slot table (from branch 44 both pools, with the column `pool`) | 0 |
+| `slots` | prints the slot table (number, identity `neo4j-slot-<nn>`, state, build, generation) | 0 |
 | `queue` | prints the unfinished build requests | 0 |
 
 There is no command that changes a restriction: that needs two people and goes through 5.5.
@@ -793,28 +710,26 @@ There is no command that changes a restriction: that needs two people and goes t
 | 21 | retire a live standing build | 409 `build_is_live` |
 | 22 | rollback: reserve a slot for the `previous` build, publish with `rollback: true` | it is `live`; the build that was live is `previous`; `build.switched` has `rollback: true` |
 
-### 9.1 Cases added for drawing 07 (two pools until branch 54)
+### 9.1 Cases added for drawing 07
 
-Neo4j replaces the virtual graph. Every one passes in branch 44 unless the column says otherwise; the plan's ids are in `docs/test-plans/registry-api.md`.
+Neo4j replaces the virtual graph. Every one passes in branch 44 unless the column says otherwise
+(the cases are written in their form from branch 54, one pool); the plan's ids are in
+`docs/test-plans/registry-api.md`.
 
 | # | Case | Expected | Branch |
 |---|---|---|---|
-| 23 | first start with `REGISTRY_SLOT_COUNT=10`, `REGISTRY_GRAPH_SLOT_COUNT=2` | ten idle slots of pool `ontop`, two of pool `neo4j`, generation 0 each; `GET /v1/slots` lists both with `pool`; `neo4j-slot-01` and `neo4j-slot-02` as identities | 44 |
-| 24 | restart with `REGISTRY_GRAPH_SLOT_COUNT` lowered while a Neo4j slot above it holds a build; then released | the slot stays until released, is never reserved again; after release its row is gone | 44 |
-| 25 | `REGISTRY_ENGINE_RISK=both` with `REGISTRY_GRAPH_SLOT_COUNT=0`; an unknown engine value | the start stops (exit 2), twice | 44 |
-| 26 | reserve per pool: a build of a projection with engine `ontop` asks for pool `neo4j`; with engine `both` asks for both; asks for the same pool twice | 409 `build_state_conflict`; two slots, `slot_no` and `graph_slot_no` set, status `testing`; 409 `build_state_conflict` | 44 |
-| 27 | publish a build of a projection in state `both` that holds only its Ontop slot; then with both slots and no membership record; then with both and the record | 409 `build_state_conflict`; 409 `membership_missing`; `live`, `build.switched` with `membership_count` | 44 |
-| 28 | requested build per pool (REG-07 and REG-08 per pool): engine `neo4j` with 1 idle Neo4j slot and 5 idle Ontop slots; engine `both` with 2 idle in one pool and 1 in the other; engine `ontop` with 2 idle Ontop and 0 idle Neo4j | 503 `no_free_slot`, no row; 503 `no_free_slot`; 201 queued | 44 |
-| 29 | claim of a request whose projection has engine `both` | `state.engine` is `both`; `state.free_slots` is the smaller idle count of the two pools | 44 |
-| 30 | the switch: restart with `REGISTRY_ENGINE_RESEARCH=neo4j` after its builds held both slots | `slot_no` and `slot_identity` null on those builds, their Ontop slots `draining`; resolve returns `graph_slot_no`; the release of a draining Ontop slot works | 47 |
+| 23 | first start with `REGISTRY_SLOT_COUNT=10` | ten idle slots, generation 0 each, identities `neo4j-slot-01` to `neo4j-slot-10`; `GET /v1/slots` has no `pool`; a `pool` in a query or a reserve body is 422 `validation_failed`; a claim's `state` has no `engine` | 54 |
+| 27 | publish a build that holds no slot; with its slot and no membership record; with both | 409 `build_state_conflict`; 409 `membership_missing`; `live`, `build.switched` with `membership_count` | 44 (54: every build) |
 | 31 | membership: write; write the same ids again; other ids; unsorted ids; a wrong `count`; a wrong `sha256`; a `live` build | 200 with the count; 200, nothing changed; 409 `membership_already_recorded`; 422 `membership_mismatch` three times; 409 `build_state_conflict` | 44 |
 | 32 | restricted-membership: a build holding `ISS-GL-0042` before the restriction, after it, after its removal; a build without the entity; an unknown build id; 51 ids | `false`, `true`, `false`; `false`; `null`; 422 `validation_failed` | 44 |
 | 33 | **barrier**: restricted-membership by `ask-service`, `oversight-service`, `projection-builder`, `steward-query`, `first-builds`; membership write by `query-api` | 403 `caller_not_allowed` each time | 44 |
 | 34 | **barrier**: the answer of restricted-membership | holds only `build_id` and the boolean per item: no projection, scope, entity, count or time | 44 |
-| 35 | **barrier** (case 11 unchanged): `GET /v1/restrictions` by `projection-builder` after the pools exist | 403 `caller_not_allowed`: the builder never reads restrictions | 44 |
+| 35 | **barrier** (case 11 unchanged): `GET /v1/restrictions` by `projection-builder` with the membership record in place | 403 `caller_not_allowed`: the builder never reads restrictions | 44 |
 | 36 | retire a build with a membership record; then restricted-membership for it | retired; the record is still there, the answer is `true` or `false`, never `null` | 44 |
-| 37 | fail a build of a projection in state `both` that holds two slots | both slots `draining`; the answer names `slot_no` and `graph_slot_no` | 44 |
-| 38 | branch 54: the migration that moves `graph_slot_no` into `slot_no` | every live build has `slot_no` = its former `graph_slot_no`, `slot_identity` `neo4j-slot-<nn>`; the columns `graph_slot_no` and `pool` are gone | 54 |
+| 38 | branch 54: the migration that moves `graph_slot_no` into `slot_no` | every live build has `slot_no` = its former `graph_slot_no`, `slot_identity` `neo4j-slot-<nn>`; the columns `graph_slot_no` and `pool` are gone; the Ontop rows of `reg.slot` are gone; a build that answers from an Ontop slot only stops the migration, nothing changed | 54 |
+
+Removed in branch 54: cases 24, 25, 26, 28, 29, 30 and 37 (two pools, `REGISTRY_ENGINE_<PROJECTION>`,
+the switch) - Ontop removed (branch 54).
 
 ## Choices made here
 
@@ -847,14 +762,9 @@ Neo4j replaces the virtual graph. Every one passes in branch 44 unless the colum
   it: it may offer to request a build.
 - No route lists restrictions to `oversight-service`; the compliance screen reads them through
   `steward-query` (`state=all`).
-- (Branch 41, drawing 07) Two pools while Neo4j replaces Ontop (until branch 54), each with its
-  own count and its own spares; a requested build needs two idle slots in every pool its
-  projection publishes to, so "Build one" works for agents on either engine.
-- (Branch 41) The engine of a projection is a registry setting (`REGISTRY_ENGINE_<PROJECTION>`),
-  committed in the rendered cell files with the pool sizes, so a switch and its undoing are one
-  merge commit each. The query API's engine per contract is a separate setting of its own.
-- (Branch 41) A build of a switching projection is live only after it passed in both pools;
-  after the switch `slot_no` is null, and from branch 54 `slot_no` takes the Neo4j number.
+- (Branch 41, drawing 07; settled in branch 54) The migration from Ontop to Neo4j ran with two
+  pools and a registry setting per projection; branch 54 left one pool of Neo4j slots, with
+  `slot_no` taking the Neo4j number by a migration, so no caller reads a second slot field.
 - (Branch 41) The membership record is one row per entity id, kept beyond retirement as long as
   the audit trail; no route returns the ids. The restricted-membership route answers one boolean
   per build and needs no wall filter; `null` (no record) is read as "holds one" by its callers.

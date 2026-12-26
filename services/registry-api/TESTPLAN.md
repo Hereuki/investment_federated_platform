@@ -146,40 +146,39 @@ processes at one agreed moment, to two instances of the service on one database
   57014): tested without a server (`tests/test_db.py`) only; the lock wait (55P03) is tested
   with the real database.
 
-## Branch 44 (drawing 07: two pools, the membership record)
+## Branch 44 (drawing 07: the membership record), settled to one pool in branch 54
 
-Cases REG-19 to REG-33 of `docs/test-plans/registry-api.md`. Migration `0002_neo4j_pool_and_membership.sql`:
-`reg.slot.pool` (key `(pool, slot_no)`), `reg.build.graph_slot_no`, `reg.build_membership`,
-`reg.build_member_set`. Settings `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`. The L2
-project starts a fourth instance, `registry-api-graph-eu`, with `REGISTRY_ENGINE_RESEARCH=both`.
+Cases REG-19, REG-22, REG-23, REG-25a, REG-26 to REG-33 of `docs/test-plans/registry-api.md`.
+Migration `0002_neo4j_pool_and_membership.sql` (branch 44) added `reg.build_membership`,
+`reg.build_member_set` and, for the migration from Ontop, a second pool; migration
+`0003_one_pool.sql` (branch 54) moved `graph_slot_no` into `slot_no`, dropped the Ontop rows,
+`reg.build.graph_slot_no` and `reg.slot.pool`, and restored the slot rules of 0001. The settings
+`REGISTRY_GRAPH_SLOT_COUNT` and `REGISTRY_ENGINE_<PROJECTION>` and the L2 instance
+`registry-api-graph-eu` are gone.
 
-**The L2 fixture's state** (since integration/phase-h, REG-25a): every instance on the shared
-database says `REGISTRY_SLOT_COUNT=9`, `REGISTRY_GRAPH_SLOT_COUNT=2` and `REGISTRY_ENGINE_TRADING=neo4j`:
-Trading switched, so 9 Ontop slots + Trading's 1 standing build = `caps.slots_per_cell` (10), a state
-the start's cap check accepts. The graph instance also has Research at its switch's gate (`both`,
-outside the cap). The L2 tests read the pool sizes from `l2/tests/reg.py` (`SLOTS`, `GRAPH_SLOTS`);
-Trading's builds take a Neo4j slot and get their membership record (`reg.to_testing`), the seven
-other standing builds take Ontop slots (`reg.ONTOP_STANDING_PAIRS`). The tests keep their intent:
-a full Ontop pool (REG-04), one idle slot kept (7a) and the slot race now count 9 Ontop slots.
+**The L2 fixture's state** (branch 54): every instance says `REGISTRY_SLOT_COUNT=10`
+(= `caps.slots_per_cell`). Every build gets its membership record when it gets its slot
+(`reg.reserve`, as the builder does around the lock), because every build is loaded into a Neo4j
+slot; `reg.problems()` checks that every live and previous build has one.
 
 | Case | Level | Test |
 |---|---|---|
-| REG-19 both pools made and listed | L1 + L2 | `tests/test_neo4j_pool.py::test_reg_19_*`; `l2/tests/test_neo4j_pool.py::test_reg_19_*` |
-| REG-20 the Neo4j pool runs out on its own; an `ontop` projection cannot ask for it | L1 + L2 | `test_reg_20_*` |
-| REG-21 a requested build needs 2 idle slots in each pool | L1 + L2 | `test_reg_21_*` |
-| REG-22 a requested build on the Neo4j pool expires; `?pool=neo4j`; record kept | L1 + L2 | `test_reg_22_*` |
-| REG-23 a `both` build: `membership_missing`, both slots, `build.switched` with `membership_count` | L1 + L2 | `test_reg_23_*` |
-| REG-24 the switch (`both` to `neo4j`, `REGISTRY_SLOT_COUNT` 8) | L2 | branch 47 |
-| REG-25 settings: unknown engine; `both`/`neo4j` without a Neo4j pool (exit 2) | L1 | `test_reg_25_*` |
-| REG-25a the slots inside the cap (`caps.slots_per_cell`) = `REGISTRY_SLOT_COUNT` + the standing builds of `neo4j` projections, in the states up to 43, from 44, at a switch's gate (`both` not counted), after 47, after 49, after 52; four mismatches refused (exit 2) | L1 | `tests/test_start.py::test_the_slots_inside_the_cap_*`, `test_slots_inside_the_cap_that_differ_*`, `test_the_standing_builds_are_read_*` |
-| REG-26 the membership record (once; again unchanged; other ids; unsorted; wrong count or hash; live build); no UPDATE/DELETE right | L1 + L2 | `test_reg_26_*` |
+| REG-19 one pool of 10 Neo4j slots; `pool` refused everywhere; no `engine` in a claim; a database with more slots stops the start | L1 + L2 | `tests/test_neo4j_pool.py::test_reg_19_*`; `l2/tests/test_neo4j_pool.py::test_reg_19_*`; `l2/tests/test_database.py::test_a_start_stops_when_the_slot_count_was_lowered_on_a_used_database` |
+| REG-22 a requested build expires; its slot is released without `pool`; record kept | L1 + L2 | `test_reg_22_*` |
+| REG-23 publish needs the slot and the record; `build.switched` with `membership_count`; `replaced` names one slot | L1 + L2 | `test_reg_23_*`; `l2/tests/test_lifecycle.py::test_contract_02_*` |
+| REG-25a `REGISTRY_SLOT_COUNT` equals `caps.slots_per_cell` (10 starts; 2, 8, 11, 12 stop the start); the two-pool settings are gone | L1 | `tests/test_start.py::test_reg_25a_*` |
+| REG-26 the membership record (once; again unchanged; other ids; unsorted; wrong count or hash; on a live build; on a failed build); no UPDATE/DELETE right | L1 + L2 | `test_reg_26_*` |
 | REG-27 restricted membership before, during, after a restriction; unknown build `null` | L1 + L2 | `test_reg_27_*` |
 | REG-28 every other caller refused (both routes) | L1 | `test_reg_28_*` |
 | REG-29 the answer's shape; no `wall_scope` | L1 | `test_reg_29_*` |
 | REG-30 the builder still cannot read restrictions | L1 | `test_reg_30_*` |
 | REG-31 a retired build keeps its record, answered `true`/`false` | L1 (grants) + L2 | `test_reg_31_*` |
-| REG-32 the membership table in the platform-db store search | L4 | `tests/wall` part 5 (NW-19): expected to fail until 47 |
-| REG-33 branch 54 migration | L2 | branch 54 |
+| REG-32 the membership table in the platform-db store search | L4 | `tests/wall` part 5 (NW-19) |
+| REG-33 the migration of branch 54 (moved numbers, Ontop rows gone, columns gone, rules of 0001; a build answering from an Ontop slot stops it, nothing changed) | L1 (text) + L2 | `tests/test_neo4j_pool.py::test_reg_33_*`; `l2/tests/test_one_pool.py::test_reg_33_*` |
 
-The L2 tests that compare exact answers now include `pool`, `graph_slot_no`, `state.engine` and the
-audit field `membership_count`; the ones that read `reg.slot` by number name the pool.
+Removed in branch 54: `REG-20`, `REG-21`, `REG-24`, `REG-25` (the second pool, the engine per
+projection, the switch) - Ontop removed (branch 54). The L1 tests of the engine settings and of
+the slots inside the cap per migration state went with them.
+
+Results of branch 54: L1 1057 passed (the image's `test` stage); L2 (`L2_PROJECT=ifp-t13-registry checks/l2.sh`) all steps ok, the main suite 215 passed (11 deselected: the phase steps, each ok).
+

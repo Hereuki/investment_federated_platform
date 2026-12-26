@@ -189,12 +189,6 @@ class RestrictionBody(Body):
         return out
 
 
-class ReserveBody(Body):
-    """5.10: the pool of the slot; without it, the Ontop pool (as before drawing 07)."""
-
-    pool: Literal["ontop", "neo4j"] = "ontop"
-
-
 class MembershipBody(Body):
     """5.16 (drawing 07): the build's entity ids, sorted and unique, with their count and hash."""
 

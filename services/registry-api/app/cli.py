@@ -38,16 +38,16 @@ def table(headers: tuple[str, ...], rows: list[tuple]) -> str:
 def builds_table(rows: list[dict], status: str | None) -> str:
     chosen = [row for row in rows if status is None or row["status"] == status]
     return table(
-        ("BUILD", "PROJECTION", "SCOPE", "KIND", "STATUS", "SLOT", "GRAPH_SLOT", "PUBLISHED", "LIVE"),
+        ("BUILD", "PROJECTION", "SCOPE", "KIND", "STATUS", "SLOT", "PUBLISHED", "LIVE"),
         [(row["build_id"], row["projection"], row["wall_scope"], row["kind"], row["status"], row["slot_no"],
-          row.get("graph_slot_no"), views.ts(row["published_at"]), views.ts(row["live_at"])) for row in chosen],
+          views.ts(row["published_at"]), views.ts(row["live_at"])) for row in chosen],
     )
 
 
 def slots_table(rows: list[dict]) -> str:
     return table(
-        ("POOL", "SLOT", "IDENTITY", "STATE", "BUILD", "GENERATION", "UPDATED"),
-        [(row.get("pool", "ontop"), row["slot_no"], views.slot_identity(row["slot_no"], row.get("pool", "ontop")),
+        ("SLOT", "IDENTITY", "STATE", "BUILD", "GENERATION", "UPDATED"),
+        [(row["slot_no"], views.slot_identity(row["slot_no"]),
           row["state"], row["build_id"], row["generation"], views.ts(row["updated_at"])) for row in rows],
     )
 
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     builds = commands.add_parser("builds", help="the build table: ids, projection, scope, status, slot")
     builds.add_argument("--status", choices=BUILD_STATUSES, help="only builds with this status")
-    commands.add_parser("slots", help="the slot table, both pools (drawing 07)")
+    commands.add_parser("slots", help="the slot table (the Neo4j slots)")
     commands.add_parser("queue", help="the unfinished build requests")
     args = parser.parse_args(argv)
 

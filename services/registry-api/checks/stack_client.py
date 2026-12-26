@@ -105,24 +105,21 @@ def build(registry: Registry, request_id: str) -> None:
     result("build_id", build_id)
     ok(f"{what} ({build_id})")
 
-    # The pool of the projection's engine (REGISTRY_ENGINE_<PROJECTION>, registry-api.md 3): a
-    # switched projection's builds take a Neo4j slot and go live only with their membership record.
-    pool = "neo4j" if claim.get("state", {}).get("engine") == "neo4j" else "ontop"
+    # One pool of Neo4j slots (branch 54): every build goes live only with its membership record.
     what = "the build gets a slot and is under test"
-    answer = registry.call("POST", f"/v1/builds/{build_id}/reserve-slot", json={"pool": pool})
+    answer = registry.call("POST", f"/v1/builds/{build_id}/reserve-slot", json={})
     if answer.status_code != 200:
         fail(what, why(answer))
         return
     slot_no = answer.json()["slot_no"]
     result("slot_no", slot_no)
-    ok(f"{what} ({pool} slot {slot_no}, generation {answer.json()['generation']})")
-    if pool == "neo4j":
-        ids = ["ISS-GL-0001"]
-        answer = registry.call("PUT", f"/v1/builds/{build_id}/membership", json={
-            "entity_ids": ids, "count": len(ids), "sha256": hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()})
-        if answer.status_code not in (200, 201):
-            fail("the build's membership record is written", why(answer))
-            return
+    ok(f"{what} ({answer.json()['slot_identity']}, generation {answer.json()['generation']})")
+    ids = ["ISS-GL-0001"]
+    answer = registry.call("PUT", f"/v1/builds/{build_id}/membership", json={
+        "entity_ids": ids, "count": len(ids), "sha256": hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()})
+    if answer.status_code not in (200, 201):
+        fail("the build's membership record is written", why(answer))
+        return
 
     what = "a publish without passed tests is refused"
     manifest = manifest_of(claim)
@@ -144,7 +141,7 @@ def build(registry: Registry, request_id: str) -> None:
 
     what = "the build is read back as live"
     answer = registry.call("GET", f"/v1/builds/{build_id}")
-    held = answer.json().get("graph_slot_no" if pool == "neo4j" else "slot_no") if answer.status_code == 200 else None
+    held = answer.json().get("slot_no") if answer.status_code == 200 else None
     if answer.status_code == 200 and answer.json()["status"] == "live" and held == slot_no:
         ok(what)
         result("live", "yes")
@@ -175,14 +172,12 @@ def retire(registry: Registry, build_id: str) -> None:
 
     seen = registry.call("GET", f"/v1/builds/{build_id}")
     row = seen.json() if seen.status_code == 200 else {}
-    # A build of a switched projection holds a Neo4j slot only (graph_slot_no; registry-api.md 3).
-    pool = "neo4j" if row.get("slot_no") is None and row.get("graph_slot_no") is not None else "ontop"
-    slot_no = row.get("graph_slot_no") if pool == "neo4j" else row.get("slot_no")
+    slot_no = row.get("slot_no")
     what = "its slot is released"
     if slot_no is None:
         fail(what, "the build holds no slot")
     else:
-        answer = registry.call("POST", f"/v1/slots/{slot_no}/release", params={"pool": pool}, json={})
+        answer = registry.call("POST", f"/v1/slots/{slot_no}/release", json={})
         if answer.status_code == 200:
             ok(f"{what} (slot {slot_no}, generation {answer.json()['generation']})")
         else:
@@ -197,7 +192,7 @@ def retire(registry: Registry, build_id: str) -> None:
         fail(what, why(answer) if answer.status_code != 200 else "status " + answer.json()["status"])
 
     what = "the slot is idle again"
-    slots = registry.call("GET", "/v1/slots", params={"pool": pool})
+    slots = registry.call("GET", "/v1/slots")
     if slots.status_code == 200 and slot_no is not None:
         slot = [item for item in slots.json()["items"] if item["slot_no"] == slot_no][0]
         if slot["state"] == "idle" and slot["build_id"] is None:
@@ -237,8 +232,6 @@ def cleanup(registry: Registry, request_id: str) -> None:
     state = registry.call("GET", f"/v1/builds/{build_id}").json()
     if state["slot_no"] is not None:
         registry.call("POST", f"/v1/slots/{state['slot_no']}/release", json={})
-    if state.get("graph_slot_no") is not None:
-        registry.call("POST", f"/v1/slots/{state['graph_slot_no']}/release", params={"pool": "neo4j"}, json={})
     registry.call("POST", f"/v1/builds/{build_id}/retire", json={})
     state = registry.call("GET", f"/v1/builds/{build_id}").json()
     print(f"note cleaned: build {build_id} is {state['status']}, retired_at {state['retired_at']}, "

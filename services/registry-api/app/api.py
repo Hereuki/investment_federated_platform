@@ -36,7 +36,7 @@ from app.db import UNAVAILABLE_CODE, UNAVAILABLE_MESSAGE, Database
 from app.manifest import check_manifest
 from app.models import (
     BUILD_STATUSES, KINDS, NAME, PERSON, REQUEST_STATUSES, BuildRequestBody, Empty, FailBody, MembershipBody,
-    PublishBody, RefuseBody, ReserveBody, ResolveBody, RestrictedMembershipBody, RestrictionBody,
+    PublishBody, RefuseBody, ResolveBody, RestrictedMembershipBody, RestrictionBody,
 )
 from app.policy import Policy
 
@@ -91,11 +91,6 @@ class Runtime:
 
 def runtime_of(request: Request) -> Runtime:
     return request.app.state.runtime
-
-
-def engines_of(rt: Runtime, projection: str) -> tuple[str, ...]:
-    """The pools a build of this projection is published to (REGISTRY_ENGINE_<PROJECTION>)."""
-    return rt.settings.engines_of(projection)
 
 
 # ------------------------------------------------------------------ small helpers
@@ -383,14 +378,12 @@ async def get_build(build_id: str, request: Request,
 @v1.get("/slots")
 async def list_slots(request: Request,
                      caller: Caller = Depends(require_caller(*CALLERS["builds_and_slots"]))) -> dict:
-    """5.3: the slots of both pools (or of the pool asked for, from branch 44). The build of a
-    slot is shown only inside the wall filter."""
+    """5.3: the slots of the cell. The build of a slot is shown only inside the wall filter."""
     rt = runtime_of(request)
-    values = query(request, ("wall_scope", "pool"))
-    pool = one_of(values.pop("pool", None), ("ontop", "neo4j"))
+    values = query(request, ("wall_scope",))
     scope = _scope_of_caller(rt, caller, values)
     async with rt.db.transaction(read_only=True) as conn:
-        rows = await repo.slots(conn, pool)
+        rows = await repo.slots(conn)
     items = [
         views.slot_view(row, show_build=row["build_id"] is not None and (scope is None or scope.sees(row["build_walls"])))
         for row in rows
@@ -488,7 +481,6 @@ async def queue_build(body: BuildRequestBody, request: Request,
             only_if_no_live_build=body.only_if_no_live_build,
             rebuild_if_older_than_seconds=body.rebuild_if_older_than_seconds,
             cap_per_day=rt.policy.requested_builds_per_person_per_day, now=clock.now(),
-            engines=engines_of(rt, body.projection),
         )
         if not existing and body.kind == "standing":
             # A request by a service is audited here (a person's request by query-api): one
@@ -540,7 +532,7 @@ async def claim(request: Request, body: Empty | None = None,
     """5.8: the builder takes the next request; 204 when the queue is empty."""
     rt = runtime_of(request)
     async with rt.db.transaction() as conn:
-        claimed = await repo.claim(conn, rt.policy, clock.now(), rt.settings.engine_of)
+        claimed = await repo.claim(conn, rt.policy, clock.now())
     if claimed is None:
         return Response(status_code=204)
     return JSONResponse(content={**claimed, "request": views.claimed_request_view(claimed["request"])})
@@ -588,15 +580,13 @@ def _build_id(build_id: str) -> str:
 
 
 @v1.post("/builds/{build_id}/reserve-slot")
-async def reserve_slot(build_id: str, request: Request, body: ReserveBody | None = None,
+async def reserve_slot(build_id: str, request: Request, body: Empty | None = None,
                        caller: Caller = Depends(require_caller(*CALLERS["builder"]))) -> dict:
-    """5.10: the idle slot with the lowest number of a pool (Ontop unless the body names
-    "neo4j"); the build is now being tested."""
+    """5.10: the idle slot with the lowest number; the build is now being tested."""
     rt = runtime_of(request)
-    pool = body.pool if body is not None else "ontop"
     async with rt.db.transaction() as conn:
-        slot = await repo.reserve_slot(conn, _build_id(build_id), clock.now(), pool, rt.settings.engines_of)
-    return {"pool": pool, "slot_no": slot["slot_no"], "slot_identity": views.slot_identity(slot["slot_no"], pool),
+        slot = await repo.reserve_slot(conn, _build_id(build_id), clock.now())
+    return {"slot_no": slot["slot_no"], "slot_identity": views.slot_identity(slot["slot_no"]),
             "generation": slot["generation"]}
 
 
@@ -618,8 +608,7 @@ async def publish(build_id: str, body: PublishBody, request: Request,
     rt = runtime_of(request)
     now = clock.now()
     async with rt.db.transaction() as conn:
-        build = await repo.lock_build_for_publish(conn, _build_id(build_id), rollback=body.rollback,
-                                                  engines_of=rt.settings.engines_of)
+        build = await repo.lock_build_for_publish(conn, _build_id(build_id), rollback=body.rollback)
         facts = check_manifest(body.manifest, body.manifest_sha256, build, now, rollback=body.rollback,
                                row_cap=rt.policy.build_row_cap)
         live, replaced = await repo.switch(conn, build, body.manifest, body.manifest_sha256, facts,
@@ -643,8 +632,7 @@ async def fail(build_id: str, body: FailBody, request: Request,
     rt = runtime_of(request)
     async with rt.db.transaction() as conn:
         build = await repo.fail(conn, _build_id(build_id), body.failure_code, clock.now())
-    return {"build": views.build_view(build), "slot_no": build["slot_no"],
-            "graph_slot_no": build.get("graph_slot_no")}
+    return {"build": views.build_view(build), "slot_no": build["slot_no"]}
 
 
 @v1.post("/builds/{build_id}/expire")
@@ -671,15 +659,14 @@ async def retire(build_id: str, request: Request, body: Empty | None = None,
 async def release_slot(slot_no: str, request: Request, body: Empty | None = None,
                        caller: Caller = Depends(require_caller(*CALLERS["builder"]))) -> dict:
     """5.13: a drained slot becomes idle. So does a slot that was reserved for a rollback that
-    is not carried out. The slot of a build that answers questions is never released. Query
-    `pool`: ontop (default until branch 54) or neo4j (from branch 44)."""
+    is not carried out. The slot of a build that answers questions is never released."""
     rt = runtime_of(request)
-    pool = one_of(query(request, ("pool",)).get("pool", "ontop"), ("ontop", "neo4j"))
+    query(request, ())
     if not re.fullmatch(r"[1-9][0-9]?", slot_no):
         raise repo.not_found()
     async with rt.db.transaction() as conn:
-        slot = await repo.release_slot(conn, int(slot_no), clock.now(), pool)
-    return {"pool": pool, "slot_no": slot["slot_no"], "generation": slot["generation"]}
+        slot = await repo.release_slot(conn, int(slot_no), clock.now())
+    return {"slot_no": slot["slot_no"], "generation": slot["generation"]}
 
 
 # ------------------------------------------------------------------ release.loaded, the application

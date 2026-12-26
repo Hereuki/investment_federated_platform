@@ -173,51 +173,37 @@ def test_a_slot_count_that_differs_from_the_policy_cap_stops_the_start(monkeypat
     assert "REGISTRY_SLOT_COUNT" in stopped.value.message and "slots_per_cell" in stopped.value.message
 
 
-# The pools per migration state (api/registry-api.md, section 3): caps.slots_per_cell (10) is the
-# Ontop pool plus one Neo4j slot per standing build of a switched projection; the 2 extra spares
-# and the second slots at a switch's gate (engine both) are outside it. The demo's standing builds
-# per cell: research 2, risk 2, client 2, trading 1, ops 1.
-ALL_ON = {name: "neo4j" for name in ("RESEARCH", "RISK", "CLIENT", "TRADING", "OPS")}
-
-
-@pytest.mark.parametrize("state,ontop,neo4j,engines", [
-    ("up to 43", 10, 0, {}),
-    ("from 44", 10, 2, {}),
-    ("at the gate of 47 (both: not inside)", 10, 4, {"RESEARCH": "both"}),
-    ("after 47", 8, 4, {"RESEARCH": "neo4j"}),
-    ("after 49", 6, 6, {"RESEARCH": "neo4j", "RISK": "neo4j"}),
-    ("after 52", 2, 10, ALL_ON),
-])
-def test_the_slots_inside_the_cap_fit_the_policy_cap_in_every_state(monkeypatch, state, ontop, neo4j, engines):
+# One pool from branch 54 (api/registry-api.md, section 3): every slot of the cell is inside the cap,
+# so REGISTRY_SLOT_COUNT must equal caps.slots_per_cell (10: 8 live + 2 spare).
+def test_reg_25a_the_slot_count_of_one_pool_is_the_policy_cap(monkeypatch):
     from app.config import load_settings
-    from app.startup import read_policy, slots_inside_the_cap
+    from app.startup import read_policy
 
-    monkeypatch.setenv("REGISTRY_SLOT_COUNT", str(ontop))
-    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", str(neo4j))
-    for name, engine in engines.items():
-        monkeypatch.setenv(f"REGISTRY_ENGINE_{name}", engine)
+    monkeypatch.setenv("REGISTRY_SLOT_COUNT", "10")
     settings = load_settings()
     policy = read_policy(settings, POLICY_DATA)
-    assert policy.slots_per_cell == 10 == slots_inside_the_cap(settings, policy), state
+    assert policy.slots_per_cell == 10 == settings.registry_slot_count
 
 
-@pytest.mark.parametrize("ontop,neo4j,engines", [
-    (8, 4, {}),                         # the Ontop pool shrank but Research was not switched
-    (8, 4, {"RESEARCH": "both"}),       # at the gate the second slots are outside the cap
-    (10, 4, {"RESEARCH": "neo4j"}),     # switched, but the Ontop slots did not leave
-    (2, 10, {"RESEARCH": "neo4j"}),     # four agents left unswitched
-])
-def test_slots_inside_the_cap_that_differ_from_the_policy_cap_stop_the_start(monkeypatch, ontop, neo4j, engines):
+@pytest.mark.parametrize("count", ["2", "8", "11", "12"])
+def test_reg_25a_a_slot_count_other_than_the_cap_stops_the_start(monkeypatch, count):
+    """The states of the migration (an Ontop pool of 2, the Neo4j pool of 12 at a gate) are gone."""
     from app.config import load_settings
     from app.startup import StartProblem, read_policy
 
-    monkeypatch.setenv("REGISTRY_SLOT_COUNT", str(ontop))
-    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", str(neo4j))
-    for name, engine in engines.items():
-        monkeypatch.setenv(f"REGISTRY_ENGINE_{name}", engine)
+    monkeypatch.setenv("REGISTRY_SLOT_COUNT", count)
     with pytest.raises(StartProblem) as stopped:
         read_policy(load_settings(), POLICY_DATA)
     assert "REGISTRY_SLOT_COUNT" in stopped.value.message and "slots_per_cell" in stopped.value.message
+
+
+def test_reg_25a_the_settings_of_two_pools_are_gone():
+    """REGISTRY_GRAPH_SLOT_COUNT and REGISTRY_ENGINE_<PROJECTION> went in branch 54."""
+    from app.config import Settings
+
+    fields = set(Settings.model_fields)
+    assert "registry_graph_slot_count" not in fields
+    assert not [name for name in fields if name.startswith("registry_engine_")]
 
 
 def test_the_standing_builds_are_read_with_their_projections(policy):

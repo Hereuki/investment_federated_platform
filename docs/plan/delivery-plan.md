@@ -1217,7 +1217,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   `contract-tests` (QRY-27 on `sys-sample-dashboard`); the sample system's rounds succeed; every live build of
   the cell has `slot_no` null; the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched; gate pending (`feat/migrate-ops-and-systems`: `QUERY_ENGINE_OPS=neo4j`,
+  `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j`, `REGISTRY_ENGINE_OPS=neo4j`, Ontop pool 2 (the spares), Neo4j pool 10).
 
 **53 `feat/migrate-steward-route`**
 

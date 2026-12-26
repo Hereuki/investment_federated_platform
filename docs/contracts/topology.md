@@ -242,12 +242,12 @@ The eight agent containers of a cell, and the network each one sits on:
 | Service | Kind | Image | Memory (MiB) | Health check | Networks | What it does |
 |---|---|---|---|---|---|---|
 | `serving-db-<cell>` | service | `ifp/postgres` | 768 | postgres | `<cell>-serving-db` | Holds the build tables agents read and their vectors: one schema and one reader role per build. |
-| `ontop-slot-<nn>-<cell>` | service x 8 (10 until branch 47, section 9.2) | `ifp/ontop` | 1024 each | ontop | `<cell>-serving`, `<cell>-serving-db` | One translator per live build (SPARQL in, SQL out). The supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Idle slots run no Java. Ontop, until branch 54. |
+| `ontop-slot-<nn>-<cell>` | service x 6 (10 until branch 47, 8 until branch 49, section 9.2) | `ifp/ontop` | 1024 each | ontop | `<cell>-serving`, `<cell>-serving-db` | One translator per live build (SPARQL in, SQL out). The supervisor is the only listener; it admits a request only if the session token matches the slot's assignment. Idle slots run no Java. Ontop, until branch 54. |
 | `embedding-<cell>` | service | `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10` | 768 | tei | `<cell>-embed` | Turns text into 384-number vectors with one shared model (bge-small-en-v1.5), so build and search always match. |
 | `projection-builder-<cell>` | service | `ifp/projection-builder` | 768 | in_house | `<cell>-record`, `<cell>-serving-db`, `<cell>-serving`, `<cell>-embed`, `<cell>-control` | EP2. Takes build requests from the registry queue one at a time: select (wall scope and region first), weight, analyse, embed, publish to a free slot, test, switch. |
 | `first-builds-<cell>` | job | `ifp/first-builds` | 64 | - | `<cell>-control` | Queues the eight standing demo builds through the real builder and waits until each is live or has failed (at most 15 minutes). Writes the outcome to the status volume. Always exits 0. |
 
-The ten slots were `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` (Ontop, until branch 54; the pool shrinks as agents switch, section 9.2: since branch 47, `ontop-slot-01` to `-08`, and Research's two standing builds are on Neo4j slots). Eight served the standing
+The ten slots were `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` (Ontop, until branch 54; the pool shrinks as agents switch, section 9.2: since branch 49, `ontop-slot-01` to `-06`, and Research's and Risk's two standing builds each are on Neo4j slots). Eight served the standing
 builds; two are spare, for builds on request and for switching a build without downtime.
 Which slot serves which build is not fixed: `projection-builder-<cell>` writes each slot's
 assignment file (`tokens.md`, section 6).
@@ -359,8 +359,8 @@ shares a network with it. Rules:
 | `<cell>-control` | `<prefix>.7.0/24` | yes | `ask-service-<cell>`, `session-service-<cell>`, `opa-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `query-api-<cell>`, `steward-query-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `llm-gateway-<cell>`, `oversight-service-<cell>`, `audit-service-<cell>`, `projection-builder-<cell>`, `ingest-batch-<cell>`, `tick-ingest-<cell>`, `first-builds-<cell>`, `wall-tests-<cell>` | Platform services talking to each other. Agents and the portal are not members. Who may call whom on it is fixed by allowed_calls and enforced by each callee. |
 | `<cell>-platform-db` | `<prefix>.8.0/24` | yes | `platform-db-<cell>`, `registry-api-<cell>`, `catalog-api-<cell>`, `session-service-<cell>`, `ask-service-<cell>` | Bookkeeping data; each service reaches only its own database. |
 | `<cell>-embed` | `<prefix>.9.0/24` | yes | `embedding-<cell>`, `query-api-<cell>`, `ask-service-<cell>`, `projection-builder-<cell>` | The shared embedding model. |
-| `<cell>-serving` | `<prefix>.10.0/24` | yes | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (8)`, `neo4j-slot-<nn>-<cell> (4)` | SPARQL to the slots (Ontop, until branch 54; the Neo4j slots join from branch 44, section 9.3). Each slot's supervisor still checks the caller and the session. |
-| `<cell>-serving-db` | `<prefix>.11.0/24` | yes | `serving-db-<cell>`, `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (8)` | Build tables. The Ontop slots are members until branch 54; Neo4j slots never join it. |
+| `<cell>-serving` | `<prefix>.10.0/24` | yes | `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (6)`, `neo4j-slot-<nn>-<cell> (6)` | SPARQL to the slots (Ontop, until branch 54; the Neo4j slots join from branch 44, section 9.3). Each slot's supervisor still checks the caller and the session. |
+| `<cell>-serving-db` | `<prefix>.11.0/24` | yes | `serving-db-<cell>`, `query-api-<cell>`, `systems-query-<cell>`, `xregion-query-<cell>`, `projection-builder-<cell>`, `ontop-slot-<nn>-<cell> (6)` | Build tables. The Ontop slots are members until branch 54; Neo4j slots never join it. |
 | `<cell>-record` | `<prefix>.12.0/24` | yes | `record-db-<cell>`, `projection-builder-<cell>`, `ingest-batch-<cell>`, `tick-ingest-<cell>` | The record tables. The query API instances and the slots are not members. |
 | `<cell>-record-steward` | `<prefix>.13.0/24` | yes | `record-db-<cell>`, `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | The steward Ontop endpoints read the record tables in place (until branch 54; from branch 53 the two steward loaders instead, section 9.3). |
 | `<cell>-steward` | `<prefix>.14.0/24` | yes | `steward-query-<cell>`, `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | The steward route. steward-query is the only caller. Ontop members until branch 54; the four Neo4j steward instances join from branch 46 (profile) and 53 (default start). |
@@ -890,6 +890,7 @@ after branch 54.
 | today, up to 43 (Ontop, until branch 54) | 10 Ontop + 2 Ontop steward | 12,288 | 49,152 (48.0 GiB) |
 | from 44 (2 Neo4j spares, idle) | + 2 Neo4j | 16,384 | 57,344 (56.0 GiB) |
 | after 47 (Research switched: 8 Ontop + 4 Neo4j + 2 Ontop steward; recorded on integration/phase-h) | 8 Ontop + 4 Neo4j + 2 Ontop steward | 18,432 | 61,440 (60.0 GiB) |
+| after 49 (Risk switched; recorded in branch 49) | 6 Ontop + 6 Neo4j + 2 Ontop steward | 20,480 | 65,536 (64.0 GiB) |
 | the largest agent switch (Ops, at the gate of branch 52) | 3 Ontop + 10 Neo4j + 2 Ontop steward | 25,600 | 75,776 (74.0 GiB); Ontop until branch 54 |
 | branch 53 at its gate (both steward kinds running) | 2 Ontop + 10 Neo4j + 2 Ontop steward + 4 Neo4j steward | 29,184 | **82,944 (81.0 GiB)**; Ontop until branch 54 |
 | from 54 (Ontop gone: until branch 54 only) | 10 Neo4j + 4 Neo4j steward | 25,088 | 74,752 (73.0 GiB) |
@@ -974,7 +975,7 @@ until branch 54.
 | 44 | `neo4j-slot-01-<cell>` and `neo4j-slot-02-<cell>` join the default start, idle (the 2 extra spares); the Neo4j slots are on `<cell>-serving` only; their data volumes and the `<cell>-slots` sub-paths `neo4j-slot-<nn>`; allowed calls 103 to 106; `REGISTRY_GRAPH_SLOT_COUNT=2`; `preflight` prints the host figure (7.1) |
 | 45 | the query API instances get `GRAPH_SLOT_URL_TEMPLATE` and `QUERY_ENGINE_<CONTRACT>` (every one `ontop`) |
 | 46 | the four steward instances and the two loaders, in the profile `steward-neo4j` only (the default start does not grow); allowed calls 107 to 110 in that profile; `STEWARD_ENGINE=ontop` |
-| 47 (applied on integration/phase-h), 49, 50, 51, 52 | each switch: at its gate the switching agent's builds get second slots (`neo4j-slot-<nn>`, n = its live builds); after the switch its Ontop slots leave the template and its Neo4j slots stay (9.2); `QUERY_ENGINE_<CONTRACT>=neo4j` and `REGISTRY_ENGINE_<PROJECTION>=neo4j` in the rendered files |
+| 47 (applied on integration/phase-h), 49 (applied in `feat/migrate-risk`), 50, 51, 52 | each switch: at its gate the switching agent's builds get second slots (`neo4j-slot-<nn>`, n = its live builds); after the switch its Ontop slots leave the template and its Neo4j slots stay (9.2); `QUERY_ENGINE_<CONTRACT>=neo4j` and `REGISTRY_ENGINE_<PROJECTION>=neo4j` in the rendered files |
 | 53 | the steward instances and loaders join the default start; `STEWARD_ENGINE=neo4j`; `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>` leave the template, and with them allowed calls 45, 46, 55, 56; `<cell>-record-steward` then holds `record-db-<cell>` and the two loaders |
 | 54 | Ontop goes: the image `ifp/ontop`, the Ontop slots, rows 36, 52, 54, 79, 101, the health check `ontop`, the settings `QUERY_ENGINE`, `QUERY_ENGINE_<CONTRACT>`, `STEWARD_ENGINE`, `REGISTRY_GRAPH_SLOT_COUNT`, `REGISTRY_ENGINE_<PROJECTION>`; the Neo4j pool settles at 10 (8 live + 2 spare); `ontop-slot` session audience replaced by `graph-slot` |
 
@@ -1147,7 +1148,7 @@ and `preflight` warns (branch 40, NSF-10; decided in branch 41, `api/neo4j-super
 
 Section 7.1, accepted 2026-12-25. The limits are written in `topology.yaml` and checked by the
 memory test (CPS-13) in the branch that adds each container; the ceiling of section 7 is raised
-in those branches: 57,344 MiB from 44, the switch states as each switch branch records them (61,440 MiB after 47),
+in those branches: 57,344 MiB from 44, the switch states as each switch branch records them (61,440 MiB after 47, 65,536 MiB after 49),
 82,944 MiB at branch 53's gate, 74,752 MiB from 54.
 
 ## Choices made here

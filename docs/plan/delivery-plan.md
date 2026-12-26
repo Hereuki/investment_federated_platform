@@ -1170,7 +1170,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   rules of `holding_totals` (a `group_size` column, enum and boolean parameters only, no entity) at L2 of
   `xregion-query` (the broker is left out, so wall cases W1 and W2 stay expected failures); the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched; gate pending (`feat/migrate-risk`: `QUERY_ENGINE_RISK=neo4j`, `REGISTRY_ENGINE_RISK=neo4j`,
+  Ontop pool 6, Neo4j pool 6).
 
 **50 `feat/migrate-client`**
 

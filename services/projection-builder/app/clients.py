@@ -242,10 +242,14 @@ class GraphSlots:
         return response.json()
 
     async def run(self, slot_no: int, token: str, template_id: str, parameters: dict, build_id: str,
-                  timeout: int) -> httpx.Response:
-        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json={
-            "template_id": template_id, "build_id": build_id, "parameters": parameters,
-            "timeout_seconds": int(timeout)})
+                  timeout: int, deny: list | None = None) -> httpx.Response:
+        """`deny` is sent only when given: required for a traversal or an algorithm, refused for a
+        look-up (api/neo4j-supervisor.md 6.1)."""
+        body = {"template_id": template_id, "build_id": build_id, "parameters": parameters,
+                "timeout_seconds": int(timeout)}
+        if deny is not None:
+            body["deny"] = list(deny)
+        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json=body)
 
     async def send_text(self, slot_no: int, token: str, build_id: str, text: str) -> httpx.Response:
         """A body carrying query text instead of a template id: every slot must refuse it."""

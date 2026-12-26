@@ -300,16 +300,31 @@ cell (`IFP_CELL`) in `cells`. An entry of the other cell is skipped, not failed.
 `{CELL}` are filled first. Only this image holds the test forms. An expected value is never
 written to a log, an audit payload or a database, and never leaves this service.
 
-1. fill the compiled template `generated/templates/<contract>/<expect.operation>.json` with
-   `expect.parameters` and the four identity values, exactly as the query API does;
-2. run it through the slot: `POST /v1/run` with the template id, `build_id` and the parameters
-   encoded as the query API encodes them (decimals scaled), no `deny`;
-3. the test passes if: for every entry of `expect.facts`, some result row holds all its
+1. bind `expect.parameters` to the compiled template
+   `generated/templates/<contract>/<expect.operation>.json` exactly as the query API does
+   (`ifp_common.templates.bind`: each value checked by its encoder, a decimal as its scaled
+   integer); the four identity values are bound by the slot from the build-test session. A
+   template that does not exist, has no `neo4j` in `engines`, or refuses a value fails the test;
+2. run it through the build's slot: `POST /v1/run` with the template id, `build_id`, the bound
+   parameters and `timeout_seconds` (a look-up 20, the slot's own limit; a traversal or an
+   algorithm `caps.graph_budget_seconds`). A look-up carries no `deny`; a traversal or an
+   algorithm carries `"deny": []`, because the supervisor requires the field for those kinds
+   (`api/neo4j-supervisor.md` 6.1, check 10) and the builder reads no restriction. The questions
+   run one after the other, in the order of the test form, after S1n to S8n, with the same
+   build-test session; the builder takes no algorithm lock (the build is not live yet);
+3. the answer: a 200 is restored (`ifp_common.templates.restore`: decimal columns from their
+   scaled integers, moments in UTC with `Z`); any refusal of the slot (a 4xx such as 413
+   `algorithm_too_large` or 409 `operation_budget_spent`, 502 `neo4j_error`, 504
+   `query_timeout`) fails the test, since no entry of a test form expects a refusal; a slot that
+   does not answer or answers 503 is a dependency that is down (the test phase is tried again,
+   `dependency_unavailable` after `BUILDER_MAX_ATTEMPTS`). A traversal that stopped at its node
+   cap or budget is compared like any answer;
+4. the test passes if: for every entry of `expect.facts`, some result row holds all its
    `values`, contains every text of its `contains` in the named column, and has every value of
-   its `provenance` in the `?_prov_` columns (`data_product` in `?_prov_source`, `valid_from`
+   its `provenance` in the provenance columns (`data_product` in `_prov_source`, `valid_from`
    in `_prov_valid_from`, `valid_to` in `_prov_valid_to`, `known_at` in `_prov_known_at`);
    the number of rows equals `fact_count` when given; and no string of `must_not_contain`
-   occurs anywhere in the raw result.
+   occurs anywhere in the raw answer.
 
 Values are compared by the rules of `generated-layout.md`, 4.5, on the template's column names:
 an `entity` column by the id at the end of the returned address, a `decimal` column as a
@@ -331,7 +346,12 @@ accepted by a slot for one build-test lifetime, 900 s, after its start; `tokens.
 builder closes it (`POST /v1/sessions/{sid}/close`, reason `work_done`).
 
 Any failed test: the build fails with `publish_test_failed`; `build.failed` carries
-`publish_tests_failed` (a count) and the ids of the failed tests in the log, never a fact value.
+`publish_tests_failed` (a count) and the ids of the failed tests in the log (the structural ids,
+and the question ids in the log line `question_tests_failed`), never a fact value.
+
+The manifest's `publish_tests.passed` (written before the lock) is the number of tests the build
+will run: 6 (S1 to S6) + 8 (S1n to S8n), plus the number of question tests that hold for the
+build's cell and scope when the mode is `full`.
 
 ## 8. Switch, drain, failure clean-up
 
@@ -544,7 +564,7 @@ that makes the case pass; the plan's ids are in `docs/test-plans/projection-buil
 | 52 | rollback of a `previous` build onto a Neo4j slot | the previous schema is exported again; the slot loads it; structural tests pass; `build.switched` with `rollback: true` | 44 |
 | 53 | a freed Neo4j slot (switch, failure, expiry) | idle assignment written; the slot's data volume, transaction logs and log files are deleted; no JVM runs | 44 |
 | 54 | determinism (case 26 for Neo4j, the drawing's "test 26"): one build loaded twice, on two slots | equal FastRP vectors on every node; equal Louvain, Leiden and WCC partitions (compared as partitions) | 44 |
-| 55 | question tests on a Neo4j slot: a decimal column (`weight_pct`), an entity column, the provenance columns | values restored from scaled integers compare as numbers | 47 (not yet built in the builder: see its TESTPLAN) |
+| 55 | question tests on a Neo4j slot: a decimal column (`weight_pct`), an entity column, the provenance columns; one wrong expected value; one refused call (413, 409, 504, 502, 404); a traversal and an algorithm | values restored from scaled integers compare as numbers and the build is published; the wrong one and each refusal fail the publish with `publish_test_failed` and the question's id in the log; the traversal and the algorithm are sent with `deny` [] and `caps.graph_budget_seconds` | 54 (built in branch 54; from 47 to 53 a build on a Neo4j slot ran no question test) |
 | 56 | the build-test session on a Neo4j slot | audience `graph-slot` accepted; `ontop-slot` only within 900 s of the supervisor's start, then refused | 54 |
 | 57 | reconciliation: a stray `export/` folder; a Neo4j slot file that disagrees with the registry | deleted; written idle, `live_build_unservable`, a standing rebuild queued | 44 |
 | 58 | logs and audit fields of a Neo4j publish | no Neo4j password, no exported value, no entity id of the membership record | 44 |

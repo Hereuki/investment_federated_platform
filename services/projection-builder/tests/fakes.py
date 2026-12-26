@@ -219,6 +219,9 @@ class FakeGraphSlots:
         self.answers = dict(answers or {})
         self.others = others
         self.loaded = None
+        # question tests: (template id, bound parameters as canonical JSON) -> (status, body)
+        self.questions: dict = {}
+        self.denies: list = []          # (template id, the deny field or None) of every call
 
     def _load(self, slot_no, doc):
         """The supervisor's export check (neo4j-supervisor's assignment.check_export): the
@@ -258,15 +261,19 @@ class FakeGraphSlots:
             return 200, {"write_refused": True}
         return error(404, "template_not_found")
 
-    async def run(self, slot_no, token, template_id, parameters, build_id, timeout):
+    async def run(self, slot_no, token, template_id, parameters, build_id, timeout, deny=None):
         self.j.append(("graph.run", slot_no, template_id))
+        self.denies.append((template_id, deny, timeout))
         doc = graph.read_assignment(self.settings, slot_no) or {}
+        key = (template_id, json.dumps(parameters, sort_keys=True))
         if doc.get("state") != "assigned":
             status, body = self.others
         elif build_id != doc.get("build_id"):
             status, body = error(409, "build_identity_mismatch")
         elif template_id in self.answers:
             status, body = self.answers[template_id]
+        elif key in self.questions:
+            status, body = self.questions[key]
         else:
             status, body = self._honest(template_id, doc)
         return httpx.Response(status, json=body)
@@ -448,7 +455,47 @@ def ns(**kw):
     return types.SimpleNamespace(**kw)
 
 
+def honest_answers(w, c) -> dict:
+    """What a slot serving a correct build answers to each question test of the claim, in the
+    /v1/run form: the result columns (and the provenance columns) and one row per expected
+    fact, padded to fact_count; decimals as scaled integers, entities as ids."""
+    from ifp_common.decimals import to_scaled
+    from ifp_common.questions import PROVENANCE_VARS
+    from ifp_common.templates import bind
+
+    ctx = w.context(c)
+    contract = w.gen.contract_of(ctx.projection)
+    out = {}
+    for entry in w.question_tests(ctx):
+        expect = entry["expect"]
+        template = w.gen.templates[(contract, expect["operation"])]
+        by_name = {col["name"]: col for col in template["result"]["columns"]}
+        names = [col["var"] for col in template["result"]["columns"]] + list(PROVENANCE_VARS.values())
+        rows = []
+        for fact in expect.get("facts", []):
+            row = dict.fromkeys(names)
+            for name, value in fact.get("values", {}).items():
+                col = by_name[name]
+                row[col["var"]] = to_scaled(value, int(col.get("scale", 2))) if col["type"] == "decimal" \
+                    else value if col["type"] in ("integer", "boolean") else str(value)
+            for name, text in fact.get("contains", {}).items():
+                row[by_name[name]["var"]] = "about " + text
+            for key, value in fact.get("provenance", {}).items():
+                row[PROVENANCE_VARS[key]] = value
+            rows.append([row[n] for n in names])
+        count = expect.get("fact_count", len(rows))
+        while len(rows) < count:
+            rows.append([None] * len(names))
+        key = (f"{contract}/{expect['operation']}", json.dumps(bind(template, expect.get("parameters", {})),
+                                                               sort_keys=True))
+        out[key] = (200, {"columns": names, "rows": rows, "completion": None, "ended_confirmed": True})
+    return out
+
+
 def ready(settings, gen, c=None, journal=None, **parts):
-    """A worker whose slot loads and answers honestly (the claim `c` is not needed any more:
-    a build has no question test since the Neo4j slot is the only one)."""
-    return worker(settings, gen, journal, **parts)
+    """A worker whose slot loads and answers every publish test, the question tests included,
+    honestly."""
+    w = worker(settings, gen, journal, **parts)
+    if isinstance(w.graph, FakeGraphSlots):
+        w.graph.questions = honest_answers(w, c or claim())
+    return w

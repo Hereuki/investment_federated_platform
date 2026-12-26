@@ -263,3 +263,11 @@ no OOM kill; ONT-45 passed (after a restart of the idle slot: `graph-slot` and a
 token 503 `slot_idle`, a 900 s `ontop-slot` build-test token issued after the start and a token with
 neither name 403 `session_wrong_audience`); ONT-40 and ONT-42 passed; stop exit code 0. ONT-45 runs
 after the ONT-17 reading, because a restart starts a new memory count.
+
+BLD-40 (branch 54, written after the runs above, not run yet): the ONT-87 runner
+(`l2/builder_publish.py`) also runs the builder's question tests (`Worker.question_failures`,
+unchanged) on build A with a test form written for the fixture (`question_form`): the holdings of
+a fund (an entity, a text and a decimal of scale 2), a stepwise traversal and an algorithm (both
+sent with `deny` []), and one question whose expected answer is wrong. Expected line:
+`BLD-40 b_a1...: question tests failed ['l2-wrong'], expected ['l2-wrong']: passed`. The runner image
+(`l2/Dockerfile.builder`) now also holds `l2/templates/` for the builder side of that form.

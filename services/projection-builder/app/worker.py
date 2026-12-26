@@ -10,7 +10,7 @@ One loop, one build at a time:
     8  lock, reserve a Neo4j slot, write the credential file (section 6a): export the staging
        tables as r_<hex> sorted by id (5n), send the membership record (6n), write the
        assignment (7n), wait for load step 7 (8n), delete the export (9n), run S1 to S6 and
-       S1n to S8n
+       S1n to S8n, and for a standing build the question tests (section 7) through the slot
     9  switch; audit build.published; lineage COMPLETE; drain the replaced slot
     10 on a failure after step 5: clean up, fail, audit build.failed, lineage FAIL
 
@@ -36,12 +36,17 @@ from ifp_common import clock
 from ifp_common.audit import AuditClient
 from ifp_common.errors import IfpError
 from ifp_common.logging import log_event
+from ifp_common.questions import fill_cell, holds_here, matches
+from ifp_common.templates import bind, restore
 
 from app import files, graph, manifest as manifest_module, pipeline, store
 from app.clients import Catalog, Embedding, EmbeddingCallerError, GraphSlots, Opa, Refused, Registry, Sessions, Unavailable
 from app.failures import FAIL_STEPS, BuildFailed, Retry  # noqa: F401 (re-exported for the tests)
 
 WAIT_START, WAIT_MAX = 1.0, 10.0
+# Template kinds that run with a deny list (api/neo4j-supervisor.md 6.1, check 10): the field is
+# required for them and refused for a look-up. The builder reads no restriction, so it is [].
+DENY_KINDS = ("traversal", "algorithm")
 
 
 def status_path() -> pathlib.Path:
@@ -357,7 +362,8 @@ class Worker:
         # Step 5.
         self._status("publish", ctx)
         tests_mode = "full" if ctx.kind == "standing" else "structural"
-        planned = self.planned_tests()
+        tests = self.question_tests(ctx) if tests_mode == "full" else []
+        planned = self.planned_tests(tests)
         contract = self.gen.contract_of(ctx.projection)
         contents = pipeline.compose(ctx=ctx, plan=plan, gen=self.gen, row_cap=settings.build_row_cap,
                                     selection=selection, analysed=analysed, by_product=by_product, used=used,
@@ -378,7 +384,7 @@ class Worker:
             slot_no, generation = await self.reserve(ctx)
             self._write_credentials(ctx, slot_no, password)
             export = await self.load_graph(ctx, plan, contract, slot_no, generation, password)
-            await self.run_tests(ctx, slot_no, password, document, tests_mode, export=export)
+            await self.run_tests(ctx, slot_no, password, document, tests_mode, export=export, tests=tests)
             await self.switch(ctx, document, sha, slot_no, started, counts, left_out, used)
         except BuildFailed as failed:
             failed.slot_no = slot_no
@@ -387,10 +393,10 @@ class Worker:
             exc.slot_no = slot_no
             raise
 
-    def planned_tests(self) -> int:
-        """The publish tests of a build: S1 to S6 on staging, S1n to S8n through its Neo4j slot
-        (section 7)."""
-        return len(manifest_module.STRUCTURAL_TESTS) + len(graph.NEO4J_TESTS)
+    def planned_tests(self, tests: list[dict] | tuple = ()) -> int:
+        """The publish tests of a build: S1 to S6 on staging, S1n to S8n through its Neo4j slot,
+        and the question tests of a standing build (section 7)."""
+        return len(manifest_module.STRUCTURAL_TESTS) + len(graph.NEO4J_TESTS) + len(tests)
 
     async def embed(self, chunks: list[dict], ids: dict) -> None:
         batch = self.settings.builder_embed_batch
@@ -506,18 +512,90 @@ class Worker:
 
     # ------------------------------------------------------------------ section 7: publish tests
 
+    def question_tests(self, ctx: store.Ctx) -> list[dict]:
+        """The entries of the agent's test form that hold for this cell and scope (section 7):
+        `time: latest`, used as a publish test, this cell in `cells`, the scope's slug in
+        `scopes`; {cell} and {CELL} filled. A requested build has none."""
+        if ctx.kind != "standing":
+            return []
+        contract = self.gen.contract_of(ctx.projection)
+        agent = self.gen.policy["contracts"][contract]["caller"].get("agent", contract)
+        form = self.gen.tests.get(agent, {"questions": []})
+        slug = self.gen.scope(ctx.wall_scope)["slug"]
+        out = []
+        for entry in form["questions"]:
+            if entry.get("time", "latest") != "latest" or "publish_test" not in entry.get("use", ["publish_test"]):
+                continue
+            if holds_here(entry, self.cell, slug):
+                out.append(fill_cell(entry, self.cell))
+        return out
+
+    async def question_failures(self, ctx: store.Ctx, slot_no: int, token: str, tests: list[dict]) -> list[str]:
+        """Section 7, the question tests: each entry's compiled template through the build's slot
+        (POST /v1/run with the build-test session), one after the other. The parameters are
+        bound as the query API binds them (ifp_common.templates.bind: decimals as scaled
+        integers); a traversal or an algorithm carries `deny` [] (the builder reads no
+        restriction), a look-up none; the time limit is the slot's own (a look-up
+        graph.RUN_TIMEOUT_SECONDS, a traversal or algorithm caps.graph_budget_seconds). The rows
+        are restored (ifp_common.templates.restore) and compared with
+        ifp_common.questions.matches; a marker of `must_not_contain` anywhere in the raw answer
+        fails too. A refusal (4xx, 502 neo4j_error, 504) fails the question; a slot that does not
+        answer or answers 503 is Unavailable (the test phase is tried again). Returns the ids of
+        the failed questions; no expected or returned value is ever logged."""
+        contract = self.gen.contract_of(ctx.projection)
+        budget = int(self.gen.policy.get("caps", {}).get("graph_budget_seconds", graph.RUN_TIMEOUT_SECONDS))
+        failed: list[str] = []
+        for entry in tests:
+            expect = entry["expect"]
+            template = self.gen.templates.get((contract, expect["operation"]))
+            if template is None or "neo4j" not in (template.get("engines") or []):
+                failed.append(entry["id"])
+                continue
+            try:
+                parameters = bind(template, expect.get("parameters") or {})
+            except (ValueError, TypeError):
+                failed.append(entry["id"])
+                continue
+            heavy = template.get("kind", "graph") in DENY_KINDS
+            response = await self.graph.run(slot_no, token, f"{contract}/{expect['operation']}", parameters,
+                                            ctx.build_id, budget if heavy else graph.RUN_TIMEOUT_SECONDS,
+                                            deny=[] if heavy else None)
+            if response.status_code >= 500 and response.status_code not in (502, 504):
+                raise Unavailable(GraphSlots.name(slot_no), response.status_code)
+            if response.status_code != 200:
+                failed.append(entry["id"])
+                continue
+            try:
+                body = response.json()
+                rows = restore(template, body["columns"], body["rows"])
+            except (ValueError, KeyError, TypeError):
+                failed.append(entry["id"])
+                continue
+            problems = matches(entry, rows, template)
+            raw = response.text
+            for number, marker in enumerate(expect.get("must_not_contain") or [], start=1):
+                if marker and marker in raw and f"must_not_contain {number}" not in problems:
+                    problems.append(f"must_not_contain {number}")
+            if problems:
+                failed.append(entry["id"])
+        if failed:
+            log_event("question_tests_failed", "error", ids={"build_id": ctx.build_id}, failed=failed,
+                      slot_no=slot_no)
+        return failed
+
     def platform_values(self, ctx: store.Ctx, build_id: str | None = None) -> dict:
         return {"_build_id": build_id or ctx.build_id, "_projection": ctx.projection,
                 "_wall_scope": ctx.wall_scope, "_region": ctx.region}
 
     async def run_tests(self, ctx: store.Ctx, slot_no: int, password: str, document: dict, tests_mode: str, *,
-                        export: dict | None = None) -> None:
+                        export: dict | None = None, tests: list[dict] | None = None) -> None:
         ids = {"build_id": ctx.build_id, "wall_scope": ctx.wall_scope}
         self._status("test", ctx)
         attempts = self.settings.builder_max_attempts
         for attempt in range(1, attempts + 1):
             try:
-                failed = await self._tests_once(ctx, slot_no, password, document, export=export)
+                failed = await self._tests_once(ctx, slot_no, password, document, export=export,
+                                                tests=tests if tests_mode == "full" else [])
                 break
             except (Unavailable, store.DatabaseDown) as exc:
                 log_event("test_retry", "warning", ids=ids, attempt=attempt,
@@ -531,7 +609,7 @@ class Worker:
         log_event("publish_tests_passed", ids=ids, mode=tests_mode,
                   passed=document["publish_tests"]["passed"])
 
-    async def _tests_once(self, ctx, slot_no, password, document, *, export=None) -> list[str]:
+    async def _tests_once(self, ctx, slot_no, password, document, *, export=None, tests=None) -> list[str]:
         failed = await self._in_thread(self.db.structural_db, self.settings, ctx, ctx.walls,
                                        document["row_counts"], password)
         try:
@@ -541,6 +619,8 @@ class Worker:
             raise BuildFailed("publish_test_failed", "test", tests_failed=1, failed_tests=["session"]) from None
         try:
             failed.extend(await self.graph_tests(ctx, slot_no, token, export))
+            if tests:
+                failed.extend(await self.question_failures(ctx, slot_no, token, tests))
         finally:
             try:
                 await self.sessions.close(sid)

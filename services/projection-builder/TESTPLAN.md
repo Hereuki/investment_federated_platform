@@ -89,12 +89,12 @@ exact text and listed in the export manifest (`unscaled`).
 | BLD-35 determinism on two slots (FastRP, partitions) | L3 | the builder's half (same bytes) in `test_bld_26_the_same_build_exported_twice_*` | L3 expected to fail until integration/phase-h |
 | BLD-38 rollback onto a Neo4j slot (export again) | L3 | - | expected to fail until integration/phase-h |
 | BLD-39 a freed Neo4j slot (switch, retire): released, idle file | L1; L3 (data volume emptied: the supervisor) | `test_bld_39_*` | L1 pass |
-| BLD-40 question tests on a Neo4j slot | L3 | - | expected to fail until 47 |
+| BLD-40 question tests on a Neo4j slot | L1; L2 (slot L2, ONT-87 runner); L3 | L1 `tests/test_worker.py::test_bld_40_*` (every question asked, look-ups without `deny`; a refusal 404/413/409/504/502/403 fails; a slot that stops answering: `dependency_unavailable`; a marker in the raw answer; traversals and algorithms with `deny` [] and the graph budget), `test_case_11_*` (a wrong answer: `publish_test_failed`, its id in `question_tests_failed`, no value), `test_case_40_*` (no expected value in the logs), `test_manifest_of_the_happy_path` (`passed` = 6 + 8 + the questions), `test_requested_build_*` (none for an earlier date), `test_neo4j_publish.py::test_bld_32_*`; L2 `deploy/images/neo4j-slot/l2/builder_publish.py` (the fixture's own test form: holdings with decimals, a traversal, an algorithm, one wrong question) | written in branch 54; not run yet (no Docker allowed at the time) |
 | BLD-41 the build-test session audience on a Neo4j slot | L2 | ONT-45 of the slot L2 (`deploy/images/neo4j-slot/l2/ont45.py`): `graph-slot` accepted; `ontop-slot` within 900 s of the supervisor's start, then refused; L1 `services/neo4j-supervisor/tests/test_supervisor.py::test_ont45_*` | L1 pass (branch 54); L2 see the slot TESTPLAN |
 | BLD-42 no password, no exported value, no membership id in logs and audit fields | L1 | `test_bld_42_*` | pass |
 | contract 57 reconciliation: stray `export/` deleted; a Neo4j slot file is never rewritten | L1 | `test_contract_57_*` | pass |
 
-L1 (`--target test`): 127 passed (branch 54). The Neo4j pool is the only pool: the builder reserves,
+L1 (`--target test`): 127 passed (branch 54, before the question tests of BLD-40 were added; the run with them is pending). The Neo4j pool is the only pool: the builder reserves,
 releases and lists slots without `pool`, writes the credential file with `slot_no` (the Neo4j number)
 only, and has no Ontop slot client.
 
@@ -102,6 +102,6 @@ Removed in branch 54: BLD-36 (a `both` build in both pools), BLD-37 (a requested
 Ontop form of S7 and S8 (the SPARQL identity probe) and the question tests through `POST /v1/sparql`
 (`test_case_11_question_test_fails`, `test_s8_a_probe_that_answers_true_for_another_build_fails`,
 `test_an_ontop_build_never_touches_the_neo4j_pool`, `test_a_claim_with_an_unknown_engine_is_refused`) -
-Ontop removed (branch 54). The question tests have no Neo4j form in the builder yet (BLD-40, the
-contract's section 7 "On a Neo4j slot"): a standing build now runs S1 to S6 and S1n to S8n, as a
-switched agent's build did since branch 47.
+Ontop removed (branch 54). The question tests run on the Neo4j slot from branch 54 (BLD-40,
+the contract's section 7 and case 55): from branch 47 to 53 a build on a Neo4j slot ran none, so a
+standing build was published after S1 to S6 and S1n to S8n only.

@@ -6,11 +6,16 @@ contract cases 11, 12, 13, 14, 15, 18, 19, 19a, 20, 21, 22, 23, 24, 25, 28, 29, 
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import stat
 
+import httpx
+
 import pytest
+
+from ifp_common.templates import bind
 
 from app import files, graph
 from app.clients import Refused, Unavailable
@@ -68,8 +73,9 @@ def test_manifest_of_the_happy_path(settings, gen):
     assert manifest == written.manifest
     assert manifest["items_outside_view"] == 117 and manifest["synthetic"] is True
     assert manifest["publish_tests"]["mode"] == "full" and manifest["publish_tests"]["failed"] == 0
-    # S1 to S6 on staging and S1n to S8n through the slot
-    assert manifest["publish_tests"]["passed"] == 6 + len(graph.NEO4J_TESTS)
+    # S1 to S6 on staging, S1n to S8n through the slot, and the risk questions for eu / m001
+    risk_m001 = [q for q in gen.tests["risk"]["questions"] if "m001" in q["scopes"] and "eu" in q["cells"]]
+    assert risk_m001 and manifest["publish_tests"]["passed"] == 6 + len(graph.NEO4J_TESTS) + len(risk_m001)
     assert manifest["time_pair"] == {"mode": "latest", "as_of": "2026-12-18", "known_at": "2026-12-21T08:40:11Z"}
     assert manifest["embedding_model"] == "BAAI/bge-small-en-v1.5" and manifest["embedding_dimensions"] == 384
     assert manifest["walls"] == ["M-EU-001"] and manifest["region"] == "EU" and manifest["kind"] == "standing"
@@ -152,6 +158,110 @@ def test_policy_unreachable_waits_request_stays_claimed(settings, gen):
 def cleanup_order(j):
     names = j.names()
     return [n for n in names if n in ("registry.fail", "registry.release", "db.drop", "registry.retire")]
+
+
+# ------------------------------------------------------------------ section 7: the question tests (BLD-40)
+
+
+def question_calls(w) -> list[tuple]:
+    return [(t, deny, timeout) for t, deny, timeout in w.graph.denies if not t.startswith("_platform/")]
+
+
+def test_bld_40_every_question_runs_through_the_slot_and_the_build_is_published(settings, gen):
+    w = ready(settings, gen)
+    handle(w)
+    assert "registry.publish" in w.journal.names()
+    asked = question_calls(w)
+    expected = w.question_tests(w.context(claim()))
+    assert len(asked) == len(expected) > 0
+    assert all(t.startswith("risk/") and deny is None and timeout == 20 for t, deny, timeout in asked)  # look-ups
+
+
+def test_case_11_a_question_whose_answer_is_wrong_fails_the_publish_with_its_id(settings, gen, capsys):
+    j = Journal()
+    w = ready(settings, gen, journal=j)
+    entry = next(e for e in w.question_tests(w.context(claim())) if e["expect"].get("fact_count"))
+    operation = entry["expect"]["operation"]
+    key = ("risk/" + operation, json.dumps(bind(gen.templates[("risk", operation)], entry["expect"]["parameters"]),
+                                           sort_keys=True))
+    status, body = w.graph.questions[key]
+    w.graph.questions[key] = (status, dict(body, rows=body["rows"][:-1]))   # one row short of fact_count
+    handle(w)
+    assert ("registry.fail", "publish_test_failed", "test") in j and "registry.publish" not in j.names()
+    assert cleanup_order(j)[-4:] == ["registry.fail", "registry.release", "db.drop", "registry.retire"]
+    logged = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    failed = [e["detail"]["failed"] for e in logged if e["event"] == "question_tests_failed"]
+    assert failed and entry["id"] in failed[0]
+    event = [e for e in w.audit.events if e[0] == "build.failed"][0][1]
+    assert event["fields"]["publish_tests_failed"] >= 1
+    assert "0.42" not in json.dumps(event) and "FAC-" not in json.dumps(event)   # a count, never a value
+
+
+@pytest.mark.parametrize("status,code", [(404, "template_not_found"), (413, "algorithm_too_large"),
+                                         (409, "operation_budget_spent"), (504, "query_timeout"),
+                                         (502, "neo4j_error"), (403, "slot_assignment_mismatch")])
+def test_bld_40_a_refused_question_fails_the_publish(settings, gen, status, code):
+    j = Journal()
+    w = ready(settings, gen, journal=j)
+    key = next(iter(w.graph.questions))
+    w.graph.questions[key] = (status, {"error": {"code": code, "message": "x", "audit_ref": None}})
+    handle(w)
+    assert ("registry.fail", "publish_test_failed", "test") in j and "registry.publish" not in j.names()
+
+
+def test_bld_40_a_slot_that_stops_answering_is_tried_again_then_dependency_unavailable(settings, gen):
+    j = Journal()
+    w = ready(settings, gen, journal=j)
+    for key in w.graph.questions:
+        w.graph.questions[key] = (503, {"error": {"code": "slot_not_ready", "message": "x", "audit_ref": None}})
+    handle(w)
+    assert j.names().count("session.open") == 3
+    assert ("registry.fail", "dependency_unavailable", "test") in j
+
+
+def test_bld_40_a_marker_anywhere_in_the_raw_answer_fails(settings, gen):
+    j = Journal()
+    w = ready(settings, gen, journal=j)
+    entry = next(e for e in w.question_tests(w.context(claim())) if e["expect"].get("must_not_contain"))
+    marker = entry["expect"]["must_not_contain"][0]
+    for key, (status, body) in list(w.graph.questions.items()):
+        if key[0] == "risk/" + entry["expect"]["operation"]:
+            w.graph.questions[key] = (status, dict(body, note=marker))   # outside the rows: the raw text
+    handle(w)
+    assert ("registry.fail", "publish_test_failed", "test") in j
+
+
+def test_bld_40_traversals_and_algorithms_send_an_empty_deny_list_and_the_graph_budget(settings, gen):
+    from app import store
+
+    class Slot:
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, slot_no, token, template_id, parameters, build_id, timeout, deny=None):
+            self.calls.append((template_id, deny, timeout))
+            return httpx.Response(200, json={"columns": [], "rows": []})
+
+    w = worker(settings, gen)
+    w.graph = Slot()
+    research = [(op, t) for (c, op), t in gen.templates.items() if c == "research"]
+    kinds = {t["kind"] for _, t in research}
+    assert {"traversal", "algorithm"} <= kinds
+    tests = []
+    for op, t in research:
+        params = {p["name"]: "ISS-GL-0001" for p in t.get("parameters", []) if p.get("encoder") == "entity"}
+        if all(p["name"] in params or not p.get("required", True) for p in t.get("parameters", [])):
+            tests.append({"id": f"t-{op}", "expect": {"operation": op, "parameters": params, "facts": []}})
+    moment = datetime.datetime(2026, 12, 21, tzinfo=datetime.timezone.utc)
+    ctx = store.Ctx(build_id=BUILD_ID, request_id="req_" + "0" * 32, projection="research", wall_scope="eu-public",
+                    walls=[], region="EU", kind="standing", time_mode="latest", as_of=datetime.date(2026, 12, 18),
+                    known_at=moment, cutoff=moment)
+    failed = run(w.question_failures(ctx, 1, "token", tests))
+    assert failed == []
+    for template_id, deny, timeout in w.graph.calls:
+        kind = gen.templates[tuple(template_id.split("/"))]["kind"]
+        assert (deny, timeout) == (([], 20) if kind in ("traversal", "algorithm") else (None, 20)), template_id
+    assert {gen.templates[tuple(t.split("/"))]["kind"] for t, _, _ in w.graph.calls} >= {"traversal", "algorithm"}
 
 
 def test_record_db_down_after_schema_retried(settings, gen):
@@ -339,6 +449,7 @@ def test_requested_build_is_structural_and_leaves_out_sources(settings, gen):
     handle(w, claim(kind="requested", time_mode="fixed", as_of="2026-06-30", known_at="2026-07-15T23:59:59Z"))
     manifest = w.registry.published
     assert manifest["publish_tests"] == {"mode": "structural", "passed": 6 + len(graph.NEO4J_TESTS), "failed": 0}
+    assert question_calls(w) == []                                   # no question test for an earlier date
     assert manifest["sources_left_out"] == ["reference.funds"]
     assert manifest["time_pair"] == {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
     opened = [e for e in j if e[0] == "session.open"][0]
@@ -382,11 +493,13 @@ def test_case_40_image_holds_only_test_forms():
 
 def test_case_40_logs_hold_no_expected_value(settings, gen, capsys):
     j = Journal()
-    w = worker(settings, gen, j, graph_slots=FakeGraphSlots(
-        j, settings, answers={graph.T_WALLS: (200, {"columns": ["n"], "rows": [[2]]})}))  # S1n fails
+    w = ready(settings, gen, journal=j)               # the slot returns the real expected values...
+    for key, (status, body) in list(w.graph.questions.items()):
+        if body["rows"]:
+            w.graph.questions[key] = (status, dict(body, rows=body["rows"][:-1]))   # ...one row short
     handle(w)
     out = capsys.readouterr().out
-    assert "publish_test_failed" in out
+    assert "publish_test_failed" in out and "question_tests_failed" in out
     for value in ("0.42", "FAC-VALUE", "710001.11", "WALLMARK", "Stand-in World Index", w.db.password):
         assert value not in out
 

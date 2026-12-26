@@ -9,6 +9,14 @@ release holds the compiled `_platform/` templates of generated/. Expected: no fa
 the doctored build B (generation 6: one node with a wall outside its walls, one with another
 residency): exactly S1n and S2n fail. Then the slot is freed again (generation 7).
 
+BLD-40 (branch 54): on build A the builder's question tests (app.worker.Worker.question_failures,
+unchanged) run through the real slot with a small test form written for the fixture (the real
+forms expect the demo world, which this fixture is not): a look-up of a fund's holdings with its
+decimal weights, a stepwise traversal (sent with `deny` []), an algorithm (the same), and one
+question whose expected answer is wrong. Expected: exactly the wrong one fails. The builder's side
+of each hand-written L2 template gets the members a compiled template has (`parameters`,
+`result`); the slot runs its own baked copy by id.
+
 The only stand-ins are the registry (no other Neo4j slot, so S5n has nothing to ask) and the
 builder's signing key, taken from the L2 keys job. Every key and password is a TEST value.
 """
@@ -33,6 +41,7 @@ from ifp_common.assertion import AssertionSigner  # noqa: E402
 from ifp_common.http import ServiceClient  # noqa: E402
 
 SLOTS = "/run/ifp/slots"
+TEMPLATES = "/opt/ifp/l2/templates/risk"
 SLOT_NO = 3
 URL = f"http://{l2lib.SLOT_HOST}:8000"
 CRED = l2lib.Credentials("/keys")
@@ -66,6 +75,42 @@ async def wait(slots: GraphSlots, generation: int, state: str) -> None:
     raise AssertionError(f"not {state} in {LOAD_WAIT_SECONDS} s: {last}")
 
 
+def l2_template(operation: str, parameters: list[dict], columns: list[dict]) -> dict:
+    with open(os.path.join(TEMPLATES, operation + ".json"), encoding="utf-8") as handle:
+        template = json.load(handle)
+    return dict(template, parameters=parameters, result={"columns": columns, "limit": 100})
+
+
+def question_form(fixture: dict) -> tuple[dict, list[dict]]:
+    """The builder-side templates and the test form of the fixture build A (BLD-40)."""
+    entity = lambda name, cls: {"name": name, "encoder": "entity", "class": cls, "required": True}  # noqa: E731
+    templates = {
+        ("risk", "l2_fund_holdings"): l2_template("l2_fund_holdings", [entity("fund", "fund")], [
+            {"name": "holding", "var": "holding", "type": "entity"},
+            {"name": "instrument_name", "var": "instrument_name", "type": "string"},
+            {"name": "weight_pct", "var": "weight_pct", "type": "decimal", "scale": 2}]),
+        ("risk", "l2_supply_reach"): l2_template("l2_supply_reach", [entity("issuer", "issuer")], [
+            {"name": "node", "var": "node", "type": "entity"}]),
+        ("risk", "l2_wcc"): l2_template("l2_wcc", [], []),
+    }
+    fund, other = fixture["funds"][0], fixture["funds"][1]
+    holdings = [{"values": {"holding": h, "instrument_name": name, "weight_pct": f"{weight / 100:.2f}"}}
+                for h, name, weight in fixture["expected_holdings"][fund]]
+    issuers = fixture["issuers"]
+    tests = [
+        {"id": "l2-holdings", "expect": {"operation": "l2_fund_holdings", "parameters": {"fund": fund},
+                                         "facts": holdings, "fact_count": len(holdings),
+                                         "must_not_contain": ["FND-B-"]}},
+        {"id": "l2-reach", "expect": {"operation": "l2_supply_reach", "parameters": {"issuer": issuers[0]},
+                                      "facts": [{"values": {"node": i}} for i in issuers[1:6]], "fact_count": 5,
+                                      "must_not_contain": []}},
+        {"id": "l2-wcc", "expect": {"operation": "l2_wcc", "parameters": {}, "facts": [], "must_not_contain": []}},
+        {"id": "l2-wrong", "expect": {"operation": "l2_fund_holdings", "parameters": {"fund": other},
+                                      "facts": holdings[:1], "must_not_contain": []}},   # fund 1's holding
+    ]
+    return templates, tests
+
+
 async def publish_tests(slots: GraphSlots, build: str, generation: int, password: str) -> list[str]:
     data = l2lib.write_build(SLOTS, build, generation, password)
     started = time.time()
@@ -78,9 +123,19 @@ async def publish_tests(slots: GraphSlots, build: str, generation: int, password
         as_of=datetime.date.fromisoformat(l2lib.AS_OF),
         known_at=datetime.datetime.fromisoformat(l2lib.KNOWN_AT.replace("Z", "+00:00")))
     token = CRED.session(kind="build_test", wall_scope=data["scope"], walls=[data["wall"]])
-    worker = Worker.__new__(Worker)          # only what graph_tests uses: the slot client and the registry
+    worker = Worker.__new__(Worker)          # only what the tests use: the slot client, the registry, gen
     worker.graph, worker.registry = slots, NoOtherSlots()
-    return await Worker.graph_tests(worker, ctx, SLOT_NO, token, manifest)
+    failed = await Worker.graph_tests(worker, ctx, SLOT_NO, token, manifest)
+    if build == l2lib.BUILD_A:
+        templates, tests = question_form(l2lib.fixture(build))
+        worker.gen = types.SimpleNamespace(templates=templates, policy={"caps": {"graph_budget_seconds": 20}},
+                                           contract_of=lambda projection: "risk")
+        questions = await Worker.question_failures(worker, ctx, SLOT_NO, token, tests)
+        verdict = "passed" if questions == ["l2-wrong"] else "FAILED"
+        print(f"BLD-40 {build}: question tests failed {questions}, expected ['l2-wrong']: {verdict}", flush=True)
+        if questions != ["l2-wrong"]:
+            failed = failed + ["BLD-40"]
+    return failed
 
 
 async def main() -> int:

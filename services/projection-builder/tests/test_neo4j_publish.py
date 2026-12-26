@@ -215,7 +215,10 @@ def test_bld_32_a_build_of_the_neo4j_pool_is_exported_recorded_loaded_tested_and
     templates = {e[2] for e in w.journal if e[0] == "graph.run"}
     assert set(graph.PLATFORM_TEMPLATES) <= templates
     tests = w.registry.published["publish_tests"]
-    assert tests["failed"] == 0 and tests["passed"] == 6 + len(graph.NEO4J_TESTS)
+    questions = w.question_tests(w.context(claim()))
+    assert tests["failed"] == 0 and tests["passed"] == 6 + len(graph.NEO4J_TESTS) + len(questions)
+    asked = {e[2] for e in w.journal if e[0] == "graph.run"} - set(graph.PLATFORM_TEMPLATES)
+    assert asked == {"risk/" + q["expect"]["operation"] for q in questions}   # BLD-40: every question asked
 
 
 # ------------------------------------------------------------------ S1n to S8n (BLD-28 to BLD-31)

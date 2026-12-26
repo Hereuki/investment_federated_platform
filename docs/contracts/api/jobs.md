@@ -68,19 +68,27 @@ No network, no volume, 64 MiB, runs as uid 10001.
 When both values are enough:
 
 ```
-preflight: Docker has 47.0 GB of memory, 112.4 GB of free disk, 12 processors. OK.
+preflight: Docker has 80.0 GB of memory, 112.4 GB of free disk, 12 processors. The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. OK.
 ```
+
+From branch 55 the last line names the minimums in use (by default the host figure: 73 GB of
+memory, 30 GB of free disk, 5 processors), so the figure is printed on every start, not only in
+a warning; it ends `OK.` or `Starting anyway.` as before.
 
 When one is too small (one block per problem, then the same last line):
 
 ```
-WARNING: Docker has only 15.6 GB of memory. The platform is sized for 48 GB and needs at least 32 GB.
+WARNING: Docker has only 15.6 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.
          Containers may be stopped by the system and answers will be slow.
-         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+         Give Docker more memory, then start again. How: docs/runbook.md, section 5.
 WARNING: Docker has only 12.3 GB of free disk. At least 30 GB are needed for images, models and data.
-         Free space or raise the disk limit in Docker Desktop (Settings > Resources).
-preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway.
+         Free some space or give Docker more disk. How: docs/runbook.md, section 5.
+preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.
 ```
+
+Every line that says what to do names `docs/runbook.md`, section 5 (from branch 55;
+`job-preflight.md` JPF-05). The steps for Docker Desktop's settings are written there, not in
+the message.
 
 GB means 2^30 bytes, one decimal. Docker reports a little less memory than its own setting
 says (the Linux kernel keeps some for itself), so a Docker set to exactly "32 GB" gets the
@@ -92,9 +100,10 @@ fewer than `PREFLIGHT_MIN_CPUS` processors are visible:
 ```
 WARNING: Docker has only 62.7 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.
          Containers may be stopped by the system and answers will be slow.
-         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+         Give Docker more memory, then start again. How: docs/runbook.md, section 5.
 WARNING: Docker has only 4 processors. The Neo4j slots and the local model will share them,
          so answers that run a graph algorithm will be slower.
+         Give Docker more processors if you can. How: docs/runbook.md, section 5.
 ```
 
 The figure follows `PREFLIGHT_MIN_MEMORY_GB` ("sized for 73 GB" from branch 54; during the

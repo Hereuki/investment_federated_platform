@@ -27,6 +27,8 @@ test name in plain words.
 | 22 | A disk that cannot be read is not a crash. |
 | 23 | Without any setting the job still exits 0. |
 | 24 | The code opens no network connection. |
+| 33 | The message text is short, plain and names the runbook for what to do (branch 55: every line that says what to do ends `How: docs/runbook.md, section 5.`; no host path, no jargon, sentences of at most 22 words). |
+| 34 | The last line names the host figure also when all is ok (branch 55: `The platform needs 73 GB of memory, 30 GB of free disk and 5 processors.`, the minimums in use, before `OK.` or `Starting anyway.`). |
 
 ## Checked in the running platform
 

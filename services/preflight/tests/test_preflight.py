@@ -8,6 +8,8 @@ cases on its own, so a number here is not the plan's number):
     JPF-02  test_02 (too little memory: the warning names the figure and the minimum)
     JPF-03  test_03 (too little disk: the disk warning)
     JPF-04  test_04 (a reading that fails: "could not read", exit code 0)
+    JPF-05  test_33 (the message text: short sentences, no jargon, no host path, and every line
+            that says what to do names docs/runbook.md; branch 55)
 """
 
 import os
@@ -39,7 +41,8 @@ def run_job(extra_env):
 
 def test_01_enough_memory_and_disk_gives_the_one_ok_line():
     lines = check.report(int(47.0 * GB), int(112.4 * GB), 12, min_memory_gb=32)
-    assert lines == ["preflight: Docker has 47.0 GB of memory, 112.4 GB of free disk, 12 processors. OK."]
+    assert lines == ["preflight: Docker has 47.0 GB of memory, 112.4 GB of free disk, 12 processors."
+                     " The platform needs 32 GB of memory, 30 GB of free disk and 5 processors. OK."]
 
 
 def test_02_too_little_memory_gives_the_memory_warning_with_both_numbers():
@@ -47,8 +50,9 @@ def test_02_too_little_memory_gives_the_memory_warning_with_both_numbers():
     assert lines == [
         "WARNING: Docker has only 15.6 GB of memory. The platform is sized for 32 GB and needs at least 32 GB.",
         "         Containers may be stopped by the system and answers will be slow.",
-        "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
-        "preflight: Docker has 15.6 GB of memory, 112.4 GB of free disk, 8 processors. Starting anyway.",
+        "         Give Docker more memory, then start again. How: docs/runbook.md, section 5.",
+        "preflight: Docker has 15.6 GB of memory, 112.4 GB of free disk, 8 processors."
+        " The platform needs 32 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.",
     ]
 
 
@@ -56,8 +60,9 @@ def test_03_too_little_disk_gives_the_disk_warning():
     lines = check.report(int(47.0 * GB), int(12.3 * GB), 8, min_memory_gb=32)
     assert lines == [
         "WARNING: Docker has only 12.3 GB of free disk. At least 30 GB are needed for images, models and data.",
-        "         Free space or raise the disk limit in Docker Desktop (Settings > Resources).",
-        "preflight: Docker has 47.0 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway.",
+        "         Free some space or give Docker more disk. How: docs/runbook.md, section 5.",
+        "preflight: Docker has 47.0 GB of memory, 12.3 GB of free disk, 8 processors."
+        " The platform needs 32 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.",
     ]
 
 
@@ -71,7 +76,8 @@ def test_04_an_unreadable_memory_file_says_could_not_read_and_goes_on(tmp_path):
 def test_05_both_too_small_gives_both_blocks_then_the_same_last_line():
     lines = check.report(int(15.6 * GB), int(12.3 * GB), 8, min_memory_gb=32)
     assert [line for line in lines if line.startswith("WARNING:")] == [lines[0], lines[3]]
-    assert lines[-1] == "preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway."
+    assert lines[-1] == ("preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors."
+                         " The platform needs 32 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.")
     assert len(lines) == 6
 
 
@@ -156,7 +162,7 @@ def test_30_the_default_minimum_is_the_host_figure_of_branch_54():
     assert lines[:3] == [
         "WARNING: Docker has only 62.7 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.",
         "         Containers may be stopped by the system and answers will be slow.",
-        "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
+        "         Give Docker more memory, then start again. How: docs/runbook.md, section 5.",
     ]
     assert lines[-1].endswith("Starting anyway.")
     assert check.report(73 * GB, 112 * GB, 12)[-1].endswith("OK.")
@@ -164,14 +170,55 @@ def test_30_the_default_minimum_is_the_host_figure_of_branch_54():
 
 def test_31_fewer_than_five_processors_warn_that_the_slots_and_the_model_share_them():
     lines = check.report(90 * GB, 112 * GB, 4)
-    assert lines[:2] == [
+    assert lines[:3] == [
         "WARNING: Docker has only 4 processors. The Neo4j slots and the local model will share them,",
         "         so answers that run a graph algorithm will be slower.",
+        "         Give Docker more processors if you can. How: docs/runbook.md, section 5.",
     ]
-    assert lines[-1] == "preflight: Docker has 90.0 GB of memory, 112.0 GB of free disk, 4 processors. Starting anyway."
+    assert lines[-1] == ("preflight: Docker has 90.0 GB of memory, 112.0 GB of free disk, 4 processors."
+                         " The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.")
     assert check.report(90 * GB, 112 * GB, None)[-1].endswith("OK.")  # unknown: no warning
 
 
 def test_32_the_minimum_processors_setting(tmp_path):
     lines = run({"PREFLIGHT_MIN_CPUS": "999"}, meminfo(tmp_path, 90 * 1024 * 1024), "/")
     assert any("processors. The Neo4j slots" in line for line in lines)
+
+
+# ---- from branch 55: the runbook in every advice line (JPF-05) and the host figure on the last
+# line (the definition of done, item 15)
+
+ADVICE = ("Give Docker", "Free some space")
+JARGON = ("MemTotal", "/proc", "cgroup", "OOM", "GiB", "kB", "VM", "WSL", "kernel", "swap")
+
+
+def every_message():
+    """Every line preflight can print: all three warnings and both 'could not read' lines."""
+    lines = check.report(int(15.6 * GB), int(12.3 * GB), 2)
+    lines += check.report(None, None, None)
+    lines += check.report(None, int(112.4 * GB), 12)
+    return lines
+
+
+def test_33_the_message_text_is_short_plain_and_names_the_runbook_for_what_to_do():
+    lines = every_message()
+    advice = [line for line in lines if line.strip().startswith(ADVICE)]
+    assert len(advice) == 3  # memory, disk, processors
+    for line in advice:
+        assert line.endswith(f"How: {check.RUNBOOK}.") and check.RUNBOOK.startswith("docs/runbook.md, section ")
+    for line in lines:
+        assert "Docker Desktop (Settings" not in line  # the settings path lives in the runbook now
+        assert not any(word in line for word in JARGON), line
+        assert "\\" not in line and "C:" not in line and "/Users/" not in line and "/home/" not in line, line
+        for sentence in line.replace(", so", ".").split(". "):
+            assert len(sentence.split()) <= 22, sentence  # short sentences
+
+
+def test_34_the_last_line_names_the_host_figure_also_when_all_is_ok():
+    line = check.report(80 * GB, 112 * GB, 12)[-1]
+    assert line == (f"preflight: Docker has 80.0 GB of memory, 112.0 GB of free disk, 12 processors. "
+                    f"The platform needs {check.HOST_FIGURE_GB} GB of memory, {check.DEFAULT_MIN_DISK_GB} GB "
+                    f"of free disk and {check.DEFAULT_MIN_CPUS} processors. OK.")
+    assert f"needs {check.HOST_FIGURE_GB} GB of memory" in line and f"and {check.DEFAULT_MIN_CPUS} processors" in line
+    # the figure follows the settings, like the warning (api/jobs.md 1)
+    assert "needs 64 GB of memory" in check.report(80 * GB, 112 * GB, 12, min_memory_gb=64)[-1]

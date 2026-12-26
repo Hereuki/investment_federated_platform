@@ -1834,6 +1834,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_LOG_RETENTION_HOURS: "24"
+      KAFKA_LOG4J_LOGGERS: "org.apache.kafka.clients.NetworkClient=WARN"
     networks: ["eu-stream"]
     volumes:
       - {type: volume, source: "eu-kafka-data", target: /var/lib/kafka/data, read_only: false}

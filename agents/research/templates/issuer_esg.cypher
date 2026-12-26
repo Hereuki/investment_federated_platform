@@ -1,5 +1,5 @@
-// ESG scores of one issuer, newest assessment first. Look-up (kind graph), the rewrite of
-// issuer_esg.rq (branch 47). The scores are scaled integers; assessmentDate is a date.
+// ESG scores of one issuer, newest assessment first. Look-up (kind graph). The scores are
+// scaled integers; assessmentDate is a date.
 MATCH (assessment:EsgAssessment)-[:ASSESSES]->(issuer:Issuer {id: $issuer})
 WHERE issuer.name IS NOT NULL AND assessment.totalScore IS NOT NULL AND assessment.assessmentDate IS NOT NULL
 RETURN assessment.id AS assessment, issuer.id AS issuer, issuer.name AS issuer_name,

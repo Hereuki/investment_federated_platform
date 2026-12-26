@@ -1,5 +1,4 @@
-// Weight of one instrument in one fund's portfolio. The Cypher form of
-// fund_holding_weight.rq.
+// Weight of one instrument in one fund's portfolio.
 MATCH (fund:Fund {id: $fund})-[:HAS_PORTFOLIO]->(portfolio)<-[:HELD_IN]-(holding:Holding)-[:HOLDS_INSTRUMENT]->(instrument:Instrument {id: $instrument})
 WHERE fund.name IS NOT NULL
   AND holding.weightPct IS NOT NULL

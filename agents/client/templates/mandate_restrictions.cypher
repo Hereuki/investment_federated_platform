@@ -1,6 +1,5 @@
-// Investment restrictions of one mandate. The Cypher form of
-// mandate_restrictions.rq: the limit and the excluded sector are optional, as
-// there; a sector without a name gives no sector, as the OPTIONAL group does.
+// Investment restrictions of one mandate. The limit and the excluded sector
+// are optional; a sector without a name gives no sector.
 MATCH (mandate:Mandate {id: $mandate})<-[:RESTRICTS]-(restriction:MandateRestriction)
 WHERE mandate.name IS NOT NULL
   AND restriction.restrictionText IS NOT NULL

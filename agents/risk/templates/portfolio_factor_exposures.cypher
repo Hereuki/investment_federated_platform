@@ -1,5 +1,4 @@
-// Factor exposures of one portfolio, largest size first. The Cypher form of
-// portfolio_factor_exposures.rq.
+// Factor exposures of one portfolio, largest size first.
 MATCH (portfolio:Portfolio {id: $portfolio})<-[:EXPOSURE_OF]-(exposure:FactorExposure)-[:TO_FACTOR]->(factor:RiskFactor)
 WHERE portfolio.name IS NOT NULL
   AND exposure.exposureValue IS NOT NULL

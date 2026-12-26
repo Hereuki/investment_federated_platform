@@ -1,9 +1,0 @@
-# The number of issuers in this view, as one group (an aggregate groups its rows). Branch 39, item B.
-PREFIX ifp: <https://ifp.example/ontology#>
-SELECT ?counted_in (COUNT(DISTINCT ?issuer) AS ?issuer_count) (COUNT(DISTINCT ?issuer) AS ?group_size)
-WHERE {
-  ?issuer a ifp:Issuer .
-  BIND (IF(BOUND(?issuer), "view", "none") AS ?counted_in)
-}
-GROUP BY ?counted_in
-ORDER BY ?counted_in

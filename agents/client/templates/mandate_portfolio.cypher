@@ -1,5 +1,4 @@
-// The portfolio of one mandate, with its value and benchmark. The Cypher form
-// of mandate_portfolio.rq.
+// The portfolio of one mandate, with its value and benchmark.
 MATCH (mandate:Mandate {id: $mandate})-[:HAS_MANDATE_PORTFOLIO]->(portfolio:Portfolio)-[:BENCHMARKED_AGAINST]->(benchmark:Benchmark)
 WHERE mandate.name IS NOT NULL
   AND portfolio.name IS NOT NULL

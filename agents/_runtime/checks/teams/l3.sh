@@ -42,7 +42,7 @@ TEAMS="research client trading ops"
 NEW="agent-research-public-eu agent-client-m001-eu agent-trading-m001-eu agent-ops-public-eu"
 IMAGES="agent-runtime agent-risk agent-research agent-client agent-trading agent-ops agent-hostile llm-gateway ask test
 fakes query-api projection-builder first-builds ingest catalog-api registry-api session-service audit-service
-audit-anchor seed-data keys-init volumes-init postgres opa ontop keycloak python-base"
+audit-anchor seed-data keys-init volumes-init postgres opa neo4j-slot keycloak python-base"
 TMP="$(mktemp -d)"
 
 down() {

@@ -1,5 +1,4 @@
-// Instruments one issuer has issued. Look-up (kind graph), the rewrite of
-// issuer_instruments.rq (branch 47).
+// Instruments one issuer has issued. Look-up (kind graph).
 MATCH (instrument:Instrument)-[:ISSUED_BY]->(issuer:Issuer {id: $issuer})
 WHERE issuer.name IS NOT NULL AND instrument.name IS NOT NULL AND instrument.instrumentType IS NOT NULL
 RETURN instrument.id AS instrument, issuer.id AS issuer, issuer.name AS issuer_name,

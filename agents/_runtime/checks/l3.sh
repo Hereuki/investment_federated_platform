@@ -34,7 +34,7 @@ export L2_PROJECT="$PROJECT"
 C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f agents/_runtime/compose.test.yaml"
 IMAGES="agent-runtime agent-risk agent-hostile llm-gateway ask test fakes query-api projection-builder first-builds
 ingest catalog-api registry-api session-service audit-service audit-anchor seed-data keys-init volumes-init postgres
-opa ontop keycloak python-base"
+opa neo4j-slot keycloak python-base"
 TMP="$(mktemp -d)"
 
 down() {

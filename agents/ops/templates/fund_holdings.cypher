@@ -1,5 +1,4 @@
-// The holdings of one fund, the largest weight first. The Cypher form of
-// fund_holdings.rq.
+// The holdings of one fund, the largest weight first.
 MATCH (fund:Fund {id: $fund})-[:HAS_PORTFOLIO]->(portfolio)<-[:HELD_IN]-(holding:Holding)-[:HOLDS_INSTRUMENT]->(instrument:Instrument)
 WHERE fund.name IS NOT NULL
   AND holding.quantity IS NOT NULL

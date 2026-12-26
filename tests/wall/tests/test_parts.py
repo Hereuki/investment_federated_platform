@@ -370,3 +370,26 @@ def test_the_stated_limit_exempts_only_published_door_ports_from_outward_contain
     rep, out = report()
     netcheck.judge(results(8091, source="portal-eu"), rep)  # nor a container without an outward route
     assert "FAIL  CPS-24 addresses (eu)" in out.getvalue()
+
+
+@pytest.mark.parametrize("lines,holds,shown", [
+    (["CLI-EU-0001 EU", "REG-US-01 GLOBAL", "REG-EU-02 GLOBAL"], True, "none resident in US"),
+    (["CLI-EU-0001 EU", "CLI-US-0001 US"], False, "1 ids resident in US"),
+    (["CLI-EU-0001 EU", "ISS-XX-9999 -"], False, "1 not in the cell's record"),
+    (["CLI-EU-0001"], False, "1 not in the cell's record"),
+])
+def test_nw19_the_membership_is_judged_by_residency_not_by_the_id(lines, holds, shown):
+    """A shared reference row (REG-US-01, residency GLOBAL) is not the other cell's; an id resident
+    in the other cell's region fails, and so does one the cell's record does not hold."""
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_membership(rep, "eu", lines)
+    text = out.getvalue()
+    assert (rep.failed == 0) is holds and shown in text, text
+
+
+def test_nw19_an_empty_membership_record_is_reported():
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_membership(rep, "eu", [])
+    assert "the membership record is empty" in out.getvalue()

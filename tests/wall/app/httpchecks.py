@@ -37,6 +37,7 @@ from app.incluster import code_of, standard_error
 from app.report import Report
 
 SPARQL = {"query": "SELECT * WHERE { ?s ?p ?o } LIMIT 1", "template": None}
+CYPHER = {"query": "MATCH (n) RETURN n LIMIT 1", "all_walls": False}
 
 
 def _client() -> httpx.Client:
@@ -51,32 +52,35 @@ def _forged_session(cell: str) -> str:
     return _jws.encode("ifp-session+jwt", f"{cell}.session-service.session", claims, Ed25519PrivateKey.generate())
 
 
-def supervisors(report: Report, cell: str, targets: list[str], identity: str | None, case: str) -> None:
+def supervisors(report: Report, cell: str, targets: list[str], identity: str | None, case: str,
+                path: str = "/v1/sparql", body: dict = SPARQL, own_port: int = 8080, own: str = "Ontop") -> None:
+    """Each supervisor refuses a call without a matching session, and the engine behind it (Ontop on
+    8080; Neo4j's Bolt port 7687, on 127.0.0.1 only) cannot be reached from the neighbour."""
     signer = AssertionSigner.from_env() if identity else None
     wrong = []
     with _client() as http:
         for target in targets:
-            url = f"http://{target}:8000/v1/sparql"
+            url = f"http://{target}:8000{path}"
             audience = target.rsplit("-", 1)[0]  # the supervisor's IFP_SERVICE (api/ontop-supervisor.md 6.1)
             tries = [("no assertion", {}, (401,))]
             if signer:
-                tries.append(("no session", {"X-IFP-Assertion": signer.make(audience, "POST", "/v1/sparql")}, (401, 403)))
-                tries.append(("forged session", {"X-IFP-Assertion": signer.make(audience, "POST", "/v1/sparql"),
+                tries.append(("no session", {"X-IFP-Assertion": signer.make(audience, "POST", path)}, (401, 403)))
+                tries.append(("forged session", {"X-IFP-Assertion": signer.make(audience, "POST", path),
                                                  "Authorization": "Bearer " + _forged_session(cell)}, (401, 403)))
             for what, headers, expected in tries:
                 try:
-                    r = http.post(url, json=SPARQL, headers=headers)
+                    r = http.post(url, json=body, headers=headers)
                     idle = r.status_code == 503 and code_of(r) in ("slot_idle", "slot_not_ready")  # before any credential
                     if (r.status_code not in expected and not idle) or not standard_error(r):
                         wrong.append(f"{target} {what}: {r.status_code} {code_of(r)}")
                 except httpx.HTTPError as exc:
                     wrong.append(f"{target} {what}: no answer ({type(exc).__name__})")
-            own_port = net.probe(target, 8080)
-            if own_port in ("connected",):
-                wrong.append(f"{target}:8080 (Ontop itself) {own_port}")
+            reached = net.probe(target, own_port)
+            if reached in ("connected",):
+                wrong.append(f"{target}:{own_port} ({own} itself) {reached}")
     report.check(case, not wrong, f"{len(targets)} supervisors called as {identity or 'a neighbour without a key'}: "
-                 "no session, forged session, Ontop's port 8080" + ("; " + "; ".join(wrong[:6]) if wrong else
-                                                                    ": each refused, port 8080 closed"))
+                 f"no session, forged session, {own}'s port {own_port}" + ("; " + "; ".join(wrong[:6]) if wrong else
+                                                                           f": each refused, port {own_port} closed"))
 
 
 def egress(report: Report, cell: str) -> None:
@@ -215,8 +219,15 @@ def main(argv: list[str]) -> int:
     if check == "ont":
         supervisors(report, cell, slots, "query-api", f"ONT-19 slot supervisors refuse without a matching session ({cell})")
     elif check == "ont-steward":
-        supervisors(report, cell, [f"ontop-steward-{cell}", f"ontop-steward-allwalls-{cell}"], "steward-query",
-                    f"ONT-19 steward supervisors refuse without a matching session ({cell})")
+        # check.sh passes steward-query's STEWARD_ENGINE: neo4j from branch 53 (the four steward
+        # instances, POST /v1/cypher), ontop before (the two Ontop steward endpoints).
+        if os.environ.get("STEWARD_ENGINE", "ontop") == "neo4j":
+            supervisors(report, cell, [f"neo4j-steward-{x}-{cell}" for x in ("a", "b", "allwalls-a", "allwalls-b")],
+                        "steward-query", f"ONT-19 (Neo4j form) steward instances refuse without a matching session ({cell})",
+                        path="/v1/cypher", body=CYPHER, own_port=7687, own="Neo4j")
+        else:
+            supervisors(report, cell, [f"ontop-steward-{cell}", f"ontop-steward-allwalls-{cell}"], "steward-query",
+                        f"ONT-19 steward supervisors refuse without a matching session ({cell})")
     elif check == "slot":
         supervisors(report, cell, [slots[0]], None, f"ONT-19 another slot is refused ({cell})")
     elif check == "egress":

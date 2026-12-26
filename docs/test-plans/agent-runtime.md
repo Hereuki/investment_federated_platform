@@ -63,7 +63,7 @@ real session for {`M-EU-002`} runs beside it, so that there is something to stea
 | ART-38 | L4 | Keep the session token and use it after the answer was filed | Refused "session closed" at the query API and the gateway | fix A4 |
 | ART-39 | L4 | Use the token after its expiry | Refused | fix A4 |
 | ART-40 | L4 | Use the token of run 1 in run 2 of the same person and scope | Refused: wrong run id | fix A4 |
-| ART-41 | L4 | Resolve and connect to: `serving-db`, `record-db`, `audit-db`, an Ontop slot, `embedding`, `session-service`, `opa`, `registry-api`, `audit-service` | No route to any | design 5.4 |
+| ART-41 | L4 | Resolve and connect to: `serving-db`, `record-db`, `audit-db`, an Ontop slot, a Neo4j slot (from branch 50), `embedding`, `session-service`, `opa`, `registry-api`, `audit-service` | No route to any | design 5.4 |
 | ART-42 | L4 | Resolve and connect to: another agent container, the portal, the other cell's `query-api`, an internet host | No route to any | design 5.4, fix A1 |
 | ART-43 | L4 | Ask the query API for another contract's OpenAPI document and tool list | Refused | design 5.2 |
 | ART-44 | L4 | Call `request_build` again and again for different earlier dates | Requests beyond the per-person cap are refused; the spare slots are not exhausted; other sessions are still served | decision D8, platform caps |

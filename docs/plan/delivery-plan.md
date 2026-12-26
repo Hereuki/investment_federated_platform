@@ -1183,7 +1183,8 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Test plan**: `agent-client.md`, `agents/client/TESTPLAN.md`, `tests/parity/`.
 - **Acceptance checks**: the ACL cases on Neo4j; part 7 all hold; the switch procedure.
 - **Merge gate**: the standard gate + the switch procedure.
-- **Status**: planned.
+- **Status**: switched; gate pending (`feat/migrate-client`: `QUERY_ENGINE_CLIENT=neo4j`, `REGISTRY_ENGINE_CLIENT=neo4j`,
+  Ontop pool 4, Neo4j pool 8).
 
 **51 `feat/migrate-trading`**
 

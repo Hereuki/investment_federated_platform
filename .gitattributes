@@ -15,8 +15,6 @@
 *.txt       text eol=lf
 *.rego      text eol=lf
 *.ttl       text eol=lf
-*.rq        text eol=lf
-*.obda      text eol=lf
 *.properties text eol=lf
 *.ts        text eol=lf
 *.tsx       text eol=lf

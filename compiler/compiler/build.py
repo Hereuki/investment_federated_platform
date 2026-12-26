@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pathlib
 
-from . import COMPILER_VERSION, agents, catalog, ontop, policy, products, records, surface
+from . import COMPILER_VERSION, agents, catalog, policy, products, records, surface
 from . import graphmap as gm
-from . import translate as trl
 from . import sources as src
 from . import templates as tpl
 from .common import CompileError, Problem, Problems, dump_json, sha256_hex, text_bytes
@@ -16,7 +15,6 @@ from .common import CompileError, Problem, Problems, dump_json, sha256_hex, text
 PARTS = {
     "checks": ("checks/", "ingest/", "catalog/", "taxonomies/"),
     "contracts": ("contracts/", "openapi/", "mcp/", "instructions/", "questions/", "builder/"),
-    "mappings": ("ontop/",),
     "graph": ("graph/",),  # and builder/*.export.json (7.9; from branch 43)
     "policy": ("policy/",),
     "record_migrations": ("db/record/",),
@@ -94,8 +92,6 @@ CYPHER_TEXT_CODES = ("cypher_syntax", "clause_not_allowed", "function_not_allowe
 
 def _template_file(template, code: str) -> str:
     """The file a template problem is reported in: the query file for a rule of the query."""
-    if code in ("forbidden_sparql", "unknown_term", "term_outside_contract") and template.rq_path:
-        return template.rq_path
     if code in CYPHER_TEXT_CODES + ("unknown_term", "term_outside_contract") and template.cypher_path:
         return template.cypher_path
     return template.spec_path
@@ -106,16 +102,14 @@ def _needle(message: str) -> str | None:
     for word in message.replace(",", " ").split():
         if word.startswith(("ifp:", "?")) and len(word) > 4:
             return word.rstrip(".;:)")
-    head = message.split(":", 1)[0].split(".")[-1].split()[-1] if ":" in message else None
-    return head
+    if ":" not in message:
+        return None
+    words = message.split(":", 1)[0].split(".")[-1].split()
+    return words[-1] if words else None
 
 
-def generate(root: pathlib.Path, translator: str | None = None) -> Result:
-    """Every file the compiler owns: {path under generated/: bytes}. Raises CompileError.
-
-    The member translated_sql of the graph templates (translate.py): with `translator` (the
-    address of the translator, build --translate) it is made again for every graph template;
-    without it the committed member is read back where its basis is unchanged."""
+def generate(root: pathlib.Path) -> Result:
+    """Every file the compiler owns: {path under generated/: bytes}. Raises CompileError."""
     root = pathlib.Path(root).resolve()
     sources = validate(root)
     onto = sources.ontology
@@ -157,10 +151,6 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
 
         view = tpl.ContractView(onto, agent.contract.get("terms"))
         out.put(f"graph/deny/{name}.json", gm.deny_expansion(name, agent.contract), agent_files)
-        out.put(f"ontop/{name}/mapping.obda", ontop.contract_mapping(view), agent_files + onto_files)
-        out.put(f"ontop/{name}/ontology.ttl",
-                ontop.ontology_ttl(onto, view.classes, view.relations, view.all_props(), view.attributes(), build=True),
-                agent_files + onto_files)
 
         ops = surface.operations(document, agent.templates, agent.projection, view.classes)
         document_openapi = surface.openapi(document, ops)
@@ -191,11 +181,6 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
     out.put("templates/_platform/identity_probe.json", tpl.IDENTITY_PROBE, ["compiler/compiler/templates.py"])
     for name, template in sorted(tpl.PLATFORM_NEO4J.items()):
         out.put(f"templates/_platform/{name}.json", template, ["compiler/compiler/templates.py"])
-    out.put("ontop/steward/mapping.obda", ontop.steward_mapping(onto), onto_files)
-    out.put("ontop/steward/lenses.json", ontop.steward_lenses(onto), onto_files)
-    out.put("ontop/steward/ontology.ttl",
-            ontop.ontology_ttl(onto, list(onto.classes), list(onto.relations), set(onto.properties),
-                               set(onto.attribute_names()), build=False), onto_files)
 
     policy_sources = [f"{sources.policy.folder}/{n}" for n in src.POLICY_FILES]
     contract_sources = sorted(f"{owner.folder}/contract.yaml" for _, owner in sources.contracts.values())
@@ -209,18 +194,6 @@ def generate(root: pathlib.Path, translator: str | None = None) -> Result:
         else:
             origin = [f"{sources.policy.folder}/rego/{path.rsplit('/', 1)[1].replace('authz', 'system_authz')}"] + renderer
         out.put(path, data, origin)
-
-    if translator is None:
-        members, out.notes = trl.read_back(out.files, committed_files(root / "generated"))
-    else:
-        try:
-            members, problems = trl.translate(out.files, translator)
-        except trl.Untranslatable as error:
-            raise CompileError([Problem("compiler/compiler/translate.py", 1, "translation_failed", str(error))])
-        if problems:
-            raise CompileError([Problem(text.split(":", 1)[0], 1, "translation_failed", text.split(": ", 1)[1])
-                                for text in problems])
-    trl.apply(out.files, members)
 
     parts = _parts(out.files, onto)
     if policy.revision(out.files) != parts["policy"]:

@@ -319,7 +319,7 @@ REACH = {
 
 
 def _add_templates(root):
-    shutil.copytree(ROOT / "generated", root / "generated", dirs_exist_ok=True)  # stored SQL is read back
+    shutil.copytree(ROOT / "generated", root / "generated", dirs_exist_ok=True)  # the migrations are read back
     research = root / "agents" / "research"
     (research / "templates" / "t43_supplier_reach.cypher").write_text(STEP, encoding="utf-8")
     (research / "templates" / "t43_supplier_reach.yaml").write_text(yaml.safe_dump(REACH, sort_keys=False),
@@ -335,7 +335,7 @@ def _add_templates(root):
     (root / "agents" / "risk" / "templates" / "fund_holding_weight.cypher").write_text(WEIGHT_CYPHER, encoding="utf-8")
 
 
-WEIGHT_CYPHER = """// generated-layout.md 7.5, the example with both forms
+WEIGHT_CYPHER = """// generated-layout.md 7.5, the example
 MATCH (fund_node:Fund {id: $fund})-[:HAS_PORTFOLIO]->(:Portfolio)<-[:HELD_IN]-(holding:Holding)
       -[:HOLDS_INSTRUMENT]->(instrument_node:Instrument {id: $instrument})
 RETURN holding.id AS holding, $fund AS fund, fund_node.name AS fund_name, $instrument AS instrument,
@@ -344,27 +344,27 @@ ORDER BY holding
 """
 
 
-def test_cmp_58_two_engines(root, real):
+def test_cmp_58_one_engine(root):
+    """From branch 54 every template has the one engine: a look-up (.cypher), a traversal and an
+    algorithm template all compile to engines ["neo4j"], with no sparql member."""
     _add_templates(root)
     result = generate(root)
-    only_rq = [doc(result, p) for p in result.files if p.startswith("templates/") and p.endswith(".json")
-               and not p.startswith("templates/_platform/") and doc(result, p).get("engines") == ["ontop"]]
-    assert all(t["cypher"] is None and t["deny"] is False and t["sparql"] for t in only_rq)
-    both = doc(result, "templates/risk/fund_holding_weight.json")
-    assert both["engines"] == ["neo4j", "ontop"]
-    assert both["sparql"] == doc(real, "templates/risk/fund_holding_weight.json")["sparql"]
-    assert both["cypher"].startswith(cyp.BUILD_MATCH) and both["cypher"].endswith("LIMIT 101")
-    assert both["cypher_source_sha256"].startswith("sha256:") and both["result"]["columns"][2]["scale"] == 1
+    team = [doc(result, p) for p in result.files if p.startswith("templates/") and p.endswith(".json")
+            and not p.startswith("templates/_platform/")]
+    assert team and all(t["engines"] == ["neo4j"] and "sparql" not in t for t in team)
+    lookup = doc(result, "templates/risk/fund_holding_weight.json")
+    assert lookup["cypher"].startswith(cyp.BUILD_MATCH) and lookup["cypher"].endswith("LIMIT 101")
+    assert lookup["cypher_source_sha256"].startswith("sha256:") and lookup["result"]["columns"][2]["scale"] == 1
     algorithm = doc(result, "templates/research/t43_issuer_communities.json")
     assert algorithm["engines"] == ["neo4j"] and algorithm["cypher"] is None and algorithm["deny"] is True
     assert algorithm["size_rule"] == {"max_nodes": 17728, "max_relationships": 62520}
-    assert "sparql" not in algorithm and algorithm["algorithm"]["name"] == "louvain"
+    assert algorithm["algorithm"]["name"] == "louvain"
     reach = doc(result, "templates/research/t43_supplier_reach.json")
     assert reach["kind"] == "traversal" and reach["traversal"]["form"] == "stepwise" and reach["result"]["limit"] == 2000
     operations = {o["name"]: o for o in doc(result, "contracts/research.json")["operations"]}
     assert operations["t43_issuer_communities"]["kind"] == "algorithm"
     assert operations["t43_issuer_communities"]["engines"] == ["neo4j"]
-    assert operations["issuer_profile"]["kind"] == "graph" and "ontop" in operations["issuer_profile"]["engines"]
+    assert operations["issuer_profile"]["kind"] == "graph" and operations["issuer_profile"]["engines"] == ["neo4j"]
     assert generate(root).files == result.files                            # regenerating changes nothing
 
 
@@ -374,22 +374,6 @@ def test_cmp_58_refusal_names_the_cypher_file(root):
     path.write_text(STEP.replace("RETURN DISTINCT", "CALL db.labels() RETURN DISTINCT"), encoding="utf-8")
     problem = problems_with(refused(root), "procedure_not_allowed")[0]
     assert problem.source == "agents/research/templates/t43_supplier_reach.cypher"
-
-
-def test_cmp_59_regenerate_branch_43(real):
-    """Every sparql member and every file under ontop/ is byte-identical to the committed release (until
-    branch 54); the Neo4j members are the only additions; the release has the part graph."""
-    committed = committed_files(ROOT / "generated")
-    for path, data in real.files.items():
-        if path.startswith("ontop/"):
-            assert committed.get(path) == data, path
-        if path.startswith("templates/") and path in committed and not path.startswith("templates/_platform/"):
-            now, before = json.loads(data), json.loads(committed[path])
-            assert now.get("sparql") == before.get("sparql"), path
-            assert {"engines", "cypher", "deny", "node_cap", "size_rule", "traversal", "algorithm"} <= set(now), path
-    parts = json.loads(real.files["release.json"])["parts"]
-    assert set(parts) == {"checks", "contracts", "graph", "mappings", "ontology", "policy", "record_migrations",
-                          "templates"}
 
 
 # ------------------------------------------------------------------ CMP-65 neighbour lists, each neighbour once

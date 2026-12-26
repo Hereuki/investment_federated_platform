@@ -159,7 +159,7 @@ def check_contract(sources, name: str, agent) -> list[tuple[str, str]]:
         out.append(("unknown_operation", "operations: a name is listed twice"))
     for operation in listed:
         if operation not in agent.templates:
-            out.append(("unknown_operation", f"operation {operation}: templates/{operation}.rq and .yaml are missing"))
+            out.append(("unknown_operation", f"operation {operation}: templates/{operation}.cypher and .yaml are missing"))
         if operation in PLATFORM_OPERATIONS:
             out.append(("unknown_operation", f"operation {operation} has the name of a platform operation"))
         if str(operation).endswith("__other_region"):
@@ -403,20 +403,16 @@ def _weight_problems(onto, view, relation: str, weight: dict) -> list:
 
 
 def check_templates(sources, name: str, agent) -> dict:
-    """Operation -> its problems: the .rq rules (until branch 54), the Cypher checker for a .cypher
-    file (drawing 07), the algorithm rules for a template written by the compiler."""
+    """Operation -> its problems: the Cypher checker for a .cypher file (drawing 07), the algorithm
+    rules for a template written by the compiler."""
     view = tpl.ContractView(sources.ontology, agent.contract.get("terms"))
     caps = sources.policy.documents.get("caps.yaml") or {}
     out = {}
     for operation, template in agent.templates.items():
         problems = []
-        if template.rq is not None:
-            if template.spec.get("kind", "graph") != "graph":
-                problems.append(("pattern_kind", "a template with a .rq file has the kind graph"))
-            problems += tpl.check(view, operation, template.rq, template.spec)
         if template.cypher is not None:
             problems += cyp.check(view, operation, template.cypher, template.spec, caps)
-        if template.rq is None and template.cypher is None:
+        else:
             problems += alg.check(view, operation, template.spec, agent.contract, caps)
         problems += [p for p in code_findings({k: v for k, v in template.spec.items() if k != "result"})
                      if p[0] == "code_in_spec"]

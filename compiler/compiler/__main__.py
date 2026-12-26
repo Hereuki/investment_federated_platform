@@ -1,10 +1,7 @@
 """python -m compiler validate|build|check|explain (generated-layout.md, section 8).
 
   validate [--root DIR]               checks the source files only            0 ok, 2 errors
-  build [--root DIR] [--out DIR] [--translate [--translator URL]]
-                                      validates, then writes generated/       0 ok, 2 errors
-                                      (--translate: translated_sql made again by Ontop through
-                                      the translator, compiler/README.md)
+  build [--root DIR] [--out DIR]      validates, then writes generated/       0 ok, 2 errors
   check [--root DIR] [--committed DIR]
                                       generates in memory and compares with   0 identical,
                                       the committed generated/                1 differences, 2 errors
@@ -16,7 +13,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import pathlib
 import sys
 
@@ -32,27 +28,16 @@ def main(argv=None) -> int:
     parser.add_argument("--root", default=".", help="the repository root (default: the current folder)")
     parser.add_argument("--out", default=None, help="build: where to write (default <root>/generated)")
     parser.add_argument("--committed", default=None, help="check: the committed generated/ (default <root>/generated)")
-    parser.add_argument("--translate", action="store_true",
-                        help="build: make translated_sql of every graph template again with Ontop (needs the translator)")
-    parser.add_argument("--translator", default=None,
-                        help="build --translate: the translator's address (default $IFP_TRANSLATOR_URL or "
-                             "http://translator:8000)")
     args = parser.parse_args(argv)
     root = pathlib.Path(args.root)
 
-    if args.translate and args.command != "build":
-        print("compiler: --translate is an option of build only. Nothing was written.", file=sys.stderr)
-        return 2
-    translator = None
-    if args.translate:
-        translator = args.translator or os.environ.get("IFP_TRANSLATOR_URL") or "http://translator:8000"
     try:
         if args.command == "validate":
             sources = validate(root)
             print(f"compiler: the sources are valid ({len(sources.contracts)} contracts, "
                   f"{len(sources.products)} data products, ontology {sources.ontology.version})")
             return 0
-        result = generate(root, translator)
+        result = generate(root)
     except CompileError as error:
         for problem in error.problems:
             print(problem, file=sys.stderr)

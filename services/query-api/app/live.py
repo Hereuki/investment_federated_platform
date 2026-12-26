@@ -219,7 +219,9 @@ async def run_latest_value(rt, steps: Steps, *, caller, session, token: str, con
             raise IfpError(409, "live_needs_latest", LIVE_NEEDS_LATEST_MESSAGE)
         try:
             async with asyncio.timeout(settings.query_timeout_seconds):
-                resolved = await steps.resolve(session)                                       # 9
+                # The contract's engine: a switched contract's build has a Neo4j slot and no Ontop
+                # slot, and latest_value uses neither (it reads live-db and the build's tables).
+                resolved = await steps.resolve(session, rt.engines.get(contract, "ontop"))     # 9
                 build = resolved["build"]
                 state["build_id"] = build["build_id"]
                 steps.check_labels(build, session)

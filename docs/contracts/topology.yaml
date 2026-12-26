@@ -1221,7 +1221,7 @@ cell:
       profile: ""
       env:
         REGISTRY_URL: "http://registry-api-<cell>:8000"
-        FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+        FIRST_BUILDS_TIMEOUT_SECONDS: "1500"
         FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
 
     # ---------------------------------------------------------------- record zone

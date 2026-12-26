@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     # REGISTRY_URL: Address of this cell's registry-api.
     registry_url: str
     # FIRST_BUILDS_TIMEOUT_SECONDS: The longest time to wait for the builds in all, in seconds.
-    first_builds_timeout_seconds: int = 900
+    first_builds_timeout_seconds: int = 1500
     # FIRST_BUILDS_STATUS_FILE: The file the outcome is written to (volume <cell>-status, read
     # by the welcome job).
     first_builds_status_file: str = "/status/first-builds.json"

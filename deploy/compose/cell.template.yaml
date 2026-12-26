@@ -1680,7 +1680,7 @@ services:
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
       REGISTRY_URL: "http://registry-api-<cell>:8000"
-      FIRST_BUILDS_TIMEOUT_SECONDS: "900"
+      FIRST_BUILDS_TIMEOUT_SECONDS: "1500"
       FIRST_BUILDS_STATUS_FILE: /status/first-builds.json
     networks: ["<cell>-control"]
     volumes:

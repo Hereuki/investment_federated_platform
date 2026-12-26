@@ -601,6 +601,9 @@ class Worker:
             try:
                 body = response.json()
                 rows = restore(template, body["columns"], body["rows"])
+                limit = (template.get("result") or {}).get("limit")
+                if limit is not None:     # as the query API cuts them (api/query-api.md 5.1)
+                    rows = rows[:int(limit)]
             except (ValueError, KeyError, TypeError):
                 failed.append(entry["id"])
                 continue

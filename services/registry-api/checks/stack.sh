@@ -5,7 +5,8 @@
 #   CELL=us services/registry-api/checks/stack.sh         the other cell
 #
 # It prints one line per check, "ok   ..." or "FAIL ...", and ends with exit code 0 only when
-# every line is ok. It starts and stops nothing. What it does:
+# every line is ok. It stops projection-builder-<cell> for the life of its test build and starts it
+# again (see below); it starts and stops nothing else. What it does:
 #
 #   1. registry-api-<cell> is healthy; "python -m app.cli" prints the slots, builds and queue;
 #   2. the image holds the generated files the service needs, and the service is ready;
@@ -16,9 +17,13 @@
 #
 # The build is a requested build for a time pair in the year 2000. It takes no standing
 # build's place and nothing is left live. If a step fails, what was made is taken back.
-# The check needs an empty queue and a builder that is not claiming at that moment: it claims
-# in the builder's name. If a request waits or is being built it stops before it changes
-# anything.
+# The check needs an empty queue and a builder that is not claiming: it claims in the builder's
+# name. If a request waits or is being built it stops before it changes anything. Otherwise it
+# stops projection-builder-<cell> before it queues (the running builder claimed the test request
+# first, in the same second, on three gates), runs the builder's half of stack_client.py in a
+# one-off container of that service ("docker compose run": the builder's image, key and networks,
+# not its loop), and starts the builder again at the end on every path (success, failure, Ctrl-C:
+# a trap), waiting until it is healthy. The test build ends retired and its slot idle.
 #
 # Settings (environment):
 #   CELL              eu (default) or us
@@ -56,6 +61,31 @@ client() {
   local service="$1"; shift
   $COMPOSE exec -T "$service" python - "$@" < "$CLIENT" 2>&1
 }
+# builder <command> <args...>: the same in a one-off container of the builder's service, while the
+# builder itself is stopped (its key and networks; stack_client.py in place of its loop).
+builder() {
+  $COMPOSE run --rm --no-deps -T --entrypoint python "$BUILDER_SERVICE" - "$@" < "$CLIENT" 2>&1
+}
+builder_container=""
+builder_stopped=0
+# start_builder: start projection-builder-<cell> again and wait until it is healthy (or 180 s).
+start_builder() {
+  [ "$builder_stopped" -eq 1 ] || return 0
+  builder_stopped=0
+  docker start "$builder_container" >/dev/null 2>&1
+  local state="" n=0
+  while [ "$n" -lt 90 ]; do
+    state="$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$builder_container" 2>/dev/null)"
+    case "$state" in running/healthy|running/none) break ;; esac
+    n=$((n + 1)); sleep 2
+  done
+  case "$state" in
+    running/healthy|running/none) ok "builder started again: $BUILDER_SERVICE is $state" ;;
+    *) fail "builder started again: $BUILDER_SERVICE is $state after 180 s" ;;
+  esac
+}
+trap 'start_builder' EXIT
+trap 'start_builder; exit 130' INT TERM
 # Print the ok/FAIL/note lines of a client run, count its FAIL lines, keep its RESULT lines.
 results=""
 printed=""
@@ -187,20 +217,38 @@ $STEPS
 EOF_STEPS
 }
 
+skip=""
 if [ "$is_ready" -ne 1 ]; then
-  not_run "registry-api is not ready"
+  skip="registry-api is not ready"
 elif [ "$waiting" -ne 0 ]; then
-  not_run "$waiting request(s) wait or are being built; this check claims in the builder's name and would take them"
+  skip="$waiting request(s) wait or are being built; this check claims in the builder's name and would take them"
+else
+  builder_container="$($COMPOSE ps -q "$BUILDER_SERVICE" 2>/dev/null | head -n 1)"
+  if [ -n "$builder_container" ]; then
+    builder_stopped=1
+    $COMPOSE stop "$BUILDER_SERVICE" >/dev/null 2>&1
+    stopped="$(docker inspect -f '{{.State.Status}}' "$builder_container" 2>/dev/null)"
+    if [ "$stopped" = "exited" ]; then ok "builder stopped: $BUILDER_SERVICE is exited"
+    else fail "builder stopped: $BUILDER_SERVICE is $stopped"; fi
+  else
+    note "$BUILDER_SERVICE is not running: nothing to stop"
+  fi
+  # The builder may have claimed a request between the look at the queue and its stop.
+  waiting="$(in_registry python -m app.cli queue 2>&1 | grep -c '^req_')"
+  [ "$waiting" -ne 0 ] && skip="$waiting request(s) wait or were being built when the builder stopped"
+fi
+if [ -n "$skip" ]; then
+  not_run "$skip"
 else
   person="stack-check-$(date +%s)-$$"
   report < <(client "$QUERY_SERVICE" queue "$URL" "$PROJECTION" "$WALL_SCOPE" "$person")
   request_id="$(value request_id)"
   if [ -n "$request_id" ]; then
-    report < <(client "$BUILDER_SERVICE" build "$URL" "$request_id")
+    report < <(builder build "$URL" "$request_id")
     build_id="$(value build_id)"
     if [ -n "$build_id" ] && [ "$(value live)" = "yes" ]; then
       report < <(client "$QUERY_SERVICE" resolve "$URL" "$PROJECTION" "$WALL_SCOPE" "$build_id")
-      report < <(client "$BUILDER_SERVICE" retire "$URL" "$build_id")
+      report < <(builder retire "$URL" "$build_id")
       shown="$(in_registry python -m app.cli builds --status retired 2>&1 | grep -c "^$build_id ")"
       if [ "$shown" = "1" ]; then
         ok "python -m app.cli builds shows the build as retired"
@@ -212,11 +260,12 @@ python -m app.cli builds shows the build as retired"
     fi
     if [ "$(value retired)" != "yes" ]; then
       note "taking back what this check made"
-      report < <(client "$BUILDER_SERVICE" cleanup "$URL" "$request_id")
+      report < <(builder cleanup "$URL" "$request_id")
     fi
   fi
   not_run "an earlier step failed"
 fi
+start_builder
 
 echo
 if [ "$failures" -eq 0 ]; then

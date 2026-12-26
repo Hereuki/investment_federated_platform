@@ -66,7 +66,12 @@ def status_path() -> pathlib.Path:
 
 # S5n (api/projection-builder.md 7): the refusals of another Neo4j slot that admit nothing.
 S5N_REFUSALS = frozenset({(403, "slot_assignment_mismatch"), (503, "slot_idle"), (503, "slot_loading"),
-                          (503, "slot_not_ready")})
+                          (503, "slot_not_ready"),
+                          # Another slot serving another build of the same scope (a standing build
+                          # beside a requested one: same projection, wall scope and region) passes
+                          # the assignment check (6) and refuses at its identity check (7) of
+                          # api/neo4j-supervisor.md: it admits nothing either.
+                          (409, "build_identity_mismatch")})
 
 class Stopping(Exception):
     """The service is stopping."""

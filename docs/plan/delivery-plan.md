@@ -817,6 +817,20 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   Docker during the migration) and decided the measured points (`left-out.md` item 24): import with one thread,
   a size rule per subgraph type, guard 1 as the steward barrier, the GDS licence with item 23.
 
+- **Status of 41 to 52** (one entry for the parallel push): written in parallel and merged on
+  `integration/phase-h` (the owner relaxed rule 3 for this push, 25 Dec 2026): 41 `docs/contracts-neo4j`, 42
+  `feat/serving-neo4j-slot`, 43 `feat/compiler-cypher`, 44 `feat/serving-builder-neo4j`, 45
+  `feat/access-query-api-neo4j`, 46 `feat/steward-route-neo4j`, 47 and 48 together on `feat/research-neo4j`, 49
+  to 52 together on `feat/agents-neo4j`, then the integration fixes; gated there and merged (main 96a4b7b,
+  2026-12-26). **Research is switched** (`QUERY_ENGINE_RESEARCH=neo4j`, `REGISTRY_ENGINE_RESEARCH=neo4j`, pools
+  8 Ontop + 4 Neo4j per cell); Risk, Client, Trading and Ops have their Cypher templates and pass their parity
+  runs (L2) but stay on Ontop, the default, until their switches. Owner decisions on the way: Research has no
+  Ontop fallback; similarity (jaccard, cosine) runs as a size-rule count, then the stream (decisions.md 4a).
+  Gate at 44abc5f: clean start 8 of 8 live per cell; e2e, contract tests, wall (every barrier, Neo4j rows of each
+  scope, the hostile agent, the algorithm loop stopped by the per-person cap), the agents' stack check, ATR-05,
+  the real-model suites and the audit chains. Milestone N1 is **not** reached: the switches of 49 to 52 remain.
+  Known weakness: `services/registry-api/checks/stack.sh` can race the running builder for its own request.
+
 **41 `docs/contracts-neo4j`** (a documentation branch)
 
 - **Delivers**: every contract change of the drawing's "What changes" panel, before any code. Each states the

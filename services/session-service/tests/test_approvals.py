@@ -55,6 +55,7 @@ def test_case17_a_steward_session_reads_the_public_scope_only(call, parts):
         ("steward", "eu-public", [], False)
     raw = decode(response.json()["session_token"])[1]
     assert raw["aud"] == ["steward-query", "neo4j-steward", "catalog-api", "audit-service"]  # case 30
+    assert "neo4j-steward-allwalls" not in raw["aud"], "the all-walls audience only in an all-walls session"
     assert (raw["agent"], raw["projection"], raw["holder"], raw["contract"]) == (None, None, None, "steward")
     assert (raw["run"], raw["cnv"], raw["trn"], raw["qh"], raw["tp"]) == (None, None, None, None, {"mode": "latest"})
     assert raw["flags"] == {"steward": True, "oversight": False, "aggregate_only": False, "all_walls_basis": None,

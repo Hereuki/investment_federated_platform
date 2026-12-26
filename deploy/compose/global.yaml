@@ -345,17 +345,6 @@ services:
     network_mode: none
     labels: {ifp.kind: image}
 
-  # Builds ifp/ontop (starts from ontop/ontop:5.5.0). Never runs.
-  image-ontop:
-    image: ifp/ontop
-    pull_policy: build
-    build:
-      context: "../.."
-      dockerfile: deploy/images/ontop/Dockerfile
-    scale: 0
-    network_mode: none
-    labels: {ifp.kind: image}
-
   # Builds ifp/neo4j-slot (starts from neo4j:5.26.35-community). Never runs.
   image-neo4j-slot:
     image: ifp/neo4j-slot
@@ -585,7 +574,7 @@ services:
       IFP_SERVICE: preflight
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
-      PREFLIGHT_MIN_MEMORY_GB: "81"
+      PREFLIGHT_MIN_MEMORY_GB: "73"
       PREFLIGHT_MIN_DISK_GB: "30"
       PREFLIGHT_MIN_CPUS: "5"
     network_mode: none

@@ -31,7 +31,6 @@ services:
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
       VOLUMES_INIT_SCOPE: cell
-      VOLUMES_INIT_SLOTS: "2"
       VOLUMES_INIT_GRAPH_SLOTS: "10"
     network_mode: none
     volumes:
@@ -330,13 +329,7 @@ services:
       IFP_PW_REGISTRY_OWNER: "${IFP_EU_PW_REGISTRY_OWNER:-demo-eu-registry-owner}"  # DEMO
       IFP_PW_REGISTRY_APP: "${IFP_EU_PW_REGISTRY_APP:-demo-eu-registry-app}"  # DEMO
       AUDIT_URL: "http://audit-service-eu:8000"
-      REGISTRY_SLOT_COUNT: "2"
-      REGISTRY_GRAPH_SLOT_COUNT: "10"
-      REGISTRY_ENGINE_RESEARCH: neo4j
-      REGISTRY_ENGINE_RISK: neo4j
-      REGISTRY_ENGINE_CLIENT: neo4j
-      REGISTRY_ENGINE_TRADING: neo4j
-      REGISTRY_ENGINE_OPS: neo4j
+      REGISTRY_SLOT_COUNT: "10"
     networks: ["eu-control", "eu-platform-db"]
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
@@ -484,18 +477,13 @@ services:
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
       EMBEDDING_URL: "http://embedding-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SERVING_DB_HOST: "serving-db-eu"
       SERVING_DB_NAME: serving
       LIVE_DB_HOST: "live-db-eu"
       LIVE_DB_NAME: live
       IFP_PW_LIVE_READER: "${IFP_EU_PW_LIVE_READER:-demo-eu-live-reader}"  # DEMO
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
       XREGION_URL: "http://xregion-broker:8000"
     networks: ["eu-control", "eu-serving", "eu-serving-db", "eu-embed", "eu-live-db", "eu-xr", "eu-agent-research-public", "eu-agent-research-rl01", "eu-agent-risk-m001", "eu-agent-risk-m002", "eu-agent-client-m001", "eu-agent-client-m002", "eu-agent-trading-m001", "eu-agent-ops-public"]
     volumes:
@@ -999,100 +987,6 @@ services:
     depends_on:
       image-postgres: {condition: service_started}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
-
-  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
-  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
-  # slots run no Java.
-  ontop-slot-01-eu:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "eu"
-      IFP_REGION: "EU"
-      IFP_SERVICE: ontop-slot-01
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: slot
-      SLOT_NO: "01"
-      SLOT_DIR: /run/ifp/slot
-      SERVING_DB_HOST: "serving-db-eu"
-      SERVING_DB_NAME: serving
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["eu-serving", "eu-serving-db"]
-    volumes:
-      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      volumes-init-eu: {condition: service_completed_successfully}
-      keys-init-eu: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    attach: false
-    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
-
-  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
-  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
-  # slots run no Java.
-  ontop-slot-02-eu:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "eu"
-      IFP_REGION: "EU"
-      IFP_SERVICE: ontop-slot-02
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: slot
-      SLOT_NO: "02"
-      SLOT_DIR: /run/ifp/slot
-      SERVING_DB_HOST: "serving-db-eu"
-      SERVING_DB_NAME: serving
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["eu-serving", "eu-serving-db"]
-    volumes:
-      - {type: volume, source: "eu-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: "eu-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      volumes-init-eu: {condition: service_completed_successfully}
-      keys-init-eu: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "eu"}
 
   # [serving] service. One Neo4j instance per live build behind the slot supervisor (slot mode).
@@ -1630,8 +1524,7 @@ services:
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
       EMBEDDING_URL: "http://embedding-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
-      GRAPH_SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SLOTS_DIR: /run/ifp/slots
       BUILD_CREDS_DIR: /run/ifp/build-creds
       BUILD_ROW_CAP: "50000"
@@ -2009,7 +1902,6 @@ services:
       OPA_URL: "http://opa-eu:8181"
       REGISTRY_URL: "http://registry-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
-      STEWARD_ENGINE: neo4j
       STEWARD_NEO4J_URLS: "http://neo4j-steward-a-eu:8000,http://neo4j-steward-b-eu:8000"
       STEWARD_ALLWALLS_NEO4J_URLS: "http://neo4j-steward-allwalls-a-eu:8000,http://neo4j-steward-allwalls-b-eu:8000"
     networks: ["eu-control", "eu-steward"]
@@ -2325,7 +2217,6 @@ services:
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
       STEWARD_QUERY_URL: "http://steward-query-eu:8000"
-      STEWARD_ENGINE: neo4j
     networks: ["eu-control"]
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
@@ -2369,16 +2260,10 @@ services:
       REGISTRY_URL: "http://registry-api-eu:8000"
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SERVING_DB_HOST: "serving-db-eu"
       SERVING_DB_NAME: serving
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
-      QUERY_ENGINE_SYS_SAMPLE_DASHBOARD: neo4j
     networks: ["eu-control", "eu-systems", "eu-serving", "eu-serving-db"]
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
@@ -2620,15 +2505,10 @@ services:
       OPA_URL: "http://opa-eu:8181"
       REGISTRY_URL: "http://registry-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SERVING_DB_HOST: "serving-db-eu"
       SERVING_DB_NAME: serving
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
     networks: ["eu-xr", "eu-control", "eu-serving", "eu-serving-db"]
     volumes:
       - {type: volume, source: "eu-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/xregion-query}}
@@ -2842,12 +2722,13 @@ networks:
     internal: true
     ipam: {config: [{subnet: "10.78.9.0/24"}]}
 
-  # SPARQL to the slots. Each slot's supervisor still checks the caller and the session.
+  # Compiled templates to the slots (POST /v1/run). Each slot's supervisor still checks the caller
+  # and the session.
   eu-serving:
     internal: true
     ipam: {config: [{subnet: "10.78.10.0/24"}]}
 
-  # Build tables.
+  # Build tables. A Neo4j slot reads no database and is not a member.
   eu-serving-db:
     internal: true
     ipam: {config: [{subnet: "10.78.11.0/24"}]}
@@ -2857,8 +2738,7 @@ networks:
     internal: true
     ipam: {config: [{subnet: "10.78.12.0/24"}]}
 
-  # The two steward loaders read the steward views (from branch 53 in the default start); the Ontop
-  # steward endpoints left in 53.
+  # The two steward loaders read the steward views.
   eu-record-steward:
     internal: true
     ipam: {config: [{subnet: "10.78.13.0/24"}]}
@@ -2989,8 +2869,8 @@ volumes:
   # 1.4)
   eu-keys: {}
 
-  # Writer: projection-builder-eu. Holds: slot-<nn>/assignment.json (tokens.md, section 6);
-  # neo4j-slot-<nn>/assignment.json and export/ (tokens.md 6.1)
+  # Writer: projection-builder-eu. Holds: neo4j-slot-<nn>/assignment.json and export/ (tokens.md
+  # 6.1)
   eu-slots: {}
 
   # Writer: neo4j-slot-01-eu. Holds: the database, transaction logs, log files, the

@@ -21,8 +21,7 @@ Cases 01 to 05 are the shared image cases (see [db-record.md](db-record.md)).
 5. From branch 44 (drawing 07): stay the staging copy of every build. The builder exports a locked build as its
    reader `r_<hex>` to the build's Neo4j slot; the query API instances read vectors, series slices, stamps, the
    SQL identity probe and the deny expansion as `r_<hex>`, and take the cell's algorithm lock here, as an
-   advisory lock (`data-model.md`, 3.5). From branch 44 no Neo4j slot is on `<cell>-serving-db`; the Ontop
-   slots stay on it until branch 54.
+   advisory lock (`data-model.md`, 3.5). No slot is on `<cell>-serving-db`: a Neo4j slot reads no database.
 
 ## What it must refuse
 
@@ -50,7 +49,7 @@ Cases 01 to 05 are the shared image cases (see [db-record.md](db-record.md)).
 | DBS-11 | L2 | Vector search in `chunk` of A as `r_A`; the same query text against B as `r_A` | Results from A only; B refused | EP2 embeddings |
 | DBS-12 | L2 | Read the identity row and the manifest as `r_A` | One identity row; the manifest fields are present | fix D1, E3 |
 | DBS-13 | L2 | Drop build B (as the builder's retire step) | Schema, vectors and user are gone; A is untouched | design 3.1 |
-| DBS-14 | L2 | Open 8 slots x 4 connections (the Ontop slots, until branch 54) + the connections of the 3 query API instances on the serving database network (`query-api`, `systems-query`, `xregion-query`) + the builder's | Below 200; no "too many connections" | fix C2 |
+| DBS-14 | L2 | Open the connections of the 3 query API instances on the serving database network (`query-api`, `systems-query`, `xregion-query`; per build at most 4 from the pool plus the algorithm lock's dedicated connection, for 8 builds) + the builder's. No slot connects: a Neo4j slot reads no database | Below 200; no "too many connections" | fix C2 |
 | DBS-15 | L2 | As `r_A`: read table statistics of schema B | Row-count estimates may be visible: accepted and written down; no row content is | accepted weak point |
 | DBS-16 | L4 | From `tick-ingest`, the portal, an agent, `ask-service`: connect to `serving-db` | No route | fix C3, design 14 |
 | DBS-17 | L4 | In the running stack: every build's reader tries every other build's schema | All refused. Its Neo4j form (from branch 47, the first live build on a Neo4j slot): slot N's session refused on slot M, in part 4 of the barrier suite (`tests/wall/TESTPLAN.md`); expected to fail until 47 | risk 1 |

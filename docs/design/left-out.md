@@ -17,7 +17,7 @@ API (REST and MCP), the web application and both model routes.
 - speed at scale (latency), tick throughput or automatic scaling;
 - a hardened perimeter: one machine, one administrator, unencrypted traffic, demo secrets in plain text;
 - separate machines, administrators or legal entities per cell;
-- Ontop's speed on another engine (Trino);
+- the speed of the questions on a lake engine (Trino, decision D12);
 - a firm with hundreds of mandates: ten slots per cell show the mechanism only;
 - that a small local model on a processor (no graphics card) answers well and fast enough*.
 
@@ -29,7 +29,7 @@ API (REST and MCP), the web application and both model routes.
 | Erasure of a person's data from the knowledge graph and old builds | Only audit text is erasable (destroy the person's key). Builds expire by rebuild | A designed erasure process |
 | Break-glass access (an emergency way past the walls) | None. The only cross-wall path is the approved, time-limited all-walls steward session | After the owner decides |
 | An audit retention period | Everything is kept | A setting, fixed with compliance before any real data |
-| The Trino comparison (profile `lake`, decision D12) | Not built. PostgreSQL is the only engine | The same templates through Ontop over Trino + Iceberg, as a speed comparison |
+| The Trino comparison (profile `lake`, decision D12) | Not built. PostgreSQL holds the record and the build tables; Neo4j serves the builds | The same questions over Trino + Iceberg, as a speed comparison (decision D12 planned it through Ontop, which was removed in branch 54) |
 | Telemetry (profile `obs`): traces and metrics | JSON logs on standard output with log rotation; no business content in logs | A telemetry stack that takes identifiers, timings and counts only |
 | A write-once seal store for audit batches | The hash chain plus the latest hash in a named volume owned by a tiny reader (outside the audit database, not outside the machine) | A write-once storage product, chosen with the retention decision |
 | Provisional token streaming of the answer | Status events are live; the answer text appears once it has been filed in the audit store (fix A3) | Streaming, with a rule for withdrawing text that was never filed |
@@ -42,11 +42,11 @@ API (REST and MCP), the web application and both model routes.
 | Left out (drawing) | What stands in for it now | What replaces it later, behind which port |
 |---|---|---|
 | Kubernetes, auto-scaling, high availability (04, 05) | Docker Compose, fixed limits, one copy of each service | Kubernetes on-premises (decision D2): same images, networks as network policies, one cluster per cell |
-| Iceberg + Polaris + object storage + Trino (05) | PostgreSQL 18 | **Table-store port**. Honest note: this is a re-implementation, not a swap - the database-enforced guarantees (constraints, triggers, row-level security, one user per build, keys Ontop reads itself) are PostgreSQL-specific |
+| Iceberg + Polaris + object storage + Trino (05) | PostgreSQL 18 | **Table-store port**. Honest note: this is a re-implementation, not a swap - the database-enforced guarantees (constraints, triggers, row-level security, one user per build) are PostgreSQL-specific |
 | Spark, GraphFrames (05) | Python builder: SQL to select, graph algorithms in memory | **Build-step port**: Spark when a build no longer fits in memory (also a rewrite of each step) |
 | Airflow, SQLMesh (05) | A build queue in the registry; one-shot Compose jobs | A scheduler when jobs need calendars and retries |
-| A new Ontop endpoint started per build (05) | A fixed pool of 10 slots per cell, re-pointed by the builder | **Slot-manager port**: a Kubernetes operator starts endpoints on demand; the cap becomes a quota |
-| TLS sidecar per Ontop; encrypted traffic between services (05) | The supervisor's admission check inside the Ontop image (no TLS); small networks; one database user per build; service assertions | Mutual TLS or a service mesh |
+| A new Ontop endpoint started per build (05) | A fixed pool of 10 Neo4j slots per cell (8 live, 2 spare), re-pointed by the builder (drawing 07) | **Slot-manager port**: a Kubernetes operator starts endpoints on demand; the cap becomes a quota |
+| TLS sidecar per Ontop; encrypted traffic between services (05) | The slot supervisor's admission check inside the Neo4j slot image (no TLS; Neo4j listens on 127.0.0.1 only); small networks; one database user per build; service assertions | Mutual TLS or a service mesh |
 | HTTPS at the front door | Plain HTTP on `127.0.0.1`; `Secure` cookies off | TLS at the production front door |
 | Qdrant, one collection per build (05) | A pgvector table inside each build's schema | **Vector-index port** |
 | An embedding model per agent | Per-agent chunk text over one shared embedding model | Per-agent models behind the same interface |
@@ -84,8 +84,9 @@ API (REST and MCP), the web application and both model routes.
 
 ## 5. Accepted and written down (not left out, but known weak points)
 
-- Ontop: no release since February 2026, a Java 11 image. Pinned, internal only, alerts recorded in
-  `docs/accepted-risks/ontop.md` (decision D14).
+- Neo4j 5 Community and GDS: pinned by digest and checksum, internal only, never pushed; licences and
+  alerts recorded in `docs/accepted-risks/neo4j.md` (decision 4a; items 23 and 24). The Ontop risks of
+  decision D14 ended when Ontop was removed in branch 54.
 - Any database user can read row-count estimates of other builds' tables.
 - The portal holds every signed-in person's Keycloak tokens; a compromised portal can act as any signed-in
   person inside that person's entitlements, never more.

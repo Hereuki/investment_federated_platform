@@ -4,7 +4,9 @@ A unified investment knowledge graph feeds for purpose built context and informa
 ## What this is
 
 - A platform that answers investment questions from one knowledge graph, through a web portal.
-- The graph is virtual: the facts stay in PostgreSQL, and Ontop turns each question into SQL.
+- The record of facts stays in PostgreSQL. Each live view of the graph (a build) is loaded into its own
+  Neo4j Community instance (with Graph Data Science), which answers only compiled, approved Cypher
+  templates: look-ups, bounded traversals and graph algorithms.
 - Each team has its own agent (Research, Risk, Client, Trading, Ops), and each agent sees only the
   facts its team may see. The walls are enforced inside the databases and the networks, not by
   the agents.
@@ -19,7 +21,8 @@ A unified investment knowledge graph feeds for purpose built context and informa
 **Status.** The first build of `docs/plan/delivery-plan.md` is complete for the EU cell (releases
 `v1.0.0`, proven by a clean run, and `v1.1.0`, the redesigned portal). The US cell runs the same
 services; the build was checked in depth for the EU cell. Cross-region questions are left out
-(see "Known limits").
+(see "Known limits"). Phase H (`v1.3.0` and after) moved the serving of the graph to Neo4j: one
+Neo4j slot per live build (10 per cell, 8 live and 2 spare) and four Neo4j steward instances per cell.
 
 ## Start
 
@@ -154,19 +157,20 @@ and secrets of the demo have built-in default values in the Compose files
 ## The machine you need
 
 Measured on 2026-12-24 on Windows 11 with Docker Desktop (12 processors, about 63 GB for Docker),
-Docker Engine 29.10.2, Compose v5.8.1. Details in `docs/runbook.md`, section 3.
+Docker Engine 29.10.2, Compose v5.8.1, before the graph moved to Neo4j. Details in `docs/runbook.md`,
+section 3; the Neo4j default start is measured again in branch 55.
 
 | | Measured |
 |---|---|
-| Memory | The containers' limits add up to 48 GiB. In use: about 18.8 GB at rest with the local model loaded, at most 19.6 GB while answering. With `IFP_LOCAL_ROUTE=stub` the two models (about 6 GB) stay idle; below about 24 GB for Docker, use it |
+| Memory | The containers' limits add up to 73.0 GiB since phase H (48 GiB when measured). In use when measured: about 18.8 GB at rest with the local model loaded, at most 19.6 GB while answering. With `IFP_LOCAL_ROUTE=stub` the two models (about 6 GB) stay idle; below about 24 GB for Docker, use it |
 | Disk | About 14.6 GB in all: 5.3 GB of base images, 1.7 GB of the platform's images, 1.75 GB of build cache, 5.9 GB of volumes (2.7 GB of them the models). Give Docker at least 30 GB free |
 | From nothing on a new machine | About 13.6 minutes: base images 96 s, build 201 s, first start 518 s (of which the model download 282 s; depends on the internet line) |
 | A later start | 342 s with the local model, 261 s with the stub |
 | Answers with the local model | The first answer after a start about a minute (the model reads its instructions); then about 10 s (9.1 s mean, 10.2 s slowest over ten) |
 | Internet | First start only: the base images and 2.6 GB of models |
 
-The start prints a warning when Docker has less than 32 GB of memory or 30 GB of free disk, and
-goes on. Not measured: macOS, Linux without Docker Desktop, a machine without swap.
+The start prints a warning when Docker has less than 73 GB of memory, fewer than 5 processors or
+30 GB of free disk, and goes on. Not measured: macOS, Linux without Docker Desktop, a machine without swap.
 
 Docker Desktop: companies above a certain size need a paid Docker subscription to use it. Check
 Docker's current terms. Docker Engine on Linux has no such condition.
@@ -211,7 +215,7 @@ how the levels fit together.
 | `data-products/` | The data sets each team publishes, with their contracts and the generators of the demo data. |
 | `policy/` | Walls, roles and their agents, purposes, model routing, caps, and the policy engine's rules. |
 | `compiler/` | Derives every file under `generated/` from the ontology, the contracts and the policy. |
-| `generated/` | What the compiler writes: Ontop mappings, query templates, OpenAPI and MCP files, the policy bundle. |
+| `generated/` | What the compiler writes: the compiled Cypher templates, the graph label map, OpenAPI and MCP files, the policy bundle. |
 | `services/` | The in-house services: ask, query API, sessions, audit, projection builder, model gateway, ingest, oversight and more. |
 | `agents/` | The agent runtime and the five agents. |
 | `portal/` | The portal: its API (`portal/api`) and web application (`portal/web`, React with Mantine). |

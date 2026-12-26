@@ -22,6 +22,12 @@ This is the design of the first build of the investment federated platform, **as
   the word "fix".
 - The owner's 22 answers are treated as settled. Section 11 lists only the choices made here and the points
   the owner has not yet been asked.
+- **Phase H (drawing 07, revision 7, accepted 2026-12-25; [decisions.md](decisions.md) 4a) changed how the graph
+  is served.** The first build served it as a virtual graph through Ontop (decision D3); phase H replaced that
+  by Neo4j Community and Graph Data Science, one Neo4j slot per live build, and branch 54 removed Ontop. This
+  page describes the Neo4j design. Drawings 04 to 06 are replaced by drawing 07 where they show serving.
+  Sections 10, 11 and 13 keep the first build's comparison, questions and judging as a record: a row there
+  that names Ontop describes the first build.
 
 **Terms (each defined once)**
 
@@ -43,13 +49,14 @@ This is the design of the first build of the investment federated platform, **as
 - **Time pair**: as-of (when a fact is true in the world) plus known-at (when the source made it available).
 - **Build**: one frozen set of tables (with its vectors) made for one agent, one wall scope, one region and one
   time pair. **Live build**: a build being served. **Manifest**: the record of what a build was made from.
-  **Slot**: one standing Ontop container that serves exactly one live build at a time.
-- **Virtual graph**: a graph view computed on demand from ordinary tables. **SPARQL**: the standard query
-  language for data described by an ontology. **Ontop**: the open-source translator that turns SPARQL into SQL.
-  **Mapping**: the file saying which table columns become which ontology terms. **Lens**: Ontop's declaration
-  of a view and its keys, needed where the database cannot tell Ontop the keys. **Supervisor**: the small
-  in-house program inside the Ontop image that is its only door.
-- **Query template**: a pre-approved query with typed blanks. **Semantic contract** ("contract"): per caller,
+  **Slot** (a **Neo4j slot**): one standing container that serves exactly one live build at a time, in its
+  own Neo4j instance.
+- **Neo4j Community**: the open-source graph database (GPLv3). **GDS**: Graph Data Science, Neo4j's library
+  of graph algorithms (communities, similarity, paths, embeddings). **Cypher**: Neo4j's query language.
+  **Label map**: the compiler's file saying which ontology terms become which Neo4j labels, relationship
+  types and properties. **Supervisor**: the small in-house program inside the slot image that is its only
+  door; Neo4j itself listens on the container's loopback only.
+- **Query template**: a pre-approved query with typed parameters, compiled to Cypher and run by id. **Semantic contract** ("contract"): per caller,
   the ontology terms and templates it may use, with freshness and quality guarantees.
 - **OpenAPI**: the standard machine-readable description of an HTTP interface. **MCP**: the standard way to
   offer tools to an AI agent.
@@ -81,16 +88,17 @@ This is the design of the first build of the investment federated platform, **as
 1. **Shape.** ONE Compose project named `ifp`. The root file `compose.yaml` includes three files: a small
    global part (front door, Keycloak) and one part per regional cell (EU, US). `docker compose up --build`
    from the repository root starts everything. Only the front doors publish ports, on `127.0.0.1`.
-2. **Choice 1 - PostgreSQL 18 is the only data engine** (graph tables, per-build copies, vectors with pgvector,
+2. **Choice 1 - PostgreSQL 18 holds every record** (graph tables, per-build copies, vectors with pgvector,
    ticks), on six small servers per cell so that the network, not only a grant, separates record, serving,
-   live, platform, audit and portal data. No graph database, no triple store (decision D3).
-3. **Choice 2 - live Ontop from a fixed pool of slots.** One running Ontop container per live build,
-   re-pointed by the builder; no container may control Docker. The demo data set starts **8 builds per cell,
-   each on its own slot**; the cap is **10 slots per cell** (8 standing + 2 spare). With the two steward
-   endpoints that is **10 running Ontop translators per cell, 20 in all**, 1 GB limit each*. Per cell 12
-   containers are declared from the Ontop image (10 pool slots + 2 steward endpoints; section 7.6). Each slot
-   has a supervisor that admits only a session whose agent, wall scope and region equal the slot's
-   assignment.
+   live, platform, audit and portal data. PostgreSQL stays the system of record and the staging copy of
+   every build; the builds are served from Neo4j (choice 2).
+3. **Choice 2 - one Neo4j slot per live build, from a fixed pool** (drawing 07; decisions 4a). Each live build
+   is loaded into its own Neo4j Community instance with GDS, re-pointed by the builder; no container may
+   control Docker. The demo data set starts **8 builds per cell, each on its own slot**; the pool is **10
+   slots per cell** (8 live + 2 spare), all inside the cap, 2,048 MiB each; an idle slot runs no Java. Each
+   slot has a supervisor that admits only a session whose agent, wall scope and region equal the slot's
+   assignment, and runs only compiled templates by id. The steward route reads two steward copies of the
+   record on four Neo4j steward instances per cell (1,152 MiB each; section 7.6).
 4. **Choice 3 - people enter through a platform-owned "ask" service, not through Django.** React -> Django
    (BFF) -> ask service -> one agent container -> query API and LLM gateway. Django never holds a session
    token, a store credential or a route to data; answers are stored once, in the audit store.
@@ -107,7 +115,10 @@ This is the design of the first build of the investment federated platform, **as
    to leak.
 8. The default start is the owner's whole first build: both cells, five agents, the local model, the tick
    stream, the steward route, the door for other systems and cross-region totals. The memory limits add up to
-   exactly 48 GiB (49,152 MiB; `docs/contracts/topology.yaml`), with a stated minimum of 32 GB of memory and 30 GB of disk for Docker. Measured in branch 37 (`docs/runbook.md`): about 19 GiB in use with the real local model, about 14.6 GB of disk.
+   exactly 73.0 GiB (74,752 MiB; `docs/contracts/topology.yaml`), with a stated host figure of 73 GB of memory
+   for Docker (accepted by the owner on 2026-12-25) and 30 GB of disk. Measured in branch 37, before drawing 07
+   (`docs/runbook.md`): about 19 GiB in use with the real local model, about 14.6 GB of disk; branch 55
+   measures the Neo4j default start again.
 9. Growth to the fuller "Option B" of drawing 05 is one adapter at a time behind named interfaces (section 9);
    what this build proves and does not prove is stated there.
 
@@ -118,7 +129,7 @@ This is the design of the first build of the investment federated platform, **as
 Owners: **platform** = the platform team; **portal team** = the part of the platform team that owns the web
 application; agent containers belong to the named agent team; data-domain teams and compliance own content
 (files), not containers. Memory is the limit of `docs/contracts/topology.yaml` in MiB, not measured use; the
-limits of everything that keeps running add up to exactly 49,152 MiB (48 GiB). Networks are defined in
+limits of everything that keeps running add up to exactly 74,752 MiB (73.0 GiB). Networks are defined in
 section 7.2. Where this page and the contracts differ, the contracts are right.
 
 **Names.** In the Compose files every cell service carries the cell suffix (`query-api-eu`, `query-api-us`);
@@ -129,7 +140,7 @@ every cell network and volume carries the cell prefix (`eu-control`, `eu-record-
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* | Profile |
 |---|---|---|---|---|---|---|---|---|
-| `preflight` (job) | First job. Reads the memory and disk Docker really has; prints a plain warning below the stated minimum (32 GB memory, 30 GB disk) | Python | platform | none | Nothing | - | 64 MiB | default |
+| `preflight` (job) | First job. Reads the memory and disk Docker really has; prints a plain warning below the stated minimum (73 GB memory, 5 processors, 30 GB disk) | Python | platform | none | Nothing | - | 64 MiB | default |
 | `volumes-init`, and per cell `volumes-init-<cell>` (jobs) | First job. Creates every shared volume and hands it to user and group id 10001, which every in-house image runs as | shell | platform | none | The shared volumes | - | 64 MiB each | default |
 | `python-base`, `agent-runtime` (jobs without work) | The one shared base image `ifp/python-base`: Python 3.13 with the shared library installed. Every in-house image starts from it. `agent-runtime` is the same for the agent runtime image `ifp/agent-runtime`. Each is a Compose job whose container runs `true`: it exists so that Compose builds the two base images before the images that start from them | `python:3.13-slim` | platform | none | - | - | 16 MiB each | default |
 | `edge` | The front door for people. Plain HTTP on `127.0.0.1`: port 8080 serves the EU web application and passes `/api/` to the EU portal; 8081 does the same for the US; 8082 forwards **only the realm's sign-in paths** to Keycloak | Caddy 2.11 with the React build copied in | platform | `public`, `id-front`, `eu-edge`, `us-edge`, `edge-dev`, `welcome` | Nothing | - | 64 MiB | default |
@@ -158,8 +169,8 @@ every cell network and volume carries the cell prefix (`eu-control`, `eu-record-
 | `session-service-<cell>` | Checks Keycloak tokens, reads entitlements from them, issues the session token bound to ONE wall scope, one run and one conversation; records session closure; checks both people's tokens and a recent sign-in for two-person approvals (fix D5) | In-house, FastAPI | platform (security) | `<cell>-control`, `<cell>-id-session`, `<cell>-platform-db`, `<cell>-systems`, `<cell>-xr` | Sessions and approvals in `platform-db`; signing key in the keys volume | token part of **EP3** (and of EP4) | 160 MiB |
 | `opa-<cell>` | Answers "may this caller do this?" from written rules; no answer means refusal. Also confirms, with a separately written rule, that the requested wall scope is within the person's entitlements (fix D3) | Open Policy Agent 1.23.3 in a derived image: policy baked in, read-only, with a health probe | platform; rules reviewed by compliance | `<cell>-control` | Nothing | decision point for EP2, EP3, EP4 | 96 MiB |
 | `registry-api-<cell>` | Dynamic state only (fix H1): which builds are live, which slot serves which build, the build-request queue, the query-time restrictions (deny list). Entries carry the walls of what they describe and are filtered by the caller's wall scope; only the query API may read the deny list (fix B3) | In-house, FastAPI | platform | `<cell>-control`, `<cell>-platform-db` | Database `registry` in `platform-db` | supports EP2, EP3 | 160 MiB |
-| `query-api-<cell>` | The only way to data, **for agents**. One OpenAPI operation and one identical MCP tool per approved template; checks token and policy, picks the build, runs an identity probe, fills the template, applies restrictions, signs the envelope, writes the audit records | In-house, FastAPI + the official MCP Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db`, `<cell>-embed`, `<cell>-live-db`, `<cell>-xr` | No data of its own; per-build read-only credentials (volume written by the builder); its signing key | **EP3** | 256 MiB |
-| `steward-query-<cell>` | The same image with other settings (fix C4): the steward route. It is the only caller of the two steward Ontop endpoints and is on no agent network | same image | platform | `<cell>-control`, `<cell>-steward` | as above | **EP3** (steward route) | 160 MiB |
+| `query-api-<cell>` | The only way to data, **for agents**. One OpenAPI operation and one identical MCP tool per approved template; checks token and policy, picks the build, runs an identity probe, encodes the parameters and sends the compiled template by id to the build's Neo4j slot (with the expanded deny list for traversals and algorithms), applies restrictions, signs the envelope, writes the audit records | In-house, FastAPI + the official MCP Python SDK | platform | every `<cell>-agent-...` network, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db`, `<cell>-embed`, `<cell>-live-db`, `<cell>-xr` | No data of its own; per-build read-only credentials (volume written by the builder); its signing key | **EP3** | 256 MiB |
+| `steward-query-<cell>` | The same image with other settings (fix C4): the steward route: free-form read-only Cypher on the two steward copies (four Neo4j steward instances), behind four guards. It is their only caller and is on no agent network | same image | platform | `<cell>-control`, `<cell>-steward` | as above | **EP3** (steward route) | 160 MiB |
 | `systems-query-<cell>` | The same image with other settings (fix C4): the door for other internal systems. Serves the "no wall" scope only (fix G1) | same image | platform | `<cell>-control`, `<cell>-systems`, `<cell>-serving`, `<cell>-serving-db` (not on `<cell>-embed`: a system's operations need no text search) | as above | **EP3** (systems route) | 160 MiB |
 | `xregion-query-<cell>` | The same image with other settings: the fourth instance. It answers the cross-region broker, and only it, with aggregate-only envelopes (totals over groups; decision Q4). It is on no agent network and no steward network | same image | platform | `<cell>-xr`, `<cell>-control`, `<cell>-serving`, `<cell>-serving-db` | as above | **EP3** (cross-region route) | 160 MiB |
 | `oversight-service-<cell>` | Steward and oversight actions (fix C4): requesting and approving an all-walls steward session, adding or removing a restriction, approving an erasure, looking up an audit reference. Every action needs two different people (fix D5) | In-house, FastAPI | platform (security), under compliance | `<cell>-control` only (the portal reaches it only through a thin pass-through in `ask-service`, which forwards the request and the person's token unchanged and keeps no oversight state) | Nothing of its own: approvals and steward sessions are kept by `session-service`, restrictions by `registry-api`, every action by `audit-service` | supports EP3 | 128 MiB |
@@ -169,7 +180,7 @@ every cell network and volume carries the cell prefix (`eu-control`, `eu-record-
 
 ### 2.4 Cell part - agent zone (team-owned, treated as untrusted)
 
-One container per agent **and** wall scope (fix A1), declared up front like the Ontop slots:
+One container per agent **and** wall scope (fix A1), declared up front like the slots:
 `agent-<agent>-<scope>-<cell>`. A container only ever serves one wall scope and sits on its own network.
 For the demo data that is 8 containers per cell. The scope parts of the names below are examples; the
 Compose renderer fixes them*.
@@ -193,11 +204,12 @@ reserved (section 9).
 
 | Name | What it does | Technology | Owner | Networks | Stores what, where | EP | Memory* |
 |---|---|---|---|---|---|---|---|
-| `ontop-slot-01-<cell>` ... `ontop-slot-10-<cell>` | One translator per live build: SPARQL in, SQL out. Each slot is pointed at exactly one build and signs in to the database as that build's own user. **The supervisor is the only listener** (fix C1): it checks the caller's service assertion and the session token against the slot's assignment, then forwards to Ontop, which listens on the container's loopback only. An idle slot runs a tiny loop and no Java | Ontop 5.5.0 (pinned by fingerprint) + PostgreSQL driver + the in-house supervisor (Python), as one derived image | platform | `<cell>-serving` (in), `<cell>-serving-db` (out) | Nothing; its assignment in the slots volume | back end of EP3; the supervisor's admission check and one database user per build are the independent barriers | 1024 MiB each (Java heap 384 MB); an idle slot runs no Java and uses far less |
+| `neo4j-slot-01-<cell>` ... `neo4j-slot-10-<cell>` | One Neo4j instance per live build (8 live, 2 spare). The builder exports the locked build's staging tables into the slot's hand-off folder; the supervisor imports them, writes FastRP once, restarts the database read-only and checks the `:Build` node. **The supervisor is the only listener** (fix C1, carried over): it checks the caller's service assertion and the session token against the slot's assignment, then runs the compiled template of the requested id with the parameters bound; Neo4j listens on the container's loopback only. An idle slot runs no Java | Neo4j 5.26.35 Community (pinned by fingerprint) + GDS 2.13.16 (by checksum) + the in-house supervisor (Python), as one derived image `ifp/neo4j-slot` | platform | `<cell>-serving` only (it reads no database) | its own data volume (the loaded build); its assignment and the export in its sub-path of the slots volume | back end of EP3; the supervisor's admission check, compiled templates by id and the `:Build` match in every query are the independent barriers | 2048 MiB each (heap 768 MiB, page cache 64 MiB); an idle slot runs no Java and uses far less |
 | `serving-db-<cell>` | Holds the build tables agents read and their vectors | `ifp/postgres` (PostgreSQL 18 + pgvector); `max_connections` 200, shared memory 256 MB (fix C2) | platform | `<cell>-serving-db` | One schema and one database user per build; volume | backs EP2, EP3 | 768 MiB |
 | `live-db-<cell>` | Holds the latest tick values, apart from the build tables (fix C3) | `ifp/postgres` | platform | `<cell>-live-db` | Table of latest values under row-level security; volume | backs EP1 (ticks), EP3 | 128 MiB |
 | `embedding-<cell>` | Turns text into vectors; one shared local model so build and search always match | Hugging Face text-embeddings-inference, CPU image `cpu-1.10`; model `BAAI/bge-small-en-v1.5` (384 dimensions) | platform | `<cell>-embed` | Reads the shared `models` volume, read-only | - | 768 MiB |
-| `ontop-steward-<cell>`, `ontop-steward-allwalls-<cell>` | Free-form read-only SPARQL over the record tables in place: the first sees rows behind no wall only; the second sees every row of the cell and is used only for approved all-walls sessions (decision Q3). Same supervisor; the all-walls one also requires the approval claim and its expiry | Same derived Ontop image | platform | `<cell>-steward` (in), `<cell>-record-steward` (out: their own network to the record database, apart from the ingestion network) | Nothing | back end of EP3's steward route | 1024 MiB each; both run in the default start, outside the pool of slots |
+| `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>`, `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` (steward zone) | Free-form read-only Cypher over two steward copies of the record: the `steward_ro` copy holds rows behind no wall only; the `steward_allwalls` copy holds every row of the cell and the quarantine and is used only for approved all-walls sessions (decision Q3). Each copy has an active and a standby instance; `steward-query` sends new queries to the ready one with the newer load stamp. Same supervisor in steward mode; the all-walls instances also require the approval claim and its expiry. No GDS loaded | The slot image `ifp/neo4j-slot` | platform | `<cell>-steward` only | its own data volume; the copy in its sub-path of the copy volume | back end of EP3's steward route | 1152 MiB each; all four run in the default start, outside the pool of slots |
+| `steward-loader-ro-<cell>`, `steward-loader-allwalls-<cell>` (jobs, steward zone) | Read the record as their one role (`steward_ro` or `steward_allwalls`) after each ingest batch and write a copy into the sub-path that holds the older copy | Python, `ifp/steward-loader` | platform | `<cell>-record-steward` | the copy volumes | - | 256 MiB each (jobs) |
 
 ### 2.6 Cell part - record zone (platform-owned; the system of record)
 
@@ -242,12 +254,13 @@ All of these are part of the default start (they were optional profiles in the f
 (`lake`), the goal-driven agent (`goal`). See section 9.
 
 **Counts** (from `docs/contracts/topology.yaml`, checked against the rendered Compose files by a test).
-Global: 4 standing containers and 7 jobs. One cell: 49 standing containers - 2 in the portal zone, 10 in the
-access zone, 8 agents, 13 in the serving zone (10 slots, the serving database, the live database, the
-embedding server), 1 in the record zone, 4 for the tick stream, 4 on the steward route, 3 for other systems,
-3 in the audit zone, 1 for cross-region totals - and 6 jobs. In all 121 containers: 102 keep running, 19 are
-jobs that exit. Of the standing ones, 12 per cell come from the Ontop image, and 10 per cell can run an Ontop
-translator at a time: 20 in all (section 7.6).
+Global: 4 standing containers and 7 jobs. One cell: 51 standing containers - 2 in the portal zone, 10 in the
+access zone, 8 agents, 13 in the serving zone (10 Neo4j slots, the serving database, the live database, the
+embedding server), 1 in the record zone, 4 for the tick stream, 6 on the steward route (`steward-query`,
+`oversight-service`, the four steward instances), 3 for other systems, 3 in the audit zone, 1 for
+cross-region totals - and 8 jobs (the two steward loaders among them). In all 129 containers: 106 keep
+running, 23 are jobs that exit. Of the standing ones, 14 per cell come from the Neo4j slot image: the 10
+slots (8 loaded, 2 idle spares with no Java) and the 4 steward instances (section 7.6).
 
 ---
 
@@ -259,7 +272,7 @@ Every database container uses one derived image, `ifp/postgres`, built from `pgv
 full PostgreSQL 18 with the vector add-on), so thirteen servers cost memory, not disk. On first start the
 image's own scripts create **that server's roles and databases only**, selected by the setting `IFP_DB_ROLE`
 (fix C6). There is no shared administrator job with a route to every database. PostgreSQL 18, not 19: version
-19 is one month old and Ontop 5.5.0 predates it.
+19 is one month old.
 
 **Who creates tables.** Each service owns its tables and applies its own numbered SQL migrations at start
 (one helper in the shared library, guarded by a database advisory lock so two starts cannot collide). Record
@@ -270,7 +283,7 @@ supported reset is `docker compose down -v` and a fresh start.
 | Data | Engine and place | Who may write | Who may read |
 |---|---|---|---|
 | **Knowledge-graph tables** and the core graphs (named groups of these tables) | `record-db`, schema `rec`: one append-only table per class and per relation. Every row carries `walls` (a set, `text[]`; empty = behind no wall), `residency`, `valid_from`, `valid_to`, `known_at`, `recorded_at`, `source` | user `ingest_writer`: INSERT only; a trigger blocks UPDATE and DELETE | `builder_reader` under forced RLS keyed to the build's wall scope (3.3); `steward_ro` (rows behind no wall); `steward_allwalls` (enabled only inside an approved window) |
-| **Per-build tables** | `serving-db`, one schema per build (`b_<random id>`): in-scope nodes and edges (each still carrying `walls`), weights, derived edges, scores, reach along named relation chains, the build's tick slice, a one-row identity table and the manifest. Plain primary and foreign keys | the builder, until publish; then nobody: the tables are owned by a role that cannot sign in (fix C7; decision D10 "copied, then locked") | exactly one database user, `r_<build id>`, with SELECT only |
+| **Per-build tables** (the staging copy of each build; the Neo4j slot loads it) | `serving-db`, one schema per build (`b_<random id>`): in-scope nodes and edges (each still carrying `walls`), weights, derived edges, scores, reach along named relation chains, the build's tick slice, a one-row identity table and the manifest. Plain primary and foreign keys | the builder, until publish; then nobody: the tables are owned by a role that cannot sign in (fix C7; decision D10 "copied, then locked") | exactly one database user, `r_<build id>`, with SELECT only |
 | **Vectors** | `serving-db`, a `chunk` table with a pgvector column inside the build's own schema; created and dropped with the build | as above | the same one user |
 | **Ticks and series** | History in `record-db`, schema `ts`, tables partitioned by month, append-only, same tags on every value. A per-build slice at the build's time pair in the build schema | `ingest_writer` (batch), `tick_writer` (stream) | build users (their slice); the builder |
 | **Latest tick values** | `live-db`: one table under forced RLS. The rule maps the reading session's wall scope, set per transaction by the query API, to the rows whose `walls` are within it | `tick_writer` only | `query-api` only, as a read-only user |
@@ -280,46 +293,56 @@ supported reset is `docker compose down -v` and a fresh start.
 | **Audit** | `audit-db`: hash-chained events; prompts, questions, answers and envelopes encrypted per person; key table. Latest hash also appended to the anchor volume | user `audit_writer`: INSERT only, used only by `audit-service` | `audit-service` |
 | **Portal data** | `portal-db`: web sessions, conversation index (pointers, a generated content-free title: agent, context, date), feedback (rating + category), pinned answers (pointers). **No answer text, no facts, no prompts, nothing a user types** | `portal` | `portal` |
 | **Identity and entitlements** | `identity-db` (global), Keycloak's own tables: people, job roles, group membership per mandate and restricted list, regions; client applications for the portal and each registered system | `keycloak` | `keycloak` |
-| **Generated files** | Committed under `generated/` and **baked into the images that use them at build time** (fix H1): Ontop mappings and steward lenses, per-contract OpenAPI documents and MCP tool lists, table migrations, data checks, policy data | the schema compiler, run by a developer; a test fails if regenerating changes anything | the images |
-| **Hand-off files** | Volumes: slot assignments, per-build credentials, public keys. Written to a temporary name, then renamed, so a reader never sees half a file | the builder; `keys-init` | mounted read-only elsewhere |
+| **Generated files** | Committed under `generated/` and **baked into the images that use them at build time** (fix H1): the compiled Cypher templates and the graph label map, the builder's export plans and the steward export, per-contract OpenAPI documents and MCP tool lists, table migrations, data checks, policy data | the schema compiler, run by a developer; a test fails if regenerating changes anything | the images |
+| **Hand-off files** | Volumes: slot assignments (with the slot's Neo4j password) and build exports, steward copies, per-build credentials, public keys. Written to a temporary name, then renamed, so a reader never sees half a file | the builder; `keys-init` | mounted read-only elsewhere |
 
 No object store, vector database, time-series database, search engine or cache runs in this build. The one
 message broker is Kafka, for the tick replay.
 
 **Why six database servers per cell and not one.** In Compose the network is the only wall that can be drawn
 around a server. With separate servers the portal has no route to any platform table, the query API and the
-Ontop slots have no route to the record tables (they can reach only copied build rows), the tick consumer has
+Neo4j slots have no route to the record tables (the query API reaches only copied build rows; a slot reaches no database at all), the tick consumer has
 no route to the build tables, and nothing but `audit-service` has a route to the audit trail.
 
-### 3.2 How decision D3 (virtual graph through Ontop) is honoured
+### 3.2 How the graph is served (drawing 07; decision D3 replaced by decisions 4a)
 
-- The knowledge graph and every projection are **ordinary PostgreSQL tables**. No graph database, triple store
-  or graph add-on is installed in any profile. Nothing is exported or loaded as triples.
-- Every graph question is an **approved SPARQL template written in ontology terms**. At question time the
-  query API fills it in and sends it to the supervisor of the live Ontop slot of that build; Ontop translates
-  it to SQL and runs it on that build's tables (decision D11: live, one Ontop per live build).
-- Ontop takes SPARQL as text, so parameter values are written into text. The query API therefore fills
-  templates only through strict typed encoders (one per parameter type), and injection attempts are test cases.
-- Ontop is read-only, keeps no data, has no published port, listens on its container's loopback only and sits
-  on internal networks only (decision D14). Its exact version is pinned by image fingerprint; known security
-  alerts are written down as accepted in `docs/accepted-risks/ontop.md`.
-- PostgreSQL is the one back end where Ontop reads primary and foreign keys from the database by itself. Build
-  tables are real tables with real keys, so the compiler emits lenses only for the steward route, which reads
-  views over the bitemporal record tables.
-- Graph algorithms (ranking, communities, similar-item edges, reach along relation chains) run in the builder
-  at build time, in memory, and are written back as tables. Chain depth is set per chain by each agent team in
-  its projection spec, inside a platform cap on rows per build (decision D16). Projection specs and mappings
-  are data only: declarative, checked against a schema, with no SQL or code fragments; a new algorithm needs a
-  platform release.
-- Three kinds of read are plain SQL under the same build user and are separate operations of the query API,
-  as in drawing 05: vector search, series values, latest values. Catalog look-ups go to `catalog-api`, filtered
-  by the session's wall scope.
-- **Fallback kept alive (decision D14):** "translate at build time". At publish the builder can ask the slot
-  for the SQL of each template (Ontop's development endpoint `/ontop/reformulate`) and store it; a
-  per-contract switch lets the query API run that stored SQL directly. Turning inlined constants back into
-  typed parameters is our own design and untested*; it is rehearsed in a test on the first-slice templates.
-  The stored SQL is a translation kept for reuse, not a cache of results.
-- What D3 still costs, unchanged: no paths of unknown length, no graph computation at question time.
+- The record and every build's staging copy are **ordinary PostgreSQL tables**. The first build read them as a
+  virtual graph (decision D3); on 2026-12-25 the owner accepted drawing 07 instead ([decisions.md](decisions.md)
+  4a), and branch 54 removed the virtual graph. Each live build is now loaded into **its own Neo4j Community
+  instance with GDS**, a Neo4j slot, after it is locked; the staging schema stays the load source and serves
+  the plain SQL reads below.
+- Every graph question is an **approved template**: a look-up or a traversal written by the agent's team in
+  parameterised Cypher, or an algorithm template (a subgraph type, an algorithm and its parameters) whose
+  Cypher the compiler writes. The compiler parses and checks each template against the contract (only
+  contract terms, no write clause, no procedure outside the list), inserts the `:Build` match into every text
+  and the `$deny` filter on every node of a traversal or algorithm, and bakes the compiled templates into the
+  images (`docs/contracts/generated-layout.md`).
+- At question time the query API encodes each parameter through its strict typed encoder and sends the
+  template **id** with the values to the supervisor of the build's slot (`POST /v1/run`). The supervisor binds
+  them as Cypher parameters: values are never written into query text, and a body that carries Cypher text is
+  refused. Injection attempts are test cases.
+- Neo4j is read-only after its load, keeps only the one build, has no published port, listens on its
+  container's loopback only and sits on `<cell>-serving` only, where it reaches no database. Its image is pinned
+  by fingerprint and GDS by checksum; licences and accepted alerts are written down in
+  `docs/accepted-risks/neo4j.md`. No `ifp/*` image is pushed (decisions 4a, GPLv3 inside one legal entity).
+- **Graph computation at question time** (what D3 had left out): reach and paths of unknown depth (traversals,
+  stepwise or bounded, within a node cap) and algorithms (communities, similarity, paths) through GDS, inside a
+  size rule and a time budget of 20 s, single-threaded with a fixed seed so that two loads of one build give
+  the same answer. FastRP embeddings are written once, at load, with a fixed seed. The query API expands the
+  restriction list on the build's staging tables and sends it as the deny list, so a restricted entity is
+  removed from every node a traversal or algorithm touches.
+- Build-time steps (weights, derived edges, scores, reach along named relation chains) still run in the
+  builder, in memory, and are written back as tables. Chain depth is set per chain by each agent team in its
+  projection spec, inside a platform cap on rows per build (decision D16). Projection specs are data only:
+  declarative, checked against a schema, with no SQL or code fragments; a new algorithm needs a platform
+  release.
+- Three kinds of read are plain SQL under the same build user on the staging schema and are separate
+  operations of the query API, as in drawing 05: vector search, series values, latest values (`live-db`). The
+  SQL identity probe runs before every operation. Catalog look-ups go to `catalog-api`, filtered by the
+  session's wall scope.
+- There is no fall-back to another engine: the "translate at build time" fall-back of decision D14 went with
+  Ontop. What drawing 07 costs: each build is loaded once more (an import, FastRP and two JVM starts, about 74
+  to 85 s at the row cap, measured in branch 40), 2,048 MiB per slot, and a rollback is a full reload.
 
 ### 3.3 Walls, time and audit enforced in the database, not only in code
 
@@ -348,9 +371,10 @@ no route to the build tables, and nothing but `audit-service` has a route to the
   2. The **query API** runs an explicit identity probe per request against the build's one-row identity table
      (build id, agent, wall-scope id, region) and refuses on mismatch. A mismatch is a refusal with a reason
      and an alarm, never an empty answer. The same probe guards vector search and series reads.
-  3. The **Ontop supervisor's admission check** (fix C1) compares the session token with the slot's assignment
-     without relying on the query API having routed correctly. This is the independent barrier that drawing 05
-     asked for.
+  3. The **slot supervisor's admission check** (fix C1, carried over to the Neo4j slot) compares the session
+     token with the slot's assignment without relying on the query API having routed correctly, and every
+     compiled Cypher text holds the `:Build` match, which the supervisor also checks every 30 s. This is the
+     independent barrier that drawing 05 asked for.
 - **Point-in-time.** Record tables are append-only; a restatement is a new row with a later `known_at`. A
   build is pinned to one time pair and a recorded cut-off; the selection rule is one statement (rows known and
   received by the cut-off, valid on the as-of date, latest-known per entity). PostgreSQL 18's "no overlapping
@@ -405,7 +429,7 @@ Example: a risk analyst in the EU cell asks "Which factor exposures moved most t
 | 1 | Browser -> `edge` -> `portal-eu` | cookie `ifp_eu_session` + CSRF header | `POST /api/v1/turns` with the question, a context **id**, agent "automatic" (or a named agent) and time "latest" (or a time pair). | - | The question in the thread; "Checking your access" |
 | 2 | `portal-eu` -> `ask-service-eu` | the portal's service assertion + the person's Keycloak access token, narrowed by Keycloak's standard token exchange so that only this cell's platform accepts it. **Every** portal call carries it - also the event stream, cancel, follow-up and reopen (fix B1) | Django passes the request on unchanged. It decides nothing. `ask-service` creates the turn: a random id of at least 128 bits, with its owner and context stored. | `question.received`: person, context id, question text (encrypted). If it cannot be written the question is refused. | - |
 | 3 | inside `ask-service` (uses `embedding`) | - | **Routing** (owner's answer on routing): proposes one agent from the person's job role, simple rules and a similarity match against each agent's test questions, among agents with a live build for this context. No model call. A named agent skips this. | part of the next event | "Risk agent will answer - change" with a one-line reason |
-| 4 | `ask-service` -> `session-service` -> `opa` | service assertion + the person's Keycloak token | The session service checks the Keycloak token (signature, issuer, intended recipient, that the portal obtained it, expiry); reads the claims (job roles, mandates, restricted lists, regions); looks up the named wall scope behind the context id; checks every wall in it is among the person's claims. It then passes the claims and the requested scope to `opa`, which confirms with its own rule that the scope is within the entitlements (fix D3) and that this role may use this agent for this purpose in this region. If yes it issues the **session token** for this one turn: person, agent, ONE wall scope, region, purpose, **one run id, one conversation id and the keyed hash of the question** (fix A4), valid about 10 minutes, accepted only by the query API, the LLM gateway and the Ontop supervisors. | `session.opened` with the policy decision id | "Access confirmed: Mandate M-EU-001". On refusal: a plain reason and who to ask |
+| 4 | `ask-service` -> `session-service` -> `opa` | service assertion + the person's Keycloak token | The session service checks the Keycloak token (signature, issuer, intended recipient, that the portal obtained it, expiry); reads the claims (job roles, mandates, restricted lists, regions); looks up the named wall scope behind the context id; checks every wall in it is among the person's claims. It then passes the claims and the requested scope to `opa`, which confirms with its own rule that the scope is within the entitlements (fix D3) and that this role may use this agent for this purpose in this region. If yes it issues the **session token** for this one turn: person, agent, ONE wall scope, region, purpose, **one run id, one conversation id and the keyed hash of the question** (fix A4), valid about 10 minutes, accepted only by the query API, the LLM gateway and the slot supervisors (session audience `graph-slot`). | `session.opened` with the policy decision id | "Access confirmed: Mandate M-EU-001". On refusal: a plain reason and who to ask |
 | 5 | `ask-service` -> `llm-gateway-eu` | service assertion + session token | **Opens the run at the gateway** (fix A2) with the recorded question and, for a follow-up, history that `ask-service` has rebuilt from stored answers under today's entitlements and restrictions (fix A5). The gateway now holds the transcript of this run. | `run.started` | "Reading the latest view" |
 | 6 | `ask-service` -> `agent-risk-m001-eu` | service assertion + session token | Starts the agent on this run with the question and the time pair. The container serves this one wall scope only. | - | - |
 | 7 | Browser -> `portal-eu` -> `ask-service` | cookie; upstream the service assertion + the person's token | The browser opens `GET /api/v1/turns/{id}/events` (SSE). `ask-service` checks that the token's person owns the turn and refuses any other reader. Django relays events and keeps nothing. | - | Live status line |
@@ -413,7 +437,7 @@ Example: a risk analyst in the EU cell asks "Which factor exposures moved most t
 | 9 | `llm-gateway-eu` -> model | none (stub, local model) or the vendor API key through `llm-egress-eu` (hosted model) | The gateway asks `opa` and applies the decision-Q6 rule (section 5.3): this session is walled, so only the **local model in this cell** is permitted; if it is not available the call is **refused**, never sent elsewhere. | included in 8 | On refusal: "no model is permitted for this data in this region" |
 | 10 | `agent-risk-m001-eu` -> `query-api-eu` | session token + service assertion | The step asks for a tool; the agent calls the matching operation (`POST /v1/risk/factor_exposure_changes`) with typed parameters. Wall scope, region and agent are read **from the token, never from parameters**. | - | "Looking up factor exposures" |
 | 11 | `query-api-eu` -> `session-service`, `opa`, `registry-api` | service assertion | Token check (signature, expiry, run id, **session not closed**). Policy check (caller, template, purpose, time pair). The approved template comes from the files baked into the image; the live build for (agent, wall scope, region, time pair) and the restrictions come from the registry. No build, a build staler than the contract allows, an out-of-contract term or no audit: **refused with the reason**, never an empty answer. | `query.opened`, before any data is read | Any refusal appears in the Withheld panel |
-| 12 | `query-api-eu` -> supervisor of `ontop-slot-n-eu` -> Ontop -> `serving-db-eu` | service assertion + session token to the supervisor; Ontop signs in to the database as **that build's own user** | The query API first runs the identity probe (3.3). The supervisor checks the assertion and that the token's agent, wall-scope id and region equal the slot's assignment, then forwards. Ontop turns the filled-in SPARQL template into SQL; PostgreSQL runs it on that build's tables only. | - | - |
+| 12 | `query-api-eu` -> supervisor of `neo4j-slot-n-eu` -> Neo4j (loopback) | service assertion + session token to the supervisor | The query API first runs the identity probe on the build's staging schema as **that build's own user** (3.3). The supervisor checks the assertion and that the token's agent, wall-scope id and region equal the slot's assignment, then runs the compiled template of the requested id with the encoded values bound as parameters. The slot holds that one build only, and every text matches its `:Build` node. | - | - |
 | 13 | `query-api-eu` -> agent | signed with the query API's key | Removes anything restricted since the build, shapes rows to the contract and returns an **envelope**: the facts, each with source data product, as-of, known-at, quality and freshness; build id, time pair and the build's "synthetic" stamp; contract, mapping and policy versions; the per-view withheld count; the audit record id. | `query.closed` with counts and keyed hashes | "Found 6 facts" (a count only; the facts appear with the answer) |
 | 14 | agent -> `llm-gateway-eu`, repeated | as 8 and 9 | The agent hands the signed envelopes back and asks for the next step. The gateway verifies each envelope (signature, this session, this run), adds it to the transcript and calls the model again. Anything that is not a signed envelope of this session is refused. The model writes the answer with numbered citations. | `model.opened` / `model.closed` per round | Status only |
 | 15 | `ask-service` -> `llm-gateway-eu` | service assertion + session token | **The answer of record is the final model output as recorded by the gateway** (fix A3). `ask-service` fetches it and the envelopes of the run from the platform side. The agent's own stream carried progress only; nothing the agent wrote reaches the user. `ask-service` checks every signature and session id itself and reconciles: every citation must point at a verified fact. | - | - |
@@ -486,11 +510,11 @@ opens the run (fix A5). Earlier turns never travel through the agent.
 | Holder | Holds | Does not hold |
 |---|---|---|
 | Browser | one session cookie, one CSRF token | any token |
-| `portal` | the person's Keycloak tokens (5-minute access tokens), its own service key, its client secret, the `portal-db` password | any session token; any store, Ontop or model credential; any route to them |
+| `portal` | the person's Keycloak tokens (5-minute access tokens), its own service key, its client secret, the `portal-db` password | any session token; any store, slot or model credential; any route to them |
 | `ask-service` | the per-turn session token, its service key | any store or model credential |
 | an agent container | the per-turn session token of ONE wall scope, its own service key | everything else; any token of another scope |
 | `query-api` | read-only credentials of live builds, its signing key | the record tables; the model key |
-| an Ontop slot | one build's database user; the public keys to check tokens | any other build |
+| a Neo4j slot | one build, loaded into its own Neo4j; that Neo4j's password (in its assignment only); the public keys to check tokens | any other build; any database credential |
 | `llm-gateway` | the run transcript; the vendor API key if supplied | any store credential |
 | `audit-service` | `audit-db` password, chain key, payload master key | - |
 
@@ -594,7 +618,7 @@ Each agent container sits on one network of its own with exactly three other mem
 | May reach | May not reach (no shared network) |
 |---|---|
 | `query-api` (REST and MCP) | the internet |
-| `llm-gateway` | any database, any Ontop slot, `embedding` |
+| `llm-gateway` | any database, any Neo4j slot, `embedding` |
 | (is called by) `ask-service` | `session-service`, `opa`, `audit-service`, `registry-api`, `catalog-api`, `oversight-service`, the steward and systems query APIs, Keycloak |
 | | the portal, any other agent container (also of the same agent), another cell, Docker itself |
 
@@ -630,7 +654,7 @@ the portal's requirements file.
 
 **What Django must NOT do**
 
-1. Hold a credential or a network route for any platform database, Ontop, the query API, an agent, the LLM
+1. Hold a credential or a network route for any platform database, a slot, the query API, an agent, the LLM
    gateway, the session service, the audit store or a model. Its only platform address is `ask-service`.
 2. Hold a session token. It holds only the person's Keycloak tokens.
 3. Decide access. Hiding a button is presentation; the decision is the session service and `opa`, and the
@@ -712,7 +736,7 @@ deploy/compose/
   cell.template.yaml               ONE template for a cell
   cell-eu.yaml                     rendered from the template - committed
   cell-us.yaml                     rendered from the template - committed
-deploy/images/                     derived images: python-base, postgres, ontop (with the supervisor),
+deploy/images/                     derived images: python-base, postgres, neo4j-slot (with the supervisor),
                                    opa (with the policy), keycloak (with the realm), edge
 deploy/db/                         first-start scripts of ifp/postgres: roles and databases per server
 tools/render_compose.py            renders the two cell files (a developer convenience; it also runs in
@@ -759,14 +783,14 @@ networks and 33 per cell, 72 in all.
 | `<cell>-control` | `ask-service`, `session-service`, `opa`, `registry-api`, `catalog-api`, `query-api`, `steward-query`, `systems-query`, `xregion-query`, `oversight-service`, `llm-gateway`, `audit-service`, `projection-builder`, `ingest-batch`, `tick-ingest`, `first-builds` | platform services talking to each other; agents and the portal are not members. It is one flat network: each callee keeps its own list of allowed callers and checks the service assertion against it |
 | `<cell>-platform-db` | `platform-db`, `registry-api`, `catalog-api`, `session-service`, `ask-service` | bookkeeping data |
 | `<cell>-embed` | `embedding`, `query-api`, `ask-service`, `projection-builder` | the shared embedding model |
-| `<cell>-serving` | `query-api`, `systems-query`, `xregion-query`, `projection-builder`, the Ontop slots | the supervisors' listening side. Membership is not the permission: the supervisor checks every call |
-| `<cell>-serving-db` | `serving-db`, the Ontop slots, `query-api`, `systems-query`, `xregion-query`, `projection-builder` | build tables. `tick-ingest` is **not** a member (fix C3) |
+| `<cell>-serving` | `query-api`, `systems-query`, `xregion-query`, `projection-builder`, the Neo4j slots | the supervisors' listening side. Membership is not the permission: the supervisor checks every call |
+| `<cell>-serving-db` | `serving-db`, `query-api`, `systems-query`, `xregion-query`, `projection-builder` | build tables (the staging copies). No slot is a member: a Neo4j slot reads no database. `tick-ingest` is **not** a member (fix C3) |
 | `<cell>-live-db` | `live-db`, `tick-ingest`, `query-api` | latest tick values |
 | `<cell>-record` | `record-db`, `projection-builder`, `ingest-batch`, `tick-ingest` | the ingestion side of the record tables - **`query-api`, `systems-query`, `xregion-query` and the slots are not members** |
-| `<cell>-record-steward` | `record-db`, the outgoing side of the two steward Ontop endpoints | the steward route to the record tables, on a network of its own, so that the steward route and the ingestion route never share one |
+| `<cell>-record-steward` | `record-db`, the two steward loaders | the loaders read the steward views, on a network of their own, so that the steward route and the ingestion route never share one. A steward instance is not a member: the copy reaches it as a file |
 | `<cell>-audit` | `audit-service`, `audit-db` | only the single writer touches audit storage |
 | `<cell>-anchor` | `audit-service`, `audit-anchor` | anchor lines from the audit service to the anchor keeper |
-| `<cell>-steward` | `steward-query`, the listening side of the two steward Ontop endpoints | the steward route. `query-api` (the agents' instance) is not a member (fix C4) |
+| `<cell>-steward` | `steward-query`, the four Neo4j steward instances | the steward route. `query-api` (the agents' instance) is not a member (fix C4) |
 | `<cell>-stream` | `kafka`, `tick-replay`, `tick-ingest` | the tick path |
 | `<cell>-llm-local` | `llm-gateway`, `local-llm` | the local model answers only the gateway |
 | `<cell>-llm-out` | `llm-gateway`, `llm-egress` | the gateway's only way towards the internet |
@@ -783,9 +807,10 @@ In profile `test`, `wall-tests-<cell>` joins `<cell>-control` and `<cell>-front`
 `agent-hostile-<cell>` takes an agent's place on `<cell>-agent-client-m001`, and `e2e` and
 `contract-tests-<cell>` share the network of a door.
 
-- **A container on two networks answers on both** unless the program binds one address. That is why the Ontop
-  supervisor, not Ontop, is the listener on a slot, and why it checks every caller: a slot is also on the
-  database network, and a steward endpoint is also on the record network.
+- **A container on two networks answers on both** unless the program binds one address. That is why the
+  slot supervisor, not Neo4j, is the listener on a slot and on a steward instance, and why it checks every
+  caller; Neo4j listens on the container's loopback only. A slot or a steward instance is on one network
+  only.
 - Networks limit who can try; they do not prove who is calling. Every call between services carries the
   caller's **service assertion** in the header `X-IFP-Assertion` (60 seconds, with an intended recipient and a
   one-time id; checked against public keys handed out as read-only files, so no service needs a path to a key
@@ -838,7 +863,7 @@ seconds the idle stack kept several processors busy).
 | Health check | Used by | Probe (fix H3) |
 |---|---|---|
 | `in_house` | every in-house Python service | `bash` built-ins: open `127.0.0.1:8000`, send `GET /healthz`, want ` 200 ` in the first line. `/healthz` says that the process is up; `GET /readyz` (dependencies reachable) is for callers and people, not for Docker |
-| `ontop` | Ontop slots and steward endpoints | the same `bash` probe against the supervisor's `GET /readyz`: an idle slot is healthy, a slot whose assignment is not valid is not |
+| `neo4j` | Neo4j slots and steward instances | the same `bash` probe against the supervisor's `GET /readyz`: an idle slot is healthy, a slot whose assignment is not valid is not |
 | `keycloak` | Keycloak (`KC_HEALTH_ENABLED=true`) | the same `bash` probe against port 9000, `/health/ready` |
 | `tei` | the embedding server | the same `bash` probe against `/health` |
 | `kafka` | Kafka | `bash`: one ApiVersions request of the Kafka protocol to port 9092; the answer must carry the same correlation id |
@@ -848,8 +873,8 @@ seconds the idle stack kept several processors busy).
 | `llama` | the local model | `curl -fsS` on `/health` |
 
 Timing, the same for all: while a container starts, the check runs every 2 seconds inside a start period of
-120 seconds (300 seconds for Keycloak, Kafka, the local model, the embedding server and the Ontop
-containers), until the first success; then every 30 seconds, with a time limit of 5 seconds; 4 failures in a
+120 seconds (300 seconds for Keycloak, Kafka, the local model, the embedding server, the Neo4j slots and
+the steward instances), until the first success; then every 30 seconds, with a time limit of 5 seconds; 4 failures in a
 row mean unhealthy.
 
 **Each service depends only on what it needs to boot (fix H2).** `query-api` already refuses with a reason
@@ -898,52 +923,39 @@ Ordinary services that exit, with dependants waiting on "completed successfully"
 | Later loads; audit check | `docker compose run --rm ingest-batch-<cell> ...`, `docker compose exec audit-service-<cell> python -m app.cli verify` |
 | Erasure | no command: requested and approved by two people through `oversight-service`, executed by `audit-service` |
 
-### 7.6 Projection builds and slots (how "one live Ontop per build" works in Compose; Ontop until branch 54)
+### 7.6 Projection builds and slots (how "one live Neo4j per build" works in Compose)
 
-**Drawing 07 (accepted 2026-12-25; [decisions.md](decisions.md) 4a) replaces Ontop by Neo4j.** The
-rest of this section, after the list below, describes the Ontop slots, which serve until branch 54. The rule stays the
-same in spirit (D11): one container per live build, a fixed pool declared up front, the old build live
-until the switch. The Neo4j form, per migration state (`docs/contracts/topology.md` section 9; delivery
-plan, phase H):
+Drawing 07 (accepted 2026-12-25; [decisions.md](decisions.md) 4a) keeps the rule of decision D11 in spirit:
+one container per live build, a fixed pool declared up front, the old build live until the switch. The first
+build ran that rule with Ontop; branch 54 removed it (the migration, agent by agent, is in
+`docs/plan/delivery-plan.md`, phase H).
 
+- Compose cannot start a container on demand unless a service is given control of Docker, which is
+  administrator-level power. So the Compose files declare a **fixed pool of 10 generic Neo4j slots per cell**
+  (8 standing demo builds + 2 spare), all inside the cap of 10 (`caps.slots_per_cell`). The number is one
+  setting of the renderer (`docs/contracts/topology.yaml`).
 - **A Neo4j slot** (`neo4j-slot-<nn>-<cell>`, image `ifp/neo4j-slot`) holds one build in its own Neo4j
   Community instance with GDS Community, behind the slot supervisor (`api/neo4j-supervisor.md`). Neo4j
   listens on 127.0.0.1 only; the supervisor is the only listener and runs only compiled templates, by id.
   The slot is on `<cell>-serving` only (it reads no database) and has its own data volume.
-- **Publish:** after the lock the builder exports the staging tables as `r_<hex>`, sorted by id, into the
-  slot's sub-path of `<cell>-slots` and writes its assignment (with the Neo4j password). The supervisor
-  loads: import (one thread), start writable on loopback, indexes, FastRP written, stop, read-only, start
-  again, check `:Build`, ready. About 74 to 85 s at `build_row_cap` (measured, branch 40; runbook 3.6).
-  Then the builder runs the publish tests through the supervisor, deletes the CSV and tells the registry to
-  switch. Rolling back to the previous build needs a full reload.
-- **The pools during the migration** (owner, 25 Dec 2026): the Ontop pool keeps its 10 slots (8 live + 2
-  spare) and shrinks by each agent's live builds when that agent switches; the Neo4j pool gets 2 extra
-  spares from branch 44 (outside the cap of 10) and, during a switch, a second slot for each of the switching
-  agent's builds. After the switch its Neo4j slots count inside the cap. Per cell 12 slot containers between
-  the switches, at most 14 at a switch's gate; from branch 54 10 Neo4j slots (8 live + 2 spare).
-- **Steward route:** the two Ontop steward endpoints (until branch 54; out of the default start in branch 53)
-  are replaced by four Neo4j steward instances per cell, two copies (`steward_ro`, `steward_allwalls`) each
-  with an active and a standby instance, no GDS loaded, loaded by two loader jobs that each hold one
-  credential.
-- **Memory (accepted 2026-12-25):** 2,048 MiB per slot, 1,152 MiB per steward instance; the ceiling of the
-  default start 74,752 MiB after branch 54; 81 GiB for Docker during the migration (topology.md 7.1).
-- **Cap:** still 10 live builds per cell inside the cap; the 2 extra spares and the second slots of a
-  switching agent are outside it until branch 54.
-
-
-- Compose cannot start a container on demand unless a service is given control of Docker, which is
-  administrator-level power. So the Compose files declare a **fixed pool of 10 generic slots per cell**
-  (8 standing demo builds + 2 spare). The number is one setting of the renderer.
-- **Publish:** the builder writes the build schema, its manifest and its reader user in `serving-db`; hands
-  the tables to the owner role that cannot sign in; renders the contract's mapping with the schema name; picks
-  a **free** slot and writes its assignment (mapping, database user, password; agent, wall-scope id, region)
-  to a temporary name, then renames it. The slot's **supervisor** sees the change and stops and starts the
-  Java child **inside the same container** (our design, untested*). When the slot reports healthy the builder
-  runs the publish tests through it - the contract's test questions with expected answers, "this user cannot
-  read any other build", and "walls within this build's scope" as a different database user - and only then
-  tells `registry-api` to switch. The old build's slot is drained and freed; its tables are kept as the one
-  previous build for rollback, then dropped.
+- **Publish:** the builder writes the build schema, its manifest and its reader user in `serving-db` and hands
+  the tables to the owner role that cannot sign in. It reserves a **free** slot, exports the staging tables
+  as the build's reader `r_<hex>`, sorted by id, into the slot's sub-path of `<cell>-slots`, and writes the
+  slot's assignment (the build's identity and a Neo4j password made for this build) to a temporary name,
+  then renames it. The supervisor loads: import (one thread), start writable on loopback, indexes, FastRP
+  written, stop, start again read-only, check `:Build`, ready. About 74 to 85 s at `build_row_cap`
+  (measured, branch 40; runbook 3.6). Then the builder runs the publish tests through the supervisor with a
+  build-test session (audience `graph-slot`): the `:Build` node equals the build's identity, the counts per
+  label equal the staging counts, no node holds a wall outside the build's scope or another residency,
+  writes are refused, the contract's test questions give their expected answers. It deletes the export, sends
+  the membership record (the build's entity ids) and only then tells `registry-api` to switch. The old
+  build's slot is drained and freed; its tables are kept as the one previous build for rollback (a rollback
+  is a full reload), then dropped.
 - So **the old build stays live until the new one is switched**, as drawing 02 requires.
+- **Steward route:** four Neo4j steward instances per cell, two copies (`steward_ro`: rows behind no wall;
+  `steward_allwalls`: every row and the quarantine) each with an active and a standby instance, no GDS
+  loaded. Two loader jobs, each holding one database credential, write a fresh copy after every ingest batch
+  into the standby's sub-path; the standby loads it and `steward-query` moves new queries to it.
 - **The demo data set, per cell** (EU shown; the US cell mirrors it with `M-US-...`, `RL-US-...`):
 
 | Agent | Wall scopes with a standing build | Builds | Agent containers |
@@ -953,26 +965,29 @@ plan, phase H):
 | Client | no wall + `M-EU-001`; no wall + `M-EU-002` | 2 | 2 |
 | Trading | no wall + `M-EU-001` | 1 | 1 |
 | Ops | no wall | 1 | 1 |
-| **Per cell** | | **8 builds = 8 slots running Ontop (until branch 54; then 8 Neo4j slots)** | **8** |
+| **Per cell** | | **8 builds = 8 loaded Neo4j slots** | **8** |
 
-- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 slots running Ontop (until branch 54) and 16 agent
-  containers**.
-- **The number of Ontop containers, stated** (until branch 54; the owner asked for it; [decisions.md](decisions.md),
-  section 4). Per cell the Compose files declare **12 containers from the Ontop image**:
+- **Totals:** 8 builds per cell; x 2 cells = **16 builds, 16 loaded Neo4j slots and 16 agent containers**.
+- **The number of Neo4j containers, stated** (the owner asked for it; [decisions.md](decisions.md), section 4).
+  Per cell the Compose files declare **14 containers from the slot image**:
   - 10 pool slots. 8 serve the standing builds; 2 are spare. An idle slot runs its supervisor but no Java.
-  - `ontop-steward-<cell>` and `ontop-steward-allwalls-<cell>`, over the record tables. Both are in the
-    default start, with a 1 GB limit each.
+  - the four steward instances. All are in the default start.
 
-  So the default start runs **10 Ontop translators per cell, 20 in all** (until branch 54): 8 build slots + 2 steward
-  endpoints, per cell.
-- **Ontop memory** (until branch 54): 1 GB limit each (384 MB Java heap). Running translators use about **10 GB of limits per
-  cell, 20 GB for both***. A spare slot adds 1 GB only while it is assigned.
+  So the default start runs **12 Neo4j instances per cell, 24 in all**: 8 build slots + 4 steward instances,
+  per cell (each `neo4j console` keeps a boot-loader JVM beside the server, so two JVMs per instance).
+- **Memory (accepted 2026-12-25; `docs/contracts/topology.md` 7.1):** 2,048 MiB per slot (heap 768 MiB, page
+  cache 64 MiB), 1,152 MiB per steward instance (heap 512 MiB); a spare slot keeps its limit, since it is
+  loaded on request. The default start: 74,752 MiB (73.0 GiB).
 - **Cap:** 10 live builds per cell (the pool): 8 standing + 2 spare for switch-overs and temporary builds for
-  earlier dates. A request that finds no free slot is refused with "try later". The two steward endpoints
-  are outside the pool and are not counted in the cap.
-- **Connections:** each slot's database pool is 4; `serving-db` allows 200 connections (fix C2).
+  earlier dates. A request that finds fewer than two idle slots is refused with "try later" (one idle slot is
+  always kept for a standing rebuild or a rollback). The four steward instances are outside the pool and are
+  not counted in the cap.
+- **Connections:** a slot opens none (it reads no database); the query API instances read the staging schemas
+  as each build's user, at most 4 connections per build plus one while they hold the algorithm lock;
+  `serving-db` allows 200 connections (fix C2).
 - **Platform caps** (settings, fixed from the measurements of the last branch*): rows per build; builds queued
-  per person; lifetime of a temporary build.
+  per person; lifetime of a temporary build; nodes per traversal; the size rule and the time budget of an
+  algorithm.
 - Ten slots per cell prove the rule. They do not prove a firm with hundreds of mandates (section 9).
 
 ### 7.7 Developer loop
@@ -999,8 +1014,8 @@ conveniences for developers and each has a container equivalent.
 
 - One project, the cell template rendered twice. Addresses: EU `http://localhost:8080`, US
   `http://localhost:8081`.
-- Each cell has its own portal back end, agent containers, access layer, policy service, six databases, Ontop
-  slots, embedding service, local model container, model routes, audit trail and keys. No cell network, data
+- Each cell has its own portal back end, agent containers, access layer, policy service, six databases, Neo4j
+  slots and steward instances, embedding service, local model container, model routes, audit trail and keys. No cell network, data
   volume or credential is shared.
 - **Shared, by design:** the front door, Keycloak (identity and entitlements only, on separate networks per
   cell), the read-only global reference pack, which each cell ingests through its own EP1 ("replicated" in
@@ -1029,18 +1044,20 @@ conveniences for developers and each has a container equivalent.
 
 Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/runbook.md`, section 3).
 
-- **Stated minimum (checked by `preflight`, fix H5):** 32 GB of memory for Docker and 30 GB of free disk.
-  Below it `preflight` prints a plain warning.
-- **Budget:** the limits of the default start add up to exactly 49,152 MiB (48 GiB): 1,408 MiB for the global
-  part and 23,872 MiB for each cell (`docs/contracts/topology.md`, section 7). There is no headroom: a new
-  standing container must take its limit from another. Measured on the idle skeleton, the 102 containers
-  used about 9.2 GiB; measured on the full platform in branch 37: 18,770 MiB at rest with the real local
-  model loaded in both cells, at most 19,575 MiB during answers. No container was killed for memory;
-  `local-llm-eu` reaches its 3,584 MiB limit with the model file's page cache, which the kernel takes back.
+- **Stated minimum (checked by `preflight`, fix H5):** 73 GB of memory for Docker (the host figure the owner
+  accepted on 2026-12-25 for drawing 07), at least 5 processors (so the Neo4j slots and the local model get
+  disjoint processor sets) and 30 GB of free disk. Below it `preflight` prints a plain warning.
+- **Budget:** the limits of the default start add up to exactly 74,752 MiB (73.0 GiB): 1,408 MiB for the global
+  part and 36,672 MiB for each cell (`docs/contracts/topology.md`, sections 7 and 7.1). There is no headroom: a
+  new standing container must take its limit from another. Measured before drawing 07, on the idle skeleton,
+  the 102 containers of that time used about 9.2 GiB; on the full platform in branch 37: 18,770 MiB at rest
+  with the real local model loaded in both cells, at most 19,575 MiB during answers. No container was killed
+  for memory; `local-llm-eu` reaches its 3,584 MiB limit with the model file's page cache, which the kernel
+  takes back. Branch 55 measures the Neo4j default start again.
 - Every service has a memory limit and log rotation (`max-size`, `max-file`) through one shared block.
-- The largest parts, per cell: the ten slots (1,024 MiB each; an idle slot runs no Java), the local model
-  (3,584 MiB), the two steward endpoints (1,024 MiB each), the embedding server, the builder and the serving
-  database (768 MiB each).
+- The largest parts, per cell: the ten Neo4j slots (2,048 MiB each; heap 768 MiB, page cache 64 MiB; an idle
+  slot runs no Java), the four steward instances (1,152 MiB each), the local model (3,584 MiB), the embedding
+  server, the builder and the serving database (768 MiB each).
 - **Disk** (measured in branch 37): third-party images 5.3 GB, the 42 in-house images 1.7 GB on their shared
   base, the build cache of a no-cache build 1.75 GB, the volumes 5.9 GB after the first start (the model files
   2.6 GB stored once, the two Kafka logs 2.2 GB, the databases 1.0 GB): about 14.6 GB. The earlier estimate
@@ -1081,10 +1098,11 @@ Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/r
   One test plan per element in `docs/test-plans/`. The merge gate is: unit tests of the changed services + a
   start of the stack.
 - **Windows.** Never bind-mount source or data folders in the default path.
-- **Images checked to exist on 21 December 2026:** `pgvector/pgvector:1.0.0-pg18`, `ontop/ontop:5.5.0`,
+- **Images checked to exist on 21 December 2026:** `pgvector/pgvector:1.0.0-pg18`,
   `quay.io/keycloak/keycloak:26.8.4`, `openpolicyagent/opa:1.23.3`, `caddy:2.11`, `node:26-alpine`,
   `python:3.13-slim`, `apache/kafka:4.4.0`, `ghcr.io/ggml-org/llama.cpp:server` (pinned by fingerprint),
-  `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`.
+  `ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`. Added by drawing 07: `neo4j:5.26.35-community`
+  (pinned by fingerprint) with GDS 2.13.16 (by checksum).
 - **Model files checked to download without sign-in on 21 December 2026:** `Qwen/Qwen3-4B-GGUF`, file
   `Qwen3-4B-Q4_K_M.gguf` (2.33 GB, Apache-2.0); `BAAI/bge-small-en-v1.5` (0.12 GB, MIT, 384 dimensions).
 
@@ -1095,22 +1113,22 @@ Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/r
 | Folder | What lives there | Owner |
 |---|---|---|
 | `compose.yaml` | The root Compose file: project `ifp`, includes the three files under `deploy/compose/` | platform |
-| `architecture/` | The drawings: 01-05 (the validated proposal, aligned again with the owner's answers on 21 December 2026) and 06 (`06-compose-microservices`, the drawing of this design) | owner + platform |
+| `architecture/` | The drawings: 01-05 (the validated proposal, aligned again with the owner's answers on 21 December 2026), 06 (`06-compose-microservices`, the Compose design of the first build) and 07 (`07-neo4j-serving-proposal`, revision 7, how the graph is served). Drawings 04 to 06 are replaced by 07 where they show serving | owner + platform |
 | `ontology/` | Lean bespoke ontology and SHACL shapes (Turtle files), one sub-folder per ontology domain (8). Every class carries an explicit link to its FIBO equivalent, or an explicit "no equivalent" marker; the compiler fails without one (decision D5). Invented stand-in taxonomies with the same structure as the licensed ones (decision D6). Glossary | ontology stewards |
 | `data-products/<family>/<product>/` | Data contract (ODCS), mapping to ontology terms, wall-tag rule, residency tag, declared inputs (lineage), the "synthetic" registration, synthetic generator | data-domain teams |
-| `agents/<agent>/` | Semantic contract, projection spec (including each relation chain and its depth), query templates, test questions with expected answers, instructions, the thin team layer of the image | each agent team |
+| `agents/<agent>/` | Semantic contract, projection spec (including each relation chain and its depth), query templates (Cypher, or algorithm templates), test questions with expected answers, instructions, the thin team layer of the image | each agent team |
 | `agents/_runtime/` | The platform-owned agent runtime | platform |
 | `systems/<system>/` | Contract and registration of each other internal system that may call the query API (decision D13) | the system's owner; approved by platform and compliance |
 | `policy/` | `opa` rules and their tests; named wall scopes; job role -> agent table; purposes; the model routing table | platform; reviewed by compliance |
 | `compiler/` | The schema compiler and its tests | platform |
-| `generated/` | Compiler output, **committed** so every change is reviewed, and baked into images: Ontop mappings and steward lenses, per-contract OpenAPI documents and MCP tool lists, numbered table migrations, data checks, policy data. Never edited by hand; a test fails if regenerating changes anything | generated |
+| `generated/` | Compiler output, **committed** so every change is reviewed, and baked into images: the compiled Cypher templates and the graph label map, the builder's export plans, per-contract OpenAPI documents and MCP tool lists, numbered table migrations, data checks, policy data. Never edited by hand; a test fails if regenerating changes anything | generated |
 | `services/` | One folder per in-house service: `ask-service`, `session-service`, `query-api`, `registry-api`, `catalog-api`, `llm-gateway`, `audit-service`, `oversight-service`, `projection-builder`, `ingest` (it runs as the container `ingest-batch-<cell>`, from the image `ifp/ingest`), `tick-ingest`, `tick-replay`, `xregion-broker`, and the small jobs. There is no `admin` folder: a platform command is part of the service that owns the task (`app/cli.py`) | platform |
 | `libs/ifp_common/` | Shared Python package: settings, logs, errors, token and assertion checks, envelope signing and verification, audit client, the migration helper | platform |
 | `portal/api/`, `portal/web/`, `portal/api-contract/` | The Django project; the React application; the portal's committed OpenAPI document | portal team |
-| `deploy/` | Compose files, derived images (base, postgres, Ontop + driver + supervisor, OPA + policy, Keycloak + realm, front door), database first-start scripts | platform |
+| `deploy/` | Compose files, derived images (base, postgres, Neo4j + GDS + supervisor, OPA + policy, Keycloak + realm, front door), database first-start scripts | platform |
 | `tests/` | Tests that cross services: barrier tests, the hostile agent, the fake hosted-model server, REST-MCP parity, store-interface conformance, point-in-time, cell isolation, browser tests | platform |
 | `tools/` | Developer conveniences, each with a container equivalent: the Compose renderer and others | platform |
-| `docs/` | This design, the decisions, contracts, the plan, test plans, the runbook, accepted risks (Ontop), "how to read an answer" | all |
+| `docs/` | This design, the decisions, contracts, the plan, test plans, the runbook, accepted risks (Neo4j and GDS), "how to read an answer" | all |
 
 A team's work stays inside its own folder; that is what lets teams move independently (the key design
 principle of drawing 01).
@@ -1126,16 +1144,16 @@ Every store and engine sits behind a named interface ("port") with a shared conf
 drawing 04 requires. Growth towards the fuller Option B is one adapter at a time. Be honest about one thing:
 for the **table store and the builder** it is a re-implementation rather than an adapter swap, because every
 "enforced in the database" guarantee of section 3.3 is PostgreSQL-specific (constraints, triggers, forced
-row-level security, one database user per build, keys that Ontop reads by itself).
+row-level security, one database user per build).
 
 | Left out (where it was drawn) | In this build instead | Later: what is swapped, behind which interface |
 |---|---|---|
 | Kubernetes, auto-scaling, high availability (04, 05) | Compose, fixed limits, one copy of each service | Kubernetes on-premises (decision D2): same images, same networks as network policies, one cluster per cell. File hand-offs through volumes become Secrets and ConfigMaps |
-| Iceberg + Polaris + object storage + Trino (05) | PostgreSQL 18 | **Table-store port** (record and build tables). A `lake` comparison would run the same templates through Ontop over Trino + Iceberg (decision D12 is a comparison, not a gate). Not built in this build. Any object store must not be MinIO (archived): RustFS or SeaweedFS |
+| Iceberg + Polaris + object storage + Trino (05) | PostgreSQL 18 | **Table-store port** (record and build tables). A `lake` comparison would run the same questions over Trino + Iceberg (decision D12 is a comparison, not a gate; it was planned through Ontop, removed in branch 54). Not built in this build. Any object store must not be MinIO (archived): RustFS or SeaweedFS |
 | Spark, GraphFrames (05) | Python builder: SQL for selection, NetworkX / rustworkx in memory | **Build-step port**: Spark when a build no longer fits in memory |
 | Airflow, SQLMesh (05) | A build queue in the registry; one-shot Compose jobs | A scheduler when jobs need calendars and retries |
-| A new Ontop endpoint started per build (05) | A fixed pool of 10 slots per cell re-pointed by the builder | **Slot-manager port**: a Kubernetes operator with narrow rights starts endpoints on demand; the cap becomes a quota |
-| TLS sidecar per Ontop; encrypted traffic between services (05) | The supervisor's admission check inside the Ontop image (the sidecar's check, without TLS), small networks, one database user per build, the build-identity probe, service assertions | Mutual TLS or a service mesh |
+| A new Ontop endpoint started per build (05) | A fixed pool of 10 Neo4j slots per cell (8 live, 2 spare) re-pointed by the builder (drawing 07) | **Slot-manager port**: a Kubernetes operator with narrow rights starts endpoints on demand; the cap becomes a quota |
+| TLS sidecar per Ontop; encrypted traffic between services (05) | The slot supervisor's admission check inside the Neo4j slot image (the sidecar's check, without TLS; Neo4j on loopback only), small networks, one database user per build, the build-identity probe, service assertions | Mutual TLS or a service mesh |
 | HTTPS at the front door | Plain HTTP on `127.0.0.1`, one port per door; `Secure` cookies off | TLS at the production front door; `Secure` cookies on |
 | Qdrant, one collection per build (05) | pgvector table inside each build schema | **Vector-index port**: Qdrant if vector volume or speed demands it |
 | Per-agent embedding models | Per-agent chunk text over one shared embedding model | Per-agent models behind the same embedding interface |
@@ -1166,16 +1184,20 @@ row-level security, one database user per build, keys that Ontop reads by itself
 | Mobile layout, exports, notifications; backups and in-place upgrades; non-additive ontology changes | None; volumes can be rebuilt from seed | Portal backlog; operations design |
 | Scale: hundreds of mandates | 10 slots per cell | The slot-manager port above |
 
-**What this build proves:** the rules - walls, residency, point-in-time, audit, contracts, the virtual graph,
-both API surfaces, the web application, both model routes - on synthetic data, with real enforcement inside
+**What this build proves:** the rules - walls, residency, point-in-time, audit, contracts, the graph served
+per build (traversals and algorithms behind the walls), both API surfaces, the web application, both model routes - on synthetic data, with real enforcement inside
 the databases and networks. **What it does not prove:** latency at scale, tick throughput, elastic scaling, a
-hardened perimeter, or Ontop's speed on Trino.
+hardened perimeter, or the speed of the questions on a lake engine (Trino).
 
 ---
 
 ## 10. How this maps to the drawings
 
-Drawing 06 (`architecture/06-compose-microservices`) is the drawing of this design. Drawings 01-05 are the
+Drawing 06 (`architecture/06-compose-microservices`) is the drawing of the first build's Compose design;
+drawing 07 (`architecture/07-neo4j-serving-proposal`, revision 7, accepted 2026-12-25) is the drawing of how the
+graph is served today. **Drawings 04 to 06 are replaced by drawing 07 where they show serving** (the Ontop
+endpoints, the virtual graph, the steward endpoints). Sections 10.1 and 10.2 are a record of the first build's
+comparison: a row that names Ontop describes the first build, which branch 54 changed. Drawings 01-05 are the
 proposal that was validated first. They were aligned again with the owner's answers on 21 December 2026.
 Sections 10.1 and 10.2 compare this design with drawings 01-05, quoting them as they stood before that
 update. A sample of the phrases in 10.1 still stands in the updated drawings*; 10.2 is explained under its
@@ -1295,7 +1317,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 5 | Session tokens issued by an in-house session service; Keycloak signs in and carries entitlements as signed claims | Yes. Keycloak says who and what they hold; the session service says what this one session may see. |
 | 6 | Policy by Open Policy Agent alone (no OpenFGA) | Yes, while entitlements fit in token claims. |
 | 7 | Answers stored once, in the audit store; the portal keeps only pointers and generated titles; reopening re-checks access and restrictions | Yes. Otherwise erasure and new restrictions would miss the portal's copy. |
-| 8 | Demo wall scopes: 8 builds per cell (16 builds in all); a pool of 10 slots per cell. With the two steward endpoints per cell: 10 running Ontop translators per cell, 20 in all | Yes; revisit the cap after the measurements of the last branch. |
+| 8 | Demo wall scopes: 8 builds per cell (16 builds in all); a pool of 10 slots per cell (since drawing 07: 10 Neo4j slots, 8 live + 2 spare, and 4 steward instances per cell; the first build had 10 Ontop slots and 2 steward endpoints) | Yes; revisit the cap after the measurements of the last branch. |
 | 9 | Model routing default: the EU cell enforces "walled or resident -> local only" as if data were real; the US cell uses the synthetic-demo allowance | Yes; it shows both behaviours of your answer to Q6. |
 | 10 | The local model is a small open model on CPU. You set the pass mark: the longest acceptable answer time for a walled question | Decided in branch 37: at least 75% of the Risk test answers correct and at most 30 s for a warm answer (the first answer after a start is reported, not judged); measured figures in `docs/runbook.md`. Plan graphics cards for production on-premises. |
 | 11 | All-walls view only on the steward and oversight route, not through agents | Yes for this build. |
@@ -1330,16 +1352,16 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 2 | **Agent code is untrusted.** It could try to carry facts between sessions or write its own answer. | One container per agent and wall scope; the gateway owns the transcript; the answer of record comes from the gateway; the session names one run and is closed after the answer is filed and released; the hostile-agent test. Residual: within one wall scope, one person's question could in theory influence a later one through agent code; one process per run limits it. |
 | 3 | **The local model decides whether walled questions work at all** (decision Q6), and it is a 4-billion-parameter model on CPU: speed and tool-calling quality were measured in branch 37 (`docs/runbook.md` 3.5): warm answers about 10 s, the owner's marks met. | The `guided` plan mode, in which the model only writes the answer from signed envelopes; the stub for tests and weak machines; the US cell's synthetic-demo allowance; graphics cards for production. |
 | 4 | **The token chain is new**: Keycloak token, session token, service assertions, envelope signatures, two signing keys per cell. A mistake is a wall breach. | Formats written once in `docs/contracts/tokens.md` and implemented once in the shared library. Tests for the rules that matter: never two wall scopes in one token; a token for one build refused at another; an unsigned or foreign envelope refused at the gateway; a Keycloak token refused everywhere except the three services that take it; one cell's token refused in the other; a closed session refused. |
-| 5 | **Ontop**: no release since February 2026, new corporate owner, Java 11 image; speed on our table shapes unmeasured*; the supervisor that re-points a slot is our own and untested*. | Pinned image; internal networks and loopback only; documented accepted alerts; the "translate at build time" fallback rehearsed in a test. The query API hides Ontop behind templates, so it can be swapped. |
+| 5 | **Neo4j Community and GDS** (drawing 07; the Ontop risk of the first build ended with branch 54): Community has no roles and its one user is an administrator; GPLv3 and the GDS licence text are open for legal (left-out items 23, 24); every load is an import, FastRP and two JVM starts; the supervisor that re-points a slot is our own. | The supervisor is the only listener and runs compiled templates by id only; Neo4j on loopback, read-only after load, one build per instance; pinned image and checksummed GDS, never pushed; accepted alerts in `docs/accepted-risks/neo4j.md`; the barrier suite and the log test in every gate. |
 | 6 | **Compose is not a hardened perimeter.** One machine, one administrator; networks are not authentication; demo secrets are plain text; traffic between containers and to the browser is unencrypted; both cells share a front door and Keycloak. | Say so on every demo. Per-service keys and tokens on every call; non-root, read-only containers; nothing published but the doors, on `127.0.0.1`. Production controls arrive with Kubernetes on-premises. |
 | 7 | **The portal holds every signed-in person's tokens.** A compromised portal can act as any signed-in person inside that person's entitlements. | 5-minute access tokens; the two-person rule and the recent sign-in are checked by the session service from two Keycloak tokens, not by Django; ownership of every turn checked by `ask-service`. |
-| 8 | **Many moving parts**: 102 standing containers for two cells (121 with the one-shot jobs), a long first start. | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
+| 8 | **Many moving parts**: 106 standing containers for two cells (129 with the one-shot jobs), a long first start (each first build is also loaded into its Neo4j slot). | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
 | 9 | **Memory and disk** - measured in branch 37: about 19 GiB in use, about 14.6 GB of disk (`docs/runbook.md` 3); Docker's disk does not shrink by itself (the build cache grows with every rebuild). | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
 | 10 | **Entitlements as token claims**: a change in Keycloak takes effect only when the token is refreshed; a person in many mandates carries a large token; a Keycloak administrator can grant any wall, outside the audit chain. | 5-minute access tokens; the session service re-reads claims on every turn; a size test with many groups; the admin console not reachable from the host. |
 | 11 | **The audit store is also the conversation store**: if it is down nothing can be asked or reopened; erasure changes what users see; its key table is protected only by one master secret. | The dependency is intended (refuse rather than run unaudited). Per-person keys; the anchor; a verify command that also reports "opened but never closed"; retention and key management settled with decision 1. |
 | 12 | **Withheld counts can tip off.** A count that changes when one issuer is restricted reveals the restriction. | One per-view count only; a standing notice after any restriction; wording put to compliance. |
 | 13 | **Cross-region broker**: one component with a path to both cells. | Aggregate-only enforced by each cell's own query API, not by the broker; minimum group size and a query budget; threat-model review first. |
-| 14 | **Slow answers**: several hops, a translation step, a model call per round on CPU; builds on request take minutes*. | Report status from the first second; measure each hop; a time budget per template; caps on build requests. |
+| 14 | **Slow answers**: several hops, a model call per round on CPU; traversals and algorithms up to their 20 s budget; builds on request take minutes* (a load into a Neo4j slot is about 74 to 85 s at the row cap). | Report status from the first second; measure each hop; a time budget per template; caps on build requests. |
 | 15 | **Version churn and thin maintainers**: FastAPI and the MCP SDK release often; django-ninja leans on one lead maintainer; orval against its OpenAPI 3.1 output is untested*. | Exact version pins and image fingerprints; lock files; thin views, so the OpenAPI document, not the framework, is the contract. |
 | 16 | **Windows and browser specifics**: line endings, missing file-change events, slow shared folders, the default limit on networks*, six connections per host on HTTP/1.1*. | `.gitattributes` first; no bind mounts; named volumes; explicit address ranges; one event stream per tab. |
 | 17 | **Much of this page was written before anything ran.** Sizes, memory figures and several mechanisms are marked *. | The walking skeleton is the first branch; every branch ends with its tests green; the last branch is a clean-state run that measures and corrects this page. |
@@ -1352,7 +1374,10 @@ Three candidate designs - "lean", "fidelity" (closest to the drawings) and "end-
 first) - were judged choice by choice. The table is the final design's, with the "Final" column corrected
 where the build changed it. "Fix" refers to [reviews.md](reviews.md). Figures about third-party
 products in this table (sizes, memory, counts) come from the final design's research, not from our own
-measurement: they are marked *.
+measurement: they are marked *. The rows about Ontop (the table engine behind it, how its containers
+start, the second barrier at it) are the first build's choices: drawing 07 replaced them by one Neo4j slot per
+live build from the same fixed pool, with the supervisor's admission check carried over (section 7.6), and
+branch 54 removed Ontop.
 
 | Choice | Lean | Fidelity | End-user | **Final** | Why the others lost |
 |---|---|---|---|---|---|
@@ -1426,20 +1451,16 @@ it says otherwise.
 | `query-api` | `registry-api` | `control` | assertion | live build, slot, restrictions (deny list), build requests |
 | `query-api` | `catalog-api` | `control` | assertion + session token | quality and freshness of the source data products; catalog look-ups, filtered by wall scope |
 | `query-api` | `audit-service` | `control` | assertion + session token | query opened and closed; stored answers for reopening (the audit service checks owner and scope itself) |
-| `query-api` | supervisor of an Ontop slot (until branch 54) | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | filled-in SPARQL template |
-| `query-api`, `systems-query`, `xregion-query` | supervisor of a Neo4j slot (from branch 44; used from the contract's switch) | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | `POST /v1/run`: a compiled template by id, typed parameters, the expanded deny list for traversals and algorithms only |
-| `query-api` | `serving-db` | `serving-db` | the build's own database user | identity probe, vector search, series; with Neo4j also the deny expansion and the algorithm lock |
-| `query-api`, `systems-query`, `xregion-query` | `registry-api` | `control` | assertion | with Neo4j also the restricted-membership route (yes or no per build) |
+| `query-api`, `systems-query`, `xregion-query` | supervisor of a Neo4j slot | `serving` | assertion + session token; the supervisor compares it with the slot's assignment | `POST /v1/run`: a compiled template by id, typed parameters, the expanded deny list for traversals and algorithms only |
+| `query-api` | `serving-db` | `serving-db` | the build's own database user | identity probe, vector search, series, the deny expansion and the algorithm lock |
+| `query-api`, `systems-query`, `xregion-query` | `registry-api` | `control` | assertion | also the restricted-membership route (yes or no per build) |
 | `query-api` | `live-db` | `live` | a read-only user under RLS | latest values |
 | `query-api` | `embedding` | `embed` | - (network membership) | embed the search text |
 | `steward-query` | `session-service`, `opa`, `registry-api`, `catalog-api`, `audit-service` | `control` | as `query-api` | as `query-api`, for the steward route |
-| `steward-query` | supervisor of a steward Ontop endpoint (until branch 54; leaves the default start in branch 53) | `steward` | assertion + session token; for the all-walls endpoint also the approval claim and its expiry | steward SPARQL |
-| `steward-query` | supervisor of a Neo4j steward instance, `a` or `b` of each copy (from branch 53; profile `steward-neo4j` from 46) | `steward` | assertion + session token; for the all-walls copy also the approval claim and its expiry | free-form read-only Cypher, guards 1 to 4; the result rule applied in `steward-query` |
+| `steward-query` | supervisor of a Neo4j steward instance, `a` or `b` of each copy | `steward` | assertion + session token; for the all-walls copy also the approval claim and its expiry | free-form read-only Cypher, guards 1 to 4; the result rule applied in `steward-query` |
 | `systems-query` | as `query-api`, without the agent networks, the live values, the embedding server and the cross-region network | `control`, `systems`, `serving`, `serving-db` | as `query-api` | operations of a registered system's contract, "no wall" scope |
-| `xregion-query` | `session-service`, `opa`, `registry-api`, `audit-service`; an Ontop slot (until branch 54) or a Neo4j slot; `serving-db` | `control`, `serving`, `serving-db` | as `query-api` | aggregate templates for the cross-region broker, and nothing else |
-| Ontop slot (until branch 54) | `serving-db` | `serving-db` | its one build's database user | generated SQL |
-| steward Ontop endpoint (until branch 54) | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls` | generated SQL over record views |
-| `steward-loader-ro`, `steward-loader-allwalls` (jobs, from branch 53; profile from 46) | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls`, one each | read the steward views; write a copy into their own volume (a file hand-off to the steward instances) |
+| `xregion-query` | `session-service`, `opa`, `registry-api`, `audit-service`; a Neo4j slot; `serving-db` | `control`, `serving`, `serving-db` | as `query-api` | aggregate templates for the cross-region broker, and nothing else |
+| `steward-loader-ro`, `steward-loader-allwalls` (jobs) | `record-db` | `record-steward` | `steward_ro` or `steward_allwalls`, one each | read the steward views; write a copy into their own volume (a file hand-off to the steward instances) |
 | Neo4j slot, Neo4j steward instance | nothing | - | - | a Neo4j container calls no service: its supervisor only answers |
 | `llm-gateway` | `session-service` | `control` | assertion | is this session closed? |
 | `llm-gateway` | `opa` | `control` | assertion | which model may this data go to? |
@@ -1448,8 +1469,7 @@ it says otherwise.
 | `llm-gateway` | `llm-egress` -> hosted API | `llm-out`, then `<cell>-egress` | vendor API key, only if one was supplied | hosted model, one allowed host |
 | `projection-builder` | `record-db` | `record` | `builder_reader` under RLS | select in-scope rows |
 | `projection-builder` | `serving-db` | `serving-db` | builder user; a separate verifier user | write, hand over, create the build user; verify "walls within scope" |
-| `projection-builder` | supervisor of an Ontop slot (until branch 54) | `serving` | assertion + a build-scoped session token | publish tests; SQL capture for the fallback |
-| `projection-builder` | supervisor of a Neo4j slot (from branch 44) | `serving` | assertion; + a build-scoped session token for the tests | status route; publish tests through platform templates (counts, walls, residency, `:Build`, writes refused) |
+| `projection-builder` | supervisor of a Neo4j slot | `serving` | assertion; + a build-scoped session token for the tests | status route; publish tests through platform templates (counts, walls, residency, `:Build`, writes refused) |
 | `projection-builder` | `embedding` | `embed` | - (network membership) | embed chunks |
 | `projection-builder` | `registry-api`, `opa`, `catalog-api`, `audit-service` | `control` | assertion | claim requests, publish, lineage and the synthetic flag, build events |
 | `first-builds` | `registry-api` | `control` | assertion | queue the demo builds; read their state |
@@ -1477,12 +1497,9 @@ it says otherwise.
 - browser -> anything but the doors;
 - portal -> anything but Keycloak, its database and `ask-service` (in particular not `session-service`);
 - agent container -> anything but `query-api` and `llm-gateway`; agent container -> agent container;
-- `query-api`, `systems-query` or an Ontop slot (until branch 54) -> `record-db`;
-- `query-api` (the agents' instance) -> a steward Ontop endpoint (until branch 54);
-- `tick-ingest` -> `serving-db` or an Ontop slot (until branch 54);
-- a caller with no matching session -> Ontop through the supervisor; any caller -> Ontop's own port (until
-  branch 54);
-- Neo4j (drawing 07, from branch 44): a Neo4j slot -> `serving-db`, `record-db` or any other service (it is on
+- `query-api`, `systems-query` or a Neo4j slot -> `record-db`;
+- `tick-ingest` -> `serving-db` or a Neo4j slot;
+- Neo4j (drawing 07): a Neo4j slot -> `serving-db`, `record-db` or any other service (it is on
   `<cell>-serving` only and calls nothing); a steward instance -> `record-db`; any caller -> Neo4j's port 7687
   (it listens on 127.0.0.1 inside the container); `query-api` (the agents' instance) or an agent -> a steward
   instance;

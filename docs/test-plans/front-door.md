@@ -23,7 +23,7 @@
 - Any connection that does not arrive on `127.0.0.1` (the ports are not bound on other addresses).
 - The Keycloak admin console and every Keycloak path outside the realm's sign-in and token paths.
 - Any path to a platform service other than the listed ones: there is no route from a door to `ask-service`,
-  the agents' query API, the gateway, a database or an Ontop slot.
+  the agents' query API, the gateway, a database or a Neo4j slot.
 - EU traffic to the US portal and the reverse: port 8080 can only reach `portal-eu`.
 
 ## Test cases

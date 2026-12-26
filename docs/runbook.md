@@ -76,6 +76,12 @@ All on 2026-12-24, on the machine above, with `docker compose -p ifp-main` (sect
 started from nothing: `docker compose --profile test down -v` (every volume, the downloaded models
 too), every `ifp/*` image removed, no container of the project left.
 
+These figures are a record of the first build, before drawing 07: the graph was then served by Ontop
+slots and two Ontop steward endpoints per cell, which branch 54 removed. Where a row below names
+Ontop, it records that run. Today the builds are served by the Neo4j slots (10 per cell, 2,048 MiB
+each) and the steward route by four Neo4j steward instances per cell (1,152 MiB each); their measured
+figures are in 3.6, and branch 55 measures the whole default start again (`docs/plan/delivery-plan.md`).
+
 ### 3.1 Images
 
 **Third-party images**, pulled by `docker pull` before the build (each alone, one after the other).

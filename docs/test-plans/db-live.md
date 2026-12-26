@@ -39,7 +39,7 @@ Cases 01 to 05 are the shared image cases (see [db-record.md](db-record.md)).
 | DBL-09 | L2 | As the reader: INSERT, UPDATE, DELETE; switch off row-level security | Refused | least privilege |
 | DBL-10 | L2 | As `tick_writer`: upsert a newer value, then an older one | The newer stays | point-in-time |
 | DBL-11 | L2 | As `tick_writer`: a row with `walls` NULL; with residency of the other cell | Refused | EP1 |
-| DBL-12 | L4 | From `serving-db`'s clients (an Ontop slot, the builder), the portal, an agent, `systems-query`: connect to `live-db` | No route | fix C3 |
+| DBL-12 | L4 | From `serving-db`'s clients (the builder, the query API instances), the portal, an agent, `systems-query`: connect to `live-db` | No route | fix C3 |
 | DBL-13 | L4 | The only containers on the live network | `live-db`, `tick-ingest`, `query-api` | design 7.2 |
 | DBL-14 | L4 | Stop `live-db`; ask a question that needs no live value; one that does | The first is answered; the second is refused "live feed not running" | fix H2 |
 

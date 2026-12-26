@@ -166,12 +166,13 @@ does that (`docs/contracts/topology.yaml`, `images.build_bases`). Compose hands 
 
 Only the builders of images that start from a built image get such an input: the renderer
 follows the field `from` of the image's entry. The builders of `ifp/postgres`, `ifp/keycloak`,
-`ifp/opa`, `ifp/ontop`, `ifp/edge`, `ifp/api-door` and `ifp/web-dev` get none: their entries
+`ifp/opa`, `ifp/neo4j-slot`, `ifp/edge`, `ifp/api-door` and `ifp/web-dev` get none: their entries
 name a third-party image in `from`.
 
 ### 4.3 Hazard (b): one image, many services
 
-`ifp/postgres` is used by 13 services, `ifp/ontop` by 24. With one builder per image, each
+`ifp/postgres` is used by 13 services, `ifp/neo4j-slot` by 28 (per cell 10 slots and 4 steward
+instances). With one builder per image, each
 image is built once and exported once.
 
 ### 4.4 What was tried
@@ -243,7 +244,7 @@ fields, render again. Since branch 39 every other third-party image is pinned by
 (the owner's decision on `docs/design/left-out.md` 6, item 19): `apache/kafka:4.4.0` and the
 embedding server under `images.third_party`, and the images the Dockerfiles start from or copy
 from (`python:3.13-slim`, `node:26-alpine`, `caddy:2.11`, `pgvector/pgvector:1.0.0-pg18`,
-`openpolicyagent/opa:1.23.3`, `quay.io/keycloak/keycloak:26.8.4`, `ontop/ontop:5.5.0`) under
+`openpolicyagent/opa:1.23.3`, `quay.io/keycloak/keycloak:26.8.4`, `neo4j:5.26.35-community`) under
 `images.base_images`. Each `FROM` and `COPY --from` line names `<tag>@<digest>`, the tag for
 the reader; `tests/compose` fails when a line and the contract differ. The digests are those of
 the images the last gate ran on. They are changed on purpose when upgrading.
@@ -254,7 +255,7 @@ The probes and their timing are in `topology.yaml` (`conventions.healthchecks`,
 `healthcheck_timing`, `healthcheck_timing_overrides`); `docs/contracts/topology.md`, section
 5.5, explains them. In short:
 
-- Every in-house container, the Ontop containers, Keycloak, Kafka and the embedding server
+- Every in-house container, the Neo4j slots and steward instances, Keycloak, Kafka and the embedding server
   are probed with one line of `bash` that uses built-ins (`/dev/tcp`). The databases use
   `pg_isready`, the two Caddy images `wget`, the model server `curl`, OPA its own `opa eval`.
   No probe starts Python or Java (a test checks this). Measured cost of one probe, as processor
@@ -262,7 +263,7 @@ The probes and their timing are in `topology.yaml` (`conventions.healthchecks`,
   before; Kafka's own command-line tool 7.3 s measured with the container's own checks running,
   about 4.6 s net (estimate). The cost of the `opa eval` probe was not measured*.
 - Timing: every 2 s during the start period (120 s; 300 s for Keycloak, Kafka, the model
-  server, the embedding server and the Ontop containers) until the first success, then every
+  server, the embedding server, the Neo4j slots and steward instances) until the first success, then every
   30 s; time-out 5 s; 4 failures in a row mean unhealthy. A container that becomes ready only
   after its start period is noticed up to 30 s late.
 - Measured on the idle stack, 12 processors: before, the sum over the 102 containers was 158 to
@@ -280,7 +281,7 @@ capabilities back (the start script of the image changes user and hands the data
 over); the model server and the embedding server run as user 10001; no container restarted
 and none was stopped for lack of memory.
 
-Named volumes only: `apache/kafka`, `ifp/postgres` and `ifp/ontop` declare volume paths of
+Named volumes only: `apache/kafka`, `ifp/postgres` and `ifp/neo4j-slot` declare volume paths of
 their own, and Docker makes a volume without a name for each such path that nothing covers.
 The contract lists the paths (`declared_volumes` of the image entry) and every one is covered
 by a named volume or a memory file system (`docs/contracts/topology.md`, section 5.6). The

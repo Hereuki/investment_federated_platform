@@ -534,6 +534,29 @@ class Supervisor:
         self.app.state.keyset = self.keys.keyset()
         self.client = TestClient(self.app, raise_server_exceptions=False)
 
+    def restart_container(self) -> None:
+        """The container stopped and started again (docker restart, compose down then up): the
+        supervisor ends (Neo4j stopped), a new process and manager start over the same SLOT_DIR and
+        data volume, with nothing in memory; the HTTP side is built again over them."""
+        from fastapi.testclient import TestClient
+        from supervisor.app import build_app
+        from supervisor.manager import Manager
+        from supervisor.neo4j_process import Neo4jProcess
+
+        self.manager.shutdown()
+        self.client.close()
+        self.app.state.executor.shutdown(wait=False, cancel_futures=True)
+        old = self.process
+        self.process = Neo4jProcess(data_dir=self.data_dir, conf_template=old.conf_template,
+                                    heap_mb=old.heap_mb, pagecache_mb=old.pagecache_mb, neo4j_home=self.tmp,
+                                    bin_dir=self.bin_dir, run_dir=old.run_dir, processors=4)
+        self.server.events.clear()
+        self.manager = Manager(self.settings, self.release, process=self.process,
+                               graph_factory=lambda password: FakeGraph(self.server, password))
+        self.app = build_app(self.settings, self.manager, self.release, started_at=time.time())
+        self.app.state.keyset = self.keys.keyset()
+        self.client = TestClient(self.app, raise_server_exceptions=False)
+
     def close(self) -> None:
         self.manager.shutdown()
         self.client.close()

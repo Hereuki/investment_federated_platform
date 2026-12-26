@@ -184,6 +184,27 @@ Validation of a new generation:
 
 A lower or equal `generation` is ignored (logged once as `assignment_stale`).
 
+**A restart of the container** (`docker restart`, a host reboot, `docker compose down` then up)
+keeps the build: CPS-27 ("data, keys and builds are kept"); found by the branch 54 gate, where every
+live build of the cell stopped answering after one. The builder deletes `export/` after step 7 (its
+9n), so after a restart the `export/` check above can no longer pass, although the data volume still
+holds the loaded database. So, after step 7 passes, the supervisor writes a **resume marker**
+`/slot/resume.json` into its own data volume (never into `SLOT_DIR`), as a temporary file renamed:
+`{"version": 1, "generation", "build_id", "projection", "wall_scope", "region", "manifest_sha256"}`
+of the assignment it loaded; no password, no data. For the first generation it sees after its start
+only, an `assigned` file that passes every check of the table but the `export/` check, with `export/`
+absent (a folder that is present, even empty or partly written, is checked in full as above), a
+store on the data volume and a marker equal to the assignment in all six values is **resumed**: no
+import; steps 5 and 6 from the data volume (the read-only start and the `:Build` check, as for a
+child that exits while `ready`); `ready` only if `:Build` matches, else `failed` with the reason of
+section 8 (`build_check_failed`; a start that does not answer: `child_exited`, restarted with
+back-off). Logged once as `slot_resumed` (the assignment's public values). State `loading`,
+`load_step` 5, while it runs. Every other case is validated as above: no marker, a marker for
+another generation, build or manifest, or `export/` absent for a later generation is
+`assignment_invalid` (`export_files`). The marker is deleted before the data volume is emptied (a new
+generation, an idle or invalid assignment, a failed load) and when the `:Build` check fails. The
+builder is unchanged: it never writes an export again for a build that is loaded.
+
 States of a slot:
 
 | State | Meaning | Queries |
@@ -609,6 +630,7 @@ any.
 | assignment file unreadable or invalid | state `assignment_invalid`; no child; queries 503 `slot_not_ready`; unhealthy. The builder's publish then fails and the old build stays live |
 | a load step fails | state `failed`, `load_failed`, the step named; data volume emptied; the builder's publish fails |
 | the child exits while `ready` | state `failed`; the supervisor restarts it read-only from the data volume (steps 5 and 6; no import), with back-off from 1 s doubling to 30 s |
+| the container restarts while a build is `ready` (its `export/` already deleted by the builder) | resumed from the data volume when the resume marker equals the assignment (section 5, "A restart of the container"): steps 5 and 6, no import, `slot_resumed`; else `assignment_invalid` as today. A restart of the container keeps the build: CPS-27; found by the branch 54 gate |
 | `:Build` or the load stamp no longer matches | state `failed`; Neo4j stopped; not restarted until a new generation or copy |
 | a run not confirmed in time | section 6.1, 503 `run_unconfirmed` |
 | a copy stamped by the other role | state `failed`, `copy_role_mismatch`; not loaded |
@@ -616,7 +638,7 @@ any.
 | unknown `kid` in a token | the key index is read again (at most once every 5 seconds); still unknown: 401 `assertion_invalid` or `session_invalid` |
 
 When a slot is freed (an idle assignment) or re-pointed, its data volume is emptied: the database,
-the transaction logs and the log files (drawing 07). A build is never left at rest in a slot that no
+the transaction logs, the log files and the resume marker (drawing 07). A build is never left at rest in a slot that no
 longer serves it; the CSV export is deleted by the builder after step 7 or on failure.
 
 ## 9. Test plan
@@ -665,3 +687,6 @@ checksum: branch 40, NSI-01); known alerts are accepted and written down; there 
   the copy's freshness mark, read through the `stw` views; the steward roles have no right on
   `ctl.ingest_batch`.
 - The status route needs the assertion only, as today.
+- A restart of the container resumes the loaded build from the data volume (the resume marker,
+  section 5) rather than asking the builder for a new export: the builder deletes `export/` after
+  step 7 and is unchanged (found by the branch 54 gate, CPS-27).

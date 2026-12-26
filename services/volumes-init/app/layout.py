@@ -45,6 +45,8 @@ GROUP = 0o750  # the owner writes, its group reads
 CLOSED = 0o700  # only the owner
 
 MAX_SLOTS = 99  # slot folders are slot-01 ... slot-99
+STEWARD_COPIES = ("steward-ro-copy", "steward-allwalls-copy")
+STEWARD_INSTANCES = ("a", "b")
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,10 @@ def mounts(scope: str) -> tuple[str, ...]:
     if scope == "global":
         return ("models", "global-ref")
     if scope == "cell":
-        return ("keys", "slots", "build-creds", "landing", "audit-anchor", "status")
+        # steward-ro-copy and steward-allwalls-copy: the two steward copies (api/jobs.md 2; in
+        # the default start from branch 53).
+        return ("keys", "slots", "build-creds", "landing", "audit-anchor", "status",
+                "steward-ro-copy", "steward-allwalls-copy")
     raise ValueError("scope must be global or cell")
 
 
@@ -94,4 +99,9 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_
         Folder("audit-anchor", CLOSED),
         Folder("status", OPEN),
     ]
+    # The steward copies (api/jobs.md 2): the loader writes into the sub-path of the older copy,
+    # each instance mounts its own (a/ or b/) read-only. A sub-path must exist before a container
+    # mounts it, and the loader refuses to run without both (exit 2).
+    for copy in STEWARD_COPIES:
+        result += [Folder(copy, GROUP)] + [Folder(f"{copy}/{instance}", GROUP) for instance in STEWARD_INSTANCES]
     return result

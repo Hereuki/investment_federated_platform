@@ -33,6 +33,7 @@ test name in plain words.
 | 27 | Wrong settings stop the job before it touches anything. |
 | 27b | The slot count defaults to ten and the owner to 10001. |
 | 28 | Scope global in a cell is refused. |
+| 28b | (branch 53) Scope cell also mounts `/vol/steward-ro-copy` and `/vol/steward-allwalls-copy` and makes `.`, `a/` and `b/` in each, mode `0750` (api/jobs.md 2), so the steward loaders and the four steward instances find their sub-paths in the default start: `test_the_steward_copies_get_their_two_instance_folders` |
 
 ## Checked by hand (real volumes)
 

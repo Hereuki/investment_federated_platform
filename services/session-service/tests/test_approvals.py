@@ -54,7 +54,8 @@ def test_case17_a_steward_session_reads_the_public_scope_only(call, parts):
     assert (session["kind"], session["wall_scope"], session["walls"], session["all_walls"]) == \
         ("steward", "eu-public", [], False)
     raw = decode(response.json()["session_token"])[1]
-    assert raw["aud"] == ["steward-query", "ontop-steward", "catalog-api", "audit-service"]
+    assert raw["aud"] == ["steward-query", "ontop-steward", "neo4j-steward", "catalog-api", "audit-service"]
+    assert "neo4j-steward-allwalls" not in raw["aud"], "the all-walls audience only in an all-walls session"
     assert (raw["agent"], raw["projection"], raw["holder"], raw["contract"]) == (None, None, None, "steward")
     assert (raw["run"], raw["cnv"], raw["trn"], raw["qh"], raw["tp"]) == (None, None, None, None, {"mode": "latest"})
     assert raw["flags"] == {"steward": True, "oversight": False, "aggregate_only": False, "all_walls_basis": None,
@@ -94,7 +95,7 @@ def test_case18_a_compliance_officer_alone_within_the_window(call):
     assert (raw["wall_scope"], raw["walls"], raw["all_walls"]) == ("eu-all", [], True)
     assert raw["flags"]["all_walls_basis"] == "compliance_role" and raw["flags"]["approval_id"] is None
     assert raw["flags"]["all_walls_exp"] == now - 60 + 1800 and raw["exp"] <= raw["flags"]["all_walls_exp"]
-    assert raw["aud"][-1] == "ontop-steward-allwalls"
+    assert raw["aud"][-2:] == ["ontop-steward-allwalls", "neo4j-steward-allwalls"]
 
 
 def test_case18_the_window_ends_1800_seconds_after_the_sign_in(call):

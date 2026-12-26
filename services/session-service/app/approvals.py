@@ -48,8 +48,10 @@ MAX_ENTITIES = 50
 DEFAULT_LIMIT, MAX_LIMIT = 50, 200
 
 # tokens.md, 3.2: the audience of a steward session token.
-AUD_STEWARD = ["steward-query", "ontop-steward", "catalog-api", "audit-service"]
-AUD_ALL_WALLS = "ontop-steward-allwalls"
+# tokens.md 3.5, kind steward: the Ontop endpoints until branch 54 and the Neo4j steward instances
+# (from branch 46; their supervisors require these audiences).
+AUD_STEWARD = ["steward-query", "ontop-steward", "neo4j-steward", "catalog-api", "audit-service"]
+AUD_ALL_WALLS = ["ontop-steward-allwalls", "neo4j-steward-allwalls"]
 STEWARD_CONTRACT = "steward"
 
 _ENTITY_CLASS = re.compile(r"^[a-z][a-z0-9]{0,31}:[A-Za-z][A-Za-z0-9_]{0,127}$")
@@ -266,7 +268,7 @@ async def open_steward_session(body: StewardSessionBody, request: Request,
         raise invalid()
     # policy/purposes.yaml: compliance_oversight is the compliance officer's, stewardship the steward's.
     purpose = "compliance_oversight" if "compliance-officer" in ent.roles else "stewardship"
-    aud = list(AUD_STEWARD) + ([AUD_ALL_WALLS] if body.all_walls else [])
+    aud = list(AUD_STEWARD) + (list(AUD_ALL_WALLS) if body.all_walls else [])
     claims = {
         "region": settings.ifp_region, "aud": aud, "kind": "steward", "sub": actor, "sub_type": "person",
         "roles": ent.roles, "agent": None, "projection": None, "contract": STEWARD_CONTRACT, "holder": None,

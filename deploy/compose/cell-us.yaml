@@ -41,6 +41,8 @@ services:
       - {type: volume, source: "us-landing", target: /vol/landing, read_only: false}
       - {type: volume, source: "us-audit-anchor", target: /vol/audit-anchor, read_only: false}
       - {type: volume, source: "us-status", target: /vol/status, read_only: false}
+      - {type: volume, source: "us-steward-ro-copy", target: /vol/steward-ro-copy, read_only: false}
+      - {type: volume, source: "us-steward-allwalls-copy", target: /vol/steward-allwalls-copy, read_only: false}
     depends_on:
       image-volumes-init: {condition: service_started}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
@@ -1981,8 +1983,9 @@ services:
     attach: false
     labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "us"}
 
-  # [steward] service. The query API image in steward mode: free-form read-only SPARQL for stewards
-  # and compliance. The only caller of the steward Ontop endpoints; not on any agent network.
+  # [steward] service. The query API image in steward mode: free-form read-only Cypher for stewards
+  # and compliance on the steward copies (from branch 53). The only caller of the Neo4j steward
+  # instances; not on any agent network.
   steward-query-us:
     image: ifp/query-api
     pull_policy: never
@@ -2006,9 +2009,7 @@ services:
       OPA_URL: "http://opa-us:8181"
       REGISTRY_URL: "http://registry-api-us:8000"
       AUDIT_URL: "http://audit-service-us:8000"
-      STEWARD_ONTOP_URL: "http://ontop-steward-us:8000"
-      STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-us:8000"
-      STEWARD_ENGINE: ontop
+      STEWARD_ENGINE: neo4j
       STEWARD_NEO4J_URLS: "http://neo4j-steward-a-us:8000,http://neo4j-steward-b-us:8000"
       STEWARD_ALLWALLS_NEO4J_URLS: "http://neo4j-steward-allwalls-a-us:8000,http://neo4j-steward-allwalls-b-us:8000"
     networks: ["us-control", "us-steward"]
@@ -2028,105 +2029,12 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] service. Ontop over views of the record tables, signed in as steward_ro: sees only
-  # rows behind no wall.
-  ontop-steward-us:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "us"
-      IFP_REGION: "US"
-      IFP_SERVICE: ontop-steward
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: steward
-      RECORD_DB_HOST: "record-db-us"
-      RECORD_DB_NAME: record
-      RECORD_DB_USER: steward_ro
-      IFP_PW_STEWARD_RO: "${IFP_US_PW_STEWARD_RO:-demo-us-steward-ro}"  # DEMO
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["us-steward", "us-record-steward"]
-    volumes:
-      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      keys-init-us: {condition: service_completed_successfully}
-      record-db-us: {condition: service_healthy}
-      ingest-batch-us: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
-
-  # [steward] service. Ontop over views of the record tables, signed in as steward_allwalls: sees
-  # every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls
-  # claim.
-  ontop-steward-allwalls-us:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "us"
-      IFP_REGION: "US"
-      IFP_SERVICE: ontop-steward-allwalls
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: steward-allwalls
-      RECORD_DB_HOST: "record-db-us"
-      RECORD_DB_NAME: record
-      RECORD_DB_USER: steward_allwalls
-      IFP_PW_STEWARD_ALLWALLS: "${IFP_US_PW_STEWARD_ALLWALLS:-demo-us-steward-allwalls}"  # DEMO
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["us-steward", "us-record-steward"]
-    volumes:
-      - {type: volume, source: "us-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      keys-init-us: {condition: service_completed_successfully}
-      record-db-us: {condition: service_healthy}
-      ingest-batch-us: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
-
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
-  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
-  # instance a: active or standby. steward-query sends new queries to the ready instance with the
-  # newer load stamp.
+  # [steward] service. Branch 46. The steward_ro copy of the record behind the Neo4j supervisor in
+  # mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded), instance a: active or
+  # standby. steward-query sends new queries to the ready instance with the newer load stamp.
   neo4j-steward-a-us:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2168,14 +2076,12 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
-  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
-  # instance b: active or standby. steward-query sends new queries to the ready instance with the
-  # newer load stamp.
+  # [steward] service. Branch 46. The steward_ro copy of the record behind the Neo4j supervisor in
+  # mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded), instance b: active or
+  # standby. steward-query sends new queries to the ready instance with the newer load stamp.
   neo4j-steward-b-us:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2217,14 +2123,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
-  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
-  # no GDS loaded), instance a: active or standby. steward-query sends new queries to the ready
-  # instance with the newer load stamp.
+  # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
+  # supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance a: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
   neo4j-steward-allwalls-a-us:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2266,14 +2171,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
-  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
-  # no GDS loaded), instance b: active or standby. steward-query sends new queries to the ready
-  # instance with the newer load stamp.
+  # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
+  # supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance b: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
   neo4j-steward-allwalls-b-us:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2315,14 +2219,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_ro only and writes
-  # a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the batch)
-  # into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch; writes
-  # nothing when the newest copy already has the latest batch and is of today.
+  # [steward] job. Branch 46. Reads the record as steward_ro only and writes a steward copy (CSV
+  # sorted by id, stamp.json with current_user, the load time and the batch) into the sub-path a/ or
+  # b/ that holds the older copy. Runs after each ingest-batch; writes nothing when the newest copy
+  # already has the latest batch and is of today.
   steward-loader-ro-us:
     image: ifp/steward-loader
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]
@@ -2355,14 +2258,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: job, ifp.zone: steward, ifp.cell: "us"}
 
-  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_allwalls only and
-  # writes a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the
-  # batch) into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch;
-  # writes nothing when the newest copy already has the latest batch and is of today.
+  # [steward] job. Branch 46. Reads the record as steward_allwalls only and writes a steward copy
+  # (CSV sorted by id, stamp.json with current_user, the load time and the batch) into the sub-path
+  # a/ or b/ that holds the older copy. Runs after each ingest-batch; writes nothing when the newest
+  # copy already has the latest batch and is of today.
   steward-loader-allwalls-us:
     image: ifp/steward-loader
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]
@@ -2423,7 +2325,7 @@ services:
       CATALOG_URL: "http://catalog-api-us:8000"
       AUDIT_URL: "http://audit-service-us:8000"
       STEWARD_QUERY_URL: "http://steward-query-us:8000"
-      STEWARD_ENGINE: ontop
+      STEWARD_ENGINE: neo4j
     networks: ["us-control"]
     volumes:
       - {type: volume, source: "us-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
@@ -2955,8 +2857,8 @@ networks:
     internal: true
     ipam: {config: [{subnet: "10.79.12.0/24"}]}
 
-  # The steward Ontop endpoints read the record tables in place (until branch 54); the steward
-  # loaders read the steward views (branch 46, profile steward-neo4j).
+  # The two steward loaders read the steward views (from branch 53 in the default start); the Ontop
+  # steward endpoints left in 53.
   us-record-steward:
     internal: true
     ipam: {config: [{subnet: "10.79.13.0/24"}]}

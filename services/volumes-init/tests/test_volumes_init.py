@@ -346,3 +346,13 @@ def test_30_a_neo4j_pool_size_out_of_range_is_refused(value):
     with pytest.raises(Exception):
         Settings(ifp_cell="eu", ifp_region="EU", ifp_service="volumes-init", volumes_init_scope="cell",
                  volumes_init_graph_slots=value)
+
+
+def test_the_steward_copies_get_their_two_instance_folders(tmp_path):
+    """api/jobs.md 2 (branch 53, default start): /vol/steward-ro-copy and /vol/steward-allwalls-copy
+    with a/ and b/, mode 0750, so the loaders and the four steward instances find their sub-paths."""
+    paths = {folder.path: folder.mode for folder in cell_folders(2)}
+    for copy in ("steward-ro-copy", "steward-allwalls-copy"):
+        for path in (copy, f"{copy}/a", f"{copy}/b"):
+            assert paths[path] == 0o750, path
+    assert {"steward-ro-copy", "steward-allwalls-copy"} <= set(layout.mounts("cell"))

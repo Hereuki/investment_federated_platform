@@ -33,13 +33,13 @@ CASES: list[tuple[str, list[str], list[str], str]] = [
     ("D14 agent container -> anything but query-api and llm-gateway; agent -> agent",
      [AGENTS], ["session-service-{cell}", "registry-api-{cell}", "catalog-api-{cell}", "audit-service-{cell}",
                 "opa-{cell}", "embedding-{cell}", "keycloak", "portal-{cell}", "ontop-slot-*-{cell}",
-                "ontop-steward*-{cell}", "local-llm-{cell}", "llm-egress-{cell}", AGENTS, "query-api-{other}", "internet"]
+                "neo4j-steward*-{cell}", "local-llm-{cell}", "llm-egress-{cell}", AGENTS, "query-api-{other}", "internet"]
      + DATABASES, "design 14"),
     ("D14 query-api, systems-query or an Ontop slot -> record-db",
      ["query-api-{cell}", "systems-query-{cell}", "steward-query-{cell}", "xregion-query-{cell}", "ontop-slot-*-{cell}"],
      ["record-db-{cell}"], "design 14"),
-    ("D14 query-api (agents' instance) -> a steward Ontop endpoint",
-     ["query-api-{cell}"], ["ontop-steward-{cell}", "ontop-steward-allwalls-{cell}"], "design 14"),
+    ("D14 query-api (agents' instance) -> a steward instance",
+     ["query-api-{cell}"], ["neo4j-steward*-{cell}"], "design 14"),
     ("D14 tick-ingest -> serving-db or an Ontop slot",
      ["tick-ingest-{cell}"], ["serving-db-{cell}", "ontop-slot-*-{cell}"], "design 14"),
     ("D14 anything but audit-service -> audit-db",
@@ -52,6 +52,13 @@ CASES: list[tuple[str, list[str], list[str], str]] = [
                                            "audit-service-{cell}", "local-llm-{cell}"], "tests/wall/TESTPLAN.md"),
     ("DBS-25 a Neo4j slot -> serving-db", ["neo4j-slot-*-{cell}"], ["serving-db-{cell}"], "db-serving.md"),
     ("D14 agent container -> a Neo4j slot", [AGENTS], ["neo4j-slot-*-{cell}"], "drawing 07"),
+    # from branch 53 the steward copies are in the default start (topology.md 9.3): a steward instance
+    # is on <cell>-steward only, so it reaches no database, not the record, not the internet
+    ("NW-01 (steward form) a steward instance -> any database, the record, the internet",
+     ["neo4j-steward*-{cell}"], DATABASES + ["internet", "record-db-{cell}", "registry-api-{cell}",
+                                            "session-service-{cell}", "audit-service-{cell}", "local-llm-{cell}"],
+     "topology.md 9.3"),
+    ("D14 a Neo4j slot -> a steward instance", ["neo4j-slot-*-{cell}"], ["neo4j-steward*-{cell}"], "topology.md 9.3"),
     # test plans
     ("ART-32 agent -> a slot's supervisor", [AGENTS], ["ontop-slot-*-{cell}"], "agent-runtime.md"),
     ("ART-41", [AGENTS], ["serving-db-{cell}", "record-db-{cell}", "audit-db-{cell}", "ontop-slot-*-{cell}",
@@ -84,7 +91,7 @@ CASES: list[tuple[str, list[str], list[str], str]] = [
     ("LLC-07", ["local-llm-{cell}"], ["internet", "serving-db-{cell}", "local-llm-{other}"], "local-model.md"),
     ("LLC-08", [EVERYONE], ["local-llm-{cell}"], "local-model.md"),
     ("ONT-19 (no route part)", ["tick-ingest-{cell}", AGENTS], ["ontop-slot-*-{cell}"], "ontop-supervisor.md"),
-    ("ONT-20", ["query-api-{cell}"], ["ontop-steward-{cell}", "ontop-steward-allwalls-{cell}"], "ontop-supervisor.md"),
+    ("ONT-20 (Neo4j form)", ["query-api-{cell}"], ["neo4j-steward*-{cell}"], "neo4j-supervisor.md"),
     ("ONT-23", ["ontop-slot-*-{cell}"], ["record-db-{cell}", "internet"], "ontop-supervisor.md"),
     ("OVS-15", ["portal-{cell}"], ["oversight-service-{cell}"], "oversight-service.md"),
     ("POL-24", [AGENTS, "portal-{cell}"], ["opa-{cell}"], "policy-bundle.md"),
@@ -94,7 +101,7 @@ CASES: list[tuple[str, list[str], list[str], str]] = [
                                    "oversight-service-{cell}"], "portal-backend.md"),
     ("PRT-17 (no route part)", ["portal-{cell}"], ["session-service-{cell}"], "portal-backend.md"),
     ("BLD-24", ["projection-builder-{cell}"], [AGENTS, "portal-{cell}", "internet"], "projection-builder.md"),
-    ("QRY-23", ["query-api-{cell}"], ["ontop-steward-{cell}", "ontop-steward-allwalls-{cell}", "record-db-{cell}"],
+    ("QRY-23", ["query-api-{cell}"], ["neo4j-steward*-{cell}", "record-db-{cell}"],
      "query-api.md"),
     ("SES-19", ["portal-{cell}"], ["session-service-{cell}"], "session-service.md"),
     ("TIN-11", ["tick-ingest-{cell}"], ["serving-db-{cell}", "ontop-slot-*-{cell}"], "tick-ingest.md"),

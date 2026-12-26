@@ -330,24 +330,30 @@ def test_with_ontop_the_cypher_path_is_gone(steward):
 
 
 def test_the_engine_setting(monkeypatch):
+    """Branch 53: the topology's steward-query sets STEWARD_ENGINE=neo4j, which is also the default
+    from 53 (api/query-api.md 3); the URLs default to the cell's own instances."""
     _clear_env(monkeypatch)
-    for name, value in {**ENV_OF_MODE["steward"], "STEWARD_ENGINE": "neo4j"}.items():
+    for name, value in ENV_OF_MODE["steward"].items():
         monkeypatch.setenv(name, value)
     _fresh_app_modules()
     from app.config import load_settings
 
+    assert load_settings().steward_engine == "neo4j"
+    monkeypatch.delenv("STEWARD_NEO4J_URLS")
+    monkeypatch.delenv("STEWARD_ALLWALLS_NEO4J_URLS")
+    settings = load_settings()
+    assert settings.steward_neo4j_urls == "http://neo4j-steward-a-eu:8000,http://neo4j-steward-b-eu:8000"
+    assert settings.steward_allwalls_neo4j_urls == NEO4J_ENV["STEWARD_ALLWALLS_NEO4J_URLS"]
+    monkeypatch.setenv("STEWARD_NEO4J_URLS", "http://neo4j-steward-a-eu:8000")
     with pytest.raises(SystemExit) as stopped:
         load_settings()
     assert "STEWARD_NEO4J_URLS" in str(stopped.value)
-    monkeypatch.setenv("STEWARD_NEO4J_URLS", "http://neo4j-steward-a-eu:8000")
-    monkeypatch.setenv("STEWARD_ALLWALLS_NEO4J_URLS", NEO4J_ENV["STEWARD_ALLWALLS_NEO4J_URLS"])
-    with pytest.raises(SystemExit):
-        load_settings()
+    monkeypatch.delenv("STEWARD_NEO4J_URLS")
     monkeypatch.setenv("STEWARD_ENGINE", "translated_sql")
     with pytest.raises(SystemExit):
         load_settings()
     monkeypatch.delenv("STEWARD_ENGINE")
-    assert load_settings().steward_engine == "ontop", "the default until branch 53"
+    assert load_settings().steward_engine == "neo4j", "the default from branch 53"
 
 
 @pytest.mark.xfail(reason="expected to fail until integration/phase-h: the rego gains request.kind steward_cypher "

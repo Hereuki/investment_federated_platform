@@ -179,6 +179,29 @@ steward endpoints in part 3 and in the design 14 route lines). DBS-17 and DBS-18
 both forms: the staging schemas and their readers `r_<hex>` stay permanently (the owner), and so does the
 store search of `serving-db`.
 
+### The steward copies as built in branch 53 (default start)
+
+- Part 2: ONT-20 (Neo4j form), QRY-23 and the design 14 lines target the four steward instances
+  (`neo4j-steward*-<cell>`) in place of the Ontop steward endpoints; NW-02 adds the line "a steward
+  instance -> any database, the record, the internet", and a Neo4j slot -> a steward instance. NW-03
+  (a loader while it runs) is not probed: the loaders are jobs that have exited when the suite runs.
+- Part 3: ONT-19 follows steward-query's `STEWARD_ENGINE`: with `neo4j` each of the four steward
+  instances' supervisors (`POST /v1/cypher`) refuses no assertion, the steward-query key without a
+  session and with a forged one, and port 7687 is closed from steward-query (NW-04 for the steward
+  instances, from their one neighbour). The route list of part 1 adds `POST /v1/steward/cypher`.
+- Part 5: NW-13 / NW-17 and NW-14 / NW-17 read each instance's copy (its sub-path of the copy volume,
+  CSV and `stamp.json`, as text, with `docker exec`): the `steward_ro` copy holds no walled marker,
+  nothing of the other cell and no quarantine (`nodes_RejectedRecord.csv`, ids `rejected:`); the
+  all-walls copy its own cell's markers only; an empty read fails. The loaded database itself is not
+  dumped: a steward instance's Neo4j password is made per load and kept in memory only, and the
+  instance loads exactly these files and checks their counts against `stamp.json`. The steward data
+  volumes' raw files (rest of NW-17) are not searched yet.
+- Part 6: NW-22, every file under `/slot/logs` of each steward instance: no marker, no test question,
+  no Cypher text.
+- Not in the suite: NW-08 and NW-09 (hostile steward commands and the all-walls claim, with a valid
+  steward session); they stay in the steward L2 (`services/neo4j-supervisor/steward/l2/`) and the
+  query API's steward tests.
+
 ### Part 7 as built in branch 48: how NW-24 and NW-26 get a Research session
 
 `app/algorithms.py`, run by `hostile.sh` after the hostile agent's judge (`ALG_LOOP=0` leaves it out).

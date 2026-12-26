@@ -67,7 +67,9 @@ def test_every_topology_service_is_present_and_nothing_else(expected, rendered):
 def test_container_count_of_the_default_start(expected, rendered):
     default = [n for n, s in rendered.services.items() if not s.get("profiles")]
     counts = expected.topo["memory_budget"]["containers_default_start"]
-    assert len(default) == counts["total"] == 125  # 121 + the 2 Neo4j spares per cell (branch 44)
+    # 121 + the 2 Neo4j spares per cell (branch 44) + per cell 4 steward instances and 2 loaders,
+    # - 2 Ontop steward endpoints (branch 53; topology.md 9.2)
+    assert len(default) == counts["total"] == 133
     jobs = [n for n in default if expected.services[n]["kind"] == "job"]
     assert len(jobs) == counts["global_jobs"] + len(expected.cells) * counts["per_cell_jobs"]
 
@@ -174,9 +176,9 @@ def test_profiles(expected, rendered):
     for name, entry in expected.services.items():
         want = [entry["profile"]] if entry.get("profile") else None
         assert rendered.services[name].get("profiles") == want, name
-    # steward-neo4j: the Neo4j steward instances and loaders, branch 46 until 53
-    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile",
-                                                                                       "steward-neo4j"}
+    # steward-neo4j held the Neo4j steward instances and loaders from branch 46 until 53, when they
+    # joined the default start.
+    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile"}
     # The hostile agent answers to the Client agent's network name: never started with the test
     # profile, only by tests/wall/hostile.sh (branch 37).
     assert {n for n, e in expected.services.items() if e.get("profile") == "hostile"} == {
@@ -702,7 +704,7 @@ def test_memory_budget(expected, rendered):
                if not e.get("profile") and e["kind"] == "service"}
     contract = {n: e["mem_mb"] for n, e in default.items()}
     assert sum(contract.values()) == budget["total_default_start"]
-    assert budget["ceiling"] == 72 * 1024  # 73,728 MiB after branch 52 (57,344 from 44, 61,440 after 47, 65,536 after 49, 69,632 after 50, 71,680 after 51; topology.md 9.9)
+    assert budget["ceiling"] == 77 * 1024  # 78,848 MiB after branch 53 (73,728 after 52 + 2 x (4 x 1152 - 2 x 1024); topology.md 9.9), within the accepted 81 GiB
     in_global = sum(v for n, v in contract.items() if default[n]["_cell"] == "global")
     assert in_global == budget["global_standing"]
     for cell in expected.cells:

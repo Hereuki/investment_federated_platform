@@ -94,7 +94,7 @@ exact text and listed in the export manifest (`unscaled`).
 | BLD-42 no password, no exported value, no membership id in logs and audit fields | L1 | `test_bld_42_*` | pass |
 | contract 57 reconciliation: stray `export/` deleted; a Neo4j slot file is never rewritten | L1 | `test_contract_57_*` | pass |
 
-L1 (`--target test`): 127 passed (branch 54, before the question tests of BLD-40 were added; the run with them is pending). The Neo4j pool is the only pool: the builder reserves,
+L1 (`--target test`): 144 passed (branch 54, 26 Dec 2026, with the question tests of BLD-40 and the cell's algorithm lock). BLD-40 at L2 (the slot L2, ifp-t42): `question tests failed ['l2-wrong'], expected ['l2-wrong']: passed` and the algorithm question's lock line passed. The Neo4j pool is the only pool: the builder reserves,
 releases and lists slots without `pool`, writes the credential file with `slot_no` (the Neo4j number)
 only, and has no Ontop slot client.
 

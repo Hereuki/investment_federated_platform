@@ -264,7 +264,7 @@ token 503 `slot_idle`, a 900 s `ontop-slot` build-test token issued after the st
 neither name 403 `session_wrong_audience`); ONT-40 and ONT-42 passed; stop exit code 0. ONT-45 runs
 after the ONT-17 reading, because a restart starts a new memory count.
 
-BLD-40 (branch 54, written after the runs above, not run yet): the ONT-87 runner
+BLD-40 (branch 54; run 26 Dec 2026: Ran 22 tests OK, both BLD-40 lines passed, ONT-87 passed, ONT-17 peak 1,794,961,408 of 2,147,483,648 bytes, ONT-45 passed): the ONT-87 runner
 (`l2/builder_publish.py`) also runs the builder's question tests (`Worker.question_failures`,
 unchanged) on build A with a test form written for the fixture (`question_form`): the holdings of
 a fund (an entity, a text and a decimal of scale 2), a stepwise traversal and an algorithm (both

@@ -7,7 +7,8 @@ The second enforcement point (EP2): image `ifp/projection-builder`, container
 It takes build requests from the registry queue one at a time and, for each, selects the rows
 of one wall scope and region from the system of record, weights and analyses them, embeds the
 per-agent chunk texts, writes a new schema `b_<32 hex>`, hands it to a role that cannot sign in,
-assigns it to a free Ontop slot, tests it through the slot and switches it live. It never
+loads it into a free Neo4j slot (an export of its staging tables), tests it through the slot and
+switches it live. It never
 answers a question. Nobody calls it: it serves `GET /healthz` and `GET /readyz` only.
 
 ## The code
@@ -68,8 +69,8 @@ Environment variables only (`app/config.py`); the contract's table, section 3. D
 `SLOT_DRAIN_SECONDS` 30, `BUILDER_EMBED_BATCH` 32 (1 to 32), `BUILDER_MAX_ATTEMPTS` 3,
 `IFP_DEMO_DATE` not set (today; the Compose files give `2026-12-18`),
 `STANDING_REBUILD_AFTER_HOURS` 84, `BUILDER_REFRESH_SECONDS` 3600. Required: the three
-passwords, the seven URLs, `SLOT_URL_TEMPLATE` (must hold `{nn}`), `GRAPH_SLOT_URL_TEMPLATE` (from
-branch 44: the Neo4j pool, `http://neo4j-slot-{nn}-<cell>:8000`; empty = no Neo4j pool). A missing or wrong setting
+passwords, the seven URLs, `SLOT_URL_TEMPLATE` (the Neo4j pool, `http://neo4j-slot-{nn}-<cell>:8000`;
+must hold `{nn}`; `GRAPH_SLOT_URL_TEMPLATE` went in branch 54). A missing or wrong setting
 stops the start with a plain message that names it and never shows a value.
 
 ## How it runs
@@ -94,7 +95,7 @@ services/projection-builder/checks/l2.sh
 
 The second command runs the unit tests (L1). The third builds and starts the throw-away project
 `ifp-t16` (`compose.test.yaml`: the real record, serving and platform databases, the real jobs and
-ingest, catalog, registry, session service, opa, ten Ontop slots; stand-ins for audit-service and
+ingest, catalog, registry, session service, opa, ten Neo4j slots; stand-ins for audit-service and
 the embedding server), runs the twelve steps listed at its top (L2 and L3, among them the slice
 check) and removes everything again. `KEEP=1` leaves it running; `... l2.sh down` removes it.
 `TESTPLAN.md` maps every case.

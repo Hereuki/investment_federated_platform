@@ -9,7 +9,7 @@ Levels and where they run:
   (`tests/`: no database, no network; the worker against stand-ins of every callee).
 - **L2/L3** `services/projection-builder/checks/l2.sh` (`l2/tests/`, project `ifp-t16`): the real
   record, serving and platform databases, the real ingest, catalog, registry, session service,
-  policy engine and ten Ontop slots; stand-ins for audit-service and the embedding server.
+  policy engine and ten Neo4j slots (converted in branch 54; not run since); stand-ins for audit-service and the embedding server.
 
 | Case | Level | Test | State |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Levels and where they run:
 | BLD-15 publish to a slot: file whole, slot healthy, tests through the supervisor with a build-scoped session | L3 | `test_l3.py::test_slice_...`, `test_bld_15_...`; files: `tests/test_plans_manifest_main.py::test_case_21_...` | pass |
 | BLD-16 one publish test fails: no switch, old build live, failure audited | L3 | `test_l3.py::test_bld_16_...` (image `builder-wrongtest`) | pass |
 | BLD-17 rebuild a live scope: answered throughout; old slot freed; old tables kept as previous | L3 | `test_l3.py::test_bld_17_...`, `test_case_22_...` | pass |
-| BLD-18 requested build for an earlier time pair | L1 | `tests/test_requested_builds.py::test_bld_18_...` (structural tests only: S1 to S8, no question test; reserve after the lock; `build.published` with the mode and the left-out sources; the policy input of a requested claim), `test_e4_*` (below) | pass |
+| BLD-18 requested build for an earlier time pair | L1 | `tests/test_requested_builds.py::test_bld_18_...` (structural tests only: S1 to S6 and S1n to S8n; reserve after the lock; `build.published` with the mode and the left-out sources; the policy input of a requested claim), `test_e4_*` (below) | pass |
 | BLD-18 | L3 | `test_l3.py::test_bld_18_requested_build_for_an_earlier_time_pair` (client x eu-m001, as-of and known-at 2026-06-30: a spare slot, `sources_left_out` `["internal.engagements"]` in the manifest, on the registry row and in `build.published`, structural only, `expires_at` = `live_at` + 24 h; expired: retired with reason `expired`, schema, role and credential file gone, two idle slots) | pass (integration of phase D) |
 | BLD-19 requested build when no slot is free | L1 | `test_bld_19_the_policy_refuses_a_requested_build_and_nothing_is_made` (`no_free_slot`, `queue_cap_reached`, `time_pair_not_allowed`: refused with the code, `build.failed` refused, nothing created), `test_bld_19_no_slot_at_reserve_time_fails_the_requested_build_and_drops_it` | pass |
 | BLD-19 | L3 | `test_l3.py::test_bld_19_requested_build_when_no_slot_is_free` (one requested build live, one slot idle: a second request 503 `no_free_slot`, no row; the live one answers `fund_holding_weight` through its slot with the P1 figure of what was known then; expired again) | pass (integration of phase D) |
@@ -87,14 +87,21 @@ exact text and listed in the export manifest (`unscaled`).
 | BLD-33 the load fails: `slot_load_failed`; never ends: `slot_not_ready`; `export/` deleted | L1; L3 | `test_bld_33_*` | L1 pass; L3 expected to fail until integration/phase-h |
 | BLD-34 the builder and restrictions; the record is the build's own ids | L1; L2 | `test_bld_34_*` | L1 pass |
 | BLD-35 determinism on two slots (FastRP, partitions) | L3 | the builder's half (same bytes) in `test_bld_26_the_same_build_exported_twice_*` | L3 expected to fail until integration/phase-h |
-| BLD-36 a `both` build: both pools, one failure fails both | L1; L3 | `test_bld_36_*` | L1 pass; L3 on a test projection at integration, Research in 47 |
-| BLD-37 requested build per pool | L2 of registry-api (REG-21); L3 | registry `l2/tests/test_neo4j_pool.py::test_reg_21_*` | registry L2 |
 | BLD-38 rollback onto a Neo4j slot (export again) | L3 | - | expected to fail until integration/phase-h |
-| BLD-39 a freed Neo4j slot (switch, retire): released `?pool=neo4j`, idle file | L1; L3 (data volume emptied: the supervisor) | `test_bld_39_*` | L1 pass |
+| BLD-39 a freed Neo4j slot (switch, retire): released, idle file | L1; L3 (data volume emptied: the supervisor) | `test_bld_39_*` | L1 pass |
 | BLD-40 question tests on a Neo4j slot | L3 | - | expected to fail until 47 |
-| BLD-41 the build-test session audience on a Neo4j slot | L2 | - | expected to fail until integration/phase-h (the supervisor accepts `ontop-slot`) |
+| BLD-41 the build-test session audience on a Neo4j slot | L2 | ONT-45 of the slot L2 (`deploy/images/neo4j-slot/l2/ont45.py`): `graph-slot` accepted; `ontop-slot` within 900 s of the supervisor's start, then refused; L1 `services/neo4j-supervisor/tests/test_supervisor.py::test_ont45_*` | L1 pass (branch 54); L2 see the slot TESTPLAN |
 | BLD-42 no password, no exported value, no membership id in logs and audit fields | L1 | `test_bld_42_*` | pass |
 | contract 57 reconciliation: stray `export/` deleted; a Neo4j slot file is never rewritten | L1 | `test_contract_57_*` | pass |
 
-L1 (`--target test`): 136 passed. The Ontop slot list is now read with `?pool=ontop` (`GET /v1/slots`
-lists both pools from branch 44).
+L1 (`--target test`): 127 passed (branch 54). The Neo4j pool is the only pool: the builder reserves,
+releases and lists slots without `pool`, writes the credential file with `slot_no` (the Neo4j number)
+only, and has no Ontop slot client.
+
+Removed in branch 54: BLD-36 (a `both` build in both pools), BLD-37 (a requested build per pool), the
+Ontop form of S7 and S8 (the SPARQL identity probe) and the question tests through `POST /v1/sparql`
+(`test_case_11_question_test_fails`, `test_s8_a_probe_that_answers_true_for_another_build_fails`,
+`test_an_ontop_build_never_touches_the_neo4j_pool`, `test_a_claim_with_an_unknown_engine_is_refused`) -
+Ontop removed (branch 54). The question tests have no Neo4j form in the builder yet (BLD-40, the
+contract's section 7 "On a Neo4j slot"): a standing build now runs S1 to S6 and S1n to S8n, as a
+switched agent's build did since branch 47.

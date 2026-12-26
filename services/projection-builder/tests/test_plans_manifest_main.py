@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from app import files, generated, manifest
+from app import files, generated, graph, manifest
 from app.generated import PlanError, check_plan
 from conftest import fresh_main
 
@@ -131,27 +131,18 @@ def test_case_21_files_appear_only_by_rename(settings):
 
     os.replace = watch
     try:
-        files.write_idle(settings, 4, 12)
+        graph.write_idle(settings, 4, 12)
         files.write_credentials(settings, "b_" + "e" * 32, 4, "p" * 43)
     finally:
         os.replace = real
     assert calls == [("assignment.json.tmp", "assignment.json", 0o440),
                      ("b_" + "e" * 32 + ".json.tmp", "b_" + "e" * 32 + ".json", 0o440)]
-    assert files.read_assignment(settings, 4) == {"version": 1, "generation": 12, "slot_no": 4, "state": "idle"}
+    assert graph.read_assignment(settings, 4) == {"version": 2, "engine": "neo4j", "generation": 12, "slot_no": 4,
+                                                  "state": "idle"}
+    assert files.read_credentials(settings, "b_" + "e" * 32)["slot_no"] == 4
     # a second write replaces the read-only file (the folder is writable)
-    files.write_idle(settings, 4, 13)
-    assert files.read_assignment(settings, 4)["generation"] == 13
-
-
-def test_assignment_meets_the_supervisor_checks(settings):
-    doc = files.assignment(settings, slot_no=3, generation=17, build_id="b_" + "a" * 32, projection="risk",
-                           contract="risk", wall_scope="eu-m001", region="EU", password="u" * 43)
-    assert doc["db"] == {"host": "serving-db-eu", "port": 5432, "name": "serving", "schema": "b_" + "a" * 32,
-                         "user": "r_" + "a" * 32, "password": "u" * 43}
-    assert doc["mapping"] == "risk" and doc["version"] == 1 and doc["slot_no"] == 3
-    import re
-
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", doc["assigned_at"])
+    graph.write_idle(settings, 4, 13)
+    assert graph.read_assignment(settings, 4)["generation"] == 13
 
 
 def test_password_form():

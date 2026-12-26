@@ -23,7 +23,7 @@ import sys
 
 from ifp_common.logging import setup_logging
 
-from app import files, generated, store
+from app import files, generated, graph, store
 from app.clients import Refused, Unavailable
 from app.config import load_settings
 from app.worker import BuildFailed, Worker, new_password, status_snapshot
@@ -75,9 +75,12 @@ async def _rollback(worker: Worker, projection: str, scope: str) -> int:
     slot_no, generation = int(reserved["slot_no"]), int(reserved["generation"])
     password = creds["db"]["password"]
     contract = worker.gen.contract_of(projection)
+    plan = worker.gen.plans.get(projection)
     try:
-        await worker.assign(ctx, contract, slot_no, generation, password)
-        await worker.run_tests(ctx, slot_no, password, build["manifest"], [], "structural")
+        worker._write_credentials(ctx, slot_no, password)
+        # A full reload (api/projection-builder.md 6a): the kept schema is exported again.
+        export = await worker.load_graph(ctx, plan, contract, slot_no, generation, password)
+        await worker.run_tests(ctx, slot_no, password, build["manifest"], "structural", export=export)
         await worker.registry.publish(ctx.build_id, build["manifest"], build["manifest_sha256"], rollback=True)
     except (BuildFailed, Refused, Unavailable) as exc:
         print(f"rollback not done: {getattr(exc, 'code', type(exc).__name__)}")
@@ -103,11 +106,11 @@ def _status(worker: Worker) -> int:
     print(json.dumps(status_snapshot(), sort_keys=True))
     count = 10
     for slot_no in range(1, count + 1):
-        document = files.read_assignment(worker.settings, slot_no)
+        document = graph.read_assignment(worker.settings, slot_no)
         if document is None:
-            print(f"slot-{slot_no:02d}  no file")
+            print(f"neo4j-slot-{slot_no:02d}  no file")
         else:
-            print(f"slot-{slot_no:02d}  {document.get('state')}  generation {document.get('generation')}  "
+            print(f"neo4j-slot-{slot_no:02d}  {document.get('state')}  generation {document.get('generation')}  "
                   f"{document.get('build_id') or ''}  {document.get('wall_scope') or ''}")
     return 0
 

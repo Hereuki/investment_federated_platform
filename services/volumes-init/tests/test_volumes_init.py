@@ -32,12 +32,12 @@ def settings(scope, slots=10, cell=None):
         ifp_region=cell.upper(),
         ifp_service="volumes-init",
         volumes_init_scope=scope,
-        volumes_init_slots=slots,
+        volumes_init_graph_slots=slots,
     )
 
 
 def cell_folders(slots):
-    return layout.folders("cell", slots, IDENTITIES)
+    return layout.folders("cell", IDENTITIES, slots)
 
 
 def make_mounts(root, scope):
@@ -68,7 +68,7 @@ def run_job(env, user=None):
 
 CELL_ENV = {
     "IFP_CELL": "eu", "IFP_REGION": "EU", "IFP_SERVICE": "volumes-init",
-    "VOLUMES_INIT_SCOPE": "cell", "VOLUMES_INIT_SLOTS": "10",
+    "VOLUMES_INIT_SCOPE": "cell", "VOLUMES_INIT_GRAPH_SLOTS": "10",
 }
 GLOBAL_ENV = {
     "IFP_CELL": "global", "IFP_REGION": "GLOBAL", "IFP_SERVICE": "volumes-init",
@@ -105,9 +105,10 @@ def test_03_cell_scope_makes_every_folder_of_the_layout(tmp_path):
     # Modes of docs/contracts/api/jobs.md, section 2.
     for name in ("keys/private", "keys/private/portal", "audit-anchor"):
         assert found[name][1] == 0o700, name
-    for name in ("slots", "slots/slot-01", "slots/slot-10", "build-creds"):
+    for name in ("slots", "slots/neo4j-slot-01", "slots/neo4j-slot-10", "build-creds"):
         assert found[name][1] == 0o750, name
-    assert "slots/slot-11" not in found
+    assert "slots/neo4j-slot-11" not in found
+    assert not [n for n in found if n.startswith("slots/slot-")]  # the Ontop folders went in branch 54
 
 
 def test_04_one_private_key_folder_for_each_identity_of_the_generated_list():
@@ -119,7 +120,7 @@ def test_04_one_private_key_folder_for_each_identity_of_the_generated_list():
     private = {f.path for f in cell_folders(1) if f.path.startswith("keys/private/")}
     assert private == {f"keys/private/{identity}" for identity in IDENTITIES}
     # Services that only verify have no private folder.
-    for name in ("ontop-slot-01", "ontop-steward", "ontop-steward-allwalls", "audit-anchor"):
+    for name in ("neo4j-slot-01", "neo4j-steward-a", "neo4j-steward-allwalls-a", "audit-anchor"):
         assert name not in IDENTITIES
 
 
@@ -135,7 +136,7 @@ def test_04b_an_unusable_identity_list_is_a_settings_error(tmp_path):
 def test_05_the_slot_count_is_taken_from_the_setting(tmp_path):
     make_mounts(tmp_path, "cell")
     assert run(settings("cell", 3), str(tmp_path), ALWAYS) == 0
-    assert sorted(os.listdir(tmp_path / "slots")) == ["slot-01", "slot-02", "slot-03"]
+    assert sorted(os.listdir(tmp_path / "slots")) == ["neo4j-slot-01", "neo4j-slot-02", "neo4j-slot-03"]
 
 
 def test_06_a_second_run_changes_nothing(tmp_path, capsys):
@@ -289,10 +290,10 @@ def test_26_missing_capabilities_give_the_same_plain_message(tmp_path, monkeypat
     [
         ({"VOLUMES_INIT_SCOPE": ""}, "VOLUMES_INIT_SCOPE"),
         ({"VOLUMES_INIT_SCOPE": "everything"}, "VOLUMES_INIT_SCOPE"),
-        ({"VOLUMES_INIT_SLOTS": "0"}, "VOLUMES_INIT_SLOTS"),
-        ({"VOLUMES_INIT_SLOTS": "100"}, "VOLUMES_INIT_SLOTS"),
-        ({"VOLUMES_INIT_SLOTS": "ten"}, "VOLUMES_INIT_SLOTS"),
-        ({"VOLUMES_INIT_SLOTS": "../3"}, "VOLUMES_INIT_SLOTS"),
+        ({"VOLUMES_INIT_GRAPH_SLOTS": "-1"}, "VOLUMES_INIT_GRAPH_SLOTS"),
+        ({"VOLUMES_INIT_GRAPH_SLOTS": "100"}, "VOLUMES_INIT_GRAPH_SLOTS"),
+        ({"VOLUMES_INIT_GRAPH_SLOTS": "ten"}, "VOLUMES_INIT_GRAPH_SLOTS"),
+        ({"VOLUMES_INIT_GRAPH_SLOTS": "../3"}, "VOLUMES_INIT_GRAPH_SLOTS"),
         ({"IFP_SERVICE": "keys-init"}, "IFP_SERVICE"),
         ({"IFP_CELL": "global", "IFP_REGION": "GLOBAL"}, "IFP_CELL"),
     ],
@@ -308,7 +309,8 @@ def test_27_wrong_settings_stop_the_job_before_it_touches_anything(change, word)
 
 def test_27b_the_slot_count_defaults_to_ten_and_the_owner_to_10001():
     made = Settings(ifp_cell="eu", ifp_region="EU", ifp_service="volumes-init", volumes_init_scope="cell")
-    assert (made.volumes_init_slots, made.volumes_init_uid, made.volumes_init_gid) == (10, 10001, 10001)
+    assert (made.volumes_init_graph_slots, made.volumes_init_uid, made.volumes_init_gid) == (10, 10001, 10001)
+    assert not hasattr(made, "volumes_init_slots")  # the Ontop slot folders went in branch 54
 
 
 def test_28_scope_global_in_a_cell_is_refused():
@@ -324,21 +326,14 @@ def test_28_scope_global_in_a_cell_is_refused():
 
 def test_30_the_neo4j_slot_folders_are_made_for_the_neo4j_pool(tmp_path):
     """topology.md 9.4: volumes-init makes neo4j-slot-<nn>/ in <cell>-slots and gives them to
-    10001, mode 0750 like the Ontop slot folders; a Neo4j slot mounts its sub-path read-only."""
+    10001, mode 0750; a Neo4j slot mounts its sub-path read-only. <cell>-slots holds nothing else."""
     make_mounts(tmp_path, "cell")
     chosen = Settings(ifp_cell="eu", ifp_region="EU", ifp_service="volumes-init", volumes_init_scope="cell",
-                      volumes_init_slots=10, volumes_init_graph_slots=2)
+                      volumes_init_graph_slots=2)
     assert run(chosen, str(tmp_path), ALWAYS) == 0
-    names = sorted(os.listdir(tmp_path / "slots"))
-    assert names[:2] == ["neo4j-slot-01", "neo4j-slot-02"] and len(names) == 12
+    assert sorted(os.listdir(tmp_path / "slots")) == ["neo4j-slot-01", "neo4j-slot-02"]
     found = tree(tmp_path)
     assert found["slots/neo4j-slot-02"] == ("dir", 0o750, UID, GID)
-
-
-def test_30_without_the_setting_no_neo4j_folder_is_made(tmp_path):
-    make_mounts(tmp_path, "cell")
-    assert run(settings("cell", 10), str(tmp_path), ALWAYS) == 0
-    assert not [n for n in os.listdir(tmp_path / "slots") if n.startswith("neo4j-")]
 
 
 @pytest.mark.parametrize("value", [-1, 100])

@@ -16,7 +16,7 @@ from ifp_common.envelope import canonical_json
 
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 EMBEDDING_DIMENSIONS = 384
-STRUCTURAL_TESTS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8")
+STRUCTURAL_TESTS = ("S1", "S2", "S3", "S4", "S5", "S6")  # on staging; S1n to S8n through the slot (graph.py)
 
 
 def sha256_of(document: dict) -> str:

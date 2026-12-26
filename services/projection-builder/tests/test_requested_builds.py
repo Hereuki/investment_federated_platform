@@ -15,7 +15,7 @@ import datetime
 
 import pytest
 
-from app import files, store
+from app import files, graph, store
 from app.cli import _expire
 from app.clients import Refused
 from conftest import run
@@ -151,8 +151,9 @@ def test_bld_18_a_requested_build_runs_structural_tests_only_and_goes_live_with_
     handle(w, claim(**FIXED))
     names = j.names()
     assert names.index("db.lock") < names.index("registry.reserve_slot") < names.index("registry.publish")
-    assert w.registry.published["publish_tests"] == {"mode": "structural", "passed": 8, "failed": 0}
-    assert names.count("slot.sparql") == 2                            # S7 and S8: no question test ran
+    assert w.registry.published["publish_tests"] == {"mode": "structural", "passed": 6 + len(graph.NEO4J_TESTS),
+                                                     "failed": 0}
+    assert "graph.run" in names                                       # S1n to S8n through the slot
     assert "db.structural" in names
     published = [e for e in w.audit.events if e[0] == "build.published"]
     assert published and published[0][1]["fields"]["publish_tests_mode"] == "structural"
@@ -194,7 +195,7 @@ def test_case_23_an_expired_requested_build_is_emptied_dropped_and_retired(setti
     assert ("registry.release", 9) in j and ("db.drop", BUILD_ID) in j and ("registry.retire", BUILD_ID) in j
     assert names.index("registry.release") < names.index("registry.retire")
     assert files.read_credentials(settings, BUILD_ID) is None
-    assert files.read_assignment(settings, 9)["state"] == "idle"
+    assert graph.read_assignment(settings, 9)["state"] == "idle"
     retired = [e for e in w.audit.events if e[0] == "build.retired"]
     assert [e[1]["fields"]["reason"] for e in retired] == ["expired"]
 
@@ -207,7 +208,7 @@ def test_case_32_expire_ends_a_requested_build_and_its_slot_is_idle_when_the_com
     assert run(_expire(w, BUILD_ID)) == 0
     names = j.names()
     assert names.index("registry.expire") < names.index("registry.release") < names.index("registry.retire")
-    assert files.read_assignment(settings, 10)["state"] == "idle"
+    assert graph.read_assignment(settings, 10)["state"] == "idle"
 
 
 def test_case_32_expire_of_a_build_that_is_not_a_live_requested_build_is_exit_code_1(settings, gen):

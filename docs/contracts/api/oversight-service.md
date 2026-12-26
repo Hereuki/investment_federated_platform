@@ -48,7 +48,6 @@ passes on, unchanged, every request of the portal whose path starts with `/v1/st
 | `CATALOG_URL` | string | `http://catalog-api-<cell>:8000` | steward screens |
 | `AUDIT_URL` | string | `http://audit-service-<cell>:8000` | audit look-up; feedback queue; erasure |
 | `STEWARD_QUERY_URL` | string | `http://steward-query-<cell>:8000` | console queries; the restriction list |
-| `STEWARD_ENGINE` | string | `ontop` (until branch 54; the default start sets `neo4j` from branch 53) | which console operation is offered (5.6): `ontop` offers `sparql`, `neo4j` offers `cypher`. The rendered cell files give `steward-query` and this service the same value; it goes in 54 |
 | `KEYCLOAK_JWKS_CACHE_SECONDS` | integer | `600` | how long Keycloak's keys are kept |
 | `EXECUTE_ATTEMPTS` | integer | `3` | tries to execute an approved action while its token lives |
 
@@ -64,8 +63,8 @@ passes on, unchanged, every request of the portal whose path starts with `/v1/st
 The area gate only keeps obviously wrong requests away. The binding checks are made elsewhere:
 by `session-service` on the person's own token (roles, two different people, recent sign-in, the
 approval's state), by `catalog-api`, `audit-service`, `steward-query` and the supervisor of the
-steward copy (the Ontop supervisor until branch 54; the Neo4j steward instances' supervisor from
-branch 46, `api/neo4j-supervisor.md`) on the steward session token, and by `registry-api` and `audit-service` on the approval token. A
+steward copy (the Neo4j steward instances' supervisor, `api/neo4j-supervisor.md`) on the steward
+session token, and by `registry-api` and `audit-service` on the approval token. A
 two-person action is two requests by two people, each with their own token; this service never
 holds two people's tokens at once.
 
@@ -169,8 +168,8 @@ The call goes to `registry-api`, `GET /v1/builds` (`api/registry-api.md`, 5.3), 
 assertion and `wall_scope` = `<cell>-public`. With `all_walls=true` a steward all-walls session
 is opened first (4.1) - it is the proof that this person may see every build - and `wall_scope`
 is `<cell>-all`. The answer is returned unchanged: each build with its projection, wall scope,
-time pair, status, slot and times (`api/registry-api.md`, section 4); from branch 44 also
-`graph_slot_no` and `graph_slot_identity`, its slot in the Neo4j pool.
+time pair, status, slot (`slot_no`, `slot_identity`: its Neo4j slot) and times
+(`api/registry-api.md`, section 4).
 
 ### 5.5 Feedback queue
 
@@ -194,25 +193,10 @@ may see (wall scope `<cell>-public`, or all with an all-walls session). Each eve
 `should_not_see`; `incident` is true for `should_not_see`. No text and no name: the audit event
 has none.
 
-### 5.6 The query console (SPARQL on Ontop until branch 54; Cypher from branch 46)
+### 5.6 The query console (Cypher on the steward copies)
 
 `GET /v1/steward/console/operations` - what the console offers. No call is made. The list
-holds one operation, chosen by `STEWARD_ENGINE`: `sparql` with `ontop` (SPARQL over the records
-in place, until branch 54), `cypher` with `neo4j` (drawing 07: free-form read-only Cypher on the
-steward copies, from branch 46 in a test project, from branch 53 in the default start). With
-`STEWARD_ENGINE=ontop` (until branch 54):
-
-```json
-{ "items": [ { "operation": "sparql",
-               "summary": "Read-only SPARQL query over the records in place.",
-               "parameters": [ { "name": "query", "type": "string", "required": true, "max_length": 8000 },
-                               { "name": "limit", "type": "integer", "required": false, "default": 200,
-                                 "minimum": 1, "maximum": 1000 } ],
-               "all_walls_possible": true } ],
-  "next_cursor": null }
-```
-
-With `STEWARD_ENGINE=neo4j`:
+holds one operation, `cypher` (drawing 07: free-form read-only Cypher on the steward copies):
 
 ```json
 { "items": [ { "operation": "cypher",
@@ -228,14 +212,14 @@ With `STEWARD_ENGINE=neo4j`:
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `operation` | string | yes | the one operation of the list: `sparql` (`STEWARD_ENGINE=ontop`, until branch 54) or `cypher` (`neo4j`). The other answers 422 `validation_failed` |
-| `parameters` | object | yes | `query` (string, 1 to 8000 characters; for `sparql` a `SELECT` or `ASK`, for `cypher` a read-only statement of the clauses the steward guards allow, `api/query-api.md`, section 8); `limit` (integer, optional) |
+| `operation` | string | yes | the one operation of the list, `cypher`. Any other answers 422 `validation_failed` |
+| `parameters` | object | yes | `query` (string, 1 to 8000 characters; a read-only statement of the clauses the steward guards allow, `api/query-api.md`, section 8); `limit` (integer, optional) |
 | `all_walls` | boolean | yes | true = read every row of the cell |
 | `approval_id` | string or null | yes | a data steward's approved `all_walls_session` record; null otherwise |
 
 ```json
-{ "operation": "sparql",
-  "parameters": { "query": "PREFIX ifp: <https://ifp.example/ontology#> SELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 10",
+{ "operation": "cypher",
+  "parameters": { "query": "MATCH (f:Fund) RETURN f.id AS f, f.name AS n ORDER BY f LIMIT 10",
                   "limit": 200 },
   "all_walls": false, "approval_id": null }
 ```
@@ -243,11 +227,10 @@ With `STEWARD_ENGINE=neo4j`:
 What happens:
 
 1. A steward session is opened (4.1) with `all_walls` and `approval_id`. One session per query.
-2. `POST /v1/steward/sparql` (operation `sparql`, until branch 54) or `POST /v1/steward/cypher`
-   (operation `cypher`) at `steward-query` (`api/query-api.md`, section 8) with the assertion,
-   the session token and `{ "query", "all_walls", "limit" }`. Its refusals are passed on
-   unchanged (422 `query_not_allowed`, 403 `all_walls_not_approved`, 504 `query_timeout`; for
-   `cypher` also 503 `steward_copy_unavailable`).
+2. `POST /v1/steward/cypher` at `steward-query` (`api/query-api.md`, section 8) with the
+   assertion, the session token and `{ "query", "all_walls", "limit" }`. Its refusals are passed
+   on unchanged (422 `query_not_allowed`, 403 `all_walls_not_approved`, 504 `query_timeout`, 503
+   `steward_copy_unavailable`).
 3. The envelope's signature is checked (`signer` must be `steward-query`).
 4. The session is closed, whatever the outcome of steps 2 and 3.
 
@@ -261,14 +244,14 @@ Response 200:
 | `all_walls_basis` | string or null | `approval`, `compliance_role` or null |
 | `session_id` | string | for the audit trail |
 | `audit_ref` | string | the envelope's `audit_ref` |
-| `copy_loaded_at` | string or null | operation `cypher`: when the steward copy that answered was loaded (the envelope's `time_pair.known_at`, the copy's load stamp). The copy is the record's current slice as of that moment; the console shows it with every answer. Null for `sparql` (until branch 54), which reads the records in place |
+| `copy_loaded_at` | string or null | when the steward copy that answered was loaded (the envelope's `time_pair.known_at`, the copy's load stamp). The copy is the record's current slice as of that moment; the console shows it with every answer |
 
-For `cypher` the rows of a session that is not all-walls have passed `steward-query`'s result
+The rows of a session that is not all-walls have passed `steward-query`'s result
 rule: values flattened to strings, and a row removed when any node or relationship in it has a
 restricted id or any string value equals a restricted id. So a data steward never sees a row
 about a restricted entity; only the all-walls copy, behind the two-person approval or a
-compliance role, shows them. Known limit: an id hidden by a string function passes the filter
-(as with `STR()` in SPARQL today, until branch 54). The console says nothing about removed rows.
+compliance role, shows them. Known limit: an id hidden by a string function passes the filter.
+The console says nothing about removed rows.
 
 ```json
 { "envelope": { "envelope_id": "env_1c0b9a8f7e6d45c3b2a1908f7e6d5c4b", "kind": "graph",
@@ -463,7 +446,7 @@ not audited.
 | `session-service` | `GET /v1/keycloak/jwks`; `POST /v1/approvals`, `GET /v1/approvals`, `GET /v1/approvals/{id}`, `POST .../decision`, `POST .../cancel`, `POST .../token`; `POST /v1/steward-sessions`; `POST /v1/sessions/{sid}/close` | assertion; + the person's Keycloak token, except for the keys and the close |
 | `registry-api` | `POST /v1/restrictions`, `DELETE /v1/restrictions/{id}`; `GET /v1/builds` | assertion; + `X-IFP-Approval` for the two changes |
 | `catalog-api` | `GET /v1/glossary`, `GET /v1/glossary/{term}`, `GET /v1/products`, `GET /v1/products/{id}`, `GET /v1/products/{id}/lineage` | assertion + steward session token |
-| `steward-query` | `POST /v1/steward/sparql` (until branch 54) or, with `STEWARD_ENGINE=neo4j`, `POST /v1/steward/cypher`; `GET /v1/steward/restrictions` | assertion + steward session token |
+| `steward-query` | `POST /v1/steward/cypher`; `GET /v1/steward/restrictions` | assertion + steward session token |
 | `audit-service` | `GET /v1/events/{event_id}`, `GET /v1/events`; `POST /v1/erasures`; `POST /v1/events` (its own two events) | assertion + steward session token; + `X-IFP-Approval` for erasure; assertion only for its own events |
 
 ## 8. Data it owns
@@ -523,14 +506,16 @@ the default start in branch 53.
 
 | # | Case | Expected | Branch |
 |---|---|---|---|
-| 25 | `STEWARD_ENGINE=neo4j`: the operation list; a query with operation `sparql` (until branch 54) | one operation, `cypher`; 422 `validation_failed` | 46 |
-| 26 | `STEWARD_ENGINE=ontop` (until branch 54): operation `cypher` | 422 `validation_failed` | 46 |
+| 25 | the operation list; a query with another operation | one operation, `cypher`; 422 `validation_failed` | 46 |
 | 27 | console query `cypher`, not all walls | rows behind no wall only; no `WALLMARK-` string; `copy_loaded_at` equals the envelope's `time_pair.known_at` | 46 |
 | 28 | **barrier**: console query `cypher` by `stella.steward` after case P5, asking for the restricted issuer by id and through a supply path | no row holds `ISS-GL-0042` or `INS-GL-0042`; the console shows no count of removed rows | 46 |
 | 29 | console query `cypher`: `SHOW TRANSACTIONS`, `CALL dbms.listConfig()`, a `CREATE` | 422 `query_not_allowed` each; the session is closed | 46 |
 | 30 | console query `cypher` with both steward instances of the copy not ready | 503 `steward_copy_unavailable`; the session is closed | 46 |
 | 31 | all walls, compliance officer, `cypher` | 200 with basis `compliance_role`; the restricted issuer's rows are returned; `copy_loaded_at` is the all-walls copy's | 46 |
-| 32 | `GET /v1/steward/builds` from branch 44 | each build carries `graph_slot_no` and `graph_slot_identity` | 44 |
+| 32 | `GET /v1/steward/builds` | each build carries `slot_no` and `slot_identity` (its Neo4j slot) | 44; 54 |
+
+Removed in branch 54: case 26 (`cypher` refused while the steward engine is `ontop`) - Ontop
+removed (branch 54). `STEWARD_ENGINE` went with it.
 
 ## Choices made here
 
@@ -548,8 +533,8 @@ the default start in branch 53.
 - The restriction list comes through `steward-query`, because only query API instances may read
   it at the registry.
 - The console offers one operation, described as a list so that the screen needs no special
-  case: read-only SPARQL (until branch 54) or, with `STEWARD_ENGINE=neo4j`, read-only Cypher
-  (drawing 07). The portal learns which from the list; it holds no engine setting itself.
+  case: read-only Cypher (drawing 07). The portal learns it from the list; it holds no engine
+  setting itself.
 - (Branch 41) A Cypher answer names the load time of the steward copy (`copy_loaded_at`), because
   the copy freezes the current slice at its load.
 - The feedback queue is read from the audit trail (`feedback.recorded` events); it shows the

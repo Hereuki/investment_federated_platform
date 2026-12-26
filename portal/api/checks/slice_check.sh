@@ -79,14 +79,14 @@ except OSError:
 }
 reached=""
 for target in session-service-eu:8000 query-api-eu:8000 llm-gateway-eu:8000 agent-risk-m001-eu:8000 \
-              audit-service-eu:8000 oversight-service-eu:8000 ontop-slot-01-eu:8000 platform-db-eu:5432 \
+              audit-service-eu:8000 oversight-service-eu:8000 neo4j-slot-01-eu:8000 platform-db-eu:5432 \
               audit-db-eu:5432 record-db-eu:5432 serving-db-eu:5432 live-db-eu:5432 portal-us:8000 \
               ask-service-us:8000 portal-db-us:5432; do
   r="$(probe "${target%:*}" "${target#*:}")"
   case "$r" in connected|refused) reached="$reached $target($r)";; esac
 done
 [ -z "$reached" ] && holds=0 || holds=1
-xreport "PRT-16/PRT-17" "$holds" "from portal-eu no platform service, database, agent, Ontop slot or the other cell can be reached${reached:+:$reached}"
+xreport "PRT-16/PRT-17" "$holds" "from portal-eu no platform service, database, agent, Neo4j slot or the other cell can be reached${reached:+:$reached}"
 own="$(probe ask-service-eu 8000) $(probe keycloak 8080) $(probe portal-db-eu 5432)"
 echo "      | the portal's own callees answer: ask-service-eu, keycloak, portal-db-eu -> $own"
 logs="$($COMPOSE logs --no-log-prefix portal-eu 2>/dev/null)"

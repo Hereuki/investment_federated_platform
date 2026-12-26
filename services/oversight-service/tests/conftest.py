@@ -223,9 +223,7 @@ def main_module():
 
 @pytest.fixture
 def neo4j_service(env, tmp_path, realm_key, monkeypatch):
-    """oversight-service with STEWARD_ENGINE=neo4j (branch 46)."""
-    client, rt, keys, platform, realm = build_service(env, tmp_path, realm_key,
-                                                      settings_changes={"STEWARD_ENGINE": "neo4j"},
-                                                      monkeypatch=monkeypatch)
+    """oversight-service as every start has it (the console on the Neo4j steward copies)."""
+    client, rt, keys, platform, realm = build_service(env, tmp_path, realm_key, monkeypatch=monkeypatch)
     with client:
         yield Service(client, rt, keys, platform, realm)

@@ -22,7 +22,7 @@
 
 ## What it must refuse / must not do
 
-The nine rules of design 6.1. In short: no credential or route for any platform store, Ontop, query API,
+The nine rules of design 6.1. In short: no credential or route for any platform store, slot, query API,
 agent, gateway, session service, audit store or model; no session token; no access decision; nothing from the
 browser treated as fact; no answer text, facts, prompts or user-typed text stored; no model call; no audit
 writes; no business content in logs; no token sent to the browser.
@@ -49,7 +49,7 @@ writes; no business content in logs; no token sent to the browser.
 | PRT-13 | L2 | The access token (5 minutes) ends during a session | The portal refreshes it; when refresh fails the user is sent to sign in | fix D5 |
 | PRT-14 | L2 | Session older than 8 hours; idle for more than 30 minutes | Ended; sign in again | design 6.3 |
 | PRT-15 | L1 | Static check of the code: imports and outgoing addresses | No model client library; no database driver use except for `portal-db`; one outgoing client (`platform_client`) and the Keycloak client | design 6.1 rules 1, 6 |
-| PRT-16 | L4 | From the portal container, resolve and connect to `session-service`, `query-api`, `llm-gateway`, an agent, `audit-service`, every platform database, an Ontop slot, `oversight-service` | No route to any | fix C5, design 6.1 rule 1 |
+| PRT-16 | L4 | From the portal container, resolve and connect to `session-service`, `query-api`, `llm-gateway`, an agent, `audit-service`, every platform database, a Neo4j slot, `oversight-service` | No route to any | fix C5, design 6.1 rule 1 |
 | PRT-17 | L4 | Try to obtain a session token with the portal's credentials | Impossible: no route, and the session service does not accept the portal as a caller | design 6.1 rule 2 |
 | PRT-18 | L1 | Export the OpenAPI document from the code and compare with the committed copy | Identical | design 6.4 |
 | PRT-19 | L2 | `GET /admin/` in the default settings | 404 | design 6.1 rule 9 |

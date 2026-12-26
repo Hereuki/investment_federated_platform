@@ -39,7 +39,7 @@ FILE=services/projection-builder/compose.test.yaml
 C="docker compose -p $PROJECT -f $FILE"
 ALL="--profile test --profile builder --profile wrongtest --profile first"
 IMAGES="test fakes builder-wrongtest projection-builder first-builds ingest catalog-api registry-api session-service
-seed-data keys-init volumes-init postgres opa ontop python-base"
+seed-data keys-init volumes-init postgres opa neo4j-slot python-base"
 
 down() {
   $C $ALL down --volumes --remove-orphans >/dev/null 2>&1
@@ -125,7 +125,7 @@ done
 code="$(exit_code ingest-batch-eu)"
 if [ "$code" = "0" ]; then ok "ingest-batch-eu ended with exit code 0"; else
   fail "ingest-batch-eu ended with exit code $code"; $C logs --no-log-prefix ingest-batch-eu | tail -n 20; fi
-for n in 01 02 03 04 05 06 07 08 09 10; do check "ontop-slot-$n-eu is healthy (idle)" healthy "ontop-slot-$n-eu"; done
+for n in 01 02 03 04 05 06 07 08 09 10; do check "neo4j-slot-$n-eu is healthy (idle)" healthy "neo4j-slot-$n-eu"; done
 
 step "2 the serving server after its first start (DBS-01, 04, 05)"
 check "DBS first start" tests first_start

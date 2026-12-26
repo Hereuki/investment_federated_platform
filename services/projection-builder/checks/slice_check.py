@@ -9,8 +9,8 @@ It prints one "ok" or "FAIL" line per check and exits 0 only when all are ok:
 
 1. the registry has a live standing Risk build for eu-m001 (or us-m001 in the US cell) on a slot;
 2. that slot reports state ready for exactly that build and generation;
-3. a probe through the supervisor, with a build-test session, returns the expected rows of the
-   slice question (risk-slice) and the identity probe answers true;
+3. a probe through the supervisor (POST /v1/run), with a build-test session, returns the expected
+   rows of the slice question (risk-slice), and _platform/build_node names the build;
 4. no marker of M-<CELL>-002 or RL-<CELL>-01 is in any table or chunk text of the build.
 
 It changes nothing: the build-test session it opens is closed again.
@@ -26,7 +26,7 @@ import psycopg
 
 from ifp_common.http import ServiceClient
 from ifp_common.questions import fill_cell, matches
-from ifp_common.templates import fill
+from ifp_common.templates import bind, restore
 
 from app import generated
 
@@ -66,34 +66,37 @@ async def main() -> int:
     build = items[0]
     nn = f"{build['slot_no']:02d}"
     slot_url = os.environ["SLOT_URL_TEMPLATE"].replace("{nn}", nn)
-    status = (await call(f"ontop-slot-{nn}", slot_url, "GET", "/v1/status")).json()
+    status = (await call(f"neo4j-slot-{nn}", slot_url, "GET", "/v1/status")).json()
     report(status.get("state") == "ready" and status.get("build_id") == build["build_id"],
-           f"2 ontop-slot-{nn} is ready for that build (state {status.get('state')}, generation {status.get('generation')})")
+           f"2 neo4j-slot-{nn} is ready for that build (state {status.get('state')}, generation {status.get('generation')})")
     opened = await call("session-service", os.environ["SESSION_URL"], "POST", "/v1/build-test-sessions",
                         json={"projection": "risk", "wall_scope": scope, "time_pair": {"mode": "latest"}})
     if opened.status_code != 201:
         report(False, f"3 a build-test session (session-service answered {opened.status_code})")
         return 1
     token, sid = opened.json()["session_token"], opened.json()["session"]["sid"]
-    platform = {"_build_id": build["build_id"], "_projection": "risk", "_wall_scope": scope, "_region": R}
     try:
         entry = fill_cell([q for q in GEN.tests["risk"]["questions"] if q["id"] == "risk-slice"][0], CELL)
         template = GEN.templates[("risk", "factor_exposure_changes")]
-        query = fill(template, entry["expect"]["parameters"], platform)
-        response = await call(f"ontop-slot-{nn}", slot_url, "POST", "/v1/sparql",
-                              json={"query": query, "build_id": build["build_id"]}, bearer=token)
-        rows = response.json()["results"]["bindings"] if response.status_code == 200 else []
+        response = await call(f"neo4j-slot-{nn}", slot_url, "POST", "/v1/run", bearer=token, json={
+            "template_id": "risk/factor_exposure_changes", "build_id": build["build_id"],
+            "parameters": bind(template, entry["expect"]["parameters"]), "timeout_seconds": 20})
+        rows = []
+        if response.status_code == 200:
+            body = response.json()
+            rows = [{k: {"value": str(v)} for k, v in row.items() if v is not None}
+                    for row in restore(template, body["columns"], body["rows"])]
         problems = matches(entry, rows, template) if response.status_code == 200 else ["status"]
         report(response.status_code == 200 and not problems,
                f"3 the slice question through the supervisor: {len(rows)} rows, {problems or 'as expected'}")
         for row in rows:
             print("     | " + " ".join(f"{k}={v['value'].rsplit('/', 1)[-1]}" for k, v in sorted(row.items())
                                       if not k.startswith("_prov")))
-        probe = fill(GEN.identity_probe, {}, platform)
-        response = await call(f"ontop-slot-{nn}", slot_url, "POST", "/v1/sparql",
-                              json={"query": probe, "build_id": build["build_id"]}, bearer=token)
-        report(response.status_code == 200 and response.json().get("boolean") is True,
-               "3 the identity probe through the supervisor answers true")
+        response = await call(f"neo4j-slot-{nn}", slot_url, "POST", "/v1/run", bearer=token, json={
+            "template_id": "_platform/build_node", "build_id": build["build_id"], "parameters": {},
+            "timeout_seconds": 20})
+        report(response.status_code == 200 and response.json().get("rows", [[None]])[0][0] == build["build_id"],
+               "3 _platform/build_node through the supervisor names the build")
     finally:
         await call("session-service", os.environ["SESSION_URL"], "POST", f"/v1/sessions/{sid}/close",
                    json={"reason": "work_done"})

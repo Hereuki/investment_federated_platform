@@ -7,8 +7,11 @@ retired".
 
 from __future__ import annotations
 
+import csv
 import datetime
 import decimal
+import hashlib
+import io
 import json
 import types
 
@@ -17,7 +20,7 @@ import httpx
 from ifp_common import clock
 from ifp_common.errors import IfpError
 
-from app import analysis, store
+from app import analysis, graph, store
 from app.clients import EmbeddingCallerError, Refused, Unavailable
 
 NOW = datetime.datetime(2026, 12, 21, 8, 40, 11, tzinfo=datetime.timezone.utc)
@@ -50,9 +53,11 @@ class FakeRegistry:
     def __init__(self, journal, *, claims=None, reserve=None, builds=None, slots=None, due=None, publish_error=None):
         self.j = journal
         self.claims = list(claims or [])
-        self.reserve = reserve or {"slot_no": 3, "slot_identity": "ontop-slot-03", "generation": 7}
+        self.reserve = reserve or {"slot_no": 1, "slot_identity": "neo4j-slot-01", "generation": 5}
         self.build_rows = builds or {}
-        self.slot_rows = slots or []
+        self.slot_rows = slots if slots is not None else [{"slot_no": 1, "state": "assigned"},
+                                                           {"slot_no": 2, "state": "idle"}]
+        self.records = []
         self.due = list(due or [])
         self.publish_error = publish_error
         self.requests = []
@@ -86,6 +91,11 @@ class FakeRegistry:
         if isinstance(self.reserve, Exception):
             raise self.reserve
         return dict(self.reserve)
+
+    async def membership(self, build_id, entity_ids, sha256):
+        self.j.append(("registry.membership", len(entity_ids)))
+        self.records.append((list(entity_ids), sha256))
+        return {"build_id": build_id, "count": len(entity_ids), "sha256": sha256}
 
     async def publish(self, build_id, manifest, sha256, rollback=False):
         self.j.append(("registry.publish", build_id, sha256))
@@ -193,32 +203,78 @@ class FakeSessions:
         pass
 
 
-class FakeSlots:
-    """A slot that serves what was written; question answers come from `answers`."""
+def error(status, code):
+    return status, {"error": {"code": code, "message": "x", "audit_ref": None}}
 
-    def __init__(self, journal, settings, *, state="ready", answers=None, probe=None):
+
+class FakeGraphSlots:
+    """A Neo4j slot supervisor in slot mode that loads what the builder wrote (checking the
+    export manifest's SHA-256) and answers the platform templates honestly; `answers` replaces
+    single answers."""
+
+    def __init__(self, journal, settings, *, state="ready", answers=None, others=error(403, "slot_assignment_mismatch")):
         self.j = journal
         self.settings = settings
         self.state = state
-        self.answers = answers or {}
-        self.probe = probe
+        self.answers = dict(answers or {})
+        self.others = others
+        self.loaded = None
+
+    def _load(self, slot_no, doc):
+        """The supervisor's export check (neo4j-supervisor's assignment.check_export): the
+        manifest `_manifest.json` hashes to `export.manifest_sha256`, its entries' `name` are
+        exactly the other files of export/, and each file hashes to its entry's `sha256`."""
+        folder = graph.export_folder(self.settings, slot_no)
+        raw = (folder / "_manifest.json").read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == doc["export"]["manifest_sha256"]
+        manifest = json.loads(raw)
+        listed = {f["name"]: f["sha256"] for f in manifest["files"]}
+        assert set(listed) == {p.name for p in folder.iterdir() if p.name != "_manifest.json"}
+        for name, digest in listed.items():
+            assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+        self.loaded = {"manifest": manifest,
+                       "files": {p.name: p.read_text(encoding="utf-8") for p in folder.iterdir()}}
 
     async def status(self, slot_no):
-        from app import files
+        doc = graph.read_assignment(self.settings, slot_no) or {}
+        self.j.append(("graph.status", slot_no))
+        if doc.get("state") == "assigned" and self.loaded is None:
+            self._load(slot_no, doc)
+        return {"mode": "slot", "state": self.state, "load_step": 7 if self.state == "ready" else 1,
+                "reason": None if self.state == "ready" else "load_failed",
+                "generation": doc.get("generation"), "build_id": doc.get("build_id")}
 
-        doc = files.read_assignment(self.settings, slot_no) or {}
-        self.j.append(("slot.status", slot_no))
-        return {"mode": "slot", "state": self.state, "reason": None, "generation": doc.get("generation"),
-                "build_id": doc.get("build_id")}
+    def _honest(self, template_id, doc):
+        if template_id == graph.T_COUNTS:
+            rows = [[("label" if e["kind"] == "nodes" else "type"), e.get("label") or e.get("type"), e["rows"]]
+                    for e in self.loaded["manifest"]["files"]]
+            return 200, {"columns": ["kind", "name", "n"], "rows": rows}
+        if template_id in (graph.T_WALLS, graph.T_RESIDENCY):
+            return 200, {"columns": ["n"], "rows": [[0]]}
+        if template_id == graph.T_BUILD_NODE:
+            build = list(csv.reader(io.StringIO(self.loaded["files"]["nodes_Build.csv"])))
+            return 200, {"columns": build[0][:4] + ["asOf", "knownAt"], "rows": [build[1]]}
+        if template_id == graph.T_WRITE:
+            return 200, {"write_refused": True}
+        return error(404, "template_not_found")
 
-    async def sparql(self, slot_no, token, build_id, query):
-        self.j.append(("slot.sparql", slot_no))
-        if query.lstrip().startswith("PREFIX ifp: <https://ifp.example/ontology#>\nASK"):
-            truth = build_id in query if self.probe is None else self.probe(query)
-            return httpx.Response(200, json={"head": {}, "boolean": truth})
-        if query in self.answers:
-            return httpx.Response(200, json=self.answers[query])
-        return httpx.Response(200, json={"head": {"vars": []}, "results": {"bindings": []}})
+    async def run(self, slot_no, token, template_id, parameters, build_id, timeout):
+        self.j.append(("graph.run", slot_no, template_id))
+        doc = graph.read_assignment(self.settings, slot_no) or {}
+        if doc.get("state") != "assigned":
+            status, body = self.others
+        elif build_id != doc.get("build_id"):
+            status, body = error(409, "build_identity_mismatch")
+        elif template_id in self.answers:
+            status, body = self.answers[template_id]
+        else:
+            status, body = self._honest(template_id, doc)
+        return httpx.Response(status, json=body)
+
+    async def send_text(self, slot_no, token, build_id, text):
+        self.j.append(("graph.send_text", slot_no))
+        status, body = self.answers.get("_text", error(422, "cypher_not_accepted"))
+        return httpx.Response(status, json=body)
 
     async def aclose(self):
         pass
@@ -301,13 +357,15 @@ class FakeDb:
 
     DatabaseDown = store.DatabaseDown
 
-    def __init__(self, journal, *, selection=None, select_down=0, structural=()):
+    def __init__(self, journal, *, selection=None, select_down=0, structural=(), export_down=False, change=None):
         self.j = journal
         self.selection = selection or small_selection()
         self.select_down = select_down
         self.structural = list(structural)
         self.schemas = set()
         self.written = None
+        self.export_down = export_down
+        self.change = change  # a test hook: changes the exported rows after the staging checks
 
     def drop(self, settings, build_id):
         self.j.append(("db.drop", build_id))
@@ -343,6 +401,24 @@ class FakeDb:
         self.j.append(("db.structural", ctx.build_id))
         return list(self.structural)
 
+    def export_rows(self, settings, tables, ctx, password):
+        """5n: the staging tables read as the build's reader."""
+        self.j.append(("db.export_rows", ctx.build_id, password == self.password, tuple(sorted(tables))))
+        if self.export_down:
+            raise store.DatabaseDown("serving_db")
+        data = self.written.data
+        out = {}
+        for table, columns in tables.items():
+            source = data.nodes.get(table) if table.startswith("n_") else data.edges.get(table)
+            out[table] = [{c: dict(r, weight=r.get("weight", 1.0)).get(c) for c in columns}
+                          for _, r in sorted((source or {}).items())]
+        if self.change:
+            self.change(out)
+        identity = {"build_id": ctx.build_id, "projection": ctx.projection, "wall_scope": ctx.wall_scope,
+                    "region": ctx.region, "as_of": ctx.as_of, "known_at": ctx.known_at, "cutoff": ctx.cutoff,
+                    "manifest_sha256": "f" * 64}
+        return out, identity
+
 
 def worker(settings, gen, journal=None, **parts):
     from app.worker import Worker
@@ -358,7 +434,7 @@ def worker(settings, gen, journal=None, **parts):
         catalog=parts.pop("catalog", None) or FakeCatalog(journal),
         opa=parts.pop("opa", None) or FakeOpa(journal),
         sessions=parts.pop("sessions", None) or FakeSessions(journal),
-        slots=parts.pop("slots", None) or FakeSlots(journal, settings),
+        graph_slots=parts.pop("graph_slots", None) or FakeGraphSlots(journal, settings),
         embedding=parts.pop("embedding", None) or FakeEmbedding(journal),
         audit=parts.pop("audit", None) or FakeAudit(journal),
         db=parts.pop("db", None) or FakeDb(journal),
@@ -372,44 +448,7 @@ def ns(**kw):
     return types.SimpleNamespace(**kw)
 
 
-def honest_answers(w, c) -> dict:
-    """What a slot serving a correct build answers to each question test of the claim: the
-    expected facts as rows, padded to fact_count."""
-    from ifp_common.questions import PROVENANCE_VARS
-    from ifp_common.templates import fill
-
-    ctx = w.context(c)
-    contract = w.gen.contract_of(ctx.projection)
-    out = {}
-    for entry in w.question_tests(ctx):
-        expect = entry["expect"]
-        template = w.gen.templates[(contract, expect["operation"])]
-        query = fill(template, expect.get("parameters", {}), w.platform_values(ctx))
-        columns = {col["name"]: col for col in template["result"]["columns"]}
-        rows = []
-        for fact in expect.get("facts", []):
-            row = {}
-            for name, value in fact.get("values", {}).items():
-                col = columns[name]
-                if col["type"] == "entity":
-                    row[col["var"]] = {"type": "uri", "value": f"https://ifp.example/id/thing/{value}"}
-                else:
-                    row[col["var"]] = {"type": "literal", "value": str(value)}
-            for name, text in fact.get("contains", {}).items():
-                row[columns[name]["var"]] = {"type": "literal", "value": "about " + text}
-            for key, value in fact.get("provenance", {}).items():
-                row[PROVENANCE_VARS[key]] = {"type": "literal", "value": value}
-            rows.append(row)
-        count = expect.get("fact_count", len(rows))
-        while len(rows) < count:
-            rows.append({"pad": {"type": "literal", "value": f"pad {len(rows)}"}})
-        out[query] = {"head": {"vars": []}, "results": {"bindings": rows}}
-    return out
-
-
 def ready(settings, gen, c=None, journal=None, **parts):
-    """A worker whose slot answers every question test correctly."""
-    w = worker(settings, gen, journal, **parts)
-    if isinstance(w.slots, FakeSlots):
-        w.slots.answers = honest_answers(w, c or claim())
-    return w
+    """A worker whose slot loads and answers honestly (the claim `c` is not needed any more:
+    a build has no question test since the Neo4j slot is the only one)."""
+    return worker(settings, gen, journal, **parts)

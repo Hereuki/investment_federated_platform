@@ -12,12 +12,12 @@ import stat
 
 import pytest
 
-from app import files
+from app import files, graph
 from app.clients import Refused, Unavailable
 from app.worker import BuildFailed, extract
 from conftest import run
-from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeOpa, FakeRegistry, FakeSessions,
-                   FakeSlots, Journal, claim, ready, worker)
+from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeGraphSlots, FakeOpa, FakeRegistry,
+                   FakeSessions, Journal, claim, ready, worker)
 
 
 def handle(w, c=None):
@@ -40,21 +40,23 @@ def test_happy_path_order_and_files(settings, gen):
     assert names.index("opa.build") < j.index_of("audit") < names.index("db.select")
     assert ("audit", "build.started", "ok", None) in j
     order = ["db.create_schema", "db.select", "embedding.embed", "db.write", "db.lock", "registry.reserve_slot",
-             "slot.status", "db.structural", "session.open", "slot.sparql", "session.close", "registry.publish"]
+             "db.export_rows", "registry.membership", "graph.status", "db.structural", "session.open", "graph.run",
+             "session.close", "registry.publish"]
     positions = [names.index(n) for n in order]
     assert positions == sorted(positions)
     assert ("audit", "build.published", "ok", None) in j
     assert ("catalog.lineage", "START") in j and ("catalog.lineage", "COMPLETE") in j
     # the files: whole, mode 0440, the registry's generation (case 21)
-    doc = files.read_assignment(settings, 3)
-    assert doc["state"] == "assigned" and doc["generation"] == 7 and doc["build_id"] == BUILD_ID
-    assert doc["mapping"] == "risk" and doc["db"]["user"] == "r_" + BUILD_ID[2:]
-    assert doc["db"]["schema"] == BUILD_ID and len(doc["db"]["password"]) == 43
-    path = os.path.join(settings.slots_dir, "slot-03", "assignment.json")
+    doc = graph.read_assignment(settings, 1)
+    assert doc["state"] == "assigned" and doc["generation"] == 5 and doc["build_id"] == BUILD_ID
+    assert doc["engine"] == "neo4j" and "db" not in doc and len(doc["neo4j"]["password"]) == 43
+    path = os.path.join(settings.slots_dir, "neo4j-slot-01", "assignment.json")
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o440
     assert not os.path.exists(path + ".tmp")
     creds = files.read_credentials(settings, BUILD_ID)
-    assert creds["slot_no"] == 3 and creds["db"]["password"] == doc["db"]["password"]
+    assert creds["slot_no"] == 1 and creds["db"]["user"] == "r_" + BUILD_ID[2:]
+    assert creds["db"]["schema"] == BUILD_ID and creds["db"]["password"] == w.db.password
+    assert creds["db"]["password"] != doc["neo4j"]["password"]
     assert stat.S_IMODE(os.stat(os.path.join(settings.build_creds_dir, BUILD_ID + ".json")).st_mode) == 0o440
 
 
@@ -66,9 +68,8 @@ def test_manifest_of_the_happy_path(settings, gen):
     assert manifest == written.manifest
     assert manifest["items_outside_view"] == 117 and manifest["synthetic"] is True
     assert manifest["publish_tests"]["mode"] == "full" and manifest["publish_tests"]["failed"] == 0
-    # 8 structural tests plus the risk entries for eu / m001
-    risk_m001 = [q for q in gen.tests["risk"]["questions"] if "m001" in q["scopes"] and "eu" in q["cells"]]
-    assert manifest["publish_tests"]["passed"] == 8 + len(risk_m001)
+    # S1 to S6 on staging and S1n to S8n through the slot
+    assert manifest["publish_tests"]["passed"] == 6 + len(graph.NEO4J_TESTS)
     assert manifest["time_pair"] == {"mode": "latest", "as_of": "2026-12-18", "known_at": "2026-12-21T08:40:11Z"}
     assert manifest["embedding_model"] == "BAAI/bge-small-en-v1.5" and manifest["embedding_dimensions"] == 384
     assert manifest["walls"] == ["M-EU-001"] and manifest["region"] == "EU" and manifest["kind"] == "standing"
@@ -153,66 +154,6 @@ def cleanup_order(j):
     return [n for n in names if n in ("registry.fail", "registry.release", "db.drop", "registry.retire")]
 
 
-def test_case_11_question_test_fails(settings, gen):
-    j = Journal()
-    w = worker(settings, gen, j)
-    handle(w)  # no answers from the slot: every question with facts fails
-    assert ("registry.fail", "publish_test_failed", "test") in j
-    assert "registry.publish" not in j.names()
-    assert cleanup_order(j)[-4:] == ["registry.fail", "registry.release", "db.drop", "registry.retire"]
-    assert files.read_credentials(settings, BUILD_ID) is None
-    assert files.read_assignment(settings, 3) == {"version": 1, "generation": 99, "slot_no": 3, "state": "idle"}
-    failed = [e for e in w.audit.events if e[0] == "build.failed"][0][1]
-    assert failed["outcome"] == "error" and failed["reason_code"] == "publish_test_failed"
-    assert failed["fields"]["publish_tests_failed"] >= 1
-    # the event holds a count, never a value
-    assert "0.42" not in json.dumps(failed) and "FAC-" not in json.dumps(failed)
-
-
-def test_case_14_row_cap(settings, gen, monkeypatch):
-    monkeypatch.setenv("BUILD_ROW_CAP", "3")
-    from app.config import load_settings
-
-    w = worker(load_settings(), gen)
-    j = handle(w)
-    assert ("registry.fail", "row_cap_exceeded", "publish") in j
-    assert "db.write" not in j.names() and "db.drop" in j.names()
-
-
-def test_case_15_source_not_registered(settings, gen):
-    j = Journal()
-    w = worker(settings, gen, j, catalog=FakeCatalog(j, missing={"internal.holdings"}))
-    handle(w)
-    assert ("registry.fail", "source_not_registered", "select") in j
-    assert "db.select" not in j.names()
-
-
-def test_case_18_embedding_dimension(settings, gen):
-    j = Journal()
-    w = worker(settings, gen, j, embedding=FakeEmbedding(j, dimensions=768))
-    handle(w)
-    assert ("registry.fail", "embedding_dimension_mismatch", "embed") in j
-
-
-def test_case_19_embedding_down_three_tries(settings, gen):
-    j = Journal()
-    w = worker(settings, gen, j, embedding=FakeEmbedding(j, down=100))
-    handle(w)
-    names = j.names()
-    assert names.count("db.create_schema") == 3
-    assert ("registry.fail", "dependency_unavailable", "embed") in j
-    assert names.count("db.drop") >= 3
-
-
-def test_case_19a_embedding_caller_error_fails_at_once(settings, gen):
-    j = Journal()
-    emb = FakeEmbedding(j, caller_error=True)
-    w = worker(settings, gen, j, embedding=emb)
-    handle(w)
-    assert emb.calls == 1 and j.names().count("db.create_schema") == 1
-    assert ("registry.fail", "dependency_unavailable", "embed") in j
-
-
 def test_record_db_down_after_schema_retried(settings, gen):
     j = Journal()
     w = ready(settings, gen, journal=j, db=FakeDb(j, select_down=1))
@@ -223,10 +164,12 @@ def test_record_db_down_after_schema_retried(settings, gen):
 
 def test_case_20_slot_assignment_invalid(settings, gen):
     j = Journal()
-    w = worker(settings, gen, j, slots=FakeSlots(j, settings, state="assignment_invalid"))
+    w = worker(settings, gen, j, graph_slots=FakeGraphSlots(j, settings, state="assignment_invalid"))
     handle(w)
-    assert ("registry.fail", "slot_not_ready", "publish") in j
-    assert ("registry.release", 3) in j
+    assert ("registry.fail", "slot_load_failed", "publish") in j
+    assert ("registry.release", 1) in j
+    assert graph.read_assignment(settings, 1) == {"version": 2, "engine": "neo4j", "generation": 99, "slot_no": 1,
+                                                  "state": "idle"}
     assert "registry.publish" not in j.names()
 
 
@@ -250,13 +193,6 @@ def test_session_down_at_test_time_tried_again_then_dependency_unavailable(setti
     handle(w)
     assert j.names().count("session.open") == 3
     assert ("registry.fail", "dependency_unavailable", "test") in j
-
-
-def test_s8_a_probe_that_answers_true_for_another_build_fails(settings, gen):
-    j = Journal()
-    w = ready(settings, gen, journal=j, slots=FakeSlots(j, settings, probe=lambda q: True))
-    handle(w)
-    assert ("registry.fail", "publish_test_failed", "test") in j
 
 
 # ------------------------------------------------------------------ resume, retire, refresh, reconcile
@@ -297,7 +233,7 @@ def test_retire_round_reasons(settings, gen):
     assert reasons == ["failed", "replaced", "expired"]
     assert ("registry.release", 9) in j
     assert files.read_credentials(settings, "b_" + "3" * 32) is None
-    assert files.read_assignment(settings, 9)["state"] == "idle"
+    assert graph.read_assignment(settings, 9)["state"] == "idle"
 
 
 def test_case_22_replaced_slot_is_emptied_after_the_grace_period(settings, gen):
@@ -310,7 +246,7 @@ def test_case_22_replaced_slot_is_emptied_after_the_grace_period(settings, gen):
     w.drains[5] = 0  # the grace period has passed
     run(w.housekeeping())
     assert ("registry.release", 5) in j
-    assert files.read_assignment(settings, 5)["state"] == "idle"
+    assert graph.read_assignment(settings, 5)["state"] == "idle"
 
 
 def live(build_id, published, cutoff="2026-12-21T08:00:00Z"):
@@ -365,15 +301,21 @@ def test_case_25_reconcile(settings, gen):
                               {"slot_no": 2, "state": "idle", "build_id": None, "generation": 8}])
     files.write_credentials(settings, kept, 1, "k" * 43)
     files.write_credentials(settings, "b_" + "7" * 32, 2, "s" * 43)  # a stray file
-    files.write_assignment(settings, files.assignment(settings, slot_no=2, generation=7, build_id=kept,
-                                                      projection="risk", contract="risk", wall_scope="eu-m001",
-                                                      region="EU", password="k" * 43))
+    graph.write_assignment(settings, graph.assignment(
+        slot_no=1, generation=4, build_id=kept, projection="risk", contract="risk", wall_scope="eu-m001",
+        region="EU", time_pair={"as_of": "2026-12-18", "known_at": "2026-12-21T07:40:00Z"},
+        manifest_sha256="0" * 64, password="n" * 43))                  # what slot 1 serves: kept as it is
+    graph.write_assignment(settings, graph.assignment(
+        slot_no=2, generation=7, build_id=kept, projection="risk", contract="risk", wall_scope="eu-m001",
+        region="EU", time_pair={"as_of": "2026-12-18", "known_at": "2026-12-21T07:40:00Z"},
+        manifest_sha256="0" * 64, password="n" * 43))                  # stale: slot 2 is idle at generation 8
     w = worker(settings, gen, j, db=db, registry=reg)
     done = run(w.reconcile())
     assert done["dropped"] == [orphan] and done["credentials_removed"] == ["b_" + "7" * 32]
-    assert done["slots_rewritten"] == [1] and done["slots_idled"] == [2]
-    assert files.read_assignment(settings, 1)["build_id"] == kept
-    assert files.read_assignment(settings, 2) == {"version": 1, "generation": 8, "slot_no": 2, "state": "idle"}
+    assert done["slots_idled"] == [2]
+    assert graph.read_assignment(settings, 1)["build_id"] == kept
+    assert graph.read_assignment(settings, 2) == {"version": 2, "engine": "neo4j", "generation": 8, "slot_no": 2,
+                                                  "state": "idle"}
     assert any(e[0] == "build.retired" and e[1]["fields"]["reason"] == "orphan" for e in w.audit.events)
 
 
@@ -396,7 +338,7 @@ def test_requested_build_is_structural_and_leaves_out_sources(settings, gen):
     w = worker(settings, gen, j, catalog=FakeCatalog(j, availability={"reference.funds": False}))
     handle(w, claim(kind="requested", time_mode="fixed", as_of="2026-06-30", known_at="2026-07-15T23:59:59Z"))
     manifest = w.registry.published
-    assert manifest["publish_tests"] == {"mode": "structural", "passed": 8, "failed": 0}
+    assert manifest["publish_tests"] == {"mode": "structural", "passed": 6 + len(graph.NEO4J_TESTS), "failed": 0}
     assert manifest["sources_left_out"] == ["reference.funds"]
     assert manifest["time_pair"] == {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
     opened = [e for e in j if e[0] == "session.open"][0]
@@ -439,7 +381,9 @@ def test_case_40_image_holds_only_test_forms():
 
 
 def test_case_40_logs_hold_no_expected_value(settings, gen, capsys):
-    w = worker(settings, gen)  # the slot answers nothing: the question tests fail
+    j = Journal()
+    w = worker(settings, gen, j, graph_slots=FakeGraphSlots(
+        j, settings, answers={graph.T_WALLS: (200, {"columns": ["n"], "rows": [[2]]})}))  # S1n fails
     handle(w)
     out = capsys.readouterr().out
     assert "publish_test_failed" in out

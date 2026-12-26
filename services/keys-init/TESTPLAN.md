@@ -46,6 +46,8 @@ test name in plain words.
 | 30 | A volume that is not writable gives a plain message. |
 | 31 | Wrong settings stop the job. |
 | 32 | No key material in messages or logs. |
+| 33 | A run killed half-way leaves no half key under a final name and the next run completes it (branch 55: the kill is simulated by stopping at the 21st or 22nd link with no clean-up, and half a key left under a temporary name; the temporary files of a killed run stay, under dot-names ending `.tmp`, never under a final name). |
+| 34 | A signature does not verify with another service's public key (branch 55). |
 
 ## Checked by hand (a real volume)
 

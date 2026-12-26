@@ -344,9 +344,8 @@ function validWindows(items: Approval[], sub: string | undefined): Approval[] {
 }
 
 // The first query shown, per console operation (web.md 5.8: the language is the one operation the
-// list offers; SPARQL until branch 54, Cypher when oversight-service offers "cypher").
+// list offers: Cypher on a steward copy).
 const SAMPLE_QUERY: Record<string, string> = {
-  sparql: "PREFIX ifp: <https://ifp.example/ontology#>\nSELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 20",
   cypher: "MATCH (f:Fund)\nRETURN f.id AS fund, f.name AS name\nORDER BY fund LIMIT 20",
 };
 
@@ -361,7 +360,7 @@ function Console({ me }: { me: Me }) {
   const operations = useRelay(["console-operations"], () => stewardGet<Page<{ operation: string; summary: string }>>(
     "console/operations",
   ));
-  const operation = operations.data?.items[0]?.operation ?? "sparql";
+  const operation = operations.data?.items[0]?.operation ?? "cypher";
   const text = query ?? SAMPLE_QUERY[operation] ?? "";
   const approvals = useRelay(["my-approvals"], () => oversightGet<Page<Approval>>("approvals", { kind: "all_walls_session" }),
     !officer);
@@ -394,7 +393,7 @@ function Console({ me }: { me: Me }) {
   return (
     <div>
       <h2>Query console</h2>
-      <p>{operations.data?.items[0]?.summary ?? "Read-only SPARQL query over the records in place."}</p>
+      <p>{operations.data?.items[0]?.summary ?? "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded."}</p>
       <label htmlFor="console-query">Query</label>
       <textarea id="console-query" rows={6} value={text} onChange={(e) => setQuery(e.target.value)} />
       <div className="all-walls">

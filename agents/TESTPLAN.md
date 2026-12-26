@@ -18,33 +18,26 @@ The build fails when a check fails. It uses Python 3.13 with pinned packages
 needs a database or a running service.
 
 The checks are in `tests/semantics/`, in the modules `test_agents_*.py` and
-`test_systems_*.py`. The helpers are `agentlib.py` (the rules),
-`sampleworld.py` (a small sample world and the running of templates) and
+`test_systems_*.py`. The helpers are `agentlib.py` (the rules), `cypherlib.py`
+(the rules of a Cypher look-up), `sampleworld.py` (a small sample world) and
 `generatedworld.py` (the views built from the files the generators write).
 
 The element test plans `docs/test-plans/agent-*.md` name the same command for
 the checks of level L1. Their other commands need the compiler, the agent
 runtime and the running stack; those come in later branches.
 
-To see what the generated data give for each test question:
-
-```
-docker build -f tests/semantics/Dockerfile --target base -t semantics-base .
-docker run --rm --network none -v "$PWD:/repo:ro" -w /repo semantics-base \
-  python tests/semantics/generatedworld.py
-```
-
-It prints the rows of every test question in each cell and wall scope, and a
-line `DIFFERS` where an expected value is not among them. Name agents after
-the file name to print only theirs.
+The templates themselves run on Neo4j in the parity L2 (`sh tests/parity/l2/l2.sh`,
+`tests/parity/research/run_l2.sh`): every `.cypher` of every test question over the
+views built from the generated files, against the expected answers of
+`tests/parity/expected/` (fixed data).
 
 ## The codes
 
-A check gives findings, each with a code. Fifteen codes are also codes of the
+A check gives findings, each with a code. Fourteen codes are also codes of the
 compiler (`docs/contracts/generated-layout.md`, section 8) and mean the same
 there:
 
-`unknown_term`, `term_outside_contract`, `forbidden_sparql`,
+`unknown_term`, `term_outside_contract`,
 `parameter_mismatch`, `subject_class`, `column_type`, `row_cap_too_high`,
 `unknown_operation`, `unknown_scope`, `aggregate_rule`, `missing_scale`,
 `chain_rule`, `chunk_rule`, `question_rule`, `instructions_rule`.
@@ -57,7 +50,7 @@ The other codes are rules of this checker only.
 
 | Check | Rule from |
 |---|---|
-| The five agent folders exist. Each has exactly the five files and a `templates/` folder with a `.rq` and a `.yaml` file per operation. The parts of the agent image (`Dockerfile`, pages, `team/`, `tests/`) are let be. | layout 4.1 |
+| The five agent folders exist. Each has exactly the five files and a `templates/` folder with a `.cypher` and a `.yaml` file per operation (an algorithm template the `.yaml` alone). The parts of the agent image (`Dockerfile`, pages, `team/`, `tests/`) are let be. | layout 4.1 |
 | Every file is ASCII, has LF line ends, one final newline, no tab, no trailing space. Code `hygiene`. | layout 1 |
 | No file holds a machine path, an e-mail address (code `private`) or the name of a licensed scheme. | owner decisions |
 | A value planted behind a wall or in one cell appears in `questions.yaml` only, and there only among the expected values: the text markers, the planted family names, the names of the six regional funds, and the walled numbers (number markers, factor exposures of both dates, mandate holdings). A number is looked for as a whole. In `projection.yaml` the numbers are looked for in the chunk texts. Code `planted_value`. | demo world 7.3, 7.4 |
@@ -93,29 +86,18 @@ The other codes are rules of this checker only.
 | The projection lists no class or relation outside its contract. A chunk text and a weight use only the properties the contract has for a class: a view copies no other. | `term_outside_contract` |
 | No SQL, no program code. Extraction by a model is off. | `sql_in_spec`, `code_in_spec` |
 
-### Templates (`test_agents_templates.py`)
+### Templates (`test_agents_templates.py`, `test_agents_cypher.py`)
 
 | Check | Code |
 |---|---|
-| The query parses as SPARQL (rdflib). | `sparql_syntax` |
-| `SELECT` or `ASK` only; no update; no `SERVICE`; no path with `*`, `+` or `?`; no `SELECT *`, `LIMIT`, `OFFSET`, `FROM` or `GRAPH`. | `forbidden_sparql` |
-| A `SELECT` template ends with an `ORDER BY`. Its last key is the subject or an entity column (for a total: a column of the group). | `forbidden_sparql`, - |
-| At most one sub-query, and none inside it. No `GROUP BY` and no aggregate function outside a sub-query unless the template is a total. | `forbidden_sparql` |
-| Only terms of the contract, the link-node terms and `rdf:type`. No variable in the place of a relation. | `term_outside_contract`, `unknown_term` |
-| Where the contract lists the properties of a class, a template reads only those of a subject of that class. | `term_outside_contract` |
-| No build-identity term and no provenance term. | `compiler_term` |
-| No variable that starts with `_` other than a blank. | `reserved_variable` |
-| Every part of the query is tied to the rest by a shared variable. A part on its own would multiply the rows and ignore what was asked. | `cross_product` |
-| A link node names its relation and both ends, and the query holds that relation between the same two ends. | `link_untied` |
-| The blanks `?_p_<name>` and the declared parameters are the same set. Every entity parameter comes back in every row, as an entity column or as the subject. | `parameter_mismatch` |
-| Subject, provenance variable, columns and the names in the statement are selected by the query and not bound inside `OPTIONAL` only. `values` stands on an enum column only, `scale` on a decimal column only. | `result_mismatch` |
-| A column has the type of what its variable holds: the type of the property or relation attribute in the ontology, `entity` for an entity, the type of the parameter for a blank (`enum` for an enum parameter), `integer` for a count. | `column_type` |
-| A decimal column has a scale: that of the one property it is bound to, or the one it states. | `missing_scale` |
-| The query says that the subject is of the declared class: `?subject a <class>`, or the subject is an entity parameter of that class. | `subject_class` |
-| A total over groups: a `GROUP BY`; a `group_size` integer column; only `enum` or `boolean` parameters; a subject with a label only; no `provenance_of`; only `integer`, `decimal`, `boolean` and `enum` columns; an enum column states its `values`; the `SELECT` returns exactly the column variables; the label names enum columns only and the statement names columns only. No name ends in `__other_region`. | `aggregate_rule` |
-| With a sample value in every blank the query still parses, has no blank left and runs on an empty graph. | `blank_misplaced` |
-| The operation names of the demo world exist with exactly that name. | demo world 3 |
+| The `.yaml` of a template holds no SQL and no program code. | `sql_in_spec`, `code_in_spec` |
+| Every entity parameter of a look-up comes back as an entity column of the same name. | - |
+| A decimal column of a look-up has a scale: that of the one property it returns, or the one it states. | `missing_scale` |
+| Every operation of the contract is a template; the operation names of the demo world exist with exactly that name. | demo world 3 |
+| `holding_totals` is the one total that may cross regions: no parameter, no entity, a subject with a label only, no `provenance_of`, exactly its three columns; the counts of a view stay in their cell. | layout 4.4, demo world 8 |
 | The slice template `factor_exposure_changes`: one parameter, the exposure as subject, value, value before and change, ordered by the size of the change; it computes nothing. | layout 4.4, demo world 8 |
+| The `.cypher` of every look-up meets the rules of `cypherlib.lint` (the closed allow-list of layout 4.4 and the codes of section 8: clauses, functions, procedures, parameters, labels, types and properties of the contract, the names the `.yaml` needs, the entity columns, a unique last ORDER BY key, aggregates, decimals as scaled integers); 64 hostile forms are refused, each with its code. | section 8 codes, `unordered`, `not_checked_here` |
+| The parity expectations (`tests/parity/expected/`, fixed data) cover every operation of the test questions in every cell and scope, hold each decimal in both forms consistently, and name the RETURN names of the `.cypher`. | - |
 
 ### Test questions (`test_agents_questions.py`)
 
@@ -135,45 +117,43 @@ The other codes are rules of this checker only.
 | The routing form of an entry (its id, text, scopes, cells, time, use, operation and parameters) holds no planted value: a question names a walled or resident record by its id. The expected values are not searched. | `planted_value` |
 | Every template has a publish test. Every standing view has a publish test in each cell. | - |
 
-### Expected answers on the sample world (`test_agents_answers.py`)
+### What a sample view holds (`test_agents_answers.py`)
 
 A small sample world holds the planted cases of the demo world
 (`fixtures/agents/sample_world.yaml`). For each agent, cell and wall scope it
 is turned into the statements a view would show: only the classes, relations
 and properties of the projection and the contract, with the edge weights and
-the provenance of each record. Then every publish test is run with rdflib and
-judged as the builder judges it (`docs/contracts/api/projection-builder.md`,
-section 7).
+the provenance of each record.
 
 | Check |
 |---|
-| Every expected fact is met by a row: its values, its `contains` texts and its provenance. The number of rows is the expected count. No forbidden text is in a value, a statement or a label. |
 | Values are compared by column type: an entity by its id, a decimal as a number, a date-time as a moment, the rest as exact text. |
-| The slice returns the eight exposures with the largest change first, for both mandates, in both cells. The current sizes come largest first. A view holds the later version of an exposure only. |
-| `holding_totals` counts 3 and 17 holdings for mandate 1, and 6 and 14 for mandate 2. It leaves the public fund out and names no entity and no record. |
-| A view copies only the properties the contract has. The objective of a mandate is in the Client views only. |
-| Every template returns a row at least once. |
+| A view holds the later version of an exposure only. |
+| A view copies only the properties the contract has. The objective of a mandate is in the Client views only. An edge gets the weight of its rule. |
 | No sample view holds a marker of another wall or of the other cell. |
 | The restricted issuer of the demo world (case P5): every chunk carries the entities it references: its subject, what a placeholder reads, every step of a `refs` path, and what the name net finds. A chunk is removed when any of them is restricted. The chunks the demo world names go; no chunk that stays names the issuer or its share. |
-| The same for facts: every publish test and every sample run is made, the facts the restriction rule removes are taken out, and no other fact names the issuer or its share. A total is never removed. |
 
-### Expected answers on the generated data (`test_agents_generated.py`)
+### What a view of the generated data holds (`test_agents_generated.py`)
 
 The generators of `data-products/` write the demo data. `generatedworld.py`
 takes the files they really write, keeps the accepted rows, the rows the wall
 scope may see and the version in force on the demo date, and builds the same
-statements as above. So an expected value of a `questions.yaml` and the
-generated data cannot drift apart.
+statements as above.
 
 | Check |
 |---|
-| Every publish test of every agent, in each of its cells and wall scopes, is met by the generated data: values, count, provenance, forbidden texts. No result is cut at the limit. |
-| Every template returns a row at least once. A changed expected value, count or provenance is found. |
-| The slice returns the planted changes in the planted order, for both mandates, in both cells, from the version of the demo date; the other mandate's view returns nothing. |
+| A view holds the version of an exposure of the demo date. |
 | Case P1: the fund holding has the weight of each time pair of the demo world. |
 | No generated view holds a marker of another wall or of the other cell. A view copies only the properties of the contract. |
-| Case P5 on the generated data: the chunks of the case are removed; no chunk and no fact that stays names the restricted issuer or its share; the planted engagement leaves the answer and the others stay. |
+| Case P5 on the generated data: the chunks of the case are removed; no chunk that stays names the restricted issuer or its share. |
 | A question on a series expects the newest generated point up to the demo date. A question on a quality target expects the target of the product. |
+
+Removed in branch 54: the checks that ran the `.rq` of a template with rdflib (the SPARQL rules of the
+template table, `sparql_syntax`, `forbidden_sparql`, `reserved_variable`, `compiler_term`, `cross_product`,
+`link_untied`, `result_mismatch`, `blank_misplaced`; every publish test and probe run on the sample world and
+on the generated data; the bad cases of the groups `templates`, `aggregates`, `narrowed`, `links`) - Ontop
+removed (branch 54). The answers of the test questions are checked by the parity L2 on Neo4j against the
+expected answers of `tests/parity/expected/`.
 
 ### The sample system (`test_systems_files.py`)
 
@@ -189,8 +169,7 @@ generated data cannot drift apart.
 ### The checks themselves (`test_agents_fixtures.py`)
 
 `fixtures/agents/bad_cases.yaml` holds more than a hundred and fifty source
-files with one mistake each: a forbidden query, a term outside the contract, a
-broken chain, a chunk without its path, a wrong question, a file of the wrong
+files with one mistake each: a term outside the contract, a broken chain, a chunk without its path, a wrong question, a file of the wrong
 form. Each must be refused with the right code and no other. A check that
 lets one through fails the build.
 
@@ -215,9 +194,9 @@ only.
 |---|---|---|
 | The form of contracts, projection specs and templates (ARK-01 and its twins) | the source-file side* | compiler (branch 08) |
 | Chain depth as set; a spec above the row cap is refused (ARK-13, BLD-13) | the spec side | the builder |
-| The slice question end to end (ARK-03, ART-02, QRY-01) | template, question, expected rows on the generated data | query API, agent runtime |
-| Every test question on both wall scopes and both cells (ARK-04) | on views built in memory from the generated files | the running stack |
-| The factor exposures of the other mandate's portfolio, and a total over both mandates (ARK-07) | the first half: the view of one mandate returns no row for the portfolio of the other. No operation totals over two mandates. | the running stack |
+| The slice question end to end (ARK-03, ART-02, QRY-01) | template and question; the expected rows run on Neo4j at L2 (parity) | query API, agent runtime |
+| Every test question on both wall scopes and both cells (ARK-04) | on Neo4j at L2 over the views built from the generated files (parity) | the running stack |
+| The factor exposures of the other mandate's portfolio, and a total over both mandates (ARK-07) | the first half at L2 (parity): the view of one mandate returns no row for the portfolio of the other. No operation totals over two mandates. | the running stack |
 | Point-in-time case P1 with a fixed time pair (ARK-08) | the data side: the generated versions give the weight of each time pair. A question here is always `time: latest`. | builder, query API |
 | Walls, residency, restriction rule on real data | no: the checks mimic the wall rule and the restriction rule | builder, policy, query API |
 | The compiled template with the identity check and provenance | no | compiler (branch 08) |
@@ -225,23 +204,10 @@ only.
 
 ## What is not verified
 
-- *No template has run through Ontop or against a real build. rdflib is used
-  as the SPARQL engine. Ontop supports less of SPARQL than rdflib. No template
-  uses `SERVICE`, a property path, `VALUES`, `MINUS`, `EXISTS`, a sub-query,
-  or a text or date function. The places to try first on a real slot:
-  1. `holding_totals`: a `GROUP BY` on a variable made by `BIND (IF ...)`,
-     with two counts.
-  2. `ORDER BY DESC(ABS(...))` in `factor_exposure_changes`,
-     `portfolio_factor_exposures` and `issuer_macro_sensitivities`.
-  3. `ORDER BY` on an entity address, in most templates.
-  4. The link-node pattern (`?link a ifp:Link ; ifp:linkRelation ...`) in six
-     templates. It needs the record terms and the attribute terms on link
-     nodes.
-  5. `OPTIONAL` on a subject that is a filled blank (`issuer_profile`,
-     `instrument_listing`, `fund_profile`).
-- *The type check of a column reads the patterns of the query. It does not
-  see a column that only an expression fills, other than a fixed text
-  (`weight_band` of `holding_totals`, which the enum values close).
+- *The templates run on Neo4j at L2 (parity) over views built in memory from
+  the generated files, and on the real slots in the stack checks; this checker
+  reads their text only (`cypherlib.lint`), the compiler's checker is the
+  barrier.
 - *The views of the generated data are built in memory by the checker: the
   row pipeline of ingestion in plain Python, the wall rule, the version
   choice, the copy rule. This is not ingestion, not the builder and not the

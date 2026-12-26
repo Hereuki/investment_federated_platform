@@ -30,7 +30,7 @@ docker compose up --build
 Nothing else is needed on the machine but Docker: no Python, Node.js or Java, no certificate, no key, no file
 to create. The first start is long* (images are built, two model files are downloaded, data is generated and
 loaded, the first views are built). A check at the very start prints a plain warning if Docker has less than
-32 GB of memory or 30 GB of free disk.
+73 GB of memory, fewer than 5 processors or 30 GB of free disk.
 
 When everything is ready, the last container (`welcome`) prints in the console:
 
@@ -67,9 +67,11 @@ to the production front door.
 
 ## The main ideas
 
-**Virtual graph.** There is no graph database. The graph is ordinary PostgreSQL tables. A translator called
-Ontop turns each approved graph question into SQL when it is asked. "Virtual" means the graph view is
-computed on demand; nothing is copied into a graph store.
+**One graph instance per build.** The record of facts is ordinary PostgreSQL tables. Each live build (below)
+is loaded into its own Neo4j Community instance with Graph Data Science, a **Neo4j slot**, behind a supervisor
+that runs only the compiled, approved Cypher templates of the agent's contract: look-ups, bounded traversals
+and graph algorithms. A cell has 10 slots: 8 hold the live builds, 2 are spares for a build on request
+(drawing 07; the virtual graph of the first design was removed in branch 54).
 
 **A projection per agent.** No agent reads the whole graph. For each agent the platform builds a
 **projection**: a frozen copy of exactly the rows that agent may use, with its own weights, derived links and
@@ -108,10 +110,10 @@ Anything else is refused.
 ## What this build proves and does not prove
 
 - **Proves** (on synthetic data, with real enforcement in databases and networks): the rules - walls,
-  residency, point-in-time, audit, contracts, the virtual graph, both ways of calling the query API (REST and
+  residency, point-in-time, audit, contracts, the graph slots, both ways of calling the query API (REST and
   MCP), the web application and both model routes.
 - **Does not prove**: speed at scale, tick throughput, automatic scaling, a hardened perimeter (one machine,
-  one administrator, unencrypted traffic between containers), or Ontop's speed on another engine.
+  one administrator, unencrypted traffic between containers).
 
 ## Where to read more
 
@@ -124,6 +126,6 @@ Anything else is refused.
 | Which part delivers which promise, and which test proves it | [../traceability.md](../traceability.md) |
 | The plan of work, branch by branch | [../plan/delivery-plan.md](../plan/delivery-plan.md) |
 | How everything is tested | [../test-plans/README.md](../test-plans/README.md) |
-| The drawings (01 to 06; 06 shows this build) | the `architecture/` folder |
+| The drawings (01 to 07; 07 shows how the graph is served; 04 to 06 are replaced by 07 where they show serving) | the `architecture/` folder |
 | The exact interfaces between services | `docs/contracts/` (written by its own branch) |
 | Measured sizes, memory and start-up time | `docs/runbook.md` (written by the last branch of the build) |

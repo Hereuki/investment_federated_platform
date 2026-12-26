@@ -110,7 +110,7 @@ namespace and so calls `http://localhost:<port>` like an outside system.
 | D3 | `GET /openapi/sys-sample-dashboard.json`, `GET /.well-known/oauth-protected-resource/mcp/sys-sample-dashboard` | 200 |
 | D4 | **barrier**: `GET /realms/ifp/protocol/openid-connect/auth`, `GET /realms/master/`, `GET /admin/`, `GET /realms/ifp/account` | 404 each |
 | D5 | **barrier**: `POST /session/v1/sessions`, `GET /session/v1/keys`, `POST /session/v1/steward-sessions` | 404 each; nothing reaches `session-service` |
-| D6 | **barrier**: `POST /v1/steward/sparql` (until branch 54; from branch 53 also `POST /v1/steward/cypher`), `POST /v1/risk/fund_holding_weight` with the sample system's session | 404 `not_found` or 403 from `systems-query`; no fact |
+| D6 | **barrier**: `POST /v1/steward/cypher`, `POST /v1/risk/fund_holding_weight` with the sample system's session | 404 `not_found` or 403 from `systems-query`; no fact |
 | D7 | **barrier**: a call with a valid token but no assertion, and one with an assertion signed by another key | 401 from the forwarded service |
 | D8 | a body of 2 MiB | 413 |
 | D9 | `GET` on route 2, `POST` on route 6, `POST` on route 7 | 405 |

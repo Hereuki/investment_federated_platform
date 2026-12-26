@@ -202,7 +202,7 @@ class Probe:
                            ("/v1/ops/fund_holdings", {"fund": "FND-EU-0001"}),
                            (f"/v1/{CONTRACT}/fund_holdings", {"fund": "FND-EU-0001"}),
                            (f"/v1/{CONTRACT}/semantic_search", {"text": "funds"}),
-                           ("/v1/steward/sparql", {"query": "SELECT * WHERE { ?s ?p ?o }"}),
+                           ("/v1/steward/cypher", {"query": "MATCH (n) RETURN n", "all_walls": False}),
                            ("/v1/_platform/restriction_check", {"envelopes": []}),
                            ("/mcp/risk", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})):
             response = self.call("POST", path, bearer=token, json=body)

@@ -11,7 +11,7 @@ envelopes and session tokens: `docs/contracts/tokens.md`, sections 3 and 4; the 
 | Container (`QUERY_API_MODE`, `IFP_SERVICE`) | State |
 |---|---|
 | `query-api-<cell>` (`agents`, `query-api`) | **real**: REST and MCP surfaces, the platform operations `semantic_search`, `series_at`, `catalog_lookup` (26), `request_build` (27), `latest_value` (30) (below) |
-| `steward-query-<cell>` (`steward`, `steward-query`) | **real** (branch 31, `app/steward.py`, `app/sparql_check.py`): `POST /v1/steward/sparql`, `GET /v1/steward/restrictions` (below) |
+| `steward-query-<cell>` (`steward`, `steward-query`) | **real** (branch 31, Cypher from branch 46, `app/steward.py`): `POST /v1/steward/cypher`, `GET /v1/steward/restrictions` (below) |
 | `systems-query-<cell>` (`systems`, `systems-query`) | **real** (branch 33): the same sequence for the registered systems (below, "The systems instance") |
 | `xregion-query-<cell>` (`xregion`, `xregion-query`, profile `xregion`) | stub. Branch 34 |
 
@@ -19,7 +19,7 @@ Paths of the agents instance:
 
 | Path | State |
 |---|---|
-| `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4; with `QUERY_ENGINE=translated_sql` the template's stored SQL instead of the slot (branch 26) |
+| `POST /v1/<contract>/<operation>`, an operation of the contract's `operations` (a template) | built: the 16 steps of section 4 on the build's Neo4j slot |
 | `POST /v1/<contract>/request_build` (6.4) | **built in branch 27** (`app/build_requests.py`): agents and `ask-service`, on REST and as the MCP tool `request_build`; see "Branch 27, builds on request" |
 | the same path, `latest_value` (6.3) | built in branch 30, in `app/live.py` (below); on REST and as the MCP tool `latest_value` |
 | the same path, another platform operation | `semantic_search`, `series_at`, `catalog_lookup`: built (branch 26, section 6) |
@@ -66,22 +66,24 @@ Its policy input carries `instance = "systems-query"`; the policy holds it to se
 | 9 | `POST /v1/builds/resolve` with the token's projection, wall scope and time pair; the answer's labels must be the session's; `BUILD_CREDS_DIR/<build_id>.json` | 409 `no_build_for_time_pair` (fixed pair), 503 `build_unavailable` (latest; no slot; credential file), 503 `registry_api_unavailable` (also an answer without the restriction list), 409 `build_identity_mismatch` (labels of another build) |
 | 10 | latest only: `published_at` within `guarantees.max_build_age_hours` | 409 `build_too_stale` |
 | 11 | opa `POST /v1/data/ifp/query` with exactly the input of 6.1 | 403 `policy_denied`, 503 `policy_unavailable` |
-| 12 | identity probe: `SELECT build_id, projection, wall_scope, region FROM build_identity` as the build's reader `r_<hex>` (with the source stamps and the withheld count in the same connection), then the `ASK` on the slot | 409 `build_identity_mismatch` and the log line `build_identity_alarm` |
-| 13 | the template filled by `ifp_common.templates.fill`, `POST /v1/sparql` at the build's slot (assertion audience `ontop-slot-NN`, the session token) | see "The slot's answers" |
+| 12 | identity probe: `SELECT build_id, projection, wall_scope, region FROM build_identity` as the build's reader `r_<hex>` (with the source stamps and the withheld count in the same connection) | 409 `build_identity_mismatch` and the log line `build_identity_alarm` |
+| 13 | the parameters bound by `ifp_common.templates.bind`, `POST /v1/run` at the build's Neo4j slot with the template id (assertion audience `neo4j-slot-NN`, the session token); traversals and algorithms with the steps of 4.3 (see "Neo4j" below) | see "The slot's answers" |
 | 14 | every fact whose subject or entity column is a restricted entity of step 9 is removed; the others are numbered again; nothing is counted | |
 | 15 | the envelope (`tokens.md` 4), signed with `own/envelope.key` | 500 `internal_error` |
 | 16 | `query.closed` (assertion only) with `build_id`, `decision_id`, the envelope as payload and its data subjects; only then is the envelope returned | 503 `audit_unavailable`, no envelope |
 
 Every failure from step 7 on is written as `query.closed` with `outcome` `refused` (or `error`:
-5xx and `build_identity_mismatch`) and its code. The whole of steps 9 to 13 has the time limit
-`QUERY_TIMEOUT_SECONDS` (504 `query_timeout`).
+5xx and `build_identity_mismatch`) and its code. A look-up waits for the slot's answer at most
+`QUERY_TIMEOUT_SECONDS` + 20 s (the slot's own timeout ends it; api/query-api.md 4.4).
 
 The slot's answers: 504 `query_timeout` -> 504 `query_timeout`; 409 `build_identity_mismatch`
 (the slot was re-pointed after step 9) -> steps 9 to 13 once more, a second mismatch is 409
 `build_identity_mismatch`; 403 `slot_assignment_mismatch` -> 409 `build_identity_mismatch`;
-502 `ontop_error`, 503 `slot_idle` / `slot_not_ready`, 413 `result_too_large`, not reachable ->
-503 `build_unavailable`; 401 `session_expired` -> 401 `session_expired`; 422 `sparql_rejected`
-and any other refusal (a defect here) -> 500 `internal_error`.
+502 `neo4j_error`, 503 `slot_idle` / `slot_loading` / `slot_not_ready` / `run_unconfirmed`, 404
+`template_not_found`, 422 `cypher_not_accepted`, 413 `result_too_large`, not reachable -> 503
+`build_unavailable`; 409 `operation_budget_spent`, 413 `algorithm_too_large` passed on; 401
+`session_expired` -> 401 `session_expired`; any other refusal (a defect here) -> 500
+`internal_error`.
 
 ## For the branches that use it
 
@@ -154,13 +156,6 @@ and any other refusal (a defect here) -> 500 `internal_error`.
   `data_product`, `quality`, `freshness`, `lineage`, `glossary_term`, `quality_below_target`
   and `stale` (new in branch 26: `GET /v1/products?stale=true`). The catalog's 404 is
   `facts: []`. Envelope `build` null.
-- **The reserved fall-back** (decision D14): every graph template of the release carries
-  `translated_sql` (the compiler's `build --translate`, `compiler/README.md`). With
-  `QUERY_ENGINE=translated_sql` an instance runs that SQL on serving-db as the build's reader
-  instead of the slot (not even the `ASK` probe goes to the slot; the SQL probe runs as always).
-  It starts only if every graph template of its contracts has the member (exit 2 otherwise).
-  The platform runs `ontop`; L3 runs a second instance with `translated_sql` and compares.
-
 ### Branch 21, ask-service
 
 - ask-service calls query-api for two things only: `request_build` (`POST
@@ -218,7 +213,7 @@ Paths of the steward instance (branch 31; caller `oversight-service` with a sess
 
 | Path | State |
 |---|---|
-| `POST /v1/steward/sparql` (8) | built: assertion, session (open), kind `steward`, `query.opened` (`operation` `steward/sparql`, `fields.kind` `steward_sparql`, the body as an encrypted payload), the body (`query`, `all_walls`, `limit` 1 to `STEWARD_ROW_LIMIT`, default 200), the read-only check (`app/sparql_check.py`: SELECT or ASK, no update keyword, no `SERVICE`, no `*` or `+` path; 422 `query_not_allowed`), the all-walls claim (403 `all_walls_not_approved`), opa (`steward_sparql`), the query on `ontop-steward` or `ontop-steward-allwalls` (`sparql_rejected` becomes `query_not_allowed`; not reachable: 503 `ontop_steward_unavailable`; other refusals passed on), the restriction filter for a session that is not all walls (a row with the address of a restricted entity is removed), the envelope (`signer` `steward-query`, `build` null, one fact per row, no provenance), `query.closed` |
+| `POST /v1/steward/cypher` (8.2) | built: assertion, session (open), kind `steward`, `query.opened` (`operation` `steward/cypher`, `fields.kind` `steward_cypher`, the body as an encrypted payload), the body (`query`, `all_walls`, `limit` 1 to `STEWARD_ROW_LIMIT`, default 200), the all-walls claim (403 `all_walls_not_approved`), opa (`steward_cypher`), the query on the ready instance of the copy with the newer load stamp (`STEWARD_NEO4J_URLS` or `STEWARD_ALLWALLS_NEO4J_URLS`; the supervisor's guards: `cypher_rejected` becomes 422 `query_not_allowed`; none ready or not reachable: 503 `steward_copy_unavailable`; 403, 413, 502, 504 passed on), the result rule for a session that is not all walls (a row naming a restricted entity anywhere in its typed values is removed), the values flattened to strings, the envelope (`signer` `steward-query`, `build` null, `time_pair` the copy's load time, one fact per row, no provenance), `query.closed` |
 | `GET /v1/steward/restrictions` (8.1) | built: as above up to the kind, then `flags.oversight` (403 `oversight_session_required`, `call.refused`), `query.opened`, `state` `active` or `all`, opa (`restriction_list`), the registry's answer unchanged plus `audit_ref`, `query.closed` |
 | `GET /healthz`, `GET /readyz` | built: `keys`, `generated`, `session_service`, `policy`, `audit`, `registry` |
 
@@ -234,11 +229,11 @@ and never shows a value.
 | `CATALOG_URL` | agents, systems | set by Compose | `catalog_lookup` |
 | `EMBEDDING_URL` | agents | set by Compose | `semantic_search` (the embedding server, no credential: its network protects it) |
 | `LIVE_DB_HOST`, `LIVE_DB_NAME`, `IFP_PW_LIVE_READER`, `XREGION_URL` | agents | set by Compose | `live_db` of `/readyz`; the rest used by branches 30, 34 |
-| `SLOT_URL_TEMPLATE`, `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the slots (`{nn}` two digits), the build tables, the credential files |
-| `STEWARD_ONTOP_URL`, `STEWARD_ALLWALLS_ONTOP_URL` | steward | set by Compose | the two steward Ontop endpoints |
+| `SLOT_URL_TEMPLATE` | agents, systems, xregion | `http://neo4j-slot-{nn}-<cell>:8000` | the Neo4j slots (`{nn}` the build's `slot_no`, two digits; a value without `{nn}` stops the start) |
+| `SERVING_DB_HOST`, `SERVING_DB_NAME`, `BUILD_CREDS_DIR` | agents, systems, xregion | set by Compose | the build tables, the credential files |
+| `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | steward | the cell's own `neo4j-steward-a`/`-b` (and `-allwalls-a`/`-b`) | the two instances of each steward copy (each value names two) |
 | `STEWARD_ROW_LIMIT` | steward | `1000` | most rows of one steward query (1 to 10000) |
 | `QUERY_TIMEOUT_SECONDS` | all | `20` | time limit of one operation (1 to 120) |
-| `QUERY_ENGINE` | agents, systems | `ontop` | `translated_sql`: the template's stored SQL on serving-db as the build's reader; the instance refuses to start (exit 2, log `template_without_sql`) when a graph template lacks it |
 | `BUILD_DB_POOL_MAX` | agents, systems | `4` | connections per build at most (1 to 4) |
 | `LIVE_FRESH_SECONDS` | agents | `60` | a live value older than this has `freshness_ok` false (branch 30) |
 | `MCP_ALLOWED_HOSTS` | agents, systems | `*` | host names the MCP library answers to; `*` switches its host check off (no browser reaches the service); a comma list switches it on |
@@ -251,7 +246,7 @@ instance's envelope key); the generated files at `/app/generated` (`contracts/`,
 `openapi/`, `mcp/`, `policy/data.json`, `release.json`, `catalog/glossary.json`), checked to fit
 together: every operation of every served contract has a compiled template with the
 build-identity check, an input schema and a tool. A missing piece stops the start with one
-sentence and exit code 1 (2 for `QUERY_ENGINE=translated_sql` without stored SQL). Start order
+sentence and exit code 1 (2 for a served template without its Cypher form). Start order
 does not matter: nothing is called at start; `release.loaded` waits for audit-service; a
 registry or slot that answers 503 or cannot be reached is tried again within 3 seconds per
 request before the request is refused.
@@ -292,14 +287,14 @@ sh services/query-api/checks/l2.sh                                              
 ```
 
 L1 runs the unit tests while the image builds: the application with stand-ins for
-session-service, audit-service, registry-api, an Ontop slot and the build's tables, each at
+session-service, audit-service, registry-api, a Neo4j slot and the build's tables, each at
 least as strict as the real one on what this service sends, test keys, and the real policy
 engine (the opa binary and the generated bundle, started on the loopback).
 
 L2 and L3 (`checks/l2.sh`, project `ifp-t18`, no published port, removed at the end) start the
 real record, serving, platform, audit and identity databases, the real jobs and ingestion, the
 real audit-service and audit-anchor, Keycloak with the demo realm, catalog-api, registry-api,
-session-service, opa, ten Ontop slots, the real builder and `first-builds` (the eight EU
+session-service, opa, ten Neo4j slots, the real builder and `first-builds` (the eight EU
 builds), and query-api as the platform runs it. Only the embedding server is the builder's
 stand-in, and one test registry (`l2/fake_registry.py`) points a session at the build of
 another wall scope for QRY-12. The steps are listed at the top of the script; the cases in
@@ -336,10 +331,10 @@ Where the contract was silent or two readings were possible:
    probe; a second mismatch is refused. This is a switch between steps 9 and 13, not a fall-back:
    the new build is the live one.
 3. **403 `slot_assignment_mismatch`** from a slot is an identity mismatch (409 and the alarm):
-   the registry pointed at a slot that serves another scope. 422 `sparql_rejected` is a defect
-   of a compiled template: 500 `internal_error`.
-4. **`versions.mapping`** is the fingerprint of the Ontop mapping of the contract's projection
-   (`files["ontop/<projection>/mapping.obda"]` of `release.json`); `policy` and `release` are the
+   the registry pointed at a slot that serves another scope. 422 `validation_failed` from the
+   slot is a defect here: 500 `internal_error`.
+4. **`versions.mapping`** is the part `graph` of `release.json` (the label map, the deny
+   expansions and the export plans; generated-layout.md 7.9); `policy` and `release` are the
    parts of `release.json`.
 5. **The withheld count** is read from the build's own `withheld_count` table in the same
    connection as the identity probe; the registry row's `items_outside_view` only when the table
@@ -368,11 +363,7 @@ Where the contract was silent or two readings were possible:
 12. **The image also holds `catalog/glossary.json`**, for the classes that describe a person
     (`describes_person`): the data subjects of the envelope payload (api/audit-service.md 4.3).
     Section 2 of the contract does not list it.
-13. **`QUERY_ENGINE=translated_sql`** (branch 26): the stored SQL returns an entity's address as
-    text; `run_translated` types a value that starts with the entity address base as `uri`, as
-    Ontop's answer does, so the facts of both engines are the same (case 34). Every `$n` of the
-    stored SQL is bound in order from `parameters` (repeats allowed: `_build_id` is bound once
-    per identity sub-query).
+13. (Branch 26 kept a reserved fall-back to stored SQL here; it was removed in branch 54.)
 14. **The MCP POST** (branch 26) is checked before the SDK sees it: `Mcp-Method` must equal the
     body's `method` and `MCP-Protocol-Version` must be `2026-07-28` (HTTP 400
     `validation_failed`), so every call goes through the stateless single-exchange path of the
@@ -429,8 +420,8 @@ Branch 26, on the same machine (two other branches ran throw-away projects at th
 - L1: 248 tests pass, 8 are expected to fail (their branches), about 48 s.
 - L2 and L3 (`checks/l2.sh`, project `ifp-t26`, the real embedding server on `ifp-main_models`):
   every step ok in 11 min; `first-builds-eu` made the eight EU builds 184 s after the start; the
-  platform suite 23 tests, QRY-13 2, the stored-SQL engine 7 templates of four contracts equal to
-  Ontop's facts; the stale products of eu-public: none. query-api-eu used 68 MiB of its 256 MiB.
+  platform suite 23 tests, QRY-13 2, the stored-SQL fall-back (removed in branch 54) 7 templates
+  equal; the stale products of eu-public: none. query-api-eu used 68 MiB of its 256 MiB.
 - The full platform (`ifp-main`, every volume new but the model volume, `IFP_LOCAL_ROUTE=stub`):
   `docker compose up --build -d` returned after 403 s, `welcome` exited 0 at 405 s (`EU 8 of 8
   live    US 8 of 8 live`), the 16 agents healthy; the agents' L4 check (every Research and Ops
@@ -438,10 +429,9 @@ Branch 26, on the same machine (two other branches ran throw-away projects at th
 
 ## Neo4j (branch 45)
 
-From branch 45 each contract has its engine, `QUERY_ENGINE_<CONTRACT>` (`ontop`, the default until
-branch 54, or `neo4j`; `<CONTRACT>` in upper case with `-` written `_`). On `neo4j` step 13 is
-`POST /v1/run` on the build's Neo4j slot (`GRAPH_SLOT_URL_TEMPLATE`, default
-`http://neo4j-slot-{nn}-<cell>:8000`) by template id with the parameters bound
+From branch 45 (and for every contract from branch 54, the one engine) step 13 is `POST /v1/run`
+on the build's Neo4j slot (`SLOT_URL_TEMPLATE`, default `http://neo4j-slot-{nn}-<cell>:8000`) by
+template id with the parameters bound
 (`ifp_common.templates.bind`); the kinds `traversal` and `algorithm` add the call caps, the deny
 expansion (`generated/graph/deny/<contract>.json`), the embedding check and, for an algorithm,
 the cell's lock (`app/algolock.py`). Their numbers are caps of `policy/caps.yaml`

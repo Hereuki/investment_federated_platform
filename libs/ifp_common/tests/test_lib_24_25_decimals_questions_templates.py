@@ -1,4 +1,4 @@
-"""LIB-24 (decimals.fixed), LIB-25 (questions.matches), and templates.fill.
+"""LIB-24 (decimals.fixed), LIB-25 (questions.matches), and templates.encode.
 
 docs/test-plans/shared-library.md; tokens.md, 8.11 and 8.12; generated-layout.md, 4.4 and 4.5.
 """
@@ -121,55 +121,27 @@ def test_holds_here_and_fill_cell():
     assert filled["expect"] == {"parameters": {"p": "PRT-EU-M001"}, "x": "eu"}
 
 
-# ------------------------------------------------------------------ templates.fill
-
-COMPILED = {
-    "parameters": [
-        {"name": "fund", "encoder": "entity", "class": "fund", "required": True},
-        {"name": "status", "encoder": "enum", "values": ["open", "closed"], "required": True},
-    ],
-    "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
-    "sparql": 'ASK { ?b ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; '
-              'ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} . {{fund}} ifp:status {{status}} }',
-}
-PLATFORM = {"_build_id": "b_" + "0" * 32, "_projection": "risk", "_wall_scope": "eu-m001", "_region": "EU"}
+# ------------------------------------------------------------------ templates.encode
 
 
-def test_fill_writes_typed_literals():
-    text = templates.fill(COMPILED, {"fund": "FND-GL-0001", "status": "open"}, PLATFORM)
-    assert "<https://ifp.example/id/fund/FND-GL-0001>" in text
-    assert 'ifp:buildId "b_' + "0" * 32 + '"' in text
-    assert 'ifp:status "open"' in text
-    assert "{{" not in text
-
-
-@pytest.mark.parametrize("parameters", [
-    {"fund": "FND> } DROP", "status": "open"},
-    {"fund": "x" * 65, "status": "open"},
-    {"fund": "FND-1", "status": "pending"},
-    {"fund": "FND-1"},
-    {"fund": "FND-1", "status": "open", "other": 1},
+@pytest.mark.parametrize("encoder,value", [
+    ("integer", 3), ("decimal", "4.5"), ("date", "2026-06-30"), ("dateTime", "2026-07-15T23:59:59Z"),
+    ("boolean", True), ("string", 'say "hi"\t\\'),
 ])
-def test_fill_refuses_a_bad_value(parameters):
+def test_encoders_accept_and_return_the_value(encoder, value):
+    """An encoder checks the value and gives it back unchanged: nothing is written into a text."""
+    assert templates.encode({"name": "p", "encoder": encoder}, value) == value
+
+
+def test_entity_and_enum_encoders():
+    assert templates.encode({"name": "f", "encoder": "entity", "class": "fund"}, "FND-GL-0001") == "FND-GL-0001"
+    for value in ("FND> } DROP", "x" * 65):
+        with pytest.raises(ValueError):
+            templates.encode({"name": "f", "encoder": "entity", "class": "fund"}, value)
+    enum = {"name": "s", "encoder": "enum", "values": ["open", "closed"]}
+    assert templates.encode(enum, "open") == "open"
     with pytest.raises(ValueError):
-        templates.fill(COMPILED, parameters, PLATFORM)
-
-
-def test_fill_needs_every_platform_value():
-    with pytest.raises(ValueError):
-        templates.fill(COMPILED, {"fund": "FND-1", "status": "open"}, dict(PLATFORM, _region=""))
-
-
-@pytest.mark.parametrize("encoder,value,expected", [
-    ("integer", 3, '"3"^^<http://www.w3.org/2001/XMLSchema#integer>'),
-    ("decimal", "4.5", '"4.5"^^<http://www.w3.org/2001/XMLSchema#decimal>'),
-    ("date", "2026-06-30", '"2026-06-30"^^<http://www.w3.org/2001/XMLSchema#date>'),
-    ("dateTime", "2026-07-15T23:59:59Z", '"2026-07-15T23:59:59Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>'),
-    ("boolean", True, "true"),
-    ("string", 'say "hi"\t\\', '"say \\"hi\\"\\t\\\\"'),
-])
-def test_encoders(encoder, value, expected):
-    assert templates.encode({"name": "p", "encoder": encoder}, value) == expected
+        templates.encode(enum, "pending")
 
 
 @pytest.mark.parametrize("encoder,value", [

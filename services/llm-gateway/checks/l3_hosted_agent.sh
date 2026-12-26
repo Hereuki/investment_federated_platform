@@ -29,14 +29,14 @@ cd "$here/../../.."
 PROJECT="${L2_PROJECT:-ifp-t29}"
 export L2_PROJECT="$PROJECT"
 C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f agents/_runtime/compose.test.yaml -f agents/_runtime/checks/teams/compose.test.yaml -f services/llm-gateway/compose.hosted-agent.yaml"
-# The ten Ontop slots are named: nothing depends on them, and first-builds-eu needs them (each
-# build waits for its slot to serve it; without them every build fails slot_not_ready).
-SLOTS="ontop-slot-01-eu ontop-slot-02-eu ontop-slot-03-eu ontop-slot-04-eu ontop-slot-05-eu ontop-slot-06-eu
-ontop-slot-07-eu ontop-slot-08-eu ontop-slot-09-eu ontop-slot-10-eu"
+# The ten Neo4j slots are named: nothing depends on them, and first-builds-eu needs them (each
+# build waits for its slot to load it; without them every build fails slot_not_ready).
+SLOTS="neo4j-slot-01-eu neo4j-slot-02-eu neo4j-slot-03-eu neo4j-slot-04-eu neo4j-slot-05-eu neo4j-slot-06-eu
+neo4j-slot-07-eu neo4j-slot-08-eu neo4j-slot-09-eu neo4j-slot-10-eu"
 RUN="first-builds-eu query-api-eu keycloak llm-gateway-eu llm-egress-eu fake-anthropic-eu agent-research-public-eu $SLOTS"
 IMAGES="agent-runtime agent-risk agent-research agent-client agent-trading agent-ops agent-hostile llm-gateway
 llm-egress fake-anthropic ask test fakes query-api projection-builder first-builds ingest catalog-api registry-api
-session-service audit-service audit-anchor seed-data keys-init volumes-init postgres opa ontop keycloak python-base"
+session-service audit-service audit-anchor seed-data keys-init volumes-init postgres opa neo4j-slot keycloak python-base"
 TMP="$(mktemp -d)"
 
 down() {

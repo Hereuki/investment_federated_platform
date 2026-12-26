@@ -20,7 +20,7 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 | QRY-05 | L1 | `test_qry_05_case_6_session_missing_bad_expired_other_cell_keycloak_steward`, `test_case_7_an_agent_presenting_another_agents_session`, `test_step_3_a_session_of_another_kind`; L3: a real Keycloak token | pass |
 | QRY-06 | L3 | the phases `close` and `closed` of the slice check (401 `session_closed` after session-service closed it); L1: `test_case_8_closed_session_and_session_service_down`; L2 step 8: session-service stopped | pass |
 | QRY-07 | L1 | `test_qry_07_case_9_another_contracts_template_and_an_unknown_name`; L3: a Research template with a Risk session | pass |
-| QRY-08 | L1 | `test_qry_08_case_11_a_value_the_encoder_refuses_never_reaches_the_slot` (17 values), `test_qry_08_the_query_that_reaches_ontop_has_the_templates_shape_only`, `test_a_body_that_is_not_one_json_object_is_refused_after_query_opened`; L3: an injection on the stack | pass |
+| QRY-08 | L1 | `test_qry_08_case_11_a_value_the_encoder_refuses_never_reaches_the_slot` (17 values), `test_qry_08_what_reaches_the_slot_is_the_template_id_and_the_bound_parameters_only`, `test_a_body_that_is_not_one_json_object_is_refused_after_query_opened`; L3: an injection on the stack | pass |
 | QRY-09 | L1 | `test_qry_09_case_14_no_build_for_a_fixed_time_pair`, `test_case_14_a_fixed_time_pair_with_its_build_is_answered`, `test_case_14_latest_without_a_build_credential_file_removed_no_slot_slot_idle`; L2 step 8: the slot stopped | pass |
 | QRY-10 | L1 | `test_qry_10_case_15_a_build_older_than_the_contract_allows` | pass |
 | QRY-11 | L1 | `test_qry_11_case_17_audit_down_before_the_request`, `test_case_17_audit_down_after_query_opened_no_envelope_leaves`; L2 step 8: audit-service stopped | pass |
@@ -34,7 +34,7 @@ Full plan: `docs/test-plans/query-api.md` (QRY-01 to QRY-31) and the cases of
 ## Branch 26: the acceptance cases
 
 L1 tests in `tests/test_mcp_and_platform.py`, L2/L3 in `l2/tests/test_platform_mcp.py` (steps 3a,
-3b, 3c and 7 of `checks/l2.sh`), L4 in `agents/_runtime/checks/teams/stack_check.sh`.
+3b and 7 of `checks/l2.sh`), L4 in `agents/_runtime/checks/teams/stack_check.sh`.
 
 | Id | Level | Test | State |
 |---|---|---|---|
@@ -43,11 +43,10 @@ L1 tests in `tests/test_mcp_and_platform.py`, L2/L3 in `l2/tests/test_platform_m
 | QRY-18 | L4/L3 | `test_qry_18_case_3_the_tool_list_is_the_contract_and_its_rest_operations` (five contracts: `tools/list` = the generated file = the OpenAPI operations with equal schemas); L1 for every agent contract; L4 step 5b (ARS-10, AOP-09) | pass |
 | QRY-19 | L4/L3 | `test_qry_19_case_2_rest_and_mcp_give_the_same_facts_with_the_official_client`, `test_ars_09_*`; L1 for the slice and the three platform operations; L4 step 5b (the agent's own MCP client and REST) | pass |
 | QRY-28 | L3 | `test_qry_28_case_22_entries_of_m002_and_rl01_are_absent_in_m001` (the real catalog); L1 `test_qry_28_*` | pass |
-| QRY-29 | L3 | `test_qry_29_case_34_the_stored_sql_gives_the_same_facts_as_ontop`: `query-api-sql-eu` (`QUERY_ENGINE=translated_sql`) against `query-api-eu` for seven templates of four contracts (the slice, `fund_holding_weight` = `4.5`, a total); step 7: the altered identity row refused by both; L1 `test_qry_29_*`, `test_case_34_*`, case 35 | pass |
 
 Other cases of branch 26: case 2, 3 (as QRY-18, 19); case 19 (`test_case_19_*`, L1 and L3 with
 a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.20` EUR on
-2026-12-18); case 22 (`test_case_22_*`); case 34, 35; QRY-27 for the platform operations
+2026-12-18); case 22 (`test_case_22_*`); QRY-27 for the platform operations
 (`test_qry_27_the_platform_operations_answer_envelopes_of_the_documents_schema`, eight scopes);
 `api/embedding.md` cases 4b, 5, 6, 7 (L1 `test_embedding_answers_and_failures`,
 `test_case_7_*`) and 11 (L3 `test_embedding_case_11_relevance_on_the_demo_data`); ARS-06, ARS-09
@@ -62,7 +61,7 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 | 1, 38 | `test_case_1_38_the_slice_answers_a_signed_envelope_with_eight_facts` |
 | 8 | `test_case_8_closed_session_and_session_service_down`; L2 step 8 |
 | 12 | `test_case_12_the_portfolio_of_another_wall_gives_no_facts` (L1), `test_case_12_the_portfolio_of_another_wall_gives_no_facts_and_no_marker` (L3) |
-| 13 | L1 and L2 as QRY-12; `test_case_13_the_slots_ask_answers_false`; `test_a_slot_that_was_re_pointed_is_asked_once_more_after_a_new_look_up` |
+| 13 | L1 and L2 as QRY-12; `test_case_13_the_registry_points_at_a_build_of_another_scope`; `test_a_slot_that_was_re_pointed_is_asked_once_more_after_a_new_look_up` |
 | 14 | as QRY-09 |
 | 16 | `test_case_16_policy_says_no_and_policy_stopped`; L2 step 8 |
 | 17 | as QRY-11 |
@@ -70,11 +69,10 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 | 25 | `test_case_25_more_rows_than_the_limit` |
 | 26, 33 | `test_case_26_33_restriction_check_lists_the_restricted_facts`, `test_case_26_restriction_check_refusals` |
 | 30 (in small) | `test_case_30_logs_and_audit_fields_hold_no_parameter_or_fact_value`; L2 step 10 |
-| 35 | `test_case_35_translated_sql_without_stored_sql_does_not_start` |
 | 36, 40 | `test_case_36_40_written_forms_of_decimals_and_moments`; the slice's `0.00` |
 | 37, 39 (ordinary session) | `test_case_37_a_total_in_an_ordinary_session_names_no_entity`, `test_case_39_a_total_with_a_label_outside_its_list_or_an_address_is_refused_whole` |
 | the slot's refusals | `test_the_slots_refusals_become_the_codes_of_this_service` |
-| start | `tests/test_start.py`: keys, generated files, engine, defaults, the image's files, the slice check's expected answer against the builder's test form |
+| start | `tests/test_start.py`: keys, generated files, the one engine (`engine` `neo4j` in `start_prepared`), defaults (`SLOT_URL_TEMPLATE`), the image's files, the slice check's expected answer against the builder's test form |
 | any start order | L2 step 9 |
 | stop | L2 step 11: exit code 0 |
 
@@ -102,13 +100,15 @@ a real restriction at the registry); case 21 (`test_case_21_*`, L1 and L3: `48.2
 
 | Id | Level | Test | State |
 |---|---|---|---|
-| QRY-24, case 28 | L1 | `tests/test_steward.py::test_qry_24_case_28_*`, `test_case28_*` (rows behind no wall only and no `WALLMARK-`; all walls without the claim 403; with an approved session, or a compliance officer's, every row from the all-walls endpoint; an update, a `SERVICE` clause, a `CONSTRUCT`, an unbounded path 422 `query_not_allowed`; any caller but `oversight-service` 403 `caller_not_allowed`), and the steps around them (restriction filter, `ASK`, limit, body shape, the endpoint's refusals, registry and audit stopped, a closed session, an agent session) | pass |
-| QRY-24 | L3 | `services/oversight-service/checks/stack_check.sh` steps "console": through ask-service and oversight-service against the real `ontop-steward` endpoints, without and with an approved all-walls window | pass (integration of phase D, full stack `ifp-main`) |
+| QRY-24, case 28 | L1 | `tests/test_steward.py::test_qry_24_case_28_*`, `test_case28_*` (on the stand-ins of the four steward instances: rows behind no wall only and no `WALLMARK-`; all walls without the claim 403; with an approved session, or a compliance officer's, every row from the all-walls copy; any caller but `oversight-service` 403 `caller_not_allowed`), and the steps around them (restriction filter, limit, body shape, the instances' refusals, the instances, registry and audit stopped, a closed session, an agent session) | pass |
+| QRY-24 | L3 | `services/oversight-service/checks/stack_check.sh` steps "console": through ask-service and oversight-service against the real Neo4j steward instances, without and with an approved all-walls window | not run in branch 54 (needs the full stack; the standard gate) |
 | case 31 | L1 | `tests/test_steward.py::test_case31_*`: the list for a compliance officer's session (`state` active and all), the barrier for a data steward (403 `oversight_session_required`, the registry not asked) | pass |
-| the read-only check | L1 | `tests/test_sparql_check.py`: 16 read-only queries pass, 28 others refused; the message never holds the query | pass |
 
 L1 result of branch 31: `docker build -f services/query-api/Dockerfile --target test .`: 258 passed, 12 xfailed
 (branches 26, 27, 30, 32, 33, 34) in 72 s.
+
+Removed in branch 54: the read-only check of a steward SPARQL query (`tests/test_sparql_check.py`)
+and the SPARQL form of QRY-24 and case 28 - Ontop removed (branch 54).
 
 ## Expected to fail until a later branch
 
@@ -125,7 +125,7 @@ Written in `tests/test_later_branches.py` (strict `xfail`) and in `l2/tests/test
 |---|---|---|---|
 | QRY-25 | L1; L3, L4 in `systems/` | `tests/test_systems.py::test_qry25_case27_the_sample_system_calls_its_operations` (both operations: a signed envelope of `systems-query` that verifies, the ops build of `eu-public`, the build looked up and the slot asked by `systems-query`, `query.opened` with the session token and `caller` `sys-sample-dashboard`, its `query.closed` pair), `test_qry25_the_envelope_key_through_the_systems_path_verifies_the_envelope`; L3 `services/sample-system/checks/l3.sh` (the real stack through the door, the events in `aud.event`); L4 `services/sample-system/checks/stack_check.sh` | L1 pass; L3 pass (integration of phase D); L4 not run yet |
 | QRY-26 | L1; L3 in `systems/` | `test_qry26_the_systems_token_without_its_assertion` (no assertion, an assertion in the system's name signed with another key, another identity with the system's token), `test_qry26_a_token_with_a_walled_scope` (`eu-m001`, `eu-rl01`, `eu-all`: 401 `session_invalid`, nothing reaches the registry or the slot) | L1 pass; L3 pass (integration of phase D) |
-| case 27 | L1 | `test_case27_an_agent_token_or_another_holder`, `test_case27_d6_nothing_but_the_systems_own_operations` (a third operation of ops, the agent contracts, `steward/sparql`, the platform operations, `restriction_check`, `other-region`: 404 `not_found`, no `query.opened`). Note: with the allow-list `sys-*` and check 6, an agent token is refused before step 3 (`session_kind_not_allowed` cannot be reached with a valid holder) | pass |
+| case 27 | L1 | `test_case27_an_agent_token_or_another_holder`, `test_case27_d6_nothing_but_the_systems_own_operations` (a third operation of ops, the agent contracts, `steward/cypher`, the platform operations, `restriction_check`, `other-region`: 404 `not_found`, no `query.opened`). Note: with the allow-list `sys-*` and check 6, an agent token is refused before step 3 (`session_kind_not_allowed` cannot be reached with a valid holder) | pass |
 | api-door D6, D7 (the service's part) | L1 | the same tests; `test_the_envelope_key_needs_a_systems_assertion_and_nothing_else` | pass |
 | D3 (MCP metadata), MCP tool list of `sys-sample-dashboard` | L1 | `test_d3_*`, `test_the_mcp_tool_list_of_the_systems_contract` | pass (marks cleared at integration with 26) |
 
@@ -141,7 +141,7 @@ does not start).
 | L1 | `docker build -f services/query-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-t33/python-base .` | 205 passed, 14 xfailed (12 of other branches, 2 of `test_systems.py` until 26) |
 | L2, L3 | `sh services/query-api/checks/l2.sh` (agents instance, unchanged), `sh services/sample-system/checks/l3.sh` (the systems instance behind the door) | both pass (integration of phase D: query-api L2/L3 all steps ok, 698 s, query-api-eu 68 MiB of 256) |
 
-## Branch 45: the engine switch and the Neo4j path (QRY-32 to QRY-50)
+## Branch 45: the Neo4j path (QRY-32 to QRY-50)
 
 L1 tests in `tests/test_neo4j.py`. The Neo4j slot supervisor (42) and the registry's membership
 route (44) are strict stand-ins there; the compiled Cypher templates (43) are fixtures in the
@@ -151,9 +151,9 @@ that applies `query.rego`'s cap rule until the bundle is regenerated (the rego i
 
 | Id | Level | Test | State |
 |---|---|---|---|
-| QRY-32 | L1 | `test_qry_32_*`: every contract without its setting on `ontop` (on integration the test environment sets `QUERY_ENGINE_RESEARCH=neo4j`, as the rendered cell files do since integration switched Research, branch 47; the release as it is refuses to start with Research left on `ontop`, exit 2; branch 49 sets `QUERY_ENGINE_RISK=neo4j` in the agents and xregion environments and branches 50 to 52 `QUERY_ENGINE_CLIENT`, `QUERY_ENGINE_TRADING` and `QUERY_ENGINE_OPS=neo4j` in the agents environment and `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j` in the systems environment, as the cell files do, `test_qry_32_the_topology_switches_every_agent_contract` and `test_systems.py::test_qry_32_the_topology_puts_the_sample_systems_contract_on_neo4j` check it, and the Ontop-path worlds (`conftest.instance`, `test_systems.systems`) set them back to `ontop` to keep testing the Ontop engine of the unswitched contracts); `QUERY_ENGINE_RISK=neo4j` without Cypher templates: exit 2, `template_engine_missing`; a wrong value; `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`; the caps and `graph/deny/<contract>.json` read at start; `GRAPH_SLOT_URL_TEMPLATE` | pass |
-| QRY-33 | L1 in small, L3 | `test_qry_32_every_contract_defaults_to_ontop_and_answers_as_before` (the envelope with `engine` ontop, `completion` null, `marks` [], `walls` null); L3: slice check, JFB-06, `slice_browser.sh` | L1 pass; L3 on integration/phase-h |
-| QRY-34 | L1 (L2 on integration) | `test_qry_34_*`: the request the slot receives (template id, build id, bound parameters only, `timeout_seconds` = `QUERY_TIMEOUT_SECONDS`, no `deny`, audience `graph_slot_identity`); the SQL probe on staging only; parity of the slice with `tests/parity/parity.py` (PAR-05 in small); re-pointed slot; refused values never reach the slot | L1 pass |
+| QRY-32 | L1 | `test_qry_32_*`: one engine (branch 54): a served template whose `engines` lacks `neo4j` stops the start (exit 2, `template_engine_missing`); the caps and `graph/deny/<contract>.json` read at start (a missing cap, a deny step without its parameter, a missing deny file: the start stops; the release as it is starts); `SLOT_URL_TEMPLATE`'s default and the check of `{nn}` | pass |
+| QRY-33 | L1 in small, L3 | `test_case_1_38_the_slice_answers_a_signed_envelope_with_eight_facts` (the slice on the Neo4j slot stand-in: 8 facts, `engine` `neo4j`); L3: slice check, JFB-06, `slice_browser.sh` | L1 pass; L3 at the gate of branch 54 |
+| QRY-34 | L1 (L2 on integration) | `test_qry_34_*`: the request the slot receives (template id, build id, bound parameters only, `timeout_seconds` = `QUERY_TIMEOUT_SECONDS`, no `deny`, audience `slot_identity`); the SQL probe on staging only; a build without a slot 503; re-pointed slot; refused values never reach the slot | L1 pass |
 | QRY-35 | L1 (L2 on integration) | `test_qry_35_*`: 45 -> `4.5`, -12 -> `-1.2`, a computed `sum`; `"3.0"` bound as 30; beyond int64 and not exact at the scale: 422; a decimal not a scaled integer: 500 | L1 pass |
 | QRY-36 | L1 (L2 on integration) | `test_qry_36_*`: complete; stopped at the budget and at the node cap with the last fact "Stopped at ..., N steps reached."; a bounded traversal over its budget 409 | L1 pass |
 | QRY-37 | L1 (L2 on integration) | `test_qry_37_*`: communities marked `derived` with `provenance.walls`; 413 `algorithm_too_large`; 409 `operation_budget_spent`, no fact | L1 pass |
@@ -167,7 +167,8 @@ that applies `query.rego`'s cap rule until the bundle is regenerated (the rego i
 | step 13 | L1 | `test_step_13_*`: the slot's refusals as this service's codes | pass |
 | C13-17 with the real opa | L1 | `test_the_real_policy_engine_allows_a_traversal` | expected to fail until integration/phase-h regenerates the bundle |
 
-QRY-44 to QRY-47 are branch 46 (steward mode); QRY-48, QRY-49 the switch branches; QRY-51 goes in 54.
+QRY-44 to QRY-46 are branch 46 (steward mode); QRY-48, QRY-49 the switch branches (and branch 54 on the
+settled pool).
 
 L1 result of branch 45: `docker build -f services/query-api/Dockerfile --target test .`: 475 passed, 3 xfailed
 (2 until 34, 1 until integration/phase-h).
@@ -177,7 +178,7 @@ L1 result of branch 45: `docker build -f services/query-api/Dockerfile --target 
 `tests/test_skeleton.py`: the settings cases for all four modes; health, 501 and the request id
 for the mode that is still a stub (xregion).
 
-## Branch 46: steward mode with Cypher (`STEWARD_ENGINE=neo4j`, api/query-api.md 8.2)
+## Branch 46: steward mode with Cypher (api/query-api.md 8.2)
 
 `tests/test_steward_cypher.py` (L1; the four steward instances are strict stand-ins, the policy a
 recording stand-in):
@@ -187,14 +188,39 @@ recording stand-in):
 | 28 (Cypher): a query not all-walls; `known_at` = the serving instance's `load_stamp.loaded_at`; the text only in `query.opened` | `test_case28_cypher_a_data_steward_query_on_the_copy_behind_no_wall` |
 | 28: `all_walls` without the claim; an approved all-walls session on the all-walls copy | `test_all_walls_without_the_claim`, `test_an_approved_all_walls_session_reads_the_allwalls_copy_unfiltered` |
 | 28: `CREATE`, `MERGE`, `SET`, `DELETE`, `CALL db.labels()`, `SHOW TRANSACTIONS`, `USE system ...` | `test_case28_cypher_a_refused_text_is_query_not_allowed` (the supervisor's 422 `cypher_rejected` becomes 422 `query_not_allowed`; the guards themselves: neo4j-supervisor ONT-58 to ONT-82) |
-| 28: an agent as caller; the other path (404 both ways) | `test_case28_cypher_an_agent_as_caller`, `test_with_neo4j_the_sparql_path_is_gone`, `test_with_ontop_the_cypher_path_is_gone` |
+| 28: an agent as caller | `test_case28_cypher_an_agent_as_caller` |
 | 31 / the result rule on typed values, recursively, before flattening | `test_the_result_rule_removes_rows_naming_a_restricted_entity`, `test_flattening` |
 | the known limit (an id hidden by a string function passes) | `test_the_known_limit_an_id_hidden_by_a_string_function_passes` |
 | the restriction list expanded to dependants | `test_the_restriction_list_expanded_to_dependants` - **expected to fail** until the owner decides where the expansion runs for steward copies (open point of 8.2) |
 | switch-over by load stamp; hand-over when the chosen instance starts to drain; no ready copy 503 | `test_queries_go_to_the_ready_instance_with_the_newer_stamp`, `test_an_instance_that_starts_to_drain_meanwhile_hands_over`, `test_no_ready_copy` |
 | the supervisor's 403, 413, 502, 504 passed on; `limit` + 1; `truncated` after the rule | `test_the_supervisors_codes_are_passed_on`, `test_the_limit_cuts_after_the_result_rule` |
-| `STEWARD_ENGINE`, `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | `test_the_engine_setting`: from branch 53 the default is `neo4j` and the URLs default to the cell's own instances (api/query-api.md 3); the topology's environment (`ENV_OF_MODE`) sets `neo4j`; the SPARQL tests (`test_steward.py`) set `ontop` and the two Ontop endpoint URLs to keep testing that route (until branch 54) |
-| the real policy allows `steward_cypher` | `test_the_real_policy_allows_steward_cypher` - **expected to fail until integration/phase-h** (the rego gains the kind) |
+| `STEWARD_NEO4J_URLS`, `STEWARD_ALLWALLS_NEO4J_URLS` | `test_the_steward_instance_settings`: the URLs default to the cell's own instances (api/query-api.md 3); a value that names one instance stops the start; no engine setting (branch 54) |
+| the real policy allows `steward_cypher` | `test_the_real_policy_allows_steward_cypher` (the regenerated bundle) | pass |
 
 The envelope fields `engine` and fact `marks` (tokens.md 4.3, 4.4) are written as soon as
 `ifp_common.envelope` knows them (branch 45); until then they are left out.
+
+## Branch 54: one engine
+
+The Ontop path is gone from the code: no `QUERY_ENGINE`, no `QUERY_ENGINE_<CONTRACT>`, no
+`STEWARD_ENGINE`, no SPARQL `ASK` probe, no `translated_sql`, no `POST /v1/steward/sparql`.
+`SLOT_URL_TEMPLATE` names the Neo4j slot and resolves the build's `slot_no` (the registry's one
+pool); `GRAPH_SLOT_URL_TEMPLATE` is gone. The shared L1 world (`tests/conftest.py`) is a Neo4j slot
+stand-in (`POST /v1/run`, session audience `graph-slot`); the steward world (`tests/test_steward.py`)
+the four Neo4j steward instances. `checks/l2.sh` and `compose.test.yaml` run ten Neo4j slots
+(`ifp/neo4j-slot`, 2,048 MiB each) in place of the ten Ontop slots; `checks/ont21_check.sh` keeps
+only the Neo4j form.
+
+| Level | Command | Result |
+|---|---|---|
+| L1 | `docker build -f services/query-api/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-h/python-base .` | 435 passed, 4 xfailed (2 until 34, 1 the steward deny expansion (open point), 1 C13-17 with the real opa) |
+| L2, L3 | `sh services/query-api/checks/l2.sh` | not run in branch 54 (a stack of about 30 containers with ten Neo4j slots; it needs the model volume): at the standard gate |
+
+Removed in branch 54: QRY-29 (`test_qry_29_case_34_*`, L1 and L3), contract cases 34 and 35
+(`test_case_34_*`, `test_run_translated_*`, `test_case_35_*`), case 46 and the engine-switch tests
+of QRY-32 (`test_qry_32_the_topology_switches_*`, `test_qry_32_every_contract_defaults_to_ontop_*`,
+`test_qry_32_engine_settings`, `test_systems.py::test_qry_32_*`), the parity of both engines
+(`test_qry_34_the_slice_on_neo4j_gives_the_same_facts_*`), `test_case_13_the_slots_ask_answers_false`,
+QRY-47 (`test_with_neo4j_the_sparql_path_is_gone`, `test_with_ontop_the_cypher_path_is_gone`), the
+steward SPARQL check (`tests/test_sparql_check.py`) and step 3c of `checks/l2.sh` - Ontop removed
+(branch 54).

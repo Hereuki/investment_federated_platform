@@ -186,7 +186,8 @@ def test_dbp_02_after_the_database_restart_the_data_is_intact_and_the_service_go
     started = reg.sql("SELECT pg_postmaster_start_time() AS started")[0]["started"]
     assert str(started) != state["started"]  # the server did restart
     assert comparable(reg.dump()) == state["dump"]
-    assert reg.sql("SELECT version FROM reg.schema_migration ORDER BY version") == [{"version": "0001"}, {"version": "0002"}]
+    assert reg.sql("SELECT version FROM reg.schema_migration ORDER BY version") == [
+        {"version": "0001"}, {"version": "0002"}, {"version": "0003"}]
     for base in (reg.REGISTRY, reg.TWIN):
         wait_for(lambda: ready(base), 30, f"{base} did not become ready again")
         resolved = reg.resolve("risk", "eu-m001", base=base)

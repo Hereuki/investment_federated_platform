@@ -1,8 +1,6 @@
 """One compiled template (generated-layout.md 7.5) for each form of a team template:
 
-- `.rq` + `.yaml`: the SPARQL template (until branch 54), `engines: ["ontop"]`;
-- `.rq` + `.cypher` + `.yaml`: both forms, `engines: ["neo4j", "ontop"]`;
-- `.cypher` + `.yaml` (kinds `graph`, `traversal`): `engines: ["neo4j"]`, no `sparql`;
+- `.cypher` + `.yaml` (kinds `graph`, `traversal`): the compiled Cypher, `engines: ["neo4j"]`;
 - `.yaml` only, `kind: algorithm`: the compiler's Cypher in `algorithm`, `engines: ["neo4j"]`.
 
 Every compiled template carries the members of the Neo4j engine (`engines`, `cypher`,
@@ -33,7 +31,7 @@ def _parameters(spec: dict) -> list:
 
 def _neo4j_members(**given) -> dict:
     members = {"algorithm": None, "cypher": None, "cypher_parameters": [], "cypher_source_sha256": None,
-               "deny": False, "engines": ["ontop"], "node_cap": None, "size_rule": None, "traversal": None}
+               "deny": False, "engines": ["neo4j"], "node_cap": None, "size_rule": None, "traversal": None}
     members.update(given)
     return members
 
@@ -80,7 +78,7 @@ def _spec_columns(spec: dict, scales: dict) -> list:
 def template_columns(template) -> list:
     """The result columns of a template as the caller sees them (the compiler's for an algorithm)."""
     spec = template.spec
-    if template.rq is None and template.cypher is None and spec.get("kind") == "algorithm":
+    if template.cypher is None and spec.get("kind") == "algorithm":
         name = (spec.get("algorithm") or {}).get("name")
         return alg.columns(name, spec.get("result") or {}) if name in alg.ALGORITHM_NAMES else []
     return list((spec.get("result") or {}).get("columns") or [])
@@ -95,20 +93,11 @@ def compile_one(view, contract: str, operation: str, template, contract_document
         neo4j = _neo4j_members(cypher=members["cypher"], cypher_parameters=members["cypher_parameters"],
                                cypher_source_sha256=cypher_sha, deny=members["deny"], node_cap=members["node_cap"],
                                traversal=members["traversal"])
-    if template.rq is not None:
-        item = tpl.compile_template(view, contract, operation, template.rq, spec, template.source_bytes)
-        if template.cypher is not None:
-            neo4j["engines"] = ["neo4j", "ontop"]
-            item.update(neo4j)
-        else:
-            item.update(_neo4j_members())
-        return item
     if template.cypher is not None:
         kind = spec.get("kind", "graph")
         limit = int(spec["node_cap"]) if kind == "traversal" else int(spec["result"]["limit"])
         item = _base(contract, operation, spec, template.source_bytes, _spec_columns(spec, scales), kind,
                      (spec["result"].get("subject") or {}).get("var"), limit)
-        neo4j["engines"] = ["neo4j"]
         item.update(neo4j)
         return item
     members = alg.compile_algorithm(spec, contract_document, caps, view)
@@ -122,6 +111,5 @@ def compile_one(view, contract: str, operation: str, template, contract_document
 
 
 def engines_of(template) -> list:
-    if template.rq is None:
-        return ["neo4j"]
-    return ["neo4j", "ontop"] if template.cypher is not None else ["ontop"]
+    """Every template runs on the one engine (generated-layout.md 7.5)."""
+    return ["neo4j"]

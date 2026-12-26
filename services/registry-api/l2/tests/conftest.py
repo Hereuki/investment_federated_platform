@@ -32,8 +32,7 @@ def _is_phase(item) -> bool:
 def first_start(serving):
     """What the registry looked like before the first test touched it."""
     return {
-        "slots": reg.sql("SELECT * FROM reg.slot WHERE pool = 'ontop' ORDER BY slot_no"),
-        "graph_slots": reg.sql("SELECT * FROM reg.slot WHERE pool = 'neo4j' ORDER BY slot_no"),
+        "slots": reg.sql("SELECT * FROM reg.slot ORDER BY slot_no"),
         "cell_state": reg.sql("SELECT * FROM reg.cell_state"),
         "migrations": reg.sql("SELECT version, name FROM reg.schema_migration ORDER BY version"),
         "builds": reg.sql("SELECT count(*) AS n FROM reg.build")[0]["n"],

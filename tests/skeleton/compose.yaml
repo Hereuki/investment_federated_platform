@@ -46,7 +46,7 @@ services:
       - deny=record-db-eu:5432
       - deny=platform-db-eu:5432
       - deny=audit-db-eu:5432
-      - deny=ontop-slot-01-eu:8000
+      - deny=neo4j-slot-01-eu:8000
       - deny=opa-eu:8181
       - deny=session-service-eu:8000
       - deny=local-llm-eu:8000
@@ -97,7 +97,7 @@ services:
     command:
       - allow=serving-db-eu:5432
       - allow=live-db-eu:5432
-      - allow=ontop-slot-01-eu:8000
+      - allow=neo4j-slot-01-eu:8000
       - allow=embedding-eu:8000
       - allow=opa-eu:8181
       - allow=xregion-broker:8000
@@ -109,12 +109,12 @@ services:
       - deny=serving-db-us:5432
       - deny=1.1.1.1:443
 
-  # An Ontop slot reads the build tables only.
+  # A Neo4j slot reads no database: it is on <cell>-serving only (topology.md 9.3).
   from-slot-us:
     <<: *check
-    network_mode: "container:${IFP_PROJECT:-ifp}-ontop-slot-01-us-1"
+    network_mode: "container:${IFP_PROJECT:-ifp}-neo4j-slot-01-us-1"
     command:
-      - allow=serving-db-us:5432
+      - deny=serving-db-us:5432
       - deny=record-db-us:5432
       - deny=live-db-us:5432
       - deny=serving-db-eu:5432
@@ -129,7 +129,7 @@ services:
       - allow=live-db-eu:5432
       - allow=record-db-eu:5432
       - deny=serving-db-eu:5432
-      - deny=ontop-slot-01-eu:8000
+      - deny=neo4j-slot-01-eu:8000
       - deny=kafka-us:9092
       - deny=1.1.1.1:443
 

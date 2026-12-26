@@ -1,5 +1,4 @@
-// The venues one instrument is listed on. The Cypher form of
-// instrument_listing.rq: the link node of the .rq is the relationship
+// The venues one instrument is listed on. The listing is the relationship
 // itself, named link, which provenance_of names; the currency is optional.
 MATCH (instrument:Instrument {id: $instrument})-[link:LISTED_ON]->(venue:Venue)
 WHERE instrument.name IS NOT NULL

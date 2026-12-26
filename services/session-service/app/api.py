@@ -61,10 +61,11 @@ KIND_CLOSED_BY = {"ask-service": "agent", "oversight-service": "steward", "proje
                   "xregion-broker": "xregion"}
 CLOSE_REASONS = ("answer_filed", "work_done", "turn_failed", "cancelled")
 
-# tokens.md, 3.2: the audience of each kind of session token.
-AUD_AGENT = ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
-AUD_BUILD_TEST = ["ontop-slot"]
-AUD_XREGION = ["xregion-query", "ontop-slot", "audit-service"]
+# tokens.md, 3.2: the audience of each kind of session token. Every slot shares the session
+# audience graph-slot (session-service.md 5.12: the former name is never written again).
+AUD_AGENT = ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"]
+AUD_BUILD_TEST = ["graph-slot"]
+AUD_XREGION = ["xregion-query", "graph-slot", "audit-service"]
 
 BUILD_TEST_SUB = "service:projection-builder"
 BUILD_TEST_PURPOSE = "build_verification"

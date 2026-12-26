@@ -15,28 +15,18 @@ builds, without a database, what a standing build of an agent would hold:
      contract, the edge weights and the text chunks (sampleworld.graph_of,
      sampleworld.chunks_of: the same code that builds the sample world).
 
-A template is then run on that graph with rdflib. test_agents_generated.py
-runs every publish test of every questions.yaml on it, in both cells, so the
-expected values of the questions and the generated data cannot drift apart.
+test_agents_generated.py checks what those builds hold (versions, markers, properties, chunks).
+The parity L2 loads them into Neo4j as a slot holds them (cypherlib.property_graph,
+tests/parity/l2/) and runs the Cypher templates against the expected answers of
+tests/parity/expected/.
 
-It is also the script the expected values are computed with. It prints, for
-every test question on a template, the rows the generated data give:
-
-    python tests/semantics/generatedworld.py              every agent
-    python tests/semantics/generatedworld.py risk client  some agents
-
-(inside the checker image, where rdflib and the repository folders are; see
-tests/semantics/README.md). A row is printed with its values by column
-name, in the written form of an expected fact, and with its provenance.
-
-This is not the builder: no database, no Ontop, no embedding. The builder
-runs the same questions on the real builds (api/projection-builder.md, 7).
+This is not the builder: no database, no embedding. The builder runs the same questions on the
+real builds (api/projection-builder.md, 7).
 """
 
 from __future__ import annotations
 
 import functools
-import sys
 
 import agentlib
 import dplib
@@ -165,11 +155,6 @@ def build(agent: str, cell: str, scope: str) -> sampleworld.Build:
     return sampleworld.graph_of(agent, list(entities), list(links), strict=False)
 
 
-def run(agent: str, operation: str, cell: str, scope: str, parameters: dict) -> dict:
-    """Run one template on the build of the generated data."""
-    return sampleworld.run_on(build(agent, cell, scope), operation, parameters)
-
-
 def chunks(agent: str, cell: str, scope: str) -> list[dict]:
     """The text chunks of the build of the generated data, with their references."""
     return sampleworld.chunks_of(build(agent, cell, scope))
@@ -192,52 +177,3 @@ def series_newest(series_id: str, cell: str, as_of: str | None = None) -> dict |
                     "kind": series["kind"],
                 }
     return best
-
-
-# --- The script: what the generated data give for each test question ---------------
-
-
-def runs(agents=None):
-    """Every test question on a look-up template, in each of its cells and wall scopes.
-
-    A question on a traversal or an algorithm template (Neo4j only, no SPARQL form) is not run
-    here: the agent's own tests compute those answers independently (agents/research/tests/
-    test_graph_operations.py) and the parity harness checks them on a real slot.
-    """
-    for agent in agents or agentlib.AGENTS:
-        operations = agentlib.contract(agent)["operations"]
-        for question in agentlib.questions(agent)["questions"]:
-            if question["expect"]["operation"] not in operations:
-                continue
-            if agentlib.template_kind(agent, question["expect"]["operation"]) in agentlib.NEO4J_ONLY_KINDS:
-                continue
-            for cell in agentlib.question_cells(question):
-                for scope in question["scopes"]:
-                    yield agent, question, cell, scope
-
-
-def main(arguments: list[str]) -> int:
-    unknown = [name for name in arguments if name not in agentlib.AGENTS]
-    if unknown:
-        print(f"not an agent: {unknown}; agents are {list(agentlib.AGENTS)}", file=sys.stderr)
-        return 2
-    failed = 0
-    for agent, question, cell, scope in runs(arguments or None):
-        expect = agentlib.for_cell(question["expect"], cell)
-        result = run(agent, expect["operation"], cell, scope, expect["parameters"])
-        problems = sampleworld.failures(agent, expect, result)
-        failed += bool(problems)
-        print(f"{question['id']} [{cell}-{scope}] {expect['operation']} {expect['parameters']}")
-        print(f"  rows: {len(result['rows'])}{' (cut at the limit)' if result['truncated'] else ''}")
-        for row in result["rows"]:
-            print(f"  - values: {row['values']}")
-            if row["provenance"]:
-                print(f"    provenance: {row['provenance']}")
-        for problem in problems:
-            print(f"  DIFFERS: {problem}")
-    print(f"{failed} entries differ from the generated data" if failed else "every entry agrees with the generated data")
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))

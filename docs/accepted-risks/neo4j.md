@@ -1,10 +1,11 @@
 # Accepted risks: Neo4j and GDS (`ifp/neo4j-slot`)
 
-Drawing 07 (revision 7) replaces Ontop by Neo4j 5 Community and Graph Data Science (GDS)
-Community, one instance per live build behind its slot supervisor. The owner accepted the
+Drawing 07 (revision 7) serves the graph with Neo4j 5 Community and Graph Data Science (GDS)
+Community, one instance per live build behind its slot supervisor (the Ontop engine it replaced
+was removed in branch 54). The owner accepted the
 drawing; decisions are in `docs/design/decisions.md` section 4a, the open points in
 `docs/design/left-out.md` items 23 and 24. This file lists what is accepted about the
-dependency and what contains it, as `ontop.md` does for Ontop. Test ONT-24 (the image's test
+dependency and what contains it. Test ONT-24 (the image's test
 stage) checks that the base image is pinned by its fingerprint and that this file names it.
 
 ## The pinned base image and what the derived image adds
@@ -26,7 +27,7 @@ stage) checks that the base image is pinned by its fingerprint and that this fil
 | GDS 2.13.16 | `NOTICE.txt`: GPLv3 for the Neo4j-owned code; `LICENSES.txt`: the third-party licences (Apache-2.0, BSD-2/3, EPL-1.0, MIT, ...) | `/var/lib/neo4j/licenses/gds/` | as Neo4j |
 | GDS 2.13.16 | its own `LICENSE.txt` is a **Neo4j pre-release agreement** (evaluation terms), not GPLv3; the GitHub release has the same mismatch (branch 40, NSI-03) | `/var/lib/neo4j/licenses/gds/LICENSE.txt` | **open for legal, with item 23** (owner, 2026-12-25: phase H goes on). The image check fails if the text changes, so a new GDS version is read again |
 | Neo4j Python driver 5.28.8 | Apache-2.0 | `/opt/python/lib/python3.13/site-packages/neo4j` | accepted (as every in-house Python package) |
-| CPython 3.13.18 | PSF | `/opt/python` | as `ifp/ontop` |
+| CPython 3.13.18 | PSF | `/opt/python` | accepted (the in-house Python of every supervisor) |
 
 ## What contains every alert
 
@@ -80,7 +81,7 @@ These hold whatever the alert is; the tests named in brackets check them.
 | `debug.log` may hold query text on failures (drawing 07, `*`) | measured: it held none in branch 40 (NSF-04) | 6, re-checked by the L2 log test in every gate |
 | GDS stops up to about 5 s after `db.transaction.timeout` (NSF-06) | GDS checks the termination flag between steps | the supervisor terminates its own transaction after the call's time, waits `RUN_CONFIRM_SECONDS`, and stops Neo4j when the end cannot be confirmed: 503 `run_unconfirmed` (ONT-37, ONT-39) |
 | The initial password is an argument of `neo4j-admin dbms set-initial-password` (contract, load step 1): visible in the process list of the container's host for the second or so the command runs | the contract's choice; the password is per build, random, and opens only a Neo4j that listens on the loopback address of that container | 1, 7; an alternative that keeps it off every command line (`ALTER CURRENT USER` over Bolt at the first start, worked at L2 in branch 42 before the contract was final) is open for the contract |
-| Findings of an image scanner on `ifp/neo4j-slot` | not scanned in branch 42 | **to be scanned before the first switch branch (47)**, one row per finding rated high or critical in a table here, as `ontop.md` does; the image is not switched on for an agent with an unlisted one |
+| Findings of an image scanner on `ifp/neo4j-slot` | not scanned in branch 42 | **to be scanned before the first switch branch (47)**, one row per finding rated high or critical in a table here; the image is not switched on for an agent with an unlisted one |
 
 How to scan (the fingerprint above must still be the one in the `FROM` lines):
 

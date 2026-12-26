@@ -1,4 +1,4 @@
-// Peers of one issuer. Look-up (kind graph), the rewrite of issuer_peers.rq (branch 47).
+// Peers of one issuer. Look-up (kind graph).
 // The compiler adds the :Build match, the provenance of `link` and the limit; no $deny (look-up).
 MATCH (issuer:Issuer {id: $issuer})-[link:PEER_OF]->(peer:Issuer)
 WHERE issuer.name IS NOT NULL AND peer.name IS NOT NULL

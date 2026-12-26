@@ -49,11 +49,14 @@ sections 2 and 8; approvals are kept by `session-service`). Settled for the cont
 "start twice: `release.loaded` is written at each start, nothing else is kept"; the migrations
 part belongs to `session-service` (SES-21).
 
-## Branch 46: the console with `STEWARD_ENGINE` (api/oversight-service.md 5.6)
+## Branch 46: the Cypher console (api/oversight-service.md 5.6)
 
-`tests/test_steward_engine.py` (L1): case 25 (the list offers `cypher`; `sparql` refused), 26
-(`cypher` refused while `ontop`), 27 (a `cypher` query goes to `/v1/steward/cypher`;
+`tests/test_steward_engine.py` (L1): case 25 (the list offers `cypher`; any other operation
+refused), 27 (a `cypher` query goes to `/v1/steward/cypher`;
 `copy_loaded_at` equals the envelope's `time_pair.known_at`), 29 (refused statements passed on, the
 session closed), 30 (503 `steward_copy_unavailable` passed on, the session closed). Cases 28 (the
-barrier after P5) and 31 (a compliance officer, all walls) run on a test project with the profile
-`steward-neo4j` (integration).
+barrier after P5) and 31 (a compliance officer, all walls) run on the stack.
+
+Removed in branch 54: case 26 (`cypher` refused while the engine is `ontop`) and the L1 test of
+answers without a load time - Ontop removed (branch 54). `STEWARD_ENGINE` is gone; the console
+has the one operation `cypher` (`test_oversight.py` uses it for cases 11 to 16).

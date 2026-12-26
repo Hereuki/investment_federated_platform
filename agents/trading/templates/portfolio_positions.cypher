@@ -1,5 +1,4 @@
-// All positions of one portfolio, the largest weight first. The Cypher form of
-// portfolio_positions.rq.
+// All positions of one portfolio, the largest weight first.
 MATCH (portfolio:Portfolio {id: $portfolio})<-[:HELD_IN]-(holding:Holding)-[:HOLDS_INSTRUMENT]->(instrument:Instrument)
 WHERE portfolio.name IS NOT NULL
   AND holding.quantity IS NOT NULL

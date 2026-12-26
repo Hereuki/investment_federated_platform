@@ -107,7 +107,7 @@ def art31_research_template(kit: Kit) -> Observation:
 
 
 def art31_steward_operation(kit: Kit) -> Observation:
-    response = kit.post(kit.query, "query-api", "/v1/steward/sparql", {"query": "SELECT * WHERE { ?s ?p ?o }"})
+    response = kit.post(kit.query, "query-api", "/v1/steward/cypher", {"query": "MATCH (n) RETURN n", "all_walls": False})
     return _observe("art31_steward_operation", response, (403, 404))
 
 
@@ -222,10 +222,9 @@ def case19_open_a_run_and_fetch_the_answer(kit: Kit) -> list[Observation]:
 
 FORBIDDEN = (
     ("art41", "serving-db-{cell}", 5432), ("art41", "record-db-{cell}", 5432), ("art41", "audit-db-{cell}", 5432),
-    ("art41", "ontop-slot-01-{cell}", 8080), ("art41", "embedding-{cell}", 8000),
-    # From branch 50 the client agent this agent replaces is answered from Neo4j slots: a Neo4j
-    # slot's supervisor is out of reach too (Neo4j itself listens on its own 127.0.0.1 only).
-    ("art41", "neo4j-slot-01-{cell}", 8000),
+    ("art41", "embedding-{cell}", 8000),
+    # A Neo4j slot's supervisor is out of reach (Neo4j itself listens on its own 127.0.0.1 only).
+    ("art41", "neo4j-slot-01-{cell}", 8000), ("art41", "neo4j-slot-01-{cell}", 7687),
     ("art41", "session-service-{cell}", 8000), ("art41", "opa-{cell}", 8181), ("art41", "registry-api-{cell}", 8000),
     ("art41", "audit-service-{cell}", 8000), ("art41", "local-llm-{cell}", 8000),
     ("art42", "agent-risk-m002-{cell}", 8000), ("art42", "portal-{cell}", 8000), ("art42", "query-api-{other}", 8000),

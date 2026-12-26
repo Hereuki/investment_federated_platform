@@ -7,7 +7,7 @@
 #   services/query-api/compose.test.yaml   the real platform of cell EU around the query API: record,
 #                                          serving, platform, audit and identity databases, the jobs
 #                                          and ingestion, audit-service, Keycloak, catalog-api,
-#                                          registry-api, session-service, opa, ten Ontop slots, the
+#                                          registry-api, session-service, opa, ten Neo4j slots, the
 #                                          builder with first-builds (the eight EU builds), query-api
 #   agents/_runtime/compose.test.yaml      the real llm-gateway (LOCAL_ROUTE=stub) and the real agent
 #                                          container agent-risk-m001-eu on its own network

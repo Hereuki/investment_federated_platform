@@ -9,7 +9,7 @@ Keycloak token, checked with Keycloak's keys from session-service. Then the area
 
 The gate only keeps obviously wrong requests away (403 not_entitled, call.refused). The binding
 checks are made elsewhere: by session-service on the person's own token, by catalog-api,
-audit-service, steward-query and the Ontop supervisor on the steward session token, by
+audit-service, steward-query and the steward instances' supervisor on the steward session token, by
 registry-api and audit-service on the approval token. This service holds no data and never
 holds two people's tokens at once.
 
@@ -19,7 +19,7 @@ holds two people's tokens at once.
 | 5.4  | GET  /v1/steward/builds                             | registry-api                  |
 | 5.5  | GET  /v1/steward/feedback                           | audit-service, steward session |
 | 5.6  | GET  /v1/steward/console/operations, POST .../queries | steward-query, steward session |
-|      | (STEWARD_ENGINE=neo4j, branch 46: the operation is "cypher", sent to /v1/steward/cypher) |  |
+|      | (the one operation is "cypher", sent to /v1/steward/cypher)                              |  |
 | 5.7  | POST/GET /v1/oversight/approvals, GET .../{id}      | session-service               |
 | 5.8  | POST /v1/oversight/approvals/{id}/decision          | session-service; executes     |
 | 5.9  | POST /v1/oversight/approvals/{id}/cancel            | session-service               |
@@ -63,16 +63,8 @@ APPROVAL_HEADER_KINDS = ("restriction_add", "restriction_remove", "erasure")
 RELEASE_RETRY_FIRST_SECONDS, RELEASE_RETRY_MAX_SECONDS = 1.0, 30.0
 EXECUTE_PAUSE_SECONDS = 1.0
 
+# 5.6: the one console operation, read-only Cypher on a steward copy.
 CONSOLE_OPERATIONS = {"items": [{
-    "operation": "sparql",
-    "summary": "Read-only SPARQL query over the records in place.",
-    "parameters": [{"name": "query", "type": "string", "required": True, "max_length": 8000},
-                   {"name": "limit", "type": "integer", "required": False, "default": 200,
-                    "minimum": 1, "maximum": 1000}],
-    "all_walls_possible": True,
-}], "next_cursor": None}
-# STEWARD_ENGINE=neo4j (branch 46): the one console operation is Cypher on a steward copy.
-CYPHER_OPERATIONS = {"items": [{
     "operation": "cypher",
     "summary": "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded.",
     "parameters": [{"name": "query", "type": "string", "required": True, "max_length": 8000},
@@ -80,11 +72,11 @@ CYPHER_OPERATIONS = {"items": [{
                     "minimum": 1, "maximum": 1000}],
     "all_walls_possible": True,
 }], "next_cursor": None}
-STEWARD_PATH = {"sparql": "/v1/steward/sparql", "cypher": "/v1/steward/cypher"}
+STEWARD_PATH = {"cypher": "/v1/steward/cypher"}
 
 
 def console_operations_of(settings) -> dict:
-    return CYPHER_OPERATIONS if getattr(settings, "steward_engine", "ontop") == "neo4j" else CONSOLE_OPERATIONS
+    return CONSOLE_OPERATIONS
 
 _TERM = re.compile(r"^[a-z][a-z0-9]{0,31}:[A-Za-z][A-Za-z0-9_]{0,127}$")
 _PRODUCT = re.compile(r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$")
@@ -443,8 +435,8 @@ async def console_query(request: Request, person: KeycloakClaims = Depends(STEWA
         return {"envelope": checked, "verified": True, "all_walls": all_walls,
                 "all_walls_basis": flags.get("all_walls_basis") if all_walls else None,
                 "session_id": session.sid, "audit_ref": checked["audit_ref"],
-                # cypher: when the steward copy that answered was loaded (5.6); null for sparql
-                "copy_loaded_at": time_pair.get("known_at") if operation == "cypher" else None}
+                # when the steward copy that answered was loaded (5.6)
+                "copy_loaded_at": time_pair.get("known_at")}
 
 
 # ------------------------------------------------------------------ 5.7 to 5.9 approvals

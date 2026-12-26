@@ -83,7 +83,7 @@ describe("the steward area (5.8, W11)", () => {
 
 describe("all walls for a data steward (W15, WEB-20)", () => {
   const CONSOLE = {
-    "GET /api/v1/steward/console/operations": ok({ items: [{ operation: "sparql", summary: "Read-only SPARQL query over the records in place." }], next_cursor: null }),
+    "GET /api/v1/steward/console/operations": ok({ items: [{ operation: "cypher", summary: "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded." }], next_cursor: null }),
   };
 
   it("without an approved window: the switch asks for a second person and nothing is sent", async () => {
@@ -115,7 +115,7 @@ describe("all walls for a data steward (W15, WEB-20)", () => {
     expect(await screen.findByText("WALLMARK-MEU002-P4X9")).toBeTruthy();
     expect(screen.getByText("MND-EU-002")).toBeTruthy(); // an entity address shown as its opaque id
     const sent = calls.find((c) => c.url.endsWith("/console/queries"));
-    expect(sent?.body).toMatchObject({ operation: "sparql", all_walls: true, approval_id: APPROVAL_ID });
+    expect(sent?.body).toMatchObject({ operation: "cypher", all_walls: true, approval_id: APPROVAL_ID });
     expect(sent?.headers.has("Authorization")).toBe(false);
   });
 

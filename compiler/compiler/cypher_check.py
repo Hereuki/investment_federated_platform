@@ -656,6 +656,9 @@ def spec_findings(view, operation: str, spec: dict, caps: dict) -> list:
     for key in ("summary", "result", "parameters", "aggregate"):
         if key not in spec:
             out.append(("parameter_mismatch", f"the .yaml file needs the key {key}"))
+    if "cross_region" in spec and (spec.get("cross_region") is not False or not spec.get("aggregate")):
+        # generated-layout.md 4.4 (branch 39): a total that stays in its cell says cross_region: false
+        out.append(("aggregate_rule", "cross_region is only written as false, and only on a total (aggregate: true)"))
     if out:
         return out
     for parameter in spec.get("parameters") or []:

@@ -69,26 +69,7 @@ def test_a_key_written_twice_is_refused():
         agentlib.load_text("operations: [a]\noperations: [b]\n")
 
 
-# --- Templates ------------------------------------------------------------------
-
-
-def _template_case(group, case):
-    base = CASES[group]["base"]
-    agent, operation = base["agent"], base["operation"]
-    text = agentlib.template_text(agent, operation)
-    if "replace" in case:
-        old, new = case["replace"]
-        assert old in text, f"the case replaces a text the good template does not have: {old!r}"
-        text = text.replace(old, new)
-    if "rq" in case:
-        text = case["rq"]
-    spec = agentlib.patched(agentlib.template_spec(agent, operation), case.get("set"), case.get("drop"))
-    return agentlib.check_template(operation, text, spec, agentlib.contract(agent))
-
-
-@pytest.mark.parametrize("group", ["templates", "aggregates", "narrowed", "links"])
-def test_the_good_template_of_the_cases_passes(group):
-    assert not _template_case(group, {})
+# --- The good cases ------------------------------------------------------------------
 
 
 def test_every_good_case_expects_nothing():
@@ -96,31 +77,6 @@ def test_every_good_case_expects_nothing():
     groups = [CASES[name]["cases"] for name in CASES if isinstance(CASES[name], dict)]
     for case in [case for cases in groups for case in cases]:
         assert bool(case.get("good")) == (case["expect"] == []), case["case"]
-
-
-@pytest.mark.parametrize("case", _params("templates"))
-def test_bad_template_is_refused(case):
-    findings = _template_case("templates", case)
-    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
-
-
-@pytest.mark.parametrize("case", _params("aggregates"))
-def test_bad_aggregate_is_refused(case):
-    findings = _template_case("aggregates", case)
-    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
-
-
-@pytest.mark.parametrize("case", _params("links"))
-def test_bad_link_pattern_is_refused(case):
-    findings = _template_case("links", case)
-    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
-
-
-@pytest.mark.parametrize("case", _params("narrowed"))
-def test_a_property_the_contract_leaves_out_is_refused(case):
-    """terms.properties narrows a class: a template reads only what the contract has for it (section 4.2)."""
-    findings = _template_case("narrowed", case)
-    assert agentlib.codes(findings) == set(case["expect"]), agentlib.report(findings)
 
 
 # --- Projections, contracts, questions ------------------------------------------------
@@ -171,10 +127,10 @@ def _question_case(group, case):
     agent = base["agent"]
     good = next(q for q in agentlib.questions(agent)["questions"] if q["id"] == base["id"])
     specs = {name: agentlib.template_spec(agent, name) for name in agentlib.template_names(agent)}
-    queries = {name: agentlib.template_text(agent, name) for name in agentlib.template_names(agent)}
-    assert not agentlib.check_question(agent, good, agentlib.contract(agent), specs, queries)
+    scales = {name: agentlib.column_scales(agent, name) for name in agentlib.template_names(agent)}
+    assert not agentlib.check_question(agent, good, agentlib.contract(agent), specs, scales)
     question = agentlib.patched(good, case.get("set"), case.get("drop"))
-    return agentlib.check_question(agent, question, agentlib.contract(agent), specs, queries)
+    return agentlib.check_question(agent, question, agentlib.contract(agent), specs, scales)
 
 
 @pytest.mark.parametrize("case", _params("questions"))
@@ -256,11 +212,12 @@ def test_sql_and_code_in_a_text_are_found(case):
 
 
 def test_a_refused_parameter_value_never_reaches_the_query():
-    """The encoders of section 4.4: a value that is not an id cannot become part of the query."""
-    spec = agentlib.template_spec("risk", "portfolio_factor_exposures")
-    for value in ["PRT-EU-M001> ?p ?o } #", "a b", "", "x" * 65, 7, None]:
+    """The encoders of section 4.4: a value that is not an id or not an allowed value is refused."""
+    [portfolio] = agentlib.template_spec("risk", "portfolio_factor_exposures")["parameters"]
+    for value in ["PRT-EU-M001'}) MATCH (n) DETACH DELETE n //", "a b", "", "x" * 65, 7, None]:
         with pytest.raises(ValueError):
-            agentlib.fill(agentlib.template_text("risk", "portfolio_factor_exposures"), spec, {"portfolio": value})
-    enum = agentlib.template_spec("client", "stewardship_engagements")
+            agentlib.encode(portfolio, value)
+    assert agentlib.encode(portfolio, "PRT-EU-M001") == "PRT-EU-M001"
+    [status] = agentlib.template_spec("client", "stewardship_engagements")["parameters"]
     with pytest.raises(ValueError):
-        agentlib.fill(agentlib.template_text("client", "stewardship_engagements"), enum, {"status": 'open" || true || "'})
+        agentlib.encode(status, "open' OR true OR '")

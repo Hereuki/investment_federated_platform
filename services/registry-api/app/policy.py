@@ -3,8 +3,7 @@
 File: /app/generated/policy/data.json, key "ifp" (generated-layout.md, 7.8):
   wall_scopes, walls   the registered wall scopes (read with ifp_common.walls)
   contracts            which projections exist (and the projection of each agent's contract)
-  standing_builds      the standing builds of each cell ({agent, scope}); their projections
-                       count inside caps.slots_per_cell once switched to Neo4j (section 3)
+  standing_builds      the standing builds of each cell ({agent, scope}) and their projections
   caps                 requested_build_ttl_hours (default 24),
                        requested_builds_per_person_per_day (default 3), slots_per_cell,
                        build_row_cap (default 50000)

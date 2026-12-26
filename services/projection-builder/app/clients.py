@@ -94,13 +94,12 @@ class Registry(Service):
             if not cursor or not all_pages:
                 return items
 
-    async def slots(self, pool: str = "ontop") -> list[dict]:
-        """The slots of one pool (registry-api.md 5.3: without `pool` both pools are listed)."""
-        return (await self.call("GET", "/v1/slots", params={"pool": pool})).json().get("items", [])
+    async def slots(self) -> list[dict]:
+        """The slots of the cell (registry-api.md 5.3)."""
+        return (await self.call("GET", "/v1/slots")).json().get("items", [])
 
-    async def reserve_slot(self, build_id: str, pool: str = "ontop") -> dict:
-        body = {"pool": "neo4j"} if pool == "neo4j" else {}
-        return (await self.call("POST", f"/v1/builds/{build_id}/reserve-slot", json=body)).json()
+    async def reserve_slot(self, build_id: str) -> dict:
+        return (await self.call("POST", f"/v1/builds/{build_id}/reserve-slot", json={})).json()
 
     async def membership(self, build_id: str, entity_ids: list[str], sha256: str) -> dict:
         """5.16 (from branch 44): the build's entity ids, sorted and unique, once."""
@@ -117,9 +116,8 @@ class Registry(Service):
         return (await self.call("POST", f"/v1/builds/{build_id}/fail",
                                 json={"failure_code": code, "step": step})).json()
 
-    async def release(self, slot_no: int, pool: str = "ontop") -> dict:
-        params = {"pool": "neo4j"} if pool == "neo4j" else None
-        return (await self.call("POST", f"/v1/slots/{int(slot_no)}/release", json={}, params=params)).json()
+    async def release(self, slot_no: int) -> dict:
+        return (await self.call("POST", f"/v1/slots/{int(slot_no)}/release", json={})).json()
 
     async def retire(self, build_id: str) -> dict:
         return (await self.call("POST", f"/v1/builds/{build_id}/retire", json={})).json()
@@ -205,51 +203,13 @@ class Sessions(Service):
         await self.call("POST", f"/v1/sessions/{sid}/close", json={"reason": "work_done"})
 
 
-class Slots:
-    """The Ontop slots of the cell: GET /v1/status (assertion only) and POST /v1/sparql
-    (assertion + build-test session)."""
-
-    def __init__(self, url_template: str, *, timeout: float = 30.0):
-        self.template = url_template
-        self.timeout = timeout
-        self._clients: dict[int, ServiceClient] = {}
-
-    def _client(self, slot_no: int) -> ServiceClient:
-        if slot_no not in self._clients:
-            nn = f"{int(slot_no):02d}"
-            self._clients[slot_no] = ServiceClient(f"ontop-slot-{nn}", self.template.replace("{nn}", nn),
-                                                   timeout=self.timeout)
-        return self._clients[slot_no]
-
-    async def status(self, slot_no: int) -> dict:
-        try:
-            response = await self._client(slot_no).request("GET", "/v1/status")
-        except IfpError:
-            raise Unavailable(f"ontop-slot-{int(slot_no):02d}") from None
-        if response.status_code != 200:
-            raise Unavailable(f"ontop-slot-{int(slot_no):02d}", response.status_code)
-        return response.json()
-
-    async def sparql(self, slot_no: int, token: str, build_id: str, query: str) -> httpx.Response:
-        try:
-            return await self._client(slot_no).request(
-                "POST", "/v1/sparql", json={"query": query, "build_id": build_id}, bearer=token)
-        except IfpError:
-            raise Unavailable(f"ontop-slot-{int(slot_no):02d}") from None
-
-    async def aclose(self) -> None:
-        for client in self._clients.values():
-            await client.aclose()
-
-
 T_BUILD_NODE = "_platform/build_node"
 
 
 class GraphSlots:
-    """The Neo4j slots of the cell (drawing 07; api/neo4j-supervisor.md, slot mode; allowed call
-    106): GET /v1/status (assertion only) and POST /v1/run (assertion + build-test session).
-    A slot loads when it sees a new generation in its assignment file; there is no load route.
-    A cell without a Neo4j pool has no URL template: every call is Unavailable."""
+    """The slots of the cell (Neo4j; api/neo4j-supervisor.md, slot mode; allowed call 106):
+    GET /v1/status (assertion only) and POST /v1/run (assertion + build-test session). A slot
+    loads when it sees a new generation in its assignment file; there is no load route."""
 
     def __init__(self, url_template: str, *, timeout: float = 30.0):
         self.template = url_template
@@ -282,10 +242,14 @@ class GraphSlots:
         return response.json()
 
     async def run(self, slot_no: int, token: str, template_id: str, parameters: dict, build_id: str,
-                  timeout: int) -> httpx.Response:
-        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json={
-            "template_id": template_id, "build_id": build_id, "parameters": parameters,
-            "timeout_seconds": int(timeout)})
+                  timeout: int, deny: list | None = None) -> httpx.Response:
+        """`deny` is sent only when given: required for a traversal or an algorithm, refused for a
+        look-up (api/neo4j-supervisor.md 6.1)."""
+        body = {"template_id": template_id, "build_id": build_id, "parameters": parameters,
+                "timeout_seconds": int(timeout)}
+        if deny is not None:
+            body["deny"] = list(deny)
+        return await self._request(slot_no, "POST", "/v1/run", bearer=token, json=body)
 
     async def send_text(self, slot_no: int, token: str, build_id: str, text: str) -> httpx.Response:
         """A body carrying query text instead of a template id: every slot must refuse it."""

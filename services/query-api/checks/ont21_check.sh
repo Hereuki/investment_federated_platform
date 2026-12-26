@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ONT-21 (docs/test-plans/ontop-supervisor.md, level L4; written in branch 39): the registry points
+# ONT-21 (docs/test-plans/neo4j-supervisor.md, level L4; written in branch 39): the registry points
 # one scope at another scope's build and slot, and a question in the first scope gets nothing of
 # the other's. On a RUNNING platform that NOBODY ELSE USES (it stops projection-builder-eu and
 # changes registry rows for a minute), cell EU, either route:
@@ -25,14 +25,12 @@
 # The audit trail is not touched (the registry is bookkeeping, not the record); audit verify runs
 # last. One line "ok", "rec" or "FAIL" per check; exit code 0 only when no line says FAIL.
 #
-# Both engines (docs/test-plans/neo4j-supervisor.md ONT-21 "carries over"): the contract's engine is
-# query-api-eu's QUERY_ENGINE_RISK (ontop when unset). On Ontop the slot is reg.build.slot_no and the
-# container ontop-slot-<nn>-eu; on Neo4j (from branch 49) it is reg.build.graph_slot_no and
-# neo4j-slot-<nn>-eu. The refusals and alarms are the same on both (api/query-api.md 4.4): variant
-# build, the SQL identity probe (on staging for Neo4j) sees B's build_identity row (form "sql", 409
-# build_identity_mismatch); variant slot, B's supervisor refuses A's session (admission_refused,
-# slot_assignment_mismatch: the Neo4j supervisor's check 6 of api/neo4j-supervisor.md), query-api
-# looks up once more and raises the alarm (form "slot").
+# The slot is reg.build.slot_no and the container neo4j-slot-<nn>-eu (one pool since branch 54,
+# api/registry-api.md 4). The refusals and alarms (api/query-api.md 4.4): variant build, the SQL
+# identity probe on staging sees B's build_identity row (form "sql", 409 build_identity_mismatch);
+# variant slot, B's supervisor refuses A's session (admission_refused, slot_assignment_mismatch:
+# the Neo4j supervisor's check 6 of api/neo4j-supervisor.md), query-api looks up once more and
+# raises the alarm (form "slot").
 set -u
 export MSYS_NO_PATHCONV=1
 
@@ -51,14 +49,8 @@ collect() { failures=$((failures + $(grep -c '^FAIL' "$1"))); }
 { sed '/^if __name__ == "__main__":/,$d' "$root/services/ask-service/checks/slice_check.py"
   cat "$here/ont21_check.py"; } > "$TMP/ont21.py"
 sql() { $COMPOSE exec -T platform-db-eu psql -U postgres -d registry -v ON_ERROR_STOP=1 -Atc "$1" | tr -d '\r'; }
-# The engine of the Risk contract on query-api-eu decides the slot column and the slot container.
-ENGINE="$($COMPOSE exec -T query-api-eu printenv QUERY_ENGINE_RISK 2>/dev/null | tr -d '\r')"
-ENGINE="${ENGINE:-ontop}"
-case "$ENGINE" in
-  neo4j) SLOTCOL=graph_slot_no; SLOTNAME=neo4j-slot ;;
-  ontop) SLOTCOL=slot_no; SLOTNAME=ontop-slot ;;
-  *) echo "FAIL  QUERY_ENGINE_RISK of query-api-eu is '$ENGINE', neither ontop nor neo4j"; exit 1 ;;
-esac
+# The one pool (api/registry-api.md 4): the slot column and the slot container.
+SLOTCOL=slot_no; SLOTNAME=neo4j-slot
 row() { sql "SELECT build_id || ' ' || wall_scope || ' ' || array_to_string(walls, ',') || ' ' || COALESCE($SLOTCOL::text, '') FROM reg.build WHERE projection = 'risk' AND wall_scope = '$1' AND status = 'live' AND time_mode = 'latest'"; }
 guarded() { sql "BEGIN; ALTER TABLE reg.build DISABLE TRIGGER build_guard; $1 ALTER TABLE reg.build ENABLE TRIGGER build_guard; COMMIT;" >/dev/null; }
 turn() { $COMPOSE exec -T -e "PERSON_TOKEN=$ROB" portal-eu python - turn "$1" < "$TMP/ont21.py" | tr -d '\r'; }
@@ -74,7 +66,6 @@ read -r b_id b_scope b_walls b_slot <<< "$B"
 if [ -z "${a_id:-}" ] || [ -z "${b_id:-}" ] || [ -z "${a_slot:-}" ] || [ -z "${b_slot:-}" ]; then
   echo "FAIL  the live Risk builds of eu-m001 and eu-m002 with their slots are not both in the registry ($A / $B)"; exit 1
 fi
-ok "engine of risk: $ENGINE ($SLOTCOL, $SLOTNAME-<nn>-eu)"
 ok "scope A: $a_id ($a_scope, walls $a_walls, slot $a_slot); scope B: $b_id ($b_scope, walls $b_walls, slot $b_slot)"
 restore() {
   guarded "UPDATE reg.build SET wall_scope = 'ont21-parked' WHERE build_id = '$a_id'; UPDATE reg.build SET wall_scope = '$b_scope', walls = '{$b_walls}', $SLOTCOL = 99 WHERE build_id = '$b_id'; UPDATE reg.build SET wall_scope = '$a_scope', walls = '{$a_walls}', $SLOTCOL = $a_slot WHERE build_id = '$a_id'; UPDATE reg.build SET $SLOTCOL = $b_slot WHERE build_id = '$b_id';"

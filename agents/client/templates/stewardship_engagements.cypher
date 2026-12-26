@@ -1,6 +1,5 @@
-// Stewardship engagements with issuers, by status. The Cypher form of
-// stewardship_engagements.rq: the status column is the parameter, as the
-// .rq binds it; the date is optional.
+// Stewardship engagements with issuers, by status. The status column is the
+// parameter; the date is optional.
 MATCH (issuer:Issuer)<-[:ENGAGES_WITH]-(engagement:Engagement)-[:CONCERNS_TOPIC]->(topic:EsgTopic)
 WHERE engagement.engagementStatus = $status
   AND engagement.summary IS NOT NULL

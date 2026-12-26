@@ -141,17 +141,16 @@ def test_24_the_code_opens_no_network_connection(monkeypatch, tmp_path):
 
 # ---- from branch 44 (drawing 07): the host figure and the processors (api/jobs.md 1)
 
-def test_30_the_default_minimum_is_the_host_figure_and_the_warning_names_both_figures():
-    assert check.DEFAULT_MIN_MEMORY_GB == 81 and check.DEFAULT_MIN_CPUS == 5
+def test_30_the_default_minimum_is_the_host_figure_of_branch_54():
+    assert check.DEFAULT_MIN_MEMORY_GB == 73 and check.DEFAULT_MIN_CPUS == 5
     lines = check.report(int(62.7 * GB), int(112.4 * GB), 12)
-    assert lines[:4] == [
-        "WARNING: Docker has only 62.7 GB of memory. The platform is sized for 81 GB during the Neo4j",
-        "         migration (73 GB after it) and needs at least 81 GB.",
+    assert lines[:3] == [
+        "WARNING: Docker has only 62.7 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.",
         "         Containers may be stopped by the system and answers will be slow.",
         "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
     ]
     assert lines[-1].endswith("Starting anyway.")
-    assert check.report(81 * GB, 112 * GB, 12)[-1].endswith("OK.")
+    assert check.report(73 * GB, 112 * GB, 12)[-1].endswith("OK.")
 
 
 def test_31_fewer_than_five_processors_warn_that_the_slots_and_the_model_share_them():

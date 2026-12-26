@@ -37,7 +37,7 @@ ENV = {
     "CATALOG_URL": "http://catalog-api-eu:8000",
     "AUDIT_URL": "http://audit-service-eu:8000",
     "EMBEDDING_URL": "http://embedding-eu:8000",
-    "SLOT_URL_TEMPLATE": "http://ontop-slot-{nn}-eu:8000",
+    "SLOT_URL_TEMPLATE": "http://neo4j-slot-{nn}-eu:8000",
     "SLOTS_DIR": "/run/ifp/slots",
     "BUILD_CREDS_DIR": "/run/ifp/build-creds",
     "BUILD_ROW_CAP": "50000",
@@ -73,7 +73,7 @@ def env(monkeypatch, tmp_path):
     os.chmod(path, 0o400)
     slots = tmp_path / "slots"
     for n in range(1, 11):
-        (slots / f"slot-{n:02d}").mkdir(parents=True)
+        (slots / f"neo4j-slot-{n:02d}").mkdir(parents=True)
     creds = tmp_path / "creds"
     creds.mkdir()
     values.update(IFP_KEYS_DIR=str(keys), SLOTS_DIR=str(slots), BUILD_CREDS_DIR=str(creds),

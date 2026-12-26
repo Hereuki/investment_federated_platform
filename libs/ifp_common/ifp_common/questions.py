@@ -10,7 +10,7 @@ publish tests and the query API's tests). Comparison by the column's type in the
 
 | type | compared |
 |---|---|
-| entity | the id at the end of the returned address |
+| entity | the id (the end of an address, when one is returned) |
 | decimal | as numbers ("4.5" equals "4.50") |
 | integer, boolean | by value |
 | dateTime | as moments ("...Z" equals "...+00:00") |
@@ -135,8 +135,8 @@ def _row_holds(fact: dict, row: dict, columns: dict) -> bool:
 def matches(entry: dict, rows: list[dict], template: dict) -> list[str]:
     """What of the entry's expectation the result does not hold; [] means "pass".
 
-    `entry` is one entry of the test form with {cell} and {CELL} filled; `rows` the bindings of
-    the SPARQL JSON result (variable -> {"type", "value"}); `template` the compiled template.
+    `entry` is one entry of the test form with {cell} and {CELL} filled; `rows` the result rows
+    (variable -> a plain value, or a binding {"type", "value"}); `template` the compiled template.
     """
     expect = entry.get("expect") or {}
     columns = _columns(template)

@@ -39,7 +39,7 @@ test name in plain words.
 
 | # | Case | How |
 |---|---|---|
-| 30 | On new named volumes, as root with only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, read-only root and no network, the job makes the layout; a second run keeps everything. | `docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --network none -v <keys>:/vol/keys -v <slots>:/vol/slots -v <creds>:/vol/build-creds -v <landing>:/vol/landing -v <anchor>:/vol/audit-anchor -v <status>:/vol/status -e IFP_CELL=eu -e IFP_REGION=EU -e IFP_SERVICE=volumes-init -e VOLUMES_INIT_SCOPE=cell -e VOLUMES_INIT_SLOTS=10 ifp/volumes-init` |
+| 30 | On new named volumes, as root with only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, read-only root and no network, the job makes the layout; a second run keeps everything. | `docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --network none -v <keys>:/vol/keys -v <slots>:/vol/slots -v <creds>:/vol/build-creds -v <landing>:/vol/landing -v <anchor>:/vol/audit-anchor -v <status>:/vol/status -e IFP_CELL=eu -e IFP_REGION=EU -e IFP_SERVICE=volumes-init -e VOLUMES_INIT_SCOPE=cell -e VOLUMES_INIT_GRAPH_SLOTS=10 ifp/volumes-init` |
 | 31 | The same with `--cap-drop ALL` and no `--cap-add`: exit 2 and the plain message. | as above without the three `--cap-add` |
 | 32 | A container of user 10001 can then write into `keys/private/<identity>`. | `docker run --rm --user 10001:10001 -v <keys>:/vol/keys ...` |
 

@@ -96,7 +96,7 @@ function api(me: Me = ME_EU) {
     "GET /api/v1/steward/feedback?limit=100": page([
       { turn_id: "trn_" + "f".repeat(32), rating: "down", category: "stale", incident: false, recorded_at: "2026-12-21T09:20:05Z", audit_ref: "evt_" + "1".repeat(32) },
     ]),
-    "GET /api/v1/steward/console/operations": page([{ operation: "sparql", summary: "Read-only SPARQL query over the records in place." }]),
+    "GET /api/v1/steward/console/operations": page([{ operation: "cypher", summary: "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded." }]),
     "GET /api/v1/oversight/approvals": page([APPROVAL]),
     "GET /api/v1/oversight/approvals?limit=200": page([APPROVAL]),
     "GET /api/v1/oversight/restrictions?state=active": ok({
@@ -181,7 +181,7 @@ const SCREENS: Screen[] = [
     ["contracts", "Risk agent (risk 1.0.0)"],
     ["builds", "eu-public"],
     ["feedback", "stale"],
-    ["console", "Read-only SPARQL query over the records in place."],
+    ["console", "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded."],
     ["approvals", "A compliance officer must approve each request. An approval lasts 30 minutes."],
   ].map(([path, text]) => ({
     name: `steward: ${path}`,

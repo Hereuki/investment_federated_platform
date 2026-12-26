@@ -72,8 +72,7 @@ def test_cmp02_a_copy_in_another_folder_gives_the_same_bytes(real, tmp_path):
     for name in SOURCE_FOLDERS:
         if (ROOT / name).is_dir():
             shutil.copytree(ROOT / name, copy / name)
-    # What was released is read back: the migrations, and the stored SQL of the templates with
-    # what it depends on (tests/test_translate.py). So the committed generated/ comes along.
+    # What was released is read back: the record migrations. So the committed generated/ comes along.
     shutil.copytree(ROOT / "generated", copy / "generated")
     assert generate(copy).files == real.files
 
@@ -108,8 +107,7 @@ def test_cmp20_the_fingerprint_is_stable_and_complete(real):
     for path, digest in release["files"].items():
         assert digest == "sha256:" + hashlib.sha256(real.files[path]).hexdigest(), path
     parts = release["parts"]
-    assert set(parts) == {"ontology", "contracts", "mappings", "graph", "templates", "policy", "checks",
-                          "record_migrations"}
+    assert set(parts) == {"ontology", "contracts", "graph", "templates", "policy", "checks", "record_migrations"}
     expected = "sha256:" + hashlib.sha256("".join(f"{k} {parts[k]}\n" for k in sorted(parts)).encode()).hexdigest()
     assert release["release"] == expected
     assert release["ontology_version"] == "1.0.0" and release["compiler_version"] == "1.0.0"
@@ -131,7 +129,7 @@ def test_cmp20_a_change_of_one_source_changes_the_release(real, root):
     changed = doc(generate(root), "release.json")
     assert changed["release"] != doc(real, "release.json")["release"]
     assert changed["parts"]["templates"] != doc(real, "release.json")["parts"]["templates"]
-    assert changed["parts"]["mappings"] == doc(real, "release.json")["parts"]["mappings"]
+    assert changed["parts"]["graph"] == doc(real, "release.json")["parts"]["graph"]
 
 
 def test_cmp20_the_bundle_revision_is_the_policy_part(real):
@@ -183,8 +181,6 @@ def test_explain_names_the_sources(capsys):
 
     assert main(["explain", "generated/templates/risk/factor_exposure_changes.json", "--root", str(ROOT)]) == 0
     out = capsys.readouterr().out
-    assert "agents/risk/templates/factor_exposure_changes.rq" in out
+    assert "agents/risk/templates/factor_exposure_changes.cypher" in out
     assert "agents/risk/templates/factor_exposure_changes.yaml" in out
 
-
-# translated_sql (7.5): tests/test_translate.py.

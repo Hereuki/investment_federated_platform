@@ -17,8 +17,7 @@
       "aggregate": true,
       "cross_region": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_count",
@@ -27,8 +26,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_count_by_domicile",
@@ -37,8 +35,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_holdings",
@@ -47,8 +44,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_profile",
@@ -57,8 +53,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_regulation",
@@ -67,8 +62,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "funds_by_domicile",
@@ -78,8 +72,7 @@
       "aggregate": true,
       "cross_region": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "instrument_count",

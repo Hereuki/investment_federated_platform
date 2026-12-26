@@ -190,9 +190,8 @@ What happens, in this order:
    Otherwise 403 `not_entitled`.
 4. The rest is derived, never taken from the request: `contract` = the contract whose caller is
    this agent; `projection` and `purpose` from that contract; `holder` =
-   `agent-<agent>-<scope slug>`; `aud` = `["query-api", "llm-gateway", "ontop-slot" (until branch 54),
-   "catalog-api", "audit-service"]` (the slot audience `ontop-slot` until branch 54, `graph-slot`
-   from branch 54: section 5.12).
+   `agent-<agent>-<scope slug>`; `aud` = `["query-api", "llm-gateway", "graph-slot",
+   "catalog-api", "audit-service"]` (`graph-slot`, the session audience of every slot: section 5.12).
 5. `opa` is asked (`ifp/session/allow`, `api/opa-policy.md`, section 5). "No": 403
    `policy_denied`. Not reachable: 503 `policy_unavailable`.
 6. The row is written to `ses.session` and the event `session.opened` is sent, in one database
@@ -269,9 +268,8 @@ The token: `kind = "steward"`, `agent = null`, `projection = null`, `contract = 
 `flags.steward = true`, `flags.oversight` = true exactly when one of the person's roles has
 `oversight: true` in `policy/roles.yaml` (in the demo: `compliance-officer`), else false;
 `purpose` = `compliance_oversight` for a compliance officer, else `stewardship`. Services that
-show restricted entities or approval events require `flags.oversight` (`tokens.md`, 3.3). `aud` = `["steward-query", "ontop-steward" (until branch 54), "neo4j-steward", "catalog-api", "audit-service"]`, plus
-`"ontop-steward-allwalls"` (until branch 54) and `"neo4j-steward-allwalls"` when `all_walls` is true. The two
-Ontop names are until branch 54; the two Neo4j names are added from branch 46 (section 5.12). `exp` = `iat + 600`, never later than
+show restricted entities or approval events require `flags.oversight` (`tokens.md`, 3.3). `aud` = `["steward-query", "neo4j-steward", "catalog-api", "audit-service"]`, plus
+`"neo4j-steward-allwalls"` when `all_walls` is true (section 5.12). `exp` = `iat + 600`, never later than
 `flags.all_walls_exp`.
 
 `opa` is asked and the event is written exactly as in 5.3, steps 5 to 7. Response 201: the shape
@@ -297,8 +295,8 @@ Rules:
 The token: `kind = "system"`, `sub = "system:<system id>"`, `sub_type = "system"`, `roles = []`,
 `agent = null`, `projection` = the projection the system's contract reuses, `contract` =
 `sys-<system>`, `holder = "sys-<system>"`, `purpose = "system_integration"`, `run`, `cnv`, `trn`,
-`qh` = null, `tp = { "mode": "latest" }`, `aud` = `["systems-query", "ontop-slot" (until branch 54),
-"catalog-api", "audit-service"]` (`ontop-slot` until branch 54, `graph-slot` from 54; 5.12).
+`qh` = null, `tp = { "mode": "latest" }`, `aud` = `["systems-query", "graph-slot",
+"catalog-api", "audit-service"]` (5.12).
 
 Response 201, in the shape of 5.3. Example:
 
@@ -337,7 +335,7 @@ Assertion only; no person is involved.
 
 The token: `kind = "build_test"`, `sub = "service:projection-builder"`, `sub_type = "service"`,
 `roles = []`, `agent = null`, `projection` as asked, `contract` = the agent contract of that
-projection, `holder = null`, `purpose = "build_verification"`, `aud = ["ontop-slot"]` (until branch 54; `["graph-slot"]` from 54, 5.12),
+projection, `holder = null`, `purpose = "build_verification"`, `aud = ["graph-slot"]` (5.12),
 `exp = iat + 900`. `opa` is asked and `session.opened` is written as in 5.3. Response 201 in the
 shape of 5.3. Errors: 422 `validation_failed` (unknown projection or scope), 403
 `policy_denied`, and the 503 codes.
@@ -355,8 +353,7 @@ shape of 5.3. Errors: 422 `validation_failed` (unknown projection or scope), 403
 
 Entitlement rules as in 5.3, steps 2 and 3. The token: `kind = "xregion"`, `holder = null`,
 `purpose = "cross_region_aggregate"`, `flags.aggregate_only = true`, `run`, `cnv`, `trn`, `qh` =
-null, `tp = { "mode": "latest" }`, `aud = ["xregion-query", "ontop-slot", "audit-service"]` (`ontop-slot` until branch 54
-only, `graph-slot` from 54; 5.12).
+null, `tp = { "mode": "latest" }`, `aud = ["xregion-query", "graph-slot", "audit-service"]` (5.12).
 Response 201 in the shape of 5.3.
 
 Two rules of this path only (`tokens.md`, 2.5, states the first as its one exception):
@@ -535,23 +532,22 @@ token's `aud` is
 then fails at the executing service, the token may be sent again within its 120 seconds; after
 that the action needs a new request.
 
-### 5.12 Audiences during the migration to Neo4j (drawing 07)
+### 5.12 Audiences (drawing 07)
 
-The audience names this service writes into `aud` change in two steps (`tokens.md`, 3.2):
+The audience names this service writes into `aud` (`tokens.md`, 3.2):
 
-| From | Slot audience in `agent`, `system`, `build_test` and `xregion` tokens | Steward audiences in `steward` tokens |
-|---|---|---|
-| today, up to branch 45 | `ontop-slot` (until branch 54) | `ontop-steward`, plus `ontop-steward-allwalls` when `all_walls` is true (until branch 54) |
-| branch 46 | unchanged: `ontop-slot` (Neo4j slots accept it until branch 54) | the Ontop names (until branch 54) and `neo4j-steward`, plus `neo4j-steward-allwalls` when `all_walls` is true |
-| branch 54 | `graph-slot`; `ontop-slot` is never written again from branch 54 | `neo4j-steward`, plus `neo4j-steward-allwalls` when `all_walls` is true |
+| Tokens | Slot and steward audiences |
+|---|---|
+| `agent`, `system`, `build_test`, `xregion` | `graph-slot`, the session audience every Neo4j slot shares |
+| `steward` | `neo4j-steward`, plus `neo4j-steward-allwalls` when `all_walls` is true |
 
-- No setting chooses the names: each step is a change of this service's code in its branch.
-- At the branch 54 cut-over the Neo4j supervisors still accept a token that carries only
-  `ontop-slot` (from branch 54, for one lifetime) if its `exp` is at most 900 seconds after the supervisor's own start (one token
-  lifetime: 600 s, 900 s for `build_test`), so a question in flight is not refused
-  (`api/neo4j-supervisor.md`).
-- Nothing else in a token changes when an agent switches engines: the engine is a setting of the
-  query API instances (`api/query-api.md`, 4.5), not a claim.
+- No setting chooses the names: they are this service's code.
+- The slot audience was renamed once, in branch 54, from `ontop-slot` (never written again). The
+  slot supervisors accept a token that carries only `ontop-slot` if its `exp` is at most 900
+  seconds after the supervisor's own start (one token lifetime: 600 s, 900 s for
+  `build_test`), so a question in flight at the switch is not refused; later it is refused
+  (`api/neo4j-supervisor.md`, section 2).
+- Nothing else in a token depends on the engine: no claim names it.
 
 ## 6. Audit events it writes
 
@@ -648,7 +644,7 @@ fake `opa` and a fake audit service. Barrier cases are repeated against the runn
 | 26 | no audit event this service writes and no log line holds a token, a name or a question hash | pass |
 | 27 | cross-region session: a token exchanged by the other cell's portal; the 21st session of one person in a day; a person without the context in this cell | 201 with `flags.aggregate_only` true; 429 `xregion_budget_exhausted`; 403 `not_entitled` |
 | 28 | every audit event sent carries exactly the fields of section 6 for its type; `session.closed` is found by its `session_id` | pass (checked against a fake audit service that records the events) |
-| 29 | (branch 46) a steward session, not all walls; an all-walls steward session | `aud` holds `neo4j-steward` beside `ontop-steward` (until branch 54); the all-walls one also `neo4j-steward-allwalls` and `ontop-steward-allwalls` |
+| 29 | a steward session, not all walls; an all-walls steward session | `aud` holds `neo4j-steward`; the all-walls one also `neo4j-steward-allwalls` |
 | 30 | (from branch 54) agent, system, build-test and cross-region sessions; a steward session | `aud` holds `graph-slot` and no `ontop-slot`; the steward token holds no Ontop name |
 
 ## Choices made here
@@ -680,7 +676,5 @@ fake `opa` and a fake audit service. Barrier cases are repeated against the runn
 - A person with no entitlement gets an empty contexts list (200), because that is a fact about
   them; asking for a session they may not have is a refusal.
 - `session.refused` is written best effort; a refusal is never held back by a failing audit call.
-- (Branch 41, drawing 07) The slot audience stays `ontop-slot` until branch 54
-  (Neo4j slots accept it) and becomes `graph-slot` once, in branch 54; the Neo4j steward
-  audiences are added in branch 46, before the steward route switches in branch 53, so the
-  switch needs no new token.
+- (Branch 41, drawing 07; applied in branch 54) The slot audience became `graph-slot` once, when
+  no Ontop slot was left; steward tokens carry the Neo4j steward audiences only.

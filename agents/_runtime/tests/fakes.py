@@ -124,7 +124,7 @@ class Keys:
         slug = scope.split("-", 1)[1]
         claims = {
             "iss": "session-service", "cell": self.cell, "region": self.cell.upper(),
-            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
             "sid": sid, "jti": sid, "kind": kind, "sub": "person:" + secrets.token_hex(8), "sub_type": "person",
             "roles": ["risk-analyst"], "agent": agent, "projection": agent, "contract": contract or agent,
             "holder": holder if holder is not None else f"agent-{agent}-{slug}",

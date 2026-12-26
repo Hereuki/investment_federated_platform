@@ -120,15 +120,33 @@ def close_session(sid: str) -> None:
 
 def slot_status(slot_no: int) -> dict:
     nn = f"{slot_no:02d}"
-    response = call(f"ontop-slot-{nn}", f"http://ontop-slot-{nn}-eu:8000", "GET", "/v1/status")
+    response = call(f"neo4j-slot-{nn}", f"http://neo4j-slot-{nn}-eu:8000", "GET", "/v1/status")
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def sparql(slot_no: int, token: str, build_id: str, query: str) -> httpx.Response:
+def run_template(slot_no: int, token: str, build_id: str, template_id: str, parameters: dict) -> httpx.Response:
+    """POST /v1/run on a Neo4j slot (api/neo4j-supervisor.md 6.1): a compiled template by id,
+    the parameters as the query API binds them (ifp_common.templates.bind), no deny."""
     nn = f"{slot_no:02d}"
-    return call(f"ontop-slot-{nn}", f"http://ontop-slot-{nn}-eu:8000", "POST", "/v1/sparql",
-                json={"query": query, "build_id": build_id}, bearer=token)
+    return call(f"neo4j-slot-{nn}", f"http://neo4j-slot-{nn}-eu:8000", "POST", "/v1/run",
+                json={"template_id": template_id, "build_id": build_id, "parameters": parameters,
+                      "timeout_seconds": 20}, bearer=token)
+
+
+def bindings(template: dict, response: httpx.Response) -> list[dict]:
+    """The slot's rows restored (decimals from scaled integers; ifp_common.templates.restore) in
+    the column -> {"value": ...} form that ifp_common.questions.matches compares."""
+    from ifp_common.templates import restore
+
+    body = response.json()
+    rows = restore(template, body["columns"], body["rows"])
+    out = []
+    for row in rows:
+        out.append({name: {"type": "literal", "value": ("true" if value is True else "false" if value is False
+                                                         else str(value))}
+                    for name, value in row.items() if value is not None})
+    return out
 
 
 def live_build(projection: str = "risk", wall_scope: str = "eu-m001") -> dict | None:

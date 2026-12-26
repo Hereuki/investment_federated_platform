@@ -92,12 +92,12 @@ test_trading_latest_value_allowed if {
 	allowed(fx.trading_latest_value)
 }
 
-test_steward_sparql_allowed if {
-	allowed(fx.steward_sparql)
+test_steward_cypher_allowed if {
+	allowed(fx.steward_cypher)
 }
 
-test_steward_sparql_all_walls_allowed if {
-	allowed(fx.steward_sparql_all_walls)
+test_steward_cypher_all_walls_allowed if {
+	allowed(fx.steward_cypher_all_walls)
 }
 
 test_system_template_allowed if {
@@ -226,11 +226,11 @@ test_xregion_other_caller_denied if {
 }
 
 test_c13_7_all_walls_request_without_claim_denied if {
-	denied_with(patch(fx.steward_sparql, "/request/all_walls", true), {"all_walls_not_approved"})
+	denied_with(patch(fx.steward_cypher, "/request/all_walls", true), {"all_walls_not_approved"})
 }
 
 test_all_walls_request_without_basis_denied if {
-	denied_with(patch(fx.steward_sparql_all_walls, "/session/flags/all_walls_basis", null), {"all_walls_not_approved"})
+	denied_with(patch(fx.steward_cypher_all_walls, "/session/flags/all_walls_basis", null), {"all_walls_not_approved"})
 }
 
 test_all_walls_request_on_query_api_denied if {
@@ -238,7 +238,7 @@ test_all_walls_request_on_query_api_denied if {
 }
 
 test_all_walls_session_with_walls_listed_denied if {
-	denied_with(patch(fx.steward_sparql_all_walls, "/session/walls", ["M-EU-001"]), {"scope_mismatch"})
+	denied_with(patch(fx.steward_cypher_all_walls, "/session/walls", ["M-EU-001"]), {"scope_mismatch"})
 }
 
 test_all_walls_claim_on_agent_session_denied if {
@@ -246,15 +246,15 @@ test_all_walls_claim_on_agent_session_denied if {
 }
 
 test_steward_session_without_steward_flag_denied if {
-	denied_with(patch(fx.steward_sparql, "/session/flags/steward", false), {"steward_session_required"})
+	denied_with(patch(fx.steward_cypher, "/session/flags/steward", false), {"steward_session_required"})
 }
 
 test_steward_query_template_kind_denied if {
-	denied_including(patch(fx.steward_sparql, "/request/kind", "template"), "steward_session_required")
+	denied_including(patch(fx.steward_cypher, "/request/kind", "template"), "steward_session_required")
 }
 
 test_steward_query_other_caller_denied if {
-	denied_with(patch(fx.steward_sparql, "/caller", "ask-service"), {"caller_not_holder"})
+	denied_with(patch(fx.steward_cypher, "/caller", "ask-service"), {"caller_not_holder"})
 }
 
 test_session_of_other_region_denied if {
@@ -371,7 +371,7 @@ test_c13_11b_restriction_list_data_steward_denied if {
 }
 
 test_restriction_list_operation_name_must_match_denied if {
-	denied_with(patch(fx.restriction_list, "/request/operation", "sparql"), {"operation_not_in_contract"})
+	denied_with(patch(fx.restriction_list, "/request/operation", "cypher"), {"operation_not_in_contract"})
 }
 
 test_restriction_list_on_query_api_denied if {

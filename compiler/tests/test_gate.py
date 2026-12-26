@@ -56,10 +56,11 @@ def test_cmp04_a_contract_using_an_unknown_term(root):
 
 
 def test_cmp04_a_template_using_an_unknown_term(root):
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "ifp:name ?portfolio_name",
-              "ifp:nickName ?portfolio_name")
-    found = problems_with(refused(root), "unknown_term")
-    assert any(p.source == "agents/risk/templates/portfolio_overview.rq" and "ifp:nickName" in p.message for p in found)
+    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.cypher", "portfolio.name AS portfolio_name",
+              "portfolio.nickName AS portfolio_name")
+    error = refused(root)
+    found = [p for p in error.problems if p.source == "agents/risk/templates/portfolio_overview.cypher"]
+    assert any("nickName" in p.message for p in found), error
 
 
 def test_cmp04_a_mapping_using_an_unknown_term(root):
@@ -78,10 +79,11 @@ def test_cmp04_a_projection_using_a_term_outside_its_contract(root):
 
 def test_term_outside_contract_a_narrowed_property(root):
     """4.2: the Risk contract has only the name of a mandate; its objective may not be read."""
-    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.rq", "?mandate a ifp:Mandate ;",
-              "?mandate a ifp:Mandate ; ifp:objective ?objective ;")
-    found = problems_with(refused(root), "term_outside_contract")
-    assert any("ifp:objective" in p.message for p in found)
+    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.cypher", "WHERE holding.weightPct IS NOT NULL",
+              "WHERE holding.weightPct IS NOT NULL AND mandate.objective IS NOT NULL")
+    error = refused(root)
+    found = [p for p in error.problems if p.source == "agents/risk/templates/holding_totals.cypher"]
+    assert any("objective" in p.message for p in found), error
 
 
 # --- CMP-05: removing a property a template uses ---------------------------------------------------
@@ -94,35 +96,37 @@ def test_cmp05_removing_a_property_names_every_contract_and_template(root):
               "                  sh:minInclusive 0 ] ;\n", "")
     error = refused(root)
     sources = {p.source for p in error.problems}
-    assert "agents/risk/templates/portfolio_overview.rq" in sources
-    assert "agents/client/templates/mandate_portfolio.rq" in sources
+    assert "agents/risk/templates/portfolio_overview.cypher" in sources
+    assert "agents/client/templates/mandate_portfolio.cypher" in sources
     # missing_scale: a decimal column bound to the removed property has no scale left (the Cypher form)
     assert all(p.code in ("term_outside_contract", "unknown_term", "unknown_column", "breaking_ontology_change",
-                          "missing_scale")
+                          "missing_scale", "label_not_in_contract")
                for p in error.problems), error
 
 
-# --- CMP-07: a hand-written identity check; CMP-08: an untyped blank; CMP-09: SQL in a spec ---------
+# --- CMP-07: a hand-written identity check; CMP-08: an untyped parameter; CMP-09: SQL in a spec ------
 
 
 def test_cmp07_a_hand_written_identity_check_fails(root):
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "WHERE {",
-              'WHERE {\n  ?b a ifp:Build ; ifp:buildId "b_0" .')
-    found = problems_with(refused(root), "forbidden_sparql")
-    assert any("ifp:Build" in p.message and p.source.endswith("portfolio_overview.rq") for p in found)
+    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.cypher",
+              "MATCH (portfolio:Portfolio {id: $portfolio})",
+              "MATCH (b:Build {buildId: 'b_0'})\nMATCH (portfolio:Portfolio {id: $portfolio})")
+    found = problems_with(refused(root), "label_not_in_contract")
+    assert any("Build" in p.message and p.source.endswith("portfolio_overview.cypher") for p in found)
 
 
-def test_cmp07_a_hand_written_provenance_pattern_fails(root):
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "WHERE {",
-              "WHERE {\n  ?_p_portfolio ifp:recSource ?src .")
-    assert any("ifp:recSource" in p.message for p in problems_with(refused(root), "forbidden_sparql"))
+def test_cmp07_a_hand_written_provenance_column_fails(root):
+    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.cypher",
+              "benchmark.name AS benchmark_name", "benchmark.name AS benchmark_name, portfolio.source AS _prov_source")
+    found = problems_with(refused(root), "compiler_only_function")
+    assert any("_prov_source" in p.message and p.source.endswith("portfolio_overview.cypher") for p in found)
 
 
-def test_cmp08_a_blank_without_a_declared_type(root):
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "?_p_portfolio a ifp:Portfolio",
-              "?_p_portfolio a ifp:Portfolio ; ifp:currency ?_p_currency")
+def test_cmp08_a_parameter_without_a_declared_type(root):
+    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.cypher",
+              "AND portfolio.currency IS NOT NULL", "AND portfolio.currency = $currency")
     found = problems_with(refused(root), "parameter_mismatch")
-    assert any("?_p_currency" in p.message for p in found)
+    assert any("$currency" in p.message for p in found)
 
 
 def test_cmp08_a_parameter_with_an_unknown_type(root):
@@ -265,10 +269,10 @@ def test_instructions_rule(root):
 def test_aggregate_rule(root):
     edit_text(root / "agents" / "risk" / "templates" / "holding_totals.yaml", "type: integer }\n  statement",
               "type: integer }\n    - { name: mandate, var: mandate, type: entity }\n  statement")
-    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.rq", "SELECT ?weight_band",
-              "SELECT ?mandate ?weight_band")
-    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.rq", "GROUP BY ?weight_band",
-              "GROUP BY ?mandate ?weight_band")
+    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.cypher", "RETURN weight_band,",
+              "RETURN mandate.id AS mandate, weight_band,")
+    edit_text(root / "agents" / "risk" / "templates" / "holding_totals.cypher", "END AS weight_band, holding",
+              "END AS weight_band, holding, mandate")
     assert problems_with(refused(root), "aggregate_rule")
 
 
@@ -290,14 +294,7 @@ def test_missing_scale(root):
     assert problems_with(refused(root), "missing_scale")
 
 
-def test_missing_scale_of_a_computed_column(root):
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "BIND (?_p_portfolio AS ?portfolio)",
-              "BIND (?_p_portfolio AS ?portfolio)\n  BIND (?nav_amount * 2 AS ?double_nav)")
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.rq", "?benchmark ?benchmark_name\n",
-              "?benchmark ?benchmark_name ?double_nav\n")
-    edit_text(root / "agents" / "risk" / "templates" / "portfolio_overview.yaml", "  statement:",
-              "    - { name: double_nav, var: double_nav, type: decimal }\n  statement:")
-    assert any("double_nav" in p.message for p in problems_with(refused(root), "missing_scale"))
+# A computed decimal column without a scale: the Cypher form is CMP-44 in tests/test_cypher.py.
 
 
 def test_attribute_name_clash(root):

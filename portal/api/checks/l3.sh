@@ -31,7 +31,7 @@ export L2_PROJECT="$PROJECT"
 C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f agents/_runtime/compose.test.yaml -f services/ask-service/compose.l3.yaml -f portal/api/compose.l3.yaml"
 IMAGES="portal runner ask-service slim tap agent-runtime agent-risk agent-hostile llm-gateway ask test fakes query-api
 projection-builder first-builds ingest catalog-api registry-api session-service audit-service audit-anchor seed-data keys-init
-volumes-init postgres opa ontop keycloak python-base"
+volumes-init postgres opa keycloak python-base"
 
 down() {
   $C --profile test down --volumes --remove-orphans >/dev/null 2>&1

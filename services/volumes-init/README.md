@@ -10,7 +10,7 @@ It makes the folders the other containers expect inside the shared volumes, and 
 the service user (uid and gid 10001).
 
 Why it is needed: Compose mounts sub-paths of these volumes into the services, for example
-`keys/private/portal` or `slots/slot-03`. A sub-path must exist before a container that
+`keys/private/portal` or `slots/neo4j-slot-03`. A sub-path must exist before a container that
 mounts it can start. And a new volume belongs to root, while the services run as 10001.
 
 ### Scope `global`
@@ -29,7 +29,7 @@ mounts it can start. And a new volume belongs to root, while the services run as
 | `keys/private/` | 700 | |
 | `keys/private/<identity>/` | 700 | one per identity that has a key: 8 agents, 17 platform services, `sys-sample-dashboard`, `wall-tests` |
 | `keys/public/`, `keys/public/assertion/`, `session/`, `envelope/` | 755 | public keys |
-| `slots/`, `slots/slot-01/` ... `slot-NN/` | 750 | one per query slot; `NN` is `VOLUMES_INIT_SLOTS` |
+| `slots/`, `slots/neo4j-slot-01/` ... `neo4j-slot-NN/` | 750 | one per Neo4j slot; `NN` is `VOLUMES_INIT_GRAPH_SLOTS` (10). The Ontop folders `slot-NN/` and `VOLUMES_INIT_SLOTS` went in branch 54 |
 | `build-creds/` | 750 | database passwords of the live builds |
 | `landing/` | 755 | the cell's landing files |
 | `audit-anchor/` | 700 | the anchor log |

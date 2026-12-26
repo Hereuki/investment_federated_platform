@@ -13,7 +13,7 @@ terms:
   relations: [ifp:issuedBy, ifp:classifiedAs, ifp:partOfSector, ifp:peerOf, ifp:suppliesTo,
               ifp:sensitiveTo, ifp:holdsRoleAt, ifp:assesses, ifp:targets]
   properties: {}
-# Look-ups (kind graph, Cypher beside SPARQL since branch 47), then the graph operations of the
+# Look-ups (kind graph), then the graph operations of the
 # owner's requirement (branch 48): two traversals of unknown depth and four algorithm templates.
 operations: [instrument_count, issuer_count, issuer_count_by_sector, issuer_customer_reach, issuer_deal_events,
              issuer_esg, issuer_instruments, issuer_macro_sensitivities, issuer_officers, issuer_peers, issuer_profile,

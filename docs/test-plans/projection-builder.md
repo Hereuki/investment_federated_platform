@@ -71,8 +71,8 @@ Written in branch 41; Branch names the branch that makes each case pass (the tes
 "expected to fail until <branch>" before). The contract's structural tests are
 `api/projection-builder.md` section 7: S1 to S6 on staging stay; their Neo4j form is S1n to S8n
 (the drawing's "Suite -> what changes": S1/S2 become the Neo4j wall recount, S5-S8 the slot
-refusals; test 26 two loads of one build). BLD-15, BLD-18 and BLD-19 also run with two pools
-(BLD-36, BLD-37). BLD-15 to BLD-19 on the Ontop pool stay until branch 54.
+refusals; test 26 two loads of one build). From branch 54 BLD-15 to BLD-19 run on the Neo4j pool,
+the only pool.
 
 | Id | Level | What is done | What must happen | Ties to | Branch |
 |---|---|---|---|---|---|
@@ -82,17 +82,18 @@ refusals; test 26 two loads of one build). BLD-15, BLD-18 and BLD-19 also run wi
 | BLD-29 | L3 | **barrier (S2n)**: a node with residency `US` in an EU build's export (test hook) | S2n counts 1; `publish_test_failed` | contract 45 | 44 |
 | BLD-30 | L3 | S3n and S4n: a relationship file cut short; a `:Build` row whose `known_at` differs from `build_identity` (test hooks) | `publish_test_failed` each | contract 46 | 44 |
 | BLD-31 | L3 | **barrier (S5n to S8n, the slot refusals)**: the build's session on another Neo4j slot; `_platform/write_probe`; another `build_id`; a body with Cypher text | 403 `slot_assignment_mismatch`; `write_refused = true`; 409 `build_identity_mismatch`; 422 `cypher_not_accepted` | contract 47 | 44 | Another slot that is loading, failed or draining refuses with 503 `slot_loading` or `slot_not_ready`: a refusal too (found at the Risk switch's gate: a second requested build loading on a spare failed the first one's S5n). A slot that serves another build of the same scope (the standing risk/eu-m001 build beside a requested one of eu-m001) refuses with 409 `build_identity_mismatch` at the supervisor's identity check: a refusal too (found at the Client switch's gate).
-| BLD-32 | L3 | A platform test build published to a Neo4j spare (the plan's L3 check of branch 44) | export, membership record, load to `ready`, S1 to S6 and S1n to S8n pass, live with `graph_slot_no`; `export/` deleted; probed through the supervisor | contract 41 | 44 |
+| BLD-32 | L3 | A platform test build published to a Neo4j spare (the plan's L3 check of branch 44) | export, membership record, load to `ready`, S1 to S6 and S1n to S8n pass, live with `slot_no`; `export/` deleted; probed through the supervisor | contract 41 | 44 |
 | BLD-33 | L3 | The slot's load fails (an export file the importer refuses, test hook) | `slot_load_failed`; slot emptied; `export/` deleted; the old build stays live | contract 48 | 44 |
 | BLD-34 | L2 | **barrier**: the builder and restrictions, with a restriction on `ISS-GL-0042` in force | the builder makes no call to `GET /v1/restrictions`; the build holds the issuer when the record does; its membership record lists it | contract 51; registry test 11 | 44 |
 | BLD-35 | L3 | **determinism (the drawing's test 26)**: one build loaded twice, on two Neo4j slots | equal FastRP vectors on every node; equal Louvain, Leiden and WCC partitions, compared as partitions (fact 5 of branch 40: import with one thread) | contract 54; review of revision 5, M10 | 44 |
-| BLD-36 | L3 | BLD-15 with two pools: a standing build of a projection whose engine is `both` | one slot in each pool; tests pass in both; one switch; `slot_no` and `graph_slot_no` set; a failure on one slot fails the build in both | contract 49; switch procedure step 2 | 44 (test projection); 47 (Research) |
-| BLD-37 | L3 | BLD-18 and BLD-19 per pool: a requested build of a `both` projection with 2 idle slots in each pool; with 1 idle Neo4j slot | a temporary build in each pool; refused "try later" (`no_free_slot`) | contract 50; delivery plan rule 4 | 44 |
 | BLD-38 | L3 | Rollback of a `previous` build onto a Neo4j slot | the previous schema is exported again and loaded; structural tests pass; `build.switched` with `rollback: true` | contract 52; drawing 07 (rollback needs a full reload) | 44 |
 | BLD-39 | L3 | A Neo4j slot freed (switch, failure, expiry) | idle assignment; the slot's data volume, transaction logs and log files deleted; no JVM | contract 53 | 44 |
-| BLD-40 | L3 | Question tests on a Neo4j slot (a decimal, an entity and the provenance columns) | values restored from scaled integers compare as numbers; the tests pass as on Ontop (until branch 54) | contract 55 | 47 (expected to fail until 47) |
-| BLD-41 | L2 | The build-test session on a Neo4j slot | audience `ontop-slot` accepted (until branch 54); from 54 `graph-slot`, and `ontop-slot` for 900 s after the switch, then refused | contract 56; plan branch 54 | 44; 54 |
+| BLD-40 | L1, L2, L3 | Question tests on a Neo4j slot before the publish of a standing build: every question of the agent's test form for the cell and scope through `POST /v1/run` (a decimal, an entity and the provenance columns; a traversal and an algorithm with `deny` []); one wrong expected value; one refused call; a requested build | values restored from scaled integers compare as numbers and the build goes live; a wrong answer or a refusal fails the publish (`publish_test_failed`, the question's id in the log, no value); a slot that stops answering is tried again, then `dependency_unavailable`; a requested build runs no question test | contract 55; an algorithm question holds the cell's algorithm lock (as `query-api`, 4.4) from before the call until the confirmed end, waits while another algorithm holds it, and a lock busy beyond 40 s gives `dependency_unavailable`; look-ups and traversals take no lock | 54 |
+| BLD-41 | L2 | The build-test session on a Neo4j slot | audience `graph-slot` accepted; `ontop-slot` only within 900 s of the supervisor's start, then refused (ONT-45) | contract 56; plan branch 54 | 54 |
 | BLD-42 | L2 | Logs and audit fields of a Neo4j publish | no Neo4j password, no exported value, no id of the membership record | contract 58 | 44 |
+
+Removed in branch 54: BLD-36 (a standing build of a projection whose engine is `both`, in both
+pools) and BLD-37 (a requested build per pool) - Ontop removed (branch 54).
 
 ## Test data
 

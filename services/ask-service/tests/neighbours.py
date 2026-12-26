@@ -396,7 +396,7 @@ class FakePlatform:
         agent = body["agent"]
         claims = {
             "iss": "session-service", "cell": CELL, "region": "EU",
-            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
             "sid": sid, "jti": sid, "kind": "agent", "sub": "person:" + person.sub, "sub_type": "person",
             "roles": ["risk-analyst"], "agent": agent, "projection": PROJECTION[agent], "contract": agent,
             "holder": f"agent-{agent}-{HOLDERS[scope]}", "wall_scope": scope, "walls": SCOPE_WALLS[scope],
@@ -430,7 +430,7 @@ class FakePlatform:
                  "walls": SCOPE_WALLS[scope], "region": "EU", "kind": kind,
                  "time_mode": (time_pair or {"mode": "latest"})["mode"], "as_of": "2026-12-21",
                  "known_at": published, "cutoff": published, "status": "live", "slot_no": 3,
-                 "slot_identity": "ontop-slot-03", "manifest_sha256": "1f" * 32, "synthetic": True,
+                 "slot_identity": "neo4j-slot-03", "manifest_sha256": "1f" * 32, "synthetic": True,
                  "resident": True, "items_outside_view": 117, "sources_left_out": sources_left_out or [],
                  "request_id": None, "created_at": published, "published_at": published, "live_at": published,
                  "retired_at": None, "expires_at": None, "failure_code": None}

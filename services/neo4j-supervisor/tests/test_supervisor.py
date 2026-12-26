@@ -1,6 +1,6 @@
 """L1 tests of the Neo4j supervisor, slot mode (docs/test-plans/neo4j-supervisor.md, the L1 cases
 of branch 42: ONT-01 to ONT-04, ONT-06 to ONT-09, ONT-24, ONT-26 to ONT-29, ONT-39, ONT-41,
-ONT-42, ONT-46; and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
+ONT-42, ONT-45 (the window of the former slot audience), ONT-46; and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
 
     python -m unittest discover -s /opt/ifp/tests -t /opt/ifp -v      (run by the test stage)
 
@@ -77,7 +77,7 @@ class Admission(SlotCase):
         keys = self.sup.keys
         for caller, token, template, params in (
                 ("query-api", keys.session(), "risk/fund_holdings", {"fund": "F"}),
-                ("xregion-query", keys.session(kind="xregion", holder=None, aud=["xregion-query", "ontop-slot", "audit-service"],
+                ("xregion-query", keys.session(kind="xregion", holder=None, aud=["xregion-query", "graph-slot", "audit-service"],
                                                flags={"aggregate_only": True}), "risk/fund_holdings", {"fund": "F"}),
                 ("projection-builder", keys.session(kind="build_test"), "_platform/publish_counts", {})):
             response = self.sup.query({"template_id": template, "parameters": params, "build_id": BUILD_A},
@@ -107,7 +107,7 @@ class Admission(SlotCase):
 
     def test_c61_a_steward_session_on_a_slot_is_refused(self):
         self.serve_a()
-        response = self.sup.query(token=self.sup.keys.session(kind="steward", aud=["ontop-slot"]))
+        response = self.sup.query(token=self.sup.keys.session(kind="steward", aud=["graph-slot"]))
         self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
 
     def test_ont03_assertion_refusals(self):
@@ -129,10 +129,9 @@ class Admission(SlotCase):
             ("expired", keys.assertion_claims("query-api", claims), 401, "assertion_expired"),
             ("replayed", replayed, 401, "assertion_replayed"),
             ("audience neo4j-slot-04 sent to slot 03", keys.assertion("query-api", "neo4j-slot-04"), 401, "assertion_wrong_audience"),
-            ("the Ontop slot's audience", keys.assertion("query-api", "ontop-slot-03"), 401, "assertion_wrong_audience"),
             ("other cell", keys.assertion_claims("query-api", dict(claims, iat=now, exp=now + 60, cell="us",
                                                                      jti="6f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f")), 403, "wrong_cell"),
-            ("wrong path", keys.assertion("query-api", path="/v1/sparql"), 401, "assertion_invalid"),
+            ("wrong path", keys.assertion("query-api", path="/v1/query"), 401, "assertion_invalid"),
         ]
         for name, assertion, status, expected in cases:
             if assertion is None:
@@ -155,11 +154,76 @@ class Admission(SlotCase):
                 ("bad signature", tampered, 401, "session_invalid"),
                 ("expired", keys.session(iat=now - 700, nbf=now - 700, exp=now - 100), 401, "session_expired"),
                 ("the other cell's key", other_cell.session(), 403, "wrong_cell"),
-                ("audience without ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
-                ("graph-slot before branch 54", keys.session(aud=["query-api", "graph-slot"]), 403, "session_wrong_audience")]:
+                ("audience without graph-slot and ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
+                ("a steward instance's audience", keys.session(aud=["query-api", "neo4j-steward"]), 403,
+                 "session_wrong_audience")]:
             response = self.sup.query(token=token)
             self.assertEqual((response.status_code, code(response)), (status, expected), name)
         self.assertEqual(len(self.sup.server.runs), runs)
+
+    def test_ont45_the_former_slot_audience_only_within_one_token_lifetime_of_the_start(self):
+        # tokens.md 3.2: "graph-slot" always; a token with "ontop-slot" and not "graph-slot" only if
+        # its exp is at most 900 s after the supervisor's own start. Every token here is valid
+        # otherwise (lifetime 600 s, 900 s for build_test, issued now).
+        self.serve_a()
+        keys = self.sup.keys
+        now = int(time.time())
+        old = ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
+        agent_old = keys.session(aud=old, iat=now, nbf=now, exp=now + 600)
+        agent_new = keys.session(iat=now, nbf=now, exp=now + 600)
+        agent_both = keys.session(aud=old + ["graph-slot"], iat=now, nbf=now, exp=now + 600)
+        neither = keys.session(aud=["query-api", "llm-gateway"], iat=now, nbf=now, exp=now + 600)
+        bt_old = keys.session(kind="build_test", aud=["ontop-slot"], iat=now, nbf=now, exp=now + 900)
+        bt_new = keys.session(kind="build_test", iat=now, nbf=now, exp=now + 900)
+        publish = {"template_id": "_platform/publish_counts", "parameters": {}, "build_id": BUILD_A}
+
+        def ask(token, build_test=False):
+            runs = len(self.sup.server.runs)
+            with support.captured_stdout() as log:
+                if build_test:
+                    response = self.sup.query(publish, caller="projection-builder", token=token)
+                else:
+                    response = self.sup.query(token=token)
+            return response, len(self.sup.server.runs) - runs, log.getvalue()
+
+        cases = [
+            # (start, token, build test?, status): start relative to now
+            ("a 600 s ontop-slot token, supervisor just started", now, agent_old, False, 200),
+            ("a 600 s ontop-slot token, started 300 s ago: exp = start + 900", now - 300, agent_old, False, 200),
+            ("a 600 s ontop-slot token, started 301 s ago: exp = start + 901", now - 301, agent_old, False, 403),
+            ("a 900 s build_test ontop-slot token, exp = start + 900", now, bt_old, True, 200),
+            ("a 900 s build_test ontop-slot token, exp = start + 901", now - 1, bt_old, True, 403),
+            ("ontop-slot after the window (started 1000 s ago)", now - 1000, agent_old, False, 403),
+            ("graph-slot after the window", now - 1000, agent_new, False, 200),
+            ("graph-slot build_test after the window", now - 1000, bt_new, True, 200),
+            ("both names after the window", now - 1000, agent_both, False, 200),
+            ("neither name within the window", now, neither, False, 403),
+        ]
+        for name, start, token, build_test, status in cases:
+            self.sup.restart_http(start)
+            response, ran, log = ask(token, build_test)
+            self.assertEqual(response.status_code, status, (name, response.text))
+            if status == 403:
+                self.assertEqual(code(response), "session_wrong_audience", name)
+                self.assertEqual(ran, 0, name)                          # Neo4j not called
+                # the window: refused by the supervisor; neither name: refused by the verifier
+                event = '"session_refused"' if name.startswith("neither") else '"admission_refused"'
+                self.assertIn(event, log, name)
+                self.assertNotIn(token, log, name)
+
+    def test_ont45_the_window_rule_itself(self):
+        from ifp_common.errors import IfpError
+        from ifp_common.session import FORMER_SLOT_AUDIENCE_WINDOW_SECONDS, SLOT_SESSION_AUDIENCES, slot_audience_check
+
+        self.assertEqual((FORMER_SLOT_AUDIENCE_WINDOW_SECONDS, SLOT_SESSION_AUDIENCES), (900, ("ontop-slot", "graph-slot")))
+        self.assertEqual(self.sup.settings.session_audience, ("ontop-slot", "graph-slot"))
+        claims = type("C", (), {"aud": ["query-api", "ontop-slot"], "exp": 10_900})()
+        slot_audience_check(claims, 10_000)
+        for start in (9_999, 0):
+            with self.assertRaises(IfpError) as refused:
+                slot_audience_check(claims, start)
+            self.assertEqual((refused.exception.status, refused.exception.code), (403, "session_wrong_audience"))
+        slot_audience_check(type("C", (), {"aud": ["graph-slot"], "exp": 10**9})(), 0)
 
     def test_c61_check_4_build_test_only_from_the_builder_and_the_builder_only_with_build_test(self):
         self.serve_a()
@@ -191,7 +255,7 @@ class Templates(SlotCase):
         self.assertEqual(len(self.sup.server.runs), self.runs)
 
     def test_ont26_a_template_id_not_in_the_release_or_without_neo4j_is_404(self):
-        for template in ("risk/no_such", "risk/sparql_only", "../etc/passwd", "risk", "risk/fund_holdings/x"):
+        for template in ("risk/no_such", "risk/no_neo4j_form", "../etc/passwd", "risk", "risk/fund_holdings/x"):
             response = self.run_t(template)
             self.assertEqual((response.status_code, code(response)), (404, "template_not_found"), template)
         self.no_run()
@@ -643,8 +707,8 @@ class Repointing(SlotCase):
     def test_c5_assignments_that_name_anything_else_are_invalid(self):
         sha = support.write_export(self.sup.slot_dir)
         bad = {
-            "an Ontop assignment (version 1)": dict(assignment_doc(1, manifest_sha256=sha), version=1),
-            "engine ontop": dict(assignment_doc(1, manifest_sha256=sha), engine="ontop"),
+            "a version 1 assignment": dict(assignment_doc(1, manifest_sha256=sha), version=1),
+            "another engine": dict(assignment_doc(1, manifest_sha256=sha), engine="other"),
             "another slot number": assignment_doc(1, slot_no=4, manifest_sha256=sha),
             "another region": assignment_doc(1, region="US", manifest_sha256=sha),
             "no password": dict(assignment_doc(1, manifest_sha256=sha), neo4j={}),
@@ -795,7 +859,7 @@ class Health(SlotCase):
     def test_c6_only_the_supervisor_paths_are_served(self):
         self.serve_a()
         runs = len(self.sup.server.runs)
-        for method, path in (("POST", "/v1/sparql"), ("POST", "/v1/cypher"), ("GET", "/db/neo4j/tx"),
+        for method, path in (("POST", "/v1/query"), ("POST", "/v1/cypher"), ("GET", "/db/neo4j/tx"),
                              ("GET", "/browser/"), ("GET", "/")):
             self.assertIn(self.sup.client.request(method, path).status_code, (404, 405), path)
         self.assertEqual(self.sup.client.get("/v1/run").status_code, 405)
@@ -846,14 +910,15 @@ class SettingsAndProcess(unittest.TestCase):
                           s.neo4j_start_timeout_seconds, s.neo4j_check_seconds, s.query_timeout_seconds,
                           s.run_margin_seconds, s.run_confirm_seconds, s.run_max_result_bytes, s.run_max_body_bytes,
                           s.sweep_seconds, s.slot_poll_seconds, s.session_audience),
-                         (3, "/run/ifp/slot", "/slot", 768, 64, 180, 30, 20, 5, 10, 8388608, 1048576, 10, 1, "ontop-slot"))
+                         (3, "/run/ifp/slot", "/slot", 768, 64, 180, 30, 20, 5, 10, 8388608, 1048576, 10, 1,
+                          ("ontop-slot", "graph-slot")))
 
     def test_c3_wrong_settings_are_refused(self):
         from ifp_common.settings import SettingsError
 
         for env in (dict(support.SLOT_ENV, NEO4J_MODE="steward"), dict(support.SLOT_ENV, NEO4J_MODE="dev"),
                     dict(support.SLOT_ENV, SLOT_NO="11"), dict(support.SLOT_ENV, SLOT_NO="04"),
-                    dict(support.SLOT_ENV, IFP_SERVICE="ontop-slot-03"),
+                    dict(support.SLOT_ENV, IFP_SERVICE="graph-slot-03"),
                     dict(support.SLOT_ENV, IFP_CELL="global", IFP_REGION="GLOBAL"),
                     dict(support.SLOT_ENV, NEO4J_HEAP_MB="0")):
             self.assertIsInstance(self.load(env), SettingsError, env)

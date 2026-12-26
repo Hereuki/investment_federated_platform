@@ -121,9 +121,6 @@ ROUTES = [
     ("builder", "POST", "/v1/slots/3/release", None, {}),
     ("builder", "GET", "/v1/builds/due-for-retire", None, None),
     # Drawing 07 (branch 44)
-    ("builds_and_slots", "GET", "/v1/slots", {"wall_scope": "eu-m001", "pool": "neo4j"}, None),
-    ("builder", "POST", "/v1/slots/1/release", {"pool": "neo4j"}, {}),
-    ("builder", "POST", f"/v1/builds/{BUILD}/reserve-slot", None, {"pool": "neo4j"}),
     ("builder", "PUT", f"/v1/builds/{BUILD}/membership", None,
      {"entity_ids": ["ISS-GL-0042"], "count": 1, "sha256": repo.membership_sha256(["ISS-GL-0042"])}),
     ("restricted_membership", "POST", "/v1/builds/restricted-membership", None, {"build_ids": [BUILD]}),
@@ -865,7 +862,7 @@ def test_a_switch_is_audited_before_the_commit(call, parts, rows, at_0841):
     switched = audit.of_type("build.switched")
     assert len(switched) == 1 and response.json()["audit_ref"] == switched[0]["event_id"]
     assert switched[0]["ids"] == {"build_id": BUILD, "wall_scope": "eu-m001"}
-    # membership_count from branch 44 (drawing 07): null for a build without a Neo4j slot
+    # membership_count from branch 44 (drawing 07): the stand-in row carries none
     assert switched[0]["fields"] == {"projection": "risk", "kind": "standing", "time_mode": "latest", "slot_no": 3,
                                      "membership_count": None, "previous_build_id": "b_" + "1" * 32,
                                      "rollback": False}

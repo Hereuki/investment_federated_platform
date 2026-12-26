@@ -1,5 +1,5 @@
 """Level L3: the builder container drives builds through the real queue, registry, session service,
-policy engine and Ontop slots (BLD-15, 16, 17, 23; the slice check of branch 16; contract case 22).
+policy engine and Neo4j slots (BLD-15, 16, 17, 23; the slice check of branch 16; contract case 22).
 The steps are ordered by checks/l2.sh; each marker is one step."""
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ import pytest
 
 from ifp_common.assertion import AssertionSigner
 from ifp_common.questions import fill_cell, matches
-from ifp_common.templates import fill
+from ifp_common.templates import bind
 
 from app import store
-from lib import (GEN, MARKERS, SETTINGS, audit_events, build_test_session, close_session, live_build, markers_in,
-                 registry, serving, slot_status, sparql, wait)
+from lib import (GEN, MARKERS, SETTINGS, audit_events, bindings, build_test_session, close_session, live_build,
+                 markers_in, registry, run_template, serving, slot_status, wait)
 
 
 def platform(build: dict) -> dict:
@@ -35,7 +35,7 @@ def slice_entry() -> dict:
 
 def ask(build: dict, operation: str, parameters: dict, token: str) -> httpx.Response:
     template = GEN.templates[("risk", operation)]
-    return sparql(build["slot_no"], token, build["build_id"], fill(template, parameters, platform(build)))
+    return run_template(build["slot_no"], token, build["build_id"], f"risk/{operation}", bind(template, parameters))
 
 
 def queue_rebuild(projection: str = "risk", wall_scope: str = "eu-m001") -> str:
@@ -74,7 +74,7 @@ def test_slice_the_risk_m001_build_is_live_on_a_slot():
     assert build["walls"] == ["M-EU-001"] and build["region"] == "EU" and build["synthetic"] is True
     status = slot_status(build["slot_no"])
     assert status["state"] == "ready" and status["build_id"] == build["build_id"]
-    path = f"/run/ifp/slots/slot-{build['slot_no']:02d}/assignment.json"
+    path = f"/run/ifp/slots/neo4j-slot-{build['slot_no']:02d}/assignment.json"
     document = json.loads(open(path, encoding="utf-8").read())   # BLD-15: whole, never half-written
     assert document["generation"] == status["generation"] and document["build_id"] == build["build_id"]
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o440 and os.stat(path).st_uid == 10001
@@ -91,11 +91,12 @@ def test_slice_a_probe_through_the_supervisor_returns_the_expected_rows():
         entry = slice_entry()
         response = ask(build, "factor_exposure_changes", entry["expect"]["parameters"], token)
         assert response.status_code == 200, response.text
-        rows = response.json()["results"]["bindings"]
-        assert matches(entry, rows, GEN.templates[("risk", "factor_exposure_changes")]) == []
+        template = GEN.templates[("risk", "factor_exposure_changes")]
+        rows = bindings(template, response)
+        assert matches(entry, rows, template) == []
         assert len(rows) == 8
-        probe = fill(GEN.identity_probe, {}, platform(build))
-        assert sparql(build["slot_no"], token, build["build_id"], probe).json()["boolean"] is True
+        node = run_template(build["slot_no"], token, build["build_id"], "_platform/build_node", {})
+        assert node.status_code == 200 and node.json()["rows"][0][0] == build["build_id"], node.text
     finally:
         close_session(sid)
 
@@ -197,7 +198,7 @@ def ask_for_build(projection: str, wall_scope: str, pair: dict, person: str = "p
 
 
 def idle_slots() -> set:
-    return {s["slot_no"] for s in registry("GET", "/v1/slots", params={"pool": "ontop"}).json()["items"] if s["state"] == "idle"}
+    return {s["slot_no"] for s in registry("GET", "/v1/slots").json()["items"] if s["state"] == "idle"}
 
 
 def expire_and_retire(build_id: str) -> None:
@@ -258,7 +259,8 @@ def test_bld_19_requested_build_when_no_slot_is_free():
     try:
         answer = ask(build, "fund_holding_weight", {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"}, token)
         assert answer.status_code == 200, answer.text
-        weights = [row["weight_pct"]["value"] for row in answer.json()["results"]["bindings"] if "weight_pct" in row]
+        rows = bindings(GEN.templates[("risk", "fund_holding_weight")], answer)
+        weights = [row["weight_pct"]["value"] for row in rows if "weight_pct" in row]
         assert [float(w) for w in weights] == [4.0]                                   # P1, what was known then
     finally:
         close_session(sid)
@@ -274,13 +276,14 @@ def test_bld_17_rebuild_a_live_scope_queries_answered_throughout():
     old = live_build()
     token, sid = build_test_session()
     template = GEN.templates[("risk", "fund_holding_weight")]
-    query = fill(template, {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"}, platform(old))
+    parameters = bind(template, {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"})
     answers, new = [], None
     try:
         request_id = queue_rebuild()
         deadline = time.time() + 300
         while time.time() < deadline:
-            answers.append(sparql(old["slot_no"], token, old["build_id"], query).status_code)
+            answers.append(run_template(old["slot_no"], token, old["build_id"], "risk/fund_holding_weight",
+                                        parameters).status_code)
             current = live_build()
             if current and current["build_id"] != old["build_id"]:
                 new = current

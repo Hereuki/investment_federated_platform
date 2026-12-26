@@ -97,7 +97,7 @@ def test_walls_are_filled_in_from_the_one_named_scope(issuer, scopes, frozen_now
 
 def test_lib_09_a_valid_session_token_is_accepted(issuer, scopes, frozen_now):
     token = sign_session_token(session_claims(), scopes=scopes)
-    for audience in ("query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"):
+    for audience in ("query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"):
         assert verify_session_token(token, audience, issuer.keyset(), cell="eu").sid.startswith("ses_")
 
 
@@ -416,7 +416,7 @@ def test_the_holder_check_binds_the_token_to_one_untrusted_container(issuer, sco
 def steward_claims(**over) -> dict:
     claims = session_claims(
         kind="steward", holder=None, agent=None, projection=None, contract="steward",
-        aud=["steward-query", "ontop-steward", "catalog-api", "audit-service"], purpose="stewardship",
+        aud=["steward-query", "neo4j-steward", "catalog-api", "audit-service"], purpose="stewardship",
         wall_scope="eu-public", walls=[], roles=["data-steward"], run=None, cnv=None, trn=None, qh=None,
         flags=dict(NO_FLAGS, steward=True),
     )
@@ -503,18 +503,18 @@ def test_the_kinds_of_the_contract_can_all_be_built_and_checked(issuer, scopes, 
     system = session_claims(kind="system", sub="system:sample-dashboard", sub_type="system", roles=[], agent=None,
                             projection="risk", contract="sys-sample-dashboard", holder="sys-sample-dashboard",
                             wall_scope="eu-public", walls=[], run=None, cnv=None, trn=None, qh=None,
-                            aud=["systems-query", "ontop-slot", "catalog-api", "audit-service"])
+                            aud=["systems-query", "graph-slot", "catalog-api", "audit-service"])
     token = sign_session_token(system, scopes=scopes)
     assert verify_session_token(token, "systems-query", keyset, Caller("sys-sample-dashboard", "a" * 32), cell="eu")
     with pytest.raises(ValueError):  # rule 4: a system gets the no-wall scope, nothing else
         sign_session_token(dict(system, wall_scope="eu-m001", walls=["M-EU-001"]), scopes=scopes)
 
     build_test = session_claims(kind="build_test", sub="service:projection-builder", sub_type="service", roles=[],
-                                holder=None, aud=["ontop-slot"], exp=T0 + 900, cnv=None, trn=None, qh=None)
+                                holder=None, aud=["graph-slot"], exp=T0 + 900, cnv=None, trn=None, qh=None)
     token = sign_session_token(build_test, scopes=scopes)
-    assert verify_session_token(token, "ontop-slot", keyset, cell="eu").kind == "build_test"
+    assert verify_session_token(token, "graph-slot", keyset, cell="eu").kind == "build_test"
 
-    xregion = session_claims(kind="xregion", holder=None, aud=["xregion-query", "ontop-slot", "audit-service"],
+    xregion = session_claims(kind="xregion", holder=None, aud=["xregion-query", "graph-slot", "audit-service"],
                              flags=dict(NO_FLAGS, aggregate_only=True))
     token = sign_session_token(xregion, scopes=scopes)
     assert verify_session_token(token, "xregion-query", keyset, cell="eu").flags["aggregate_only"] is True
@@ -522,13 +522,13 @@ def test_the_kinds_of_the_contract_can_all_be_built_and_checked(issuer, scopes, 
         sign_session_token(dict(xregion, flags=NO_FLAGS), scopes=scopes)
 
     all_walls = steward_claims(
-        aud=["steward-query", "ontop-steward", "ontop-steward-allwalls", "catalog-api", "audit-service"],
+        aud=["steward-query", "neo4j-steward", "neo4j-steward-allwalls", "catalog-api", "audit-service"],
         wall_scope="eu-all", walls=..., all_walls=...,
         flags=dict(NO_FLAGS, steward=True, all_walls_basis="approval",
                    approval_id="apr_4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a", all_walls_exp=T0 + 1800),
     )
     token = sign_session_token(all_walls, scopes=scopes)
-    claims = verify_session_token(token, "ontop-steward-allwalls", keyset, cell="eu", scopes=scopes)
+    claims = verify_session_token(token, "neo4j-steward-allwalls", keyset, cell="eu", scopes=scopes)
     assert claims.all_walls is True and claims.walls == [] and claims.wall_scope == "eu-all"
     assert claims.sees(["M-EU-001", "M-EU-002", "RL-EU-01"]) and claims.sees([])
     # An all-walls session needs its basis, its end and its approval; an agent never gets one.

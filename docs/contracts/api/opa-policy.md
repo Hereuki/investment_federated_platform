@@ -187,7 +187,7 @@ Asked by every query API instance, once per request.
 | `session` | object | these claims of the verified session token, unchanged: `sid`, `kind`, `sub_type`, `roles`, `agent`, `projection`, `contract`, `holder`, `wall_scope`, `walls`, `all_walls`, `region`, `purpose`, `tp`, `flags` |
 | `request.contract` | string | contract named in the path (`steward` in steward mode) |
 | `request.operation` | string | operation name |
-| `request.kind` | string | `template` (a look-up template, kind `graph`), `traversal`, `algorithm` (from branch 45, engine `neo4j`), `platform`, `aggregate`, `other_region`, `steward_sparql` (until branch 54), `steward_cypher` (from branch 46), `restriction_list` or `restriction_check` (`api/query-api.md` says which path sends which) |
+| `request.kind` | string | `template` (a look-up template, kind `graph`), `traversal`, `algorithm` (from branch 45, engine `neo4j`), `platform`, `aggregate`, `other_region`, `steward_cypher` (from branch 46), `restriction_list` or `restriction_check` (`api/query-api.md` says which path sends which) |
 | `request.graph_calls_in_session` | integer | from branch 45, kinds `traversal` and `algorithm` only (0 otherwise): the traversals and algorithms this session has already run, counted by the asking instance (`api/query-api.md`, 4.3), this one not counted |
 | `request.algorithm_calls_by_person_last_hour` | integer | from branch 45, kind `algorithm` only (0 otherwise): the algorithms the session's `sub` has run in the last hour, counted by the asking instance, this one not counted |
 | `request.surface` | string | `rest` or `mcp` |
@@ -241,7 +241,7 @@ Example:
 | when `build` is given: its `projection`, `wall_scope` and `region` equal the session's; `status` is `live`; `time_mode` equals `session.tp.mode`; for `fixed`, `as_of` and `known_at` equal the session's | `build_mismatch` |
 | operation `latest_value`: `session.tp.mode` is `latest` | `live_needs_latest` |
 | `xregion-query`: `session.flags.aggregate_only` is true and `request.kind` is `aggregate` | `aggregate_only` |
-| `steward-query`: `session.flags.steward` is true and `request.kind` is `steward_sparql` (until branch 54), `steward_cypher` or `restriction_list` | `steward_session_required` |
+| `steward-query`: `session.flags.steward` is true and `request.kind` is `steward_cypher` or `restriction_list` | `steward_session_required` |
 | kinds `traversal` and `algorithm` (from branch 45): `instance` is `query-api` or `systems-query` (an aggregate template is a look-up, so `xregion-query` never sends these kinds) | `instance_kind_mismatch` |
 | kinds `traversal` and `algorithm` (from branch 45): `request.graph_calls_in_session` is below `caps.graph_calls_per_session` | `graph_call_cap_reached` |
 | kind `algorithm` (from branch 45): `request.algorithm_calls_by_person_last_hour` is below `caps.algorithm_calls_per_person_per_hour` | `graph_call_cap_reached` |
@@ -338,7 +338,7 @@ Asked by `projection-builder` before it starts a build.
 | `request.known_at` | timestamp or null | |
 | `request.requested_by` | string | `service:first-builds`, `service:projection-builder` or `person:<sub>` |
 | `spec.row_cap` | integer | the `row_cap` of the projection spec |
-| `state.free_slots` | integer | idle slots the registry reports, counted before this build takes one. From branch 44, with two slot pools, the fewest idle slots among the pools this build is published to (Ontop pool until branch 54, Neo4j pool, or both while its agent switches; `api/registry-api.md`), so the rule below is the requested-build rule per pool |
+| `state.free_slots` | integer | idle slots the registry reports, counted before this build takes one (the one slot pool, `api/registry-api.md`) |
 | `state.requested_today` | integer | builds of kind `requested` this requester has asked for in the last 24 hours, this one not counted |
 
 Example:

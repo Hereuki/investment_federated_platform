@@ -39,12 +39,12 @@ def day(value: datetime.date | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
-SLOT_PREFIX = {"ontop": "ontop-slot", "neo4j": "neo4j-slot"}
+SLOT_PREFIX = "neo4j-slot"
 
 
-def slot_identity(slot_no: int | None, pool: str = "ontop") -> str | None:
-    """The audience of the assertion a caller sends to that slot."""
-    return None if slot_no is None else f"{SLOT_PREFIX[pool]}-{slot_no:02d}"
+def slot_identity(slot_no: int | None) -> str | None:
+    """The audience of the assertion a caller sends to that slot: neo4j-slot-<nn>."""
+    return None if slot_no is None else f"{SLOT_PREFIX}-{slot_no:02d}"
 
 
 def build_view(row: dict) -> dict:
@@ -75,9 +75,6 @@ def build_view(row: dict) -> dict:
         "retired_at": ts(row["retired_at"]),
         "expires_at": ts(row["expires_at"]),
         "failure_code": row["failure_code"],
-        # Drawing 07, from branch 44 (goes in 54): the build's slot in the Neo4j pool.
-        "graph_slot_no": row.get("graph_slot_no"),
-        "graph_slot_identity": slot_identity(row.get("graph_slot_no"), "neo4j"),
     }
 
 
@@ -127,11 +124,9 @@ def claimed_request_view(row: dict) -> dict:
 
 
 def slot_view(row: dict, *, show_build: bool = True) -> dict:
-    pool = row.get("pool", "ontop")
     return {
-        "pool": pool,
         "slot_no": row["slot_no"],
-        "slot_identity": slot_identity(row["slot_no"], pool),
+        "slot_identity": slot_identity(row["slot_no"]),
         "state": row["state"],
         "build_id": row["build_id"] if show_build else None,
         "generation": row["generation"],

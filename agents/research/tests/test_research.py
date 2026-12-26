@@ -108,16 +108,15 @@ def test_ars01_every_operation_has_a_compiled_template_with_the_identity_check(o
     assert compiled["contract"] == AGENT and compiled["operation"] == operation
     assert compiled["identity_check"] is True
     assert set(compiled["platform_slots"]) >= {"_build_id", "_projection", "_wall_scope", "_region"}
-    # Branches 47 and 48: a look-up carries SPARQL (until branch 54) and Cypher; a graph operation
-    # Cypher only, its deny filter on. Every compiled query matches :Build (generated-layout.md 7.5).
+    # A look-up and a graph operation run on Neo4j only (engines ["neo4j"]); a graph operation has its
+    # deny filter on. Every compiled query matches :Build (generated-layout.md 7.5).
     build = "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})"
     if operation in GRAPH_OPERATIONS:
         assert compiled["engines"] == ["neo4j"] and compiled["deny"] is True and "sparql" not in compiled
         texts = compiled["cypher"] if compiled["kind"] == "traversal" else json.dumps(compiled["algorithm"])
         assert compiled["kind"] in ("traversal", "algorithm") and build in texts
     else:
-        assert sorted(compiled["engines"]) == ["neo4j", "ontop"] and compiled["kind"] == "graph"
-        assert "ifp:buildId {{_build_id}}" in compiled["sparql"] and "ifp:buildWallScope {{_wall_scope}}" in compiled["sparql"]
+        assert compiled["engines"] == ["neo4j"] and compiled["kind"] == "graph" and "sparql" not in compiled
         assert compiled["cypher"].startswith(build) and not compiled["deny"]
 
 

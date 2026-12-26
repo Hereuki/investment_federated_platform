@@ -130,7 +130,7 @@ keys, and the repository's own team layer and generated files.
 
 L2 and L3 (`checks/l3.sh`, project `ifp-t20`, no published port, removed at the end) lay
 `compose.test.yaml` over the query API's stack test: the real databases, jobs, ingestion,
-audit-service, Keycloak, catalog, registry, session-service, opa, ten Ontop slots, the builder
+audit-service, Keycloak, catalog, registry, session-service, opa, the Neo4j slots, the builder
 and first-builds, query-api, and here the real gateway (`LOCAL_ROUTE=stub`) and the real
 `agent-risk-m001-eu` image on its own internal network, 128 MiB without swap. A test client with
 ask-service's identity and keys signs rob.risk in and plays ask-service (`checks/slice_check.py`).

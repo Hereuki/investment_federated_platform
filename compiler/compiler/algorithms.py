@@ -170,7 +170,7 @@ def check(view, operation: str, spec: dict, contract: dict, caps: dict) -> list:
     if out:
         return out
     if spec.get("kind") != "algorithm":
-        return [("pattern_kind", "a template without .rq or .cypher has kind: algorithm")]
+        return [("pattern_kind", "a template without a .cypher has kind: algorithm")]
     if spec.get("aggregate"):
         out.append(("aggregate_rule", "an algorithm template is never a total"))
     block = spec.get("algorithm")

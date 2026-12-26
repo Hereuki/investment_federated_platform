@@ -49,7 +49,7 @@ any time without loading anything twice.
 | Keys | `private/ingest-batch/assertion.key`; the public folder |
 | Memory limit | 768 MiB |
 | Waits for | `keys-init-<cell>`, `seed-data-<cell>`, `ref-publish` completed; `record-db-<cell>`, `catalog-api-<cell>`, `audit-service-<cell>` healthy |
-| Others wait for it | `tick-ingest`, the steward Ontop endpoints (until branch 54; they leave the default start in branch 53), `first-builds` and `welcome` start only after it exits with code 0; from branch 46 also the two steward loaders (A14) |
+| Others wait for it | `tick-ingest`, `first-builds`, `welcome` and the two steward loaders (A14) start only after it exits with code 0 |
 
 Who may call it: nobody. It has no listener.
 
@@ -271,8 +271,7 @@ triggers them; it does not call them and holds no steward credential.
 | A run that loads a batch | the loaders write a fresh copy into the standby sub-path; the standby instance loads it; `steward-query` then sends new queries to it (the ready instance with the newer load stamp) and the older instance drains |
 | Exit code of this job | unchanged. A run that ends with a code other than 0 does not trigger the loaders (Compose waits for "completed", code 0); the copies stay as they were until the next run that ends with 0 |
 
-Until branch 53 the loaders and the steward instances are in the profile `steward-neo4j`; the
-steward endpoints over the record in place (Ontop, until branch 54) need no trigger.
+From branch 53 the loaders and the steward instances are in the default start.
 
 ---
 

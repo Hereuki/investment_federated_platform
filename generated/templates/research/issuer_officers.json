@@ -10,11 +10,10 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:82151ff27c11df2db6ec3fdf2cd966de539fd8320b1e6dce6fb95fc41ca022bf",
+  "cypher_source_sha256": "sha256:9f96278e7e0c22b698ca059b6aedcdfb828eee32e8d71ac4ab20484740ef4fcd",
   "deny": false,
   "engines": [
-    "neo4j",
-    "ontop"
+    "neo4j"
   ],
   "identity_check": true,
   "kind": "graph",
@@ -71,39 +70,7 @@
     }
   },
   "size_rule": null,
-  "source_sha256": "sha256:c7171f9221406c99c6d627b98287a35a9dd4af34529c1fd8bea0914e0e12b0bf",
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?link ?issuer ?issuer_name ?officer ?officer_name ?role_title ?governance_body ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{issuer}} a ifp:Issuer ; ifp:name ?issuer_name .\n  ?officer a ifp:Person ; ifp:name ?officer_name ; ifp:holdsRoleAt {{issuer}} .\n  ?link a ifp:Link ; ifp:linkRelation ifp:holdsRoleAt ; ifp:linkFrom ?officer ; ifp:linkTo {{issuer}} ; ifp:roleTitle ?role_title .\n  OPTIONAL { ?link ifp:governanceBody ?governance_body }\n  BIND ({{issuer}} AS ?issuer)\n  ?link ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?link ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?officer\nLIMIT 51",
-  "translated_sql": {
-    "columns": [
-      "link",
-      "issuer",
-      "issuer_name",
-      "officer",
-      "officer_name",
-      "role_title",
-      "governance_body",
-      "_prov_source",
-      "_prov_valid_from",
-      "_prov_valid_to",
-      "_prov_known_at"
-    ],
-    "ontop_version": "5.5.0",
-    "parameters": [
-      "issuer",
-      "issuer",
-      "_build_id",
-      "_build_id",
-      "_build_id",
-      "_projection",
-      "_build_id",
-      "_wall_scope",
-      "_build_id",
-      "_region",
-      "issuer",
-      "issuer"
-    ],
-    "sql": "SELECT ('https://ifp.example/id/link/holds_role_at/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"src_id1m5\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D') || '/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($1, '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"link\", ('https://ifp.example/id/issuer/' || $2) AS \"issuer\", q.\"name8m33\" AS \"issuer_name\", ('https://ifp.example/id/person/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"src_id1m5\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"officer\", q.\"name8m4\" AS \"officer_name\", q.\"role_title1m30\" AS \"role_title\", q.\"governance_body1m23\" AS \"governance_body\", q.\"source32m15\" AS \"_prov_source\", TO_CHAR(q.\"valid_from32m35\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to32m26\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v3.\"governance_body\" AS \"governance_body1m23\", v1.\"name\" AS \"name8m33\", v2.\"name\" AS \"name8m4\", v3.\"role_title\" AS \"role_title1m30\", v3.\"source\" AS \"source32m15\", v2.\"id\" AS \"src_id1m5\", TO_JSON(v3.\"known_at\")#>>'{}' AS \"v0\", v3.\"valid_from\" AS \"valid_from32m35\", v3.\"valid_to\" AS \"valid_to32m26\"\nFROM \"n_issuer\" v1, \"n_person\" v2, \"e_holds_role_at\" v3, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v4\nWHERE $3 = v4.\"build_id\"\nLIMIT 1) v6, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v7\nWHERE $4 = v7.\"build_id\"\nLIMIT 1) v9, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v10\nWHERE ($5 = v10.\"build_id\" AND $6 = v10.\"projection\")\nLIMIT 1) v12, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v13\nWHERE ($7 = v13.\"build_id\" AND $8 = v13.\"wall_scope\")\nLIMIT 1) v15, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v16\nWHERE ($9 = v16.\"build_id\" AND $10 = v16.\"region\")\nLIMIT 1) v18\nWHERE (v1.\"name\" IS NOT NULL AND v2.\"name\" IS NOT NULL AND v3.\"role_title\" IS NOT NULL AND v2.\"id\" = v3.\"src_id\" AND $11 = v1.\"id\" AND $12 = v3.\"dst_id\")\nORDER BY ('https://ifp.example/id/person/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 51\n) q"
-  },
+  "source_sha256": "sha256:993aadb4453d7f0ea5c6d38050b4acf0a2736d8d777fbd6cfc7d8ff565eec3d7",
   "traversal": null,
   "version": "1.0.0"
 }

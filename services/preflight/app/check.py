@@ -16,11 +16,10 @@ import shutil
 
 GB = 2**30
 
-# From branch 44 (drawing 07; api/jobs.md 1): the host figure the owner accepted on 2026-12-25
-# (topology.md 7.1): 81 GiB for Docker during the Neo4j migration, 73 GiB after it (branch 54).
-HOST_FIGURE_MIGRATION_GB = 81
-HOST_FIGURE_AFTER_GB = 73
-DEFAULT_MIN_MEMORY_GB = HOST_FIGURE_MIGRATION_GB
+# The host figure the owner accepted on 2026-12-25 (topology.md 7.1; api/jobs.md 1): 73 GiB for
+# Docker from branch 54 (81 GiB during the Neo4j migration, branches 44 to 53).
+HOST_FIGURE_GB = 73
+DEFAULT_MIN_MEMORY_GB = HOST_FIGURE_GB
 DEFAULT_MIN_DISK_GB = 30
 # Below this many processors the Neo4j slots and local-llm share processors (no disjoint sets).
 DEFAULT_MIN_CPUS = 5
@@ -70,9 +69,6 @@ def _gb(value: int) -> str:
 
 def sized_for(min_memory_gb: int) -> str:
     """The figure the memory warning names: it follows the minimum (api/jobs.md 1)."""
-    if min_memory_gb == HOST_FIGURE_MIGRATION_GB:
-        return (f"The platform is sized for {HOST_FIGURE_MIGRATION_GB} GB during the Neo4j\n"
-                f"         migration ({HOST_FIGURE_AFTER_GB} GB after it) and needs at least {min_memory_gb} GB.")
     return f"The platform is sized for {min_memory_gb} GB and needs at least {min_memory_gb} GB."
 
 

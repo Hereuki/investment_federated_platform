@@ -3,7 +3,6 @@
     Registry     POST /v1/builds/resolve, GET /v1/restrictions,          (registry-api, 5.2, 5.4)
                  POST /v1/builds/restricted-membership (from branch 45)
     Policy       POST /v1/data/ifp/query                                 (opa, api/opa-policy.md 4, 6)
-    Slots        POST /v1/sparql at ontop-slot-<nn>                      (api/ontop-supervisor.md 6.1, until branch 54)
     GraphSlots   POST /v1/run at neo4j-slot-<nn>                         (api/neo4j-supervisor.md; app/graph.py)
     BuildDb      the build's own tables, as the build's reader r_<hex>   (tokens.md 6)
     Embedding    POST /embed at embedding-<cell>                         (api/embedding.md 4.1)
@@ -31,7 +30,6 @@ import httpx
 from ifp_common.errors import IfpError
 from ifp_common.http import ServiceClient, service_client
 from ifp_common.logging import log_event
-from ifp_common.templates import ID_BASE
 
 BUILD_UNAVAILABLE_MESSAGE = "The view of this session cannot be read now. Try again in a moment."
 REGISTRY_UNAVAILABLE_MESSAGE = "The registry of views cannot be reached."
@@ -48,7 +46,6 @@ POLICY_TIMEOUT_SECONDS = 2.0
 
 _BUILD_ID = re.compile(r"^b_[0-9a-f]{32}$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")
-_SLOT_IDENTITY = re.compile(r"^ontop-slot-[0-9]{2}$")
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -114,16 +111,8 @@ def _check_build(build: object) -> dict:
     if slot_no is not None and (isinstance(slot_no, bool) or not isinstance(slot_no, int) or not 1 <= slot_no <= 99):
         raise ValueError("slot_no")
     identity = build.get("slot_identity")
-    if slot_no is not None and (not isinstance(identity, str) or identity != f"ontop-slot-{slot_no:02d}"):
+    if slot_no is not None and (not isinstance(identity, str) or identity != f"neo4j-slot-{slot_no:02d}"):
         raise ValueError("slot_identity")
-    # The Neo4j slot of the build during the migration (drawing 07, migration 2; registry-api.md 4).
-    graph_slot_no = build.get("graph_slot_no")
-    if graph_slot_no is not None and (isinstance(graph_slot_no, bool) or not isinstance(graph_slot_no, int)
-                                      or not 1 <= graph_slot_no <= 99):
-        raise ValueError("graph_slot_no")
-    graph_identity = build.get("graph_slot_identity")
-    if graph_slot_no is not None and graph_identity is not None and graph_identity != f"neo4j-slot-{graph_slot_no:02d}":
-        raise ValueError("graph_slot_identity")
     return build
 
 
@@ -282,76 +271,6 @@ class Policy:
         await self.client.aclose()
 
 
-# ------------------------------------------------------------------ ontop slots
-
-
-@dataclass
-class SlotAnswer:
-    document: dict
-    generation: str | None
-
-
-class Slots:
-    """POST /v1/sparql at the build's slot. The assertion's audience is the slot's identity
-    (ontop-slot-NN); the session token goes along (its aud holds ontop-slot). The supervisor
-    does not ask whether the session is open: the query API has asked (step 4)."""
-
-    def __init__(self, url_template: str, transport: httpx.AsyncBaseTransport | None = None):
-        self.url_template = url_template
-        self.transport = transport
-        self.clients: dict[str, ServiceClient] = {}
-
-    def client(self, slot_no: int, identity: str, timeout: float) -> ServiceClient:
-        if identity not in self.clients:
-            url = self.url_template.replace("{nn}", f"{slot_no:02d}")
-            self.clients[identity] = ServiceClient(identity, url, timeout=timeout, transport=self.transport)
-        return self.clients[identity]
-
-    async def sparql(self, build: dict, session_token: str, query: str, timeout_seconds: int) -> SlotAnswer:
-        """One query on the build's slot; the slot's refusals as the codes of api/query-api.md
-        step 13: 504 query_timeout; 409 build_identity_mismatch (passed on as that code);
-        503 build_unavailable for 502 ontop_error, 503 slot_idle / slot_not_ready, 413
-        result_too_large and a slot that cannot be reached."""
-        timeout_seconds = max(1, int(timeout_seconds))
-        client = self.client(build["slot_no"], build["slot_identity"], timeout_seconds + 5)
-        body = {"query": query, "build_id": build["build_id"], "timeout_seconds": timeout_seconds}
-        started = time.monotonic()
-        try:
-            response = await client.request("POST", "/v1/sparql", json=body, bearer=session_token)
-        except IfpError:
-            if time.monotonic() - started >= timeout_seconds:
-                raise IfpError(504, "query_timeout", TIMEOUT_MESSAGE) from None
-            log_event("slot_unreachable", "warning", ids={"build_id": build["build_id"]}, slot=build["slot_identity"])
-            raise build_unavailable() from None
-        if response.status_code == 200:
-            try:
-                document = response.json()
-            except ValueError:
-                raise build_unavailable() from None
-            if not isinstance(document, dict):
-                raise build_unavailable()
-            return SlotAnswer(document, response.headers.get("X-IFP-Slot-Generation"))
-        code = _error_code(response)
-        log_event("slot_refused", "warning", ids={"build_id": build["build_id"]}, slot=build["slot_identity"],
-                  status=response.status_code, code=code)
-        if response.status_code == 504 or code == "query_timeout":
-            raise IfpError(504, "query_timeout", TIMEOUT_MESSAGE)
-        if code in ("build_identity_mismatch", "slot_assignment_mismatch"):
-            raise identity_mismatch()
-        if code == "session_expired":
-            raise IfpError(401, "session_expired", SESSION_EXPIRED_MESSAGE)
-        if response.status_code in (502, 503, 413) or code in ("ontop_error", "slot_idle", "slot_not_ready",
-                                                               "result_too_large"):
-            raise build_unavailable()
-        # sparql_rejected (a compiled template Ontop does not take) or a refused credential of
-        # this service: a defect here, not the caller's.
-        raise IfpError(500, "internal_error", "An internal error occurred.")
-
-    async def aclose(self) -> None:
-        for client in self.clients.values():
-            await client.aclose()
-
-
 # ------------------------------------------------------------------ the build's own tables
 
 
@@ -384,8 +303,8 @@ class BuildFacts:
 
 class BuildDb:
     """The query API's own connection to one build, as the build's reader r_<hex> (search_path
-    = the build schema): the SQL identity probe, the source stamps, the withheld count, and
-    the stored SQL of the reserved fall-back. At most BUILD_DB_POOL_MAX connections per build."""
+    = the build schema): the SQL identity probe, the source stamps, the withheld count, the
+    deny expansion, the searches and series reads. At most BUILD_DB_POOL_MAX connections per build."""
 
     def __init__(self, pool_max: int = 4, timeout_seconds: int = 20):
         self.pool_max = pool_max
@@ -438,36 +357,6 @@ class BuildDb:
         }
         count = int(withheld[0][0]) if len(withheld) == 1 and withheld[0][0] is not None else None
         return BuildFacts(identity=identity, stamps=stamps, items_outside_view=count)
-
-    async def run_translated(self, creds: dict, translated: dict, values: dict) -> list[dict]:
-        """The reserved fall-back (QUERY_ENGINE=translated_sql): the template's stored SQL,
-        with every value bound, never pasted. Rows as SPARQL-JSON-like bindings."""
-        import psycopg
-
-        params = [values[name] for name in translated["parameters"]]
-        async with self._gate(creds["build_id"]):
-            try:
-                async with await self._connect(creds) as connection:
-                    cursor = await connection.execute(_positional(translated["sql"]), params)
-                    rows = await cursor.fetchall()
-            except psycopg.Error as exc:
-                log_event("build_db_refused", "warning", ids={"build_id": creds["build_id"]},
-                          error=type(exc).__name__)
-                raise build_unavailable() from None
-        columns = translated["columns"]
-        bindings = []
-        for row in rows:
-            binding = {}
-            for name, value in zip(columns, row):
-                if value is None:
-                    continue
-                text = value.isoformat().replace("+00:00", "Z") if hasattr(value, "isoformat") else str(value)
-                # The stored SQL rebuilds an entity's address as text; Ontop's answer types it
-                # "uri". Typed the same, the facts of both engines are the same (case 34).
-                binding[name] = {"type": "uri" if text.startswith(ID_BASE) else "literal", "value": text}
-            bindings.append(binding)
-        return bindings
-
 
     async def _rows(self, creds: dict, sql: str, params: dict) -> list[dict]:
         import psycopg

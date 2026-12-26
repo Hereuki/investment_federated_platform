@@ -189,35 +189,6 @@
                     "additionalProperties": false,
                     "properties": {
                       "gds": {
-                        "type": "null"
-                      },
-                      "name": {
-                        "const": "ontop",
-                        "type": "string"
-                      },
-                      "seed": {
-                        "type": "null"
-                      },
-                      "slot": {
-                        "type": "string"
-                      },
-                      "version": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "name",
-                      "version",
-                      "gds",
-                      "slot",
-                      "seed"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "gds": {
                         "type": "string"
                       },
                       "name": {

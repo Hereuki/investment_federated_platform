@@ -10,11 +10,10 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:c606da5a554be9788d3bcdba28a124684c2c407f7310d8ceac786228f6f538b1",
+  "cypher_source_sha256": "sha256:4fdf3cbf60a5e6fea565f2b08fab8bf21ce4a711fe12dd9e0b152d8d217faed0",
   "deny": false,
   "engines": [
-    "neo4j",
-    "ontop"
+    "neo4j"
   ],
   "identity_check": true,
   "kind": "graph",
@@ -82,39 +81,7 @@
     }
   },
   "size_rule": null,
-  "source_sha256": "sha256:67f5fe9f6fa6b203752c088d8ddfa5bc1d844d7cd14ebbb225c3583e26080980",
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?portfolio ?mandate ?mandate_name ?portfolio_name ?nav_amount ?currency ?benchmark ?benchmark_name ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{mandate}} a ifp:Mandate ; ifp:name ?mandate_name ; ifp:hasMandatePortfolio ?portfolio .\n  ?portfolio a ifp:Portfolio ; ifp:name ?portfolio_name ; ifp:navAmount ?nav_amount ; ifp:currency ?currency ; ifp:benchmarkedAgainst ?benchmark .\n  ?benchmark a ifp:Benchmark ; ifp:name ?benchmark_name .\n  BIND ({{mandate}} AS ?mandate)\n  ?portfolio ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?portfolio ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?portfolio ?benchmark\nLIMIT 11",
-  "translated_sql": {
-    "columns": [
-      "portfolio",
-      "mandate",
-      "mandate_name",
-      "portfolio_name",
-      "nav_amount",
-      "currency",
-      "benchmark",
-      "benchmark_name",
-      "_prov_source",
-      "_prov_valid_from",
-      "_prov_valid_to",
-      "_prov_known_at"
-    ],
-    "ontop_version": "5.5.0",
-    "parameters": [
-      "mandate",
-      "_build_id",
-      "_build_id",
-      "_build_id",
-      "_projection",
-      "_build_id",
-      "_wall_scope",
-      "_build_id",
-      "_region",
-      "mandate",
-      "mandate"
-    ],
-    "sql": "SELECT ('https://ifp.example/id/portfolio/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m8\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"portfolio\", ('https://ifp.example/id/mandate/' || $1) AS \"mandate\", q.\"name17m32\" AS \"mandate_name\", q.\"name17m4\" AS \"portfolio_name\", CAST(q.\"nav_amount1m31\" AS text) AS \"nav_amount\", q.\"currency3m33\" AS \"currency\", ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m14\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"benchmark\", q.\"name17m21\" AS \"benchmark_name\", q.\"source46m16\" AS \"_prov_source\", TO_CHAR(q.\"valid_from46m38\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to46m27\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v3.\"currency\" AS \"currency3m33\", v4.\"dst_id\" AS \"dst_id1m14\", v2.\"dst_id\" AS \"dst_id1m8\", v5.\"name\" AS \"name17m21\", v1.\"name\" AS \"name17m32\", v3.\"name\" AS \"name17m4\", v3.\"nav_amount\" AS \"nav_amount1m31\", v3.\"source\" AS \"source46m16\", TO_JSON(v3.\"known_at\")#>>'{}' AS \"v0\", v3.\"valid_from\" AS \"valid_from46m38\", v3.\"valid_to\" AS \"valid_to46m27\"\nFROM \"n_mandate\" v1, \"e_has_mandate_portfolio\" v2, \"n_portfolio\" v3, \"e_benchmarked_against\" v4, \"n_benchmark\" v5, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v6\nWHERE $2 = v6.\"build_id\"\nLIMIT 1) v8, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v9\nWHERE $3 = v9.\"build_id\"\nLIMIT 1) v11, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v12\nWHERE ($4 = v12.\"build_id\" AND $5 = v12.\"projection\")\nLIMIT 1) v14, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v15\nWHERE ($6 = v15.\"build_id\" AND $7 = v15.\"wall_scope\")\nLIMIT 1) v17, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v18\nWHERE ($8 = v18.\"build_id\" AND $9 = v18.\"region\")\nLIMIT 1) v20\nWHERE (v1.\"name\" IS NOT NULL AND v3.\"name\" IS NOT NULL AND v3.\"nav_amount\" IS NOT NULL AND v3.\"currency\" IS NOT NULL AND v5.\"name\" IS NOT NULL AND v2.\"dst_id\" = v3.\"id\" AND v2.\"dst_id\" = v4.\"src_id\" AND v4.\"dst_id\" = v5.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"src_id\")\nORDER BY ('https://ifp.example/id/portfolio/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v2.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST, ('https://ifp.example/id/benchmark/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v4.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 11\n) q"
-  },
+  "source_sha256": "sha256:119f583929dcea8a1df1989d42f46532132b8da4fd2ff52c9b52e518ec3d00c8",
   "traversal": null,
   "version": "1.0.0"
 }

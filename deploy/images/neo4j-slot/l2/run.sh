@@ -21,6 +21,11 @@ if [ -z "$peak" ] || [ "$peak" -ge 2147483648 ] || [ "$oom" != "false 0" ]; then
 else
   echo "ONT-17: passed"
 fi
+# ONT-45 (after ONT-17: a restart starts a new memory count): the former slot audience within one
+# token lifetime of the supervisor's start, then refused. The restart starts the supervisor again
+# (its window opens again); the slot is idle.
+docker restart -t 40 "$slot" >/dev/null
+compose run --rm --entrypoint python test /opt/ifp/l2/ont45.py || code=1
 # ONT-40, supervisor half: the container log holds no deny marker, no password, no parameter.
 if docker logs "$slot" 2>&1 | grep -E -q 'ENT-RESTRICTED-L2-MARKER|l2-neo4j-password|DETACH DELETE'; then
   echo "ONT-40 (container log): FAILED"; code=1

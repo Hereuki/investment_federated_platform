@@ -16,8 +16,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "instrument_issuer",
@@ -26,8 +25,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "instrument_listing",
@@ -36,8 +34,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "portfolio_position",
@@ -46,8 +43,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "portfolio_positions",

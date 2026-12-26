@@ -376,10 +376,9 @@
 "fixtures/agents/bad_cases.yaml":
   type: object
   additionalProperties: false
-  required: [templates, aggregates, links, narrowed, projections, serves, contracts, questions,
+  required: [projections, serves, contracts, questions,
              total_questions, question_ids, binding, routing, planted, schemas, texts, systems]
   properties:
-    templates: { $ref: "#/$defs/group" }
     binding: { $ref: "#/$defs/group" }
     routing: { $ref: "#/$defs/group" }
     planted:
@@ -393,9 +392,6 @@
           text: { type: string }
           found: { type: boolean }
           page: { type: boolean }
-    links: { $ref: "#/$defs/group" }
-    aggregates: { $ref: "#/$defs/group" }
-    narrowed: { $ref: "#/$defs/group" }
     projections: { $ref: "#/$defs/group" }
     serves: { $ref: "#/$defs/group" }
     question_ids:
@@ -474,14 +470,13 @@
       type: array
       uniqueItems: true
       items:
-        enum: [unknown_term, term_outside_contract, forbidden_sparql, parameter_mismatch,
+        enum: [unknown_term, term_outside_contract, parameter_mismatch,
                row_cap_too_high, unknown_operation, unknown_scope, aggregate_rule,
-               sparql_syntax, reserved_variable, compiler_term, result_mismatch,
-               blank_misplaced, wrong_name, demo_world, duplicate, relation_end_outside_contract,
+               wrong_name, demo_world, duplicate, relation_end_outside_contract,
                operation_not_listed, edge_end_missing, weight_source, chain_rule,
                not_a_node, not_an_edge, derived_edge_mismatch, chunk_rule,
                term_outside_projection, fact_count, question_rule, value_form,
-               placeholder, unknown_projection, cross_product, link_untied,
+               placeholder, unknown_projection,
                column_type, subject_class, missing_scale, planted_value]
     group:
       type: object
@@ -504,13 +499,11 @@
             type: object
             additionalProperties: false
             required: [case, expect]
-            anyOf: [ { required: [replace] }, { required: [rq] }, { required: [set] }, { required: [drop] } ]
+            anyOf: [ { required: [set] }, { required: [drop] } ]
             properties:
               case: { type: string }
               # true: a good file; the checks must find nothing (expect is []).
               good: { const: true }
-              replace: { type: array, minItems: 2, maxItems: 2, items: { type: string } }
-              rq: { type: string }
               set: { type: object }
               drop: { type: array, items: { type: string } }
               expect: { $ref: "#/$defs/codes" }

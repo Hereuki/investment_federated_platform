@@ -65,7 +65,7 @@ services:
       REGISTRY_URL: "http://registry-api-eu:8000"
       CATALOG_URL: "http://catalog-api-eu:8000"
       AUDIT_URL: "http://audit-service-eu:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-eu:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-eu:8000"
       SERVING_DB_HOST: serving-db-eu
       SERVING_DB_NAME: serving
       BUILD_CREDS_DIR: /run/ifp/build-creds

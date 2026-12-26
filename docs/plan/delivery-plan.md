@@ -1263,7 +1263,9 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   window and refused after it; WEB-14 and ART-44 on the settled pool; step 4 of the switch procedure, every
   suite, from a clean start.
 - **Merge gate**: the standard gate + every suite green.
-- **Status**: planned.
+- **Status**: built; gate pending (`feat/retire-ontop`: one pool of 10 Neo4j slots per cell, `REGISTRY_SLOT_COUNT=10`,
+  registry migration 0003; session audience `graph-slot` with `ontop-slot` accepted for 900 s after a supervisor's start;
+  129 containers, 74,752 MiB; the steward policy kind `steward_cypher`).
 
 **55 `feat/proof-neo4j-clean-run`** (milestone N2)
 

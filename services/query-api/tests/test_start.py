@@ -1,4 +1,4 @@
-"""The start of the agents instance: keys, generated files, the engine setting (level L1)."""
+"""The start of the agents instance: keys, generated files, the settings (level L1)."""
 
 from __future__ import annotations
 
@@ -48,45 +48,11 @@ def test_with_its_keys_and_files_the_instance_starts(tmp_path):
     assert result.returncode == 0, result.stderr
     prepared = [json.loads(line) for line in result.stdout.splitlines() if '"start_prepared"' in line]
     assert prepared and prepared[0]["detail"]["contracts"] == ["client", "ops", "research", "risk", "trading"]
-    assert prepared[0]["detail"]["engine"] == "ontop"
+    assert prepared[0]["detail"]["engine"] == "neo4j"
 
 
-def test_case_35_translated_sql_without_stored_sql_does_not_start(tmp_path):
-    """The image's generated files carry the stored SQL of every graph template (branch 26), so
-    one template's member is removed in a copy of them; the start reads that copy."""
-    import shutil
-
-    KeyVolume(str(tmp_path / "keys"))
-    copy = tmp_path / "generated"
-    shutil.copytree("/app/generated", copy)
-    path = copy / "templates" / "risk" / "fund_holding_weight.json"
-    template = json.loads(path.read_text())
-    del template["translated_sql"]
-    path.write_text(json.dumps(template))
-    env = base_env(tmp_path)
-    env["QUERY_ENGINE"] = "translated_sql"
-    code = ("import app.generated as g; g.GENERATED_DIR = %r; import app.startup as s; "
-            "s.read_generated.__defaults__ = (g.GENERATED_DIR,); s.build_runtime.__defaults__ = (g.GENERATED_DIR,); "
-            "import app.main" % str(copy))
-    result = subprocess.run([sys.executable, "-c", code], cwd="/app", env=env, capture_output=True, text=True,
-                            timeout=60)
-    assert result.returncode == 2, result.stderr
-    assert "QUERY_ENGINE is translated_sql" in result.stderr and "Traceback" not in result.stderr
-    assert '"template_without_sql"' in result.stdout and "risk/fund_holding_weight" in result.stdout
-
-
-def test_case_35_translated_sql_with_the_images_files_starts(tmp_path):
-    KeyVolume(str(tmp_path / "keys"))
-    env = base_env(tmp_path)
-    env["QUERY_ENGINE"] = "translated_sql"
-    result = run_start(env)
-    assert result.returncode == 0, result.stderr
-    prepared = [json.loads(line) for line in result.stdout.splitlines() if '"start_prepared"' in line]
-    assert prepared and prepared[0]["detail"]["engine"] == "translated_sql"
-
-
-@pytest.mark.parametrize("name,value", [("QUERY_ENGINE", "sparql"), ("QUERY_TIMEOUT_SECONDS", "0"),
-                                        ("BUILD_DB_POOL_MAX", "9")])
+@pytest.mark.parametrize("name,value", [("SLOT_URL_TEMPLATE", "http://neo4j-slot-eu:8000"),
+                                        ("QUERY_TIMEOUT_SECONDS", "0"), ("BUILD_DB_POOL_MAX", "9")])
 def test_a_wrong_optional_setting_is_named(tmp_path, name, value):
     KeyVolume(str(tmp_path / "keys"))
     env = base_env(tmp_path)
@@ -100,8 +66,10 @@ def test_the_defaults_of_section_3(set_env):
 
     set_env("agents")
     settings = load_settings()
-    assert (settings.query_engine, settings.query_timeout_seconds, settings.build_db_pool_max,
-            settings.live_fresh_seconds, settings.mcp_allowed_hosts) == ("ontop", 20, 4, 60, "*")
+    assert (settings.slot_url_template, settings.query_timeout_seconds, settings.build_db_pool_max,
+            settings.live_fresh_seconds, settings.mcp_allowed_hosts) == ("http://neo4j-slot-{nn}-eu:8000", 20, 4, 60,
+                                                                         "*")
+    assert not hasattr(settings, "query_engine")
 
 
 def test_the_image_holds_the_generated_files_of_section_2():

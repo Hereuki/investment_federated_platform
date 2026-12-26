@@ -1,6 +1,6 @@
 // The slice template. Factor exposures of one portfolio with their change
-// over the last week, largest change first. The Cypher form of
-// factor_exposure_changes.rq: a property the .rq reads must be there.
+// over the last week, largest change first. A property the template reads
+// must be there.
 MATCH (portfolio:Portfolio {id: $portfolio})<-[:EXPOSURE_OF]-(exposure:FactorExposure)-[:TO_FACTOR]->(factor:RiskFactor)
 WHERE portfolio.name IS NOT NULL
   AND exposure.exposureValue IS NOT NULL

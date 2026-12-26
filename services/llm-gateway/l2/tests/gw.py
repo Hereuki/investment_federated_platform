@@ -65,7 +65,7 @@ def session(scope: str = "eu-m001", question: str = SLICE_QUESTION, **changes) -
     sid = new_id("ses")
     claims = {
         "iss": "session-service", "cell": "eu", "region": "EU",
-        "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+        "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
         "sid": sid, "jti": sid, "kind": "agent", "sub": "person:" + str(uuid.uuid4()), "sub_type": "person",
         "roles": ["risk-analyst"], "agent": agent, "projection": agent, "contract": agent, "holder": HOLDERS[scope],
         "wall_scope": scope, "walls": WALLS[scope], "all_walls": False, "purpose": PURPOSES[agent],

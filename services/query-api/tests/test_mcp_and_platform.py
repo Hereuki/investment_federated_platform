@@ -1,18 +1,17 @@
 """Branch 26 (level L1): the MCP surface (api/query-api.md 5.2, 5.4), the platform operations
-semantic_search, series_at and catalog_lookup (6.1, 6.2, 6.5) and the reserved fall-back
-QUERY_ENGINE=translated_sql (decision D14). See TESTPLAN.md for the map to the test plan."""
+semantic_search, series_at and catalog_lookup (6.1, 6.2, 6.5). See TESTPLAN.md for the map to the
+test plan."""
 
 from __future__ import annotations
 
 import copy
 import json
-import os
 
 import pytest
 
 from ifp_common.envelope import verify_envelope
 
-from conftest import BUILD_ID, CONTRACTS, MANIFEST, OTHER_BUILD_ID, a_build, literal
+from conftest import BUILD_ID, CONTRACTS, MANIFEST, OTHER_BUILD_ID, a_build
 
 SLICE = {"portfolio": "PRT-EU-M001"}
 PARITY_FREE = ("envelope_id", "issued_at", "audit_ref")
@@ -527,83 +526,3 @@ def test_logs_and_audit_fields_hold_no_search_text_or_catalog_value(instance, ca
     fields = json.dumps([event["fields"] for event in instance.audit.events])
     for secret in ("Halcyon", "esg_scores", "48.20", "EOD-INS-GL-0001"):
         assert secret not in fields
-
-
-# ------------------------------------------------------------------ the reserved fall-back (D14; QRY-29, case 34)
-
-
-def test_qry_29_case_34_every_graph_template_carries_its_stored_sql():
-    templates = {}
-    for contract in os.listdir("/app/generated/templates"):
-        if contract == "_platform":
-            continue
-        for name in os.listdir(f"/app/generated/templates/{contract}"):
-            templates[f"{contract}/{name[:-5]}"] = json.load(open(f"/app/generated/templates/{contract}/{name}"))
-    fund = templates["risk/fund_holding_weight"]["translated_sql"]
-    assert set(fund) >= {"sql", "parameters", "columns", "ontop_version"} and fund["ontop_version"] == "5.5.0"
-    assert fund["columns"][:6] == ["holding", "fund", "fund_name", "instrument", "instrument_name", "weight_pct"]
-    assert "_build_id" in fund["parameters"] and "fund" in fund["parameters"]
-    import re
-
-    numbers = [int(n) for n in re.findall(r"\$([0-9]+)", fund["sql"])]
-    assert numbers == list(range(1, len(fund["parameters"]) + 1))  # each $n once, in order
-    assert [name for name, t in templates.items() if t.get("kind") == "graph" and "translated_sql" not in t] == []
-
-
-def test_case_34_translated_sql_gives_the_same_facts_as_ontop(instance, monkeypatch):
-    """The engine switch in small: the same template, once through the slot and once as its
-    stored SQL (the stand-in answers the rows the SQL's columns give, entity addresses as text).
-    The facts are the same; a wrong build id bound gives no row. In full with the real database:
-    L2 (l2/tests/test_stack.py, case 34)."""
-    token, claims = instance.session()
-    by_slot = instance.ask(token=token, claims=claims).json()["body"]
-    template = instance.rt.generated.templates[("risk", "factor_exposure_changes")]
-    rows = []
-    for binding in instance.slot.bindings:
-        rows.append({column: binding[column] for column in template["translated_sql"]["columns"] if column in binding})
-    instance.build_db.translated_rows = rows
-    monkeypatch.setitem(instance.rt.settings.__dict__, "query_engine", "translated_sql")
-    queries_before = len(instance.slot.queries)
-    by_sql = instance.ask(token=token, claims=claims).json()["body"]
-    assert len(instance.slot.queries) == queries_before  # the slot was not asked, not even the ASK
-    # The engine field names what answered (tokens.md 4.3): the slot, or no slot for the stored SQL.
-    assert by_slot["engine"]["slot"] == "ontop-slot-03" and by_sql["engine"] is None
-    assert comparable(dict(by_sql, engine=None)) == comparable(dict(by_slot, engine=None))
-    bound = instance.build_db.translated[0]
-    assert bound["params"][template["translated_sql"]["parameters"].index("portfolio")] == "PRT-EU-M001"
-    assert bound["params"][template["translated_sql"]["parameters"].index("_build_id")] == BUILD_ID
-
-
-def test_run_translated_types_an_entity_address_as_uri():
-    """The stored SQL returns an entity's address as text; typed uri, its fact is the fact Ontop
-    gives (the subject's id, not the address)."""
-    import asyncio
-
-    from app import clients
-
-    class Cursor:
-        async def fetchall(self):
-            return [("https://ifp.example/id/holding/HLD-1", "4.50000000", None)]
-
-    class Connection:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def execute(self, sql, params):
-            self.sql, self.params = sql, params
-            return Cursor()
-
-    db = clients.BuildDb()
-
-    async def connect(creds):
-        return Connection()
-
-    db._connect = connect
-    rows = asyncio.run(db.run_translated({"build_id": BUILD_ID}, {"sql": "SELECT $1", "parameters": ["_build_id"],
-                                                                  "columns": ["holding", "weight_pct", "x"]},
-                                         {"_build_id": BUILD_ID}))
-    assert rows == [{"holding": {"type": "uri", "value": "https://ifp.example/id/holding/HLD-1"},
-                     "weight_pct": literal("4.50000000")}]

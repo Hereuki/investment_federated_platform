@@ -244,7 +244,7 @@ def test_16_folders_made_by_volumes_init_are_enough_and_this_job_makes_none(tmp_
     assert set(layout.PUBLIC_KEY_FOLDERS) == set(plan.USES)
     root = str(tmp_path / "volume")
     os.mkdir(root)
-    for folder in layout.folders("cell", 1, IDENTITIES):
+    for folder in layout.folders("cell", IDENTITIES):
         if folder.path.startswith("keys/"):
             os.makedirs(os.path.join(root, folder.path[len("keys/"):]), mode=folder.mode, exist_ok=True)
     make.ensure_all("eu", root)

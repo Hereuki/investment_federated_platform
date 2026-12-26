@@ -24,7 +24,7 @@
   counted and set aside, never written.
 - A residency that is neither GLOBAL nor this cell's (also refused by the database).
 - Overwriting a newer latest value with an older tick.
-- Any route to `serving-db` or to an Ontop slot: it is not on those networks (fix C3).
+- Any route to `serving-db` or to a Neo4j slot: it is not on those networks (fix C3).
 
 ## Test cases
 
@@ -40,7 +40,7 @@
 | TIN-08 | L2 | One window of 500 ticks | Exactly one audit event with counts 500 / written / rejected | design 2.8 |
 | TIN-09 | L2 | The audit client fails | The consumer stops committing and reports not ready; it resumes without loss | audit rule |
 | TIN-10 | L2 | As `tick_writer`, try UPDATE or DELETE on history; try to read build schemas | Refused | design 3.1 |
-| TIN-11 | L4 | From this container, resolve `serving-db-<cell>` and every `ontop-slot-..` | No route | fix C3 |
+| TIN-11 | L4 | From this container, resolve `serving-db-<cell>` and every `neo4j-slot-..` | No route | fix C3 |
 | TIN-12 | L3 | With the replay running, ask `latest_value` through the query API | A value labelled live whose time is within the replay's last window | decision D8 "latest", fix E4 |
 | TIN-13 | L3 | Event-time order under load: replay "as fast as possible", then compare history order with the file | Every instrument's history is complete; the latest values equal the file's last ticks | drawing 02 flow A9 (ordering, not speed) |
 | TIN-14 | L3 | The broker's health check and restart | The broker reports healthy; after a restart the consumer continues from its committed offset | fix H3 |

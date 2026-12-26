@@ -1,4 +1,15 @@
-"""Cases of keys-init. The numbers in the test names are the case numbers of TESTPLAN.md."""
+"""Cases of keys-init. The numbers in the test names are the case numbers of TESTPLAN.md.
+
+The case ids of docs/test-plans/job-keys-init.md that these tests hold (the plan numbers its
+cases on its own, so a number here is not the plan's number):
+
+    JKI-01  test_01 (every file of the contract), test_02 (private files owner-only)
+    JKI-02  test_10 (a second run replaces nothing)
+    JKI-03  test_03 (each private half signs what its public half verifies), test_04 (every
+            key differs, so no other service's public half belongs to it)
+    JKI-05  test_32 (no key material in messages or logs)
+    JKI-06  in its L1 form: test_15 (two cells share no key)
+"""
 
 import base64
 import hashlib

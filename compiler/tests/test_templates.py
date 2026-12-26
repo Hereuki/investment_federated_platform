@@ -77,7 +77,9 @@ def test_cmp06_the_identity_probe(real):
 
 def test_cmp67_the_platform_neo4j_templates(real):
     """CMP-67: the five platform templates of generated-layout.md 7.5 are generated, in the form the
-    slot supervisor loads (kind graph, engines neo4j, deny false) and the builder's S1n to S8n read."""
+    slot supervisor loads (kind graph, engines neo4j, deny false) and the builder's S1n to S8n read.
+    Also CMP-57: each holds the :Build match and only write_probe holds a write clause (the team
+    checker leaves templates/_platform/ out: the team template tests of this file and test_cypher.py)."""
     from compiler.templates import PLATFORM_NEO4J
 
     names = {"build_node", "publish_counts", "publish_walls", "publish_residency", "write_probe"}

@@ -1,5 +1,14 @@
 """Cases of preflight. The numbers in the test names are the case numbers of TESTPLAN.md.
-Cases 01 to 04 are the cases 1 to 4 of docs/contracts/api/jobs.md, "Test plan"."""
+Cases 01 to 04 are the cases 1 to 4 of docs/contracts/api/jobs.md, "Test plan".
+
+The case ids of docs/test-plans/job-preflight.md that these tests hold (the plan numbers its
+cases on its own, so a number here is not the plan's number):
+
+    JPF-01  test_01 (both figures above the minimums: the one line ending "OK.")
+    JPF-02  test_02 (too little memory: the warning names the figure and the minimum)
+    JPF-03  test_03 (too little disk: the disk warning)
+    JPF-04  test_04 (a reading that fails: "could not read", exit code 0)
+"""
 
 import os
 import socket

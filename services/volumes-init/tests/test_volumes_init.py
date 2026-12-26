@@ -3,6 +3,19 @@
 The tests run as root inside the build (see the Dockerfile), so that folders are really given
 to uid/gid 10001. A temporary folder stands in for /vol; "is_mount" is replaced, because a
 temporary folder is not a volume.
+
+The case ids of docs/test-plans/job-volumes-init.md that these tests hold, in their L1 form
+(temporary folders in the place of Docker volumes; the plan numbers its cases on its own, so a
+number here is not the plan's number):
+
+    JVI-01  test_03 (every folder of the layout, owner 10001:10001, private-key folders 0700)
+    JVI-02  test_07 (files already in a volume are left alone)
+    JVI-04  test_30_the_neo4j_slot_folders_are_made_for_the_neo4j_pool (neo4j-slot-<nn>/ owned
+            by 10001, mode 0750)
+    JVI-08  test_10 (another user cannot read the private-key folders); the Compose half (no
+            service mounts another's private folder) is
+            tests/compose/test_matches_topology.py::test_private_keys_are_mounted_by_their_owner_only
+    JVI-09  test_06 (a second run changes nothing)
 """
 
 import json

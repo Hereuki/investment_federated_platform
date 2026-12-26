@@ -178,6 +178,7 @@ def test_bld_27_a_decimal_beyond_the_64_bit_range_leaves_nothing(settings):
 
 
 def test_bld_27_the_worker_fails_the_build_with_decimal_out_of_range(gsettings, gen):
+    # Also DBS-26 (db-serving.md) in its L1 form: the build fails before any CSV file is written.
     def too_big(tables):
         tables["n_holding"][0]["quantity"] = decimal.Decimal("1e30")
 

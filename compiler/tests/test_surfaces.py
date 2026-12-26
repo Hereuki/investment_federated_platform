@@ -92,7 +92,7 @@ def test_envelope_and_error_schemas_are_written_out(real):
 
 
 def test_the_example_of_tokens_md_is_a_valid_envelope(real):
-    """The complete example of tokens.md, 4.5, passes the generated Envelope schema."""
+    """CMP-68: the complete example of tokens.md, 4.5, passes the generated Envelope schema."""
     import jsonschema
 
     schema = doc(real, "openapi/risk.openapi.json")["components"]["schemas"]["Envelope"]

@@ -123,6 +123,8 @@ def test_case28_cypher_a_data_steward_query_on_the_copy_behind_no_wall(cypher):
 
 
 def test_the_result_rule_removes_rows_naming_a_restricted_entity(cypher):
+    # QRY-45 in its L1 form (query-api.md test plan), with the two tests that follow and
+    # test_an_approved_all_walls_session_reads_the_allwalls_copy_unfiltered.
     cypher.registry.items = [restriction()]                                    # ISS-GL-0042, INS-GL-0042
     cypher.instances.rows["neo4j-steward-a"] = [
         [node("Issuer", "ISS-GL-0001", name="Aurora"), "Aurora"],
@@ -221,6 +223,7 @@ def test_the_limit_cuts_after_the_result_rule(cypher):
 
 
 def test_queries_go_to_the_ready_instance_with_the_newer_stamp(cypher):
+    # QRY-46 in its L1 form (query-api.md test plan), with the two tests that follow.
     status = cypher.instances.status
     status["neo4j-steward-b"] = {"state": "ready", "load_stamp": stamp(loaded_at="2026-12-25T13:00:00Z")}
     response = ask(cypher)

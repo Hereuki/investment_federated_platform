@@ -235,8 +235,8 @@ for cell in eu us; do
   search_db portal-db-$cell portal portal $cell
 done
 search_db identity-db keycloak identity eu
-# Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed). The table is searched
-# with every other table above; here its ids are judged by cell: by their residency in the cell's
+# Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed; REG-32 of
+# registry-api.md). The table is searched with every other table above; here its ids are judged by cell: by their residency in the cell's
 # record (every rec table with the columns id and residency, read only), not by the id's text, so
 # shared reference rows (residency GLOBAL) are not taken for the other cell's.
 for cell in eu us; do
@@ -257,7 +257,8 @@ for cell in eu us; do
       "$OUT/residency-$cell.txt" "$OUT/membership-$cell.txt" \
     | docker run --rm -i --network none "$IMAGE" python -m app neo4j membership "$cell" 2>&1 | tr -d '\r' | tee -a "$ALL"
 done
-# From branch 53 (default start): the two steward copies (NW-13, NW-14, NW-17). Each steward instance
+# From branch 53 (default start): the two steward copies (NW-13, NW-14, NW-17; STL-15 of
+# steward-loader.md). Each steward instance
 # reads its own sub-path of its copy volume at /run/ifp/copy; its files (CSV and stamp.json) are read
 # as text with docker exec, as the stores above, and judged by copy. The instance's Neo4j password lives
 # in its memory only (per load), so the loaded database is not dumped: the instance loads exactly

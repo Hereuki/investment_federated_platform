@@ -553,6 +553,8 @@ def test_a_cell_volume_is_not_mounted_in_the_other_cell(expected, rendered):
 
 
 def test_private_keys_are_mounted_by_their_owner_only(expected, rendered):
+    # JKI-08 (job-keys-init.md): each private folder is mounted by its owner only, keys read-only;
+    # with services/volumes-init/tests test_10 also JVI-08 (job-volumes-init.md).
     for name, service in rendered.services.items():
         for source, target, read_only, subpath in _rendered_mounts(service):
             if not source.endswith("-keys"):

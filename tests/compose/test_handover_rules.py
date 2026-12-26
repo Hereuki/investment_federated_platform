@@ -61,6 +61,9 @@ def test_nothing_widens_a_container(rendered):
 
 
 def test_every_running_service_has_a_memory_limit_and_log_rotation(rendered):
+    # With test_no_bind_mount_and_no_docker_socket, and the networks and mounts of each service
+    # through the table (test_matches_topology.py): JPF-07 (job-preflight.md) and JVI-06
+    # (job-volumes-init.md), the jobs' own definitions in the Compose files.
     for name, service in rendered.services.items():
         assert re.fullmatch(r"[1-9][0-9]*m", service["mem_limit"]), name
         options = service["logging"]["options"]

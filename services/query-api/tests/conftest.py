@@ -84,6 +84,7 @@ ENV_OF_MODE = {
         # contract without its setting is on ontop (api/query-api.md 3).
         "QUERY_ENGINE_RESEARCH": "neo4j",
         "QUERY_ENGINE_RISK": "neo4j",  # branch 49: Risk switched
+        "QUERY_ENGINE_CLIENT": "neo4j",  # branch 50: Client switched
     },
     "steward": {
         **_SHARED,
@@ -904,15 +905,17 @@ class Instance:
 def instance(agents_env, tmp_path, real_opa, monkeypatch):
     """The agents instance as app.startup builds it, with the stand-ins and the real opa.
 
-    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and Risk's builds. Since branch 49
-    the topology puts Risk on Neo4j (agents_env), so this world sets QUERY_ENGINE_RISK=ontop to
-    keep testing the Ontop engine, which the contracts not yet switched (client, trading, ops)
-    use until branch 54. Risk on Neo4j is tested by test_neo4j.py (Neo4jWorld)."""
+    The Ontop path: its stand-ins are an Ontop slot (FakeSlot) and the builds of Risk and Client.
+    Since branches 49 and 50 the topology puts both on Neo4j (agents_env), so this world sets
+    QUERY_ENGINE_RISK and QUERY_ENGINE_CLIENT to ontop to keep testing the Ontop engine, which the
+    contracts not yet switched (trading, ops) use until branch 54. Risk on Neo4j is tested by
+    test_neo4j.py (Neo4jWorld)."""
     from fastapi.testclient import TestClient
 
     from ifp_common.http import ServiceClient
 
     monkeypatch.setenv("QUERY_ENGINE_RISK", "ontop")
+    monkeypatch.setenv("QUERY_ENGINE_CLIENT", "ontop")
 
     keys = KeyVolume(str(tmp_path / "keys"))
     creds = str(tmp_path / "build-creds")

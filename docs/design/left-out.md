@@ -340,8 +340,8 @@ compliance before real data.
     each; 36,672 MiB standing per cell, 1,408 MiB global; **the ceiling 74,752 MiB (73.0 GiB), which the
     limits of the default start fill exactly**; `preflight` warns below 73 GB of memory or 5 processors.
     **Measured on the clean run of branch 55** (`docs/runbook.md`): memory in use at rest after the start
-    <<MEASURE: docker stats sum of the default start at rest, MiB, and its share of 74,752>>; the highest
-    sum seen during the gate <<MEASURE: peak sum during builds and answers, MiB>>; the largest Neo4j slot
+    42,706 MiB (57% of 74,752); the highest
+    sum seen during the gate 46,003 MiB (62%, during the browser suite with the real model; `docker stats` every 20 s); the largest Neo4j slot
     on the stack 1,895 MiB at its peak (cgroup `memory.peak`, page cache included) against its 2,048, the
     loaded slots 1,816 to 1,895, an idle spare 48; the steward instances: each active copy 996 to 1,041 MiB
     against 1,152, at rest and after the barrier suite alike, each standby 39 to 44 MiB until it loads (no

@@ -1280,7 +1280,13 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Acceptance checks**: the definition of done, item by item, items 13 to 15 included;
   `python tools/test_inventory.py` lists no case without a test, apart from those left out on purpose.
 - **Merge gate**: the definition of done.
-- **Status**: planned.
+- **Status**: done, milestone N2 (27 Dec 2026: the clean install from `main` after the merge of 53 to 55: nothing of the
+  project left, the pulls, the no-cache build (182 s), the one command with the default route and no key (welcome
+  exited 0 after 1,146 s, 8 of 8 per cell), the welcome check with the 16 logins, the real-model suites, contract
+  tests 9/9 per cell, the second start (185 s; builds, keys and the audit chain kept), the hosted path with the fake
+  key (68 ok) and without a key, `tools/dod_check.sh` all passed; the gate of 53 and 54 on the same commits; figures
+  in `docs/runbook.md` 3.0, 3.6 and 4.1; fixes found: the steward instances detached (JWL-08), the hosted check's
+  LLM-20 and LLM-24 after branch 39, `dod_check.sh` failing when git cannot read the repository).
 
 **Next, after phase H (not part of it)**: left-out item 25, follow-ups answered from the conversation (decided
 2026-12-25). Today a follow-up that only the chat history could answer is refused `no_approved_query`. It needs

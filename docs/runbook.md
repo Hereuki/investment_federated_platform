@@ -1,11 +1,13 @@
 # Runbook
 
 How to start, stop, reset and check the platform, and what it measured on a clean machine. Written
-in branch 37 (`feat/proof-clean-run-and-runbook`), the last branch of the first build. Every figure
-on this page was measured on the machine below on 2026-12-24; nothing on this page is an estimate.
+in branch 37 (`feat/proof-clean-run-and-runbook`), the last branch of the first build, and measured
+again in branch 55 (`feat/proof-neo4j-clean-run`) after the move to Neo4j. Every figure on this page
+was measured on the machine below, on 2026-12-24 (branch 37) or 2026-12-25 to 27 (branches 40 and
+55); nothing on this page is an estimate.
 
-**The machine.** 12 processors, about 63 GB of memory for Docker (62.7 GB as `preflight` reads
-it), Windows 11 Enterprise with Docker Desktop (WSL 2 back end, kernel 6.6.87), Docker Engine
+**The machine.** 12 processors, about 63 GB of memory for Docker in branch 37 (62.7 GB as `preflight`
+reads it) and 82.5 GB in branch 55, Windows 11 Enterprise with Docker Desktop (WSL 2 back end, kernel 6.6.87), Docker Engine
 29.10.2, Docker Compose v5.8.1. One copy of the platform at a time unless a figure says otherwise.
 
 ## 1. Start, stop, reset
@@ -71,6 +73,45 @@ failed (found on the clean run: ACL-09 of the hosted check). Only `tests/wall/ho
 `tests/wall/check.sh --hostile`) starts it, after stopping the real agent, and removes it at the end.
 
 ## 3. Measured figures
+
+### 3.0 The clean install of branch 55 (Neo4j only), 2026-12-27
+
+Measured on the machine above with Docker's memory raised to 82.5 GiB (`docker info`; `preflight`:
+"Docker has 82.5 GB of memory, 870.2 GB of free disk, 12 processors. The platform needs 73 GB of
+memory, 30 GB of free disk and 5 processors. OK."), from `main` after the merge of branches 53 to 55.
+The run started from nothing: `docker compose --profile test --profile hostile down -v` (every volume,
+the downloaded models too), every `ifp/*` image and every pinned third-party image of the platform
+removed, no container of the project left (`neo4j` and `pgvector` stayed: another project on the
+machine uses them). Then the pulls, `docker compose --profile test build --no-cache`, and the one
+command with the default route and no key.
+
+| Figure | Measured |
+|---|---|
+| Pulls: the ten pinned third-party images (Kafka, Caddy, llama.cpp, text-embeddings-inference, Neo4j 5.26.35, Node, OPA, pgvector, Python, Keycloak) | 74 s in all (llama.cpp 25 s, text-embeddings-inference 17 s, Kafka 16 s, the others 2 to 3 s: layers shared with other images on the machine were not fetched again); 3.74 GB of images added |
+| The build, no cache, profile `test` | 42 in-house images in **182 s**; 1.82 GB of images added. `ifp/neo4j-slot` (Neo4j, GDS and the supervisor; the slots and the steward instances) 1.18 GB, `ifp/e2e` 1.43 GB, `ifp/keycloak` 757 MB, `ifp/postgres` 691 MB, the Python images 247 to 329 MB on the shared 247 MB base |
+| **Cold start**: `docker compose up --build -d`, until `welcome` exited 0 | **1,146 s** (19 min 6 s); banner EU 8 of 8, US 8 of 8 live; local model ready, hosted model not configured; 106 containers running |
+| of which the model download (`model-fetch`) | 246 s |
+| of which the synthetic data and the first load (`seed-data-eu`, `ingest-batch-eu`) and the two steward loaders | 2 s, 11 s, 3 s |
+| of which the sixteen first builds (`first-builds-eu` and `-us` in parallel, after the models; each select, export, import, FastRP, two JVM starts, publish tests) | **833 s** (EU) and 823 s (US); 16 of 16 live |
+| From nothing: pulls + build + cold start | 74 + 182 + 1,146 s = **23.4 minutes** |
+| Memory in use at rest, a minute after the cold start (`docker stats`, 106 containers) | **42,706 MiB**, 57% of the 74,752 MiB ceiling |
+| Memory in use at its highest (`docker stats` every 20 s, during the browser suite with the real model, section 4.1) | **46,003 MiB**, 62% of the ceiling; no container OOM-killed or restarted |
+| Disk after the cold start (`docker system df -v`) | the 61 volumes of the project 16.8 GB (the models 2.6 GB, the two Kafka logs 1.1 GB each, each Neo4j instance holding a build or a copy about 0.5 GB with its preallocated transaction logs); images 5.6 GB added (3.74 pulled, 1.82 built); containers' own layers about 0.2 GB: **about 22.6 GB**, under the stated 30 GB (the build cache not counted: it grows with every rebuild until `docker builder prune`) |
+| The welcome check at once after the cold start (JWL-08 to JWL-12; JWL-10 signs in all 16 printed logins) | all ok (234 s) |
+| `tests/local-model/checks/stack_check.sh` (default route) | no FAIL: the slice question answered and verified in 55.0 s; ten warm turns, slowest 12.0 s (mark 30 s); local-llm-eu at its 3,584 MiB limit with the model's page cache, nothing killed (232 s) |
+| `agents/_runtime/checks/teams/answers_check.sh` | no FAIL (199 s) |
+| `contract-tests-eu`, `-us` | all hold, ok 9 each (19, 20 s) |
+| audit verify, both cells | intact |
+| `sh tools/dod_check.sh` (items 10 and 13, the runtime part included) | all checks passed: no Ontop image, container or file; every live build in a Neo4j slot (11 s) |
+| No volume refused a container (JVI-07); new public keys after `down -v` (JKI-11) | 0 "permission denied" lines; the keys differ |
+| **The second start**: `docker compose down` (62 s), `docker compose up -d` until welcome exits 0, then the welcome check | welcome exited 0 after 185 s; the welcome check all ok, nothing after the banner (the steward instances detached, JWL-08); audit verify intact in both cells (62 + 185 + 310 s) |
+| The hosted path: the fake key, `--profile test up -d` with the stub route (134 s), then `services/llm-gateway/checks/hosted_stack_check.sh` | all checks ok (68 ok, 1 xfail for the US cell); first run 2 FAIL in the check itself: LLM-20 and LLM-24 still expected an answer from a reply without a tool call, which branch 39 refuses (`no_approved_query`); the check corrected |
+| Without a key (stub route): `hosted_stack_check.sh` (LLM-16) | all checks ok: the hosted route "not configured", nothing reaches the proxy or the fake |
+| Back to the default start (no key, no test profile) | welcome exited 0 after 185 s; 8 of 8 live per cell; 106 containers, none unhealthy |
+
+The first builds dominate the start: sixteen builds, each with two JVM starts of a Neo4j slot with GDS
+(section 3.6), where the Ontop builds of branch 37 took 139 s for all sixteen. The tables 3.1 to 3.5
+below are branch 37's run (Ontop), kept as its record.
 
 All on 2026-12-24, on the machine above, with `docker compose -p ifp-main` (section 1). The run
 started from nothing: `docker compose --profile test down -v` (every volume, the downloaded models
@@ -314,7 +355,7 @@ ATR-05 on the real model, then the stub again:
 | audit verify, both cells | intact (EU 5,391 events, US 2,661; findings 0) | - |
 | `docker compose --profile test run --rm e2e` (both cells; WEB-12: all 20 people ask their agent, the real model) | 51 passed, 5 skipped, 1 xfailed | 831 s |
 | **the second start (definition of done, item 12)**: `docker compose down`, `docker compose up -d`, until welcome exits 0 | live builds identical before and after (17); every slot resumed its build (17 `slot_resumed`, ONT-89); public keys unchanged (JKI-10); audit verify intact in both cells (EU 6,269 events, US 3,199) | 56 + 192 s |
-| the welcome check after that start | JWL-08 FAIL: the steward instances load their copy again (about 220 s) and wrote their `steward_load_ready` line after the banner; fixed (`attach: false`, as the slots) and passed on the clean install (section 4.1, below) | 312 s |
+| the welcome check after that start | JWL-08 FAIL: the steward instances load their copy again (about 220 s) and wrote their `steward_load_ready` line after the banner; fixed (`attach: false`, as the slots) and passed on the clean install (section 3.0) | 312 s |
 
 The four steward instances per cell, read by `docker stats` during the run: each active copy 996 to
 1,024 MiB of its 1,152 MiB limit, at rest and after the barrier suite alike; each standby 39 MiB until it

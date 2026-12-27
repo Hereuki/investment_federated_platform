@@ -13,6 +13,12 @@ the person's roles): those with a live view, or all of them for a fixed time pai
   embedding server cannot be reached, the first candidate (`role_default`).
 
 The example questions are embedded once and kept; the person's question is never kept.
+
+Branch 56b (docs/contracts/query-plans.md; api/ask-service.md 5.6): `candidates(agent, scope,
+question)` ranks the chosen agent's routing questions by the same similarity and gives the
+operations of the three closest (distinct, never semantic_search or query_plan). The gateway
+offers them to the model in the fallback of a guided run. Names only; [] when the embedding
+server cannot be reached.
 """
 
 from __future__ import annotations
@@ -24,6 +30,8 @@ from dataclasses import dataclass
 from app.generated import Release
 
 Embed = Callable[[list[str]], Awaitable[list[list[float]] | None]]
+# The fallback offers these itself (api/llm-gateway.md 5.4): never a candidate.
+EXCLUDED_CANDIDATES = frozenset({"semantic_search", "query_plan"})
 
 
 @dataclass(frozen=True)
@@ -48,22 +56,46 @@ class Router:
         self.embed = embed
         self.min_similarity = min_similarity
         self._examples: dict[tuple[str, str], list[list[float]]] = {}
+        self._operations: dict[tuple[str, str], list[str]] = {}
 
     async def _example_vectors(self, agent: str, scope_slug: str) -> list[list[float]] | None:
         key = (agent, scope_slug)
         if key in self._examples:
             return self._examples[key]
         contract = self.release.agent(agent)
-        texts = [entry["question"] for entry in contract.entries("routing", self.cell, scope_slug)] if contract else []
-        texts = [text for text in texts if isinstance(text, str) and text.strip()][:32]
+        entries = contract.entries("routing", self.cell, scope_slug) if contract else []
+        entries = [entry for entry in entries
+                   if isinstance(entry.get("question"), str) and entry["question"].strip()][:32]
+        texts = [entry["question"] for entry in entries]
         if not texts:
             self._examples[key] = []
+            self._operations[key] = []
             return []
         vectors = await self.embed(texts)
         if vectors is None:
             return None  # not kept: asked again next time
         self._examples[key] = vectors
+        self._operations[key] = [str((entry.get("expect") or {}).get("operation") or "") for entry in entries]
         return vectors
+
+    async def candidates(self, agent: str, scope_slug: str, question: str, k: int = 3) -> list[str]:
+        """The operations of the k routing questions closest to the question (distinct)."""
+        examples = await self._example_vectors(agent, scope_slug)
+        if not examples:
+            return []
+        asked = await self.embed([question])
+        if not asked:
+            return []
+        operations = self._operations.get((agent, scope_slug), [])
+        ranked = sorted(range(len(examples)), key=lambda i: -cosine(asked[0], examples[i]))
+        out: list[str] = []
+        for index in ranked:
+            name = operations[index] if index < len(operations) else ""
+            if name and name not in out and name not in EXCLUDED_CANDIDATES:
+                out.append(name)
+            if len(out) == k:
+                break
+        return out
 
     async def choose(self, scope_slug: str, question: str, candidates: list[str]) -> Choice | None:
         if not candidates:

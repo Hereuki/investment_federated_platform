@@ -30,6 +30,16 @@ from app.generated import AgentFiles
 
 STATUSES = ("open", "final", "refused", "failed", "cancelled")
 NOTHING_FOUND = "Nothing was found in this view."
+PLAN_TOOL = "query_plan"
+SEARCH_TOOL = "semantic_search"
+# The note a model is shown when a guided run falls back to model steps (docs/contracts/query-plans.md,
+# api/llm-gateway.md 5.4; branch 56b). Fixed text: never the question, never a value.
+FALLBACK_NOTE = (
+    "No approved operation was chosen for this question by its words. If one of the listed operations "
+    "answers the question exactly, call it. Otherwise call query_plan with a plan that uses only the listed "
+    "classes, relations and properties. Ids of entities come from earlier facts or from semantic_search. "
+    "Then answer from the facts only, citing them."
+)
 _REF = re.compile(r" ?\[F(\d+)\]")
 
 
@@ -77,6 +87,7 @@ class Result:
     envelope: dict | None  # verified wire form
     error_code: str | None
     operation: str | None
+    error_reason: str | None = None  # plan_invalid only: one word of the plan checks (branch 56b)
 
 
 @dataclass
@@ -111,6 +122,23 @@ class Run:
     audit_refs: list[str] = field(default_factory=list)
     ended_at: float | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # The fallback of a guided run (branch 56b): candidates given at open (ranked by ask-service),
+    # whether the run fell back, at which step, and how many model steps it may take.
+    candidates: list = field(default_factory=list)
+    fallback: bool = False
+    fallback_from_step: int = 0
+    plan_steps: int = 3
+
+    @property
+    def mode(self) -> str:
+        """`model` while a guided run is in its fallback; otherwise the route's plan mode."""
+        return "model" if self.fallback else self.route.plan_mode
+
+    def fallback_allowed(self) -> bool:
+        return self.route.plan_mode == "guided" and self.plan_steps > 0 and self.agent.tool(PLAN_TOOL) is not None
+
+    def fallback_steps_left(self) -> int:
+        return self.plan_steps - (self.steps - self.fallback_from_step)
 
     # ------------------------------------------------------------------ facts and references
 
@@ -184,17 +212,28 @@ class Run:
         }).decode("utf-8")
 
     @staticmethod
-    def refused_text(code: str) -> str:
-        return f"the operation was refused: {code}"
+    def refused_text(code: str, reason: str | None = None) -> str:
+        return f"the operation was refused: {code}" + (f" ({reason})" if reason else "")
 
     def tools(self) -> list[dict]:
+        if self.fallback:
+            # The fallback offers the candidates, semantic_search and query_plan; its last step none,
+            # so the model answers from the facts it has (api/llm-gateway.md 5.4).
+            if self.fallback_steps_left() <= 1:
+                return []
+            names = list(dict.fromkeys(list(self.candidates) + [SEARCH_TOOL, PLAN_TOOL]))
+            by_name = {tool.name: tool for tool in self.agent.tools}
+            return [by_name[name].as_listed() for name in names if name in by_name]
         if self.route.plan_mode != "model":
             return []
         return [tool.as_listed() for tool in self.agent.tools]
 
+    def offered(self) -> set[str]:
+        return {tool["name"] for tool in self.tools()}
+
     def _result_block(self, result: Result) -> dict:
         content = self.envelope_text(result.envelope) if result.envelope is not None \
-            else self.refused_text(result.error_code)
+            else self.refused_text(result.error_code, result.error_reason)
         return {"type": "tool_result", "tool_use_id": result.request_id, "content": content}
 
     def messages(self, *, extra_results: list[Result] | None = None) -> list[dict]:
@@ -205,17 +244,19 @@ class Run:
             out.append({"role": "user", "content": content})
             out.append({"role": "assistant", "content": [{"type": "text", "text": turn.answer}]})
         question = [{"type": "text", "text": self.question}]
-        guided = list(self.guided_results) + (list(extra_results or []) if self.route.plan_mode == "guided" else [])
+        guided = list(self.guided_results) + (list(extra_results or []) if self.mode == "guided" else [])
         for result in guided:
             question.append({"type": "text", "text": self.envelope_text(result.envelope) if result.envelope is not None
                              else self.refused_text(result.error_code)})
+        if self.fallback:
+            question.append({"type": "text", "text": FALLBACK_NOTE})
         out.append({"role": "user", "content": question})
         # Each round: what the model wrote, then either the results of its tool requests (all
         # of one step in one user message) or the gateway's note that the output was unusable.
         for number, round_ in enumerate(self.rounds):
             out.append({"role": "assistant", "content": list(round_["blocks"])})
             results = list(round_["results"])
-            if number == len(self.rounds) - 1 and extra_results and self.route.plan_mode == "model":
+            if number == len(self.rounds) - 1 and extra_results and self.mode == "model":
                 results = results + list(extra_results)
             if round_.get("feedback"):
                 out.append({"role": "user", "content": list(round_["feedback"])})
@@ -230,6 +271,10 @@ class Run:
         tools = self.tools()
         if tools:
             body["tools"] = tools
+            if self.fallback and self.steps == self.fallback_from_step and self.route.route == "local":
+                # The first fallback step must name a tool: the local server's grammar then holds the
+                # reply to the listed schemas (query-plans.md 6). The hosted route is never in a fallback.
+                body["tool_choice"] = "required"
         return body
 
     def prompt_chars(self, *, extra_results: list[Result] | None = None, history: list[HistoryTurn] | None = None) -> int:

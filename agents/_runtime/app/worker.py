@@ -18,7 +18,9 @@ The run loop:
   parameters given; hand every result back under its request id; repeat until `final` or
   `refused`. A requested tool that is not in the contract is never called: the run ends.
 - `guided`: choose the operations (app.plan), call them, hand every result back with
-  `request_id` null before the first step, then ask for one step: the answer.
+  `request_id` null before the first step, then ask for one step: the answer. When nothing was
+  chosen the gateway may answer that step with tool requests instead (the fallback of branch 56b,
+  docs/contracts/query-plans.md): the run then goes on as `model` does, within max_steps.
 
 The runtime never changes an envelope, never builds a prompt, and never sends the question or
 any text to the gateway.
@@ -66,6 +68,7 @@ class Run:
         self._emit = emit
         self.steps = 0
         self.operations = 0
+        self.fallback = False   # a guided run in the gateway's fallback (branch 56b)
 
     # ---------------------------------------------------------------- events
 
@@ -121,7 +124,7 @@ class Run:
                 try:
                     await self._hand([item])
                 except CalleeError:
-                    if self.plan_mode == "guided":
+                    if self.plan_mode == "guided" and not self.fallback:
                         return  # what did not fit is not used; the gateway decides the rest
                     await self._hand([{"request_id": item["request_id"], "envelope": None,
                                        "error_code": "transcript_too_large"}])
@@ -152,14 +155,21 @@ class Run:
             return "final"
         if answer["kind"] == "refused":
             return "refused"
-        raise RunEnded("agent_error")  # a guided run is never asked for tools
+        if results or answer["kind"] != "tool_requests":
+            raise RunEnded("agent_error")  # a guided run that looked something up is never asked for tools
+        # The gateway's fallback (branch 56b): nothing was chosen, the model asks for operations.
+        self.fallback = True
+        return await self.model(first=answer)
 
-    async def model(self) -> str:
+    async def model(self, first: dict | None = None) -> str:
         while True:
-            if self.steps >= self.team.max_steps:
-                raise RunEnded("step_limit_reached")  # agent.yaml max_steps
-            self.stage("calling_model")
-            answer = await self.step()
+            if first is not None:
+                answer, first = first, None
+            else:
+                if self.steps >= self.team.max_steps:
+                    raise RunEnded("step_limit_reached")  # agent.yaml max_steps
+                self.stage("calling_model")
+                answer = await self.step()
             if answer["kind"] == "final":
                 return "final"
             if answer["kind"] == "refused":
@@ -191,7 +201,10 @@ class Run:
 
 
 def _item(request_id: str | None, outcome: Outcome) -> dict:
-    return {"request_id": request_id, "envelope": outcome.envelope, "error_code": outcome.error_code}
+    item = {"request_id": request_id, "envelope": outcome.envelope, "error_code": outcome.error_code}
+    if outcome.error_reason is not None:
+        item["error_reason"] = outcome.error_reason   # plan_invalid: shown to the model (branch 56b)
+    return item
 
 
 async def run(start: dict, emit, *, gateway_transport=None, query_transport=None, mcp_http=None) -> None:

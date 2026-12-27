@@ -570,3 +570,32 @@ def test_the_token_s_time_mode_picks_the_routing_entry_written_for_it(world):
         assert status == 200 and done(events)["outcome"] == "final", events
         assert [(c["operation"], c["parameters"]) for c in world.query.calls] == [
             (operation, {"portfolio": "PRT-EU-M001"})], world.query.calls
+
+
+# ------------------------------------------------------------------ branch 56b: the fallback of a guided run (ART-46, ART-47)
+
+
+def test_art46_a_guided_run_that_chose_nothing_follows_the_gateways_fallback(world):
+    """api/agent-runtime.md 7 (branch 56b): nothing chosen, nothing handed back; the one step comes
+    back with a tool request (query_plan); the runtime calls it, hands it back under its request id
+    and asks for the next step, which answers."""
+    plan = {"start": {"class": "Portfolio"}, "limit": 10}
+    claims, events, _ = world.run("List all the portfolios please", script=[
+        tool_requests(("query_plan", plan)), FINAL])
+    assert names(events) == [("status", "started"), ("status", "planning"), ("status", "writing_answer"),
+                             ("status", "calling_operation"), ("tool", "ok"), ("status", "handing_back"),
+                             ("status", "calling_model"), ("done", "final")]
+    assert world.query.calls == [{"surface": "rest", "operation": "query_plan", "parameters": plan}]
+    assert world.gateway.bodies() == [{}, {"results": [{"request_id": "toolu_01", "envelope": world.query.returned[0],
+                                                        "error_code": None}]}, {}]
+    assert done(events)["outcome"] == "final" and done(events)["steps"] == 2
+
+
+def test_art47_plan_invalid_is_handed_back_with_its_reason(world):
+    world.query.refuse["query_plan"] = (422, "plan_invalid")
+    world.query.refuse_detail = {"reason": "unknown_property"}
+    claims, events, _ = world.run("List all the portfolios please", script=[
+        tool_requests(("query_plan", {"start": {"class": "Portfolio"}})), FINAL])
+    handed = world.gateway.bodies()[1]["results"][0]
+    assert handed["error_code"] == "plan_invalid"
+    assert handed.get("error_reason") == "unknown_property"

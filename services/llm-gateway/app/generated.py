@@ -105,6 +105,9 @@ class Release:
     folder: str = GENERATED_DIR
     # local_facts_per_envelope, local_results_reserve_chars, local_prompt_budget_chars
     caps: dict = field(default_factory=dict)
+    # caps.query_plan_steps (branch 56b): the fallback steps of a guided run; 0 when the policy data
+    # does not name it (an older release: no fallback).
+    plan_steps: int = 0
 
     @classmethod
     def load(cls, folder: str = GENERATED_DIR) -> "Release":
@@ -167,8 +170,11 @@ class Release:
                 agent=agent, contract=contract_name,
                 instructions=text_raw.decode("utf-8", errors="strict") if text_raw is not None else None,
                 instructions_sha256=sha, registered=registered, tools=tools)
+        raw_steps = ((policy.get("ifp") or policy).get("caps") or {}).get("query_plan_steps", 0) \
+            if isinstance(policy, dict) else 0
+        plan_steps = raw_steps if isinstance(raw_steps, int) and not isinstance(raw_steps, bool) and 0 <= raw_steps <= 6 else 0
         return cls(document=document, agents=agents, scopes=scopes, policy_data_ok=policy_data_ok, folder=folder,
-                   caps=caps)
+                   caps=caps, plan_steps=plan_steps)
 
     def ready(self) -> bool:
         """The ready check "generated" (6.7): every agent's instructions and tool list are

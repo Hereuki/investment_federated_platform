@@ -30,6 +30,7 @@ import httpx
 from fastapi import APIRouter, Depends, FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from ifp_common import query_plan
 from ifp_common.app import create_app
 from ifp_common.assertion import Caller, require_caller
 from ifp_common.audit import AuditClient
@@ -47,7 +48,7 @@ from app.config import Settings
 from app.generated import Release
 from app.routing import LOCAL_MODEL_NAME, STUB_MODEL_NAME, Decision, Router, model_input, no_model
 from app.schema import check as check_schema
-from app.transcript import HistoryTurn, Result, RouteInfo, Run, ToolRequest
+from app.transcript import PLAN_TOOL, SEARCH_TOOL, HistoryTurn, Result, RouteInfo, Run, ToolRequest
 
 AUDIENCE = "llm-gateway"
 CALLERS = {
@@ -75,6 +76,8 @@ OPERATION_CODES = frozenset({
     "session_state_unavailable", "query_api_unavailable", "xregion_broker_unavailable",
     # api/agent-runtime.md, 7
     "xregion_leg_unknown", "transcript_too_large",
+    # docs/contracts/query-plans.md, 9 (branch 56b)
+    "plan_invalid",
 })
 OPERATION_FAILED = "operation_failed"
 
@@ -196,6 +199,9 @@ class OpenBody(Strict):
     history: Annotated[list[HistoryItem], Field(max_length=5)]
     build: BuildStamp
     accept_model_routes: Annotated[list[Literal["local", "hosted"]], Field(min_length=1, max_length=2)]
+    # Branch 56b: up to three operations of the agent, ranked by ask-service by embedding, offered in
+    # the fallback of a guided run (api/llm-gateway.md 5.4). Names only, never text.
+    candidates: Annotated[list[Annotated[str, Field(min_length=1, max_length=128)]], Field(max_length=3)] = []
 
 
 class StepBody(Strict):
@@ -206,6 +212,8 @@ class ResultItem(Strict):
     request_id: Annotated[str, Field(min_length=1, max_length=128)] | None
     envelope: dict | None
     error_code: Annotated[str, Field(min_length=1, max_length=2000)] | None
+    # Branch 56b: with error_code plan_invalid, the reason (a word of the plan checks), shown to the model.
+    error_reason: Annotated[str, Field(min_length=1, max_length=64)] | None = None
 
 
 class ToolResultsBody(Strict):
@@ -375,6 +383,10 @@ async def open_run(body: OpenBody, request: Request,
     if agent is None or not agent.registered or agent.contract != claims.contract:
         log_event("instructions_unregistered", "error", agent=claims.agent)
         raise await refuse(IfpError(503, "instructions_unregistered", UNREGISTERED_MESSAGE))
+    # The candidates: operations of the agent's contract, never a platform operation of the fallback itself.
+    if len(set(body.candidates)) != len(body.candidates) or any(
+            agent.tool(name) is None or name in (PLAN_TOOL, SEARCH_TOOL) for name in body.candidates):
+        raise await refuse(invalid())
     # 4: the history envelopes.
     try:
         turns = _verify_history(rt, claims, body.history)
@@ -400,7 +412,8 @@ async def open_run(body: OpenBody, request: Request,
     run = Run(run_id=claims.run, sid=claims.sid, claims=claims, agent=agent, question=body.question,
               build=body.build.model_dump(), history=[], history_stamps=history_stamps, route=info,
               rule=decision.rule, decision_id=decision.decision_id, opened_ref="",
-              facts_per_envelope=rt.release.caps["local_facts_per_envelope"])
+              facts_per_envelope=rt.release.caps["local_facts_per_envelope"],
+              candidates=list(body.candidates), plan_steps=int(rt.release.plan_steps))
     # 7: the local route keeps the newest history turns that fit; too much history is never a refusal.
     kept = list(turns)
     if info.route == "local":
@@ -446,13 +459,14 @@ def _unusable(run: Run, output: ModelOutput) -> str | None:
     if output.kind == "cut_off":
         return "the output was cut off by the token limit"
     if output.kind == "tool_requests":
-        if run.route.plan_mode != "model":
+        if run.mode != "model":
             return "no operation may be asked for in this run"
         if not output.tool_calls:
             return "no operation was named"
+        offered = run.offered()
         for call in output.tool_calls:
             tool = run.agent.tool(call.get("name"))
-            if tool is None:
+            if tool is None or call.get("name") not in offered:
                 return "an operation that is not in the contract was asked for"
             if not isinstance(call.get("input"), dict) or check_schema(call["input"], tool.input_schema) is not None:
                 return "the parameters of an operation do not fit its schema"
@@ -582,9 +596,16 @@ async def next_step(run_id: str, body: StepBody, request: Request,
                       route=run.route.route, rule=decision.rule, available=available)
             raise no_model(ref)
         step_no = run.steps + 1
-        if run.route.plan_mode == "guided" and not run.looked_up():
-            # The agent chose no operation: nothing was looked up, so no model is asked (branch 39).
-            return await _nothing_looked_up(rt, run, step_no)
+        if run.route.plan_mode == "guided" and not run.looked_up() and not run.fallback:
+            if not run.fallback_allowed():
+                # The agent chose no operation: nothing was looked up, so no model is asked (branch 39).
+                return await _nothing_looked_up(rt, run, step_no)
+            # Branch 56b (api/llm-gateway.md 5.4): the fallback; the model may use one of the
+            # candidates or write a query plan, in at most caps.query_plan_steps steps.
+            run.fallback = True
+            run.fallback_from_step = run.steps
+            log_event("run_fallback", ids={"run_id": run.run_id}, step_no=step_no, candidates=len(run.candidates),
+                      plan_steps=run.plan_steps)
         output = await _model_call(rt, run, request, decision, step_no, resident, synthetic)
         why = _unusable(run, output)
         if why is not None:  # told once inside the transcript, asked again within the same step
@@ -674,7 +695,7 @@ def _check_results(rt: Runtime, run: Run, claims: SessionClaims, items: list[Res
             seen_envelopes.add(envelope_id)
             new_envelopes += 1
             operation = body["operation"].get("name")
-        if run.route.plan_mode == "model":
+        if run.mode == "model":
             asked = run.outstanding.get(item.request_id) if item.request_id is not None else None
             if asked is None or item.request_id in seen_requests:
                 raise IfpError(409, "tool_request_unknown", UNKNOWN_REQUEST_MESSAGE)
@@ -690,8 +711,9 @@ def _check_results(rt: Runtime, run: Run, claims: SessionClaims, items: list[Res
         if len(run.accepted) + new_envelopes > settings.max_envelopes_per_run:
             raise IfpError(409, "envelope_limit_reached", ENVELOPE_LIMIT_MESSAGE)
         error_code = _code_of(item.error_code) if item.error_code is not None else None
+        reason = item.error_reason if error_code == "plan_invalid" and item.error_reason in query_plan.REASONS else None
         results.append(Result(request_id=item.request_id, envelope=item.envelope, error_code=error_code,
-                              operation=operation))
+                              operation=operation, error_reason=reason))
     return results
 
 
@@ -726,7 +748,7 @@ async def tool_results(run_id: str, body: ToolResultsBody, request: Request,
                 del run.refs[fact.fact_id]
             del run.facts[facts_before:]
             error = IfpError(413, "transcript_too_large", TOO_LARGE_MESSAGE)
-            if run.route.plan_mode == "guided" and len(results) == 1 and not run.accepted:
+            if run.mode == "guided" and len(results) == 1 and not run.accepted:
                 # Not even one result fits: nothing can be answered (6.4; api/agent-runtime.md, 7).
                 await close_run(rt, run, "failed", outcome="error", reason_code="transcript_too_large",
                                 failure_code="transcript_too_large")
@@ -738,7 +760,7 @@ async def tool_results(run_id: str, body: ToolResultsBody, request: Request,
             else:
                 run.operation_errors.append({"request_id": result.request_id, "operation": result.operation,
                                              "error_code": result.error_code})
-            if run.route.plan_mode == "model":
+            if run.mode == "model":
                 run.rounds[-1]["results"].append(result)
                 run.outstanding.pop(result.request_id, None)
             else:

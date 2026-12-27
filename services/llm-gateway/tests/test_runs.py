@@ -742,6 +742,7 @@ def test_the_sweep_forgets_finished_runs_after_run_keep_seconds(make_gateway):
     from app.api import sweep
 
     gw = make_gateway(RUN_KEEP_SECONDS="1")
+    gw.rt.release.plan_steps = 0   # no fallback (branch 56b): the step ends the run
     token, claims = opened(gw)
     gw.step(token, claims)
     gw.run(claims).ended_at -= 5
@@ -875,7 +876,9 @@ def test_llm_33_logs_hold_no_question_prompt_answer_or_fact_value(gw, capsys):
 
 def test_no_approved_query_guided_a_step_with_nothing_handed_back_calls_no_model(gw):
     """6.3 (branch 39): in guided mode the agent chose no operation and handed nothing back: the
-    step is refused no_approved_query without a model call; the run ends refused."""
+    step is refused no_approved_query without a model call; the run ends refused. Since branch 56b
+    this holds when there is no fallback (caps.query_plan_steps 0, or a contract without query_plan)."""
+    gw.rt.release.plan_steps = 0
     token, claims = opened(gw)
     step = gw.step(token, claims).json()
     assert step["kind"] == "refused" and step["refusal"] == {"category": None, "code": "no_approved_query"}

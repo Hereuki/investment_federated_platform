@@ -238,6 +238,7 @@ and with what result.
 | ONT-84, ONT-85 | L1, L2 | stream-only `jaccard` and `cosine`: the count then the stream alone, `$deny` bound, no `$_graph`, nothing dropped; 413 after the count above `size_rule` or `node_cap`; 409 past the budget with nothing to drop (`test_ont84_*`). L2 on the fixture (`l2_jaccard`, `l2_cosine`, `l2_jaccard_small_rule`, `l2_jaccard_over_cap`): ISS-03's scores 500 and 333; with ISS-01 denied it is neither candidate nor neighbour; cosine over every candidate but the denied one; no open projection; 413 above the size rule and above `node_cap` (`test_05b_*`) | pass, pass |
 | ONT-86 | L1 | a null `project` outside the stream-only form (`wcc`, `louvain`, a similarity with an estimate or `$_graph`, no count, no stream): `template_malformed`; the two stream-only forms and a projected `wcc` loaded | pass |
 | ONT-83 | L1 | `export/_manifest.json` in the builder's full form loaded; `manifest.json`, or entries keyed `file`: `assignment_invalid`, check `export_manifest`, no import (`test_c5_the_manifest_is_export_manifest_json_*`) | pass |
+| ONT-89 | L1, L2 | branch 54: a restart of the container keeps the build (CPS-27). L1 `test_supervisor.py::Resume` (8 tests: the marker after step 7; resumed with no import, the `:Build` check, `ready`; no marker, a marker for another build, generation, wall scope or manifest, `export/` present but wrong or empty: `assignment_invalid`; a failing check on resume: `failed`, `build_check_failed`, not started again; a new generation after a resume and an idle assignment). L2 `l2/ont89.py` with `run.sh`: build A as generation 8, `export/` deleted, `docker restart` of the slot: `ready` again with generation 8 and build A, the same holdings, internal ids and FastRP vectors, no new `import_finished` line, one `slot_resumed`; then freed (generation 9), `/slot` empty | L1 pass; L2 pass |
 
 \* Not run in branch 42.
 
@@ -275,3 +276,14 @@ question asked for it and released it after the supervisor's confirmed end (line
 algorithm question asked for the cell lock and released it after the confirmed end: passed`); the
 lock itself is proven at L1 (`test_bld_40_*lock*`). The runner image
 (`l2/Dockerfile.builder`) now also holds `l2/templates/` for the builder side of that form.
+
+ONT-89 (branch 54, found by the branch 54 gate; run 27 Dec 2026): a restart of the container
+while a build is `ready` resumes it from the data volume (the resume marker `/slot/resume.json`,
+`api/neo4j-supervisor.md` section 5). L1 (`--target test`): Ran 81 tests, OK (the 8 `test_ont89_*`
+among them). L2 (`sh deploy/images/neo4j-slot/l2/run.sh`): Ran 22 tests OK; ONT-87 and both BLD-40
+lines passed; ONT-17 `memory.peak` 1,745,702,912 of 2,147,483,648 bytes, no OOM kill; then ONT-89:
+build A loaded as generation 8, marker written, `export/` deleted, `docker restart`: `loading`
+step 5, then `ready` with generation 8 and build A, the same answers; `import_finished` lines 6
+before and 6 after, `slot_resumed` 1: passed; freed, `/slot` empty. ONT-45, ONT-40 and ONT-42
+passed; stop exit code 0; the project removed with its volumes. ONT-89 runs after the ONT-17
+reading and before ONT-45, for the same reason as ONT-45.

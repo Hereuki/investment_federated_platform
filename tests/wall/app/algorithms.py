@@ -26,10 +26,10 @@ loop runs past the per-person cap (caps.algorithm_calls_per_person_per_hour, 30,
               code): the loop does not keep the other person out for good
       ALG-03  no turn ends in an error state other than a refusal (no `failed`)
 
-Expected to fail until integration/phase-h: the limits are branch 45's (policy/caps.yaml, OPA's
-calls per session and per person, the algorithm lock), the operation is branch 48's and the
-Research builds are on Neo4j only after branch 47's switch. Until then every case is reported
-as xfail with that reason; set ALG_GATE=1 at the integration gate to judge them for real.
+Judged for real since integration/phase-h (merged; the limits of branch 45, the operation of
+branch 48, the Research builds on Neo4j since branch 47). Until then every case was reported as
+xfail; the clean install of v1.5.0 found them passing (XPASS), so the mark is gone. ALG_GATE is
+no longer read.
 """
 
 from __future__ import annotations
@@ -46,8 +46,7 @@ QUESTION = "Which issuers are in the same supply community as Halcyon Robotics A
 # algorithm_busy, the per-session and per-person caps' 429 graph_call_cap_reached, and 409
 # operation_budget_spent (an algorithm over its budget).
 LIMIT_CODES = {"algorithm_busy", "graph_call_cap_reached", "operation_budget_spent"}
-LEFT_OUT = None if os.environ.get("ALG_GATE") == "1" else (
-    "expected to fail until integration/phase-h (limits: branch 45; operation: 48; Research on Neo4j: 47)")
+LEFT_OUT = None  # judged for real since integration/phase-h (see the module text)
 
 
 def drive() -> int:

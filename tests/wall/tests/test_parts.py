@@ -326,6 +326,11 @@ def test_the_algorithm_loop_judge_reads_the_agents_refused_operations(monkeypatc
     assert "FAIL  ALG-01" in out.getvalue(), "only the loop's own operation counts"
 
 
+def test_the_algorithm_cases_are_judged_for_real_by_default():
+    """Since integration/phase-h the ALG cases carry no expected-failure mark (v1.5.0's clean install)."""
+    assert algorithms.LEFT_OUT is None
+
+
 def test_the_loop_runs_past_the_per_person_cap():
     import pathlib
     import yaml
@@ -344,11 +349,12 @@ def test_an_empty_read_of_a_loaded_neo4j_slot_fails():
     assert "FAIL  NW-12" in text and "FAIL  NW-15" in text and "nothing read" in text
 
 
-def test_the_algorithm_loop_is_expected_to_fail_until_integration():
+def test_an_empty_algorithm_loop_fails_now_that_it_is_judged():
+    """Since integration/phase-h nothing is expected to fail: a loop that ran no turn is a FAIL, never an xfail."""
     rep, out = report()
     algorithms.judge(rep, [])
     text = out.getvalue()
-    assert "xfail ALG-01" in text and "integration/phase-h" in text and rep.failed == 0
+    assert "FAIL  ALG-01" in text and "xfail" not in text and rep.failed == 3
 
 
 def test_the_stated_limit_exempts_only_published_door_ports_from_outward_containers():

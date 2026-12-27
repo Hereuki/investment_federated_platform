@@ -1966,6 +1966,7 @@ services:
       volumes-init-eu: {condition: service_completed_successfully}
       keys-init-eu: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
 
   # [steward] service. Branch 46. The steward_ro copy of the record behind the Neo4j supervisor in
@@ -2013,6 +2014,7 @@ services:
       volumes-init-eu: {condition: service_completed_successfully}
       keys-init-eu: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
 
   # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
@@ -2061,6 +2063,7 @@ services:
       volumes-init-eu: {condition: service_completed_successfully}
       keys-init-eu: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
 
   # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
@@ -2109,6 +2112,7 @@ services:
       volumes-init-eu: {condition: service_completed_successfully}
       keys-init-eu: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "eu"}
 
   # [steward] job. Branch 46. Reads the record as steward_ro only and writes a steward copy (CSV

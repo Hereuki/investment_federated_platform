@@ -1138,6 +1138,8 @@ branch 54. The ceilings of the migration states (57,344 MiB from 44 up to 82,944
 - Every container gets 30 seconds to stop by itself; in-house services exit with code 0.
 - `opa-<cell>` is kept out of the output of a foreground `docker compose up` (`attach: false`):
   it logs two lines for every request, also for its own health check.
+- The Neo4j slots and the four steward instances of each cell are kept out of it too: on a second
+  start a steward instance loads its copy again after the welcome text is up (JWL-08, branch 55).
 - `networks: []` means no network at all; `port`, `routes` and `notes` in `topology.yaml` are
   for the reader only.
 - The fixed subnets `10.77`, `10.78` and `10.79` must be free in Docker; a start on a machine

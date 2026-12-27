@@ -26,6 +26,12 @@ tracked() { git -C "$ROOT" ls-files; }
 # Lines of tracked text files that match an extended regular expression, minus excluded paths.
 grep_tracked() { git -C "$ROOT" grep -nI -E -e "$1" 2>/dev/null | cut -c1-200; }
 
+# The static checks read git: when git cannot read the repository every search would come back
+# empty and pass, so that is a failure of its own and nothing static is judged.
+if ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  echo "FAIL 10 git cannot read the repository at $ROOT: no static check judged"; echo "dod_check: some checks FAILED"; exit 1
+fi
+
 # ---- item 10: nothing forbidden is committed ---------------------------------------------
 
 check "10 no assistant tooling, .env, .pem or .key file is tracked" \

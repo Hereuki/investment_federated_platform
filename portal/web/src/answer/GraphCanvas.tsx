@@ -30,7 +30,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
+import { messages, useLang, type Lang } from "../i18n";
 import { NODE_LOOKS } from "../theme/palette";
 import { NODE_HEIGHT, nodeKind, nodeWidth, shortLabel, type Graph, type GraphNode } from "./graph";
 
@@ -39,6 +40,7 @@ type LinkEdge = Edge<{ from: string; to: string; label: string; factor: boolean 
 
 function EntityBox({ data, width, height, selected }: NodeProps<EntityNode>) {
   const { entity } = data;
+  const kinds = messages(useLang().lang).answer.graph.kinds;
   const kind = nodeKind(entity);
   const look = NODE_LOOKS[kind];
   const style = {
@@ -58,7 +60,7 @@ function EntityBox({ data, width, height, selected }: NodeProps<EntityNode>) {
       style={style}
     >
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <span className="graph-node-kind">{look.label}</span>
+      <span className="graph-node-kind">{kinds[kind]}</span>
       <span className="graph-node-label">{shortLabel(entity.label)}</span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
@@ -88,11 +90,14 @@ function LinkLine(props: EdgeProps<LinkEdge>) {
   );
 }
 
+type FlowProps = ComponentProps<typeof ReactFlow>;
+
 const NODE_TYPES = { entity: EntityBox };
 const EDGE_TYPES = { link: LinkLine };
 
 /** Node positions from elkjs; React Flow draws the links between the handles. */
-export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges: LinkEdge[] }> {
+export async function layout(graph: Graph, lang: Lang = "en"): Promise<{ nodes: EntityNode[]; edges: LinkEdge[] }> {
+  const kindNames = messages(lang).answer.graph.kinds;
   const elk = new ELK();
   const input: ElkNode = {
     id: "root",
@@ -123,7 +128,7 @@ export async function layout(graph: Graph): Promise<{ nodes: EntityNode[]; edges
         { type: "source", position: Position.Right, x: w, y: NODE_HEIGHT / 2, width: 1, height: 1 },
       ],
       connectable: false,
-      ariaLabel: `${NODE_LOOKS[kinds.get(n.id) ?? "other"].label}: ${n.label}`,
+      ariaLabel: `${kindNames[kinds.get(n.id) ?? "other"]}: ${n.label}`,
     };
   });
   const edges: LinkEdge[] = graph.links.map((l, i) => {
@@ -160,8 +165,10 @@ export default function GraphCanvas({
   selected?: string | null;
   onSelect?: (id: string | null) => void;
 }) {
-  // The layout of one graph (by its key); a layout of another graph is not shown.
-  const key = JSON.stringify(graph);
+  const { lang } = useLang();
+  const t = messages(lang).answer.graph;
+  // The layout of one graph in one language (by its key); a layout of another graph is not shown.
+  const key = JSON.stringify({ graph, lang });
   const [result, setResult] = useState<{ key: string; laid: Awaited<ReturnType<typeof layout>> | null } | null>(null);
   // React Flow asks for a stable selection handler (a new one each render makes it loop).
   const select = useRef(onSelect);
@@ -172,7 +179,8 @@ export default function GraphCanvas({
 
   useEffect(() => {
     let live = true;
-    layout(JSON.parse(key) as Graph).then(
+    const input = JSON.parse(key) as { graph: Graph; lang: Lang };
+    layout(input.graph, input.lang).then(
       (laid) => live && setResult({ key, laid }),
       () => live && setResult({ key, laid: null }),
     );
@@ -181,12 +189,12 @@ export default function GraphCanvas({
     };
   }, [key]);
 
-  if (result?.key !== key) return <p className="graph-wait">Drawing the picture...</p>;
-  if (!result.laid) return <p className="graph-wait">The picture could not be drawn. The list below says the same.</p>;
+  if (result?.key !== key) return <p className="graph-wait">{t.drawing}</p>;
+  if (!result.laid) return <p className="graph-wait">{t.couldNotDraw}</p>;
   return (
     <figure
       className="graph"
-      aria-label={`Picture of the cited facts: ${graph.nodes.length} things and ${graph.links.length} links. Drag to move, scroll to zoom.`}
+      aria-label={t.picture(graph.nodes.length, graph.links.length)}
     >
       <ReactFlow
         key={key}
@@ -199,6 +207,7 @@ export default function GraphCanvas({
         fitView
         minZoom={0.2}
         maxZoom={3}
+        ariaLabelConfig={(t.flowLabels ?? undefined) as FlowProps["ariaLabelConfig"]}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} position="bottom-left" />

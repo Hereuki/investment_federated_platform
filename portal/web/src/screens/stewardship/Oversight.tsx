@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { NavLink, Route, Routes } from "react-router";
 import type { Me } from "../../api/generated/model";
+import { messages, useT } from "../../i18n";
 import {
   oversightDelete,
   oversightGet,
@@ -19,12 +20,12 @@ import {
 } from "../../api/relay";
 import {
   DataTable,
-  KIND_LABELS,
   ReasonSelect,
   Refusal,
-  STATUS_LABELS,
   executionText,
+  kindLabel,
   reasonLabel,
+  statusLabel,
   useRelay,
   when,
 } from "./shared";
@@ -33,23 +34,26 @@ import {
 export const ENTITY_CLASSES = ["ifp:Issuer", "ifp:Instrument", "ifp:Fund", "ifp:Portfolio", "ifp:Mandate", "ifp:Client",
   "ifp:ClientContact", "ifp:DealEvent", "ifp:Engagement", "ifp:Holding", "ifp:FactorExposure", "ifp:Person"];
 
-export const SECOND_PERSON = "A second person must decide; you cannot decide your own request.";
+/** The sentence in English (the tests look for it); the screens show it in the language in use. */
+export const SECOND_PERSON = messages("en").stewardship.oversight.secondPerson;
 
 export function Oversight({ me }: { me: Me }) {
+  const words = useT().stewardship;
+  const t = words.oversight;
   return (
     <section className="area oversight">
-      <h1>Oversight area</h1>
-      <nav className="area-menu" aria-label="Oversight screens">
-        <NavLink to="/oversight/approvals">Approval requests</NavLink>
-        <NavLink to="/oversight/restrictions">Restrictions</NavLink>
-        <NavLink to="/oversight/audit">Audit look-up</NavLink>
+      <h1>{t.title}</h1>
+      <nav className="area-menu" aria-label={t.screensLabel}>
+        <NavLink to="/oversight/approvals">{t.menuApprovals}</NavLink>
+        <NavLink to="/oversight/restrictions">{t.menuRestrictions}</NavLink>
+        <NavLink to="/oversight/audit">{t.menuAudit}</NavLink>
       </nav>
       <Routes>
-        <Route index element={<p>Choose a screen above.</p>} />
+        <Route index element={<p>{words.common.chooseScreen}</p>} />
         <Route path="approvals" element={<Approvals me={me} />} />
         <Route path="restrictions" element={<Restrictions />} />
         <Route path="audit" element={<AuditLookUp />} />
-        <Route path="*" element={<p>There is no such page.</p>} />
+        <Route path="*" element={<p>{words.common.noSuchPage}</p>} />
       </Routes>
     </section>
   );
@@ -68,6 +72,9 @@ function Approvals({ me }: { me: Me }) {
   const [results, setResults] = useState<Record<string, Decision>>({});
   const [error, setError] = useState<unknown>(null);
   const mine = (a: Approval) => a.requested_by === me.user?.sub;
+  const all = useT();
+  const words = all.stewardship;
+  const t = words.oversight.approvals;
 
   const decide = async (approvalId: string, decision: "approve" | "reject") => {
     setError(null);
@@ -93,15 +100,16 @@ function Approvals({ me }: { me: Me }) {
   const open = items.filter((a) => a.status === "pending");
   const decided = items.filter((a) => a.status !== "pending");
   const columns = [
-    { title: "Kind", render: (a: Approval) => KIND_LABELS[a.kind] ?? a.kind },
-    { title: "What", render: (a: Approval) => targetText(a) },
-    { title: "Reason", render: (a: Approval) => reasonLabel(a.reason_code) },
-    { title: "Asked", render: (a: Approval) => `${when(a.requested_at)}${mine(a) ? " (mine)" : ""}` },
-    { title: "Status", render: (a: Approval) => STATUS_LABELS[a.status] ?? a.status },
+    { title: words.common.kind, render: (a: Approval) => kindLabel(words, a.kind) },
+    { title: t.what, render: (a: Approval) => targetText(a) },
+    { title: words.common.reason, render: (a: Approval) => reasonLabel(words, a.reason_code) },
+    { title: t.asked, render: (a: Approval) => `${when(a.requested_at)}${mine(a) ? t.mine : ""}` },
+    { title: words.common.status, render: (a: Approval) => statusLabel(words, a.status) },
     {
-      title: "Result",
+      title: t.result,
       render: (a: Approval) =>
-        results[a.approval_id] ? executionText(results[a.approval_id].execution.state, results[a.approval_id].execution.code)
+        results[a.approval_id]
+          ? executionText(words, results[a.approval_id].execution.state, results[a.approval_id].execution.code)
           : "",
     },
     {
@@ -110,15 +118,15 @@ function Approvals({ me }: { me: Me }) {
         a.status === "pending" && !mine(a) ? (
           <>
             <button type="button" onClick={() => void decide(a.approval_id, "approve")}>
-              Approve
+              {t.approve}
             </button>{" "}
             <button type="button" onClick={() => void decide(a.approval_id, "reject")}>
-              Refuse
+              {t.refuse}
             </button>
           </>
         ) : mine(a) && (a.status === "pending" || a.status === "approved") ? (
           <button type="button" onClick={() => void cancel(a.approval_id)}>
-            Cancel
+            {words.common.cancel}
           </button>
         ) : (
           ""
@@ -127,18 +135,18 @@ function Approvals({ me }: { me: Me }) {
   ];
   return (
     <div>
-      <h2>Approval requests</h2>
-      <p className="second-person">{SECOND_PERSON}</p>
+      <h2>{t.title}</h2>
+      <p className="second-person">{words.oversight.secondPerson}</p>
       {error !== null && <Refusal error={error} />}
-      {list.isPending && <p>Loading...</p>}
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <>
-          <h3>Open</h3>
-          <DataTable label="Open requests" rows={open} rowKey={(a) => a.approval_id} empty="No open request."
+          <h3>{t.open}</h3>
+          <DataTable label={t.openLabel} rows={open} rowKey={(a) => a.approval_id} empty={t.openEmpty}
             columns={columns} />
-          <h3>Decided</h3>
-          <DataTable label="Decided requests" rows={decided} rowKey={(a) => a.approval_id} empty="No decided request."
+          <h3>{t.decided}</h3>
+          <DataTable label={t.decidedLabel} rows={decided} rowKey={(a) => a.approval_id} empty={t.decidedEmpty}
             columns={columns} />
         </>
       )}
@@ -150,6 +158,7 @@ function Approvals({ me }: { me: Me }) {
 function ErasureForm({ onSent }: { onSent: () => void }) {
   const [subject, setSubject] = useState("");
   const [reason, setReason] = useState("data_subject_request");
+  const t = useT().stewardship.oversight.erasure;
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const valid = /^(person:[A-Za-z0-9_.:@+=,#-]{1,180}|data_subject:[A-Za-z][A-Za-z0-9_]{0,60}\/[A-Za-z0-9_.:@+=,#-]{1,120})$/
@@ -168,24 +177,21 @@ function ErasureForm({ onSent }: { onSent: () => void }) {
   return (
     <form
       className="request-form"
-      aria-label="Request erasure for a data subject"
+      aria-label={t.title}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
       }}
     >
-      <h3>Request erasure for a data subject</h3>
-      <p>
-        After approval the stored texts about this subject can never be read again. The record that they existed
-        remains.
-      </p>
-      <label htmlFor="erasure-subject">Subject id (person:&lt;id&gt; or data_subject:&lt;Class&gt;/&lt;id&gt;)</label>{" "}
+      <h3>{t.title}</h3>
+      <p>{t.note}</p>
+      <label htmlFor="erasure-subject">{t.subject}</label>{" "}
       <input id="erasure-subject" value={subject} onChange={(e) => setSubject(e.target.value.trim())} />{" "}
       <ReasonSelect id="erasure-reason" value={reason} onChange={setReason} />{" "}
       <button type="submit" disabled={!valid}>
-        Request erasure
+        {t.submit}
       </button>
-      {sent && <output className="notice">Request sent. A second compliance officer must approve it.</output>}
+      {sent && <output className="notice">{t.sent}</output>}
       {error !== null && <Refusal error={error} />}
     </form>
   );
@@ -202,6 +208,9 @@ function Restrictions() {
   );
   const [lifting, setLifting] = useState<string | null>(null);
   const [reason, setReason] = useState("correction");
+  const all = useT();
+  const words = all.stewardship;
+  const t = words.oversight.restrictions;
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -210,7 +219,7 @@ function Restrictions() {
     try {
       await oversightDelete<Approval>(`restrictions/${restrictionId}`, { reason_code: reason });
       setLifting(null);
-      setSent("Request to lift sent. The restriction stays in force until a second compliance officer approves it.");
+      setSent(t.liftSent);
     } catch (e) {
       setError(e);
     }
@@ -218,25 +227,26 @@ function Restrictions() {
 
   return (
     <div>
-      <h2>Restrictions</h2>
-      <p className="second-person">"Add" and "Lift" each start an approval request. {SECOND_PERSON}</p>
+      <h2>{t.title}</h2>
+      <p className="second-person">
+        {t.addAndLift} {words.oversight.secondPerson}
+      </p>
       <label>
-        <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Also show lifted
-        restrictions
+        <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> {t.showLifted}
       </label>
-      {list.isPending && <p>Loading...</p>}
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Restrictions"
+          label={t.label}
           rows={list.data.items}
           rowKey={(r) => r.restriction_id}
-          empty="No restriction is in force."
+          empty={t.empty}
           columns={[
-            { title: "Entities", render: (r) => r.entities.map((e) => `${e.class} ${e.id}`).join(", ") },
-            { title: "Reason", render: (r) => reasonLabel(r.reason_code) },
-            { title: "Added", render: (r) => when(r.added_at) },
-            { title: "Lifted", render: (r) => when(r.removed_at) },
+            { title: t.entities, render: (r) => r.entities.map((e) => `${e.class} ${e.id}`).join(", ") },
+            { title: words.common.reason, render: (r) => reasonLabel(words, r.reason_code) },
+            { title: t.added, render: (r) => when(r.added_at) },
+            { title: t.lifted, render: (r) => when(r.removed_at) },
             {
               title: "",
               render: (r) =>
@@ -246,12 +256,12 @@ function Restrictions() {
                   <span>
                     <ReasonSelect id={`lift-reason-${r.restriction_id}`} value={reason} onChange={setReason} />{" "}
                     <button type="button" onClick={() => void lift(r.restriction_id)}>
-                      Ask to lift
+                      {t.askToLift}
                     </button>
                   </span>
                 ) : (
                   <button type="button" onClick={() => setLifting(r.restriction_id)}>
-                    Lift
+                    {t.lift}
                   </button>
                 ),
             },
@@ -274,6 +284,7 @@ let nextRowKey = 1;
 function AddRestrictionForm() {
   const [rows, setRows] = useState<EntityRow[]>(() => [{ key: nextRowKey++, class: "ifp:Issuer", id: "" }]);
   const [reason, setReason] = useState("inside_information");
+  const t = useT().stewardship.oversight.addRestriction;
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const valid = rows.length >= 1 && rows.length <= 50 && rows.every((r) => /^[A-Za-z0-9][A-Za-z0-9_.:/@+=,#-]{0,199}$/.test(r.id));
@@ -293,16 +304,16 @@ function AddRestrictionForm() {
   return (
     <form
       className="request-form"
-      aria-label="Add a restriction"
+      aria-label={t.title}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
       }}
     >
-      <h3>Add a restriction</h3>
+      <h3>{t.title}</h3>
       {rows.map((row) => (
         <p key={row.key}>
-          <label htmlFor={`entity-class-${row.key}`}>Class</label>{" "}
+          <label htmlFor={`entity-class-${row.key}`}>{t.class}</label>{" "}
           <select id={`entity-class-${row.key}`} value={row.class} onChange={(e) => change(row.key, { class: e.target.value })}>
             {ENTITY_CLASSES.map((c) => (
               <option key={c} value={c}>
@@ -310,20 +321,18 @@ function AddRestrictionForm() {
               </option>
             ))}
           </select>{" "}
-          <label htmlFor={`entity-id-${row.key}`}>Id</label>{" "}
+          <label htmlFor={`entity-id-${row.key}`}>{t.id}</label>{" "}
           <input id={`entity-id-${row.key}`} value={row.id} onChange={(e) => change(row.key, { id: e.target.value.trim() })} />
         </p>
       ))}
       <button type="button" disabled={rows.length >= 50} onClick={() => setRows((r) => [...r, { key: nextRowKey++, class: "ifp:Issuer", id: "" }])}>
-        Add an entity
+        {t.addEntity}
       </button>{" "}
       <ReasonSelect id="restriction-reason" value={reason} onChange={setReason} />{" "}
       <button type="submit" disabled={!valid}>
-        Ask to add
+        {t.submit}
       </button>
-      {sent && (
-        <output className="notice">Request sent. A second compliance officer must approve it on Approval requests.</output>
-      )}
+      {sent && <output className="notice">{t.sent}</output>}
       {error !== null && <Refusal error={error} />}
     </form>
   );
@@ -344,31 +353,33 @@ function AuditLookUp() {
   const [reference, setReference] = useState("");
   const [asked, setAsked] = useState<string | null>(null);
   const one = useRelay(["audit", asked], () => oversightGet<AuditEvent>(`audit/${asked}`), asked !== null);
+  const words = useT().stewardship;
+  const t = words.oversight.audit;
   return (
     <div>
-      <h2>Audit reference look-up</h2>
+      <h2>{t.title}</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setAsked(reference);
         }}
       >
-        <label htmlFor="audit-ref">Reference (evt_...)</label>{" "}
+        <label htmlFor="audit-ref">{t.reference}</label>{" "}
         <input id="audit-ref" value={reference} onChange={(e) => setReference(e.target.value.trim())} />{" "}
         <button type="submit" disabled={!/^evt_[0-9a-f]{32}$/.test(reference)}>
-          Look up
+          {t.lookUp}
         </button>
       </form>
       {one.isError && <Refusal error={one.error} />}
       {one.data && (
         <dl className="audit-event">
-          <dt>Kind</dt>
+          <dt>{words.common.kind}</dt>
           <dd>{one.data.event_type}</dd>
-          <dt>Time</dt>
+          <dt>{t.time}</dt>
           <dd>{when(one.data.event_time)}</dd>
-          <dt>Actor</dt>
+          <dt>{t.actor}</dt>
           <dd>{one.data.actor ?? ""}</dd>
-          <dt>Outcome</dt>
+          <dt>{t.outcome}</dt>
           <dd>{one.data.reason_code ? `${one.data.outcome} (${one.data.reason_code})` : one.data.outcome}</dd>
         </dl>
       )}

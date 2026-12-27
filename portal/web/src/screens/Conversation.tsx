@@ -15,6 +15,7 @@ import { RUNNING_STATUSES, statusWords, TurnView } from "../answer/TurnView";
 import { ContextBand } from "../components/Frame";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
+import { useLang, useT } from "../i18n";
 import { timeInWords } from "../lib/timeChoice";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
@@ -29,16 +30,20 @@ function FoldedTurn({
   open: boolean;
   context: Context | null;
 }) {
+  const t = useT();
+  const { lang } = useLang();
   const [open, setOpen] = useState(openAtStart);
   if (open) return <TurnView turnId={pointer.turn_id} pointerStatus={pointer.status} context={context} />;
   return (
     <UnstyledButton className="folded" aria-expanded={false} onClick={() => setOpen(true)}>
-      Question {pointer.seq} - {statusWords(pointer.status)}
+      {t.screens.conversation.folded(pointer.seq, statusWords(pointer.status, lang))}
     </UnstyledButton>
   );
 }
 
 export function Conversation({ me }: { me: Me }) {
+  const t = useT();
+  const { lang } = useLang();
   const { conversationId = "" } = useParams();
   const [search] = useSearchParams();
   const openTurn = search.get("turn");
@@ -61,7 +66,7 @@ export function Conversation({ me }: { me: Me }) {
     [queryClient, conversationId],
   );
 
-  if (query.isPending) return <Waiting text="Opening the conversation..." />;
+  if (query.isPending) return <Waiting text={t.screens.conversation.opening} />;
   if (query.isError) {
     const err = asApiError(query.error);
     return <RefusalPanel code={err.code} message={err.message} auditRef={err.auditRef} />;
@@ -78,17 +83,17 @@ export function Conversation({ me }: { me: Me }) {
       <header className="conversation-header">
         <p className="crumbs">
           <Anchor component={Link} to="/ask" size="sm">
-            Ask
+            {t.screens.conversation.crumbAsk}
           </Anchor>
           <span aria-hidden="true"> / </span>
-          <span>Conversation</span>
+          <span>{t.screens.conversation.crumb}</span>
         </p>
         <Title order={1} className="conversation-title">
           {conversation.title}
         </Title>
         <div className="conversation-meta">
-          {context ? <ContextBand me={me} context={context} /> : <p>Context {conversation.context_id}</p>}
-          <p className="conversation-time">{timeInWords(conversation.time)}</p>
+          {context ? <ContextBand me={me} context={context} /> : <p>{t.screens.conversation.context(conversation.context_id)}</p>}
+          <p className="conversation-time">{timeInWords(conversation.time, lang)}</p>
         </div>
       </header>
       {turns.map((pointer) =>
@@ -106,13 +111,13 @@ export function Conversation({ me }: { me: Me }) {
       )}
       {turns.length === 0 && (
         <Text c="dimmed" className="empty-note">
-          This conversation has no question yet.
+          {t.screens.conversation.noQuestion}
         </Text>
       )}
       <FollowUp me={me} conversation={conversation} context={context} running={running} />
       <p className="conversation-elsewhere">
         <Anchor component={Link} to="/ask" size="sm">
-          Ask in another context or for another date
+          {t.screens.conversation.elsewhere}
         </Anchor>
       </p>
     </section>

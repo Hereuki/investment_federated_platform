@@ -34,6 +34,8 @@ import { ApiError } from "../api/http";
 import { cancelTurn, readTurn } from "../api/portal";
 import { openTurnStream } from "../api/turnStream";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { messages, useLang, type Lang } from "../i18n";
+import { en } from "../i18n/messages/answer";
 import { modelRouteView } from "../lib/modelRoute";
 import { ModelRouteLine } from "../components/ModelRouteLine";
 import { useMemory, type SentQuestion } from "../state/memory";
@@ -47,28 +49,16 @@ import { TurnCard } from "./TurnCard";
 
 export const RUNNING_STATUSES: ReadonlySet<string> = new Set(["received", "running", "filing"]);
 
-const STATUS_WORDS: Record<string, string> = {
-  received: "Being answered",
-  running: "Being answered",
-  filing: "Being answered",
-  answered: "Answered",
-  refused: "Refused",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  interrupted: "Interrupted",
-  not_recorded: "Not recorded",
-};
-
-export function statusWords(status: string): string {
-  return STATUS_WORDS[status] ?? status;
+/** A turn's status in words, in the interface language (English by default); an unknown status as sent. */
+export function statusWords(status: string, lang: Lang = "en"): string {
+  return messages(lang).answer.turn.status[status] ?? status;
 }
 
-export const RESTRICTED_SINCE =
-  "This answer relied on information that has since been restricted. Ask again.";
-export const ERASED = "The text of this answer has been erased. The record that it existed remains.";
-export const NO_LONGER_ENTITLED = "You no longer hold this working context. The answer cannot be opened.";
-export const NO_RECEIPT = "This answer has no receipt, so it is not shown.";
-export const CONNECTION_LOST = "The connection was lost";
+export const RESTRICTED_SINCE = en.turn.restrictedSince;
+export const ERASED = en.turn.erased;
+export const NO_LONGER_ENTITLED = en.turn.noLongerEntitled;
+export const NO_RECEIPT = en.turn.noReceipt;
+export const CONNECTION_LOST = en.turn.connectionLost;
 
 // ---------------------------------------------------------------------------------------
 // Actions of a refusal and "change" on the agent chip: a new turn, from the question still
@@ -160,6 +150,8 @@ function AgentChip({
   sent: SentQuestion | undefined;
   running: boolean;
 }) {
+  const { lang } = useLang();
+  const t = messages(lang).answer.turn;
   const [open, setOpen] = useState(false);
   const me = useMe().data;
   const contexts = useContexts().data?.items ?? [];
@@ -183,17 +175,17 @@ function AgentChip({
 
   return (
     <div className="agent-chip-line">
-      <span className="chip">{routeChip(route.display_name, route.routed)}</span>{" "}
-      <span className="reason">{routeReason(route.reason_code)}</span>{" "}
+      <span className="chip">{routeChip(route.display_name, route.routed, lang)}</span>{" "}
+      <span className="reason">{routeReason(route.reason_code, lang)}</span>{" "}
       {canChange && (
         <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-          change
+          {t.change}
         </button>
       )}
       {open && context && me && (
         <ul className="alternatives">
           {options.map((o) => {
-            const view = modelRouteView(context, o.agent, me.region);
+            const view = modelRouteView(context, o.agent, me.region, lang);
             return (
               <li key={o.agent}>
                 <ModelRouteLine route={view} />
@@ -203,7 +195,7 @@ function AgentChip({
                   disabled={!view.permitted || sending}
                   onClick={() => void change(o.agent, view.routes)}
                 >
-                  Ask the {o.display_name} instead
+                  {t.askInstead(o.display_name)}
                 </Button>
               </li>
             );
@@ -245,7 +237,10 @@ function LiveTurn({
   onFinished?: () => void;
   context: Context | null;
 }) {
-  const [progress, setProgress] = useState<string | null>(null);
+  const { lang } = useLang();
+  const t = messages(lang).answer.turn;
+  // The last status that has a progress line, drawn in the language in use.
+  const [progress, setProgress] = useState<{ code: unknown; detail: unknown } | null>(null);
   const [route, setRoute] = useState<Route | null>(sent?.created.route ?? null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [lost, setLost] = useState(false);
@@ -268,8 +263,7 @@ function LiveTurn({
       onEvent: ({ kind, data }) => {
         switch (kind) {
           case "status": {
-            const line = progressLine(data.code, data.detail);
-            if (line) setProgress(line);
+            if (progressLine(data.code, data.detail)) setProgress({ code: data.code, detail: data.detail });
             return;
           }
           case "route":
@@ -340,12 +334,12 @@ function LiveTurn({
     <div className="turn">
       {outcome?.kind !== "filed" && question !== null && <p className="question">{question}</p>}
       {running && (
-        <TurnCard agent={agent} head={chip ?? <Text fw={600}>Your question is on its way</Text>} className="turn-running">
+        <TurnCard agent={agent} head={chip ?? <Text fw={600}>{t.onItsWay}</Text>} className="turn-running">
           <div className="progress">
             <Loader size="sm" aria-hidden="true" />
-            <p aria-live="polite">{progress ?? "Sending your question..."}</p>
+            <p aria-live="polite">{(progress && progressLine(progress.code, progress.detail, lang)) ?? t.sending}</p>
             <Button variant="default" size="xs" onClick={() => void cancel()}>
-              Cancel
+              {t.cancel}
             </Button>
           </div>
           <div className="answer-placeholder" aria-hidden="true">
@@ -359,9 +353,9 @@ function LiveTurn({
         <TurnCard agent={agent} head={chip}>
           <div className="refusal" role="alert">
             <div className="refusal-body">
-              <p className="refusal-sentence">{CONNECTION_LOST}</p>
+              <p className="refusal-sentence">{t.connectionLost}</p>
               <Button size="xs" variant="default" onClick={onRead}>
-                Reload answer
+                {t.reload}
               </Button>
             </div>
           </div>
@@ -415,6 +409,8 @@ function ReadTurn({
     gcTime: 0,
     staleTime: 0,
   });
+  const { lang } = useLang();
+  const t = messages(lang).answer.turn;
   const { onAction } = useTurnActions(sent);
   const askAbout = useAskAbout(context);
   const contentState = query.data?.turn.content_state;
@@ -426,7 +422,7 @@ function ReadTurn({
   if (query.isPending) {
     return (
       <div className="turn">
-        <TurnCard agent={sent?.request.agent ?? null} head={<Text fw={600}>Opening the answer...</Text>}>
+        <TurnCard agent={sent?.request.agent ?? null} head={<Text fw={600}>{t.opening}</Text>}>
           <div className="answer-placeholder" aria-hidden="true">
             <Skeleton height={12} radius="xl" />
             <Skeleton height={12} radius="xl" width="80%" />
@@ -443,7 +439,7 @@ function ReadTurn({
           code={err.code}
           message={err.message}
           auditRef={err.auditRef}
-          sentence={err.code === "not_entitled" ? NO_LONGER_ENTITLED : undefined}
+          sentence={err.code === "not_entitled" ? t.noLongerEntitled : undefined}
           onAction={err.code === "not_entitled" ? undefined : onAction}
         />
       </div>
@@ -465,7 +461,7 @@ function ReadTurn({
           <div className="turn">
             {turn.question !== null && <p className="question">{turn.question}</p>}
             <TurnCard agent={agent} head={chip || undefined}>
-              <p className="refusal notice-plain">{NO_RECEIPT}</p>
+              <p className="refusal notice-plain">{t.noReceipt}</p>
             </TurnCard>
           </div>
         );
@@ -497,7 +493,7 @@ function ReadTurn({
           <TurnCard agent={agent} head={chip || undefined}>
             <div className="progress">
               <Loader size="sm" aria-hidden="true" />
-              <p>Being answered...</p>
+              <p>{t.beingAnswered}</p>
             </div>
           </TurnCard>
         </div>
@@ -507,7 +503,7 @@ function ReadTurn({
         <div className="turn">
           {turn.question !== null && <p className="question">{turn.question}</p>}
           <TurnCard agent={agent} head={chip || undefined}>
-            <p className="notice">{RESTRICTED_SINCE}</p>
+            <p className="notice">{t.restrictedSince}</p>
           </TurnCard>
         </div>
       );
@@ -515,7 +511,7 @@ function ReadTurn({
       return (
         <div className="turn">
           <TurnCard agent={agent}>
-            <p className="notice">{ERASED}</p>
+            <p className="notice">{t.erased}</p>
           </TurnCard>
         </div>
       );
@@ -525,7 +521,7 @@ function ReadTurn({
         <div className="turn">
           {turn.question !== null && <p className="question">{turn.question}</p>}
           <TurnCard agent={agent} head={chip || undefined}>
-            <p className="status-words">{statusWords(turn.status)}</p>
+            <p className="status-words">{statusWords(turn.status, lang)}</p>
             {refusal && (
               <RefusalPanel
                 code={refusal.code}

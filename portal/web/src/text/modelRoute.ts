@@ -1,14 +1,14 @@
 // The model route line shown above the Send button before a question is sent (web.md,
-// section 7). `region` is me.region ("EU" or "US"). Change the wording here only.
+// section 7). `region` is me.region ("EU" or "US"). The wording, in English and French, is in
+// i18n/messages/screens.ts (web.md 4.4): change it there only.
 
-export const modelRouteLines = {
-  localLlama: (region: string) =>
-    `Your question will be answered by the local model, inside the ${region} cell. Nothing leaves the cell.`,
-  localStub: (region: string) =>
-    `Your question will be answered by the built-in stand-in model, inside the ${region} cell. No real language model is running.`,
-  hosted: () =>
-    "Your question and the public facts used will be sent to the hosted model, outside this cell. This context holds only public, global data.",
-  both: (region: string) =>
-    `Depending on the agent chosen, your question goes to the local model inside the ${region} cell or to the hosted model outside it. Choose an agent to know before sending.`,
-  none: () => "No language model is permitted for this data here. A question would be refused.",
-};
+import { messages } from "../i18n";
+import type { Lang } from "../i18n/lang";
+
+/** The lines of one language. */
+export function modelRouteLinesFor(lang: Lang = "en") {
+  return messages(lang).screens.modelRoute;
+}
+
+/** The lines in English (web.md 7, word for word). */
+export const modelRouteLines = modelRouteLinesFor("en");

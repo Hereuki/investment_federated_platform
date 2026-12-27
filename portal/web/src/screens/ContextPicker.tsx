@@ -10,6 +10,7 @@ import { rememberContext } from "../api/portal";
 import { BarrierBadge, CellSwitch } from "../components/Frame";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
+import { useT } from "../i18n";
 import { useMemory } from "../state/memory";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
@@ -17,6 +18,8 @@ import { agentLook, agentStyle } from "../theme/agents";
 import { AgentIcon } from "../theme/icons";
 
 export function ContextPicker({ me }: { me: Me }) {
+  const t = useT();
+  const words = t.screens.contexts;
   const contexts = useContexts({ refetchOnMount: "always" });
   const { chooseContext } = useMemory();
   const navigate = useNavigate();
@@ -37,7 +40,7 @@ export function ContextPicker({ me }: { me: Me }) {
     navigate("/ask");
   };
 
-  if (contexts.isPending) return <Waiting text="Loading your working contexts..." />;
+  if (contexts.isPending) return <Waiting text={t.screens.common.loadingContexts} />;
   if (contexts.isError) {
     const err = asApiError(contexts.error);
     return (
@@ -49,17 +52,14 @@ export function ContextPicker({ me }: { me: Me }) {
   return (
     <section className="contexts">
       <Title order={1} className="page-title">
-        Where are you working?
+        {words.title}
       </Title>
       <Text c="dimmed" className="page-lead">
-        Choose a working context. Every question is checked against it.
+        {words.lead}
       </Text>
       {items.length === 0 ? (
         <Paper withBorder radius="lg" p="lg" className="empty">
-          <p>
-            You have no working context in the {me.region} cell. Your entitlements are managed in the sign-in
-            service.
-          </p>
+          <p>{words.none(me.region)}</p>
           <CellSwitch me={me} />
         </Paper>
       ) : (
@@ -71,15 +71,16 @@ export function ContextPicker({ me }: { me: Me }) {
                   <span className="card-title">{c.label}</span>
                   {c.last_used && (
                     <Badge component="span" variant="light" color="ops" radius="sm" className="last-used">
-                      last used
+                      {words.lastUsed}
                     </Badge>
                   )}
                 </span>
                 <span className="card-line">
-                  Region {c.region} - <BarrierBadge barrier={c.barrier} />
+                  {words.region(c.region)}
+                  <BarrierBadge barrier={c.barrier} />
                 </span>
                 <span className="card-line card-agents">
-                  Agents:{" "}
+                  {words.agents}
                   {c.agents.map((a, i) => (
                     <span key={a.agent} className="card-agent" style={agentStyle(a.agent)}>
                       <span className="agent-dot" aria-hidden="true">

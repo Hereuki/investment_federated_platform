@@ -30,7 +30,7 @@ describe("sign-in (5.1)", () => {
     expect(await screen.findByText("You are about to sign in to the EU cell.")).toBeTruthy();
     expect(screen.getByText("EU cell")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in" });
-    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fask");
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fask&lang=en");
     expect(screen.getByText("Demonstration: all data is synthetic")).toBeTruthy();
   });
 
@@ -44,14 +44,14 @@ describe("sign-in (5.1)", () => {
     mockApi({ "GET /api/v1/me": ok(ME_SIGNED_OUT) });
     renderApp("/signin?next=//evil.example/x");
     const link = await screen.findByRole("link", { name: "Sign in" });
-    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2F");
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2F&lang=en");
   });
 
   it("sends a person who is not signed in from any route to /signin with the route in next", async () => {
     mockApi({ "GET /api/v1/me": ok(ME_SIGNED_OUT) });
     renderApp("/ask");
     const link = await screen.findByRole("link", { name: "Sign in" });
-    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fask");
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fask&lang=en");
   });
 
   it("sends a person who is already signed in on to next", async () => {
@@ -299,7 +299,7 @@ describe("401 on any call (W23)", () => {
     });
     renderApp("/contexts");
     const link = await screen.findByRole("link", { name: "Sign in" });
-    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fcontexts");
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/login?next=%2Fcontexts&lang=en");
     expect(screen.queryByText("Rob Risk")).toBeNull();
   });
 });

@@ -106,12 +106,20 @@ def new_pkce() -> tuple[str, str]:
     return verifier, create_s256_code_challenge(verifier)
 
 
-def authorize_url(state: str, nonce: str, challenge: str, fresh: bool) -> str:
-    """Step 2 of portal.md, 5.2: the address of Keycloak's sign-in page, as a browser reaches it."""
+UI_LOCALES = ("en", "fr")
+
+
+def authorize_url(state: str, nonce: str, challenge: str, fresh: bool, lang: str | None = None) -> str:
+    """Step 2 of portal.md, 5.2: the address of Keycloak's sign-in page, as a browser reaches it.
+
+    `lang` (branch 56a, web.md 4.4): the interface language, sent as `ui_locales` so Keycloak's page
+    is in the same language; anything but "en" or "fr" is dropped."""
     ifp = _ifp()
     extra = {"nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"}
     if fresh:
         extra["prompt"] = "login"
+    if lang in UI_LOCALES:
+        extra["ui_locales"] = lang
     return prepare_grant_uri(
         ifp.realm_url(internal=False) + "/protocol/openid-connect/auth",
         client_id=ifp.oidc_client_id,

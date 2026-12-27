@@ -9,4 +9,5 @@
 export type AccountsApiLoginParams = {
   next?: string;
   fresh?: string | null;
+  lang?: string | null;
 };

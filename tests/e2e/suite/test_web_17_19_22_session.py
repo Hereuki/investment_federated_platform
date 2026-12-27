@@ -5,7 +5,8 @@ same conversation (W5), give feedback (WEB-19), pin and find it in the Library, 
 History and the conversation again, read Help (WEB-22), sign out.
 
 - WEB-17: one HttpOnly session cookie for the cell and the CSRF cookie, nothing else of ours; no
-  token in any response the browser received; nothing in localStorage, sessionStorage or
+  token in any response the browser received; nothing in localStorage (but the language key
+  `ifp-lang`, en or fr), sessionStorage or
   IndexedDB; no question text in any address (WB5).
 - WEB-18: every request went to the page's own origin (or to 8082 during sign-in); every
   changing request to /api/ carried the CSRF header named by GET /api/v1/me with the cookie's value.
@@ -83,9 +84,11 @@ def walk(browser, settings, world):
         out["help"] = page.locator(".help").text_content() or ""
 
         out["storage"] = page.evaluate(
-            """async () => [localStorage.length, sessionStorage.length,
+            """async () => [Object.keys(localStorage).filter((k) => k !== 'ifp-lang').length, sessionStorage.length,
                 (indexedDB.databases ? (await indexedDB.databases()).length : 0)]"""
         )
+        # web.md 4.2 rule 2 (branch 56a): the one key allowed is the language, "en" or "fr"
+        out["lang_key"] = page.evaluate("() => localStorage.getItem('ifp-lang')")
         out["cookies"] = [c for c in window.context.cookies() if c["name"].startswith("ifp_")]
         out["me"] = portal.me()
         portal.sign_out()
@@ -120,7 +123,8 @@ def test_web_17_cookies_storage_and_no_token(walk, settings):
     assert set(cookies) == {"ifp_eu_session", "ifp_eu_csrf"}, sorted(cookies)
     assert cookies["ifp_eu_session"]["httpOnly"] is True
     assert cookies["ifp_eu_csrf"]["httpOnly"] is False, "the CSRF cookie is read by the page"
-    assert walk["storage"] == [0, 0, 0], f"localStorage, sessionStorage, IndexedDB: {walk['storage']}"
+    assert walk["storage"] == [0, 0, 0], f"localStorage (but ifp-lang), sessionStorage, IndexedDB: {walk['storage']}"
+    assert walk["lang_key"] in (None, "en", "fr"), walk["lang_key"]
     seen = walk["window"].seen
     assert len(seen.bodies) > 10, f"{len(seen.bodies)} bodies read"
     tokens = [url for url, text in seen.bodies if JWT_SHAPE.search(text)]

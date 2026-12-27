@@ -113,6 +113,9 @@ def test_06_realm_basics(realm):
     assert realm["displayName"] == "Investment federated platform (DEMO)"
     # branch 38: the sign-in pages in the portal's look (deploy/images/keycloak/theme/ifp)
     assert realm["loginTheme"] == "ifp"
+    # branch 56a: the sign-in pages in English or French; the portal sends ui_locales (web.md 4.4)
+    assert realm["internationalizationEnabled"] is True
+    assert realm["supportedLocales"] == ["en", "fr"] and realm["defaultLocale"] == "en"
     assert realm["sslRequired"] == "none" and realm["defaultSignatureAlgorithm"] == "RS256"
     for name in ("resetPasswordAllowed", "rememberMe", "verifyEmail", "loginWithEmailAllowed",
                  "editUsernameAllowed", "bruteForceProtected", "revokeRefreshToken"):

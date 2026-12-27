@@ -8,6 +8,7 @@
 import { Badge, Table, Text } from "@mantine/core";
 import { useEffect, useRef } from "react";
 import type { Citation, Envelope, EvidenceItem, Fact } from "../api/content";
+import { messages, useLang, type Lang } from "../i18n";
 import { formatDate, formatDateTime } from "../lib/dates";
 
 interface Row {
@@ -19,9 +20,8 @@ interface Row {
 }
 
 /** "stopped at the budget, N steps reached" (tokens.md 4.3), or at the node cap. */
-export function stoppedText(stopped: NonNullable<Envelope["stopped"]>): string {
-  const where = stopped.reason === "node_cap" ? "the node cap" : "the budget";
-  return `stopped at ${where}, ${stopped.steps} ${stopped.steps === 1 ? "step" : "steps"} reached`;
+export function stoppedText(stopped: NonNullable<Envelope["stopped"]>, lang: Lang = "en"): string {
+  return messages(lang).answer.facts.stopped(stopped.reason, stopped.steps);
 }
 
 export function factRows(evidence: EvidenceItem[], citations: Citation[]): Row[] {
@@ -75,6 +75,9 @@ interface Props {
 }
 
 export function FactsTab({ evidence, citations, focusFactId }: Props) {
+  const { lang } = useLang();
+  const t = messages(lang).answer.facts;
+  const markWords: Record<string, string> = t.marks;
   const rows = factRows(evidence, citations);
   const tableRef = useRef<HTMLTableElement>(null);
 
@@ -87,7 +90,7 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
   if (rows.length === 0) {
     return (
       <Text c="dimmed" className="empty-note">
-        No facts were used for this answer.
+        {t.none}
       </Text>
     );
   }
@@ -96,15 +99,15 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
       <Table className="facts" ref={tableRef} verticalSpacing="sm" horizontalSpacing="sm">
         <thead>
           <tr>
-            <th scope="col">#</th>
-            <th scope="col">Statement</th>
-            <th scope="col">Values</th>
-            <th scope="col">Source</th>
-            <th scope="col">Valid</th>
-            <th scope="col">Known at</th>
-            <th scope="col">Quality</th>
-            <th scope="col">Freshness</th>
-            <th scope="col">Marks</th>
+            <th scope="col">{t.columns.marker}</th>
+            <th scope="col">{t.columns.statement}</th>
+            <th scope="col">{t.columns.values}</th>
+            <th scope="col">{t.columns.source}</th>
+            <th scope="col">{t.columns.valid}</th>
+            <th scope="col">{t.columns.knownAt}</th>
+            <th scope="col">{t.columns.quality}</th>
+            <th scope="col">{t.columns.freshness}</th>
+            <th scope="col">{t.columns.marks}</th>
           </tr>
         </thead>
         <tbody>
@@ -121,7 +124,7 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
                 <td>{marker !== null && <span className="fact-marker">{marker}</span>}</td>
                 <td className="fact-statement">
                   {fact.statement}
-                  {totalFrom && <span className="label"> total from the {totalFrom} cell</span>}
+                  {totalFrom && <span className="label">{t.totalFrom(totalFrom)}</span>}
                 </td>
                 <td>
                   <Values values={fact.values} />
@@ -132,38 +135,42 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
                   ) : (
                     <>
                       <span className="source-label">{p.data_product ?? "-"}</span>{" "}
-                      <span className="source-owner">(owner {p.owner ?? "-"})</span>
+                      <span className="source-owner">{t.owner(p.owner ?? "-")}</span>
                     </>
                   )}
                 </td>
-                <td>{total ? "-" : `${formatDate(p.valid_from)} to ${p.valid_to ? formatDate(p.valid_to) : "now"}`}</td>
-                <td>{total ? "-" : formatDateTime(p.known_at)}</td>
+                <td>
+                  {total
+                    ? "-"
+                    : t.validRange(formatDate(p.valid_from, lang), p.valid_to ? formatDate(p.valid_to, lang) : t.now)}
+                </td>
+                <td>{total ? "-" : formatDateTime(p.known_at, lang)}</td>
                 <td>{total || p.quality_score === null ? "-" : p.quality_score}</td>
-                <td>{p.freshness_ok ? "fresh" : "stale"}</td>
+                <td>{p.freshness_ok ? t.fresh : t.stale}</td>
                 <td className="marks">
                   {verified && (
                     <Badge component="span" variant="light" color="ops" radius="sm" className="mark verified">
-                      verified
+                      {t.marks.verified}
                     </Badge>
                   )}
                   {fact.live && (
                     <Badge component="span" variant="light" color="trading" radius="sm" className="mark live">
-                      live
+                      {t.marks.live}
                     </Badge>
                   )}
                   {p.synthetic && (
                     <Badge component="span" variant="light" color="gray" radius="sm" className="mark synthetic">
-                      synthetic
+                      {t.marks.synthetic}
                     </Badge>
                   )}
                   {fact.marks.map((mark) => (
                     <Badge key={mark} component="span" variant="light" color="research" radius="sm" className={`mark ${mark}`}>
-                      {mark}
+                      {markWords[mark] ?? mark}
                     </Badge>
                   ))}
                   {stopped !== null && (
                     <Badge component="span" variant="light" color="orange" radius="sm" className="mark stopped">
-                      {stoppedText(stopped)}
+                      {stoppedText(stopped, lang)}
                     </Badge>
                   )}
                 </td>

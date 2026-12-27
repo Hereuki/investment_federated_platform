@@ -1288,6 +1288,33 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   in `docs/runbook.md` 3.0, 3.6 and 4.1; fixes found: the steward instances detached (JWL-08), the hosted check's
   LLM-20 and LLM-24 after branch 39, `dod_check.sh` failing when git cannot read the repository).
 
+**56a `feat/portal-bilingual`** (after phase H; decided by the owner on 2026-12-27, built before 56)
+
+- **Delivers**: the portal and Keycloak's sign-in page in English or French (`web.md` 4.4):
+  - every word the web application shows, one catalogue file per area in
+    `portal/web/src/i18n/messages/`, the French typed as the English so a missing entry fails the
+    type check; dates in French ("18 déc. 2026"), times still in UTC;
+  - an EN/FR switch beside the light/dark switch, also on the sign-in screen; the first visit
+    follows the browser's language; the choice is kept in the browser (`ifp-lang`);
+  - the sign-in link carries `lang`; `GET /api/v1/auth/login` sends it to Keycloak as
+    `ui_locales`; the realm has the locales `en` and `fr`; the login theme's words in French;
+  - text from the platform (answers, facts, names, routing reasons, codes) is shown as sent: the
+    agents answer in English in this build.
+- **Folders**: `portal/web/src/`, `portal/api/accounts/`, `portal/api/platform_client/`,
+  `portal/api-contract/`, `deploy/keycloak/`, `deploy/images/keycloak/theme/`, `docs/contracts/api/`,
+  `docs/test-plans/`.
+- **Depends on**: 55. **Parallel with**: 56 (no shared file).
+- **Test plan**: WEB-26 to WEB-30, PRT-25, KCK-19, T4b; the existing web, portal and Keycloak tests
+  unchanged in English.
+- **Acceptance checks**: the web unit tests in both languages; the portal and Keycloak tests; on the
+  stack, the browser suite (English) and WEB-30 (French sign-in) pass; the welcome check.
+- **Merge gate**: the portal and Keycloak images built again; their unit tests; the browser suite on
+  the running stack; the welcome check.
+- **Status**: built (27 Dec 2026). Web unit tests 19 files, 299 tests (type check, lint, API check); portal back end
+  272 passed; Keycloak 61 passed. On the running stack (edge, Keycloak and both portals rebuilt): the browser suite
+  50 passed, 5 skipped, 1 xfailed, with WEB-16 failing once on a restriction left by an earlier run and passing
+  alone; WEB-30's portal part passed first, its Keycloak part after the identity volume reset (runbook section 5) on 27 Dec: WEB-30 passed in full (Keycloak's page in French), with WEB-32 of branch 56b; the welcome check signed in all 16 logins after the reset.
+
 **56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
 branch 55)
 
@@ -1379,6 +1406,7 @@ withdrawn since (for example, restricted since). Then one branch, numbered after
 | 53 | `feat/migrate-steward-route` | H | 46, 52 |
 | 54 | `feat/retire-ontop` | H | 48, 53 |
 | 55 | `feat/proof-neo4j-clean-run` | H | 54 |
+| 56a | `feat/portal-bilingual` | after H | 55 |
 | 56 | `feat/close-left-out-n2` | after H | 55 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to

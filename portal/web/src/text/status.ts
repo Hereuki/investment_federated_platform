@@ -1,9 +1,12 @@
 // The progress line of a running turn, one per `status` code (web.md 5.4). Unknown codes
-// give null and are ignored.
+// give null and are ignored. The words, in English and French, are in i18n/messages/screens.ts
+// (web.md 4.4); every function takes the language, English by default.
 
+import { messages } from "../i18n";
+import type { Lang } from "../i18n/lang";
 import { formatDateTime } from "../lib/dates";
 
-const BUILD_STATES: Record<string, string> = {
+const BUILD_STATES: Record<string, "queued" | "building" | "testing" | "ready"> = {
   queued: "queued",
   building: "building",
   testing: "testing",
@@ -17,48 +20,45 @@ function field(detail: unknown, name: string): string | null {
   return typeof v === "string" ? v : null;
 }
 
-export function progressLine(code: unknown, detail: unknown): string | null {
+export function progressLine(code: unknown, detail: unknown, lang: Lang = "en"): string | null {
+  const words = messages(lang).screens.status;
   switch (code) {
     case "checking_access":
-      return "Checking your access...";
+      return words.checkingAccess;
     case "access_confirmed":
-      return `Access confirmed for ${field(detail, "label") ?? "this context"}.`;
+      return words.accessConfirmed(field(detail, "label"));
     case "build_requested":
-      return "Building a view for that date: queued. This takes minutes.";
-    case "build_progress": {
-      const state = BUILD_STATES[field(detail, "state") ?? ""] ?? "building";
-      return `Building a view for that date: ${state}. This takes minutes.`;
-    }
+      return words.building(words.buildStates.queued);
+    case "build_progress":
+      return words.building(words.buildStates[BUILD_STATES[field(detail, "state") ?? ""] ?? "building"]);
     case "reading_view":
-      return `Reading the view built on ${formatDateTime(field(detail, "built_at"))}.`;
+      return words.readingView(formatDateTime(field(detail, "built_at"), lang));
     case "calling_operation":
-      return `Looking up: ${field(detail, "summary") ?? field(detail, "operation") ?? "an approved operation"}`;
+      return words.lookingUp(field(detail, "summary") ?? field(detail, "operation"));
     case "writing_answer":
-      return `Writing the answer with the ${field(detail, "route") === "hosted" ? "hosted" : "local"} model...`;
+      return words.writingAnswer(field(detail, "route") === "hosted");
     case "filing_answer":
-      return "Checking the evidence and recording the answer...";
+      return words.filingAnswer;
     default:
       return null;
   }
 }
 
 /** The agent chip after routing: "Risk agent - chosen automatically" (web.md 5.4). */
-export function routeChip(displayName: string, routed: unknown): string {
-  return `${displayName} - ${routed === "chosen" ? "chosen by you" : "chosen automatically"}`;
+export function routeChip(displayName: string, routed: unknown, lang: Lang = "en"): string {
+  return messages(lang).screens.status.routeChip(displayName, routed === "chosen");
 }
 
 /** The one-line reason of the `route` event's reason_code. */
-export function routeReason(reasonCode: unknown): string {
+export function routeReason(reasonCode: unknown, lang: Lang = "en"): string {
+  const reasons = messages(lang).screens.status.routeReasons;
   switch (reasonCode) {
     case "role_default":
-      return "It is the usual agent for your role in this context.";
     case "similarity":
-      return "It is the closest match to your question.";
     case "rule":
-      return "A routing rule chose it.";
     case "chosen":
-      return "You chose it.";
+      return reasons[reasonCode];
     default:
-      return "The platform chose it.";
+      return reasons.other;
   }
 }

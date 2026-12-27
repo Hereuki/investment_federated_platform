@@ -1,16 +1,22 @@
 // The sentences of the Withheld tab (web.md 5.5). Counts only, never content, and never a
 // count for one answer or one entity. The wording of the first and the third sentence is
-// subject to compliance sign-off: change it here only.
+// subject to compliance sign-off: change it in i18n/messages/screens.ts only (English and
+// French, web.md 4.4). Every function takes the language, English by default.
 
-export function outsideViewSentence(count: number): string {
-  if (count <= 0) return "Nothing in this area is outside your view.";
-  const lead = count === 1 ? "1 item is outside your view. It sits" : `${count} items are outside your view. They sit`;
-  return `${lead} behind information barriers you are not on the inside of. This number describes the whole view, not this answer.`;
+import { messages } from "../i18n";
+import type { Lang } from "../i18n/lang";
+
+export function outsideViewSentence(count: number, lang: Lang = "en"): string {
+  return messages(lang).screens.withheld.outsideView(count);
 }
 
-export const STANDING_NOTICE =
-  "Restrictions in this cell have changed since this view was built. Some results may be unavailable until the next build.";
+/** The standing restriction notice in English; `standingNotice` gives it in a language. */
+export const STANDING_NOTICE = messages("en").screens.withheld.standingNotice;
 
-export function sourceLeftOutSentence(dataProduct: string): string {
-  return `${dataProduct} is not part of this view: it does not record when its data became known, so it cannot be shown for an earlier date.`;
+export function standingNotice(lang: Lang = "en"): string {
+  return messages(lang).screens.withheld.standingNotice;
+}
+
+export function sourceLeftOutSentence(dataProduct: string, lang: Lang = "en"): string {
+  return messages(lang).screens.withheld.sourceLeftOut(dataProduct);
 }

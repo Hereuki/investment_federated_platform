@@ -15,6 +15,8 @@ import { Badge, Button, NativeSelect, Text, Title } from "@mantine/core";
 import { lazy, Suspense, useId, useState, type CSSProperties } from "react";
 import type { Citation, Envelope, EvidenceItem } from "../api/content";
 import type { Context } from "../api/generated/model";
+import { messages, useLang, type Lang } from "../i18n";
+import { en } from "../i18n/messages/answer";
 import { agentLook } from "../theme/agents";
 import { NODE_LOOKS, type NodeKind } from "../theme/palette";
 import { stoppedText } from "./FactsTab";
@@ -34,19 +36,21 @@ export interface GraphTabProps {
   onAskAbout?: (agent: string, question: string) => void;
 }
 
-export const NOTHING_CHOSEN = "Choose a thing in the picture, or in the list above, to see it here.";
-export const PICTURE_HINT =
-  "Only entities named by the cited facts are drawn. Click a node to see it here; drag to move, scroll to zoom.";
+export const NOTHING_CHOSEN = en.graph.nothingChosen;
+export const PICTURE_HINT = en.graph.pictureHint;
 
-export function askAboutQuestion(label: string): string {
-  return `What do you know about ${label}?`;
+/** The question "Ask the <agent> about it" puts in the Ask screen's box, in the interface language. */
+export function askAboutQuestion(label: string, lang: Lang = "en"): string {
+  return messages(lang).answer.graph.askAboutQuestion(label);
 }
 
-export const DERIVED_NOTE = "Derived: computed at question time from the links of this view.";
-export const MODEL_DERIVED_NOTE = "Model-derived: a similarity of graph embeddings; it says where things sit, not why.";
+export const DERIVED_NOTE = en.graph.derivedNote;
+export const MODEL_DERIVED_NOTE = en.graph.modelDerivedNote;
 
 /** Branch 48: the marks the facts of this answer carry, said once above the picture. */
 export function GraphMarks({ evidence }: { evidence: EvidenceItem[] }) {
+  const { lang } = useLang();
+  const t = messages(lang).answer.graph;
   const facts = evidence.flatMap((item) => item.envelope.facts);
   const derived = facts.some((f) => f.marks.includes("derived"));
   const model = facts.some((f) => f.marks.includes("model-derived"));
@@ -55,12 +59,12 @@ export function GraphMarks({ evidence }: { evidence: EvidenceItem[] }) {
     .filter((s): s is NonNullable<Envelope["stopped"]> => s !== null);
   if (!derived && !model && stopped.length === 0) return null;
   return (
-    <ul className="graph-marks" aria-label="Marks of this picture">
-      {derived && <li className="mark derived">{DERIVED_NOTE}</li>}
-      {model && <li className="mark model-derived">{MODEL_DERIVED_NOTE}</li>}
+    <ul className="graph-marks" aria-label={t.marksLabel}>
+      {derived && <li className="mark derived">{t.derivedNote}</li>}
+      {model && <li className="mark model-derived">{t.modelDerivedNote}</li>}
       {stopped.map((s, i) => (
         <li key={i} className="mark stopped">
-          Not complete: {stoppedText(s)}.
+          {t.notComplete(stoppedText(s, lang))}
         </li>
       ))}
     </ul>
@@ -76,18 +80,19 @@ function kindStyle(kind: NodeKind): CSSProperties {
 
 /** The kinds drawn in this picture, each with its colour and shape. */
 export function Legend({ graph }: { graph: Graph }) {
+  const t = messages(useLang().lang).answer.graph;
   const kinds = [...new Set(graph.nodes.map(nodeKind))];
   const titleId = useId();
   return (
     <div className="graph-legend">
       <span className="graph-legend-title" id={titleId}>
-        Legend
+        {t.legend}
       </span>
       <ul aria-labelledby={titleId}>
         {kinds.map((kind) => (
           <li key={kind} data-kind={kind} style={kindStyle(kind)}>
             <span className="graph-swatch" data-shape={NODE_LOOKS[kind].shape} aria-hidden="true" />
-            {NODE_LOOKS[kind].label}
+            {t.kinds[kind]}
           </li>
         ))}
       </ul>
@@ -116,6 +121,8 @@ function Details({
   node: GraphNode;
   props: GraphTabProps;
 }) {
+  const { lang } = useLang();
+  const t = messages(lang).answer.graph;
   const kind = nodeKind(node);
   const details = nodeDetails(graph, props.evidence, props.citations, node.id);
   const ask = askAgentFor(node, props.context, props.agent);
@@ -123,20 +130,20 @@ function Details({
   return (
     <div className="graph-details-body" style={kindStyle(kind)}>
       <Badge variant="light" color="gray" radius="sm" className="graph-kind-badge">
-        {NODE_LOOKS[kind].label}
+        {t.kinds[kind]}
       </Badge>
       <Title order={3} className="graph-details-title">
         {node.label}
       </Title>
       <dl className="graph-facts">
         <div className="graph-fact-row">
-          <dt>Id</dt>
+          <dt>{t.id}</dt>
           <dd>
             <code>{node.id}</code>
           </dd>
         </div>
         <div className="graph-fact-row">
-          <dt>Cited in fact</dt>
+          <dt>{t.citedInFact}</dt>
           <dd>{details.markers.length > 0 ? details.markers.join(", ") : "-"}</dd>
         </div>
         {details.linksOut.map((l) => (
@@ -147,28 +154,28 @@ function Details({
         ))}
         {details.linksIn.map((l) => (
           <div key={`in-${l.from}-${l.label}`} className="graph-fact-row">
-            <dt>{l.label} of</dt>
+            <dt>{t.linkOf(l.label)}</dt>
             <dd>{label(l.from)}</dd>
           </div>
         ))}
         <div className="graph-fact-row">
-          <dt>Source</dt>
+          <dt>{t.source}</dt>
           <dd>{details.sources.length > 0 ? details.sources.join(", ") : "-"}</dd>
         </div>
       </dl>
       <div className="graph-details-actions">
         {props.onShowFact && (
           <Button variant="default" fullWidth onClick={() => props.onShowFact?.(details.firstFactId)}>
-            Show in Facts
+            {t.showInFacts}
           </Button>
         )}
         {props.onAskAbout && ask && (
           <Button
             fullWidth
             color={agentLook(ask.agent).colour}
-            onClick={() => props.onAskAbout?.(ask.agent, askAboutQuestion(node.label))}
+            onClick={() => props.onAskAbout?.(ask.agent, askAboutQuestion(node.label, lang))}
           >
-            Ask the {ask.name} about it
+            {t.askAbout(ask.name)}
           </Button>
         )}
       </div>
@@ -178,12 +185,13 @@ function Details({
 
 export function GraphTab(props: GraphTabProps) {
   const { evidence, citations } = props;
+  const t = messages(useLang().lang).answer.graph;
   const graph = graphOf(evidence, citations);
   const [selected, setSelected] = useState<string | null>(null);
   if (graph.nodes.length === 0) {
     return (
       <Text c="dimmed" className="empty-note">
-        None of the cited facts names an entity, so there is nothing to draw.
+        {t.nothingToDraw}
       </Text>
     );
   }
@@ -194,31 +202,31 @@ export function GraphTab(props: GraphTabProps) {
       <Legend graph={graph} />
       <div className="graph-area">
         <div className="graph-canvas">
-          <Suspense fallback={<p className="graph-wait">Drawing the picture...</p>}>
+          <Suspense fallback={<p className="graph-wait">{t.drawing}</p>}>
             <GraphCanvas graph={graph} selected={selected} onSelect={setSelected} />
           </Suspense>
         </div>
-        <aside className="graph-details" aria-label="Selected node">
+        <aside className="graph-details" aria-label={t.selectedNode}>
           <NativeSelect
-            label="Thing shown here"
+            label={t.thingShown}
             size="xs"
             value={selected ?? ""}
-            data={[{ value: "", label: "None chosen" }, ...graph.nodes.map((n) => ({ value: n.id, label: n.label }))]}
+            data={[{ value: "", label: t.noneChosen }, ...graph.nodes.map((n) => ({ value: n.id, label: n.label }))]}
             onChange={(e) => setSelected(e.currentTarget.value || null)}
           />
           {node ? (
             <Details graph={graph} node={node} props={props} />
           ) : (
             <Text size="sm" c="dimmed">
-              {NOTHING_CHOSEN}
+              {t.nothingChosen}
             </Text>
           )}
           <Text size="xs" c="dimmed">
-            {PICTURE_HINT}
+            {t.pictureHint}
           </Text>
         </aside>
       </div>
-      <ul className="graph-list" aria-label="The picture as a list">
+      <ul className="graph-list" aria-label={t.asList}>
         {graph.links.map((l) => (
           <li key={`${l.from}-${l.to}-${l.label}`}>
             {graph.nodes.find((n) => n.id === l.from)?.label ?? l.from} - {l.label} - {l.to}

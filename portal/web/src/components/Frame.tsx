@@ -6,6 +6,9 @@
 // switch and the person with their role and Sign out; the demo banner under it; the working
 // context as a band with its barrier badge and "Change context". On a narrow screen the menu
 // folds behind a menu button and opens in a drawer.
+//
+// Branch 56a: every word in English or French (web.md 4.4), with the EN/FR switch beside the
+// light/dark switch, also on the sign-in screen.
 
 import {
   ActionIcon,
@@ -17,6 +20,7 @@ import {
   Container,
   Drawer,
   Group,
+  SegmentedControl,
   Stack,
   Text,
   Tooltip,
@@ -29,29 +33,25 @@ import { Link, NavLink, useNavigate } from "react-router";
 import type { Context, Me } from "../api/generated/model";
 import { ApiError } from "../api/http";
 import { signOut } from "../api/portal";
+import { LANGS, messages, useLang, useT, type Lang } from "../i18n";
 import { useMemory } from "../state/memory";
 import { dropSession, useChosenContext } from "../state/queries";
 import { IconMoon, IconSun, LogoMark } from "../theme/icons";
 import { RefusalPanel } from "./RefusalPanel";
 
-export function cellLabel(region: string): string {
-  return `${region} cell`;
+export function cellLabel(region: string, lang: Lang = "en"): string {
+  return messages(lang).frame.cell(region);
 }
 
-const BARRIERS: Record<string, string> = {
-  mandate: "Mandate",
-  restricted_list: "Restricted list",
-  none: "No barrier",
-};
-
-export function barrierLabel(barrier: string): string {
-  return BARRIERS[barrier] ?? barrier;
+export function barrierLabel(barrier: string, lang: Lang = "en"): string {
+  return messages(lang).frame.barrier[barrier] ?? barrier;
 }
 
 const BARRIER_COLOURS: Record<string, string> = { mandate: "research", restricted_list: "risk", none: "gray" };
 
 /** The barrier of a context as a small badge ("Mandate", "Restricted list", "No barrier"). */
 export function BarrierBadge({ barrier }: { barrier: string }) {
+  const { lang } = useLang();
   return (
     <Badge
       component="span"
@@ -60,28 +60,30 @@ export function BarrierBadge({ barrier }: { barrier: string }) {
       color={BARRIER_COLOURS[barrier] ?? "gray"}
       className={`barrier barrier-${barrier}`}
     >
-      {barrierLabel(barrier)}
+      {barrierLabel(barrier, lang)}
     </Badge>
   );
 }
 
 export function CellBadge({ me }: { me: Me }) {
+  const { lang } = useLang();
   return (
     <Badge component="span" variant="light" radius="xl" className="cell-badge" data-cell={me.cell}>
-      {cellLabel(me.region)}
+      {cellLabel(me.region, lang)}
     </Badge>
   );
 }
 
 /** A plain link to the other cell's portal. Nothing is carried over. */
 export function CellSwitch({ me }: { me: Me }) {
+  const t = useT();
   const others = me.cells.filter((c) => !c.current && c.cell !== me.cell && /^https?:\/\/[^/]/.test(c.url));
   if (others.length === 0) return null;
   return (
     <span className="cell-switch">
       {others.map((c) => (
         <Anchor key={c.cell} href={c.url} size="sm">
-          Go to the {c.region} cell
+          {t.frame.goToCell(c.region)}
         </Anchor>
       ))}
     </span>
@@ -89,15 +91,17 @@ export function CellSwitch({ me }: { me: Me }) {
 }
 
 export function ContextBand({ me, context }: { me: Me; context: Context | null }) {
+  const t = useT();
+  const { lang } = useLang();
   return (
-    <div className="context-band" aria-label="Working context">
+    <div className="context-band" aria-label={t.frame.workingContext}>
       {context ? (
         <>
           <span className="context-label">{context.label}</span> <BarrierBadge barrier={context.barrier} />{" "}
-          <span className="context-cell">- {cellLabel(me.region)}</span>
+          <span className="context-cell">- {cellLabel(me.region, lang)}</span>
         </>
       ) : (
-        <span>No working context chosen</span>
+        <span>{t.frame.noContext}</span>
       )}
     </div>
   );
@@ -126,6 +130,7 @@ function Person({ me, onDone }: { me: Me; onDone?: () => void }) {
   const queryClient = useQueryClient();
   const { forgetAll } = useMemory();
   const navigate = useNavigate();
+  const t = useT();
   const [error, setError] = useState<ApiError | null>(null);
   if (!me.user) return null;
   const name = me.user.display_name ?? me.user.username ?? me.user.sub;
@@ -157,7 +162,7 @@ function Person({ me, onDone }: { me: Me; onDone?: () => void }) {
         {me.user.job_roles.length > 0 && <span className="person-roles">{me.user.job_roles.join(", ")}</span>}
       </span>
       <Button variant="default" size="xs" onClick={() => void onSignOut()}>
-        Sign out
+        {t.frame.signOut}
       </Button>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
     </div>
@@ -165,16 +170,17 @@ function Person({ me, onDone }: { me: Me; onDone?: () => void }) {
 }
 
 function Menu({ me, vertical = false, onNavigate }: { me: Me; vertical?: boolean; onNavigate?: () => void }) {
+  const t = useT();
   const entries: [string, string][] = [
-    ["/ask", "Ask"],
-    ["/history", "History"],
-    ["/library", "Library"],
-    ["/help", "Help"],
+    ["/ask", t.frame.menuAsk],
+    ["/history", t.frame.menuHistory],
+    ["/library", t.frame.menuLibrary],
+    ["/help", t.frame.menuHelp],
   ];
-  if (me.areas.steward) entries.push(["/steward", "Steward"]);
-  if (me.areas.oversight) entries.push(["/oversight", "Oversight"]);
+  if (me.areas.steward) entries.push(["/steward", t.frame.menuSteward]);
+  if (me.areas.oversight) entries.push(["/oversight", t.frame.menuOversight]);
   return (
-    <nav className={vertical ? "menu menu-vertical" : "menu"} aria-label="Menu">
+    <nav className={vertical ? "menu menu-vertical" : "menu"} aria-label={t.frame.menu}>
       {entries.map(([to, title]) => (
         <NavLink key={to} to={to} className="menu-link" onClick={onNavigate}>
           {title}
@@ -188,7 +194,8 @@ function Menu({ me, vertical = false, onNavigate }: { me: Me; vertical?: boolean
 export function SchemeSwitch() {
   const { setColorScheme } = useMantineColorScheme();
   const dark = useComputedColorScheme("light") === "dark";
-  const label = dark ? "Use the light look" : "Use the dark look";
+  const t = useT();
+  const label = dark ? t.frame.useLight : t.frame.useDark;
   return (
     <Tooltip label={label} withArrow>
       <ActionIcon
@@ -205,17 +212,35 @@ export function SchemeSwitch() {
   );
 }
 
+/** EN / FR (web.md 4.4): the choice is kept in the browser and carried to the sign-in page. */
+export function LangSwitch() {
+  const { lang, setLang } = useLang();
+  const t = useT();
+  return (
+    <SegmentedControl
+      size="xs"
+      radius="md"
+      className="lang-switch"
+      aria-label={t.lang.switchLabel}
+      value={lang}
+      onChange={(value) => setLang(value as Lang)}
+      data={LANGS.map((l) => ({ value: l, label: <span lang={l} title={messages(l).lang[l]}>{l.toUpperCase()}</span> }))}
+    />
+  );
+}
+
 function ContextBar({ me }: { me: Me }) {
   const { context } = useChosenContext();
+  const t = useT();
   return (
     <div className="context-bar">
       <Container size={1280} className="context-bar-inner">
         <Text span size="sm" c="dimmed">
-          Working context
+          {t.frame.workingContext}
         </Text>
         <ContextBand me={me} context={context} />
         <Anchor component={Link} to="/contexts" size="sm" className="change-context">
-          Change context
+          {t.frame.changeContext}
         </Anchor>
       </Container>
     </div>
@@ -225,6 +250,7 @@ function ContextBar({ me }: { me: Me }) {
 export function Frame({ me, children }: { me: Me; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const signedIn = me.signed_in;
+  const t = useT();
   return (
     <div className="frame">
       <header className="frame-header">
@@ -235,12 +261,12 @@ export function Frame({ me, children }: { me: Me; children: ReactNode }) {
               size="sm"
               opened={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
-              aria-label={menuOpen ? "Close the menu" : "Open the menu"}
+              aria-label={menuOpen ? t.frame.closeMenu : t.frame.openMenu}
             />
           )}
           <span className="product-mark">
             <LogoMark />
-            <span className="product">Investment federated platform</span>
+            <span className="product">{t.frame.product}</span>
           </span>
           <CellBadge me={me} />
           {signedIn && (
@@ -250,6 +276,7 @@ export function Frame({ me, children }: { me: Me; children: ReactNode }) {
           )}
           <span className="frame-spacer" />
           <CellSwitch me={me} />
+          <LangSwitch />
           <SchemeSwitch />
           {signedIn && (
             <div className="person-wide">
@@ -257,17 +284,17 @@ export function Frame({ me, children }: { me: Me; children: ReactNode }) {
             </div>
           )}
         </Container>
-        <p className="demo-banner">Demonstration: all data is synthetic</p>
+        <p className="demo-banner">{t.frame.demoBanner}</p>
       </header>
       {signedIn && <ContextBar me={me} />}
       {signedIn && (
         <Drawer
           opened={menuOpen}
           onClose={() => setMenuOpen(false)}
-          title="Menu"
+          title={t.frame.menu}
           size="xs"
           hiddenFrom="md"
-          closeButtonProps={{ "aria-label": "Close the menu" }}
+          closeButtonProps={{ "aria-label": t.frame.closeMenu }}
         >
           <Stack gap="lg">
             <Menu me={me} vertical onNavigate={() => setMenuOpen(false)} />

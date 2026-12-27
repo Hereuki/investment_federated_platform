@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { signInUrl } from "../../api/base";
 import { RefusalPanel } from "../../components/RefusalPanel";
+import { useT, type Messages } from "../../i18n";
 import { asApiError } from "../../state/sendTurn";
 
 export interface Column<T> {
@@ -23,6 +24,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, label }: {
   empty: string;
   label: string;
 }) {
+  const t = useT().stewardship.common;
   if (rows.length === 0) {
     return (
       <Text c="dimmed" className="empty">
@@ -37,7 +39,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, label }: {
           <tr>
             {columns.map((c, i) => (
               <th key={c.title || `column-${i}`} scope="col">
-                {c.title || <span className="visually-hidden">Actions</span>}
+                {c.title || <span className="visually-hidden">{t.actions}</span>}
               </th>
             ))}
           </tr>
@@ -89,36 +91,41 @@ export function Refusal({ error, onRetry }: { error: unknown; onRetry?: () => vo
   );
 }
 
+/** The words of this area in the language in use (i18n/messages/stewardship.ts). */
+export type Words = Messages["stewardship"];
+
 /** The six reason codes of tokens.md 5.2, shown as a list (there is no free-text field). */
-export const REASONS: { code: string; label: string }[] = [
-  { code: "inside_information", label: "Inside information" },
-  { code: "client_instruction", label: "Client instruction" },
-  { code: "regulatory_request", label: "Regulatory request" },
-  { code: "data_subject_request", label: "Data subject request" },
-  { code: "investigation", label: "Investigation" },
-  { code: "correction", label: "Correction" },
+export const REASONS = [
+  "inside_information",
+  "client_instruction",
+  "regulatory_request",
+  "data_subject_request",
+  "investigation",
+  "correction",
 ];
 
-export function reasonLabel(code: string): string {
-  return REASONS.find((r) => r.code === code)?.label ?? code;
+export function reasonLabel(words: Words, code: string): string {
+  return words.common.reasons[code] ?? code;
 }
 
 export function ReasonSelect({ id, value, onChange }: { id: string; value: string; onChange: (code: string) => void }) {
+  const words = useT().stewardship;
   return (
     <NativeSelect
       id={id}
-      label="Reason"
+      label={words.common.reason}
       size="sm"
       className="reason-select"
       value={value}
-      data={REASONS.map((r) => ({ value: r.code, label: r.label }))}
+      data={REASONS.map((code) => ({ value: code, label: reasonLabel(words, code) }))}
       onChange={(e) => onChange(e.currentTarget.value)}
     />
   );
 }
 
 /** The time left until `until` (an ISO time), counted down every second. */
-export function Countdown({ until, prefix = "Time left" }: { until: string; prefix?: string }) {
+export function Countdown({ until }: { until: string }) {
+  const t = useT().stewardship.common;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -128,7 +135,7 @@ export function Countdown({ until, prefix = "Time left" }: { until: string; pref
   const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
     <span className="countdown" role="timer">
-      {left > 0 ? `${prefix}: ${text}` : "The window has ended."}
+      {left > 0 ? t.timeLeft(text) : t.windowEnded}
     </span>
   );
 }
@@ -144,27 +151,19 @@ export function shortValue(value: string | null): string {
   return match ? match[1] : value;
 }
 
-export const KIND_LABELS: Record<string, string> = {
-  all_walls_session: "All-walls access",
-  restriction_add: "Add a restriction",
-  restriction_remove: "Lift a restriction",
-  erasure: "Erasure",
-};
+export function kindLabel(words: Words, kind: string): string {
+  return words.common.kinds[kind] ?? kind;
+}
 
-export const STATUS_LABELS: Record<string, string> = {
-  pending: "Waiting for a second person",
-  approved: "Approved",
-  rejected: "Refused",
-  cancelled: "Cancelled",
-  expired: "Expired",
-  used: "Carried out",
-};
+export function statusLabel(words: Words, status: string): string {
+  return words.common.statuses[status] ?? status;
+}
 
 /** "Done", "Not needed" or "Failed: <code>. Make a new request." (web.md 5.9). */
-export function executionText(state: string, code: string | null): string {
-  if (state === "done") return "Done";
-  if (state === "not_needed") return "Not needed";
-  return `Failed: ${code ?? "unknown"}. Make a new request.`;
+export function executionText(words: Words, state: string, code: string | null): string {
+  if (state === "done") return words.common.executionDone;
+  if (state === "not_needed") return words.common.executionNotNeeded;
+  return words.common.executionFailed(code);
 }
 
 export function when(value: string | null): string {

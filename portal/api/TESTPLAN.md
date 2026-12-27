@@ -42,6 +42,7 @@ The contract's own cases (P1 to P36, B1 to B12) are in `docs/contracts/api/porta
 | PRT-23 | L2 | `l2/tests/test_l2.py::test_prt23_*` (branch 31): against the real Keycloak and the strict stand-in of ask-service (its 5.9 route echoes what arrived) | pass (integration of phase D) |
 | PRT-23 | L1 | `test_stewardship.py::test_prt23_*` (branch 31): relayed like any other call with the assertion and the exchanged token, body byte for byte, query and repeated parameters kept, error answers unchanged, CSRF on POST and DELETE, no web session no call, ask-service down 503, the relay time limit, nothing stored, the path check (404), another method 405; one operationId per operation | passes |
 | PRT-24 | L1, L2 | `test_prt24_*`: row deleted, cookie cleared, Keycloak's logout called with the refresh token; in L2 the next sign-in asks for the password again | pass |
+| PRT-25 | L1 | `test_prt25_lang_is_sent_to_keycloak_as_ui_locales` (en, fr), `test_prt25_any_other_lang_is_ignored` (de, fr-CA, an injected value, empty) (branch 56a) | pass |
 | DBO-01 | L2 | `test_dbo01_*`: roles `portal_owner`, `portal_app`, database `portal`, nothing of another server | pass |
 | DBO-02 | L2 | `l2.sh` step 4: restart; the first-start scripts ran once; a web session survived | pass |
 | DBO-03 | L2 | `l2.sh` step 1: healthy (the image's `pg_isready`) | pass |

@@ -11,17 +11,17 @@ import type { FeedbackRequest } from "../api/generated/model";
 import { ApiError } from "../api/http";
 import { giveFeedback, pinTurn, unpinTurn } from "../api/portal";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { useT } from "../i18n";
+import { en } from "../i18n/messages/answer";
 import { asApiError } from "../state/sendTurn";
 
-export const REASONS: { category: Exclude<FeedbackRequest["category"], "helpful">; label: string }[] = [
-  { category: "wrong", label: "Wrong" },
-  { category: "stale", label: "Out of date" },
-  { category: "missing_source", label: "A source is missing" },
-  { category: "should_not_see", label: "I should not be able to see this" },
-];
+/** The four reasons, with their English labels; the screen shows them in the interface language. */
+export const REASONS: { category: Exclude<FeedbackRequest["category"], "helpful">; label: string }[] = (
+  ["wrong", "stale", "missing_source", "should_not_see"] as const
+).map((category) => ({ category, label: en.actions.reasons[category] }));
 
-export const THANKS = "Thank you for your feedback.";
-export const THANKS_INCIDENT = "Thank you. Compliance has been told.";
+export const THANKS = en.actions.thanks;
+export const THANKS_INCIDENT = en.actions.thanksIncident;
 
 export interface FeedbackShown {
   rating: number;
@@ -29,6 +29,7 @@ export interface FeedbackShown {
 }
 
 function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown | null }) {
+  const t = useT().answer.actions;
   const [given, setGiven] = useState<FeedbackShown | null>(initial);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -50,9 +51,9 @@ function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown 
 
   return (
     <fieldset className="feedback">
-      <legend className="visually-hidden">Feedback</legend>
+      <legend className="visually-hidden">{t.feedback}</legend>
       {given ? (
-        <p className="feedback-thanks">{given.category === "should_not_see" ? THANKS_INCIDENT : THANKS}</p>
+        <p className="feedback-thanks">{given.category === "should_not_see" ? t.thanksIncident : t.thanks}</p>
       ) : (
         <>
           <Group gap="xs">
@@ -62,14 +63,14 @@ function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown 
               disabled={sending}
               onClick={() => void send({ rating: 1, category: "helpful" })}
             >
-              Helpful
+              {t.helpful}
             </Button>
             <Button variant="default" size="xs" disabled={sending} aria-expanded={asking} onClick={() => setAsking(!asking)}>
-              Not helpful
+              {t.notHelpful}
             </Button>
           </Group>
           {asking && (
-            <ul className="reasons" aria-label="Why was it not helpful?">
+            <ul className="reasons" aria-label={t.whyNot}>
               {REASONS.map((r) => (
                 <li key={r.category}>
                   <Button
@@ -79,7 +80,7 @@ function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown 
                     disabled={sending}
                     onClick={() => void send({ rating: -1, category: r.category })}
                   >
-                    {r.label}
+                    {t.reasons[r.category]}
                   </Button>
                 </li>
               ))}
@@ -93,6 +94,7 @@ function Feedback({ turnId, initial }: { turnId: string; initial: FeedbackShown 
 }
 
 function Pin({ turnId, initial }: { turnId: string; initial: boolean }) {
+  const t = useT().answer.actions;
   const [pinned, setPinned] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -113,7 +115,7 @@ function Pin({ turnId, initial }: { turnId: string; initial: boolean }) {
   return (
     <div className="pin">
       <Button variant="subtle" size="xs" disabled={busy} aria-pressed={pinned} onClick={() => void toggle()}>
-        {pinned ? "Unpin" : "Pin"}
+        {pinned ? t.unpin : t.pin}
       </Button>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
     </div>

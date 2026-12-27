@@ -19,6 +19,7 @@ import { listConversations } from "../api/portal";
 import { ModelRouteLine } from "../components/ModelRouteLine";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
+import { messages, useLang, useT } from "../i18n";
 import { formatDate } from "../lib/dates";
 import { modelRouteView } from "../lib/modelRoute";
 import { timeProblem, timeRequest, type TimeChoice } from "../lib/timeChoice";
@@ -32,9 +33,9 @@ import { AgentIcon, IconChat } from "../theme/icons";
 export const QUESTION_MAX = 2000;
 export const COUNTER_FROM = 1800;
 
-export const AUTOMATIC_DESCRIPTION =
-  "The platform reads your question and hands it to the agent of your role that fits it best.";
-export const RECENT_EMPTY = "No conversation with this agent here yet.";
+/** In English; the screen shows them in the language in use (i18n/messages/screens.ts). */
+export const AUTOMATIC_DESCRIPTION = messages("en").screens.ask.automaticDescription;
+export const RECENT_EMPTY = messages("en").screens.ask.recentEmpty;
 
 /** One entry of the agent list: icon tile, name and short line, pressed when chosen. */
 function AgentOption({
@@ -48,7 +49,8 @@ function AgentOption({
   chosen: boolean;
   onChoose: () => void;
 }) {
-  const look = agentLook(id);
+  const { lang } = useLang();
+  const look = agentLook(id, lang);
   return (
     <UnstyledButton
       className="agent-option"
@@ -69,20 +71,22 @@ function AgentOption({
 }
 
 function AgentCard({ id, name, description }: { id: string; name: string; description: string }) {
-  const look = agentLook(id);
+  const t = useT();
+  const { lang } = useLang();
+  const look = agentLook(id, lang);
   const automatic = id === "automatic";
   return (
-    <section className="agent-card" aria-label="Chosen agent">
+    <section className="agent-card" aria-label={t.screens.ask.chosenAgent}>
       <span className="agent-tile agent-tile-large">
         <AgentIcon agent={look.id} size={30} />
       </span>
       <div className="agent-card-text">
         <Title order={2} className="agent-card-title">
-          {automatic ? "Let the platform choose the agent" : `Ask the ${name}`}
+          {automatic ? t.screens.ask.letPlatformChoose : t.screens.ask.askThe(name)}
         </Title>
         <Text className="agent-card-description">{description}</Text>
         <div className="agent-reads">
-          <span className="agent-reads-label">Reads</span>
+          <span className="agent-reads-label">{t.screens.ask.reads}</span>
           {look.reads.map((r) => (
             <span key={r} className="agent-read">
               {r}
@@ -103,6 +107,7 @@ function SuggestedQuestions({
   agent: string;
   onPick: (q: string) => void;
 }) {
+  const t = useT();
   const suggestions = useSuggestions(context.context_id);
   const all = suggestions.data?.items ?? [];
   // A named agent shows its own suggestions (all of them when it has none); Automatic shows all.
@@ -110,8 +115,8 @@ function SuggestedQuestions({
   const items = own.length > 0 ? own : all;
   if (items.length === 0) return null;
   return (
-    <section className="suggestions" aria-label="Suggested questions">
-      <h2>Suggested questions</h2>
+    <section className="suggestions" aria-label={t.screens.ask.suggested}>
+      <h2>{t.screens.ask.suggested}</h2>
       <ul className="suggestion-grid">
         {items.map((s) => (
           <li key={s.id}>
@@ -128,6 +133,8 @@ function SuggestedQuestions({
 
 /** The person's latest conversations with this agent in this context (titles only). */
 function RecentWithAgent({ context, agent }: { context: Context; agent: string }) {
+  const t = useT();
+  const { lang } = useLang();
   const query = useQuery({
     queryKey: ["conversations", false, context.context_id],
     queryFn: () => listConversations(false, context.context_id),
@@ -136,12 +143,12 @@ function RecentWithAgent({ context, agent }: { context: Context; agent: string }
   });
   const items = (query.data?.items ?? []).filter((c) => agent === "automatic" || c.agent === agent).slice(0, 3);
   return (
-    <Paper withBorder radius="lg" p="md" component="section" aria-label="Recent with this agent" className="side-card">
-      <h2 className="side-title">Recent with this agent</h2>
-      {query.isPending && <Text size="sm" c="dimmed">Loading...</Text>}
+    <Paper withBorder radius="lg" p="md" component="section" aria-label={t.screens.ask.recent} className="side-card">
+      <h2 className="side-title">{t.screens.ask.recent}</h2>
+      {query.isPending && <Text size="sm" c="dimmed">{t.screens.common.loading}</Text>}
       {!query.isPending && items.length === 0 && (
         <Text size="sm" c="dimmed">
-          {RECENT_EMPTY}
+          {t.screens.ask.recentEmpty}
         </Text>
       )}
       {items.length > 0 && (
@@ -150,14 +157,14 @@ function RecentWithAgent({ context, agent }: { context: Context; agent: string }
             <li key={c.conversation_id}>
               <Link className="recent-item" to={`/c/${encodeURIComponent(c.conversation_id)}`}>
                 <span className="recent-title">{c.title}</span>
-                <span className="recent-when">{formatDate(c.last_turn_at)}</span>
+                <span className="recent-when">{formatDate(c.last_turn_at, lang)}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
       <Anchor component={Link} to="/history" size="sm">
-        See every conversation
+        {t.screens.ask.seeEvery}
       </Anchor>
     </Paper>
   );
@@ -165,6 +172,8 @@ function RecentWithAgent({ context, agent }: { context: Context; agent: string }
 
 function AskForm({ me, context, loading }: { me: Me; context: Context; loading: boolean }) {
   const navigate = useNavigate();
+  const t = useT();
+  const { lang } = useLang();
   const { askDraft, setAskDraft } = useMemory();
   // A draft from "Ask the <agent> about it" fills the box once; it is never sent by itself.
   const [question, setQuestion] = useState(() => askDraft?.question ?? "");
@@ -177,10 +186,10 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
 
   // An agent that is not (or no longer) usable here falls back to "Automatic".
   const agentInUse = agent === "automatic" || context.agents.some((a) => a.agent === agent) ? agent : "automatic";
-  const route = modelRouteView(context, agentInUse, me.region);
-  const problem = timeProblem(time);
+  const route = modelRouteView(context, agentInUse, me.region, lang);
+  const problem = timeProblem(time, undefined, lang);
   const chosenAgent = context.agents.find((a) => a.agent === agentInUse);
-  const look = agentLook(agentInUse);
+  const look = agentLook(agentInUse, lang);
   const canSend = question.trim().length > 0 && route.permitted && problem === null && !sending && !loading;
 
   const request = (buildIfMissing: boolean): TurnRequest => ({
@@ -223,14 +232,14 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
   };
 
   const agentOptions = [
-    { value: "automatic", label: "Automatic" },
+    { value: "automatic", label: t.screens.ask.automatic },
     ...context.agents.map((a) => ({ value: a.agent, label: a.display_name })),
   ];
 
   return (
     <div className="ask-layout" data-agent={look.id} style={agentStyle(agentInUse)}>
-      <aside className="agent-list" aria-label="Agents">
-        <p className="agent-list-title">Agents</p>
+      <aside className="agent-list" aria-label={t.screens.ask.agents}>
+        <p className="agent-list-title">{t.screens.ask.agents}</p>
         {agentOptions.map((o) => (
           <AgentOption
             key={o.value}
@@ -245,13 +254,13 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
       <div className="ask-main">
         <AgentCard
           id={agentInUse}
-          name={chosenAgent?.display_name ?? "Automatic"}
-          description={chosenAgent?.description ?? AUTOMATIC_DESCRIPTION}
+          name={chosenAgent?.display_name ?? t.screens.ask.automatic}
+          description={chosenAgent?.description ?? t.screens.ask.automaticDescription}
         />
 
         <Paper component="form" withBorder radius="lg" className="ask" onSubmit={onSubmit}>
           <Textarea
-            label="Your question"
+            label={t.screens.common.yourQuestion}
             value={question}
             maxLength={QUESTION_MAX}
             rows={4}
@@ -269,7 +278,7 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
 
           <div className="ask-controls">
             <NativeSelect
-              label="Agent"
+              label={t.screens.ask.agent}
               value={agentInUse}
               data={agentOptions}
               onChange={(e) => setAgent(e.currentTarget.value)}
@@ -277,11 +286,11 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
               size="sm"
             />
             <NativeSelect
-              label="Time"
+              label={t.screens.time.label}
               value={time.mode}
               data={[
-                { value: "latest", label: "Latest" },
-                { value: "fixed", label: "Choose dates" },
+                { value: "latest", label: t.screens.time.latest },
+                { value: "fixed", label: t.screens.time.chooseDates },
               ]}
               onChange={(e) =>
                 setTime(
@@ -295,14 +304,14 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
               <>
                 <TextInput
                   type="date"
-                  label="True as of"
+                  label={t.screens.time.trueAsOf}
                   size="sm"
                   value={time.asOf}
                   onChange={(e) => setTime({ ...time, asOf: e.currentTarget.value })}
                 />
                 <TextInput
                   type="date"
-                  label="As known on"
+                  label={t.screens.time.asKnownOn}
                   size="sm"
                   value={time.knownOn}
                   onChange={(e) => setTime({ ...time, knownOn: e.currentTarget.value })}
@@ -315,7 +324,7 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
           <div className="send-row">
             <ModelRouteLine route={route} />
             <Button type="submit" color={look.colour} size="md" disabled={!canSend} className="send">
-              {sending ? "Sending..." : "Send"}
+              {sending ? t.screens.common.sending : t.screens.common.send}
             </Button>
           </div>
 
@@ -329,11 +338,10 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
 
       <div className="ask-side">
         <RecentWithAgent context={context} agent={agentInUse} />
-        <Paper withBorder radius="lg" p="md" component="section" aria-label="How answers work" className="side-card">
-          <h2 className="side-title">How answers work</h2>
+        <Paper withBorder radius="lg" p="md" component="section" aria-label={t.screens.ask.howAnswersWork} className="side-card">
+          <h2 className="side-title">{t.screens.ask.howAnswersWork}</h2>
           <Text size="sm" c="dimmed" lh={1.55}>
-            Each answer lists its facts, draws them as a graph, says what was left out of your view and ends with a
-            receipt you can check.
+            {t.screens.ask.howAnswersWorkText}
           </Text>
         </Paper>
       </div>
@@ -343,10 +351,11 @@ function AskForm({ me, context, loading }: { me: Me; context: Context; loading: 
 
 export function Ask({ me }: { me: Me }) {
   // Read again whenever the screen opens: the model route must be the current one.
+  const t = useT();
   const contexts = useContexts({ refetchOnMount: "always" });
   const { context } = useChosenContext();
 
-  if (contexts.isPending) return <Waiting text="Loading your working contexts..." />;
+  if (contexts.isPending) return <Waiting text={t.screens.common.loadingContexts} />;
   if (contexts.isError) {
     const err = asApiError(contexts.error);
     return (
@@ -356,7 +365,7 @@ export function Ask({ me }: { me: Me }) {
   if (!context) return <Navigate to="/contexts" replace />;
   return (
     <section className="ask-page">
-      <h1 className="visually-hidden">Ask</h1>
+      <h1 className="visually-hidden">{t.screens.ask.heading}</h1>
       <AskForm key={context.context_id} me={me} context={context} loading={contexts.isFetching} />
     </section>
   );

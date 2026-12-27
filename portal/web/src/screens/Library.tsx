@@ -13,16 +13,21 @@ import { ApiError } from "../api/http";
 import { listPins, unpinTurn } from "../api/portal";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
+import { messages, useLang, useT } from "../i18n";
 import { formatDate } from "../lib/dates";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
 import { agentLook, agentStyle } from "../theme/agents";
 import { AgentIcon } from "../theme/icons";
 
-export const LIBRARY_EMPTY = "You have pinned no answer yet. Use \"Pin\" under an answer to keep it here.";
-export const LIBRARY_NOTE = "Pins are private. Opening a pinned answer checks your access again.";
+/** In English; the screen shows them in the language in use (i18n/messages/screens.ts). */
+export const LIBRARY_EMPTY = messages("en").screens.library.empty;
+export const LIBRARY_NOTE = messages("en").screens.library.note;
 
 export function Library() {
+  const t = useT();
+  const { lang } = useLang();
+  const words = t.screens.library;
   const queryClient = useQueryClient();
   const contexts = useContexts();
   const [error, setError] = useState<ApiError | null>(null);
@@ -42,13 +47,13 @@ export function Library() {
   return (
     <section className="library">
       <Title order={1} className="page-title">
-        Library
+        {words.title}
       </Title>
       <Text c="dimmed" className="note page-lead">
-        {LIBRARY_NOTE}
+        {words.note}
       </Text>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} />}
-      {query.isPending && <Waiting text="Loading your pinned answers..." />}
+      {query.isPending && <Waiting text={words.loading} />}
       {query.isError && (
         <RefusalPanel
           code={asApiError(query.error).code}
@@ -59,7 +64,7 @@ export function Library() {
       )}
       {query.data && query.data.items.length === 0 && (
         <Paper withBorder radius="lg" p="lg" className="empty-card">
-          <Text c="dimmed">{LIBRARY_EMPTY}</Text>
+          <Text c="dimmed">{words.empty}</Text>
         </Paper>
       )}
       {query.data && query.data.items.length > 0 && (
@@ -78,11 +83,11 @@ export function Library() {
                 </Link>
                 <span className="row-meta">
                   <span className="context">{labelOf(pin.context_id)}</span>
-                  <span className="when">pinned {formatDate(pin.pinned_at)}</span>
+                  <span className="when">{words.pinned(formatDate(pin.pinned_at, lang))}</span>
                 </span>
               </span>
               <Button variant="default" size="xs" onClick={() => void unpin(pin.turn_id)}>
-                Unpin
+                {words.unpin}
               </Button>
             </li>
           ))}

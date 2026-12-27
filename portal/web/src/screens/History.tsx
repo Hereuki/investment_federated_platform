@@ -15,16 +15,17 @@ import { ApiError } from "../api/http";
 import { listConversations, setArchived } from "../api/portal";
 import { RefusalPanel } from "../components/RefusalPanel";
 import { Waiting } from "../components/Waiting";
+import { messages, useLang, useT } from "../i18n";
 import { formatDate } from "../lib/dates";
 import { useContexts } from "../state/queries";
 import { asApiError } from "../state/sendTurn";
 import { agentLook, agentStyle } from "../theme/agents";
 import { AgentIcon } from "../theme/icons";
 
-export const HISTORY_EMPTY = "You have no conversations here yet.";
-export const HISTORY_EMPTY_ARCHIVED = "You have no archived conversations.";
-export const HISTORY_NOTE =
-  "Titles are made by the platform from the agent, the context and the date. Opening a conversation checks your access again.";
+/** In English; the screen shows them in the language in use (i18n/messages/screens.ts). */
+export const HISTORY_EMPTY = messages("en").screens.history.empty;
+export const HISTORY_EMPTY_ARCHIVED = messages("en").screens.history.emptyArchived;
+export const HISTORY_NOTE = messages("en").screens.history.note;
 
 interface Group {
   contextId: string;
@@ -43,11 +44,10 @@ function groups(items: ConversationSummary[], labelOf: (id: string) => string): 
   return [...byContext.values()];
 }
 
-function turnsInWords(n: number): string {
-  return n === 1 ? "1 question" : `${n} questions`;
-}
-
 export function History() {
+  const t = useT();
+  const { lang } = useLang();
+  const words = t.screens.history;
   const queryClient = useQueryClient();
   const contexts = useContexts();
   const [archived, setShowArchived] = useState(false);
@@ -80,27 +80,27 @@ export function History() {
   return (
     <section className="history">
       <Title order={1} className="page-title">
-        History
+        {words.title}
       </Title>
       <Text c="dimmed" className="note page-lead">
-        {HISTORY_NOTE}
+        {words.note}
       </Text>
       <div className="history-filters">
         <NativeSelect
-          label="Context"
+          label={words.context}
           size="sm"
           value={contextId}
-          data={[{ value: "", label: "All contexts" }, ...[...filterIds].map((id) => ({ value: id, label: labelOf(id) }))]}
+          data={[{ value: "", label: words.allContexts }, ...[...filterIds].map((id) => ({ value: id, label: labelOf(id) }))]}
           onChange={(e) => setContextId(e.currentTarget.value)}
         />
         <Checkbox
-          label="Show archived"
+          label={words.showArchived}
           checked={archived}
           onChange={(e) => setShowArchived(e.currentTarget.checked)}
         />
       </div>
       {changeError && <RefusalPanel code={changeError.code} message={changeError.message} auditRef={changeError.auditRef} />}
-      {query.isPending && <Waiting text="Loading your conversations..." />}
+      {query.isPending && <Waiting text={words.loading} />}
       {query.isError && (
         <RefusalPanel
           code={asApiError(query.error).code}
@@ -111,7 +111,7 @@ export function History() {
       )}
       {query.data && query.data.items.length === 0 && (
         <Paper withBorder radius="lg" p="lg" className="empty-card">
-          <Text c="dimmed">{archived ? HISTORY_EMPTY_ARCHIVED : HISTORY_EMPTY}</Text>
+          <Text c="dimmed">{archived ? words.emptyArchived : words.empty}</Text>
         </Paper>
       )}
       {query.data &&
@@ -129,12 +129,12 @@ export function History() {
                       {c.title}
                     </Link>
                     <span className="row-meta">
-                      <span className="when">last question {formatDate(c.last_turn_at)}</span>
-                      <span className="count">{turnsInWords(c.turn_count)}</span>
+                      <span className="when">{words.lastQuestion(formatDate(c.last_turn_at, lang))}</span>
+                      <span className="count">{words.turns(c.turn_count)}</span>
                     </span>
                   </span>
                   <Button variant="default" size="xs" onClick={() => void change(c.conversation_id, !c.archived)}>
-                    {c.archived ? "Restore" : "Archive"}
+                    {c.archived ? words.restore : words.archive}
                   </Button>
                 </li>
               ))}

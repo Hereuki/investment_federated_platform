@@ -5,8 +5,9 @@ import { formatDate, formatDateTime, formatDuration } from "../lib/dates";
 import { modelRouteView } from "../lib/modelRoute";
 import { timeInWords, timeProblem, timeRequest } from "../lib/timeChoice";
 import { CONTEXTS, contextsWith } from "../test/fixtures";
-import { REFUSALS, refusalText } from "./refusals";
-import { progressLine } from "./status";
+import { actionLabel, REFUSALS, refusalTable, refusalText, refusalTitle } from "./refusals";
+import { progressLine, routeChip, routeReason } from "./status";
+import { outsideViewSentence, sourceLeftOutSentence, standingNotice, STANDING_NOTICE } from "./withheld";
 
 // Every error code of docs/contracts/api/portal.md: section 6 (the portal's own), 7.4 (call 1,
 // cancel, feedback), 7.7 (the relay) and 8.4 (the stream). Copied from the contract; a new
@@ -161,5 +162,98 @@ describe("dates and the time chip", () => {
     expect(timeInWords({ mode: "fixed", as_of: "2026-06-30", known_at: "2026-07-15T23:59:59Z" })).toBe(
       "True as of 30 Jun 2026, as known on 15 Jul 2026",
     );
+  });
+});
+
+// Branch 56a: the same texts in French (web.md 4.4); English stays the default.
+describe("the fixed texts in French (4.4)", () => {
+  it("has a French sentence, different from the English one, for every code, with the same action", () => {
+    const fr = refusalTable("fr");
+    expect(Object.keys(fr).sort()).toEqual(Object.keys(REFUSALS).sort());
+    for (const [code, english] of Object.entries(REFUSALS)) {
+      expect(fr[code].action).toBe(english.action);
+      expect(fr[code].sentence).toBeTruthy();
+      expect(fr[code].sentence).not.toBe(english.sentence);
+    }
+  });
+
+  it("gives the refusal sentence, title and action in French", () => {
+    expect(refusalText("not_entitled", "x", "fr")).toEqual({
+      sentence: "Vous n'êtes pas habilité à travailler dans ce contexte.",
+      action: "choose_context",
+    });
+    expect(refusalText("registry_unavailable", "Registry is down.", "fr").sentence).toBe(
+      "Une partie de la plateforme est injoignable. Rien n'a été fait sans sa vérification.",
+    );
+    expect(refusalText("something_new", "A new refusal.", "fr")).toEqual({
+      sentence: "A new refusal. (code : something_new)",
+      action: null,
+    });
+    expect(refusalTitle("policy_denied", "fr")).toBe("Non autorisé ici");
+    expect(refusalTitle("policy_denied")).toBe("Not allowed here");
+    expect(actionLabel("build_one", "fr")).toBe("En construire une (quelques minutes)");
+    expect(actionLabel("build_one")).toBe("Build one (takes minutes)");
+  });
+
+  it("keeps the platform's list of what the agent can answer, after the French sentence (no_approved_query)", () => {
+    const whole =
+      "This agent has no approved query for this kind of question, so nothing was looked up. It can answer: Issuers with their peers.";
+    expect(refusalText("no_approved_query", whole, "fr").sentence).toBe(
+      "Cet agent n'a pas de requête approuvée pour ce type de question, rien n'a donc été recherché. It can answer: Issuers with their peers.",
+    );
+  });
+
+  it("writes the model route line in French", () => {
+    const local = modelRouteView(contextsWith("local").items[0], "risk", "EU", "fr");
+    expect(local).toEqual({
+      line: "Votre question recevra une réponse du modèle local, dans la cellule EU. Rien ne sort de la cellule.",
+      routes: ["local"],
+      permitted: true,
+    });
+    expect(modelRouteView(contextsWith("hosted").items[0], "risk", "EU", "fr").line).toContain("modèle hébergé");
+    expect(modelRouteView(contextsWith("none").items[0], "risk", "EU", "fr").line).toBe(
+      "Aucun modèle de langage n'est autorisé ici pour ces données. Une question serait refusée.",
+    );
+  });
+
+  it("writes the progress lines and the route chip in French", () => {
+    expect(progressLine("checking_access", null, "fr")).toBe("Vérification de vos accès...");
+    expect(progressLine("build_progress", { state: "live" }, "fr")).toBe(
+      "Construction d'une vue pour cette date : prête. Cela prend quelques minutes.",
+    );
+    expect(progressLine("reading_view", { built_at: "2026-12-21T08:40:58Z" }, "fr")).toBe(
+      "Lecture de la vue construite le 21 déc. 2026 08:40 UTC.",
+    );
+    expect(progressLine("writing_answer", { route: "hosted" }, "fr")).toBe("Rédaction de la réponse avec le modèle hébergé...");
+    expect(progressLine("something_new", null, "fr")).toBeNull();
+    expect(routeChip("Risk agent", "chosen", "fr")).toBe("Risk agent - choisi par vous");
+    expect(routeChip("Risk agent", "automatic")).toBe("Risk agent - chosen automatically");
+    expect(routeReason("rule", "fr")).toBe("Une règle de routage l'a choisi.");
+    expect(routeReason("other", "fr")).toBe("La plateforme l'a choisi.");
+  });
+
+  it("writes the Withheld sentences in French, with the count", () => {
+    expect(outsideViewSentence(0, "fr")).toBe("Rien dans ce périmètre n'est hors de votre vue.");
+    expect(outsideViewSentence(1, "fr")).toMatch(/^1 élément est hors de votre vue\. Il se trouve/);
+    expect(outsideViewSentence(3, "fr")).toMatch(/^3 éléments sont hors de votre vue\. Ils se trouvent/);
+    expect(outsideViewSentence(3)).toMatch(/^3 items are outside your view\. They sit/);
+    expect(standingNotice("fr")).toContain("Les restrictions de cette cellule ont changé");
+    expect(standingNotice()).toBe(STANDING_NOTICE);
+    expect(sourceLeftOutSentence("internal.engagements", "fr")).toMatch(/^internal\.engagements ne fait pas partie de cette vue/);
+  });
+
+  it("writes the time chip and its problems in French", () => {
+    const today = "2026-12-23";
+    expect(timeProblem({ mode: "fixed", asOf: "", knownOn: "2026-07-15" }, today, "fr")).toBe("Saisissez les deux dates.");
+    expect(timeProblem({ mode: "fixed", asOf: "2026-12-24", knownOn: "2026-12-24" }, today, "fr")).toBe(
+      "Une date ne peut pas être dans le futur.",
+    );
+    expect(timeProblem({ mode: "fixed", asOf: "2026-07-16", knownOn: "2026-07-15" }, today, "fr")).toBe(
+      "« Valable au » ne peut pas être postérieur à « Connu au ».",
+    );
+    expect(timeInWords({ mode: "fixed", as_of: "2026-06-30", known_at: "2026-07-15T23:59:59Z" }, "fr")).toBe(
+      "Valable au 30 juin 2026, connu au 15 juil. 2026",
+    );
+    expect(timeInWords({ mode: "latest" }, "fr")).toBe("Le plus récent");
   });
 });

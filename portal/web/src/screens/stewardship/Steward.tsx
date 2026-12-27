@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { Link, NavLink, Route, Routes, useParams } from "react-router";
 import type { Me } from "../../api/generated/model";
+import { useT } from "../../i18n";
 import {
   oversightGet,
   oversightPost,
@@ -19,12 +20,12 @@ import {
 import {
   Countdown,
   DataTable,
-  KIND_LABELS,
   ReasonSelect,
   Refusal,
-  STATUS_LABELS,
+  kindLabel,
   reasonLabel,
   shortValue,
+  statusLabel,
   useRelay,
   when,
 } from "./shared";
@@ -81,29 +82,23 @@ interface FeedbackItem {
   audit_ref: string;
 }
 
-const SCREENS: [string, string][] = [
-  ["glossary", "Glossary"],
-  ["data-products", "Data products"],
-  ["contracts", "Contracts"],
-  ["builds", "Live views"],
-  ["feedback", "Feedback"],
-  ["console", "Query console"],
-  ["approvals", "My requests"],
-];
+const SCREENS = ["glossary", "data-products", "contracts", "builds", "feedback", "console", "approvals"];
 
 export function Steward({ me }: { me: Me }) {
+  const words = useT().stewardship;
+  const t = words.steward;
   return (
     <section className="area steward">
-      <h1>Steward area</h1>
-      <nav className="area-menu" aria-label="Steward screens">
-        {SCREENS.map(([path, title]) => (
+      <h1>{t.title}</h1>
+      <nav className="area-menu" aria-label={t.screensLabel}>
+        {SCREENS.map((path) => (
           <NavLink key={path} to={`/steward/${path}`}>
-            {title}
+            {t.screens[path]}
           </NavLink>
         ))}
       </nav>
       <Routes>
-        <Route index element={<p>Choose a screen above. Every screen is read-only.</p>} />
+        <Route index element={<p>{t.index}</p>} />
         <Route path="glossary" element={<Glossary />} />
         <Route path="data-products" element={<DataProducts />} />
         <Route path="data-products/:productId" element={<DataProduct />} />
@@ -112,7 +107,7 @@ export function Steward({ me }: { me: Me }) {
         <Route path="feedback" element={<Feedback />} />
         <Route path="console" element={<Console me={me} />} />
         <Route path="approvals" element={<MyRequests />} />
-        <Route path="*" element={<p>There is no such page.</p>} />
+        <Route path="*" element={<p>{words.common.noSuchPage}</p>} />
       </Routes>
     </section>
   );
@@ -126,37 +121,39 @@ function Glossary() {
   const [open, setOpen] = useState<string | null>(null);
   const list = useRelay(["glossary", asked], () => stewardGet<Page<Term>>("glossary", { q: asked, limit: 50 }));
   const detail = useRelay(["glossary-term", open], () => stewardGet<Term>(`glossary/${open}`), open !== null);
+  const all = useT();
+  const t = all.stewardship.steward.glossary;
   return (
     <div>
-      <h2>Glossary and ontology terms</h2>
+      <h2>{t.title}</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           setAsked(q);
         }}
       >
-        <label htmlFor="glossary-q">Search</label> <input id="glossary-q" value={q} onChange={(e) => setQ(e.target.value)} />{" "}
-        <button type="submit">Search</button>
+        <label htmlFor="glossary-q">{t.search}</label> <input id="glossary-q" value={q} onChange={(e) => setQ(e.target.value)} />{" "}
+        <button type="submit">{t.search}</button>
       </form>
-      {list.isPending && <p>Loading...</p>}
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Glossary"
+          label={t.label}
           rows={list.data.items}
-          rowKey={(t) => t.term}
-          empty="No term matches."
+          rowKey={(term) => term.term}
+          empty={t.empty}
           columns={[
-            { title: "Term", render: (t) => <button type="button" className="link" onClick={() => setOpen(t.term)}>{t.term}</button> },
-            { title: "Label", render: (t) => t.label },
-            { title: "Definition", render: (t) => t.definition ?? "" },
-            { title: "Domain", render: (t) => t.domain ?? "" },
+            { title: t.term, render: (term) => <button type="button" className="link" onClick={() => setOpen(term.term)}>{term.term}</button> },
+            { title: t.termLabel, render: (term) => term.label },
+            { title: t.definition, render: (term) => term.definition ?? "" },
+            { title: t.domain, render: (term) => term.domain ?? "" },
             {
-              title: "FIBO",
-              render: (t) =>
-                t.fibo_iri ? (
-                  <a href={t.fibo_iri} rel="noreferrer noopener" target="_blank">
-                    FIBO counterpart
+              title: t.fibo,
+              render: (term) =>
+                term.fibo_iri ? (
+                  <a href={term.fibo_iri} rel="noreferrer noopener" target="_blank">
+                    {t.fiboCounterpart}
                   </a>
                 ) : (
                   ""
@@ -166,7 +163,7 @@ function Glossary() {
         />
       )}
       {open !== null && detail.data && (
-        <div className="detail" aria-label="Term">
+        <div className="detail" aria-label={t.detailLabel}>
           <h3>{detail.data.term}</h3>
           <p>
             {detail.data.label} ({detail.data.kind})
@@ -183,28 +180,30 @@ function Glossary() {
 
 function DataProducts() {
   const list = useRelay(["products"], () => stewardGet<Page<Product>>("data-products", { limit: 200 }));
+  const all = useT();
+  const t = all.stewardship.steward.products;
   return (
     <div>
-      <h2>Data products</h2>
-      {list.isPending && <p>Loading...</p>}
+      <h2>{t.title}</h2>
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Data products"
+          label={t.label}
           rows={list.data.items}
           rowKey={(p) => p.product_id}
-          empty="No data product behind no wall."
+          empty={t.empty}
           columns={[
-            { title: "Product", render: (p) => <Link to={`/steward/data-products/${p.product_id}`}>{p.product_id}</Link> },
-            { title: "Owner", render: (p) => p.owner ?? "" },
-            { title: "Contract", render: (p) => p.contract_version ?? "" },
+            { title: t.product, render: (p) => <Link to={`/steward/data-products/${p.product_id}`}>{p.product_id}</Link> },
+            { title: t.owner, render: (p) => p.owner ?? "" },
+            { title: t.contract, render: (p) => p.contract_version ?? "" },
             {
-              title: "Quality",
-              render: (p) => (p.quality ? `${p.quality.score} (target ${p.quality.target})` : "not measured yet"),
+              title: t.quality,
+              render: (p) => (p.quality ? t.qualityScore(p.quality.score, p.quality.target) : t.notMeasured),
             },
             {
-              title: "Freshness",
-              render: (p) => (p.freshness ? (p.freshness.freshness_ok ? "fresh" : "stale") : "not loaded yet"),
+              title: t.freshness,
+              render: (p) => (p.freshness ? (p.freshness.freshness_ok ? t.fresh : t.stale) : t.notLoaded),
             },
           ]}
         />
@@ -220,25 +219,25 @@ function DataProduct() {
       `data-products/${productId}`,
     ),
   );
+  const all = useT();
+  const t = all.stewardship.steward.product;
   return (
     <div>
-      <h2>Data product {productId}</h2>
-      {one.isPending && <p>Loading...</p>}
+      <h2>{t.title(productId)}</h2>
+      {one.isPending && <p>{all.app.loading}</p>}
       {one.isError && <Refusal error={one.error} onRetry={() => void one.refetch()} />}
       {one.data && (
         <>
-          <p>
-            Owner {one.data.product.owner ?? ""}; contract {one.data.product.contract_version ?? ""}
-          </p>
-          <h3>Lineage</h3>
+          <p>{t.ownerContract(one.data.product.owner ?? "", one.data.product.contract_version ?? "")}</p>
+          <h3>{t.lineage}</h3>
           <DataTable
-            label="Lineage"
+            label={t.lineage}
             rows={one.data.lineage.upstream ?? []}
             rowKey={(u) => u.product_id}
-            empty="No input product."
+            empty={t.empty}
             columns={[
-              { title: "Input product", render: (u) => u.product_id },
-              { title: "Depth", render: (u) => String(u.depth) },
+              { title: t.input, render: (u) => u.product_id },
+              { title: t.depth, render: (u) => String(u.depth) },
             ]}
           />
         </>
@@ -251,24 +250,26 @@ function DataProduct() {
 
 function Contracts() {
   const list = useRelay(["contracts"], () => stewardGet<Page<ContractItem>>("contracts"));
+  const all = useT();
+  const t = all.stewardship.steward.contracts;
   return (
     <div>
-      <h2>Agent contracts and their approved operations</h2>
-      {list.isPending && <p>Loading...</p>}
+      <h2>{t.title}</h2>
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Contracts"
+          label={t.label}
           rows={list.data.items}
           rowKey={(c) => c.contract}
-          empty="No contract."
+          empty={t.empty}
           columns={[
-            { title: "Contract", render: (c) => `${c.display_name} (${c.contract} ${c.version})` },
-            { title: "Caller", render: (c) => c.caller },
-            { title: "Purpose", render: (c) => c.purpose },
-            { title: "Surface", render: (c) => c.surface },
-            { title: "Operations", render: (c) => [...c.operations, ...c.platform_operations].join(", ") },
-            { title: "Oldest view", render: (c) => (c.max_build_age_hours ? `${c.max_build_age_hours} hours` : "") },
+            { title: t.contract, render: (c) => `${c.display_name} (${c.contract} ${c.version})` },
+            { title: t.caller, render: (c) => c.caller },
+            { title: t.purpose, render: (c) => c.purpose },
+            { title: t.surface, render: (c) => c.surface },
+            { title: t.operations, render: (c) => [...c.operations, ...c.platform_operations].join(", ") },
+            { title: t.oldestView, render: (c) => (c.max_build_age_hours ? t.hours(c.max_build_age_hours) : "") },
           ]}
         />
       )}
@@ -278,23 +279,25 @@ function Contracts() {
 
 function Builds() {
   const list = useRelay(["builds"], () => stewardGet<Page<Build>>("builds"));
+  const all = useT();
+  const t = all.stewardship.steward.builds;
   return (
     <div>
-      <h2>Live views</h2>
-      {list.isPending && <p>Loading...</p>}
+      <h2>{t.title}</h2>
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Live views"
+          label={t.label}
           rows={list.data.items}
           rowKey={(b) => b.build_id}
-          empty="No live view behind no wall."
+          empty={t.empty}
           columns={[
-            { title: "Agent", render: (b) => b.projection },
-            { title: "Context", render: (b) => b.wall_scope },
-            { title: "Time pair", render: (b) => `${b.time_mode}: true as of ${b.as_of}, known on ${when(b.known_at)}` },
-            { title: "Built", render: (b) => when(b.published_at) },
-            { title: "Slot", render: (b) => (b.slot_no === null ? "" : String(b.slot_no)) },
+            { title: t.agent, render: (b) => b.projection },
+            { title: t.context, render: (b) => b.wall_scope },
+            { title: t.timePair, render: (b) => t.timePairText(b.time_mode, b.as_of, when(b.known_at)) },
+            { title: t.built, render: (b) => when(b.published_at) },
+            { title: t.slot, render: (b) => (b.slot_no === null ? "" : String(b.slot_no)) },
           ]}
         />
       )}
@@ -304,23 +307,25 @@ function Builds() {
 
 function Feedback() {
   const list = useRelay(["feedback"], () => stewardGet<Page<FeedbackItem>>("feedback", { limit: 100 }));
+  const all = useT();
+  const t = all.stewardship.steward.feedback;
   return (
     <div>
-      <h2>Feedback queue</h2>
-      <p>Ratings and categories only: a person's feedback has no text.</p>
-      {list.isPending && <p>Loading...</p>}
+      <h2>{t.title}</h2>
+      <p>{t.note}</p>
+      {list.isPending && <p>{all.app.loading}</p>}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="Feedback"
+          label={t.label}
           rows={list.data.items}
           rowKey={(f) => f.audit_ref}
-          empty="No feedback yet."
+          empty={t.empty}
           columns={[
-            { title: "Turn", render: (f) => <code>{f.turn_id}</code> },
-            { title: "Rating", render: (f) => f.rating },
-            { title: "Category", render: (f) => `${f.category}${f.incident ? " (incident)" : ""}` },
-            { title: "Date", render: (f) => when(f.recorded_at) },
+            { title: t.turn, render: (f) => <code>{f.turn_id}</code> },
+            { title: t.rating, render: (f) => f.rating },
+            { title: t.category, render: (f) => `${f.category}${f.incident ? t.incident : ""}` },
+            { title: t.date, render: (f) => when(f.recorded_at) },
           ]}
         />
       )}
@@ -350,6 +355,7 @@ const SAMPLE_QUERY: Record<string, string> = {
 };
 
 function Console({ me }: { me: Me }) {
+  const t = useT().stewardship.steward.console;
   const officer = me.areas.oversight;
   const [query, setQuery] = useState<string | null>(null);
   const [allWalls, setAllWalls] = useState(false);
@@ -392,18 +398,18 @@ function Console({ me }: { me: Me }) {
   const names = facts.length > 0 ? Object.keys(facts[0].values) : [];
   return (
     <div>
-      <h2>Query console</h2>
-      <p>{operations.data?.items[0]?.summary ?? "Read-only Cypher query over a copy of the records; the answer shows when the copy was loaded."}</p>
-      <label htmlFor="console-query">Query</label>
+      <h2>{t.title}</h2>
+      <p>{operations.data?.items[0]?.summary ?? t.summary}</p>
+      <label htmlFor="console-query">{t.query}</label>
       <textarea id="console-query" rows={6} value={text} onChange={(e) => setQuery(e.target.value)} />
       <div className="all-walls">
         <label>
-          <input type="checkbox" checked={allWalls} onChange={(e) => setAllWalls(e.target.checked)} /> All walls
+          <input type="checkbox" checked={allWalls} onChange={(e) => setAllWalls(e.target.checked)} /> {t.allWalls}
         </label>
-        {allWalls && officer && <p>As a compliance officer you see across walls for 30 minutes after your sign-in.</p>}
+        {allWalls && officer && <p>{t.officerNote}</p>}
         {allWalls && !officer && windows.length > 0 && (
           <p>
-            <label htmlFor="console-approval">Approved request</label>{" "}
+            <label htmlFor="console-approval">{t.approvedRequest}</label>{" "}
             <select id="console-approval" value={chosen?.approval_id ?? ""} onChange={(e) => setApprovalId(e.target.value)}>
               {windows.map((w) => (
                 <option key={w.approval_id} value={w.approval_id}>
@@ -416,31 +422,32 @@ function Console({ me }: { me: Me }) {
         )}
         {needsSecondPerson && (
           <p className="second-person">
-            All walls needs a request approved by a compliance officer, a second person.{" "}
-            <Link to="/steward/approvals">Request all-walls access</Link>
+            {t.needsSecondPerson}{" "}
+            <Link to="/steward/approvals">{t.requestAccess}</Link>
           </p>
         )}
       </div>
       <button type="button" disabled={busy || needsSecondPerson || text.trim() === ""} onClick={() => void run()}>
-        Run
+        {t.run}
       </button>
       {error !== null && <Refusal error={error} />}
       {answer && (
         <div className="console-answer">
           {answer.copy_loaded_at && (
-            <p className="copy-loaded">Copy of the records loaded at {answer.copy_loaded_at.replace("T", " ").replace("Z", "")}, UTC</p>
+            <p className="copy-loaded">{t.copyLoaded(answer.copy_loaded_at.replace("T", " ").replace("Z", ""))}</p>
           )}
-          {answer.copy_loaded_at && !answer.all_walls && <p>Rows about restricted entities are not shown.</p>}
+          {answer.copy_loaded_at && !answer.all_walls && <p>{t.restrictedHidden}</p>}
           <p>
-            {facts.length} rows{answer.envelope.truncated ? " (cut at the limit)" : ""}; verified; reference{" "}
-            <code>{answer.audit_ref}</code>
-            {answer.all_walls ? `; all walls (${answer.all_walls_basis})` : "; behind no wall only"}
+            {t.rows(facts.length)}
+            {answer.envelope.truncated ? t.cut : ""}
+            {t.verifiedReference} <code>{answer.audit_ref}</code>
+            {answer.all_walls ? t.allWallsBasis(answer.all_walls_basis) : t.behindNoWall}
           </p>
           <DataTable
-            label="Facts"
+            label={t.factsLabel}
             rows={facts}
             rowKey={(f) => f.fact_id}
-            empty="No row."
+            empty={t.empty}
             columns={names.map((name) => ({ title: name, render: (f: StewardFact) => shortValue(f.values[name]) }))}
           />
         </div>
@@ -456,6 +463,8 @@ export function MyRequests() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const list = useRelay(["my-requests"], () => oversightGet<Page<Approval>>("approvals"));
+  const words = useT().stewardship;
+  const t = words.steward.requests;
 
   const request = async () => {
     setError(null);
@@ -479,11 +488,11 @@ export function MyRequests() {
 
   return (
     <div>
-      <h2>My requests</h2>
-      <p>A compliance officer must approve each request. An approval lasts 30 minutes.</p>
+      <h2>{t.title}</h2>
+      <p>{t.note}</p>
       {!asking ? (
         <button type="button" onClick={() => setAsking(true)}>
-          Request all-walls access
+          {t.requestAccess}
         </button>
       ) : (
         <form
@@ -493,24 +502,24 @@ export function MyRequests() {
           }}
         >
           <ReasonSelect id="all-walls-reason" value={reason} onChange={setReason} />{" "}
-          <button type="submit">Send the request</button>
+          <button type="submit">{t.send}</button>
         </form>
       )}
       {error !== null && <Refusal error={error} />}
       {list.isError && <Refusal error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && (
         <DataTable
-          label="My requests"
+          label={t.label}
           rows={list.data.items}
           rowKey={(a) => a.approval_id}
-          empty="No request yet."
+          empty={t.empty}
           columns={[
-            { title: "Kind", render: (a) => KIND_LABELS[a.kind] ?? a.kind },
-            { title: "Reason", render: (a) => reasonLabel(a.reason_code) },
-            { title: "Status", render: (a) => STATUS_LABELS[a.status] ?? a.status },
-            { title: "Decided by", render: (a) => a.decided_by ?? "" },
+            { title: words.common.kind, render: (a) => kindLabel(words, a.kind) },
+            { title: words.common.reason, render: (a) => reasonLabel(words, a.reason_code) },
+            { title: words.common.status, render: (a) => statusLabel(words, a.status) },
+            { title: t.decidedBy, render: (a) => a.decided_by ?? "" },
             {
-              title: "Valid until",
+              title: t.validUntil,
               render: (a) =>
                 a.status === "approved" && a.valid_until ? (
                   <>
@@ -525,7 +534,7 @@ export function MyRequests() {
               render: (a) =>
                 a.status === "pending" || a.status === "approved" ? (
                   <button type="button" onClick={() => void cancel(a.approval_id)}>
-                    Cancel
+                    {words.common.cancel}
                   </button>
                 ) : (
                   ""

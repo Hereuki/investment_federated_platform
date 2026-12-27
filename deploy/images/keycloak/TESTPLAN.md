@@ -100,6 +100,7 @@ theme jar (for keycloak.v2) and portal/web's package.json.
 | T2 | `template.ftl` is keycloak.v2's template of Keycloak 26.8.4 except the marked header block (product mark and name, the cell from the client id `-eu` / `-us`); a new Keycloak version with another header makes this fail | pass |
 | T3 | The form is keycloak.v2's own (no `login.ftl`, `field.ftl` or `buttons.ftl` of ours): `kc-form-login`, `username`, `password`, `kc-login` stay; the footer the template imports holds the hint | pass |
 | T4 | The wording: the demo password hint, "Sign in", the product, "EU cell" and "US cell"; the page title stays Keycloak's "Sign in to your account" | pass |
+| T4b | The same words in French (`messages_fr.properties`, branch 56a, KCK-19): every key, each different from the English | pass |
 | T5 | Nothing from another address: no `http(s)://` address and no `@import` in our files (the SVG namespace aside; in the template only our block is ours, the rest is T2's); every `url()` of `ifp.css` is a file the image holds | pass |
 | T6 | The font is Inter of the same version as portal/web (5.3.2, OFL-1.1 in the lock file), four weights as WOFF2 files in the image, with the SIL Open Font License | pass |
 

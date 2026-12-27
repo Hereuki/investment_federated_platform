@@ -3,17 +3,20 @@
 // drawn, whatever other fields arrive: the component takes the parsed counts, nothing else.
 
 import type { Withheld } from "../api/content";
-import { STANDING_NOTICE, outsideViewSentence, sourceLeftOutSentence } from "../text/withheld";
+import { messages, useLang } from "../i18n";
+import { outsideViewSentence, sourceLeftOutSentence, standingNotice } from "../text/withheld";
 
 export function WithheldTab({ withheld }: { withheld: Withheld | null }) {
-  if (!withheld) return <p className="tab-line">Nothing was reported as withheld for this answer.</p>;
+  const { lang } = useLang();
+  const t = messages(lang).answer.withheld;
+  if (!withheld) return <p className="tab-line">{t.none}</p>;
   return (
     <div className="withheld-tab">
-      <p className="tab-line tab-line-strong">{outsideViewSentence(withheld.items_outside_view)}</p>
-      {withheld.standing_restriction_notice && <p className="tab-line notice-line">{STANDING_NOTICE}</p>}
+      <p className="tab-line tab-line-strong">{outsideViewSentence(withheld.items_outside_view, lang)}</p>
+      {withheld.standing_restriction_notice && <p className="tab-line notice-line">{standingNotice(lang)}</p>}
       {withheld.sources_left_out.map((dp) => (
         <p key={dp} className="tab-line">
-          {sourceLeftOutSentence(dp)}
+          {sourceLeftOutSentence(dp, lang)}
         </p>
       ))}
     </div>

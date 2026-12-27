@@ -48,13 +48,47 @@ const LOOKS: Record<AgentId, Omit<AgentLook, "id" | "colour">> = {
   },
 };
 
+/** The same words in French (branch 56a, web.md 4.4). */
+const LOOKS_FR: Record<AgentId, Omit<AgentLook, "id" | "colour">> = {
+  automatic: {
+    short: "Choisit l'agent pour vous",
+    reads: ["Ce que lit l'agent choisi"],
+    placeholder: "Posez une question sur ce contexte",
+  },
+  risk: {
+    short: "Expositions et indices de référence",
+    reads: ["Positions", "Expositions factorielles", "Rendements des facteurs", "Indices de référence", "Liens macro"],
+    placeholder: "Par exemple : quelles expositions factorielles ont le plus bougé cette semaine ?",
+  },
+  research: {
+    short: "Émetteurs, pairs et ESG",
+    reads: ["Émetteurs", "Dirigeants", "Chaîne d'approvisionnement", "Scores ESG", "Opérations"],
+    placeholder: "Par exemple : quels sont les pairs d'un émetteur ?",
+  },
+  client: {
+    short: "Clients et mandats",
+    reads: ["Clients", "Mandats", "Restrictions", "Réglementations"],
+    placeholder: "Par exemple : quelles restrictions s'appliquent à ce mandat ?",
+  },
+  trading: {
+    short: "Positions et cours",
+    reads: ["Positions", "Référentiel titres", "Cours de clôture", "Cours en direct"],
+    placeholder: "Par exemple : quelle est notre position sur un émetteur ?",
+  },
+  ops: {
+    short: "Fonds et produits de données",
+    reads: ["Fonds", "Positions des fonds", "Réglementations", "État des produits de données"],
+    placeholder: "Par exemple : quels fonds sont domiciliés au Luxembourg ?",
+  },
+};
+
 export function agentId(id: string | null | undefined): AgentId {
   return (AGENT_IDS as readonly string[]).includes(id ?? "") ? (id as AgentId) : "automatic";
 }
 
-export function agentLook(id: string | null | undefined): AgentLook {
+export function agentLook(id: string | null | undefined, lang: "en" | "fr" = "en"): AgentLook {
   const known = agentId(id);
-  return { id: known, colour: colourName(known), ...LOOKS[known] };
+  return { id: known, colour: colourName(known), ...(lang === "fr" ? LOOKS_FR : LOOKS)[known] };
 }
 
 /** The CSS variables of an agent's look, for the element that wraps it (styles.css uses them). */

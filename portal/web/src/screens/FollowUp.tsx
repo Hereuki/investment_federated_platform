@@ -13,14 +13,16 @@ import { useNavigate } from "react-router";
 import type { ConversationDetail, Context, Me, TimeFixed, TimeLatest, TurnRequest, TurnRequestAgent } from "../api/generated/model";
 import { ModelRouteLine } from "../components/ModelRouteLine";
 import { RefusalPanel } from "../components/RefusalPanel";
+import { messages, useLang, useT } from "../i18n";
 import { modelRouteView } from "../lib/modelRoute";
 import { useSendTurn } from "../state/sendTurn";
-import { modelRouteLines } from "../text/modelRoute";
+import { modelRouteLinesFor } from "../text/modelRoute";
 import type { RefusalAction } from "../text/refusals";
 import { agentLook, agentStyle } from "../theme/agents";
 import { COUNTER_FROM, QUESTION_MAX } from "./Ask";
 
-export const FOLLOW_UP_BUSY = "You can ask a follow-up question when the answer above is finished.";
+/** In English; the box shows it in the language in use (i18n/messages/screens.ts). */
+export const FOLLOW_UP_BUSY = messages("en").screens.followUp.busy;
 
 /** The conversation's time pair as a request's `time`. */
 export function conversationTime(time: Record<string, unknown>): TimeLatest | TimeFixed {
@@ -42,12 +44,14 @@ export function FollowUp({
   running: boolean;
 }) {
   const navigate = useNavigate();
+  const t = useT();
+  const { lang } = useLang();
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const { send, error, sending, clearError } = useSendTurn();
   const route = context
-    ? modelRouteView(context, conversation.agent, me.region)
-    : { line: modelRouteLines.none(), routes: [], permitted: false };
+    ? modelRouteView(context, conversation.agent, me.region, lang)
+    : { line: modelRouteLinesFor(lang).none(), routes: [], permitted: false };
   const canSend = question.trim().length > 0 && route.permitted && !running && !sending;
 
   const request = (): TurnRequest => ({
@@ -88,7 +92,7 @@ export function FollowUp({
     else clearError();
   };
 
-  const look = agentLook(conversation.agent);
+  const look = agentLook(conversation.agent, lang);
   return (
     <Paper
       component="form"
@@ -96,16 +100,16 @@ export function FollowUp({
       radius="lg"
       className="follow-up"
       onSubmit={onSubmit}
-      aria-label="Follow-up question"
+      aria-label={t.screens.followUp.form}
       style={agentStyle(conversation.agent)}
     >
       <Textarea
-        label="Ask a follow-up question"
+        label={t.screens.followUp.label}
         value={question}
         maxLength={QUESTION_MAX}
         rows={2}
         disabled={running}
-        placeholder="Ask a follow-up"
+        placeholder={t.screens.followUp.placeholder}
         onChange={(e) => setQuestion(e.currentTarget.value)}
         onKeyDown={onKeyDown}
         classNames={{ label: "question-label" }}
@@ -116,11 +120,11 @@ export function FollowUp({
           {question.length} / {QUESTION_MAX}
         </p>
       )}
-      {running && <p className="follow-up-busy">{FOLLOW_UP_BUSY}</p>}
+      {running && <p className="follow-up-busy">{t.screens.followUp.busy}</p>}
       <div className="send-row">
         <ModelRouteLine route={route} />
         <Button type="submit" color={look.colour} disabled={!canSend} className="send">
-          {sending ? "Sending..." : "Send"}
+          {sending ? t.screens.common.sending : t.screens.common.send}
         </Button>
       </div>
       {error && <RefusalPanel code={error.code} message={error.message} auditRef={error.auditRef} onAction={onAction} />}

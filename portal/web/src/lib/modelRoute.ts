@@ -3,7 +3,8 @@
 // same routes, so the request names exactly the routes the line named.
 
 import type { Context } from "../api/generated/model";
-import { modelRouteLines } from "../text/modelRoute";
+import type { Lang } from "../i18n/lang";
+import { modelRouteLinesFor } from "../text/modelRoute";
 
 export type ShownRoute = "local" | "hosted";
 
@@ -14,8 +15,9 @@ export interface ModelRouteView {
   permitted: boolean;
 }
 
-/** "automatic" or the id of one of the context's agents. */
-export function modelRouteView(context: Context, agent: string, region: string): ModelRouteView {
+/** "automatic" or the id of one of the context's agents; the line in `lang`, English by default. */
+export function modelRouteView(context: Context, agent: string, region: string, lang: Lang = "en"): ModelRouteView {
+  const modelRouteLines = modelRouteLinesFor(lang);
   let routes: string[];
   let engine: string | null = null;
   if (agent === "automatic") {

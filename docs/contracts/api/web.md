@@ -66,8 +66,9 @@ A build that reads an environment variable for an address or a cell is a defect.
 
 1. No token of any kind. The application never sees one, so there is nothing to hold; it must not
    ask for one either.
-2. Nothing in `localStorage`, `sessionStorage`, IndexedDB or a cookie of its own. No question,
-   answer, fact, context list or draft is written anywhere outside memory.
+2. Nothing in `localStorage`, `sessionStorage`, IndexedDB or a cookie of its own, with one exception:
+   the key `ifp-lang` in `localStorage`, holding `en` or `fr` (the language chosen, 4.4, branch 56a).
+   No question, answer, fact, context list or draft is written anywhere outside memory.
 3. No question or answer text in an address (route, query string or fragment).
 4. No call to any other origin: no fonts, scripts, styles, images, maps or analytics from
    elsewhere. The front door's content security policy enforces this (`edge.md`, 5.3).

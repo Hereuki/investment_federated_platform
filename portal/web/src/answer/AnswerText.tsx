@@ -3,9 +3,11 @@
 // with the note "not backed by a cited fact".
 
 import type { Citation } from "../api/content";
+import { useT } from "../i18n";
+import { en } from "../i18n/messages/answer";
 import { analyseAnswer } from "../lib/sentences";
 
-export const NOT_BACKED = "not backed by a cited fact";
+export const NOT_BACKED = en.text.notBacked;
 
 interface Props {
   text: string;
@@ -14,6 +16,7 @@ interface Props {
 }
 
 export function AnswerText({ text, citations, onMarker }: Props) {
+  const t = useT().answer.text;
   const sentences = analyseAnswer(text, citations);
   return (
     <p className="answer-text">
@@ -28,13 +31,13 @@ export function AnswerText({ text, citations, onMarker }: Props) {
                 type="button"
                 className="marker"
                 onClick={() => onMarker(p.marker)}
-                aria-label={`Fact ${p.marker}`}
+                aria-label={t.marker(p.marker)}
               >
                 {p.marker}
               </button>
             ),
           )}
-          {!s.backed && <small className="unbacked-note"> ({NOT_BACKED})</small>}{" "}
+          {!s.backed && <small className="unbacked-note"> ({t.notBacked})</small>}{" "}
         </span>
       ))}
     </p>

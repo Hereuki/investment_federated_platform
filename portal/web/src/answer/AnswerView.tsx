@@ -10,6 +10,7 @@ import { Badge, Tabs } from "@mantine/core";
 import { useState, type ReactNode } from "react";
 import type { Context } from "../api/generated/model";
 import type { FiledAnswer } from "../api/content";
+import { messages, useLang, useT, type Lang } from "../i18n";
 import { formatDate } from "../lib/dates";
 import { IconAlert, IconShieldCheck } from "../theme/icons";
 import { AnswerText } from "./AnswerText";
@@ -25,54 +26,58 @@ export const TABS = ["Facts", "Graph", "Time", "Withheld", "Receipt"] as const;
 export type Tab = (typeof TABS)[number];
 
 export function EvidenceBanner({ filed }: { filed: FiledAnswer }) {
+  const t = useT().answer.view;
   const r = filed.receipt;
   if (r.evidence_state === "verified") {
     return (
       <p className="banner banner-verified">
         <IconShieldCheck size={16} />
-        Evidence verified
+        {t.verified}
       </p>
     );
   }
   return (
     <p className="banner banner-incomplete">
       <IconAlert size={16} />
-      Evidence incomplete: {r.dropped_items} item(s) could not be checked and were left out
+      {t.incomplete(r.dropped_items)}
     </p>
   );
 }
 
 /** The counts shown beside the tab names: facts, things drawn, items outside the view. */
-export function tabCounts(filed: FiledAnswer): Partial<Record<Tab, { n: number; words: string }>> {
+export function tabCounts(filed: FiledAnswer, lang: Lang = "en"): Partial<Record<Tab, { n: number; words: string }>> {
+  const t = messages(lang).answer.view;
   const facts = factRows(filed.evidence, filed.answer.citations).length;
   const nodes = graphOf(filed.evidence, filed.answer.citations).nodes.length;
   const out: Partial<Record<Tab, { n: number; words: string }>> = {
-    Facts: { n: facts, words: facts === 1 ? "1 fact" : `${facts} facts` },
-    Graph: { n: nodes, words: nodes === 1 ? "1 thing drawn" : `${nodes} things drawn` },
+    Facts: { n: facts, words: t.countFacts(facts) },
+    Graph: { n: nodes, words: t.countDrawn(nodes) },
   };
   if (filed.withheld) {
     const n = filed.withheld.items_outside_view;
-    out.Withheld = { n, words: n === 1 ? "1 item outside your view" : `${n} items outside your view` };
+    out.Withheld = { n, words: t.countOutside(n) };
   }
   return out;
 }
 
 function AnswerLabels({ filed }: { filed: FiledAnswer }) {
+  const { lang } = useLang();
+  const t = messages(lang).answer.view;
   const pair = filed.evidence.map((e) => e.envelope.time_pair).find((tp) => tp && (tp.as_of || tp.known_at));
   return (
     <div className="answer-labels">
       {pair?.as_of && (
         <Badge variant="light" color="gray" radius="xl" className="answer-label">
-          True as of {formatDate(pair.as_of)}
+          {t.trueAsOf(formatDate(pair.as_of, lang))}
         </Badge>
       )}
       {pair?.known_at && (
         <Badge variant="light" color="gray" radius="xl" className="answer-label">
-          As known on {formatDate(pair.known_at)}
+          {t.asKnownOn(formatDate(pair.known_at, lang))}
         </Badge>
       )}
       <Badge variant="light" color="gray" radius="xl" className="answer-label">
-        {modelWords(filed.receipt.model)}
+        {modelWords(filed.receipt.model, lang)}
       </Badge>
     </div>
   );
@@ -102,7 +107,9 @@ export function AnswerView({
 }) {
   const [tab, setTab] = useState<Tab>("Facts");
   const [focusFactId, setFocusFactId] = useState<string | null>(null);
-  const counts = tabCounts(filed);
+  const { lang } = useLang();
+  const t = messages(lang).answer.view;
+  const counts = tabCounts(filed, lang);
 
   const openMarker = (marker: number) => {
     const citation = filed.answer.citations.find((c) => c.marker === marker);
@@ -119,11 +126,11 @@ export function AnswerView({
     <div className="answer">
       {filed.question !== null && <p className="question">{filed.question}</p>}
       <TurnCard agent={agent} head={head} right={<EvidenceBanner filed={filed} />} footer={footer} className="answer-card">
-        <section className="answer-left" aria-label="Answer">
+        <section className="answer-left" aria-label={t.answer}>
           <AnswerText text={filed.answer.text} citations={filed.answer.citations} onMarker={openMarker} />
           <AnswerLabels filed={filed} />
         </section>
-        <section className="answer-right" aria-label="Evidence">
+        <section className="answer-right" aria-label={t.evidence}>
           <Tabs
             id={idPrefix}
             value={tab}
@@ -131,14 +138,14 @@ export function AnswerView({
             keepMounted={false}
             className="evidence-tabs"
           >
-            <Tabs.List aria-label="Evidence">
-              {TABS.map((t) => {
-                const count = counts[t];
+            <Tabs.List aria-label={t.evidence}>
+              {TABS.map((name) => {
+                const count = counts[name];
                 return (
                   <Tabs.Tab
-                    key={t}
-                    value={t}
-                    aria-describedby={count ? `${idPrefix}-count-${t}` : undefined}
+                    key={name}
+                    value={name}
+                    aria-describedby={count ? `${idPrefix}-count-${name}` : undefined}
                     rightSection={
                       count ? (
                         <span className="tab-count" aria-hidden="true">
@@ -147,15 +154,15 @@ export function AnswerView({
                       ) : undefined
                     }
                   >
-                    {t}
+                    {t.tabs[name]}
                   </Tabs.Tab>
                 );
               })}
             </Tabs.List>
-            {TABS.map((t) =>
-              counts[t] ? (
-                <span key={t} id={`${idPrefix}-count-${t}`} className="visually-hidden">
-                  {counts[t]?.words}
+            {TABS.map((name) =>
+              counts[name] ? (
+                <span key={name} id={`${idPrefix}-count-${name}`} className="visually-hidden">
+                  {counts[name]?.words}
                 </span>
               ) : null,
             )}

@@ -12,8 +12,8 @@ This is the design of the first build of the investment federated platform, **as
   `docs/contracts/`; where this page and a contract disagree on a name or a field, the contract wins and this
   page is corrected.
 - An asterisk (*) marks anything **not verified**: an assumption, an estimate, or a mechanism nobody has yet
-  tested. **All memory and disk figures are estimates*** until the last branch of the build measures them and
-  writes them to `docs/runbook.md`.
+  tested. The memory and disk figures are measured (branch 37 for the first build, branch 55 for the Neo4j
+  default start) and written in `docs/runbook.md`.
 - Product versions: the image tags listed in section 7.10 were checked to exist on 21 December 2026. Every
   other version in this page is the one the researchers read on that day; it is pinned, and corrected here if
   needed, when the feature branch that uses it builds its image*.
@@ -116,9 +116,9 @@ This is the design of the first build of the investment federated platform, **as
 8. The default start is the owner's whole first build: both cells, five agents, the local model, the tick
    stream, the steward route, the door for other systems and cross-region totals. The memory limits add up to
    exactly 73.0 GiB (74,752 MiB; `docs/contracts/topology.yaml`), with a stated host figure of 73 GB of memory
-   for Docker (accepted by the owner on 2026-12-25) and 30 GB of disk. Measured in branch 37, before drawing 07
-   (`docs/runbook.md`): about 19 GiB in use with the real local model, about 14.6 GB of disk; branch 55
-   measures the Neo4j default start again.
+   for Docker (accepted by the owner on 2026-12-25) and 30 GB of disk. Measured in branch 55 on the clean
+   install (`docs/runbook.md` 3.0): about 42 GiB in use at rest with the real local model (42,706 MiB, 57% of
+   the limits), at most 46,003 MiB during the suites; branch 37 measured about 19 GiB before drawing 07.
 9. Growth to the fuller "Option B" of drawing 05 is one adapter at a time behind named interfaces (section 9);
    what this build proves and does not prove is stated there.
 
@@ -898,9 +898,10 @@ when no build is live, so it does not wait for builds. Only `welcome` waits for 
    regardless.
 
 All jobs can be run again safely: each checks whether its work is already done. A first start is long (image
-builds, model downloads, data generation, sixteen builds); later starts reuse the volumes. Measured in branch 37
-(`docs/runbook.md`): cold start 518 s to the banner with the images built (282 s of it the model download, 139 s
-the sixteen builds), warm start 342 s with data, keys, models and builds kept. The only supported reset is `docker compose down -v`.
+builds, model downloads, data generation, sixteen builds); later starts reuse the volumes. Measured in branch 55
+(`docs/runbook.md` 3.0, 4.1): cold start 1,146 s to the banner with the images built (246 s of it the model
+download, 833 s the sixteen builds into their Neo4j slots), second start 192 s with data, keys, models and builds
+kept (every slot resumes its build); branch 37, with Ontop: 518 s and 342 s. The only supported reset is `docker compose down -v`.
 
 ### 7.5 One-shot jobs
 
@@ -944,7 +945,8 @@ build ran that rule with Ontop; branch 54 removed it (the migration, agent by ag
   slot's assignment (the build's identity and a Neo4j password made for this build) to a temporary name,
   then renames it. The supervisor loads: import (one thread), start writable on loopback, indexes, FastRP
   written, stop, start again read-only, check `:Build`, ready. About 74 to 85 s at `build_row_cap`
-  (measured, branch 40; runbook 3.6). Then the builder runs the publish tests through the supervisor with a
+  (measured, branch 40; runbook 3.6); on the running platform with the demo data 88 to 143 s from the
+  request to live (branch 55). Then the builder runs the publish tests through the supervisor with a
   build-test session (audience `graph-slot`): the `:Build` node equals the build's identity, the counts per
   label equal the staging counts, no node holds a wall outside the build's scope or another residency,
   writes are refused, the contract's test questions give their expected answers. It deletes the export, sends
@@ -1042,7 +1044,7 @@ conveniences for developers and each has a container equivalent.
 
 ### 7.9 Memory and disk
 
-Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/runbook.md`, section 3).
+Memory is the sum of limits; the use measured in branch 55 is lower (`docs/runbook.md`, sections 3.0 and 3.6).
 
 - **Stated minimum (checked by `preflight`, fix H5):** 73 GB of memory for Docker (the host figure the owner
   accepted on 2026-12-25 for drawing 07), at least 5 processors (so the Neo4j slots and the local model get
@@ -1051,9 +1053,10 @@ Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/r
   part and 36,672 MiB for each cell (`docs/contracts/topology.md`, sections 7 and 7.1). There is no headroom: a
   new standing container must take its limit from another. Measured before drawing 07, on the idle skeleton,
   the 102 containers of that time used about 9.2 GiB; on the full platform in branch 37: 18,770 MiB at rest
-  with the real local model loaded in both cells, at most 19,575 MiB during answers. No container was killed
-  for memory; `local-llm-eu` reaches its 3,584 MiB limit with the model file's page cache, which the kernel
-  takes back. Branch 55 measures the Neo4j default start again.
+  with the real local model loaded in both cells, at most 19,575 MiB during answers. Branch 55, Neo4j only: 42,706 MiB at rest
+  after the cold start (57%), at most 46,003 MiB during the suites; a slot holding a build peaks at 1,816 to
+  1,895 MiB of 2,048, an active steward instance at 1,041 of 1,152, an idle spare 48. No container was killed
+  for memory or restarted.
 - Every service has a memory limit and log rotation (`max-size`, `max-file`) through one shared block.
 - The largest parts, per cell: the ten Neo4j slots (2,048 MiB each; heap 768 MiB, page cache 64 MiB; an idle
   slot runs no Java), the four steward instances (1,152 MiB each), the local model (3,584 MiB), the embedding
@@ -1064,8 +1067,8 @@ Memory is the sum of limits; the use measured in branch 37 is far lower (`docs/r
   ("multiply a download size by more than three") did not hold on Docker Desktop's store: `docker system df`
   counts each image once. Compose cannot cap the build cache or a volume; the synthetic generators therefore work to a stated
   row budget, and `preflight` prints the free space it finds.
-- **Last task of the build:** done in branch 37: the clean-state run's image sizes, memory use and cold and
-  warm start times are in `docs/runbook.md`, and this section is corrected.
+- **Last task of the build:** done in branch 37 and again in branch 55 (Neo4j only): the clean-state run's image
+  sizes, memory use and cold and warm start times are in `docs/runbook.md`, and this section is corrected.
 
 ### 7.10 Fixed conventions (so that parallel work fits together)
 
@@ -1356,7 +1359,7 @@ our recommended answer; it is assumed throughout. The same list, in plainer word
 | 6 | **Compose is not a hardened perimeter.** One machine, one administrator; networks are not authentication; demo secrets are plain text; traffic between containers and to the browser is unencrypted; both cells share a front door and Keycloak. | Say so on every demo. Per-service keys and tokens on every call; non-root, read-only containers; nothing published but the doors, on `127.0.0.1`. Production controls arrive with Kubernetes on-premises. |
 | 7 | **The portal holds every signed-in person's tokens.** A compromised portal can act as any signed-in person inside that person's entitlements. | 5-minute access tokens; the two-person rule and the recent sign-in are checked by the session service from two Keycloak tokens, not by Django; ownership of every turn checked by `ask-service`. |
 | 8 | **Many moving parts**: 106 standing containers for two cells (129 with the one-shot jobs), a long first start (each first build is also loaded into its Neo4j slot). | One service template and one shared library; each service waits only for what it needs to boot; health checks; a walking skeleton first, then one question end to end, then widening. |
-| 9 | **Memory and disk** - measured in branch 37: about 19 GiB in use, about 14.6 GB of disk (`docs/runbook.md` 3); Docker's disk does not shrink by itself (the build cache grows with every rebuild). | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
+| 9 | **Memory and disk** - measured in branch 55: about 42 GiB in use at rest of the 73 GiB of limits (`docs/runbook.md` 3.0); branch 37 measured about 14.6 GB of disk; Docker's disk does not shrink by itself (the build cache grows with every rebuild). | `preflight` warning; limits and log rotation on every service; a row budget for generated data; one copy of the model weights; measurement in the last branch. |
 | 10 | **Entitlements as token claims**: a change in Keycloak takes effect only when the token is refreshed; a person in many mandates carries a large token; a Keycloak administrator can grant any wall, outside the audit chain. | 5-minute access tokens; the session service re-reads claims on every turn; a size test with many groups; the admin console not reachable from the host. |
 | 11 | **The audit store is also the conversation store**: if it is down nothing can be asked or reopened; erasure changes what users see; its key table is protected only by one master secret. | The dependency is intended (refuse rather than run unaudited). Per-person keys; the anchor; a verify command that also reports "opened but never closed"; retention and key management settled with decision 1. |
 | 12 | **Withheld counts can tip off.** A count that changes when one issuer is restricted reveals the restriction. | One per-view count only; a standing notice after any restriction; wording put to compliance. |

@@ -168,6 +168,12 @@ for the receipt only in a `receipt` event or `done.receipt_ref`; a model's refus
 receipt reference is `error.audit_ref` (5.4; the trail holds `answer.filed`, outcome `refused`).
 Fixed; then the L4 check passes on the full stack `ifp-main` (profile test, `fake-key`, stub local route; integration of phase D: 116 s, 68 ok, 1 xfail for the US cell; llm-egress peak 31 MiB of 64, fake-anthropic 57 of 96, llm-gateway 139 of 256; both trails verify intact).
 
+Branch 55, the clean install (`main` after branches 53 to 55): 2 FAIL, both in the check. LLM-20 and
+LLM-24 expected "answered" from the fake's reply without a tool call; since branch 39 (item A,
+816b4ab) a run that looked nothing up ends `refused` `no_approved_query`, and the check had not run on
+the full stack since. The two cases now judge the vendor call (one request; one retry) and that
+refusal; the answer through a tool call stays LLM-21. Result after the change: all checks ok, 68 ok and 1 xfail (the US cell), on the same stack (2026-12-27).
+
 On the running platform started with `--profile test` and the fake key (README, "Tests"). Steps
 0 (settings; it refuses to run with any key but `fake-key`), 1 (LLM-30, egress tests 11 and 12,
 LLM-31), 2 (turns through ask-service: LLM-20, 21, 23, 24, 25, 27, and 26 with `LONG=1`;

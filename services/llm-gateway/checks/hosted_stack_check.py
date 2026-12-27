@@ -178,9 +178,13 @@ def judge(case: str, result: dict, summary: list[dict]) -> None:
               and first.get("beta") and "server-side-fallback-2026-07-01" in first["beta"])
         check(f"{label}: the key is in no record of the fake; neither x-api-key nor authorization is kept",  # noqa: F821
               bool(summary) and not any(item["has_key"] or {"x-api-key", "authorization"} & set(item["header_names"]) for item in summary))
+    # The fake's reply to LLM-20 and LLM-24 is text without a tool call. Since branch 39 (item A) a run
+    # that looked nothing up ends refused no_approved_query, so these cases judge the call and that
+    # refusal; the answer through a tool call is LLM-21.
+    codes = (result.get("error_codes") or []) + [result.get("done_code")]
     if case == "LLM-20":
-        check(f"{label}: one request; answered with {result.get('text')!r}",  # noqa: F821
-              len(summary) == 1 and result.get("done_status") == "answered")
+        check(f"{label}: one request; nothing looked up, so refused ({result.get('done_status')}, codes {codes})",  # noqa: F821
+              len(summary) == 1 and result.get("done_status") == "refused" and "no_approved_query" in codes)
     elif case == "LLM-21":
         check(f"{label}: two requests ({len(summary)})", len(summary) == 2)  # noqa: F821
         if len(summary) == 2:
@@ -203,8 +207,9 @@ def judge(case: str, result: dict, summary: list[dict]) -> None:
               and bool(result.get("receipt_audit_ref") or result.get("receipt_ref") or result.get("refusal_audit_ref"))
               and len(summary) == 1)
     elif case == "LLM-24":
-        check(f"{label}: one retry by the SDK ({len(summary)} requests), then answered ({result.get('done_status')})",  # noqa: F821
-              len(summary) == 2 and result.get("done_status") == "answered")
+        check(f"{label}: one retry by the SDK ({len(summary)} requests), then the reply; nothing looked up, so "  # noqa: F821
+              f"refused ({result.get('done_status')}, codes {codes})",
+              len(summary) == 2 and result.get("done_status") == "refused" and "no_approved_query" in codes)
     elif case in ("LLM-25", "LLM-26", "LLM-27"):
         # ask-service ends such a turn "failed" with its own code (run_failed); the gateway's code
         # (hosted_model_overloaded) is checked in the gateway's log by the shell script.

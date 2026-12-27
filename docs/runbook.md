@@ -74,6 +74,39 @@ failed (found on the clean run: ACL-09 of the hosted check). Only `tests/wall/ho
 
 ## 3. Measured figures
 
+### 3.0a The clean install of v1.5.0 (French and English, query plans), 2026-12-27
+
+From `main` after the merges of branches 56a and 56b (7ec27e0), on the machine of 3.0. Started from nothing
+but the downloaded models: `docker compose --profile test --profile hostile down`, every volume of the
+project removed **except `ifp-main_models`** (the models are never removed; `model-fetch` checks them
+against their pins), the 42 `ifp/*` images and the eight pinned third-party images removed (`neo4j` and
+`pgvector` stayed: another project on the machine uses them). Then the pulls, `docker compose --profile
+test build --no-cache`, and the one command with the default route and no key.
+
+| Figure | Measured |
+|---|---|
+| Pulls (Kafka, llama.cpp, text-embeddings-inference; the bases are pulled by the build) | 44 s |
+| The build, no cache, profile `test` | 42 in-house images in **204 s** |
+| **Cold start**: the one command until `welcome` exited 0 (no model download: the models kept) | **1,040 s** (17 min 20 s); banner EU 8 of 8, US 8 of 8 live; local model ready, hosted model not configured; 106 containers |
+| The welcome check at once (JWL-08 to JWL-12, the 16 logins) | all ok, 40 checks (233 s) |
+| Memory in use at rest (`docker stats`) | 41,559 MiB |
+| `tests/local-model/checks/stack_check.sh` | no FAIL (217 s) |
+| `agents/_runtime/checks/teams/answers_check.sh` | first run 3 FAIL: `keycloak_token_invalid` in ARK-09 and ARK-14. The check signed its five persons in once at the start, and an access token lives 300 s (`accessTokenLifespan`); since branch 56b AOP-11 and ARK-09 go through the fallback of a guided run, so the check took 365 s. Fixed: each case signs its person in again. Second run **no FAIL** (485 s; ARK-09 212.5 s) |
+| `contract-tests-eu`, `-us` | all hold, ok 9 each (20, 21 s) |
+| audit verify, both cells | intact (EU 947 events, US 746; findings 0) |
+| `sh tools/dod_check.sh` | all checks passed (19 s) |
+| The browser suite (`e2e`, the real model), WEB-30 (French sign-in) and WEB-32 (a query plan) included | **53 passed, 5 skipped, 1 xfailed** (998 s) |
+| The hosted path: the fake key, `--profile test up -d` with the stub route (95 s), `hosted_stack_check.sh` | all checks ok (68 ok; the US cell's cases xfail, out of scope) |
+| Back to the default start (no key, no test containers) | welcome exited 0 after 76 s; 106 containers, none unhealthy |
+| `PROJECT=ifp-main sh tests/wall/check.sh --hostile` on the stub route (all seven parts) | ok 310, xfail 4 (cross-region, left out) and **3 XPASS**: ALG-01 to ALG-03 still carried the mark "expected to fail until integration/phase-h", merged long ago, and passed. The mark removed (`tests/wall/app/algorithms.py`; the barrier suite's unit tests 50 passed); part 7 again: all hold, ok 31 (761 s). In all: **ok 313, xfail 4, no FAIL** (1,999 s + 761 s) |
+| Back to the default route | `LOCAL_ROUTE=llama`, 106 containers, none unhealthy |
+
+Not run on this install: the second start (unchanged by 56a and 56b; it passed on v1.4.0's clean install).
+Seen in the answers check, for the owner: an off-scope question to an agent (ARK-09, a Research question
+to the Risk agent; AOP-11) used to be refused; with the fallback the agent now looks it up with
+`semantic_search` and answers, the rules of the barrier still held (no operation and no fact of the other
+agent), but ARK-09's answer hedged ("we can infer ...").
+
 ### 3.0 The clean install of branch 55 (Neo4j only), 2026-12-27
 
 Measured on the machine above with Docker's memory raised to 82.5 GiB (`docker info`; `preflight`:

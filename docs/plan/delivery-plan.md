@@ -1343,7 +1343,18 @@ it"; drawing 08)
   answered from a plan (WEB-32), the browser suite and the welcome check; the local model's checks still meet the
   owner's marks.
 - **Merge gate**: the images of the changed services built again; their unit tests; the stack run above.
-- **Status**: in progress (27 Dec 2026).
+- **Status**: built (27 Dec 2026). Unit tests: shared library 1,115 passed; compiler 329; policy 225 Rego tests and 91;
+  Neo4j supervisor 86; query API 441; llm-gateway 221; agent runtime 145; ask-service 164; web 20 files, 304 tests.
+  On the running stack (every image built again from this branch, the default local model): WEB-32 passed - "List all
+  the issuers" to the Research agent fell back, Qwen3-4B wrote `{"start": {"class": "Issuer"}, "return": "start"}`,
+  the slot compiled and ran it, the answer showed the notice and the plan; the browser suite 52 passed, 5 skipped,
+  1 xfailed, with WEB-30 failing only on Keycloak's French page (56a, the identity volume reset); the local model
+  check no FAIL, 60 ok; the welcome check signed in all 16 logins (JWL-08's "after the banner", the banner count and
+  JWL-14 fail because welcome ran three times on that stack that day). Found on the stack and fixed: the gateway's
+  schema check did not know `items`, `minItems`, `maxItems` (every plan was unusable); the model chose `issuer_count`
+  for a list (now `query_plan` is offered first, a counting candidate only for a count question, the note says when an
+  approved operation fits, the tool shows worked examples); the slot's plan answer carried the inner content-length.
+  The first fallback step takes 80 to 170 s on the CPU model (a longer prompt: the plan's schema and examples).
 
 **56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
 branch 55)

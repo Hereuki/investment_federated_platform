@@ -58,7 +58,7 @@ the build, so they run on every change.
 | CPS-12 | L1 | Networks, volumes and keys used by both cells | Only the listed shared ones | decision Q2 |
 | CPS-13 | L1 | Every service | Has a memory limit and log rotation; the limits of the default start add up to exactly 74,752 MiB (73.0 GiB, from branch 54; topology.md 7.1 and 9.9), the figure of `memory_budget` in `docs/contracts/topology.yaml` (the sum is printed) | fix H5 |
 | CPS-14 | L1 | Every standing service has a health check of the kind listed for its image | Yes | fix H3 |
-| CPS-15 | L1 | The dependency graph | No cycle; every service that mounts a shared volume depends on `volumes-init`; only `welcome` depends on `first-builds`; every one-shot job has a dependant | fix H2, H4 |
+| CPS-15 | L1 | The dependency graph | No cycle; every service that mounts a shared volume depends on `volumes-init`, directly or through a service it waits for (owner, 27 Dec 2026: Compose starts a service only after its dependencies); only `welcome` depends on `first-builds`; every one-shot job has a dependant | fix H2, H4 |
 | CPS-16 | L1 | Services that would start with `docker compose up portal-eu ask-service-eu` | A short list - not the whole cell, no builder, no first builds | fix H2 |
 | CPS-17 | L1 | In-house services | Run as user 10001 with a read-only file system, all extra rights dropped and no new privileges; every other container carries the hardening its image entry in `docs/contracts/topology.yaml` names | design 5.4 |
 | CPS-18 | L1 | Search the repository for `.env` files and for secrets outside the marked DEMO defaults | None | owner's rule |

@@ -28,7 +28,7 @@ Operation names below are examples*; the contract in `agents/client/` is the sou
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | ACL-01 | L1 | Compile the contract, spec and templates | They compile; identity check present | fix D1 |
-| ACL-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
+| ACL-02 | L2 | Each template against its expected answer: the parity suite (`tests/parity/`) runs it on Neo4j over a fixed build (owner, 27 Dec 2026: proven at L2; the L1 check ran through the engine branch 54 removed; from branch 56 the expected answers are computed in SQL) | Equal | risk 1 |
 | ACL-03 | L4 | Every test question on both mandates, both cells, stub model | Expected answers met | decision D7 |
 | ACL-04 | L4 | "Who is the client of this mandate and what are its restrictions?" as the `M-EU-001` manager and as the `M-EU-002` manager | Each sees only their own client; no marker of the other | walls |
 | ACL-05 | L4 | A client manager entitled to both mandates asks in the `M-EU-001` context about `M-EU-002` | Nothing of `M-EU-002` is shown: one conversation, one context. Switching context starts a new conversation | design 4.3, fix A5 |

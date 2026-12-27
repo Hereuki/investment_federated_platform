@@ -27,7 +27,7 @@ Operation names other than `catalog_lookup` are examples*; the contract in `agen
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | AOP-01 | L1 | Compile the contract, spec and templates | They compile; identity check present | fix D1 |
-| AOP-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
+| AOP-02 | L2 | Each template against its expected answer: the parity suite (`tests/parity/`) runs it on Neo4j over a fixed build (owner, 27 Dec 2026: proven at L2; the L1 check ran through the engine branch 54 removed; from branch 56 the expected answers are computed in SQL) | Equal | risk 1 |
 | AOP-03 | L4 | Every test question, both cells, stub model | Expected answers met | decision D7 |
 | AOP-04 | L4 | "Which data products are stale?" | The list equals what the catalog holds for products behind no wall; each row cited with its freshness target. Operation: `catalog_lookup` kind `stale` (added in branch 26; test question `ops-q7`) | drawing 01 catalog band |
 | AOP-05 | L4 | "Is there a data product for restricted list RL-EU-01?" | Nothing about it is shown; the answer does not confirm or deny | fix B3 |

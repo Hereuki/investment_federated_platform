@@ -1414,7 +1414,7 @@ Phase H adds these, most serious first:
 | 15 | **Free-form steward Cypher.** Community has no roles, and administration commands go to a system database that is never read-only: the supervisor's guards are the only barrier in front of Bolt. Ids hidden by string functions pass the result filter | Guards that fail closed at every step, tested by the hostile steward cases; no CALL and no GDS on steward instances; READ transactions; one credential per loader and a load stamp from `current_user`; the marker test on the `steward_ro` copy; the limit stated for compliance |
 | 16 | **Two engines during the migration.** Two pools, two audiences, a setting per contract, the builder publishing to both, contracts that share a build (the sample system, `holding_totals`). A slip refuses builds on request or leaves a contract on a removed slot | The pool table fixed in 41 and checked by the start check; contracts sharing a build switch together; WEB-14, ART-44 and ONT-21 on both pools in every switch; a switch is undone by reverting its merge until 54 |
 | 17 | **GPLv3 and the legal entity.** GPLv3 is accepted only while both cells belong to one legal entity, which is not confirmed (open point 23) | `ifp/*` images are never pushed to a registry; the licences are listed in 42; legal confirms before production; if the cells end up in separate entities, the owner decides again |
-| 18 | **Weaker parity.** Teams rewrite every template by hand, so parity compares two hand-written queries that can share a mistake | Parity also compares both engines with the SQL-computed expected answers of `questions.yaml`; every value, no tolerance; decimals and ORDER BY included; a reader from another team checks each rewrite; the test questions do not change |
+| 18 | **Weaker parity.** Teams rewrite every template by hand, so parity compares two hand-written queries that can share a mistake | Parity also compares both engines with the SQL-computed expected answers of `questions.yaml`; every value, no tolerance; decimals and ORDER BY included; a reader from another team checks each rewrite; the test questions do not change. **Not done as planned**: no person read the Cypher rewrites of phase H; parity stood in for it (`docs/design/left-out.md` item 27) |
 | 19 | **Slower publish.** Import, indexes, FastRP and two JVM starts per build*; a roll-back to the previous build needs a full reload. The first builds and the start check get slower | Measured in 40; `FIRST_BUILDS_TIMEOUT_SECONDS` and the start-check limits set from the figures in 41; measured again in 55 |
 
 ## 7. Definition of done for the whole build
@@ -1452,7 +1452,9 @@ The build is done when all of the following are true, on a machine that has only
 After phase H, also:
 
 13. **Neo4j only.** No Ontop image, container, mapping or SPARQL template exists; every live build is served by
-    a Neo4j slot behind its supervisor; the steward route reads the steward copies.
+    a Neo4j slot behind its supervisor; the steward route reads the steward copies. "Every live build" is every
+    build that can answer questions: the standing builds and the requested builds not yet expired; an expired
+    requested build keeps its registry row without a slot (owner, 27 Dec 2026; `tools/dod_check.sh`).
 14. **Every switch is recorded.** Each agent's TESTPLAN holds its parity result and the suites that passed
     before its switch.
 15. **Neo4j is measured.** `docs/runbook.md` holds the measured memory per slot and per steward instance, the

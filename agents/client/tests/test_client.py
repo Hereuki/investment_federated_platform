@@ -4,7 +4,8 @@ Where each case runs in full:
 
 - ACL-01 (L1): the compiler's test target (`docker build --target test -f compiler/Dockerfile .`).
   Here: what the image and its test data show of it.
-- ACL-02 (L1): the semantics checker (`docker build -f tests/semantics/Dockerfile --target test .`).
+- ACL-02 (L2): the parity suite (`sh tests/parity/l2/l2.sh client`); the semantics checker
+  checks the `.yaml` and the Cypher rules.
   Here: every operation has a publish test with an expectation, and the guided plan of every
   routing question of both containers, in both cells, runs what the test expects.
 - ACL-03 to ACL-06, ACL-10, ACL-14, ACL-15 (L4): agents/_runtime/checks/teams/stack_check.sh on the running

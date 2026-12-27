@@ -1313,8 +1313,7 @@ Its merge gate: the standard gate + steps 3 to 6 green.
 - **Status**: built (27 Dec 2026). Web unit tests 19 files, 299 tests (type check, lint, API check); portal back end
   272 passed; Keycloak 61 passed. On the running stack (edge, Keycloak and both portals rebuilt): the browser suite
   50 passed, 5 skipped, 1 xfailed, with WEB-16 failing once on a restriction left by an earlier run and passing
-  alone; WEB-30's portal part passed, its Keycloak part waits for the realm re-import (the identity volume reset,
-  runbook section 5); the welcome check signed in all 16 logins.
+  alone; WEB-30's portal part passed first, its Keycloak part after the identity volume reset (runbook section 5) on 27 Dec: WEB-30 passed in full (Keycloak's page in French), with WEB-32 of branch 56b; the welcome check signed in all 16 logins after the reset.
 
 **56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
 branch 55)

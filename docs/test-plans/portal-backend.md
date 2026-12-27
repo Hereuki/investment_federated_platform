@@ -58,6 +58,7 @@ writes; no business content in logs; no token sent to the browser.
 | PRT-22 | L4 | Search the portal's logs for questions, answers and marker values | None found | design 6.1 rule 7 |
 | PRT-23 | L2 | Oversight and steward calls | Passed to `ask-service` like any other; the portal holds no approval state | fix C4 |
 | PRT-24 | L2 | Sign out | Session and stored tokens are deleted; the cookie is cleared; Keycloak's end-session address is called | design 6.1 |
+| PRT-25 | L1 | `GET /api/v1/auth/login` with `lang=en`, `lang=fr`, and `de`, `fr-CA`, an injected value, empty | `ui_locales=en` or `fr` on Keycloak's address; for the others no `ui_locales` and nothing added | web.md 4.4 (branch 56a) |
 
 ## Test data
 

@@ -83,12 +83,31 @@ A build that reads an environment variable for an address or a cell is a defect.
 | Demo banner | "Demonstration: all data is synthetic" | fixed text |
 | Menu | Ask, History, Library, Help; "Steward" when `me.areas.steward`; "Oversight" when `me.areas.oversight` | `me.areas` |
 | Person | display name, job roles, "Sign out" | `me.user` |
+| Language switch | "EN" / "FR" beside the light/dark switch, also on the sign-in screen (4.4) | the browser |
 
 The menu hides areas a person cannot use. That is presentation only: every call is checked by
 the platform, and a hidden screen opened by its address shows the refusal of section 6.
 
 The chosen working context is kept in memory. After a page reload it is the item with
 `last_used: true`; if there is none, the application opens the context picker.
+
+### 4.4 Language (branch 56a)
+
+Every word the application itself shows is in English or French: screens, buttons, labels,
+help, status lines, refusal sentences (section 6), model route lines (section 7), withheld
+notices and dates ("18 Dec 2026" / "18 déc. 2026"; times stay in UTC). The sentences in this
+contract are the English originals; the French ones are in `portal/web/src/i18n/messages/`, one
+file per area, and a missing French entry fails the type check.
+
+- The first visit follows the browser's language: French when it starts with `fr`, English
+  otherwise. The switch changes it at once, without a reload, and the choice is kept in the
+  browser (`localStorage` key `ifp-lang`). Nothing about the language is sent to the portal API
+  except the `lang` of the sign-in link (5.1); `<html lang>` follows the choice.
+- Text that comes from the platform is shown as sent, in whatever language it was written:
+  answers, facts, names, context labels, routing reasons, codes and audit references. The agents
+  answer in English in this build.
+- Keycloak's sign-in page follows: the realm has the locales `en` and `fr` (`keycloak-realm.md`),
+  and the portal passes the language as `ui_locales` (`portal.md` 5.2).
 
 ## 5. Screens, routes and calls
 
@@ -112,8 +131,8 @@ goes to `/signin?next=<route>`.
 ### 5.1 Sign-in (`/signin`)
 
 Shows the cell badge, one sentence ("You are about to sign in to the EU cell") and the button
-"Sign in". The button is a plain link to `/api/v1/auth/login?next=<next>`: the browser leaves the
-application, signs in on Keycloak's page (port 8082), and comes back. `next` is taken from the
+"Sign in". The button is a plain link to `/api/v1/auth/login?next=<next>&lang=<en|fr>` (the language in use,
+4.4): the browser leaves the application, signs in on Keycloak's page (port 8082), and comes back. `next` is taken from the
 route's query (`?next=`), default `/`.
 
 With `?error=<code>` the screen shows:

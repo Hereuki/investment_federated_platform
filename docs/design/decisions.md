@@ -151,6 +151,7 @@ choices taken while the owner was away during branch 55.
 | Definition of done, item 13 | Only builds that can answer questions need a Neo4j slot. |
 | `tools/test_inventory.py` | A "left out" line does not credit a folder's numbered tests to that case. |
 | CPS-15 | "Depends on `volumes-init`" holds directly or through a service it waits for. |
+| Languages of the portal | English and French: every word of the portal and Keycloak's sign-in page; an EN/FR switch, the browser's language at the first visit, the choice kept in the browser; the agents keep answering in English. Built as branch 56a, before 56. |
 
 ## 5. Not yet asked
 

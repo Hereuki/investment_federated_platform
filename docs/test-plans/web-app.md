@@ -56,6 +56,11 @@
 | WEB-23 | L4 | Trading: an answer with a live price | The value carries a "live" label and its time | design 4.4 |
 | WEB-24 | L4 | Graph tab | Nodes and links are drawn only from the cited facts of this answer | design 4.4 |
 | WEB-25 | L4 | Keyboard only: sign in, pick a context, ask, read the receipt | Possible without a mouse; every control has a visible focus and a name | basic accessibility |
+| WEB-26 | L1 | The language at the first visit: a browser in `fr-FR`, in `en-GB`, in `de-DE`; a stored choice | French; English; English; the stored choice wins | web.md 4.4 (branch 56a) |
+| WEB-27 | L1 | The EN/FR switch on the frame and the sign-in screen | The words change at once without a reload; the choice is stored; `<html lang>` follows; the sign-in link carries `lang` | web.md 4.4, 5.1 |
+| WEB-28 | L1 | Every screen of each area rendered in French (frame, sign-in, context picker, Ask, answer tabs, history, library, help, refusals, steward, oversight) | French words shown, the English ones absent; platform text (answers, names, codes) unchanged; English output identical to before | web.md 4.4 |
+| WEB-29 | L1 | A French entry missing from a catalogue | The type check fails | web.md 4.4 |
+| WEB-30 | L4 | In a browser: switch to French, sign in | Keycloak's page is in French; back in the portal, still French | web.md 4.4, portal.md 5.2 |
 
 ## Test data
 

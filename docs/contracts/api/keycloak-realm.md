@@ -95,6 +95,7 @@ Rules for `realm-ifp.json`:
 | `enabled` | `true` | |
 | `displayName` | `Investment federated platform (DEMO)` | shown on the sign-in page |
 | `loginTheme` | `ifp` | the sign-in pages in the portal's look (branch 38): `deploy/images/keycloak/theme/ifp`, built into the image; it loads nothing from another address |
+| `internationalizationEnabled`, `supportedLocales`, `defaultLocale` | `true`, `en` and `fr`, `en` | the sign-in pages in English or French (branch 56a): the portal sends `ui_locales` (`web.md` 4.4); the theme's own words are in `messages_en.properties` and `messages_fr.properties`, the rest is Keycloak's own |
 | `sslRequired` | `none` | plain HTTP on `127.0.0.1`. A demo setting |
 | `registrationAllowed` | `false` | people come from the realm file only |
 | `resetPasswordAllowed`, `rememberMe`, `verifyEmail`, `loginWithEmailAllowed`, `editUsernameAllowed` | `false` | no e-mail is used anywhere |

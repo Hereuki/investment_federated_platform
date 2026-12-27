@@ -49,6 +49,7 @@
 | KCK-16 | L4 | The same person signs in to the EU and then the US portal | No second password is asked; each portal has its own session | design 6.3 |
 | KCK-17 | L4 | The demo logins printed by `welcome` | Each one signs in | owner's hand-over rule |
 | KCK-18 | L2 | Two compliance officers and one steward exist per cell | Yes: two-person approvals can be shown | decision Q3, fix D5 |
+| KCK-19 | L1 | The realm's languages and the theme's French words | Internationalisation on, locales `en` and `fr`, English by default; `messages_fr.properties` has every key of `messages_en.properties`, each in French | web.md 4.4 (branch 56a) |
 
 ## Test data
 

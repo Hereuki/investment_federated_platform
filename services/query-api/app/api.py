@@ -60,12 +60,13 @@ import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from ifp_common import ids
+from ifp_common import ids, query_plan
 from ifp_common.app import create_app
 from ifp_common.assertion import Caller
 from ifp_common.clock import now, ts
 from ifp_common.deps import bearer_token, request_path, require_caller, require_session
 from ifp_common.envelope import marks_of, sign_envelope, verify_envelope
+from ifp_common import query_plan
 from ifp_common.errors import IfpError
 from ifp_common.keys import KeySet
 from ifp_common.logging import log_event
@@ -95,7 +96,7 @@ DERIVED_WITHHELD_MESSAGE = ("This answer is derived from the whole view, and the
 # The kind the policy engine is asked with, by the template's kind (api/opa-policy.md 6.1).
 POLICY_KIND_OF_TEMPLATE = {"graph": "template", "traversal": "traversal", "algorithm": "algorithm"}
 # The marks of a derived fact (tokens.md 4.4): a query-time derived value, and embedding similarity.
-MARKS = ("derived", "model-derived")
+MARKS = ("derived", "model-derived", "plan")   # plan: branch 56b
 STOPPED_STATEMENT = {"budget": "Stopped at the budget, {n} steps reached.",
                      "node_cap": "Stopped at the node cap, {n} steps reached."}
 RELEASE_RETRY_FIRST_SECONDS, RELEASE_RETRY_MAX_SECONDS = 1.0, 30.0
@@ -109,7 +110,23 @@ BUILD_FIELDS_FOR_POLICY = ("build_id", "projection", "wall_scope", "region", "st
 LATER: dict[str, int] = {}
 # The envelope kind of each platform operation (5.1).
 PLATFORM_KINDS = {"semantic_search": "search", "series_at": "series", "catalog_lookup": "catalog",
-                  "latest_value": "live", "request_build": None}
+                  "latest_value": "live", "request_build": None, "query_plan": "graph"}
+PLAN_OPERATION = "query_plan"   # docs/contracts/query-plans.md (branch 56b)
+PLAN_MARK = "plan"
+
+
+class PlanRefused(IfpError):
+    """422 plan_invalid with the reason (one word of ifp_common.query_plan.REASONS, never caller
+    text) in `error.detail.reason` and in the message, so a model can write a corrected plan."""
+
+    def __init__(self, reason: str):
+        super().__init__(422, "plan_invalid", f"The query plan is not valid for this contract ({reason}).")
+        self.reason = reason
+
+    def body(self) -> dict:
+        content = super().body()
+        content["error"]["detail"] = {"reason": self.reason}
+        return content
 
 # The instances this application can be (api/query-api.md, section 2), by QUERY_API_MODE:
 # identity (= audience name = envelope signer), the session kind it accepts, the callers of the
@@ -467,7 +484,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         }
         return await rt.policy.decide(opa_input)
 
-    async def run_graph(*, caller, session, token, contract, operation, template, parameters, state):
+    async def run_graph(*, caller, session, token, contract, operation, template, parameters, state, plan=None):
         """Steps 9 to 13 for a template (api/query-api.md 4, 4.3, 4.4).
         Returns (resolved answer, build facts, the slot's answer).
 
@@ -484,6 +501,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         caps = rt.graph_caps or {}
         heavy = kind in NEO4J_ONLY_KINDS
         timeout = int(caps.get("graph_budget_seconds", 20)) if heavy else settings.query_timeout_seconds
+        policy_kind = "plan" if plan is not None else POLICY_KIND_OF_TEMPLATE.get(kind, "template")
         for attempt in (1, 2):
             resolved = await resolve(session)                                   # 9
             build = resolved["build"]
@@ -494,8 +512,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             counts = rt.graph_calls.counts(session.sid, session.sub, kind) if heavy else None
             state["decision_id"] = None
             try:
-                state["decision_id"] = await ask_policy(caller, session, contract, operation,
-                                                        POLICY_KIND_OF_TEMPLATE.get(kind, "template"), build,
+                state["decision_id"] = await ask_policy(caller, session, contract, operation, policy_kind, build,
                                                         state.get("surface", "rest"), counts=counts)  # 11
             except IfpError as error:
                 state["decision_id"] = getattr(error, "decision_id", None)
@@ -504,11 +521,17 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             facts = await rt.build_db.read(creds, generated.probe["sql"])        # 12, on staging only
             if facts.identity != [expected]:
                 raise alarm(build["build_id"], session, "sql")
-            try:
-                bound = ifp_templates.bind(template, parameters)
-            except ValueError:
-                raise shaping.validation_failed() from None
+            if plan is not None:
+                bound = {}       # a plan's values are bound by the supervisor from the plan itself
+            else:
+                try:
+                    bound = ifp_templates.bind(template, parameters)
+                except ValueError:
+                    raise shaping.validation_failed() from None
             deny = None
+            if plan is not None:                                                 # 12a for a plan: the deny list
+                restricted = shaping.restricted_ids(resolved["restricted_entities"])
+                deny = await rt.build_db.deny_expansion(creds, generated.deny_expansion(contract), restricted)
             if heavy:                                                            # 12a
                 if attempt == 1 and rt.graph_calls.reached(counts, kind, caps):
                     raise IfpError(429, "graph_call_cap_reached", clients.GRAPH_CALL_CAP_MESSAGE)
@@ -526,8 +549,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             call_started = rt.algorithm_lock.clock() if held is not None else 0.0
             confirmed = False
             try:
-                answer = await rt.graph_slots.run(build, token, generated.template_id(contract, operation),
-                                                  bound, timeout, deny)          # 13
+                template_id = f"{contract}/query_plan" if plan is not None else generated.template_id(contract, operation)
+                answer = await rt.graph_slots.run(build, token, template_id, bound, timeout, deny, plan=plan)  # 13
                 confirmed = answer.ended
             except graph.GraphCallFailed as error:
                 confirmed = error.ended
@@ -680,6 +703,10 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         template = generated.templates.get((contract, operation)) if kind == "template" else None
         template_version = template["version"] if template is not None else "platform"
         template_kind = template.get("kind", "graph") if template is not None else None
+        plan_op = kind == "platform" and operation == PLAN_OPERATION
+        canonical = None
+        if plan_op:
+            template_version = query_plan.TEMPLATE_VERSION
 
         opened = await rt.audit.opened(                                                       # 6
             "query.opened", session_token=token, ids={"operation": f"{contract}/{operation}"},
@@ -693,8 +720,21 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 raise shaping.validation_failed()
             parameters = shaping.check_parameters(                                              # 7
                 body, generated.request_schemas[(contract, operation)], generated.components[contract], template)
-            if template is None:
+            if template is None and not plan_op:
                 check_platform_parameters(operation, parameters)
+            if plan_op:
+                # docs/contracts/query-plans.md, 4 and 5: the checks, then the same compilation the
+                # supervisor makes; the compiled template gives the result's columns and statement.
+                vocab = generated.plans.get(contract)
+                if vocab is None:
+                    raise IfpError(404, "not_found", NOT_FOUND_MESSAGE)
+                try:
+                    canonical = query_plan.check(parameters, vocab)
+                except query_plan.PlanInvalid as refused:
+                    raise PlanRefused(refused.reason) from None
+                template, _ = query_plan.compile_plan(canonical, vocab)
+                template_kind = "graph"
+                state["plan_sha256"] = template["plan_sha256"]
             envelope_id = ids.new_id("env")
             # The slot's own limits end the call (a look-up QUERY_TIMEOUT_SECONDS, a
             # traversal or algorithm caps.graph_budget_seconds); this side waits for the answer
@@ -711,7 +751,9 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                     if template is not None:
                         resolved, build_facts, answer = await run_graph(
                             caller=caller, session=session, token=token, contract=contract, operation=operation,
-                            template=template, parameters=parameters, state=state)
+                            template=template, parameters=parameters, state=state,
+                            plan=json.loads(json.dumps(parameters, default=str)) if plan_op else None)
+                        # the plan as received (a Decimal as its decimal text): the slot checks it again
                         result = {"kind": closed_kind, "resolved": resolved, "build_facts": build_facts,
                                   "answer": answer}
                     elif operation == "semantic_search":
@@ -736,6 +778,16 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 envelope_engine = dict(answer.engine)
                 facts, truncated, entities = graph_facts(template, answer, envelope_id, result["build_facts"],
                                                          build, resolved)                 # 14 inside
+                if plan_op:
+                    if answer.plan is None or answer.plan["cypher_sha256"] != template["cypher_sha256"] \
+                            or answer.plan["sha256"] != template["plan_sha256"]:
+                        # The supervisor compiled another text than this service: never expected.
+                        log_event("plan_compiled_differently", "error", ids={"build_id": state["build_id"]})
+                        raise IfpError(500, "internal_error", INTERNAL_MESSAGE)
+                    state["cypher"] = answer.plan["cypher"]
+                    state["cypher_sha256"] = answer.plan["cypher_sha256"]
+                    for fact in facts:
+                        fact["marks"] = [PLAN_MARK]
             else:
                 facts, truncated, entities = result["facts"], result["truncated"], result["entities"]
                 envelope_engine = None  # a platform operation uses no slot
@@ -756,8 +808,9 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 "envelope_id": envelope_id, "kind": result["kind"], "cell": settings.ifp_cell,
                 "region": settings.ifp_region, "signer": INSTANCE, "issued_at": ts(now()),
                 "session_id": session.sid, "run_id": session.run, "audit_ref": opened,
-                "operation": {"contract": contract, "name": operation, "template_version": template_version,
-                              "surface": surface},
+                "operation": dict({"contract": contract, "name": operation, "template_version": template_version,
+                                   "surface": surface},
+                                  **({"plan": {"sha256": state["plan_sha256"], "canonical": canonical}} if plan_op else {})),
                 "completion": completion,
                 "engine": envelope_engine,
                 "build": envelope_build,
@@ -782,13 +835,17 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 pass  # the refusal stands; the opened event without its pair is found by verify
             error.audit_ref = opened
             raise error from None
+        closed_fields = _closed_fields(envelope_id=envelope_id, kind=result["kind"], fact_count=len(facts),
+                                       truncated=truncated, template_version=template_version, started=started,
+                                       notice=notice, receipt=state["receipt"])
+        payloads = [{"kind": "envelope", "json": envelope,
+                     "subjects": shaping.data_subjects(entities, generated.person_classes)}]
+        if plan_op:   # docs/contracts/query-plans.md, 8: the plan's hashes, and the exact text that ran
+            closed_fields.update(plan_sha256=state["plan_sha256"], cypher_sha256=state["cypher_sha256"])
+            payloads.append({"kind": "parameters", "json": {"compiled_cypher": state["cypher"]}})
         await rt.audit.closed(                                                                  # 16
             opened, "query.closed", ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},
-            fields=_closed_fields(envelope_id=envelope_id, kind=result["kind"], fact_count=len(facts),
-                                  truncated=truncated, template_version=template_version, started=started,
-                                  notice=notice, receipt=state["receipt"]),
-            payloads=[{"kind": "envelope", "json": envelope,
-                       "subjects": shaping.data_subjects(entities, generated.person_classes)}])
+            fields=closed_fields, payloads=payloads)
         return envelope
 
     async def run_operation(request: Request, caller: Caller, session: SessionClaims, contract: str,

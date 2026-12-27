@@ -492,3 +492,36 @@ test_c13_19_the_caps_come_from_the_data if {
 		with data.ifp.caps.graph_calls_per_session as 1
 	d == {"graph_call_cap_reached"}
 }
+
+# ---------------------------------------------------------------- query plans (branch 56b, POL-26 to POL-29)
+
+plan_input := json.patch(fx.agent_template, [
+	{"op": "replace", "path": "/request/kind", "value": "plan"},
+	{"op": "replace", "path": "/request/operation", "value": "query_plan"},
+])
+
+test_pol26_plan_of_a_contract_that_lists_it_allowed if {
+	allowed(plan_input)
+}
+
+test_pol27_plan_needs_a_build if {
+	denied_including(patch(plan_input, "/build", null), "build_required")
+}
+
+test_pol27_plan_kind_holds_only_query_plan if {
+	denied_with(patch(plan_input, "/request/operation", "issuer_peers"), {"operation_not_in_contract"})
+}
+
+test_pol28_plan_of_a_contract_without_it_denied if {
+	r := data.ifp.query.deny with input as plan_input
+		with data.ifp.contracts.risk.platform_operations as ["semantic_search", "series_at"]
+	"operation_not_in_contract" in r
+}
+
+test_pol29_plan_on_the_systems_instance_denied if {
+	inp := json.patch(fx.system_template, [
+		{"op": "replace", "path": "/request/kind", "value": "plan"},
+		{"op": "replace", "path": "/request/operation", "value": "query_plan"},
+	])
+	denied_including(inp, "instance_kind_mismatch")
+}

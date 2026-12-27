@@ -218,6 +218,16 @@ def export_plan(projection: str) -> dict:
                        "node_labels": "all", "relationship_types": "all"}}
 
 
+PLAN_LABEL_MAP = {
+    "classes": {
+        "ifp:Fund": {"label": "Fund", "properties": {"ifp:name": {"property": "name", "type": "string"}}},
+        "ifp:Holding": {"label": "Holding", "properties": {
+            "ifp:weight": {"property": "weight", "type": "decimal", "scale": 4}}},
+    },
+    "relations": {"ifp:holds": {"type": "HOLDS", "from": "ifp:Fund", "to": "ifp:Holding"}},
+}
+
+
 def release_folder(root: str, budget: int = 2) -> tuple[str, str]:
     """(generated folder, policy file)."""
     folder = os.path.join(root, "generated")
@@ -230,6 +240,19 @@ def release_folder(root: str, budget: int = 2) -> tuple[str, str]:
     for projection in ("risk", "ops"):
         with open(os.path.join(folder, "builder", f"{projection}.export.json"), "w", encoding="utf-8") as handle:
             json.dump(export_plan(projection), handle)
+    # Query plans (branch 56b): a small label map and the vocabulary of the contract "risk".
+    os.makedirs(os.path.join(folder, "graph"), exist_ok=True)
+    with open(os.path.join(folder, "graph", "label_map.json"), "w", encoding="utf-8") as handle:
+        json.dump(PLAN_LABEL_MAP, handle)
+    os.makedirs(os.path.join(folder, "plans"), exist_ok=True)
+    from ifp_common import query_plan
+
+    vocab = query_plan.vocabulary(PLAN_LABEL_MAP, ["ifp:Fund", "ifp:Holding"], ["ifp:holds"],
+                                  ["ifp:Fund", "ifp:Holding"], contract="risk")
+    with open(os.path.join(folder, "plans", "risk.json"), "w", encoding="utf-8") as handle:
+        json.dump(vocab, handle)
+    with open(os.path.join(folder, "plans", "ops.json"), "w", encoding="utf-8") as handle:
+        json.dump(dict(vocab, contract="risk"), handle)          # names another contract: left out
     policy = os.path.join(root, "data.json")
     with open(policy, "w", encoding="utf-8") as handle:
         json.dump({"caps": {"graph_budget_seconds": budget, "build_row_cap": 50000}}, handle)
@@ -315,6 +338,7 @@ class FakeServer:
         self.killed = False
         self.chain = {"ISS-1": ["ISS-2"], "ISS-2": ["ISS-3", "ISS-4"], "ISS-3": ["ISS-5"], "ISS-4": [], "ISS-5": []}
         self.up = lambda: True
+        self.explain_type = "r"            # what EXPLAIN reports for a compiled plan (branch 56b)
 
     def wait_block(self, name: str) -> None:
         event = self.block.get(name)
@@ -419,6 +443,13 @@ class FakeGraph:
     @contextlib.contextmanager
     def transaction(self, run_id, timeout, max_bytes):
         yield FakeTx(self.server, run_id, timeout)
+
+    def explain_read_only(self, text, parameters, timeout=5.0):
+        from supervisor import graph as g
+
+        self.server.events.append(("explain", text))
+        if self.server.explain_type != "r":
+            raise g.NotReadOnly()
 
     def terminate(self, run_id):
         self.server.terminated.append(run_id)
@@ -607,6 +638,17 @@ class Supervisor:
                 body = {"template_id": "risk/fund_holdings", "parameters": {"fund": "FND-1"}, "build_id": BUILD_A}
             raw = json.dumps(body).encode()
         return self.client.post("/v1/run", content=raw, headers=sent)
+
+    def plan(self, body: dict | None = None, *, caller: str = "query-api", token: str | None = None,
+             raw: bytes | None = None):
+        """POST /v1/plan (branch 56b)."""
+        sent = {"X-IFP-Assertion": self.keys.assertion(caller, path="/v1/plan")}
+        sent["Authorization"] = f"Bearer {token or self.keys.session()}"
+        if raw is None:
+            if body is None:
+                body = {"plan": {"start": {"class": "Fund"}}, "build_id": BUILD_A, "deny": []}
+            raw = json.dumps(body).encode()
+        return self.client.post("/v1/plan", content=raw, headers=sent)
 
     def status(self, caller: str = "projection-builder"):
         return self.client.get("/v1/status", headers={"X-IFP-Assertion": self.keys.assertion(

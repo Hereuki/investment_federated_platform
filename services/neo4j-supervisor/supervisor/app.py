@@ -1,6 +1,9 @@
 """The HTTP side of the Neo4j supervisor, slot mode (api/neo4j-supervisor.md, section 6).
 
 POST /v1/run      admission checks 1 to 10 in the contract's order; then the compiled template
+POST /v1/plan     checks 1 to 7 alike, then a query plan compiled here (docs/contracts/query-plans.md,
+                  api/neo4j-supervisor.md 6.4): the plan is data, the Cypher is written by this
+                  service from the release's vocabulary and checked by the parser and EXPLAIN
 GET  /v1/status   the assertion only (an allowed caller), for the builder and the registry
 GET  /healthz, GET /readyz   (ifp_common.health) with the checks "assignment" and "endpoint"
 
@@ -40,10 +43,11 @@ from ifp_common.session import SessionClaims, slot_audience_check
 
 from . import runner
 from .manager import IDLE, INVALID, LOADING, READY, Manager
-from .release import PLATFORM_OPEN, Release, check_parameters
+from .release import PLATFORM_OPEN, Release, Template, check_parameters
 from .settings import Settings
 
 _BODY_FIELDS = {"template_id", "build_id", "parameters", "deny", "timeout_seconds"}
+_PLAN_FIELDS = {"build_id", "plan", "deny", "timeout_seconds"}
 _TEXT_FIELDS = {"query", "cypher", "statement"}
 _BUILD_ID = re.compile(r"^b_[0-9a-f]{32}$")
 STARTED_EPSILON_SECONDS = 1.0   # after the call's time, before the supervisor terminates it itself
@@ -68,6 +72,9 @@ MESSAGES = {
     "neo4j_error": "The graph engine failed.",
     "run_unconfirmed": "The graph engine did not confirm the end of the call; it was stopped.",
     "internal_error": "An internal error occurred.",
+    "not_found": "This contract has no query plans in this release.",
+    "plan_invalid": "The query plan is not valid for this contract.",
+    "plan_not_compiled": "The query plan could not be compiled to a read-only query.",
 }
 
 
@@ -131,11 +138,8 @@ def build_app(settings: Settings, manager: Manager, release: Release,
     async def status(caller: Caller = Depends(allowed)) -> dict:
         return manager.snapshot()
 
-    @app.post("/v1/run")
-    async def run(request: Request, caller: Caller = Depends(allowed),
-                  session: SessionClaims = Depends(session_dep)):
-        # Checks 1 to 3 ran in the two dependencies: the assertion (audience = own identity, cell,
-        # method and path, replay), the allowed caller, the session token.
+    def admit(caller: Caller, session: SessionClaims) -> dict:
+        """Checks 3 to 6 of both routes; the slot's snapshot."""
         # 3, the audience: "graph-slot"; "ontop-slot" alone only within its window
         try:
             slot_audience_check(session, started)
@@ -155,6 +159,14 @@ def build_app(settings: Settings, manager: Manager, release: Release,
                 raise refuse(403, "slot_assignment_mismatch", caller, field=field)
         if session.kind == "steward":
             raise refuse(403, "slot_assignment_mismatch", caller, field="kind")
+        return snap
+
+    @app.post("/v1/run")
+    async def run(request: Request, caller: Caller = Depends(allowed),
+                  session: SessionClaims = Depends(session_dep)):
+        # Checks 1 to 3 ran in the two dependencies: the assertion (audience = own identity, cell,
+        # method and path, replay), the allowed caller, the session token.
+        snap = admit(caller, session)
         raw = await read_body(request, settings.run_max_body_bytes)
         body, problem = parse_body(raw)
         # 7: the build the caller believes it asks
@@ -186,6 +198,83 @@ def build_app(settings: Settings, manager: Manager, release: Release,
         if reason is not None:
             raise refuse(422, "validation_failed", caller, reason=reason, template=template.template_id)
         return await execute(template, body, session, timeout, snap, caller)
+
+    @app.post("/v1/plan")
+    async def plan(request: Request, caller: Caller = Depends(allowed),
+                   session: SessionClaims = Depends(session_dep)):
+        """A query plan (docs/contracts/query-plans.md): checks 1 to 7 as /v1/run, then the plan
+        checked and compiled with this release's vocabulary, the text checked by the parser
+        (in compile_plan) and by EXPLAIN, then run as a compiled graph template."""
+        from ifp_common import query_plan
+
+        snap = admit(caller, session)
+        if session.kind == "build_test":
+            raise refuse(403, "session_kind_not_allowed", caller, kind=session.kind)
+        raw = await read_body(request, settings.run_max_body_bytes)
+        body, problem = None, None
+        if raw is None:
+            problem = "too_large"
+        else:
+            try:
+                body = json.loads(raw)
+            except ValueError:
+                problem = "not_json"
+        if problem is None and not isinstance(body, dict):
+            problem = "not_an_object"
+        claimed = body.get("build_id") if isinstance(body, dict) else None
+        if isinstance(claimed, str) and _BUILD_ID.fullmatch(claimed) and claimed != snap["build_id"]:
+            raise refuse(409, "build_identity_mismatch", caller)
+        if problem is None and set(body) & _TEXT_FIELDS:
+            raise refuse(422, "cypher_not_accepted", caller)
+        if problem is None and (set(body) - _PLAN_FIELDS or not {"build_id", "plan", "deny"} <= set(body)):
+            problem = "shape"
+        if problem is None and not (isinstance(claimed, str) and _BUILD_ID.fullmatch(claimed)):
+            problem = "build_id"
+        if problem is None and not (isinstance(body["deny"], list) and len(body["deny"]) <= 100000
+                                    and all(isinstance(d, str) and 0 < len(d) <= 256 for d in body["deny"])):
+            problem = "deny"
+        timeout = body.get("timeout_seconds", settings.query_timeout_seconds) if problem is None else None
+        if problem is None and (not isinstance(timeout, int) or isinstance(timeout, bool)
+                                or not 1 <= timeout <= settings.query_timeout_seconds):
+            problem = "timeout_seconds"
+        if problem is not None:
+            raise refuse(422, "validation_failed", caller, reason=problem)
+        vocab = release.vocabularies.get(session.contract or "")
+        if vocab is None:
+            raise refuse(404, "not_found", caller)
+        try:
+            canonical = query_plan.check(body["plan"], vocab)
+        except query_plan.PlanInvalid as error:
+            log_event("admission_refused", "warning", code="plan_invalid", caller=caller.identity, reason=error.reason)
+            content = IfpError(422, "plan_invalid", MESSAGES["plan_invalid"]).body()
+            content["error"]["detail"] = {"reason": error.reason}
+            return JSONResponse(status_code=422, content=content)
+        try:
+            compiled, bound = query_plan.compile_plan(canonical, vocab)
+        except ValueError:
+            raise refuse(422, "plan_not_compiled", caller, reason="guard") from None
+        graph = manager.serving(snap["generation"])
+        if graph is None:
+            raise refuse(503, "slot_not_ready", caller, state="changed")
+        explain_bound = dict(bound, _build_id=body["build_id"], _projection=session.projection,
+                             _wall_scope=session.wall_scope, _region=session.region, deny=body["deny"])
+        from . import graph as graph_module
+
+        try:
+            await asyncio.to_thread(graph.explain_read_only, compiled["cypher"], explain_bound)
+        except graph_module.NotReadOnly:
+            raise refuse(422, "plan_not_compiled", caller, reason="explain") from None
+        template = Template(template_id=f"{vocab['contract']}/query_plan", contract=vocab["contract"], kind="graph",
+                            deny=True, cypher=compiled["cypher"], parameters=tuple((n, "plan") for n in sorted(bound)),
+                            node_cap=None, size_rule=None, traversal=None, algorithm=None)
+        response = await execute(template, {"build_id": body["build_id"], "parameters": bound, "deny": body["deny"]},
+                                 session, timeout, snap, caller)
+        if response.status_code == 200:
+            content = json.loads(response.body)
+            content["plan"] = {"sha256": compiled["plan_sha256"], "cypher_sha256": compiled["cypher_sha256"],
+                               "cypher": compiled["cypher"]}
+            return JSONResponse(content=content, headers=dict(response.headers))
+        return response
 
     async def execute(template, body: dict, session: SessionClaims, timeout: int, snap: dict, caller: Caller):
         graph = manager.serving(snap["generation"])

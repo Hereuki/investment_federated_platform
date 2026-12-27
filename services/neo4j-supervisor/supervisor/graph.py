@@ -117,6 +117,13 @@ class Transaction:
             raise RunFailed(type(error).__name__) from None
 
 
+class NotReadOnly(Exception):
+    """EXPLAIN did not report the query type "r" (a compiled plan; never expected)."""
+
+
+READ_ONLY_TYPE = "r"
+
+
 class Graph:
     """The Bolt driver of one running Neo4j server."""
 
@@ -216,6 +223,26 @@ class Graph:
             raise classify(error) from None
         except DriverError as error:
             raise RunFailed(type(error).__name__) from None
+
+    def explain_read_only(self, text: str, parameters: dict, timeout: float = 5.0) -> None:
+        """A compiled plan's guard (docs/contracts/query-plans.md, 5.6): EXPLAIN <text> in a READ
+        transaction must report the query type "r"; NotReadOnly otherwise (an error included)."""
+        from neo4j import READ_ACCESS
+
+        try:
+            with self.driver.session(database=DATABASE, default_access_mode=READ_ACCESS) as session:
+                tx = session.begin_transaction(metadata={"ifp_run": "plan_explain"}, timeout=timeout)
+                try:
+                    summary = tx.run("EXPLAIN " + text, parameters).consume()
+                finally:
+                    try:
+                        tx.close()
+                    except Exception:
+                        pass
+        except Exception:
+            raise NotReadOnly() from None
+        if getattr(summary, "query_type", None) != READ_ONLY_TYPE:
+            raise NotReadOnly()
 
     def terminate(self, run_id: str) -> int:
         records = self.driver.execute_query(

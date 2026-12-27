@@ -108,6 +108,31 @@ class Release:
                 plan = load_plan(os.path.join(builder, name))
                 if plan is not None:
                     self.plans[plan.projection] = plan
+        # The vocabularies of query plans (docs/contracts/query-plans.md, 2), checked against the
+        # label map; a file that does not agree is left out (logged): its contract has no plans here.
+        self.vocabularies: dict[str, dict] = {}
+        plans = os.path.join(generated_dir, "plans")
+        label_map = None
+        try:
+            with open(os.path.join(generated_dir, "graph", "label_map.json"), encoding="utf-8") as handle:
+                label_map = json.load(handle)
+        except (OSError, ValueError):
+            label_map = None
+        for name in sorted(os.listdir(plans)) if os.path.isdir(plans) and label_map else []:
+            contract, ext = os.path.splitext(name)
+            if ext != ".json" or not _PART.fullmatch(contract):
+                continue
+            try:
+                from ifp_common import query_plan
+
+                with open(os.path.join(plans, name), encoding="utf-8") as handle:
+                    vocab = json.load(handle)
+                query_plan.check_vocabulary(vocab, label_map)
+                if vocab.get("contract") != contract:
+                    raise ValueError("contract")
+                self.vocabularies[contract] = vocab
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                log_event("plan_vocabulary_malformed", "warning", contract=contract)
         try:
             with open(policy_file, encoding="utf-8") as handle:
                 caps = json.load(handle).get("caps") or {}
@@ -117,6 +142,7 @@ class Release:
         except (OSError, ValueError, AttributeError):
             log_event("caps_defaults_used", "warning")
         log_event("release_loaded", templates=len(self.templates), export_plans=len(self.plans),
+                  plan_vocabularies=len(self.vocabularies),
                   graph_budget_seconds=self.caps["graph_budget_seconds"])
 
     @property

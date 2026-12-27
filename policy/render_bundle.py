@@ -61,6 +61,8 @@ CAPS = {
     "agent_guided_max_operations", "graph_budget_seconds", "algorithms_per_cell", "algorithm_lock_wait_seconds",
     "projection_max_nodes", "projection_max_relationships", "graph_calls_per_session",
     "algorithm_calls_per_person_per_hour",
+    # drawing 08 (branch 56b; docs/contracts/query-plans.md)
+    "query_plan_steps",
 }
 SLUG = re.compile(r"^[a-z0-9]+$")
 NAME = re.compile(r"^[a-z][a-z0-9_-]*$")

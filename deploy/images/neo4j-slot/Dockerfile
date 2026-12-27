@@ -116,6 +116,8 @@ COPY generated/templates/ /opt/ifp/generated/templates/
 # constraints and FastRP settings of the load sequence; generated/graph/ holds the label map.
 COPY generated/builder/ /opt/ifp/generated/builder/
 COPY generated/graph/ /opt/ifp/generated/graph/
+# The vocabularies of query plans (docs/contracts/query-plans.md, 2; branch 56b): POST /v1/plan compiles a plan with them.
+COPY generated/plans/ /opt/ifp/generated/plans/
 # The registered wall scopes: every session token is checked against them (ifp_common.walls).
 COPY generated/policy/data.json /app/generated/policy/data.json
 

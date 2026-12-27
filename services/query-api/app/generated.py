@@ -27,7 +27,8 @@ from dataclasses import dataclass, field
 from ifp_common.release import load_release
 
 GENERATED_DIR = "/app/generated"
-PLATFORM_OPERATIONS = ("semantic_search", "series_at", "latest_value", "request_build", "catalog_lookup")
+PLATFORM_OPERATIONS = ("semantic_search", "series_at", "latest_value", "request_build", "catalog_lookup",
+                       "query_plan")  # query_plan: branch 56b, docs/contracts/query-plans.md
 OTHER_REGION_SUFFIX = "__other_region"
 
 # The caller kind of a contract decides which instance serves it (api/query-api.md, 2).
@@ -71,6 +72,7 @@ class Generated:
     person_classes: frozenset[str]
     served: frozenset[str] = field(default_factory=frozenset)
     deny: dict[str, dict] = field(default_factory=dict)   # graph/deny/<contract>.json by contract
+    plans: dict[str, dict] = field(default_factory=dict)  # plans/<contract>.json by contract (branch 56b)
 
     # ------------------------------------------------------------------ reading
 
@@ -142,8 +144,27 @@ class Generated:
         for name in sorted(os.listdir(deny_dir)) if os.path.isdir(deny_dir) else []:
             if name.endswith(".json"):
                 deny[name[: -len(".json")]] = _read(os.path.join(deny_dir, name))
+        # The vocabularies of query plans (docs/contracts/query-plans.md, 2): one per contract that
+        # lists query_plan, checked against the label map; a missing or disagreeing file stops the start.
+        plans: dict[str, dict] = {}
+        label_map = None
+        for name, contract in contracts.items():
+            if "query_plan" not in (contract.get("platform_operations") or []):
+                continue
+            from ifp_common import query_plan
+
+            if label_map is None:
+                label_map = _read(os.path.join(folder, "graph", "label_map.json"))
+            vocab = _read(os.path.join(folder, "plans", f"{name}.json"))
+            try:
+                query_plan.check_vocabulary(vocab, label_map)
+            except ValueError as exc:
+                raise GeneratedProblem(f"plans/{name}.json: {exc}") from None
+            if vocab.get("contract") != name:
+                raise GeneratedProblem(f"plans/{name}.json names another contract")
+            plans[name] = vocab
         generated = cls(contracts, templates, probe, openapi, schemas, components, tools, policy, release,
-                        person_classes, served, deny)
+                        person_classes, served, deny, plans)
         generated.check()
         return generated
 

@@ -109,9 +109,19 @@ command with the default route and no key.
 | Without a key (stub route): `hosted_stack_check.sh` (LLM-16) | all checks ok: the hosted route "not configured", nothing reaches the proxy or the fake |
 | Back to the default start (no key, no test profile) | welcome exited 0 after 185 s; 8 of 8 live per cell; 106 containers, none unhealthy |
 
+Not run again on the clean install: the barrier suite and the browser suite (`e2e`). Both passed in the
+gate of branches 53 to 55 on the same commits, and the browser suite again on the real model after it
+(section 4.1: wall 315 ok, 4 xfail; e2e 51 passed, 5 skipped, 1 xfailed). The message of the tag v1.4.0
+counts them among the clean install's results; this paragraph corrects it.
+
 The first builds dominate the start: sixteen builds, each with two JVM starts of a Neo4j slot with GDS
 (section 3.6), where the Ontop builds of branch 37 took 139 s for all sixteen. The tables 3.1 to 3.5
 below are branch 37's run (Ontop), kept as its record.
+
+**Before a demo** (owner's decision, 2026-12-27: the start time is accepted as measured): start the
+platform at least 20 minutes ahead on a machine where it has never run, or after `down -v`. A second
+start on the same volumes takes about 3 minutes (185 to 196 s), because every slot resumes its build
+(ONT-89) and nothing is built again.
 
 All on 2026-12-24, on the machine above, with `docker compose -p ifp-main` (section 1). The run
 started from nothing: `docker compose --profile test down -v` (every volume, the downloaded models

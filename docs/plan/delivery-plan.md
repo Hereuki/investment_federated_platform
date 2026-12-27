@@ -1288,10 +1288,37 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   in `docs/runbook.md` 3.0, 3.6 and 4.1; fixes found: the steward instances detached (JWL-08), the hosted check's
   LLM-20 and LLM-24 after branch 39, `dod_check.sh` failing when git cannot read the repository).
 
+**56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
+branch 55)
+
+- **Delivers**:
+  - the tests of the cases left out with item 20 in branch 55 (`docs/design/left-out.md`): DBS-19, DBS-20,
+    DBS-23, DBS-24 (the reader role on `serving-db`, L2); BLD-35 and BLD-38 (one build on two slots, a rollback
+    onto a Neo4j slot, L3 in a test project with two slots); STL-11 to STL-14 (the steward copies' first load,
+    the switch from `a` to `b`, the load time, the loaders' only route); QRY-44, QRY-48, QRY-49 and ONT-44 at
+    L3/L4; DBA-13 (fault injection: `audit-db` stopped); JKI-07, the image half of JKI-09, JPF-06, JPF-08,
+    JPF-09 and JVI-03;
+  - CMP-56: the compiler writes `generated/graph/steward.export.json` (`generated-layout.md` 7.3) and the
+    steward loader reads it; its L1 test;
+  - the slot resume tightened (ONT-89): the marker `/slot/resume.json` is written only after the publish tests
+    pass, and a resume checks that a write is refused before the slot reports `ready`;
+  - a script that computes the parity suite's expected answers in SQL from the record tables, independent of
+    Neo4j; the fixed answers in `tests/parity/` checked against it;
+  - a stack script that ingests a batch, reloads the standby steward copies and moves `steward-query` to them.
+- **Folders**: `tests/`, `compiler/`, `services/neo4j-supervisor/` (the slot), `services/steward-loader/`,
+  `tests/parity/`, `tools/`, the TESTPLAN.md of each element touched, `docs/design/left-out.md`.
+- **Depends on**: 55. **Parallel with**: nothing.
+- **Test plan**: each case in its element's TESTPLAN.md, moved from "left out" to its level.
+- **Acceptance checks**: every case named above passes at its level; `python tools/test_inventory.py` lists
+  none of them as left out; CMP-56 and the resume cases at L1 and L2; the expected answers computed in SQL
+  equal the fixed ones; a new batch moves `steward-query` to the reloaded copies on the stack.
+- **Merge gate**: the standard gate + L3 + the barrier suite.
+- **Status**: planned.
+
 **Next, after phase H (not part of it)**: left-out item 25, follow-ups answered from the conversation (decided
 2026-12-25). Today a follow-up that only the chat history could answer is refused `no_approved_query`. It needs
 its own short design note first: how earlier facts are cited from earlier turns, and the rule for history facts
-withdrawn since (for example, restricted since). Then one branch, numbered after 55.
+withdrawn since (for example, restricted since). Then one branch, numbered after 56 (branch 56 was added on 2026-12-27).
 
 ## 5. The branches at a glance
 
@@ -1352,6 +1379,7 @@ withdrawn since (for example, restricted since). Then one branch, numbered after
 | 53 | `feat/migrate-steward-route` | H | 46, 52 |
 | 54 | `feat/retire-ontop` | H | 48, 53 |
 | 55 | `feat/proof-neo4j-clean-run` | H | 54 |
+| 56 | `feat/close-left-out-n2` | after H | 55 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to
 08; step 3 = 10 to 12; step 4 = 13 to 16; step 5 = 17 to 19 and 28, 29; step 6 = 20, 21, 25; step 7 = 09, 22

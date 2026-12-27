@@ -292,4 +292,4 @@ reading and before ONT-45, for the same reason as ONT-45.
 
 Each line: the case, why it has no test of its own here, and what it would need.
 
-- ONT-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the slice question through `query-api` from a Neo4j slot with `engine.name` `neo4j` in the envelope: the browser slice suite and the parity suite give the answers; no L4 script checks the envelope's engine for the slice question.
+- ONT-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; confirmed by the owner on 2026-12-27, to be written in branch 56): the slice question through `query-api` from a Neo4j slot with `engine.name` `neo4j` in the envelope: the browser slice suite and the parity suite give the answers; no L4 script checks the envelope's engine for the slice question.

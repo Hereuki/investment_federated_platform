@@ -51,4 +51,4 @@ test name in plain words.
 
 Each line: the case, why it has no test of its own here, and what it would need.
 
-- JVI-03: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): as user 10001 in another container: write its own folder, read a read-only public-key folder, a write there refused: needs an L2 with containers on a volume the job prepared; owners and modes are tested at L1 and the read-only mounts in `tests/compose`.
+- JVI-03: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; confirmed by the owner on 2026-12-27, to be written in branch 56): as user 10001 in another container: write its own folder, read a read-only public-key folder, a write there refused: needs an L2 with containers on a volume the job prepared; owners and modes are tested at L1 and the read-only mounts in `tests/compose`.

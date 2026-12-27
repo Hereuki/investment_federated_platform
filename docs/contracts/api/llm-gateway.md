@@ -171,6 +171,22 @@ an API key the local route is the only route, so with the local model down a pre
 asked again at every step) is 403 `no_model_permitted` and ends the run `refused`; the turn
 shows "No language model is permitted, or the permitted one is not running".
 
+### 5.4 The fallback of a guided run (branch 56b)
+
+A `guided` run whose agent looked nothing up used to end refused, `no_approved_query`. When the
+session's contract lists `query_plan` and `caps.query_plan_steps` is above 0, the step that would
+refuse starts the **fallback** instead: the run is answered as in `model` mode for at most
+`caps.query_plan_steps` model steps. The model is shown the fixed note `FALLBACK_NOTE` after the
+question and offered only: the candidates given at open (`candidates`, at most three operations
+of the contract ranked by ask-service, `api/ask-service.md` 6.1), `semantic_search` and
+`query_plan` (`docs/contracts/query-plans.md`). On the local route the first fallback step is sent
+with `tool_choice: "required"`, so the server's grammar holds the reply to the listed schemas; the
+last fallback step offers no tool, so the model answers from the facts it has. A tool result of
+`plan_invalid` is shown as `the operation was refused: plan_invalid (<reason>)` with the reason
+the agent runtime hands back in `error_reason` (one word of the plan checks; any other is
+dropped). A fallback that still looks nothing up ends refused, `no_approved_query`, as before.
+The hosted route stays in `model` mode and has no fallback; it lists `query_plan` among the tools.
+
 ## 6. API
 
 Shared error codes (`README.md`, 4.4) apply everywhere.

@@ -1437,6 +1437,17 @@ Rules:
 
 ---
 
+### 4.7 `generated/plans/<contract>.json` - the vocabulary of query plans (branch 56b)
+
+Written by the compiler for each contract that lists `query_plan` under `platform_operations`: the
+classes of `terms.classes` the projection holds, the relations of `terms.relations` whose two ends
+are among them, with labels, relationship types and property types from `graph/label_map.json`,
+and the plan's limits (`docs/contracts/query-plans.md` 2). Part `contracts` of the release
+fingerprint. The same vocabulary gives the tool `query_plan` of the contract's tool list and
+OpenAPI document (its schema has the classes and relations as enums; its description lists the
+words). A system's contract may not list `query_plan` (`unknown_operation`). Baked into the query
+API and the Neo4j slot images, which check it against the label map at start.
+
 ## 5. Policy
 
 ```

@@ -600,6 +600,20 @@ steward modes: false in `failed` with `copy_role_mismatch`) and `endpoint` (true
 `draining` or `ready`): 200 `{"status": "ready", "checks": {"assignment": true, "endpoint": true}}`,
 else 503.
 
+### 6.5 `POST /v1/plan` - one query plan, compiled here (slot mode, branch 56b)
+
+Body: `{ "plan": {...}, "build_id": "b_...", "deny": [...], "timeout_seconds": n }`; a field named
+`query`, `cypher` or `statement` is still 422 `cypher_not_accepted`, any other unknown field 422
+`validation_failed`. Admission checks 1 to 7 as for `/v1/run` (a build-test session is refused).
+Then: the vocabulary of the session's contract (`generated/plans/<contract>.json` of the release,
+checked against `graph/label_map.json` at start; none: 404 `not_found`); the plan checked
+(`docs/contracts/query-plans.md` 4: 422 `plan_invalid` with `error.detail.reason`) and compiled
+(section 5) by this service; the text checked by the shared parser (closed clause and function
+lists) and by `EXPLAIN` in a READ transaction, which must report the query type `r` (otherwise 422
+`plan_not_compiled`, never expected); then it runs exactly as a compiled graph template (READ
+transaction, the call's timeout, the byte cap, the platform values and `$deny` bound here). The 200
+answer is the run form of 6.1 plus `plan = { sha256, cypher_sha256, cypher }`.
+
 ## 7. Health check
 
 Docker's probe is a `bash` one-liner with built-ins only (`topology.yaml`, `conventions.healthchecks`,

@@ -1316,6 +1316,35 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   alone; WEB-30's portal part passed, its Keycloak part waits for the realm re-import (the identity volume reset,
   runbook section 5); the welcome check signed in all 16 logins.
 
+**56b `feat/query-plans`** (after 56a; asked by the owner on 2026-12-27: "draw the option C proposal and implement
+it"; drawing 08)
+
+- **Delivers**: query plans (`docs/contracts/query-plans.md`):
+  - `ifp_common.query_plan`: the vocabulary of a contract, the plan's checks, the compilation into one read-only
+    Cypher template (labels, types and properties only from the label map; every value a parameter;
+    `NOT id IN $deny` on every node; the shared parser's closed lists);
+  - the compiler writes `generated/plans/<contract>.json` and the tool `query_plan` for each contract that lists
+    it (the five agents); a system may not;
+  - the Neo4j slot supervisor's `POST /v1/plan`: the plan as data, compiled there, checked by the parser and by
+    `EXPLAIN` (read-only), run as a graph template; still no Cypher in any request;
+  - the query API's platform operation `query_plan`: checks, the policy kind `plan`, the slot call, facts marked
+    `plan`, `operation.plan`, the plan and the compiled text in the audit trail;
+  - the fallback of a guided run in llm-gateway (`caps.query_plan_steps`, 3): the model may use one of three
+    candidate operations ranked by ask-service by embedding, `semantic_search` or a plan, held to the schemas by
+    the local server's grammar; the agent runtime follows it; `plan_invalid`'s reason goes back to the model;
+  - the web's notice "Built for this question, not a reviewed query." (English and French) and the plan shown.
+- **Folders**: `libs/ifp_common/`, `compiler/`, `generated/`, `agents/*/contract.yaml`, `agents/_runtime/`,
+  `services/neo4j-supervisor/`, `services/query-api/`, `services/llm-gateway/`, `services/ask-service/`,
+  `policy/`, `portal/web/src/`, `deploy/images/neo4j-slot/`, `docs/`.
+- **Depends on**: 56a (the notice in both languages). **Parallel with**: nothing.
+- **Test plan**: LIB-31 to LIB-33, CMP-69 to CMP-71, ONT-90 to ONT-94, QRY-51 to QRY-56, POL-26 to POL-29, LLM-35
+  to LLM-40, ART-46, ART-47, ASK-26, WEB-31, WEB-32.
+- **Acceptance checks**: every element's unit tests; on the stack, "List all the issuers" to the Research agent
+  answered from a plan (WEB-32), the browser suite and the welcome check; the local model's checks still meet the
+  owner's marks.
+- **Merge gate**: the images of the changed services built again; their unit tests; the stack run above.
+- **Status**: in progress (27 Dec 2026).
+
 **56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
 branch 55)
 
@@ -1408,6 +1437,7 @@ withdrawn since (for example, restricted since). Then one branch, numbered after
 | 54 | `feat/retire-ontop` | H | 48, 53 |
 | 55 | `feat/proof-neo4j-clean-run` | H | 54 |
 | 56a | `feat/portal-bilingual` | after H | 55 |
+| 56b | `feat/query-plans` | after H | 56a |
 | 56 | `feat/close-left-out-n2` | after H | 55 |
 
 How this maps to the ten steps of the build brief: step 0 = branch 01; step 1 = 02 (and 03); step 2 = 04 to

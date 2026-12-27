@@ -245,6 +245,7 @@ Example:
 | kinds `traversal` and `algorithm` (from branch 45): `instance` is `query-api` or `systems-query` (an aggregate template is a look-up, so `xregion-query` never sends these kinds) | `instance_kind_mismatch` |
 | kinds `traversal` and `algorithm` (from branch 45): `request.graph_calls_in_session` is below `caps.graph_calls_per_session` | `graph_call_cap_reached` |
 | kind `algorithm` (from branch 45): `request.algorithm_calls_by_person_last_hour` is below `caps.algorithm_calls_per_person_per_hour` | `graph_call_cap_reached` |
+| kind `plan` (branch 56b, `query-plans.md`): only the operation `query_plan`, only on the instance `query-api`, only for a contract that lists it under `platform_operations`, and with a build of the session (as a template) | `operation_not_in_contract`, `instance_kind_mismatch`, `build_required` |
 | `steward-query` with `request.all_walls` true: `session.all_walls` is true and `session.flags.all_walls_basis` is not null | `all_walls_not_approved` |
 | kind `restriction_list`: `session.flags.oversight` is true. The list names restricted entities, which only the compliance function may see. `steward-query` makes the same check itself first and answers 403 `oversight_session_required` | `oversight_session_required` |
 

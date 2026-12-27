@@ -60,6 +60,7 @@
 | ASK-23 | L1 | An oversight request arrives from the portal | It is forwarded to `oversight-service` with the person's token unchanged; nothing about it is stored here | fix C4 |
 | ASK-24 | L4 | Search this service's logs after the suites for marker values and test questions | None found | conventions: logs |
 | ASK-25 | L2 | Start twice against the same database | Migrations apply once (advisory lock); a `release.loaded` event is written at each start | fix C6, E2 |
+| ASK-26 | L1 | A turn: the run's opening; then the embedding server stopped | `candidates`: at most three distinct operations of the agent, never `semantic_search` or `query_plan`; none sent without the embedding server | ask-service.md 6.1 |
 
 ## Test data
 

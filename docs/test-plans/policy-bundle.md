@@ -58,6 +58,10 @@
 | POL-23 | L3 | Stop `opa-eu`; ask the slice question | Refused "policy not available": no answer means no | design 2.3 |
 | POL-24 | L4 | From an agent container and from the portal, resolve `opa` | No route | design 5.4 |
 | POL-25 | L1 | Compare the wall names in the policy data with the realm file and the generated policy data | The same set | consistency |
+| POL-26 | L1 | Kind `plan`, operation `query_plan`, a contract that lists it, with the build | Allowed | opa-policy.md 6.3, query-plans.md 1 |
+| POL-27 | L1 | Kind `plan` without a build; kind `plan` naming another operation | `build_required`; `operation_not_in_contract` | opa-policy.md 6.3 |
+| POL-28 | L1 | Kind `plan` for a contract whose platform operations leave out `query_plan` | `operation_not_in_contract` | query-plans.md 1 |
+| POL-29 | L1 | Kind `plan` on the systems instance | `instance_kind_mismatch` | query-plans.md 1 |
 
 ## Test data
 

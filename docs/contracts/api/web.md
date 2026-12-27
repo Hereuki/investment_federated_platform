@@ -280,6 +280,14 @@ kept in `src/text/marks.ts`, next to the Withheld sentences.
 A 403 `not_entitled` for a turn: "You no longer hold this working context. The answer cannot be
 opened."
 
+#### 5.4.1 An answer built from a query plan (branch 56b)
+
+When an envelope of the answer names `operation.plan` (`docs/contracts/query-plans.md` 7), the
+Facts tab says above the table "Built for this question, not a reviewed query." (French:
+"Construit pour cette question, pas une requête revue."), one sentence on what that means, and the
+canonical plan of each such envelope in a folded block. Its facts carry the mark `plan`. Nothing
+else of the answer changes: citations, provenance, walls and the withheld counts as for any answer.
+
 ### 5.5 The Withheld tab
 
 Counts only, never content, and never a count for one answer or one entity.

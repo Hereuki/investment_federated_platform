@@ -699,6 +699,21 @@ there and refused elsewhere (422 `validation_failed`).
 
 The catalog's 404 `not_found` (unknown, or outside the session's walls) gives `facts: []`.
 
+### 6.6 `query_plan` - a checked read-only query built for the question (branch 56b)
+
+The body is a query plan (`docs/contracts/query-plans.md`, 3); its JSON schema is the tool's input
+schema of the contract (the vocabulary's classes and relations as enums). Steps 1 to 6 as for every
+operation; step 7 is the schema, then `ifp_common.query_plan.check` (422 `plan_invalid` with
+`error.detail.reason`, before any build is resolved); the plan is compiled here with the same
+library, which gives the result's columns and statement. Steps 9 to 13 are those of a look-up
+template on the build's slot, with three differences: the policy is asked with `kind = "plan"`;
+the deny expansion is always computed and sent; and the slot is called at `POST /v1/plan` with the
+plan as data (`api/neo4j-supervisor.md` 6.5), never with Cypher. The slot's answer carries its own
+compilation's hashes; any difference from this service's is 500 `internal_error` (never answered).
+Step 14 as for every template. The envelope: `kind = "graph"`, `operation.template_version =
+"plan-1"`, `operation.plan = {sha256, canonical}`, every fact marked `plan`. Audit:
+`docs/contracts/query-plans.md`, 8. Never on the systems, steward or cross-region instances.
+
 ## 7. Credentials: what is checked, in one place
 
 | Credential | Checks | Where |

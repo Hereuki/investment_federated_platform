@@ -4,8 +4,10 @@
 // the source data product as a label with its owner beside it, the marks as badges.
 // Branch 48: the marks derived and model-derived, and "stopped at the budget, N steps reached"
 // for the facts of a traversal that did not finish.
+// Branch 56b: facts of a query plan carry the mark "plan"; the tab then says, above the table, that
+// the answer was built for this question and not by a reviewed query, and shows each plan.
 
-import { Badge, Table, Text } from "@mantine/core";
+import { Alert, Badge, Code, Table, Text } from "@mantine/core";
 import { useEffect, useRef } from "react";
 import type { Citation, Envelope, EvidenceItem, Fact } from "../api/content";
 import { messages, useLang, type Lang } from "../i18n";
@@ -94,8 +96,20 @@ export function FactsTab({ evidence, citations, focusFactId }: Props) {
       </Text>
     );
   }
+  const plans = evidence.map((item) => item.envelope.plan).filter((p): p is string => p !== null);
   return (
     <div className="table-scroll">
+      {plans.length > 0 && (
+        <Alert className="plan-notice" color="orange" variant="light" title={t.planNotice} mb="sm">
+          <Text size="sm">{t.planDetail}</Text>
+          {plans.map((plan, i) => (
+            <details key={i} className="plan">
+              <summary>{plans.length > 1 ? `${t.planShow} ${i + 1}` : t.planShow}</summary>
+              <Code block>{plan}</Code>
+            </details>
+          ))}
+        </Alert>
+      )}
       <Table className="facts" ref={tableRef} verticalSpacing="sm" horizontalSpacing="sm">
         <thead>
           <tr>

@@ -552,7 +552,9 @@ def check_system(sources, name: str, system) -> list:
         elif own.templates.get(operation) and own.templates[operation].spec.get("aggregate"):
             out.append(("unknown_operation", f"{operation} is a total; a system has no cross-region totals"))
     for operation in document["platform_operations"] or []:
-        if operation not in (own.contract.get("platform_operations") or []):
+        if operation == "query_plan":
+            out.append(("unknown_operation", "query_plan: a system has no query plans (query-plans.md, 1)"))
+        elif operation not in (own.contract.get("platform_operations") or []):
             out.append(("unknown_operation", f"{operation} is not a platform operation of the contract "
                                              f"{document['projection']}"))
     if len(set(document["operations"] or [])) != len(document["operations"] or []):

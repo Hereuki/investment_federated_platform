@@ -17,7 +17,7 @@ terms:
   properties:
     ifp:Mandate: [ifp:name]
 operations: [instrument_issuer, instrument_listing, portfolio_position, portfolio_positions]
-platform_operations: [semantic_search, series_at, latest_value, request_build]
+platform_operations: [semantic_search, series_at, latest_value, request_build, query_plan]
 # The deny expansion of traversals and algorithms (generated-layout.md 4.2 and 7.13), in this
 # order, repeated until nothing new is found. Look-ups and totals keep the query API's output
 # filter: no template of this contract is a traversal or an algorithm yet.

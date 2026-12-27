@@ -140,7 +140,8 @@ def chat_request(request: dict, *, max_tokens: int) -> dict:
     tools = chat_tools(request)
     if tools:
         body["tools"] = tools
-        body["tool_choice"] = "auto"
+        # "required" only in the first step of a guided run's fallback (branch 56b); "auto" otherwise.
+        body["tool_choice"] = "required" if request.get("tool_choice") == "required" else "auto"
         body["parallel_tool_calls"] = True
     return body
 

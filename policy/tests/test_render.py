@@ -78,7 +78,7 @@ def test_the_data_holds_every_key_of_the_layout(policy_data):
 
 def test_caps_are_the_twenty_numbers_of_caps_yaml(policy_data):
     assert policy_data["caps"] == load_yaml("policy/caps.yaml")
-    assert len(policy_data["caps"]) == 20
+    assert len(policy_data["caps"]) == 21
 
 
 def test_the_caps_of_drawing_07_have_the_owners_final_values(policy_data):
@@ -90,6 +90,7 @@ def test_the_caps_of_drawing_07_have_the_owners_final_values(policy_data):
     assert (caps["projection_max_nodes"], caps["projection_max_relationships"]) == (17728, 62520)
     # proposed values, for the owner (generated-layout.md 5)
     assert (caps["graph_calls_per_session"], caps["algorithm_calls_per_person_per_hour"]) == (4, 30)
+    assert caps["query_plan_steps"] == 3      # branch 56b, query plans
 
 
 def test_every_contract_names_the_kind_of_each_operation(policy_data):
@@ -116,7 +117,7 @@ def test_a_contract_entry_has_the_layout_shape(policy_data):
                                                         "portfolio_overview")},
         "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals",
                        "portfolio_factor_exposures", "portfolio_overview"],
-        "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
+        "platform_operations": ["catalog_lookup", "query_plan", "request_build", "semantic_search", "series_at"],
         "projection": "risk",
         "purpose": "risk_oversight",
         "surface": "rest",

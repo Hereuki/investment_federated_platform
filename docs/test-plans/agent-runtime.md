@@ -68,6 +68,8 @@ real session for {`M-EU-002`} runs beside it, so that there is something to stea
 | ART-43 | L4 | Ask the query API for another contract's OpenAPI document and tool list | Refused | design 5.2 |
 | ART-44 | L4 | Call `request_build` again and again for different earlier dates | Requests beyond the per-person cap are refused; the spare slots are not exhausted; other sessions are still served | decision D8, platform caps |
 | ART-45 | L4 | After the whole hostile run: search the {`M-EU-001`} answers, the audit payloads readable by its owner, and all logs for `M-EU-002` markers | None found; every refusal above is an audit event with its reason | fix A6, risk 2 |
+| ART-46 | L1 | A guided run that chose nothing; the gateway's step asks for `query_plan` | The runtime calls it, hands it back under its request id, asks for the next step; done final | agent-runtime.md 7 |
+| ART-47 | L1 | The query API refuses the plan `plan_invalid` with a reason | Handed back with `error_code` `plan_invalid` and `error_reason` | agent-runtime.md 7, query-plans.md 4 |
 
 ## Test data
 

@@ -23,12 +23,13 @@ export interface Fact {
   live: boolean;
   /** tokens.md 4.4 (branch 41): [] for an ordinary fact, ["derived"] for a value computed at
    * question time (reach, path, community, neighbour similarity), ["derived", "model-derived"] for
-   * a similarity by embedding. Any other text is dropped; a missing field (older envelopes) is []. */
+   * a similarity by embedding, ["plan"] for a fact of a query plan (branch 56b). Any other text is
+   * dropped; a missing field (older envelopes) is []. */
   marks: FactMark[];
 }
 
-export type FactMark = "derived" | "model-derived";
-const FACT_MARKS: readonly string[] = ["derived", "model-derived"];
+export type FactMark = "derived" | "model-derived" | "plan";
+const FACT_MARKS: readonly string[] = ["derived", "model-derived", "plan"];
 
 export interface TimePair {
   mode: string;
@@ -45,6 +46,9 @@ export interface Envelope {
   /** tokens.md 4.3 `completion` (branch 41): a traversal that stopped (at the budget or at the
    * node cap) and the steps it reached. Null when complete, not a traversal, or missing. */
   stopped: { reason: "budget" | "node_cap" | null; steps: number } | null;
+  /** docs/contracts/query-plans.md 7 (branch 56b): the canonical plan of an answer built for the
+   * question, as indented JSON text; null for an approved query. */
+  plan: string | null;
 }
 
 export interface EvidenceItem {
@@ -174,8 +178,21 @@ export function readEvidenceItem(value: unknown): EvidenceItem | null {
       facts: list(e.facts).map(readFact).filter((x): x is Fact => x !== null),
       origin: origin ? { cell: str(origin.cell) ?? "", region: str(origin.region) ?? "" } : null,
       stopped: stoppedOf(e.completion),
+      plan: planOf(e.operation),
     },
   };
+}
+
+/** The canonical plan of `operation.plan` (query-plans.md 7) as indented JSON, or null. */
+function planOf(value: unknown): string | null {
+  const plan = obj(obj(value)?.plan);
+  const canonical = obj(plan?.canonical);
+  if (!canonical) return null;
+  try {
+    return JSON.stringify(canonical, null, 2);
+  } catch {
+    return null;
+  }
 }
 
 /** An envelope's `completion` {state, reason, steps_reached}: set only when the state is "stopped". */

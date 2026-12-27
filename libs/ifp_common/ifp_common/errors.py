@@ -85,7 +85,8 @@ def install_error_handlers(app: "fastapi.FastAPI") -> None:
     from starlette.exceptions import HTTPException as StarletteHTTPException
 
     async def _ifp_error(request: fastapi.Request, exc: IfpError) -> JSONResponse:
-        return error_response(exc.status, exc.code, exc.message, exc.audit_ref)
+        # exc.body(): a subclass may add error.detail (plan_invalid's reason, branch 56b)
+        return JSONResponse(status_code=exc.status, content=exc.body())
 
     async def _validation(request: fastapi.Request, exc: RequestValidationError) -> JSONResponse:
         return error_response(422, "validation_failed", VALIDATION_FAILED_MESSAGE)

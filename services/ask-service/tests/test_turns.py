@@ -259,8 +259,10 @@ def test_ask07_the_slice_question_is_routed_to_the_risk_agent_without_a_model(as
                              "reason_code": "rule", "alternatives": [],
                              "model_route": {"route": "local", "engine": "stub", "rule": "walled-or-resident",
                                              "hosted_configured": False}}
-    assert ask.platform.embedded == []  # one candidate: no embedding, no model
     ask.events(turn["turn_id"])
+    # One agent: routed by rule, with no model and no embedding for the routing itself. Since branch 56b
+    # the question and the agent's routing questions are embedded once to rank the run's candidates (ASK-26).
+    assert SLICE_QUESTION in ask.platform.embedded and ask.platform.candidates_seen[-1]
 
 
 def test_case6_similarity_routing_among_several_live_agents(ask):
@@ -625,3 +627,26 @@ def test_ask22_a_restart_during_a_turn_marks_it_interrupted_and_finished_turns_s
     second.platform.agent_mode = "normal"
     reread = second.call("GET", f"/v1/turns/{done_turn['turn_id']}").json()
     assert reread["content_state"] == "shown" and reread["status"] == "answered"
+
+
+# ------------------------------------------------------------------ branch 56b: candidates for the fallback (ASK-26)
+
+
+def test_ask_26_the_run_is_opened_with_the_closest_operations(ask):
+    """api/ask-service.md 6.1: the three closest routing questions of the chosen agent give their
+    operations, distinct, never semantic_search or query_plan; names only."""
+    turn = ask.turn(SLICE_QUESTION).json()
+    ask.events(turn["turn_id"])
+    sent = ask.platform.candidates_seen[-1]
+    assert isinstance(sent, list) and 1 <= len(sent) <= 3 and len(set(sent)) == len(sent)
+    assert not {"semantic_search", "query_plan"} & set(sent)
+    tools = {t.get("name") for t in ask.release.agent("risk").tools} if hasattr(ask, "release") else None
+    if tools:
+        assert set(sent) <= tools
+
+
+def test_ask_26_without_the_embedding_server_no_candidate_is_sent(ask):
+    ask.platform.embedding_down = True
+    turn = ask.turn(SLICE_QUESTION).json()
+    ask.events(turn["turn_id"])
+    assert ask.platform.candidates_seen[-1] is None

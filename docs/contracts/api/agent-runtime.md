@@ -268,6 +268,13 @@ An error from the query API on one operation does not end the run: it is handed 
 operation's `error_code`. An error from the gateway ends the run with an `error` event carrying
 its code and `done` with `outcome = "failed"` (or `"refused"` for 403 codes).
 
+**The fallback of a guided run (branch 56b).** When `guided` chose nothing, the gateway may answer
+the one step with `tool_requests` (`api/llm-gateway.md` 5.4). The runtime then goes on as in
+`model` mode: it calls each requested operation (an approved operation, `semantic_search` or
+`query_plan`), hands every result back under its request id, and asks for the next step, within
+`max_steps`. A refusal `plan_invalid` is handed back with `error_reason` (the query API's
+`error.detail.reason`). A guided run that looked something up is still never asked for tools.
+
 ## 8. What a team layer may configure
 
 A team owns one folder, `agents/<agent>/` (`generated-layout.md`, section 4). The table is the

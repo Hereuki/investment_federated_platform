@@ -152,6 +152,7 @@ choices taken while the owner was away during branch 55.
 | `tools/test_inventory.py` | A "left out" line does not credit a folder's numbered tests to that case. |
 | CPS-15 | "Depends on `volumes-init`" holds directly or through a service it waits for. |
 | Languages of the portal | English and French: every word of the portal and Keycloak's sign-in page; an EN/FR switch, the browser's language at the first visit, the choice kept in the browser; the agents keep answering in English. Built as branch 56a, before 56. |
+| Query plans (drawing 08) | Option C: when no approved query fits, the local model writes a query plan in the words of its contract; the platform checks it, compiles it in the slot supervisor (no Cypher in any request) and labels the answer "Built for this question, not a reviewed query". Approved queries stay first; three candidates ranked by embedding are offered with the plan; at most `caps.query_plan_steps` (3) fallback steps. The rule "approved queries only" of drawing 03 becomes "approved queries, or checked plans clearly labelled". Asked by the owner on 2026-12-27; branch 56b. |
 
 ## 5. Not yet asked
 

@@ -524,7 +524,7 @@ Three rules every reader of an envelope follows:
 | `values` | object | the result row: column name to value (strings, integers, booleans, null) |
 | `provenance` | object | `data_product`, `owner`, `valid_from`, `valid_to` (null = still valid), `known_at`, `quality_score` (string, 0-1, or null when the data product has no quality score yet), `freshness_ok` (boolean), `synthetic` (boolean), `walls` (null, or for a fact marked `derived` the sorted union of the walls of every node and relationship it was computed from) |
 | `live` | boolean | true only for a latest tick value |
-| `marks` | array of strings | `[]` for an ordinary fact; `["derived"]` for a value computed at question time from several nodes (a reach, a path, a community, a neighbour similarity); `["derived", "model-derived"]` for a similarity by FastRP embedding, which cites only the two nodes it compares. Set by the query API from the compiled template, never by a model |
+| `marks` | array of strings | `[]` for an ordinary fact; `["derived"]` for a value computed at question time from several nodes (a reach, a path, a community, a neighbour similarity); `["derived", "model-derived"]` for a similarity by FastRP embedding, which cites only the two nodes it compares; `["plan"]` for a fact of a query plan (branch 56b, `query-plans.md`). Set by the query API from the compiled template, never by a model |
 
 Envelopes made before branch 45 have no `completion`, `engine`, `marks` or `provenance.walls`. A
 reader treats a missing `completion` and `engine` as null, a missing `marks` as `[]` and a

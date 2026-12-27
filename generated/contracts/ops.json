@@ -82,6 +82,7 @@
   "owner": "ops-team",
   "platform_operations": [
     "catalog_lookup",
+    "query_plan",
     "request_build",
     "semantic_search"
   ],

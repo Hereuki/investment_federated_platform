@@ -4,7 +4,7 @@
 
 It knows exactly the keywords the compiler writes: type (one or a list), enum, pattern,
 minLength, maxLength, minimum, maximum, anyOf, format (date, date-time), properties, required,
-additionalProperties (false). "description" and "default" are notes only. A keyword it does
+additionalProperties (false), and for the tool query_plan (branch 56b) items, minItems, maxItems. "description" and "default" are notes only. A keyword it does
 not know makes the schema refuse everything: a check that cannot be made refuses.
 """
 
@@ -14,7 +14,8 @@ import datetime
 import re
 
 KNOWN = frozenset({"type", "enum", "pattern", "minLength", "maxLength", "minimum", "maximum", "anyOf", "format",
-                   "properties", "required", "additionalProperties", "description", "default"})
+                   "properties", "required", "additionalProperties", "description", "default",
+                   "items", "minItems", "maxItems"})
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DATE_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -75,6 +76,16 @@ def check(value: object, schema: object, where: str = "parameters") -> str | Non
             return f"{where}: too small"
         if "maximum" in schema and value > schema["maximum"]:
             return f"{where}: too large"
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            return f"{where}: too few items"
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            return f"{where}: too many items"
+        if "items" in schema:
+            for number, item in enumerate(value):
+                problem = check(item, schema["items"], f"{where}[{number}]")
+                if problem is not None:
+                    return problem
     if isinstance(value, dict):
         properties = schema.get("properties", {})
         for name in schema.get("required", []):

@@ -57,7 +57,8 @@ IDENTITIES = ("ask-service", "query-api", "llm-gateway", "session-service", "wal
 CONTRACT_OPS = {
     "risk": {"factor_exposure_changes": False, "fund_holding_weight": False, "holding_totals": True,
              "portfolio_factor_exposures": False, "portfolio_overview": False,
-             "catalog_lookup": False, "request_build": False, "semantic_search": False, "series_at": False},
+             "catalog_lookup": False, "request_build": False, "semantic_search": False, "series_at": False,
+             "query_plan": False},
 }
 
 # The expected answer of risk-slice (generated/questions/risk.tests.json, cell EU).
@@ -310,6 +311,8 @@ class FakeGateway:
             run["steps"] += 1
             answer = {"run_id": run_id, "step_no": run["steps"], "kind": "final", "tool_requests": [],
                       "citation_count": run["facts"], "refusal": None, "audit_ref": "evt_" + secrets.token_hex(16)}
+            if run["mode"] == "guided" and run["script"] and not run["accepted"] and not run["errors"]:
+                run["mode"] = "model"   # the fallback of a guided run that looked nothing up (branch 56b)
             if run["mode"] == "model" and run["script"]:
                 step = run["script"].pop(0)
                 answer["kind"] = step["kind"]
@@ -341,7 +344,9 @@ class FakeGateway:
                     or not 1 <= len(body["results"]) <= 16:
                 return _error(422, "validation_failed")
             for item in body["results"]:
-                if not isinstance(item, dict) or set(item) != {"request_id", "envelope", "error_code"}:
+                if not isinstance(item, dict) or set(item) - {"error_reason"} != {"request_id", "envelope", "error_code"}:
+                    return _error(422, "validation_failed")
+                if "error_reason" in item and item["error_code"] != "plan_invalid":
                     return _error(422, "validation_failed")
                 if (item["envelope"] is None) == (item["error_code"] is None):
                     return _error(422, "validation_failed")
@@ -427,6 +432,12 @@ def _check_schema(schema: dict, parameters: object) -> bool:
                 return False
         elif "integer" in types and isinstance(value, int) and not isinstance(value, bool):
             pass
+        elif "object" in types and isinstance(value, dict):
+            pass   # a query plan's parts (branch 56b): the query API checks them
+        elif "array" in types and isinstance(value, list):
+            pass
+        elif "boolean" in types and isinstance(value, bool):
+            pass
         else:
             return False
     return True
@@ -459,7 +470,10 @@ class FakeQueryApi:
             return 422, {"error": {"code": "validation_failed", "message": "no", "audit_ref": None}}
         if tool in self.refuse:
             status, code = self.refuse[tool]
-            return status, {"error": {"code": code, "message": "refused", "audit_ref": None}}
+            error = {"code": code, "message": "refused", "audit_ref": None}
+            if getattr(self, "refuse_detail", None) is not None:
+                error["detail"] = dict(self.refuse_detail)   # plan_invalid's reason (branch 56b)
+            return status, {"error": error}
         facts = self.facts.get(tool) or generic_facts(tool, parameters)
         envelope = self.keys.envelope(claims.raw, operation, facts, surface=surface)
         self.returned.append(copy.deepcopy(envelope))

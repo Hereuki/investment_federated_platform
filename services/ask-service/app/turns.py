@@ -51,6 +51,7 @@ PLATFORM_SUMMARIES = {
     "latest_value": "The latest tick value, labelled live.",
     "request_build": "Ask for a build for an earlier date.",
     "catalog_lookup": "Facts about data products.",
+    "query_plan": "Build a checked read-only query of this view when no other operation answers the question.",
 }
 # The query API's own refusal codes that end a run without evidence as a refusal (5.4).
 REFUSED_CODES_OF_REGISTRY = ("queue_cap_reached", "no_free_slot", "row_cap_exceeded", "time_pair_not_allowed")
@@ -321,6 +322,13 @@ async def open_run(rt: Runtime, work: Work, stamps: dict, earlier: list[dict]) -
         raise Ending("refused", "no_model_permitted")
     await ensure_session(rt, work)
     body = {"question": work.question, "history": earlier, "build": stamps, "accept_model_routes": work.shown}
+    # Branch 56b: the three closest operations of the agent, for the gateway's fallback (names only).
+    try:
+        candidates = await rt.router.candidates(work.agent, work.scope.slug, work.question)
+    except Exception:  # noqa: BLE001 - no candidate is no fault: the fallback offers query_plan alone
+        candidates = []
+    if candidates:
+        body["candidates"] = candidates
     try:
         response = await rt.neighbours.gateway.call("POST", "/v1/runs", json=body, bearer=work.session_token,
                                                     wait=rt.neighbours.background_wait)

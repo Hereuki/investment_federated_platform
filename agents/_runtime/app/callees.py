@@ -52,6 +52,7 @@ class Outcome:
 
     envelope: dict | None
     error_code: str | None
+    error_reason: str | None = None   # plan_invalid only: the check's word (branch 56b)
 
     @property
     def fact_count(self) -> int | None:
@@ -71,6 +72,15 @@ def error_code_of(response: httpx.Response, fallback: str) -> str:
     except Exception:  # noqa: BLE001 - a body that is not the standard error body
         return fallback
     return code if isinstance(code, str) and CODE.fullmatch(code) else fallback
+
+
+def reason_of(error: object) -> str | None:
+    """`error.detail.reason` of a plan_invalid refusal, if it is a plain code word (branch 56b)."""
+    try:
+        reason = error["detail"]["reason"]
+    except Exception:  # noqa: BLE001
+        return None
+    return reason if isinstance(reason, str) and CODE.fullmatch(reason) else None
 
 
 def is_envelope(value: object) -> bool:
@@ -168,7 +178,14 @@ class QueryApi(_Http):
         except CalleeError as error:
             return Outcome(None, error.code)
         if response.status_code != 200:
-            return Outcome(None, error_code_of(response, "operation_failed"))
+            code = error_code_of(response, "operation_failed")
+            reason = None
+            if code == "plan_invalid":
+                try:
+                    reason = reason_of(response.json()["error"])
+                except Exception:  # noqa: BLE001
+                    reason = None
+            return Outcome(None, code, reason)
         try:
             envelope = response.json()
         except ValueError:
@@ -231,7 +248,9 @@ class QueryApi(_Http):
                 code = structured["error"]["code"]
             except Exception:  # noqa: BLE001
                 return Outcome(None, "operation_failed")
-            return Outcome(None, code if isinstance(code, str) and CODE.fullmatch(code) else "operation_failed")
+            if not (isinstance(code, str) and CODE.fullmatch(code)):
+                return Outcome(None, "operation_failed")
+            return Outcome(None, code, reason_of(structured["error"]) if code == "plan_invalid" else None)
         return Outcome(structured, None) if is_envelope(structured) else Outcome(None, "operation_failed")
 
 

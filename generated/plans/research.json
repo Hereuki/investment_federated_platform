@@ -1,0 +1,196 @@
+{
+  "classes": {
+    "DealEvent": {
+      "label": "DealEvent",
+      "name": null,
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "dealStatus": {
+          "type": "string"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "indicativeValue": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:DealEvent"
+    },
+    "EsgAssessment": {
+      "label": "EsgAssessment",
+      "name": null,
+      "properties": {
+        "assessmentDate": {
+          "type": "date"
+        },
+        "environmentScore": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "governanceScore": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "socialScore": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "totalScore": {
+          "scale": 0,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:EsgAssessment"
+    },
+    "Instrument": {
+      "label": "Instrument",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "instrumentType": {
+          "type": "string"
+        },
+        "isin": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Instrument"
+    },
+    "Issuer": {
+      "label": "Issuer",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "lei": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Issuer"
+    },
+    "MacroIndicator": {
+      "label": "MacroIndicator",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:MacroIndicator"
+    },
+    "Person": {
+      "label": "Person",
+      "name": "name",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Person"
+    },
+    "SectorNode": {
+      "label": "SectorNode",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "hierarchyLevel": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:SectorNode"
+    }
+  },
+  "contract": "research",
+  "limits": {
+    "default_limit": 50,
+    "max_depth": 3,
+    "max_filters": 4,
+    "max_follow": 3,
+    "max_ids": 20,
+    "max_in_values": 20,
+    "max_limit": 100,
+    "max_properties": 6,
+    "max_string": 200
+  },
+  "relations": {
+    "assesses": {
+      "from": "EsgAssessment",
+      "term": "ifp:assesses",
+      "to": "Issuer",
+      "type": "ASSESSES"
+    },
+    "classifiedAs": {
+      "from": "Issuer",
+      "term": "ifp:classifiedAs",
+      "to": "SectorNode",
+      "type": "CLASSIFIED_AS"
+    },
+    "holdsRoleAt": {
+      "from": "Person",
+      "term": "ifp:holdsRoleAt",
+      "to": "Issuer",
+      "type": "HOLDS_ROLE_AT"
+    },
+    "issuedBy": {
+      "from": "Instrument",
+      "term": "ifp:issuedBy",
+      "to": "Issuer",
+      "type": "ISSUED_BY"
+    },
+    "partOfSector": {
+      "from": "SectorNode",
+      "term": "ifp:partOfSector",
+      "to": "SectorNode",
+      "type": "PART_OF_SECTOR"
+    },
+    "peerOf": {
+      "from": "Issuer",
+      "term": "ifp:peerOf",
+      "to": "Issuer",
+      "type": "PEER_OF"
+    },
+    "sensitiveTo": {
+      "from": "Issuer",
+      "term": "ifp:sensitiveTo",
+      "to": "MacroIndicator",
+      "type": "SENSITIVE_TO"
+    },
+    "suppliesTo": {
+      "from": "Issuer",
+      "term": "ifp:suppliesTo",
+      "to": "Issuer",
+      "type": "SUPPLIES_TO"
+    },
+    "targets": {
+      "from": "DealEvent",
+      "term": "ifp:targets",
+      "to": "Issuer",
+      "type": "TARGETS"
+    }
+  },
+  "version": 1
+}

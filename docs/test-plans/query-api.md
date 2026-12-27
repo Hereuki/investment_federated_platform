@@ -109,6 +109,12 @@ same cases in unit-test form.
 | QRY-48 | L4 | Every contract on the stack: every operation through REST and MCP | answers from the Neo4j slot (`engine.name` `neo4j`, `engine.slot` = the build's `slot_identity`); the parity suite equal (`tests/parity/TESTPLAN.md`) | plan, switch procedure | 47 (then 49 to 52 per contract); 54 |
 | QRY-49 | L4 | `xregion-query`: `holding_totals` on the Risk builds; groups of 3 and 7 | only the group of 7; the aggregate rules hold on Cypher; never `deny` or the lock | query-api 9 | 49 |
 | QRY-50 | L1 | The receipt fields: `query.closed` of a look-up, a traversal and an algorithm on `neo4j` | `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached`, `caps` filled as the contract says; no field holds a parameter or the deny list | query-api 10, audit-service 5.2 | 45 |
+| QRY-51 | L1 | `POST /v1/risk/query_plan` with a plan | Policy asked with kind `plan` and the build; the slot gets `POST /v1/plan` with the plan as data, the deny list and no Cypher; facts marked `plan`; `operation.plan` names the canonical plan; statements are the platform's | query-api.md 6.6, query-plans.md 7 | 56b |
+| QRY-52 | L1 | A plan the checks refuse; a body with an unknown key | 422 `plan_invalid` with `error.detail.reason`, audited (opened, closed), no slot call; 422 `validation_failed` | query-plans.md 4 | 56b |
+| QRY-53 | L1 | The audit trail of a plan | `query.closed` holds `plan_sha256`, `cypher_sha256` and the compiled text as a `parameters` payload (`compiled_cypher`) | query-plans.md 8 | 56b |
+| QRY-54 | L1 | The slot answers with another compiled text | 500 `internal_error`; never answered | query-api.md 6.6 | 56b |
+| QRY-55 | L1 | A restricted entity among a plan's rows | Its fact removed by step 14 | query-api.md 4.2 | 56b |
+| QRY-56 | L1 | The real policy bundle with kind `plan` | Allowed for `query_plan` of a contract that lists it; refused for another operation | opa-policy.md 6.3 | 56b |
 
 Removed in branch 54: QRY-29 (the reserved fall-back "stored SQL", with contract cases 34 and 35),
 QRY-47 (the steward path not served under the other value of the steward engine setting) and the

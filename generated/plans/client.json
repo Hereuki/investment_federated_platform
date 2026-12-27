@@ -1,0 +1,251 @@
+{
+  "classes": {
+    "Benchmark": {
+      "label": "Benchmark",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Benchmark"
+    },
+    "Client": {
+      "label": "Client",
+      "name": "name",
+      "properties": {
+        "clientType": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Client"
+    },
+    "ClientContact": {
+      "label": "ClientContact",
+      "name": "name",
+      "properties": {
+        "jobTitle": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:ClientContact"
+    },
+    "Engagement": {
+      "label": "Engagement",
+      "name": null,
+      "properties": {
+        "engagementDate": {
+          "type": "date"
+        },
+        "engagementStatus": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Engagement"
+    },
+    "EsgTopic": {
+      "label": "EsgTopic",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "hierarchyLevel": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:EsgTopic"
+    },
+    "Issuer": {
+      "label": "Issuer",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "lei": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Issuer"
+    },
+    "Mandate": {
+      "label": "Mandate",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Mandate"
+    },
+    "MandateRestriction": {
+      "label": "MandateRestriction",
+      "name": null,
+      "properties": {
+        "limitPct": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "restrictionText": {
+          "type": "string"
+        },
+        "restrictionType": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:MandateRestriction"
+    },
+    "Portfolio": {
+      "label": "Portfolio",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "navAmount": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Portfolio"
+    },
+    "Regulation": {
+      "label": "Regulation",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Regulation"
+    },
+    "SectorNode": {
+      "label": "SectorNode",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "hierarchyLevel": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:SectorNode"
+    }
+  },
+  "contract": "client",
+  "limits": {
+    "default_limit": 50,
+    "max_depth": 3,
+    "max_filters": 4,
+    "max_follow": 3,
+    "max_ids": 20,
+    "max_in_values": 20,
+    "max_limit": 100,
+    "max_properties": 6,
+    "max_string": 200
+  },
+  "relations": {
+    "benchmarkedAgainst": {
+      "from": "Portfolio",
+      "term": "ifp:benchmarkedAgainst",
+      "to": "Benchmark",
+      "type": "BENCHMARKED_AGAINST"
+    },
+    "classifiedAs": {
+      "from": "Issuer",
+      "term": "ifp:classifiedAs",
+      "to": "SectorNode",
+      "type": "CLASSIFIED_AS"
+    },
+    "concernsTopic": {
+      "from": "Engagement",
+      "term": "ifp:concernsTopic",
+      "to": "EsgTopic",
+      "type": "CONCERNS_TOPIC"
+    },
+    "contactFor": {
+      "from": "ClientContact",
+      "term": "ifp:contactFor",
+      "to": "Client",
+      "type": "CONTACT_FOR"
+    },
+    "engagesWith": {
+      "from": "Engagement",
+      "term": "ifp:engagesWith",
+      "to": "Issuer",
+      "type": "ENGAGES_WITH"
+    },
+    "excludesSector": {
+      "from": "MandateRestriction",
+      "term": "ifp:excludesSector",
+      "to": "SectorNode",
+      "type": "EXCLUDES_SECTOR"
+    },
+    "givenBy": {
+      "from": "Mandate",
+      "term": "ifp:givenBy",
+      "to": "Client",
+      "type": "GIVEN_BY"
+    },
+    "hasMandatePortfolio": {
+      "from": "Mandate",
+      "term": "ifp:hasMandatePortfolio",
+      "to": "Portfolio",
+      "type": "HAS_MANDATE_PORTFOLIO"
+    },
+    "partOfSector": {
+      "from": "SectorNode",
+      "term": "ifp:partOfSector",
+      "to": "SectorNode",
+      "type": "PART_OF_SECTOR"
+    },
+    "restricts": {
+      "from": "MandateRestriction",
+      "term": "ifp:restricts",
+      "to": "Mandate",
+      "type": "RESTRICTS"
+    },
+    "subjectTo": {
+      "from": "Mandate",
+      "term": "ifp:subjectTo",
+      "to": "Regulation",
+      "type": "SUBJECT_TO"
+    }
+  },
+  "version": 1
+}

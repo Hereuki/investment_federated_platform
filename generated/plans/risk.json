@@ -1,0 +1,233 @@
+{
+  "classes": {
+    "Benchmark": {
+      "label": "Benchmark",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Benchmark"
+    },
+    "FactorExposure": {
+      "label": "FactorExposure",
+      "name": null,
+      "properties": {
+        "exposureValue": {
+          "scale": 2,
+          "type": "decimal"
+        },
+        "previousExposureValue": {
+          "scale": 2,
+          "type": "decimal"
+        },
+        "weeklyChange": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:FactorExposure"
+    },
+    "Fund": {
+      "label": "Fund",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "registrationNumber": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Fund"
+    },
+    "Holding": {
+      "label": "Holding",
+      "name": null,
+      "properties": {
+        "quantity": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "weightPct": {
+          "scale": 1,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Holding"
+    },
+    "Instrument": {
+      "label": "Instrument",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "instrumentType": {
+          "type": "string"
+        },
+        "isin": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Instrument"
+    },
+    "Issuer": {
+      "label": "Issuer",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "lei": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Issuer"
+    },
+    "MacroIndicator": {
+      "label": "MacroIndicator",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:MacroIndicator"
+    },
+    "Mandate": {
+      "label": "Mandate",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Mandate"
+    },
+    "Portfolio": {
+      "label": "Portfolio",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "navAmount": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Portfolio"
+    },
+    "RiskFactor": {
+      "label": "RiskFactor",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:RiskFactor"
+    }
+  },
+  "contract": "risk",
+  "limits": {
+    "default_limit": 50,
+    "max_depth": 3,
+    "max_filters": 4,
+    "max_follow": 3,
+    "max_ids": 20,
+    "max_in_values": 20,
+    "max_limit": 100,
+    "max_properties": 6,
+    "max_string": 200
+  },
+  "relations": {
+    "benchmarkedAgainst": {
+      "from": "Portfolio",
+      "term": "ifp:benchmarkedAgainst",
+      "to": "Benchmark",
+      "type": "BENCHMARKED_AGAINST"
+    },
+    "exposureOf": {
+      "from": "FactorExposure",
+      "term": "ifp:exposureOf",
+      "to": "Portfolio",
+      "type": "EXPOSURE_OF"
+    },
+    "hasMandatePortfolio": {
+      "from": "Mandate",
+      "term": "ifp:hasMandatePortfolio",
+      "to": "Portfolio",
+      "type": "HAS_MANDATE_PORTFOLIO"
+    },
+    "hasPortfolio": {
+      "from": "Fund",
+      "term": "ifp:hasPortfolio",
+      "to": "Portfolio",
+      "type": "HAS_PORTFOLIO"
+    },
+    "heldIn": {
+      "from": "Holding",
+      "term": "ifp:heldIn",
+      "to": "Portfolio",
+      "type": "HELD_IN"
+    },
+    "holdsInstrument": {
+      "from": "Holding",
+      "term": "ifp:holdsInstrument",
+      "to": "Instrument",
+      "type": "HOLDS_INSTRUMENT"
+    },
+    "issuedBy": {
+      "from": "Instrument",
+      "term": "ifp:issuedBy",
+      "to": "Issuer",
+      "type": "ISSUED_BY"
+    },
+    "sensitiveTo": {
+      "from": "Issuer",
+      "term": "ifp:sensitiveTo",
+      "to": "MacroIndicator",
+      "type": "SENSITIVE_TO"
+    },
+    "toFactor": {
+      "from": "FactorExposure",
+      "term": "ifp:toFactor",
+      "to": "RiskFactor",
+      "type": "TO_FACTOR"
+    }
+  },
+  "version": 1
+}

@@ -8,7 +8,8 @@ FROM ifp/python-base
 # so the stages below start from the same image again, with a name.
 
 # ---- generated: the generated files this image holds (api/query-api.md, 2): contracts/,
-# templates/, openapi/, mcp/, policy/data.json, release.json; and catalog/glossary.json, which
+# templates/, openapi/, mcp/, policy/data.json, release.json, plans/ and graph/label_map.json (query
+# plans, branch 56b); and catalog/glossary.json, which
 # says which classes describe a person (the data subjects of an audit payload). Never the
 # test form of the questions: the expected answers stay with the builder.
 FROM ifp/python-base AS generated
@@ -23,6 +24,8 @@ RUN mkdir -p /out/policy /out/catalog \
  && cp -R /src/generated/openapi /out/openapi \
  && cp -R /src/generated/mcp /out/mcp \
  && if [ -d /src/generated/graph/deny ]; then mkdir -p /out/graph && cp -R /src/generated/graph/deny /out/graph/deny; fi \
+ && mkdir -p /out/graph && cp /src/generated/graph/label_map.json /out/graph/label_map.json \
+ && if [ -d /src/generated/plans ]; then cp -R /src/generated/plans /out/plans; fi \
  && chmod -R u=rwX,go=rX /out
 
 # ---- service: the files of this image.

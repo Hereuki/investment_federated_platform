@@ -113,6 +113,296 @@
       "name": "mandate_restrictions"
     },
     {
+      "description": "Build a checked read-only query of this view when no other operation answers the question. Start at a class (with filters; with ids only when an earlier fact gave them, never invented), follow relations, return the start or last node with properties (Class.property for another node of the plan), optionally count, sort, limit. Examples: All Mandate things: {\"start\": {\"class\": \"Mandate\"}}. Mandate things linked to a Client whose name contains a word: {\"start\": {\"class\": \"Mandate\"}, \"follow\": [{\"relation\": \"givenBy\", \"class\": \"Client\", \"where\": [{\"property\": \"name\", \"op\": \"contains\", \"value\": \"<word>\"}]}], \"return\": \"start\"}. How many Mandate things: {\"start\": {\"class\": \"Mandate\"}, \"count\": true}. Classes: Benchmark(id, currency, name); Client(id, clientType, name); ClientContact(id, jobTitle, name); Engagement(id, engagementDate, engagementStatus, summary); EsgTopic(id, code, hierarchyLevel, name); Issuer(id, countryCode, lei, name); Mandate(id, currency, name, objective); MandateRestriction(id, limitPct, restrictionText, restrictionType); Portfolio(id, currency, name, navAmount); Regulation(id, code, name); SectorNode(id, code, hierarchyLevel, name); Relations (from -> to; follow it 'out' from 'from', 'in' from 'to'): benchmarkedAgainst: Portfolio -> Benchmark; classifiedAs: Issuer -> SectorNode; concernsTopic: Engagement -> EsgTopic; contactFor: ClientContact -> Client; engagesWith: Engagement -> Issuer; excludesSector: MandateRestriction -> SectorNode; givenBy: Mandate -> Client; hasMandatePortfolio: Mandate -> Portfolio; partOfSector: SectorNode -> SectorNode; restricts: MandateRestriction -> Mandate; subjectTo: Mandate -> Regulation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "boolean"
+          },
+          "follow": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "class": {
+                  "enum": [
+                    "Benchmark",
+                    "Client",
+                    "ClientContact",
+                    "Engagement",
+                    "EsgTopic",
+                    "Issuer",
+                    "Mandate",
+                    "MandateRestriction",
+                    "Portfolio",
+                    "Regulation",
+                    "SectorNode"
+                  ],
+                  "type": "string"
+                },
+                "depth": {
+                  "maximum": 3,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "direction": {
+                  "enum": [
+                    "out",
+                    "in"
+                  ],
+                  "type": "string"
+                },
+                "relation": {
+                  "enum": [
+                    "benchmarkedAgainst",
+                    "classifiedAs",
+                    "concernsTopic",
+                    "contactFor",
+                    "engagesWith",
+                    "excludesSector",
+                    "givenBy",
+                    "hasMandatePortfolio",
+                    "partOfSector",
+                    "restricts",
+                    "subjectTo"
+                  ],
+                  "type": "string"
+                },
+                "where": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "op": {
+                        "enum": [
+                          "eq",
+                          "ne",
+                          "lt",
+                          "lte",
+                          "gt",
+                          "gte",
+                          "contains",
+                          "starts_with",
+                          "in"
+                        ],
+                        "type": "string"
+                      },
+                      "property": {
+                        "maxLength": 63,
+                        "pattern": "^[a-z][A-Za-z0-9]*$",
+                        "type": "string"
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 200,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "maxItems": 20,
+                            "minItems": 1,
+                            "type": "array"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "property",
+                      "op",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 4,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "relation",
+                "class"
+              ],
+              "type": "object"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "maxLength": 130,
+                "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "properties": {
+            "items": {
+              "maxLength": 130,
+              "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "return": {
+            "enum": [
+              "start",
+              "last"
+            ],
+            "type": "string"
+          },
+          "sort": {
+            "additionalProperties": false,
+            "properties": {
+              "order": {
+                "enum": [
+                  "asc",
+                  "desc"
+                ],
+                "type": "string"
+              },
+              "property": {
+                "maxLength": 130,
+                "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "property"
+            ],
+            "type": "object"
+          },
+          "start": {
+            "additionalProperties": false,
+            "properties": {
+              "class": {
+                "enum": [
+                  "Benchmark",
+                  "Client",
+                  "ClientContact",
+                  "Engagement",
+                  "EsgTopic",
+                  "Issuer",
+                  "Mandate",
+                  "MandateRestriction",
+                  "Portfolio",
+                  "Regulation",
+                  "SectorNode"
+                ],
+                "type": "string"
+              },
+              "ids": {
+                "items": {
+                  "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              "where": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "op": {
+                      "enum": [
+                        "eq",
+                        "ne",
+                        "lt",
+                        "lte",
+                        "gt",
+                        "gte",
+                        "contains",
+                        "starts_with",
+                        "in"
+                      ],
+                      "type": "string"
+                    },
+                    "property": {
+                      "maxLength": 63,
+                      "pattern": "^[a-z][A-Za-z0-9]*$",
+                      "type": "string"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "maxLength": 200,
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "maxItems": 20,
+                          "minItems": 1,
+                          "type": "array"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "property",
+                    "op",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "type": "array"
+              }
+            },
+            "required": [
+              "class"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "type": "object"
+      },
+      "name": "query_plan"
+    },
+    {
       "description": "Ask for a build for an earlier date. Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",
       "inputSchema": {
         "additionalProperties": false,

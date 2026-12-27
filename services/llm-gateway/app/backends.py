@@ -117,13 +117,41 @@ def _candidates(prop: dict, tokens: list[str], used: set[str]) -> str | None:
     return None
 
 
+_COUNT_WORDS = ("how many", "count", "number of")
+
+
+def stub_plan_call(run: Run) -> dict | None:
+    """The fallback of a guided run (7.1, branch 56b): a query plan whose start class is the
+    vocabulary class the question names (its name, or its name with a trailing "s", without
+    regard to case; the longest name first), counted when the question asks how many. None when
+    the question names no class. Deterministic, and never a value of the question."""
+    tool = run.agent.tool("query_plan")
+    if tool is None or "query_plan" not in run.offered():
+        return None
+    classes = tool.input_schema.get("properties", {}).get("start", {}).get("properties", {}).get(
+        "class", {}).get("enum") or []
+    words = set(_WORD.findall(run.question.lower()))
+    for name in sorted(classes, key=lambda c: (-len(c), c)):
+        low = name.lower()
+        if low in words or low + "s" in words or (low.endswith("y") and low[:-1] + "ies" in words):
+            plan: dict = {"start": {"class": name}, "limit": 50}
+            if any(phrase in run.question.lower() for phrase in _COUNT_WORDS):
+                plan["count"] = True
+            return {"name": "query_plan", "input": plan}
+    return None
+
+
 def stub_tool_call(run: Run) -> dict | None:
     """Model mode, step 1 (7.1): the tool whose name and description share the most words
     with the question (ties: the first in the tool list), with only the parameters whose value
-    appears literally in the question. None when a required parameter cannot be filled."""
+    appears literally in the question. None when a required parameter cannot be filled.
+    In a fallback, only the offered tools (branch 56b), and query_plan is left to stub_plan_call."""
     asked = _words(run.question)
     best, best_score = None, 0
+    offered = run.offered() if run.fallback else None
     for tool in run.agent.tools:
+        if offered is not None and (tool.name not in offered or tool.name == "query_plan"):
+            continue
         score = len(asked & (_words(tool.name.replace("_", " ")) | _words(tool.description)))
         if score > best_score:
             best, best_score = tool, score
@@ -162,8 +190,8 @@ class StubBackend(Backend):
     async def call(self, run: Run, request: dict) -> ModelOutput:
         asked_before = any(block.get("type") == "tool_use" for round_ in run.rounds for block in round_["blocks"])
         text = None
-        if run.route.plan_mode == "model" and not asked_before:
-            call = stub_tool_call(run)
+        if run.mode == "model" and not asked_before:
+            call = (stub_plan_call(run) or stub_tool_call(run)) if run.fallback else stub_tool_call(run)
             if call is None:
                 text = NOTHING_FOUND  # 7.1: a required parameter cannot be filled
             else:

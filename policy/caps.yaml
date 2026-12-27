@@ -25,3 +25,6 @@ projection_max_nodes: 17728               # the size rule's ceiling per algorith
 projection_max_relationships: 62520       # the same, relationships
 graph_calls_per_session: 4                # PROPOSED, for the owner: traversals and algorithms of one session
 algorithm_calls_per_person_per_hour: 30   # PROPOSED, for the owner: algorithms of one person, per query API instance
+
+# Query plans (docs/contracts/query-plans.md; drawing 08, branch 56b).
+query_plan_steps: 3                       # model steps of the fallback of a guided run (approved operations or plans)

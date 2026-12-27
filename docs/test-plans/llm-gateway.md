@@ -74,6 +74,12 @@
 | LLM-32 | L4 | With `LOCAL_ROUTE=llama`: the slice question in `guided` mode | An answer with citations from the real local model, within the time the owner sets* | decision D4 |
 | LLM-33 | L4 | Search the gateway's logs for marker values, questions and prompt text | None found | conventions: logs |
 | LLM-34 | L1 | Start the service | `release.loaded` carries the fingerprint of the baked instructions and policy data | fix E2 |
+| LLM-35 | L1 | A guided run that looked nothing up, its contract listing `query_plan` | The fallback: the model is shown the fixed note and offered only the candidates, `semantic_search` and `query_plan`; the stub writes a plan for a question that names a class (a count plan for "how many") | llm-gateway.md 5.4 |
+| LLM-36 | L1 | Candidates at open: unknown, `query_plan`, `semantic_search`, twice the same, four; then two valid ones | Each refused 422; the valid ones offered first, in their order | llm-gateway.md 5.4, 6.2 |
+| LLM-37 | L1 | A plan's envelope (facts marked `plan`) handed back under its request id | Accepted; the next step answers from its facts, citing them | llm-gateway.md 5.4 |
+| LLM-38 | L1 | `plan_invalid` with `error_reason` `unknown_property`; then with a reason that is no word of the checks | The model sees `the operation was refused: plan_invalid (unknown_property)`; the other reason is dropped | llm-gateway.md 5.4, query-plans.md 4 |
+| LLM-39 | L1 | The last fallback step; a question that names no class | No tool offered, the model answers; refused `no_approved_query` when nothing was looked up | llm-gateway.md 5.4 |
+| LLM-40 | L1 | The local request of the first fallback step; a later one; a tool that is not offered | `tool_choice: required` first, `auto` otherwise; the tool not offered is unusable | llm-gateway.md 5.4, 7.2 |
 
 ## Test data
 

@@ -66,7 +66,12 @@ export const en = {
       synthetic: "synthetic",
       derived: "derived",
       "model-derived": "model-derived",
+      plan: "plan",
     },
+    planNotice: "Built for this question, not a reviewed query.",
+    planDetail:
+      "The agent's model wrote a query plan in the words of this view; the platform checked it, ran it read-only and wrote every statement.",
+    planShow: "The plan",
     stopped: (reason: StopReason, steps: number) =>
       `stopped at ${reason === "node_cap" ? "the node cap" : "the budget"}, ${plural(steps, "step", "steps")} reached`,
   },
@@ -210,7 +215,12 @@ export const fr: typeof en = {
       synthetic: "synthétique",
       derived: "dérivé",
       "model-derived": "dérivé d'un modèle",
+      plan: "plan",
     },
+    planNotice: "Construit pour cette question, pas une requête revue.",
+    planDetail:
+      "Le modèle de l'agent a écrit un plan de requête dans les termes de cette vue ; la plateforme l'a vérifié, exécuté en lecture seule et a rédigé chaque énoncé.",
+    planShow: "Le plan",
     stopped: (reason: StopReason, steps: number) =>
       `arrêté ${reason === "node_cap" ? "au plafond de nœuds" : "au budget"}, ${pluralFr(steps, "étape atteinte", "étapes atteintes")}`,
   },

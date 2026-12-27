@@ -64,6 +64,10 @@ class GraphAnswer:
     engine: dict = field(default_factory=dict)
     generation: int | None = None
     ended: bool = True
+    plan: dict | None = None      # POST /v1/plan only: {sha256, cypher_sha256, cypher} (branch 56b)
+
+
+PLAN_INVALID_MESSAGE = "The query plan is not valid for this contract."
 
 
 class GraphCallFailed(IfpError):
@@ -92,17 +96,25 @@ class GraphSlots:
         return self.clients[key]
 
     async def run(self, build: dict, session_token: str, template_id: str, parameters: dict,
-                  timeout_seconds: int, deny: list[str] | None = None) -> GraphAnswer:
+                  timeout_seconds: int, deny: list[str] | None = None, plan: dict | None = None) -> GraphAnswer:
+        """POST /v1/run; with `plan`, POST /v1/plan (docs/contracts/query-plans.md): the plan as
+        data, compiled by the supervisor; `deny` is always sent with a plan."""
         timeout_seconds = max(1, int(timeout_seconds))
         identity = slot_identity(build)
         client = self.client(build["slot_no"], identity, timeout_seconds + CONFIRM_EXTRA_SECONDS)
-        body = {"template_id": template_id, "build_id": build["build_id"], "parameters": parameters,
-                "timeout_seconds": timeout_seconds}
-        if deny is not None:
-            body["deny"] = deny
+        if plan is not None:
+            path = "/v1/plan"
+            body = {"plan": plan, "build_id": build["build_id"], "deny": list(deny or []),
+                    "timeout_seconds": timeout_seconds}
+        else:
+            path = "/v1/run"
+            body = {"template_id": template_id, "build_id": build["build_id"], "parameters": parameters,
+                    "timeout_seconds": timeout_seconds}
+            if deny is not None:
+                body["deny"] = deny
         started = time.monotonic()
         try:
-            response = await client.request("POST", "/v1/run", json=body, bearer=session_token)
+            response = await client.request("POST", path, json=body, bearer=session_token)
         except IfpError:
             # No answer: nothing confirms that the transaction ended.
             log_event("slot_unreachable", "warning", ids={"build_id": build["build_id"]}, slot=identity,
@@ -112,13 +124,20 @@ class GraphSlots:
             del body
         if response.status_code == 200:
             try:
-                return parse_answer(response.json(), response.headers.get(GENERATION_HEADER))
+                answer = parse_answer(response.json(), response.headers.get(GENERATION_HEADER))
+                if plan is not None:
+                    answer.plan = parse_plan(response.json())
+                return answer
             except (ValueError, TypeError, KeyError):
                 log_event("slot_answer_invalid", "error", ids={"build_id": build["build_id"]}, slot=identity)
                 raise GraphCallFailed(503, "build_unavailable", clients.BUILD_UNAVAILABLE_MESSAGE, ended=False) from None
         code = clients._error_code(response)
         log_event("slot_refused", "warning", ids={"build_id": build["build_id"]}, slot=identity,
                   status=response.status_code, code=code)
+        if plan is not None and code in ("plan_invalid", "plan_not_compiled"):
+            # The query API checked the plan first: the supervisor's own check refusing it means the
+            # two disagree (a defect), and plan_not_compiled is never expected (query-plans.md 9).
+            raise GraphCallFailed(422, code, PLAN_INVALID_MESSAGE, True)
         if code == "operation_budget_spent":
             raise GraphCallFailed(409, "operation_budget_spent", BUDGET_SPENT_MESSAGE, True)
         if code == "algorithm_too_large":
@@ -165,6 +184,16 @@ def parse_answer(document, generation_header: str | None = None) -> GraphAnswer:
     generation = document.get("generation")
     return GraphAnswer(columns=columns, rows=rows, completion=completion, engine=engine,
                        generation=generation if isinstance(generation, int) else None, ended=True)
+
+
+def parse_plan(document) -> dict:
+    """The plan block of a /v1/plan answer: the two hashes and the compiled text."""
+    plan = document.get("plan") if isinstance(document, dict) else None
+    if not isinstance(plan, dict) or not all(isinstance(plan.get(k), str) for k in ("sha256", "cypher_sha256", "cypher")):
+        raise ValueError("plan")
+    if not plan["sha256"].startswith("sha256:") or not plan["cypher_sha256"].startswith("sha256:"):
+        raise ValueError("plan")
+    return {"sha256": plan["sha256"], "cypher_sha256": plan["cypher_sha256"], "cypher": plan["cypher"]}
 
 
 # ------------------------------------------------------------------ the rows as bindings

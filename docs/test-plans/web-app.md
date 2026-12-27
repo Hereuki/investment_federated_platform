@@ -61,6 +61,8 @@
 | WEB-28 | L1 | Every screen of each area rendered in French (frame, sign-in, context picker, Ask, answer tabs, history, library, help, refusals, steward, oversight) | French words shown, the English ones absent; platform text (answers, names, codes) unchanged; English output identical to before | web.md 4.4 |
 | WEB-29 | L1 | A French entry missing from a catalogue | The type check fails | web.md 4.4 |
 | WEB-30 | L4 | In a browser: switch to French, sign in | Keycloak's page is in French; back in the portal, still French | web.md 4.4, portal.md 5.2 |
+| WEB-31 | L1 | The Facts tab of an answer whose envelope names `operation.plan`, in English and French; an answer of approved queries | "Built for this question, not a reviewed query." (French: "Construit pour cette question, pas une requête revue.") above the table, the plan folded below, the mark `plan` on each fact; nothing of it for approved queries; an unknown mark dropped | web.md 5.4.1 |
+| WEB-32 | L4 | In a browser, Research agent: "List all the issuers" | An answer from a query plan with the notice and the plan; the facts name the issuers of the view | query-plans.md, drawing 08 |
 
 ## Test data
 

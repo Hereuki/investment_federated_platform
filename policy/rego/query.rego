@@ -44,7 +44,7 @@ input_valid(inp) if {
 	is_object(inp.session.flags)
 	is_string(inp.request.contract)
 	is_string(inp.request.operation)
-	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_cypher", "restriction_list", "restriction_check", "traversal", "algorithm"}
+	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_cypher", "restriction_list", "restriction_check", "traversal", "algorithm", "plan"}
 	inp.request.surface in {"rest", "mcp"}
 	is_boolean(inp.request.all_walls)
 	build_valid(inp.build)
@@ -85,7 +85,7 @@ kind_of_instance(instance) := {
 # Which request kinds an instance serves. steward-query and xregion-query are held to their
 # kinds by the checks steward_session_required and aggregate_only below.
 kinds_of_instance(instance) := {
-	"query-api": {"template", "platform", "other_region", "restriction_check", "traversal", "algorithm"},
+	"query-api": {"template", "platform", "other_region", "restriction_check", "traversal", "algorithm", "plan"},
 	"systems-query": {"template", "platform", "traversal", "algorithm"},
 }[instance]
 
@@ -238,6 +238,15 @@ operation_holds(inp) if {
 	inp.request.operation in contract(inp).platform_operations
 }
 
+# A query plan (docs/contracts/query-plans.md, branch 56b): only the operation query_plan, only
+# for a contract that lists it; never on the systems, steward or cross-region instances (the
+# kinds of those instances leave "plan" out).
+operation_holds(inp) if {
+	inp.request.kind == "plan"
+	inp.request.operation == "query_plan"
+	"query_plan" in contract(inp).platform_operations
+}
+
 operation_holds(inp) if {
 	inp.request.kind in {"restriction_check", "restriction_list"}
 	inp.request.operation == inp.request.kind
@@ -245,7 +254,7 @@ operation_holds(inp) if {
 
 # ---------------------------------------------------------------- the build
 
-build_needed(inp) if inp.request.kind in {"template", "aggregate", "traversal", "algorithm"}
+build_needed(inp) if inp.request.kind in {"template", "aggregate", "traversal", "algorithm", "plan"}
 
 build_needed(inp) if {
 	inp.request.kind == "platform"

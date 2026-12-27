@@ -63,6 +63,9 @@
 | LIB-23 | L1 | Read public keys from the keys folder; a key file is replaced by rename | The new key is picked up; a half-written file is never read | review 1 finding 1.8 |
 | LIB-24 | L1 | `decimals.fixed`: `"4.50"` with scale 1; `"37.40000000000000000000"` with scale 2; `"0.125"` and `"-0.125"` with scale 2; `"-0.001"` with scale 2; `"5"` with scale 0; a float | `"4.5"`; `"37.40"`; `"0.13"` and `"-0.13"`; `"0.00"`; `"5"`; refused | contracts: `generated-layout.md`, 2.4 |
 | LIB-25 | L1 | `questions.matches`: an address against an id; `4.50` against `"4.5"`; `...+00:00` against `...Z`; a `contains` text; a `provenance` date; then one wrong value of each kind | Pass; each wrong value gives one failure code, and no failure code holds a value | contracts: `generated-layout.md`, 4.5 |
+| LIB-31 | L1 | `query_plan.vocabulary` of a contract; a vocabulary changed by hand (a label, a property, a relationship type, an end) | Only the classes the contract and the projection hold, the relations whose two ends are held, labels and types from the label map; every change refused by `check_vocabulary`; the tool lists the words in under 2000 characters | query-plans.md 2, 6 |
+| LIB-32 | L1 | `query_plan.check` on good plans, then one plan per refusal reason | Good plans in a deterministic canonical form, directions inferred; each reason of section 4 caused once; the reason is a word, never caller text | query-plans.md 3, 4 |
+| LIB-33 | L1 | `query_plan.compile_plan`; a hostile filter value; decimals and dates; the guard on texts a plan never compiles to; `envelope.MARKS` | The build match first, `NOT n<k>.id IN $deny` on every node, `LIMIT limit + 1`, only MATCH, WHERE, RETURN, ORDER BY, LIMIT and count, toLower, date; values only as parameters (the hostile text never in the Cypher); decimals scaled, dates through `date()`; the same plan gives the same text; an envelope may carry the mark `plan` | query-plans.md 5, tokens.md 4.4 |
 
 ## Test data
 

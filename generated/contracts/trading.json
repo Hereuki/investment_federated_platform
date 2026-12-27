@@ -53,6 +53,7 @@
   "owner": "trading-team",
   "platform_operations": [
     "latest_value",
+    "query_plan",
     "request_build",
     "semantic_search",
     "series_at"

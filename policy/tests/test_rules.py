@@ -70,7 +70,7 @@ def _test_names() -> str:
 def test_every_case_of_the_test_plan_has_test_code():
     plan = (ROOT / "docs" / "test-plans" / "policy-bundle.md").read_text(encoding="utf-8")
     ids = sorted(set(re.findall(r"\| POL-(\d\d) \|", plan)))
-    assert ids == [f"{n:02d}" for n in range(1, 26)]
+    assert ids == [f"{n:02d}" for n in range(1, 30)]   # POL-26 to POL-29: query plans (branch 56b)
     names = _test_names()
     missing = [f"POL-{i}" for i in ids if not re.search(rf"pol{i}", names)]
     assert not missing

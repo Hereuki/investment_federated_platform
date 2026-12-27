@@ -593,6 +593,14 @@ Rules:
 - What an agent sends is never shown: its stream is reduced to operation names of the contract
   and two known stage words.
 
+### 6.1 Candidates for the gateway's fallback (branch 56b)
+
+When it opens the run (`POST /v1/runs` of llm-gateway), ask-service sends `candidates`: the
+operations of the three routing questions of the chosen agent (this cell, this scope) closest to
+the person's question by the same embedding similarity as agent routing, distinct, never
+`semantic_search` or `query_plan`. Names only; none when the embedding server cannot be reached
+(the fallback then offers `semantic_search` and `query_plan` alone).
+
 ## 7. Audit events it writes
 
 To `audit-service` (`api/audit-service.md`, section 6). With a session token the audit service

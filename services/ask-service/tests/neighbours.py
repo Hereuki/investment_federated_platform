@@ -172,6 +172,7 @@ class FakePlatform:
         self.open_refusal: tuple[int, str] | None = None
         self.runs_down = False  # POST /v1/runs cannot be reached (the rest of the gateway can)
         self.runs: dict[str, Run] = {}
+        self.candidates_seen: list = []   # branch 56b: the candidates of each POST /v1/runs (None: none sent)
         self.answer_mode = "normal"
         self.previews = 0
         # agent containers
@@ -506,7 +507,14 @@ class FakePlatform:
             if self.runs_down:
                 raise httpx.ConnectError("llm-gateway is stopped")
             claims, _ = self._session(request, "llm-gateway", caller, check_open=True)
-            body = self._exact(self._json(request), {"question", "history", "build", "accept_model_routes"})
+            raw_body = self._json(request)
+            # Branch 56b: "candidates" (at most three operation names) may come too (api/ask-service.md 6.1).
+            candidates = raw_body.pop("candidates", None) if isinstance(raw_body, dict) else None
+            if candidates is not None and not (isinstance(candidates, list) and 0 < len(candidates) <= 3
+                                               and all(isinstance(c, str) and c for c in candidates)):
+                return error(422, "validation_failed")
+            body = self._exact(raw_body, {"question", "history", "build", "accept_model_routes"})
+            self.candidates_seen.append(candidates)
             if claims.run is None or claims.qh is None:
                 return error(422, "validation_failed")
             if claims.run in self.runs:

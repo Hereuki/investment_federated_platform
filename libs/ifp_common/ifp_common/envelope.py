@@ -42,7 +42,8 @@ _FACT_FIELDS_BEFORE_45 = frozenset({"fact_id", "statement", "subject", "values",
 # marks_of); the signature covers the body as stored.
 _BODY_FIELDS = _BODY_FIELDS_BEFORE_45 | {"completion", "engine"}
 _FACT_FIELDS = _FACT_FIELDS_BEFORE_45 | {"marks"}
-MARKS = ("derived", "model-derived")
+# "plan": a fact of a query plan (docs/contracts/query-plans.md 7; branch 56b).
+MARKS = ("derived", "model-derived", "plan")
 _TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 INVALID_MESSAGE = "A result could not be verified."
@@ -147,7 +148,7 @@ def _bad_shape(body: object) -> str | None:
         if not isinstance(fact, dict) or set(fact) != (_FACT_FIELDS if new_form else _FACT_FIELDS_BEFORE_45):
             return "a fact does not have exactly the fields of tokens.md, 4.4"
         if new_form and (not isinstance(fact["marks"], list) or not all(m in MARKS for m in fact["marks"])):
-            return "a fact's marks are a list of derived and model-derived"
+            return "a fact's marks are a list of derived, model-derived and plan"
         if fact["fact_id"] != f"{body['envelope_id']}:{number}":
             return "fact ids are <envelope_id>:<n>, counted from 1"
         if not isinstance(fact["statement"], str) or not isinstance(fact["live"], bool):

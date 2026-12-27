@@ -61,6 +61,23 @@ def test_prt01_fresh_asks_keycloak_for_the_password_again(browser):
     assert again.status_code == 302 and "prompt=login" in again["Location"]
 
 
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_prt25_lang_is_sent_to_keycloak_as_ui_locales(browser, lang):
+    """Branch 56a (web.md 4.4): the sign-in page of Keycloak in the language of the portal."""
+    response = browser.get(f"/api/v1/auth/login?next=/ask&lang={lang}")
+    assert response.status_code == 302
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(response["Location"]).query))
+    assert query["ui_locales"] == lang
+
+
+@pytest.mark.parametrize("lang", ["de", "fr-CA", "fr&x=1", ""])
+def test_prt25_any_other_lang_is_ignored(browser, lang):
+    response = browser.get("/api/v1/auth/login?next=/ask&lang=" + urllib.parse.quote(lang))
+    assert response.status_code == 302
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(response["Location"]).query))
+    assert "ui_locales" not in query and "x" not in query
+
+
 def test_prt01_a_signed_in_browser_goes_straight_to_next(browser):
     browser.sign_in()
     response = browser.get("/api/v1/auth/login?next=/history")

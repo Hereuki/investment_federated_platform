@@ -101,6 +101,18 @@ def test_t4_the_wording():
     assert "loginAccountTitle" not in messages
 
 
+def test_t4b_the_french_wording():
+    """Branch 56a: every word of the theme also in French; the rest is Keycloak's own French."""
+    english = properties((SOURCE / "messages/messages_en.properties").read_text(encoding="utf-8"))
+    french = properties((SOURCE / "messages/messages_fr.properties").read_text(encoding="utf-8"))
+    assert set(french) == set(english)
+    assert french["doLogIn"] == "Se connecter"
+    assert french["ifpProduct"] == "Plateforme d'investissement fédérée"
+    assert (french["ifpCellEu"], french["ifpCellUs"]) == ("cellule EU", "cellule US")
+    assert french["ifpDemoHint"].endswith("demo- suivi du nom d'utilisateur.")
+    assert all(french[key] != english[key] for key in english)
+
+
 def our_files() -> list[Path]:
     return [p for p in SOURCE.rglob("*") if p.is_file()]
 

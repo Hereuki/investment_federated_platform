@@ -55,8 +55,9 @@ def _clear_login_cookie(response) -> None:
 @router.get("/v1/auth/login", response={302: None}, summary="Start a sign-in",
             description="Answers 302 to Keycloak's sign-in page (authorization code with PKCE S256). With a valid web "
                         "session and no `fresh`, answers 302 to `next` at once. `fresh=1` makes Keycloak ask for the "
-                        "password again.")
-def login(request: HttpRequest, next: str = "/", fresh: str | None = None):
+                        "password again. `lang` (`en` or `fr`) is passed to Keycloak as `ui_locales`; any other value is "
+                        "ignored.")
+def login(request: HttpRequest, next: str = "/", fresh: str | None = None, lang: str | None = None):
     target = safe_next(next)
     again = fresh == "1"
     if request.web_session is not None and not again:
@@ -65,7 +66,7 @@ def login(request: HttpRequest, next: str = "/", fresh: str | None = None):
     verifier, challenge = keycloak.new_pkce()
     cookie = crypto.seal_cookie({"state": state, "nonce": nonce, "verifier": verifier, "next": target,
                                  "iat": int(time.time())}, settings.IFP.login_cookie_name)
-    response = HttpResponseRedirect(keycloak.authorize_url(state, nonce, challenge, again))
+    response = HttpResponseRedirect(keycloak.authorize_url(state, nonce, challenge, again, lang))
     _set_login_cookie(response, cookie)
     return response
 

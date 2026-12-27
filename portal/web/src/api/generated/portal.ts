@@ -699,7 +699,7 @@ export const getAccountsApiLoginUrl = (params?: AccountsApiLoginParams,) => {
 }
 
 /**
- * Answers 302 to Keycloak's sign-in page (authorization code with PKCE S256). With a valid web session and no `fresh`, answers 302 to `next` at once. `fresh=1` makes Keycloak ask for the password again.
+ * Answers 302 to Keycloak's sign-in page (authorization code with PKCE S256). With a valid web session and no `fresh`, answers 302 to `next` at once. `fresh=1` makes Keycloak ask for the password again. `lang` (`en` or `fr`) is passed to Keycloak as `ui_locales`; any other value is ignored.
  * @summary Start a sign-in
  */
 export const accountsApiLogin = async (params?: AccountsApiLoginParams, options?: Parameters<typeof portalFetch>[1]): Promise<accountsApiLoginResponse> => {

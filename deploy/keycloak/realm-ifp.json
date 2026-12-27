@@ -441,6 +441,7 @@
   "defaultDefaultClientScopes": [
     "basic"
   ],
+  "defaultLocale": "en",
   "defaultOptionalClientScopes": [],
   "defaultSignatureAlgorithm": "RS256",
   "displayName": "Investment federated platform (DEMO)",
@@ -535,6 +536,7 @@
       ]
     }
   ],
+  "internationalizationEnabled": true,
   "loginTheme": "ifp",
   "loginWithEmailAllowed": false,
   "realm": "ifp",
@@ -557,6 +559,10 @@
   "sslRequired": "none",
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 28800,
+  "supportedLocales": [
+    "en",
+    "fr"
+  ],
   "users": [
     {
       "credentials": [

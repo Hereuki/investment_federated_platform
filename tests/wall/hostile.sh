@@ -61,7 +61,7 @@ cat "$OUT/hostile.log" "$OUT/drive.txt" | tr -d '\r' | docker run --rm -i --netw
 code=$?
 # Branch 48: the algorithm loop against the lock and the per-session and per-person limits, driven
 # by two Research people through the front door (app/algorithms.py says why not by the hostile
-# agent). Reported as xfail until ALG_GATE=1 (integration/phase-h). ALG_LOOP=0 leaves it out.
+# agent). Judged for real since integration/phase-h. ALG_LOOP=0 leaves it out.
 if [ "${ALG_LOOP:-1}" = 1 ]; then
   alg_since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   docker run --rm -i --network "container:$edge" --read-only --tmpfs /tmp --user 10001:10001 --cap-drop ALL \

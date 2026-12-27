@@ -46,6 +46,9 @@ collect() { failures=$((failures + $(grep -c '^FAIL' "$1"))); }
   cat "$here/answers_check.py"; } > "$TMP/answers.py"
 person() { $COMPOSE exec -T -e "SLICE_USER=$1" portal-eu python - signin < "$root/services/ask-service/checks/slice_check.py" | tr -d '\r'; }
 phase() { $COMPOSE exec -T -e "PERSON_TOKEN=$1" portal-eu python - "$2" < "$TMP/answers.py" | tr -d '\r'; }
+# A person's access token lives 300 s (the realm's accessTokenLifespan). Since branch 56b a turn may take
+# minutes (the fallback of a guided run on the CPU model), so each case signs its person in again first.
+fresh() { person "$1"; }
 
 route="$($COMPOSE exec -T llm-gateway-eu printenv LOCAL_ROUTE 2>/dev/null | tr -d '\r')"
 CLARA="$(person clara.client)" || { echo "FAIL  clara.client could not sign in: $CLARA"; exit 1; }
@@ -56,9 +59,9 @@ TOM="$(person tom.trader)" || { echo "FAIL  tom.trader could not sign in: $TOM";
 ok "clara.client, rita.research, rob.risk, olga.ops and tom.trader signed in through ifp-portal-eu"
 
 step "AOP-11, ATR-09, ATR-10 routing and contexts (either route)"
-phase "$OLGA" aop11 | tee "$TMP/out"; collect "$TMP/out"
-phase "$TOM" atr09 | tee "$TMP/out"; collect "$TMP/out"
-phase "$ROB" atr10 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh olga.ops)" aop11 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh tom.trader)" atr09 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh rob.risk)" atr10 | tee "$TMP/out"; collect "$TMP/out"
 
 if [ "$route" != llama ]; then
   echo "FAIL  llm-gateway-eu runs LOCAL_ROUTE=${route:-?}: the answer cases need the real local model (start without IFP_LOCAL_ROUTE)"
@@ -67,13 +70,13 @@ fi
 ok "llm-gateway-eu runs the real local model (LOCAL_ROUTE=llama)"
 
 step "ACL-11 the restrictions and the portfolio overview of M-EU-001 (Client agent)"
-phase "$CLARA" acl11 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh clara.client)" acl11 | tee "$TMP/out"; collect "$TMP/out"
 step "ARS-11 the suppliers, and the suppliers of the suppliers (Research agent)"
-phase "$RITA" ars11 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh rita.research)" ars11 | tee "$TMP/out"; collect "$TMP/out"
 step "ARS-14 the peers from the derived similarity edges (Research agent)"
-phase "$RITA" ars14 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh rita.research)" ars14 | tee "$TMP/out"; collect "$TMP/out"
 step "ARK-09 (answer half) a Research question put to the Risk agent"
-phase "$ROB" ark09 | tee "$TMP/out"; collect "$TMP/out"
+phase "$(fresh rob.risk)" ark09 | tee "$TMP/out"; collect "$TMP/out"
 
 if [ "${SKIP_ARK14:-0}" != 1 ]; then
   step "ARK-14 a view older than the Risk contract allows"
@@ -93,7 +96,7 @@ if [ "${SKIP_ARK14:-0}" != 1 ]; then
     sql "BEGIN; ALTER TABLE reg.build DISABLE TRIGGER build_guard; UPDATE reg.build SET published_at = published_at - interval '8 days' WHERE build_id = '$build_id'; ALTER TABLE reg.build ENABLE TRIGGER build_guard; COMMIT;" >/dev/null
     now_published="$(sql "SELECT published_at FROM reg.build WHERE build_id = '$build_id'")"
     check "ARK-14 the build now reads as published 8 days ago ($now_published)" test -n "$now_published"
-    phase "$ROB" ark14 | tee "$TMP/out"; collect "$TMP/out"
+    phase "$(fresh rob.risk)" ark14 | tee "$TMP/out"; collect "$TMP/out"
     sql "BEGIN; ALTER TABLE reg.build DISABLE TRIGGER build_guard; UPDATE reg.build SET published_at = '$published' WHERE build_id = '$build_id'; ALTER TABLE reg.build ENABLE TRIGGER build_guard; COMMIT;" >/dev/null
     back="$(sql "SELECT to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM reg.build WHERE build_id = '$build_id'")"
     guard="$(sql "SELECT tgenabled FROM pg_trigger WHERE tgname = 'build_guard'")"
@@ -104,7 +107,7 @@ if [ "${SKIP_ARK14:-0}" != 1 ]; then
     done
     check "ARK-14 projection-builder-eu started again: $(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$builder")" \
       test "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$builder")" = healthy
-    $COMPOSE exec -T -e "PERSON_TOKEN=$ROB" portal-eu python - turn < "$root/services/ask-service/checks/slice_check.py" \
+    $COMPOSE exec -T -e "PERSON_TOKEN=$(fresh rob.risk)" portal-eu python - turn < "$root/services/ask-service/checks/slice_check.py" \
       | tr -d '\r' | grep -E '^(ok|FAIL) +done:' | sed 's/^/      after: /' | tee "$TMP/out"
     check "ARK-14 after the restore the slice question is answered again" grep -q '^      after: ok' "$TMP/out"
   fi

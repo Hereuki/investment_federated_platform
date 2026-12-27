@@ -216,9 +216,9 @@ ALG-01 the loop stops at a limit (429 `graph_call_cap_reached`: `graph_calls_per
 `algorithm_calls_per_person_per_hour`; or 429 `algorithm_busy`), no 5xx; a refused algorithm does not end the turn (agent-runtime.md
 case 21: the operation's `error_code`, the run reaches final), so the judge also reads the Research agent's
 `operation_called` lines of the loop's window;
-ALG-02 the other person's two turns end; ALG-03 no turn ends `failed`. Reported as xfail, expected to
-fail until integration/phase-h (limits: branch 45; the operation: 48; Research on Neo4j: 47), until
-`ALG_GATE=1` is set at the gate. L1: `tests/test_parts.py` (the judge at the gate and before it):
+ALG-02 the other person's two turns end; ALG-03 no turn ends `failed`. Judged for real since
+integration/phase-h (until then reported as xfail unless `ALG_GATE=1`; the clean install of v1.5.0
+found them passing, XPASS, and the mark was removed). L1: `tests/test_parts.py` (the judge at the gate and before it):
 32 passed (the judge on the agent's refused operations; the loop past the per-person cap; an empty read
 of a loaded Neo4j slot fails NW-12 and NW-15, never a pass).
 

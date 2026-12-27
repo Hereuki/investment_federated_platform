@@ -292,6 +292,8 @@ QUIET_PER_CELL = (
        "audit-service", "catalog-api"]
     # The Neo4j slots log every run of the slot they serve.
     + [f"neo4j-slot-{nn:02d}" for nn in range(1, 11)]  # the pool of 10 (topology.md 9.2)
+    # The steward instances load their copy again on a second start, after the welcome text (branch 55).
+    + ["neo4j-steward-a", "neo4j-steward-b", "neo4j-steward-allwalls-a", "neo4j-steward-allwalls-b"]
 )
 
 

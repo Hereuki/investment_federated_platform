@@ -53,7 +53,7 @@ See the bottom of `agents/_runtime/checks/teams/README.md`.
 
 ## Phase H - the Cypher form (branch 50, built on `feat/agents-neo4j`)
 
-The five templates of the Client agent rewritten as parameterised Cypher, `templates/<operation>.cypher`, each with its `.yaml` (5 operations). Branch 50 switched the contract to Neo4j (switched; gate pending). Branch 54 removed the `.rq` files, the engine settings and the Ontop slots: every template runs on Neo4j only.
+The five templates of the Client agent rewritten as parameterised Cypher, `templates/<operation>.cypher`, each with its `.yaml` (5 operations). Branch 50 switched the contract to Neo4j (switched; passed on the branch 55 run). Branch 54 removed the `.rq` files, the engine settings and the Ontop slots: every template runs on Neo4j only.
 
 The rewrite follows the label map (an ontology class is a node label, its local name; an object
 property a relationship type in upper snake case, `ifp:holdsInstrument` -> `HOLDS_INSTRUMENT`; a
@@ -107,11 +107,11 @@ the query API returns it (decimals restored), with subject, label, statement and
 | L1 | the expectations (fixed data) cover every operation of the test questions in every cell and scope; each decimal in both forms, consistently; the slot names are the RETURN names | same | pass |
 | L1 | the compiler's Cypher checker accepts every `.cypher` | `test_the_compilers_checker_accepts_every_cypher_template` | expected to fail until integration/phase-h (branch 43) |
 | L2 | every `.cypher` on Neo4j 5.26.35 Community (the slot image's base, by digest) against the expectations: each build of the generated data loaded as a slot holds it, the compiler's additions done as drawing 07 states them (literal scaling, provenance columns, LIMIT limit + 1; no `:Build` match, one build per database); every value compared with no tolerance | `sh tests/parity/l2/l2.sh` (project `ifp-t49`, no published port, removed at the end) | pass: 26 cases equal |
-| Branch 50 (switched; gate pending) | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines (`tests/parity/TESTPLAN.md`, PAR-13; these rows serve the L2 of the Cypher, the harness compares with the expected answers of `questions.yaml`); with the contract on Neo4j: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, the ACL cases and part 7 of the barrier suite (ART-30 to ART-45) against an agent on Neo4j for the first time, WEB-14 and ART-44 on both pools of the switch, LLC-05 and LLC-10; the setting committed and the old slots removed; step 4 again from a clean start | `integration/phase-h` | expected to fail until integration/phase-h |
-| Branch 54 | Ontop removed: the `.rq` files, the engine settings and the engine-against-engine half of the parity suite go; the L1 and L2 rows above, the ACL cases, WEB-14 and ART-44 on the settled pool of 10; every suite from a clean start | `feat/retire-ontop` | built; gate pending |
+| Branch 50 (switched; passed on the branch 55 run) | the switch procedure, steps 2 to 6: the builds published to both engines (pool sizes "during a switch"); the parity suite of branch 45 on both engines (`tests/parity/TESTPLAN.md`, PAR-13; these rows serve the L2 of the Cypher, the harness compares with the expected answers of `questions.yaml`); with the contract on Neo4j: `tests/wall/check.sh --hostile`, `contract-tests`, the ONT cases, `stack_dbo.sh`, the browser suites, the ACL cases and part 7 of the barrier suite (ART-30 to ART-45) against an agent on Neo4j for the first time, WEB-14 and ART-44 on both pools of the switch, LLC-05 and LLC-10; the setting committed and the old slots removed; step 4 again from a clean start | `integration/phase-h` | pass: the switch gate (milestone N1, v1.3.0) and every suite again on the branch 55 run (2026-12-26 and 27, `docs/runbook.md` 4.1) |
+| Branch 54 | Ontop removed: the `.rq` files, the engine settings and the engine-against-engine half of the parity suite go; the L1 and L2 rows above, the ACL cases, WEB-14 and ART-44 on the settled pool of 10; every suite from a clean start | `feat/retire-ontop` | pass: every suite on the branch 55 run (2026-12-26 and 27, `docs/runbook.md` 4.1) |
 
-## To record from the branch 55 clean run
+## Recorded from the branch 55 run
 
-Not counted until the run has been made; the result replaces the placeholder.
+The results of the branch 55 run (`docs/runbook.md` section 4.1).
 
-- ACL-16: not run yet, to be closed by the branch 55 clean run; switched in branch 50, gate pending: the ACL cases, the parity of every operation and the hostile agent on Neo4j: <<MEASURE: result of the branch 55 run of these suites>>
+- ACL-16: pass: switched in branch 50; the ACL cases, the parity of every operation and the hostile agent on Neo4j: no FAIL on the branch 55 run (2026-12-26 and 27, `docs/runbook.md` 4.1)

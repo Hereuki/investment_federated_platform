@@ -342,10 +342,12 @@ compliance before real data.
     **Measured on the clean run of branch 55** (`docs/runbook.md`): memory in use at rest after the start
     <<MEASURE: docker stats sum of the default start at rest, MiB, and its share of 74,752>>; the highest
     sum seen during the gate <<MEASURE: peak sum during builds and answers, MiB>>; the largest Neo4j slot
-    on the stack <<MEASURE: peak MiB of one slot against its 2,048>>; the steward instances
-    <<MEASURE: MiB of each of the four steward instances at rest and after the wall check, against 1,152>>.
-    Whether Docker's memory was raised to about 84 GiB, as decided, or the 73 GiB host figure is enough
-    with some room: <<MEASURE: Docker's memory on the run's host (docker info), GiB>>.
+    on the stack 1,895 MiB at its peak (cgroup `memory.peak`, page cache included) against its 2,048, the
+    loaded slots 1,816 to 1,895, an idle spare 48; the steward instances: each active copy 996 to 1,041 MiB
+    against 1,152, at rest and after the barrier suite alike, each standby 39 to 44 MiB until it loads (no
+    container of the stack OOM-killed or restarted). Docker's memory on the run's host was
+    82.5 GiB (`docker info`), raised as decided; the platform used 43.6 GiB of it at the end of the gate
+    (44,623 MiB, 60% of the ceiling).
 25. **Follow-ups answered from the conversation.** Since branch 39 a follow-up that only the chat history
     could answer is refused `no_approved_query`. **Decided 2026-12-25:** answer it from earlier facts in the
     conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for

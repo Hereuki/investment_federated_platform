@@ -1383,6 +1383,9 @@ cell:
         - {volume: <cell>-neo4j-steward-a-data, mount: /slot, ro: false}
       ports: []
       profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
+      # Like the slots: on a second start it loads its copy again while the welcome text is already up
+      # (JWL-08, branch 55). "docker compose logs neo4j-steward-<...>-<cell>" shows its lines.
+      attach: false
       env:
         IFP_SERVICE: neo4j-steward-a
         NEO4J_MODE: steward
@@ -1408,6 +1411,9 @@ cell:
         - {volume: <cell>-neo4j-steward-b-data, mount: /slot, ro: false}
       ports: []
       profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
+      # Like the slots: on a second start it loads its copy again while the welcome text is already up
+      # (JWL-08, branch 55). "docker compose logs neo4j-steward-<...>-<cell>" shows its lines.
+      attach: false
       env:
         IFP_SERVICE: neo4j-steward-b
         NEO4J_MODE: steward
@@ -1433,6 +1439,9 @@ cell:
         - {volume: <cell>-neo4j-steward-allwalls-a-data, mount: /slot, ro: false}
       ports: []
       profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
+      # Like the slots: on a second start it loads its copy again while the welcome text is already up
+      # (JWL-08, branch 55). "docker compose logs neo4j-steward-<...>-<cell>" shows its lines.
+      attach: false
       env:
         IFP_SERVICE: neo4j-steward-allwalls-a
         NEO4J_MODE: steward-allwalls
@@ -1458,6 +1467,9 @@ cell:
         - {volume: <cell>-neo4j-steward-allwalls-b-data, mount: /slot, ro: false}
       ports: []
       profile: ""  # the default start from branch 53 (profile steward-neo4j in 46)
+      # Like the slots: on a second start it loads its copy again while the welcome text is already up
+      # (JWL-08, branch 55). "docker compose logs neo4j-steward-<...>-<cell>" shows its lines.
+      attach: false
       env:
         IFP_SERVICE: neo4j-steward-allwalls-b
         NEO4J_MODE: steward-allwalls

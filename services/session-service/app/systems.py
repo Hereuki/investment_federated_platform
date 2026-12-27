@@ -42,7 +42,7 @@ KIND = "system"
 SUB_TYPE = "system"
 SYSTEM_PREFIX = "sys-"
 # tokens.md, 3.2: the audience of a system session token.
-AUD_SYSTEM = ["systems-query", "ontop-slot", "catalog-api", "audit-service"]
+AUD_SYSTEM = ["systems-query", "graph-slot", "catalog-api", "audit-service"]
 MAX_BODY_BYTES = 1024
 
 KEY_MISMATCH_MESSAGE = "This system signed its call with a key that is not its own."

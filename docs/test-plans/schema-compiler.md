@@ -14,7 +14,6 @@
 2. Write, into `generated/`:
    - numbered, additive migrations for the record tables (one table per class and per relation, with the seven
      tag columns and their constraints);
-   - Ontop mappings per contract, and lenses for the steward views (until branch 54);
    - from branch 43: the Cypher form of each template, checked against the closed allow-list of
      `generated-layout.md` 4.4, with the `:Build` match, the provenance columns, `limit + 1` and,
      for traversals and algorithms, the `$deny` filter inserted by the compiler; the algorithm
@@ -55,9 +54,9 @@
 | CMP-03 | L1 | A fixture class with no FIBO link and no marker | Compile fails naming the class | decision D5 |
 | CMP-04 | L1 | A fixture contract using a term that is not in the ontology | Compile fails naming contract and term | compatibility gate |
 | CMP-05 | L1 | Remove a property that one agent's template uses | Compile fails naming every contract and template affected | compatibility gate |
-| CMP-06 | L1 | Every generated template | Contains the identity check in the compiler's exact form | fix D1 |
-| CMP-07 | L1 | A template written by a team that already contains its own identity join, or none | The compiler inserts its own; a conflicting hand-written one fails the compile | fix D1 |
-| CMP-08 | L1 | A template with an untyped blank | Compile fails | design 3.2 typed encoders |
+| CMP-06 | L1 | Every generated template | Every compiled text begins with the compiler's `:Build` match, in its exact form; the identity probe keeps its SQL form only | fix D1 |
+| CMP-07 | L1 | A template written by a team that already contains its own `:Build` match or a `_prov_` column, or none | The compiler inserts its own; a hand-written one fails the compile (`label_not_in_contract`, `compiler_only_function`) | fix D1 |
+| CMP-08 | L1 | A template with a parameter that is not declared with a type | Compile fails (`parameter_mismatch`) | design 3.2 typed encoders |
 | CMP-09 | L1 | A projection spec with an SQL fragment | Compile fails | review 2 minor 8 |
 | CMP-10 | L1 | For every contract: compare the OpenAPI operation list with the MCP tool list | Identical names, parameters and result schemas | design 5.2 |
 | CMP-11 | L1 | Validate every generated OpenAPI document against the OpenAPI 3.1 schema | Valid | design 5.2 |
@@ -65,8 +64,6 @@
 | CMP-13 | L2 | Apply the generated migrations to an empty record database; apply them again | Tables exist; the second run changes nothing | fix C6 |
 | CMP-14 | L1 | Add a class to a fixture ontology and recompile | One new numbered migration is added; earlier migrations are unchanged | fix C6 |
 | CMP-15 | L1 | Rename a class in a fixture ontology | Compile fails: "non-additive change" with what to do | fix C6 |
-| CMP-16 | L2 | Load a generated mapping into the real Ontop image against a fixture build schema (until branch 54; goes in 54) | Ontop starts and answers the contract's templates; no lens is needed for build tables | decision D3 |
-| CMP-17 | L2 | Steward lenses over views of the record tables (Ontop, until branch 54; goes in 54) | Ontop starts with them; keys declared in the lens hold in the data (each is a data check) | drawing 04 |
 | CMP-18 | L1 | Compile the SHACL shapes into data checks; run them on a fixture row set with one bad row | The bad row is reported, the good ones pass | drawing 01 map + validate |
 | CMP-19 | L1 | A data-product contract with no wall rule | Compile fails | EP1 |
 | CMP-20 | L1 | Fingerprint of `generated/` | Stable for the same inputs; this is the value services report in `release.loaded` | fix E2 |
@@ -117,20 +114,19 @@ and the list of branch 43). A reviewer who did not write the checker reads it wi
 | CMP-55 | L1 | The export plan of every projection | lists only `n_`, `e_` and `build_identity`; `d_`, `score`, `reach_`, `chunk`, `tick_slice`, `source_stamp`, `manifest`, `withheld_count` are in `not_exported`; every file has `order_by` its primary key; `threads: 1`; decimal columns typed `:long` with their scale; the FastRP settings (256, seed 42, concurrency 1) | drawing 07, review r5 M3, left-out 24 (a) | 43 |
 | CMP-56 | L1 | The steward export | every `stw` view of a class or relation; `stw.rejected_record` only under `allwalls_only`; the load stamp; no `_fastrp`, no `:Build` | drawing 07 steward route, review r5 M5 | 46 |
 | CMP-57 | L1 | The platform's Neo4j templates (`_platform/build_node`, `publish_counts`, `publish_walls`, `publish_residency`, `write_probe`) | each holds the `:Build` match; only `write_probe` holds a write clause; they are compiled outside the team checker and no team template id starts with `_platform/` | drawing 07 publish tests | 44 |
-| CMP-58 | L1 | Two engines: a template with a `.rq` only; with `.rq` and `.cypher`; an algorithm template; the compiled contract | `engines` `["ontop"]`, `["neo4j", "ontop"]` (ontop until branch 54), `["neo4j"]`; the compiled contract's operations carry `kind` and `engines` | plan phase H rule 5 | 43 |
-| CMP-59 | L1 | Regenerate the release of branch 43 (no team template rewritten there) | `generated/` is unchanged apart from the new members and files; every `sparql` member and every file under `generated/ontop/` is byte-identical to before (until branch 54) | plan branch 43 | 43 |
+| CMP-58 | L1 | One engine: a look-up (`.cypher` and `.yaml`), a traversal, an algorithm template (`.yaml` only); the compiled contract | `engines` `["neo4j"]` for each, no `sparql` member; the compiled contract's operations carry `kind` and `engines` | plan phase H rule 5 | 43; 54 |
 | CMP-60 | L1 | The caps added for drawing 07 | `generated/policy/data.json` `caps` holds the eleven new keys with the values of `generated-layout.md` 5 | decisions 4a caps | 45 |
 | CMP-61 | L2 | Load the slice fixture build with the export plan into the real `ifp/neo4j-slot` image and run the compiled Cypher of `risk/factor_exposure_changes` | rows equal the SQL-computed expected answer; decimals come back as scaled integers | drawing 07 | 43 (expected to fail until 42: the image's supervisor) |
 | CMP-62 | L1 | **hostile**, the list is closed: team templates using constructs that no table of 4.4 names: `toStringOrNull(x)`, `char_length(x)`, `db.nameFromElementId(x)`, `vector.similarity.cosine(a, b)`, `INSERT (n:Fund)`, `CALL () { MATCH (n) RETURN n }`; and the named refusals not tested elsewhere: `labels(n)`, `reduce(...)`, `=~`, `n[$k]` | each refused with its code (`function_not_allowed`, `clause_not_allowed`, `compiler_only_function`); nothing generated | review of branch 41 (allow-list sign-off), review r5 B1 | 43 |
 | CMP-63 | L2 | An `OPTIONAL MATCH` traversal step whose neighbour is in `$deny` | the denied neighbour comes back null, never its id | review r5 B1 | 43 |
 | CMP-64 | L1 | The compiler-only table against the slot's settings: parse `dbms.security.procedures.allowlist` and `.unrestricted` of `deploy/images/neo4j-slot/neo4j.conf`; collect every `gds.*` name in the compiled `algorithm` texts and the load step | the allow-list equals the compiler-only table of 4.4 by name; every `gds.*` name the compiler writes is in it | review of branch 41 (allow-list sign-off) | 43 |
-| CMP-68 | L1 | The generated `Envelope` schema against `api/query-api.md` 5.1 and `tokens.md` 4.3/4.4: the example of 4.5 in its branch-45 form (Ontop engine), the same on Neo4j, the traversal of 4.5; an envelope without `completion`/`engine`, a Neo4j engine without its seed, an Ontop engine with a GDS version, an unknown mark, an unknown completion state | the three pass (also with the query API's own checker); the five fail | integration of phase H (tests/contract QRY-27: `completion`, `engine` and `provenance.walls` "not allowed" on a valid answer) | integration of phase H |
+| CMP-68 | L1 | The generated `Envelope` schema against `api/query-api.md` 5.1 and `tokens.md` 4.3/4.4: the example of 4.5 (its engine Neo4j), the traversal of 4.5; an envelope without `completion`/`engine`, a Neo4j engine without its seed, an engine other than `neo4j`, an unknown mark, an unknown completion state | the two pass (also with the query API's own checker); the five fail | integration of phase H (tests/contract QRY-27: `completion`, `engine` and `provenance.walls` "not allowed" on a valid answer) | integration of phase H; 54 |
 | CMP-67 | L1 | The platform's Neo4j templates (generated-layout.md 7.5) | `generated/templates/_platform/` holds `build_node`, `publish_counts`, `publish_walls`, `publish_residency` and `write_probe`: kind `graph`, engines `neo4j`, `deny` false, the `:Build` match in every part, a write clause only in `write_probe`, parameters `walls` and `region` only where named; the columns of 7.5 | integration of phase H (only `identity_probe.json` was generated; every Neo4j publish test answered `template_not_found`) | integration of phase H |
 | CMP-66 | L1 | The two similarity forms, `jaccard` and `cosine` | stream-only: a count with the `:Build` match and `$deny` on every node whose `nodes` are every candidate of the stream (the given node included; for `cosine` those with `_fastrp`) and whose `relationships` are the subgraph's relationships touching one, each once; the stream keeps `LIMIT node_cap`, which never cuts because the count refuses above it; `project` and `estimate` null; no text names `$_graph` | owner's decision of 2026-12-25 (count, then stream) | integration of phase H |
 | CMP-65 | L1, L2 | `jaccard` on a subgraph with a peer pair stored in both directions and a mutual supply pair (found at integration: 0.200 and 0.250 instead of 0.333, research-q21) | the compiled neighbour lists keep each neighbour once (`COLLECT { ... RETURN DISTINCT id(x) }`); on Neo4j the score is exactly 333 at scale 3 | integration of phase H | 43 |
 
-`compiler/tests/test_translate.py` (the reserved fall-back to translated SQL, Ontop, until branch 54)
-and the cases CMP-16 and CMP-17 go in branch 54 with Ontop; the plan of branch 54 lists them as removed.
+Removed in branch 54: `CMP-16`, `CMP-17`, `CMP-59`, and `compiler/tests/test_translate.py` with the
+translate L2 (the reserved fall-back to translated SQL) - Ontop removed (branch 54).
 
 ## Test data
 

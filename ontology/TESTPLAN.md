@@ -173,3 +173,9 @@ failed.
 | A range rule written on a property in `classes.ttl` | `test_olg13_owl_is_used_only_for_the_class_hierarchy` |
 | The code rule of the sector scheme changed in the deny list | `test_olg11_the_code_rules_are_the_ones_of_the_contract` |
 | The definition of a topic names another pillar than its own | `test_olg11_labels_of_a_scheme_with_levels_are_letters_and_numbers` |
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- OLG-16: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): the steward glossary in a browser: needs a browser suite case on the steward area (L3).

@@ -125,7 +125,7 @@ Both read the registered scopes from the policy data of the image
 (`/app/generated/policy/data.json`) when `scopes` is not given. This is the default, and it
 fails closed: in an image without that file nothing is signed and no token is accepted
 (`PolicyDataError`, a 500 whose text names the file). generated-layout.md, 7.1, gives no
-policy data to the images `ifp/audit-service`, `ifp/catalog-api` and `ifp/ontop`, whose
+policy data to the images `ifp/audit-service` and `ifp/catalog-api`, whose
 services accept session tokens. Such a service says so:
 `verify_session_token(..., scopes=walls.NOT_HELD)`, or `app.state.wall_scopes = NOT_HELD`.
 Then, and only then, the `walls` of a token are not compared with the registered scope;
@@ -235,15 +235,15 @@ that was changed, renamed or removed after it was applied stops the start with a
 
 | Function | Example |
 |---|---|
-| `templates.fill(template, parameters, platform_values)` | the query text of a compiled template (`generated-layout.md`, 7.5); every value by its encoder (4.4); a refused value is `ValueError` |
-| `templates.encode(parameter, value)` | one typed literal: `<https://ifp.example/id/fund/FND-GL-0001>`, `"4.5"^^<...#decimal>` |
+| `templates.encode(parameter, value)` | checks one value by its encoder (`generated-layout.md`, 4.4) and gives it back unchanged; a refused value is `ValueError` |
+| `templates.bind(template, parameters)` | the values a slot binds for a compiled template (`tokens.md`, 8.11): an entity as its id, a decimal as its scaled integer |
 | `decimals.fixed(value, scale)` | `fixed("4.50", 1)` gives `"4.5"`; half up, away from zero; a float is `TypeError` |
 | `questions.holds_here(entry, cell, scope_slug)` | is a test question for this cell and scope? |
 | `questions.fill_cell(entry, cell)` | `{cell}` and `{CELL}` filled |
-| `questions.matches(entry, rows, template)` | `[]` when the SPARQL rows hold what the entry expects; otherwise short codes such as `"fact 2: no row"`, never a value |
+| `questions.matches(entry, rows, template)` | `[]` when the result rows hold what the entry expects; otherwise short codes such as `"fact 2: no row"`, never a value |
 
 Used by the projection builder's publish tests (branch 16) and by the query API (branch 18), so
-a test question and a served question build the same query.
+a test question and a served question bind the same values.
 
 ### The Cypher parser (`ifp_common.cypher`, branch 43)
 

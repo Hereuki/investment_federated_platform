@@ -17,7 +17,8 @@ What it does:
    and what the elements' TESTPLAN.md files (and tests/*/TESTPLAN.md) say of it. A TESTPLAN line
    that names the id, or a range that holds it ("ACL-01 to ACL-06", "ACL-01..06"), is read for
    its state: FAIL, left out (branch 34, cross-region, left-out.md), expected failure, pass,
-   not run, or only named.
+   not run, or only named. A case left out on purpose is recorded on a line of its element's
+   TESTPLAN.md that says "left out" and names `docs/design/left-out.md` (the item that lists it).
 3. Every expected failure and skip in the test code (pytest xfail / skip / skipif, `it.skip`,
    `test.skip`, and the "xfail" lines a check script prints), with its reason, classified: left
    out on purpose (branch 34 / cross-region / left-out.md / EU-only scope), run at another level
@@ -127,12 +128,16 @@ def main(argv: list[str]) -> int:
                 states[case].append((rel(path), state_of(line)))
 
     # The folders of an element: those whose TESTPLAN.md names the prefix. A test there named by
-    # its number only (test_03_..., the jobs' style) counts for that element's case.
+    # its number only (test_03_..., the jobs' style) counts for that element's case. A line that
+    # leaves a case out on purpose does not make its folder hold that element's tests (branch 55:
+    # the jobs' TESTPLANs list their left-out cases, and the jobs number their tests on their own).
     folders: dict[str, set[str]] = defaultdict(set)
     for path in testplans:
-        text = read(path)
-        for prefix in {case.split("-")[0] for case in ids_in(text) & plans.keys()}:
-            folders[prefix].add(rel(os.path.dirname(path)) + "/")
+        for line in read(path).splitlines():
+            if state_of(line) == "left out":
+                continue
+            for prefix in {case.split("-")[0] for case in ids_in(line) & plans.keys()}:
+                folders[prefix].add(rel(os.path.dirname(path)) + "/")
     rows = []
     for case, plan in sorted(plans.items()):
         prefix, number = case.split("-")

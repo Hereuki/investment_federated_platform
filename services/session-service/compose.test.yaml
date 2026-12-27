@@ -192,7 +192,7 @@ services:
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
       VOLUMES_INIT_SCOPE: cell
-      VOLUMES_INIT_SLOTS: "10"
+      VOLUMES_INIT_GRAPH_SLOTS: "10"
     network_mode: none
     volumes:
       - {type: volume, source: keys, target: /vol/keys}
@@ -201,6 +201,9 @@ services:
       - {type: volume, source: landing, target: /vol/landing}
       - {type: volume, source: audit-anchor, target: /vol/audit-anchor}
       - {type: volume, source: status, target: /vol/status}
+      # the two steward copies: every cell-scope mount point of volumes-init (api/jobs.md 2, branch 53)
+      - {type: volume, source: steward-ro-copy, target: /vol/steward-ro-copy}
+      - {type: volume, source: steward-allwalls-copy, target: /vol/steward-allwalls-copy}
     depends_on:
       image-volumes-init: {condition: service_started}
 
@@ -362,4 +365,6 @@ volumes:
   landing: {}
   audit-anchor: {}
   status: {}
+  steward-ro-copy: {}
+  steward-allwalls-copy: {}
   db-data: {}

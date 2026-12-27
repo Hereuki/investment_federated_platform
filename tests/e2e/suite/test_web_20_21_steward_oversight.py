@@ -18,8 +18,7 @@ import re
 
 import pytest
 
-WALLED_QUERY = ("PREFIX ifp: <https://ifp.example/ontology#>\n"
-                "SELECT ?m ?o WHERE { ?m a ifp:Mandate ; ifp:objective ?o } LIMIT 50")
+WALLED_QUERY = "MATCH (m:Mandate) RETURN m.id AS m, m.objective AS o ORDER BY m LIMIT 50"
 SECOND_PERSON = "A second person must decide; you cannot decide your own request."
 # An id no issuer has: the request is never approved, so nothing is restricted.
 NOT_AN_ISSUER = "ISS-E2E-NEVER-APPROVED"
@@ -56,7 +55,7 @@ def test_web_20_all_walls_needs_a_second_person(signed_in):
     assert "a second person" in (page.locator(".second-person").text_content() or "")
     assert page.get_by_role("button", name="Run").is_disabled()
     bypass = stella.api("POST", "/api/v1/steward/console/queries", {
-        "operation": "sparql", "parameters": {"query": WALLED_QUERY, "limit": 200}, "all_walls": True, "approval_id": None})
+        "operation": "cypher", "parameters": {"query": WALLED_QUERY, "limit": 200}, "all_walls": True, "approval_id": None})
     assert bypass["status"] == 403 and bypass["body"]["error"]["code"] == "all_walls_not_approved", bypass
 
     # the request, then carl approves

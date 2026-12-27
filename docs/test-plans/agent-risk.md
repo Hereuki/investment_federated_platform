@@ -45,7 +45,7 @@ source for the other operations.
 | ARK-12 | L4 | With `LOCAL_ROUTE=llama`, `guided` mode: the slice question | An answer with citations whose figures equal the envelopes' | decision D4 |
 | ARK-13 | L2 | Projection spec: benchmark chain depth as set; a spec above the row cap | Honoured; refused | decision D16 |
 | ARK-14 | L4 | Stop the build's refresh until it is older than the contract allows; ask | Refused "view too stale for this agent" | drawing 01 freshness |
-| ARK-15 | L4 | Branch 49 (switched; gate pending): ARK-01 to ARK-14 with `QUERY_ENGINE_RISK=neo4j` on query-api, systems-query and xregion-query and Risk's builds on Neo4j slots only; the slice question in the browser; parity of every decimal column, of ORDER BY on decimals and of `weight_pct >= 3.0` (`tests/parity/l2/l2.sh risk`); `holding_totals` from `xregion-query` (QRY-49) | the same answers as on Ontop; envelopes name `engine` neo4j and a `neo4j-slot-<nn>` | delivery plan, 49; switch procedure |
+| ARK-15 | L4 | Branch 49 (switched; passed on the branch 55 run): ARK-01 to ARK-14 with the contract on Neo4j on query-api, systems-query and xregion-query and Risk's builds on Neo4j slots only; the slice question in the browser; parity of every decimal column, of ORDER BY on decimals and of `weight_pct >= 3.0` (`tests/parity/l2/l2.sh risk`); `holding_totals` from `xregion-query` (QRY-49) | the same answers as on Ontop; envelopes name `engine` neo4j and a `neo4j-slot-<nn>` | delivery plan, 49; switch procedure |
 
 ## Test data
 

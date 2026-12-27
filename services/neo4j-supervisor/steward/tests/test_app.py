@@ -57,9 +57,9 @@ class Admission(unittest.TestCase):
         self.assertEqual(self.sup.driver.texts(), [])
 
     def test_check3_the_session_audience_neo4j_steward(self):
-        answer = self.sup.query(claims={"aud": ["steward-query", "ontop-steward"]})
+        answer = self.sup.query(claims={"aud": ["steward-query", "graph-slot"]})
         self.assertEqual((answer.status_code, answer.json()["error"]["code"]), (403, "session_wrong_audience"),
-                         "the Ontop audience is not one of a Neo4j steward instance")
+                         "the slot audience is not one of a Neo4j steward instance")
         self.assertEqual(self.sup.query(token="not-a-token").status_code, 401)
         self.assertEqual(self.sup.driver.texts(), [])
 
@@ -249,7 +249,7 @@ class Status(unittest.TestCase):
     def test_unknown_paths(self):
         with Supervisor() as sup:
             sup.make_ready()
-            for path in ("/v1/sparql", "/v1/run", "/db/neo4j/tx", "/browser/"):
+            for path in ("/v1/query", "/v1/run", "/db/neo4j/tx", "/browser/"):
                 self.assertEqual(sup.client.post(path, content=b"{}").status_code, 404, path)
 
 

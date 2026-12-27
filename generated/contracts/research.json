@@ -17,8 +17,7 @@
       "aggregate": true,
       "cross_region": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "instrument_count",
@@ -28,8 +27,7 @@
       "aggregate": true,
       "cross_region": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_count",
@@ -38,8 +36,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_count_by_sector",
@@ -57,8 +54,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_deal_events",
@@ -67,8 +63,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_esg",
@@ -77,8 +72,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_instruments",
@@ -87,8 +81,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_macro_sensitivities",
@@ -97,8 +90,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_officers",
@@ -107,8 +99,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_peers",
@@ -117,8 +108,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_profile",
@@ -154,8 +144,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_suppliers",
@@ -164,8 +153,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "issuer_suppliers_of_suppliers",

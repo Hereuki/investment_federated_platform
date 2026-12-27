@@ -44,7 +44,7 @@ input_valid(inp) if {
 	is_object(inp.session.flags)
 	is_string(inp.request.contract)
 	is_string(inp.request.operation)
-	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_sparql", "restriction_list", "restriction_check", "traversal", "algorithm"}
+	inp.request.kind in {"template", "platform", "aggregate", "other_region", "steward_cypher", "restriction_list", "restriction_check", "traversal", "algorithm"}
 	inp.request.surface in {"rest", "mcp"}
 	is_boolean(inp.request.all_walls)
 	build_valid(inp.build)
@@ -342,7 +342,7 @@ deny contains "steward_session_required" if {
 
 steward_request(inp) if {
 	inp.session.flags.steward == true
-	inp.request.kind in {"steward_sparql", "restriction_list"}
+	inp.request.kind in {"steward_cypher", "restriction_list"}
 }
 
 # The all-walls endpoint: only steward-query, only for an approved all-walls session.

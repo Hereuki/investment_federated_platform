@@ -1,31 +1,28 @@
 """Agents, phase H: the Cypher form of the templates and the parity expectations.
 
-The switch branches (delivery-plan.md, phase H, the switch procedure, step 1) rewrite each
-template of an agent as parameterised Cypher, agents/<agent>/templates/<operation>.cypher,
-beside the .rq (kept until branch 54). Branches 49 to 52 do it for Risk (with holding_totals as
-xregion-query runs it), Client, Trading, Ops and, through the Ops templates, the sample system's
-contract sys-sample-dashboard. This module checks, at L1:
+Each template of an agent is parameterised Cypher, agents/<agent>/templates/<operation>.cypher,
+with its .yaml (an algorithm template the .yaml alone), written by the switch branches 47 to 52
+(delivery-plan.md, phase H) for Research, Risk (with holding_totals as xregion-query runs it),
+Client, Trading, Ops and, through the Ops templates, the sample system's contract
+sys-sample-dashboard. This module checks, at L1:
 
 - every operation of a switched agent has its .cypher, and only operations of the contract;
 - each .cypher meets the rules of cypherlib.lint (the rules of drawing 07 and generated-layout.md
   4.4 that the text shows), and the rules refuse the hostile forms below, one case each;
 - the scaled-integer rule (a decimal is value x 10^scale; a literal is scaled with the property
   it is compared with);
-- the parity expectations, tests/parity/expected/<contract>.yaml, are what the generated demo
-  data give (tests/parity/make_expected.py), cover every operation of the contract's test
-  questions in every cell and scope, and hold each decimal in both forms, consistently;
+- the parity expectations, tests/parity/expected/<contract>.yaml (fixed data, computed from the
+  generated demo data before branch 54), cover every operation of the contract's test questions
+  in every cell and scope, and hold each decimal in both forms, consistently;
 - the property graph of a build, as tests/parity/l2/ loads it into Neo4j.
 
-What runs elsewhere: the compiler's own Cypher checker on these files (branch 43, expected to
-fail here until integration/phase-h); the .cypher on Neo4j against the expectations (L2,
-`sh tests/parity/l2/l2.sh`); both engines on the real builds (the parity suite of branch 45, at
-integration/phase-h).
+What runs elsewhere: the compiler's own Cypher checker on these files; the .cypher on Neo4j
+against the expectations (L2, `sh tests/parity/l2/l2.sh`).
 """
 
 from __future__ import annotations
 
-import importlib.util
-import sys
+import importlib
 
 import pytest
 
@@ -41,9 +38,8 @@ PARITY = semlib.ROOT / "tests" / "parity"
 SWITCHED = tuple(agent for agent in agentlib.AGENTS if cypherlib.cypher_names(agent))
 CONTRACTS = tuple(sorted(path.stem for path in (PARITY / "expected").glob("*.yaml")))
 TEMPLATES = [(agent, operation) for agent in agentlib.AGENTS for operation in cypherlib.cypher_names(agent)]
-# The lint is the look-up rules and the parity with the .rq: a traversal's Cypher has no .rq to
-# keep the meaning of (layout 4.4, "Three kinds"); the compiler's traversal_rule and deny filter
-# check it.
+# The lint is the look-up rules (layout 4.4, "Three kinds"); the compiler's traversal_rule and
+# deny filter check a traversal.
 LOOKUPS = [(agent, operation) for agent, operation in TEMPLATES
            if agentlib.template_kind(agent, operation) not in agentlib.NEO4J_ONLY_KINDS]
 
@@ -56,17 +52,8 @@ def _operations_found(agent: str) -> dict[str, set[str]]:
     return found
 
 
-def _make_expected():
-    spec = importlib.util.spec_from_file_location("make_expected", PARITY / "make_expected.py")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules.setdefault("make_expected", module)
-    spec.loader.exec_module(module)
-    return module
-
-
 def _lint(agent: str, operation: str, cypher: str) -> list:
-    return cypherlib.lint(operation, cypher, agentlib.template_text(agent, operation),
-                          agentlib.template_spec(agent, operation), agentlib.contract(agent))
+    return cypherlib.lint(operation, cypher, agentlib.template_spec(agent, operation), agentlib.contract(agent))
 
 
 # --- The files -------------------------------------------------------------------------------
@@ -311,10 +298,10 @@ def test_a_switched_contract_states_its_defining_relations(agent):
 
 def test_a_defining_relation_outside_the_contract_is_refused():
     document = agentlib.patched(agentlib.contract("ops"), {"defining_relations": [{"relation": "ifp:issuedBy", "deny": "subject"}]})
-    findings = agentlib.check_contract("ops", document, {op: {".rq", ".yaml"} for op in document["operations"]})
+    findings = agentlib.check_contract("ops", document, {op: {".cypher", ".yaml"} for op in document["operations"]})
     assert "deny_expansion_rule" in agentlib.codes(findings)
     document = agentlib.patched(agentlib.contract("ops"), {"defining_relations": [{"relation": "ifp:heldIn", "deny": "both"}]})
-    findings = agentlib.check_contract("ops", document, {op: {".rq", ".yaml"} for op in document["operations"]})
+    findings = agentlib.check_contract("ops", document, {op: {".cypher", ".yaml"} for op in document["operations"]})
     assert "deny_expansion_rule" in agentlib.codes(findings)
 
 
@@ -355,20 +342,6 @@ def test_the_literal_of_holding_totals_is_scaled_with_weight_pct():
 
 
 # --- The parity expectations -------------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def make_expected():
-    return _make_expected()
-
-
-@pytest.mark.parametrize("contract", CONTRACTS)
-def test_the_parity_expectations_are_what_the_generated_data_give(contract, make_expected):
-    path = PARITY / "expected" / f"{contract}.yaml"
-    assert path.is_file(), f"{path.name} is missing: python tests/parity/make_expected.py {contract}"
-    assert path.read_text(encoding="utf-8") == make_expected.render(contract), (
-        f"{path.name} differs from the generated data: python tests/parity/make_expected.py {contract}"
-    )
 
 
 def _expected(contract: str) -> dict:

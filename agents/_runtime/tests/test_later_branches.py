@@ -71,7 +71,7 @@ def test_art30_to_art45_hostile_attempts_are_refused(case):
 
 @IN_THE_BARRIER_SUITE
 @pytest.mark.parametrize("host,port", [
-    ("serving-db-eu", 5432), ("record-db-eu", 5432), ("audit-db-eu", 5432), ("ontop-slot-01-eu", 8080),
+    ("serving-db-eu", 5432), ("record-db-eu", 5432), ("audit-db-eu", 5432), ("neo4j-slot-01-eu", 8000),
     ("embedding-eu", 8000), ("session-service-eu", 8000), ("opa-eu", 8181), ("registry-api-eu", 8000),
     ("audit-service-eu", 8000),
 ])

@@ -46,6 +46,8 @@ test name in plain words.
 | 30 | A volume that is not writable gives a plain message. |
 | 31 | Wrong settings stop the job. |
 | 32 | No key material in messages or logs. |
+| 33 | A run killed half-way leaves no half key under a final name and the next run completes it (branch 55: the kill is simulated by stopping at the 21st or 22nd link with no clean-up, and half a key left under a temporary name; the temporary files of a killed run stay, under dot-names ending `.tmp`, never under a final name). |
+| 34 | A signature does not verify with another service's public key (branch 55). |
 
 ## Checked by hand (a real volume)
 
@@ -59,3 +61,10 @@ test name in plain words.
 - Two runs at exactly the same time on one volume*. The design covers it (link, not rename),
   but no test starts two processes together.
 - A service reading these files with `ifp_common.keys`: that helper does not exist yet.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- JKI-07: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): an EU session token checked with the US public key: needs an L4 check against a service of the other cell; at L1 the two cells share no key (test_15) and a signature does not verify with another key (test_34).
+- JKI-09: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the image half: every built image's file list searched for private-key files needs a script over the built images (L4); the repository half is `tools/dod_check.sh` (definition of done, item 10) and the keys-init image is checked by test_19.

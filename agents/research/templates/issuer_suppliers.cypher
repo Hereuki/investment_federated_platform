@@ -1,5 +1,5 @@
-// Suppliers of one issuer, largest revenue share first. Look-up (kind graph), the rewrite of
-// issuer_suppliers.rq (branch 47). A supplier link without a revenue share is not returned.
+// Suppliers of one issuer, largest revenue share first. Look-up (kind graph). A supplier link
+// without a revenue share is not returned.
 // revenueSharePct is stored as a scaled integer (scale 1): the order is the same.
 MATCH (supplier:Issuer)-[link:SUPPLIES_TO]->(issuer:Issuer {id: $issuer})
 WHERE issuer.name IS NOT NULL AND supplier.name IS NOT NULL AND link.revenueSharePct IS NOT NULL

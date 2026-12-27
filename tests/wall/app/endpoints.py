@@ -21,7 +21,7 @@ QUERY_ROUTES = [
     ("GET", "/.well-known/oauth-protected-resource/mcp/{contract}"),
     ("POST", "/v1/_platform/restriction_check"),
     ("GET", "/v1/keys/envelope"),
-    ("POST", "/v1/steward/sparql"),
+    ("POST", "/v1/steward/cypher"),
     ("GET", "/v1/steward/restrictions"),
 ]
 

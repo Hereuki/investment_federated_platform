@@ -345,7 +345,7 @@ class Tokens:
         sid = new_id("ses")
         claims = {
             "iss": "session-service", "cell": "eu", "region": "EU",
-            "aud": ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"],
+            "aud": ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"],
             "sid": sid, "jti": sid, "kind": kind, "sub": "person:" + str(uuid.uuid4()), "sub_type": "person",
             "roles": ["risk-analyst"], "agent": agent, "projection": agent, "contract": agent,
             "holder": f"agent-{agent}-{wall_scope.slug}", "wall_scope": scope, "walls": wall_scope.token_walls(),

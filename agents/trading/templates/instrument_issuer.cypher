@@ -1,4 +1,4 @@
-// The issuer of one instrument. The Cypher form of instrument_issuer.rq.
+// The issuer of one instrument.
 MATCH (instrument:Instrument {id: $instrument})-[:ISSUED_BY]->(issuer:Issuer)
 WHERE instrument.name IS NOT NULL
   AND instrument.instrumentType IS NOT NULL

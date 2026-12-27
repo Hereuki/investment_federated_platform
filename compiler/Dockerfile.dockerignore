@@ -13,7 +13,6 @@
 # the slot's procedure allow-list, compared with the compiler-only table (CMP-64)
 !deploy/images/neo4j-slot/neo4j.conf
 compiler/l2/
-compiler/translator/
 
 **/__pycache__/
 **/.pytest_cache/

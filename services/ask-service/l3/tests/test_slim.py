@@ -1,6 +1,6 @@
 """The stack test of ask-service (level L3, the slim cell): the slice question asked through the REAL
 ask-service with rob.risk's REAL Keycloak token, on the real platform of the cell (session-service,
-opa, registry, builds, Ontop slots, query-api, llm-gateway with the stub model, the agent
+opa, registry, builds, Neo4j slots, query-api, llm-gateway with the stub model, the agent
 container agent-risk-m001-eu, audit-service). The runner plays the portal.
 
 Test plan cases ASK-11, ASK-12, ASK-16; branch 32: ASK-17, ASK-18, ASK-19, ASK-20 (two phases, see

@@ -45,8 +45,8 @@ Contract: `docs/contracts/api/session-service.md`; token formats: `docs/contract
 - The approval token (`ifp_common.session.sign_approval_token`): `aud` `registry-api` for the
   restriction kinds, `audit-service` for `erasure`; the record is `used` before the token is
   returned; a second request is 409 `approval_already_used`.
-- Steward session token: `kind = steward`, `aud` = `steward-query`, `ontop-steward`,
-  `catalog-api`, `audit-service` (+ `ontop-steward-allwalls` for all walls), `flags.oversight`
+- Steward session token: `kind = steward`, `aud` = `steward-query`, `neo4j-steward`,
+  `catalog-api`, `audit-service` (+ `neo4j-steward-allwalls` for all walls), `flags.oversight`
   for a role with `oversight: true`, `purpose` `compliance_oversight` for a compliance officer
   else `stewardship`, `exp` never later than `flags.all_walls_exp`. The row keeps
   `approval_id`, so a cancel finds the sessions of a window.
@@ -69,7 +69,7 @@ this order:
    system's token is 403 `system_key_mismatch`.
 6. The system's contract (`caller.system = <ifp_system>`) gives `projection`, `contract` and
    `purpose`; the scope is always `<cell>-public` (`walls = []`); `holder = sys-<system>`,
-   `sub = system:<system>`, `aud = [systems-query, ontop-slot, catalog-api, audit-service]`,
+   `sub = system:<system>`, `aud = [systems-query, graph-slot, catalog-api, audit-service]`,
    `tp = latest`, no run ids.
 7. opa (`ifp/session/allow`, kind `system`; the policy refuses a walled scope to a system with
    `system_scope_not_public`, the second barrier), then the row and `session.opened` (actor
@@ -108,7 +108,7 @@ Refusals of steps 3, 5 and 7 are written as `session.refused` (best effort, acto
 
 | Branch | Uses | What to know |
 |---|---|---|
-| 16 projection builder | `POST /v1/build-test-sessions` `{projection, wall_scope, time_pair}` with its assertion | token `kind = build_test`, `aud = ["ontop-slot"]`, `exp = iat + 900`, `sub = service:projection-builder`, `contract` = the agent contract of the projection, `purpose = build_verification`. Unknown projection, unknown or all-walls scope: 422. Close it with `POST /v1/sessions/{sid}/close {"reason": "work_done"}` |
+| 16 projection builder | `POST /v1/build-test-sessions` `{projection, wall_scope, time_pair}` with its assertion | token `kind = build_test`, `aud = ["graph-slot"]`, `exp = iat + 900`, `sub = service:projection-builder`, `contract` = the agent contract of the projection, `purpose = build_verification`. Unknown projection, unknown or all-walls scope: 422. Close it with `POST /v1/sessions/{sid}/close {"reason": "work_done"}` |
 | 18 query API, 19 gateway | `GET /v1/sessions/{sid}/state` on every request (`ifp_common.session.require_open`) | `{sid, open, expires_at, closed_at, close_reason}`; unknown id 404. Verify the token with `ifp_common.session.verify_session_token(token, "<audience>", keyset, caller)` against `public/session/session-service.pub` (kid `<cell>.session-service.session`) |
 | 21 ask-service | `GET /v1/contexts`, `POST /v1/sessions`, `POST /v1/sessions/{sid}/close`, `GET /v1/keycloak/jwks` | the Keycloak token exchanged for `ifp-platform-<cell>` in `Authorization`; close with `answer_filed`, `turn_failed` or `cancelled` |
 | 22 portal | nothing directly (no network to this service) | the contexts reach it through ask-service |

@@ -64,8 +64,6 @@ class Ctx:
     requested_by: str = ""
     reason: str | None = None
     sources: list = field(default_factory=list)
-    # Drawing 07: the pools the build is published to, from the claim (the agent's engine).
-    engines: list = field(default_factory=lambda: ["ontop"])
 
     @property
     def reader(self) -> str:

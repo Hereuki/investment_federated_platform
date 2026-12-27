@@ -46,7 +46,7 @@ def test_ses01_a_risk_analyst_gets_a_session_for_one_mandate(call, parts):
     assert raw["roles"] == ["risk-analyst"]
     assert (raw["agent"], raw["projection"], raw["contract"], raw["holder"]) == ("risk", "risk", "risk",
                                                                                    "agent-risk-m001")
-    assert raw["aud"] == ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
+    assert raw["aud"] == ["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"]  # case 30
     assert raw["flags"] == {"steward": False, "oversight": False, "aggregate_only": False,
                             "all_walls_basis": None, "approval_id": None, "all_walls_exp": None}
     assert raw["sid"] == raw["jti"] and raw["iss"] == "session-service"

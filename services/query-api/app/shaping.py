@@ -2,8 +2,8 @@
 restriction rule and the checks of a total. No I/O, so the unit tests cover it whole.
 
 Sources: api/query-api.md 4.2, 5.1, 6.2 and 9; tokens.md 4.3, 4.4; generated-layout.md 4.4, 7.5.
-Filling a template and writing a decimal are the shared routines ifp_common.templates.fill and
-ifp_common.decimals.fixed (tokens.md 8.11, 8.12).
+Checking a parameter and writing a decimal are the shared routines ifp_common.templates.encode
+and ifp_common.decimals.fixed (tokens.md 8.11, 8.12).
 """
 
 from __future__ import annotations
@@ -61,19 +61,6 @@ def check_parameters(body, schema: dict, components: dict, template: dict | None
             except ValueError:
                 raise validation_failed() from None
     return body
-
-
-def platform_values(build_id: str, projection: str, wall_scope: str, region: str) -> dict:
-    """The four platform slots: the build id from the registry, the rest from the session token."""
-    return {"_build_id": build_id, "_projection": projection, "_wall_scope": wall_scope, "_region": region}
-
-
-def fill(template: dict, parameters: dict, platform: dict) -> str:
-    """The query text (ifp_common.templates.fill). A value the encoder refuses is 422."""
-    try:
-        return ifp_templates.fill(template, parameters, platform)
-    except ValueError:
-        raise validation_failed() from None
 
 
 # ------------------------------------------------------------------ written forms
@@ -174,7 +161,7 @@ def check_total_row(template: dict, row: dict) -> None:
 
 
 def shape_facts(template: dict, bindings: list, envelope_id: str, stamps: dict, build_synthetic: bool) -> tuple[list, bool, list]:
-    """The rows of the SPARQL JSON result as facts, in the order the query returned them
+    """The rows of a slot's answer (in the binding form of app.graph) as facts, in the order the query returned them
     (api/query-api.md 5.1). Returns (facts, truncated, entities): `entities` is, per fact, the
     addresses of every entity the fact names (subject and entity columns), for the restriction
     rule and the audit payload's data subjects.

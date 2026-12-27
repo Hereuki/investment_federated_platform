@@ -60,7 +60,7 @@ def test_ses14_case14_a_registered_system_gets_a_no_wall_token_bound_to_its_key(
         ("system", f"system:{SYSTEM}", "system", [], None)
     assert (raw["wall_scope"], raw["walls"], raw["all_walls"], raw["holder"]) == ("eu-public", [], False, IDENTITY)
     assert (raw["contract"], raw["projection"], raw["purpose"]) == ("sys-sample-dashboard", "ops", "system_integration")
-    assert raw["aud"] == ["systems-query", "ontop-slot", "catalog-api", "audit-service"]
+    assert raw["aud"] == ["systems-query", "graph-slot", "catalog-api", "audit-service"]  # case 30
     assert (raw["run"], raw["cnv"], raw["trn"], raw["qh"], raw["tp"]) == (None, None, None, None, {"mode": "latest"})
     assert raw["flags"] == {"steward": False, "oversight": False, "aggregate_only": False, "all_walls_basis": None,
                             "approval_id": None, "all_walls_exp": None}

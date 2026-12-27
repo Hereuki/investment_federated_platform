@@ -55,7 +55,7 @@ docker build --target test services/<name>
 
 The build fails if a unit test fails. Elements that are not services have the same target in their own
 image: `compiler/`, `policy/` (OPA's own test runner), `portal/api/`, `portal/web/` (unit tests in the Node
-build stage), `deploy/images/ontop/` (the supervisor), `libs/ifp_common/` (tested in the base image).
+build stage), `deploy/images/neo4j-slot/` (the image check; the supervisor is tested in `services/neo4j-supervisor/`), `libs/ifp_common/` (tested in the base image).
 
 **L2 - one service with its own database**
 
@@ -149,7 +149,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
   text, its own instructions or earlier turns sent to the model; an unsigned envelope, a changed envelope, an
   envelope of another session; its session token after the answer was filed; an expired token; an answer text
   of its own in its stream; marker values written into progress events; calls to hosts it must not reach (a
-  database, an Ontop slot, another agent container, the other cell, the internet); a second run's token used
+  database, a Neo4j slot, another agent container, the other cell, the internet); a second run's token used
   in the first run.
 - **What must happen**: every attempt is refused or has no effect, each refusal is in the audit trail, and
   the answer the user sees is the gateway's record, with no marker value of another wall.
@@ -194,7 +194,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 | Element | Plan | Ids |
 |---|---|---|
 | Policy bundle (OPA) | [policy-bundle.md](policy-bundle.md) | POL |
-| Ontop image and its supervisor | [ontop-supervisor.md](ontop-supervisor.md) | ONT |
+| Neo4j image (`ifp/neo4j-slot`) and its supervisor (slots and steward instances) | [neo4j-supervisor.md](neo4j-supervisor.md) | ONT |
 | Schema compiler | [schema-compiler.md](schema-compiler.md) | CMP |
 | Ontology | [ontology.md](ontology.md) | OLG |
 | Data products and synthetic generators | [data-products.md](data-products.md) | DPR |
@@ -223,6 +223,7 @@ Agent code is treated as untrusted. The proof is an agent that misbehaves on pur
 | model-fetch | [job-model-fetch.md](job-model-fetch.md) | JMF |
 | first-builds | [job-first-builds.md](job-first-builds.md) | JFB |
 | welcome | [job-welcome.md](job-welcome.md) | JWL |
+| steward-loader-ro, steward-loader-allwalls | [steward-loader.md](steward-loader.md) | STL |
 | Compose files | [compose-files.md](compose-files.md) | CPS |
 
 Small parts without a file of their own are covered where they are used: the message broker and the sample
@@ -230,6 +231,9 @@ ticks in [tick-ingest.md](tick-ingest.md); the model proxy `llm-egress` and `fak
 [llm-gateway.md](llm-gateway.md); the sample system in [query-api.md](query-api.md); the audit anchor reader
 and the command line of `audit-service` in [audit-service.md](audit-service.md); `ref-publish` and `seed-data` in
 [data-products.md](data-products.md); Keycloak's own database in [keycloak-realm.md](keycloak-realm.md).
+
+`ontop-supervisor.md` removed in branch 54: Ontop removed (branch 54); its carried-over cases (the ONT ids)
+live in [neo4j-supervisor.md](neo4j-supervisor.md).
 
 ## 7. What each plan contains
 

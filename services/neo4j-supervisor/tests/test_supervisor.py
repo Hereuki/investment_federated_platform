@@ -1,6 +1,6 @@
 """L1 tests of the Neo4j supervisor, slot mode (docs/test-plans/neo4j-supervisor.md, the L1 cases
 of branch 42: ONT-01 to ONT-04, ONT-06 to ONT-09, ONT-24, ONT-26 to ONT-29, ONT-39, ONT-41,
-ONT-42, ONT-46; and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
+ONT-42, ONT-45 (the window of the former slot audience), ONT-46, ONT-89 (a restart of the container); and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
 
     python -m unittest discover -s /opt/ifp/tests -t /opt/ifp -v      (run by the test stage)
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -77,7 +78,7 @@ class Admission(SlotCase):
         keys = self.sup.keys
         for caller, token, template, params in (
                 ("query-api", keys.session(), "risk/fund_holdings", {"fund": "F"}),
-                ("xregion-query", keys.session(kind="xregion", holder=None, aud=["xregion-query", "ontop-slot", "audit-service"],
+                ("xregion-query", keys.session(kind="xregion", holder=None, aud=["xregion-query", "graph-slot", "audit-service"],
                                                flags={"aggregate_only": True}), "risk/fund_holdings", {"fund": "F"}),
                 ("projection-builder", keys.session(kind="build_test"), "_platform/publish_counts", {})):
             response = self.sup.query({"template_id": template, "parameters": params, "build_id": BUILD_A},
@@ -107,7 +108,7 @@ class Admission(SlotCase):
 
     def test_c61_a_steward_session_on_a_slot_is_refused(self):
         self.serve_a()
-        response = self.sup.query(token=self.sup.keys.session(kind="steward", aud=["ontop-slot"]))
+        response = self.sup.query(token=self.sup.keys.session(kind="steward", aud=["graph-slot"]))
         self.assertEqual((response.status_code, code(response)), (403, "slot_assignment_mismatch"))
 
     def test_ont03_assertion_refusals(self):
@@ -129,10 +130,9 @@ class Admission(SlotCase):
             ("expired", keys.assertion_claims("query-api", claims), 401, "assertion_expired"),
             ("replayed", replayed, 401, "assertion_replayed"),
             ("audience neo4j-slot-04 sent to slot 03", keys.assertion("query-api", "neo4j-slot-04"), 401, "assertion_wrong_audience"),
-            ("the Ontop slot's audience", keys.assertion("query-api", "ontop-slot-03"), 401, "assertion_wrong_audience"),
             ("other cell", keys.assertion_claims("query-api", dict(claims, iat=now, exp=now + 60, cell="us",
                                                                      jti="6f0c2a9e7b1d4c3a8e6f0a1b2c3d4e5f")), 403, "wrong_cell"),
-            ("wrong path", keys.assertion("query-api", path="/v1/sparql"), 401, "assertion_invalid"),
+            ("wrong path", keys.assertion("query-api", path="/v1/query"), 401, "assertion_invalid"),
         ]
         for name, assertion, status, expected in cases:
             if assertion is None:
@@ -155,11 +155,76 @@ class Admission(SlotCase):
                 ("bad signature", tampered, 401, "session_invalid"),
                 ("expired", keys.session(iat=now - 700, nbf=now - 700, exp=now - 100), 401, "session_expired"),
                 ("the other cell's key", other_cell.session(), 403, "wrong_cell"),
-                ("audience without ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
-                ("graph-slot before branch 54", keys.session(aud=["query-api", "graph-slot"]), 403, "session_wrong_audience")]:
+                ("audience without graph-slot and ontop-slot", keys.session(aud=["query-api"]), 403, "session_wrong_audience"),
+                ("a steward instance's audience", keys.session(aud=["query-api", "neo4j-steward"]), 403,
+                 "session_wrong_audience")]:
             response = self.sup.query(token=token)
             self.assertEqual((response.status_code, code(response)), (status, expected), name)
         self.assertEqual(len(self.sup.server.runs), runs)
+
+    def test_ont45_the_former_slot_audience_only_within_one_token_lifetime_of_the_start(self):
+        # tokens.md 3.2: "graph-slot" always; a token with "ontop-slot" and not "graph-slot" only if
+        # its exp is at most 900 s after the supervisor's own start. Every token here is valid
+        # otherwise (lifetime 600 s, 900 s for build_test, issued now).
+        self.serve_a()
+        keys = self.sup.keys
+        now = int(time.time())
+        old = ["query-api", "llm-gateway", "ontop-slot", "catalog-api", "audit-service"]
+        agent_old = keys.session(aud=old, iat=now, nbf=now, exp=now + 600)
+        agent_new = keys.session(iat=now, nbf=now, exp=now + 600)
+        agent_both = keys.session(aud=old + ["graph-slot"], iat=now, nbf=now, exp=now + 600)
+        neither = keys.session(aud=["query-api", "llm-gateway"], iat=now, nbf=now, exp=now + 600)
+        bt_old = keys.session(kind="build_test", aud=["ontop-slot"], iat=now, nbf=now, exp=now + 900)
+        bt_new = keys.session(kind="build_test", iat=now, nbf=now, exp=now + 900)
+        publish = {"template_id": "_platform/publish_counts", "parameters": {}, "build_id": BUILD_A}
+
+        def ask(token, build_test=False):
+            runs = len(self.sup.server.runs)
+            with support.captured_stdout() as log:
+                if build_test:
+                    response = self.sup.query(publish, caller="projection-builder", token=token)
+                else:
+                    response = self.sup.query(token=token)
+            return response, len(self.sup.server.runs) - runs, log.getvalue()
+
+        cases = [
+            # (start, token, build test?, status): start relative to now
+            ("a 600 s ontop-slot token, supervisor just started", now, agent_old, False, 200),
+            ("a 600 s ontop-slot token, started 300 s ago: exp = start + 900", now - 300, agent_old, False, 200),
+            ("a 600 s ontop-slot token, started 301 s ago: exp = start + 901", now - 301, agent_old, False, 403),
+            ("a 900 s build_test ontop-slot token, exp = start + 900", now, bt_old, True, 200),
+            ("a 900 s build_test ontop-slot token, exp = start + 901", now - 1, bt_old, True, 403),
+            ("ontop-slot after the window (started 1000 s ago)", now - 1000, agent_old, False, 403),
+            ("graph-slot after the window", now - 1000, agent_new, False, 200),
+            ("graph-slot build_test after the window", now - 1000, bt_new, True, 200),
+            ("both names after the window", now - 1000, agent_both, False, 200),
+            ("neither name within the window", now, neither, False, 403),
+        ]
+        for name, start, token, build_test, status in cases:
+            self.sup.restart_http(start)
+            response, ran, log = ask(token, build_test)
+            self.assertEqual(response.status_code, status, (name, response.text))
+            if status == 403:
+                self.assertEqual(code(response), "session_wrong_audience", name)
+                self.assertEqual(ran, 0, name)                          # Neo4j not called
+                # the window: refused by the supervisor; neither name: refused by the verifier
+                event = '"session_refused"' if name.startswith("neither") else '"admission_refused"'
+                self.assertIn(event, log, name)
+                self.assertNotIn(token, log, name)
+
+    def test_ont45_the_window_rule_itself(self):
+        from ifp_common.errors import IfpError
+        from ifp_common.session import FORMER_SLOT_AUDIENCE_WINDOW_SECONDS, SLOT_SESSION_AUDIENCES, slot_audience_check
+
+        self.assertEqual((FORMER_SLOT_AUDIENCE_WINDOW_SECONDS, SLOT_SESSION_AUDIENCES), (900, ("ontop-slot", "graph-slot")))
+        self.assertEqual(self.sup.settings.session_audience, ("ontop-slot", "graph-slot"))
+        claims = type("C", (), {"aud": ["query-api", "ontop-slot"], "exp": 10_900})()
+        slot_audience_check(claims, 10_000)
+        for start in (9_999, 0):
+            with self.assertRaises(IfpError) as refused:
+                slot_audience_check(claims, start)
+            self.assertEqual((refused.exception.status, refused.exception.code), (403, "session_wrong_audience"))
+        slot_audience_check(type("C", (), {"aud": ["graph-slot"], "exp": 10**9})(), 0)
 
     def test_c61_check_4_build_test_only_from_the_builder_and_the_builder_only_with_build_test(self):
         self.serve_a()
@@ -191,7 +256,7 @@ class Templates(SlotCase):
         self.assertEqual(len(self.sup.server.runs), self.runs)
 
     def test_ont26_a_template_id_not_in_the_release_or_without_neo4j_is_404(self):
-        for template in ("risk/no_such", "risk/sparql_only", "../etc/passwd", "risk", "risk/fund_holdings/x"):
+        for template in ("risk/no_such", "risk/no_neo4j_form", "../etc/passwd", "risk", "risk/fund_holdings/x"):
             response = self.run_t(template)
             self.assertEqual((response.status_code, code(response)), (404, "template_not_found"), template)
         self.no_run()
@@ -487,6 +552,8 @@ class LoadSequence(SlotCase):
         folder = os.path.join(self.sup.slot_dir, "export")
         self.assertIn(f"--nodes=Build={folder}/nodes_Build.csv", argv)
         self.assertIn(f"--relationships=HELD_IN={folder}/rels_HELD_IN.csv", argv)
+        # ONT-88 (slot half): the password always follows "--", so one that starts with "-" is
+        # never read as an option (the steward half: steward/tests/test_instance.py).
         self.assertEqual(self.sup.runs()[1]["argv"], ["dbms", "set-initial-password", "--", PASSWORD])
         self.assertFalse(os.path.exists(os.path.join(self.sup.data_dir, "run", "import.report")))
         first, second = self.sup.runs()[2]["conf"], self.sup.runs()[3]["conf"]
@@ -643,8 +710,8 @@ class Repointing(SlotCase):
     def test_c5_assignments_that_name_anything_else_are_invalid(self):
         sha = support.write_export(self.sup.slot_dir)
         bad = {
-            "an Ontop assignment (version 1)": dict(assignment_doc(1, manifest_sha256=sha), version=1),
-            "engine ontop": dict(assignment_doc(1, manifest_sha256=sha), engine="ontop"),
+            "a version 1 assignment": dict(assignment_doc(1, manifest_sha256=sha), version=1),
+            "another engine": dict(assignment_doc(1, manifest_sha256=sha), engine="other"),
             "another slot number": assignment_doc(1, slot_no=4, manifest_sha256=sha),
             "another region": assignment_doc(1, region="US", manifest_sha256=sha),
             "no password": dict(assignment_doc(1, manifest_sha256=sha), neo4j={}),
@@ -795,7 +862,7 @@ class Health(SlotCase):
     def test_c6_only_the_supervisor_paths_are_served(self):
         self.serve_a()
         runs = len(self.sup.server.runs)
-        for method, path in (("POST", "/v1/sparql"), ("POST", "/v1/cypher"), ("GET", "/db/neo4j/tx"),
+        for method, path in (("POST", "/v1/query"), ("POST", "/v1/cypher"), ("GET", "/db/neo4j/tx"),
                              ("GET", "/browser/"), ("GET", "/")):
             self.assertIn(self.sup.client.request(method, path).status_code, (404, 405), path)
         self.assertEqual(self.sup.client.get("/v1/run").status_code, 405)
@@ -826,6 +893,143 @@ class Health(SlotCase):
             json.loads(line)
 
 
+# ---------------------------------------------------------------- a restart of the container: ONT-89
+
+
+class Resume(SlotCase):
+    """A restart of the container while a build is ready (CPS-27, found by the branch 54 gate):
+    the builder has deleted export/ after step 7; the first generation seen after the start is
+    resumed from the data volume when the resume marker names it exactly."""
+
+    def marker(self) -> str:
+        return os.path.join(self.sup.data_dir, "resume.json")
+
+    def served_then_restarted(self, *, remove_export: bool = True):
+        self.serve_a()
+        if remove_export:
+            shutil.rmtree(os.path.join(self.sup.slot_dir, "export"))   # the builder's step 9n
+        self.sup.restart_container()
+
+    def test_ont89_the_marker_is_written_after_step_7_with_the_six_values_and_no_password(self):
+        self.serve_a()
+        with open(self.marker(), encoding="utf-8") as handle:
+            text = handle.read()
+        with open(os.path.join(self.sup.slot_dir, "assignment.json"), encoding="utf-8") as handle:
+            sha = json.load(handle)["export"]["manifest_sha256"]
+        self.assertEqual(json.loads(text), {"version": 1, "generation": 1, "build_id": BUILD_A, "projection": "risk",
+                                            "wall_scope": "eu-m001", "region": "EU", "manifest_sha256": sha})
+        self.assertNotIn(PASSWORD, text)
+        self.assertEqual(os.stat(self.marker()).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.exists(os.path.join(self.sup.slot_dir, "resume.json")))
+
+    def test_ont89_a_restart_with_the_marker_and_no_export_resumes_without_an_import(self):
+        self.served_then_restarted()
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["load_step"], snap["generation"], snap["build_id"]), ("ready", 7, 1, BUILD_A))
+        self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 1))
+        self.assertIn("\nserver.databases.read_only=neo4j", self.sup.runs()[-1]["conf"])
+        self.assertEqual([e[0] for e in self.sup.server.events], ["connect", "check"])   # the :Build check ran
+        resumed = [json.loads(line) for line in log.getvalue().splitlines() if '"slot_resumed"' in line]
+        self.assertEqual(len(resumed), 1)
+        self.assertNotIn(PASSWORD, log.getvalue())
+        self.assertNotIn("BUILDNODE", log.getvalue())
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 200)
+        response = self.sup.query()
+        self.assertEqual((response.status_code, response.json()["rows"][0][0]), (200, BUILD_A))
+        self.assertTrue(os.path.isfile(self.marker()))
+
+    def test_ont89_no_marker_stays_assignment_invalid(self):
+        self.served_then_restarted()
+        os.remove(self.marker())
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        self.assertIn('"export_files"', log.getvalue())
+        self.assertNotIn('"slot_resumed"', log.getvalue())
+        self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 0))
+        self.assertEqual(self.sup.client.get("/readyz").json()["checks"], {"assignment": False, "endpoint": False})
+
+    def test_ont89_a_marker_for_another_build_generation_or_manifest_stays_assignment_invalid(self):
+        for name, change in (("build_id", BUILD_B), ("generation", 2), ("manifest_sha256", "1" * 64),
+                             ("wall_scope", "eu-m002")):
+            with self.subTest(name):
+                self.sup.close()
+                self.sup = Supervisor(self.env)
+                self.addCleanup(self.sup.close)
+                self.served_then_restarted()
+                with open(self.marker(), encoding="utf-8") as handle:
+                    document = json.load(handle)
+                document[name] = change
+                with open(self.marker(), "w", encoding="utf-8") as handle:
+                    json.dump(document, handle)
+                self.sup.manager.step()
+                self.assertEqual(self.sup.manager.state, "assignment_invalid", name)
+                self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 0), name)
+                self.assertFalse(os.path.exists(self.marker()), name)   # the volume emptied, as today
+
+    def test_ont89_an_export_present_but_wrong_is_not_resumed(self):
+        self.served_then_restarted(remove_export=False)
+        with open(os.path.join(self.sup.slot_dir, "export", "nodes_Fund.csv"), "a") as handle:
+            handle.write("tampered\n")
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        self.assertIn('"export_file_sha256"', log.getvalue())
+        self.assertNotIn('"slot_resumed"', log.getvalue())
+        self.assertEqual(self.sup.process.starts, 0)
+        # an empty export/ is present too: not resumed
+        self.sup.close()
+        self.sup = Supervisor(self.env)
+        self.addCleanup(self.sup.close)
+        self.served_then_restarted()
+        os.makedirs(os.path.join(self.sup.slot_dir, "export"))
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.process.starts), ("assignment_invalid", 0))
+
+    def test_ont89_a_resume_whose_build_check_fails_is_failed_and_not_started_again(self):
+        self.served_then_restarted()
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.manager.step()
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "build_check_failed"))
+        self.assertIsNone(self.sup.process.process)
+        self.assertEqual(self.sup.process.imports, 0)
+        self.assertFalse(os.path.exists(self.marker()))
+        self.assertEqual(code(self.sup.query()), "slot_not_ready")
+        time.sleep(1.1)
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.process.starts), ("failed", 1))
+
+    def test_ont89_a_new_generation_after_a_resume_loads_normally_and_replaces_the_marker(self):
+        self.served_then_restarted()
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "ready")
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.assign(assignment_doc(2, BUILD_B))
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["generation"], snap["build_id"]), ("ready", 2, BUILD_B))
+        self.assertEqual(self.sup.process.imports, 1)
+        with open(self.marker(), encoding="utf-8") as handle:
+            document = json.load(handle)
+        self.assertEqual((document["generation"], document["build_id"]), (2, BUILD_B))
+        # a later generation with export/ absent is never resumed: only the first after a start
+        shutil.rmtree(os.path.join(self.sup.slot_dir, "export"))
+        support.write_assignment(self.sup.slot_dir, dict(assignment_doc(3, BUILD_B), export={
+            "folder": "export", "manifest_sha256": document["manifest_sha256"]}))
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+
+    def test_ont89_going_idle_removes_the_marker(self):
+        self.serve_a()
+        self.assertTrue(os.path.isfile(self.marker()))
+        self.sup.assign(assignment_doc(2, state="idle"))
+        self.assertEqual(self.sup.manager.state, "idle")
+        self.assertFalse(os.path.exists(self.marker()))
+        self.assertEqual(os.listdir(self.sup.data_dir), [])
+
+
 # ---------------------------------------------------------------- settings, processors, start and stop: ONT-46
 
 
@@ -846,14 +1050,15 @@ class SettingsAndProcess(unittest.TestCase):
                           s.neo4j_start_timeout_seconds, s.neo4j_check_seconds, s.query_timeout_seconds,
                           s.run_margin_seconds, s.run_confirm_seconds, s.run_max_result_bytes, s.run_max_body_bytes,
                           s.sweep_seconds, s.slot_poll_seconds, s.session_audience),
-                         (3, "/run/ifp/slot", "/slot", 768, 64, 180, 30, 20, 5, 10, 8388608, 1048576, 10, 1, "ontop-slot"))
+                         (3, "/run/ifp/slot", "/slot", 768, 64, 180, 30, 20, 5, 10, 8388608, 1048576, 10, 1,
+                          ("ontop-slot", "graph-slot")))
 
     def test_c3_wrong_settings_are_refused(self):
         from ifp_common.settings import SettingsError
 
         for env in (dict(support.SLOT_ENV, NEO4J_MODE="steward"), dict(support.SLOT_ENV, NEO4J_MODE="dev"),
                     dict(support.SLOT_ENV, SLOT_NO="11"), dict(support.SLOT_ENV, SLOT_NO="04"),
-                    dict(support.SLOT_ENV, IFP_SERVICE="ontop-slot-03"),
+                    dict(support.SLOT_ENV, IFP_SERVICE="graph-slot-03"),
                     dict(support.SLOT_ENV, IFP_CELL="global", IFP_REGION="GLOBAL"),
                     dict(support.SLOT_ENV, NEO4J_HEAP_MB="0")):
             self.assertIsInstance(self.load(env), SettingsError, env)

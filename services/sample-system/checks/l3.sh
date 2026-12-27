@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The systems path at level L3, in a throw-away Compose project: the real stack of query-api's
 # tests (services/query-api/compose.test.yaml: databases, audit trail, Keycloak with the demo
-# realm, session-service, opa, registry, ten Ontop slots, the builder and first-builds) plus the
+# realm, session-service, opa, registry, ten Neo4j slots, the builder and first-builds) plus the
 # systems path of services/sample-system/checks/compose.l3.yaml (systems-query-eu, api-door-eu, sample-system-eu).
 #
 #   sh services/sample-system/checks/l3.sh          build, start, check, remove everything again
@@ -35,7 +35,7 @@ PROJECT="${L2_PROJECT:-ifp-t33}"
 export L2_PROJECT="$PROJECT"
 C="docker compose -p $PROJECT -f services/query-api/compose.test.yaml -f services/sample-system/checks/compose.l3.yaml"
 IMAGES="test fakes query-api projection-builder first-builds ingest catalog-api registry-api session-service
-audit-service audit-anchor seed-data keys-init volumes-init postgres opa ontop keycloak python-base api-door
+audit-service audit-anchor seed-data keys-init volumes-init postgres opa neo4j-slot keycloak python-base api-door
 sample-system"
 
 down() {
@@ -97,11 +97,11 @@ done
 
 step "1 the project starts: first-builds-eu and the systems path"
 started=$(date +%s)
-# Keycloak and the ten Ontop slots are named: nothing in this list depends on them. The door's
+# Keycloak and the ten Neo4j slots are named: nothing in this list depends on them. The door's
 # client-credentials grant needs Keycloak; first-builds-eu needs the slots (each build waits for
 # its slot to serve it; without them every build fails slot_not_ready).
-SLOTS="ontop-slot-01-eu ontop-slot-02-eu ontop-slot-03-eu ontop-slot-04-eu ontop-slot-05-eu ontop-slot-06-eu
-ontop-slot-07-eu ontop-slot-08-eu ontop-slot-09-eu ontop-slot-10-eu"
+SLOTS="neo4j-slot-01-eu neo4j-slot-02-eu neo4j-slot-03-eu neo4j-slot-04-eu neo4j-slot-05-eu neo4j-slot-06-eu
+neo4j-slot-07-eu neo4j-slot-08-eu neo4j-slot-09-eu neo4j-slot-10-eu"
 if ! $C --progress quiet up -d first-builds-eu systems-query-eu api-door-eu sample-system-eu keycloak $SLOTS; then
   echo "FAIL the project starts"; $C logs --tail 40; [ "${KEEP:-0}" = "1" ] || down; exit 1
 fi

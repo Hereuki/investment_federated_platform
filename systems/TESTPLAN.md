@@ -62,4 +62,7 @@ has no templates of its own, and its deny expansion is that of the Ops contract 
 |---|---|---|---|
 | L1 | the system calls switched operations only; its expectations (`tests/parity/expected/sys-sample-dashboard.yaml`, 4 cases, the public scope) are the Ops rows of the same questions, named for `systems-query` | `docker build -f tests/semantics/Dockerfile --target test .` (`test_agents_cypher.py`) | pass |
 | L2 | its 4 cases on Neo4j | `sh tests/parity/l2/l2.sh sys-sample-dashboard` | pass |
-| Branch 52 (switched; gate pending: `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j` on `systems-query` in the cell files) | with the engine of `sys-sample-dashboard` on `neo4j` on `systems-query` (`QUERY_ENGINE_SYS_SAMPLE_DASHBOARD`, switched with `QUERY_ENGINE_OPS`; `tests/parity/TESTPLAN.md` PAR-16): QRY-25, QRY-26, EDG-13 to EDG-15, `contract-tests` (QRY-27), the sample system's rounds | `integration/phase-h` | expected to fail until integration/phase-h |
+| Branch 54 (one engine: `systems-query` runs every contract on Neo4j, no engine setting) | QRY-25, QRY-26, EDG-13 to EDG-15, `contract-tests` (QRY-27), the sample system's rounds on the settled pool (10 Neo4j slots per cell); `services/sample-system/checks/l3.sh` on the ten Neo4j slots | the standard gate of branch 54 | not run (needs the full stack) |
+
+Branch 52 switched `sys-sample-dashboard` to Neo4j with a per-contract engine setting; branch 54 removed
+that setting (one engine), so the switch row is replaced by the row above.

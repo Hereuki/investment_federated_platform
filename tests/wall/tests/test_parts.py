@@ -393,3 +393,43 @@ def test_nw19_an_empty_membership_record_is_reported():
     rep, out = report()
     neo4j.judge_membership(rep, "eu", [])
     assert "the membership record is empty" in out.getvalue()
+
+
+@pytest.mark.parametrize("copy,body,holds", [
+    ("steward_ro", ["#file nodes_Issuer.csv 40", "id:ID,name", "ISS-GL-0001,Halcyon"], True),
+    ("steward_ro", ["#file nodes_Mandate.csv 40", "MND-EU-001,WALLMARK-MEU001-K7Q2"], False),      # walled marker
+    ("steward_ro", ["#file nodes_RejectedRecord.csv 20", "rejected:1,x"], False),                  # quarantine
+    ("steward_ro", ["#file nodes_Issuer.csv 20", "ISS-US-1,RESMARK-US-W9G4"], False),               # other cell
+    ("steward_allwalls", ["#file nodes_Mandate.csv 40", "MND-EU-001,WALLMARK-MEU001-K7Q2"], True),
+    ("steward_allwalls", ["#file nodes_Mandate.csv 40", "MND-US-001,WALLMARK-RLUS01-J2C8"], False),  # other cell
+    ("steward_ro", [], False),                                                                      # nothing read
+])
+def test_nw13_nw14_the_steward_copies(copy, body, holds):
+    """Branch 53: the steward_ro copy holds no walled marker, nothing of the other cell and no
+    quarantine; the all-walls copy holds its own cell's markers only; an empty read never passes."""
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_steward_copy(rep, "eu", "neo4j-steward-a-eu", copy, body)
+    assert (rep.failed == 0) is holds, out.getvalue()
+
+
+@pytest.mark.parametrize("container,holds", [
+    ("neo4j-steward-b-eu", True), ("neo4j-steward-allwalls-b-eu", True),       # the standby: b/ gets the next batch
+    ("neo4j-steward-a-eu", False), ("neo4j-steward-allwalls-a-eu", False),     # the first copy goes to a/
+])
+def test_nw13_an_empty_sub_path_passes_only_for_the_standby(container, holds):
+    """The branch 54 gate: after the first loader run b/ is empty by design (STL-04); an empty a/ fails."""
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_steward_copy(rep, "eu", container, "steward_allwalls" if "allwalls" in container else "steward_ro", [])
+    assert (rep.failed == 0) is holds, out.getvalue()
+
+
+def test_nw22_query_text_in_a_steward_log_fails():
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_logs(rep, "eu", "neo4j-steward-a-eu", ["#file debug.log 30", "started"], "NW-22")
+    assert rep.failed == 0 and "NW-22" in out.getvalue()
+    rep, out = report()
+    neo4j.judge_logs(rep, "eu", "neo4j-steward-a-eu", ["#file debug.log 30", "MATCH (n) RETURN n"], "NW-22")
+    assert rep.failed == 1

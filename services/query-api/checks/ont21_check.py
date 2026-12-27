@@ -1,4 +1,4 @@
-"""ONT-21 (docs/test-plans/ontop-supervisor.md; written in branch 39), the turn half. Run by
+"""ONT-21 (docs/test-plans/neo4j-supervisor.md; written in branch 39), the turn half. Run by
 checks/ont21_check.sh AFTER services/ask-service/checks/slice_check.py (its `if __name__` block cut
 off), in portal-eu: signin(), ask(), follow(), check(), turn_body() and QUESTION come from there,
 so the turn is made exactly as the portal makes it.

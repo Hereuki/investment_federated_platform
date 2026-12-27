@@ -21,7 +21,7 @@ def build_of(build_id: str) -> dict:
 
 
 def slots() -> dict:
-    answer = reg.builder("GET", "/v1/slots", params={"pool": "ontop"})  # the Ontop pool (until branch 54)
+    answer = reg.builder("GET", "/v1/slots")
     assert answer.status_code == 200
     return {slot["slot_no"]: slot for slot in answer.json()["items"]}
 
@@ -33,12 +33,10 @@ def due() -> list[str]:
 
 
 def fill_slots(count: int) -> list[dict]:
-    """Take `count` Ontop slots (7 to reg.SLOTS) the way the platform does: the eight standing builds
-    (in the fixture's state Trading's takes a Neo4j slot, the seven others an Ontop slot), then
+    """Take `count` slots (8 to reg.SLOTS) the way the platform does: the eight standing builds, then
     rebuilds whose replaced builds still hold their draining slots."""
     live = [reg.make_live(projection, scope) for projection, scope in reg.STANDING_PAIRS]
-    on_ontop = len(reg.ONTOP_STANDING_PAIRS)
-    for projection, scope in reg.ONTOP_STANDING_PAIRS[:count - on_ontop]:
+    for projection, scope in reg.STANDING_PAIRS[:count - len(reg.STANDING_PAIRS)]:
         live.append(reg.make_live(projection, scope, reason="age"))
     assert sum(1 for slot in slots().values() if slot["state"] != "idle") == count
     return live
@@ -61,25 +59,28 @@ def test_contract_02_queue_claim_reserve_publish_a_standing_build():
     claimed = reg.claim().json()
     assert claimed["request"]["request_id"] == request["request_id"] and claimed["resumed"] is False
     assert (claimed["walls"], claimed["region"]) == (["M-EU-001"], "EU")
-    assert claimed["state"] == {"free_slots": reg.SLOTS, "requested_today": 0, "engine": "ontop"}  # engine: branch 44
+    assert claimed["state"] == {"free_slots": reg.SLOTS, "requested_today": 0}  # no engine from branch 54
     build_id = claimed["build_id"]
     assert (request_of(request["request_id"])["status"], request_of(request["request_id"])["build_status"]) == \
         ("claimed", "building")
     assert build_of(build_id)["status"] == "building" and build_of(build_id)["slot_no"] is None
 
-    slot = reg.reserve(build_id).json()
-    assert slot == {"pool": "ontop", "slot_no": 1, "slot_identity": "ontop-slot-01", "generation": 1}
+    slot = reg.reserve(build_id, with_record=False).json()
+    assert slot == {"slot_no": 1, "slot_identity": "neo4j-slot-01", "generation": 1}
     assert (build_of(build_id)["status"], build_of(build_id)["slot_no"]) == ("testing", 1)
     assert (slots()[1]["state"], slots()[1]["build_id"]) == ("assigned", build_id)
     assert reg.resolve("risk", "eu-m001").status_code == 404  # a build under test is not live
 
     manifest = reg.manifest_of(claimed)
+    missing = reg.publish(build_id, manifest)  # every build goes live only with its membership record
+    assert (missing.status_code, reg.code(missing)) == (409, "membership_missing")
+    assert reg.record(build_id).status_code == 200
     published = reg.publish(build_id, manifest)
     assert published.status_code == 200, published.text
     answer = published.json()
     assert answer["replaced"] is None
     live = answer["build"]
-    assert (live["status"], live["slot_no"], live["slot_identity"]) == ("live", 1, "ontop-slot-01")
+    assert (live["status"], live["slot_no"], live["slot_identity"]) == ("live", 1, "neo4j-slot-01")
     assert live["manifest_sha256"] == reg.sha256_of(manifest)
     assert (live["as_of"], live["known_at"], live["cutoff"]) == (
         manifest["time_pair"]["as_of"], manifest["time_pair"]["known_at"], manifest["data_cutoff"])
@@ -94,7 +95,7 @@ def test_contract_02_queue_claim_reserve_publish_a_standing_build():
     assert len(switched) == 1 and switched[0]["event_id"] == answer["audit_ref"]
     assert switched[0]["ids"] == {"actor": "service:registry-api", "build_id": build_id, "wall_scope": "eu-m001"}
     assert switched[0]["fields"] == {"projection": "risk", "kind": "standing", "time_mode": "latest", "slot_no": 1,
-                                     "membership_count": None, "previous_build_id": None, "rollback": False}
+                                     "membership_count": 1, "previous_build_id": None, "rollback": False}
     assert [event["event_type"] for event in reg.audit_events()] == ["build.requested", "build.switched"]
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == build_id
 
@@ -113,7 +114,7 @@ def test_reg_01_a_new_build_becomes_live_the_old_one_is_kept_as_previous_and_one
     assert published.status_code == 200, published.text
     answer = published.json()
     assert answer["build"]["status"] == "live" and answer["build"]["slot_no"] == 2
-    assert answer["replaced"] == {"build_id": old, "slot_no": 1, "graph_slot_no": None}
+    assert answer["replaced"] == {"build_id": old, "slot_no": 1, }
     assert (build_of(old)["status"], build_of(old)["slot_no"]) == ("previous", 1)
     assert slots()[1]["state"] == "draining" and slots()[2]["state"] == "assigned"
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == new
@@ -146,7 +147,7 @@ def test_reg_05_contract_06_retire_frees_the_slot_and_marks_the_build_retired():
     refused = reg.builder("POST", f"/v1/builds/{old}/retire", json={})
     assert (refused.status_code, reg.code(refused)) == (409, "slot_state_conflict")
     released = reg.builder("POST", "/v1/slots/1/release", json={})
-    assert released.status_code == 200 and released.json() == {"pool": "ontop", "slot_no": 1, "generation": generation + 1}
+    assert released.status_code == 200 and released.json() == {"slot_no": 1, "generation": generation + 1}
     slot = slots()[1]
     assert (slot["state"], slot["build_id"], slot["generation"]) == ("idle", None, generation + 1)
     assert build_of(old)["slot_no"] is None
@@ -164,8 +165,8 @@ def test_reg_05_contract_06_retire_frees_the_slot_and_marks_the_build_retired():
 
 
 def test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot():
-    """REG-04: every slot of the Ontop pool (reg.SLOTS, 9 in the fixture's state; 10 before a
-    switch) is held; the next request is told to try later, and nothing is changed by the
+    """REG-04: every slot of the pool (reg.SLOTS, 10) is held; the next request is told to try later,
+    and nothing is changed by the
     refused attempt."""
     fill_slots(reg.SLOTS)
     assert all(slot["state"] != "idle" for slot in slots().values())
@@ -177,7 +178,7 @@ def test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot():
     refused = reg.reserve(claimed["build_id"])
     assert (refused.status_code, reg.code(refused)) == (409, "no_free_slot")
     assert reg.dump() == before
-    assert reg.sql("SELECT count(*) AS n FROM reg.slot WHERE pool = 'ontop'")[0]["n"] == reg.SLOTS
+    assert reg.sql("SELECT count(*) AS n FROM reg.slot")[0]["n"] == reg.SLOTS
     # "try later": once the builder has drained a replaced build's slot, the same request gets it
     draining = [number for number, slot in slots().items() if slot["state"] == "draining"]
     assert len(draining) == 2
@@ -188,17 +189,17 @@ def test_reg_04_contract_05_the_eleventh_slot_request_gets_no_free_slot():
 
 def test_slots_are_handed_out_lowest_number_first_and_the_generation_counts_every_change():
     first = reg.to_testing("research", "eu-public")
-    assert first["slot"] == {"pool": "ontop", "slot_no": 1, "slot_identity": "ontop-slot-01", "generation": 1}
+    assert first["slot"] == {"slot_no": 1, "slot_identity": "neo4j-slot-01", "generation": 1}
     failed = reg.builder("POST", f"/v1/builds/{first['build_id']}/fail",
                          json={"failure_code": "tests_failed", "step": "test"})
     assert failed.status_code == 200 and failed.json()["slot_no"] == 1
     assert slots()[1]["state"] == "draining" and slots()[1]["generation"] == 1
     second = reg.to_testing("research", "eu-public", reason="repair")
     assert second["slot"]["slot_no"] == 2  # slot 1 is not idle until the builder released it
-    assert reg.builder("POST", "/v1/slots/1/release", json={}).json() == {"pool": "ontop", "slot_no": 1, "generation": 2}
+    assert reg.builder("POST", "/v1/slots/1/release", json={}).json() == {"slot_no": 1, "generation": 2}
     assert reg.publish(second["build_id"], reg.manifest_of(second)).status_code == 200
     third = reg.to_testing("risk", "eu-m001")
-    assert third["slot"] == {"pool": "ontop", "slot_no": 1, "slot_identity": "ontop-slot-01", "generation": 3}
+    assert third["slot"] == {"slot_no": 1, "slot_identity": "neo4j-slot-01", "generation": 3}
     for path in ("/v1/slots/11/release", "/v1/slots/99/release"):
         answer = reg.builder("POST", path, json={})
         assert (answer.status_code, reg.code(answer)) == (404, "not_found")
@@ -339,7 +340,7 @@ def test_reg_07_a_refused_request_records_the_code_of_the_cap():
 
 
 def test_contract_07a_one_idle_slot_is_kept_for_standing_builds():
-    fill_slots(reg.SLOTS - 1)  # one idle Ontop slot left
+    fill_slots(reg.SLOTS - 1)  # one idle slot left
     before = reg.dump()
     refused = reg.queue_requested("risk", "eu-m001")
     assert (refused.status_code, reg.code(refused)) == (503, "no_free_slot")
@@ -555,7 +556,7 @@ def test_a_requested_build_is_published_for_the_time_pair_that_was_asked_for():
     assert (answer.status_code, reg.code(answer)) == (422, "manifest_mismatch")
     assert reg.publish(testing["build_id"], reg.manifest_of(testing)).status_code == 200
     assert reg.audit_events("build.switched")[0]["fields"] == {
-        "projection": "risk", "kind": "requested", "time_mode": "fixed", "slot_no": 1, "membership_count": None,
+        "projection": "risk", "kind": "requested", "time_mode": "fixed", "slot_no": 1, "membership_count": 1,
         "previous_build_id": None, "rollback": False}
 
 
@@ -587,7 +588,7 @@ def test_contract_22_rollback_makes_the_previous_build_live_again():
     events = len(reg.audit_events("build.switched"))
     back = reg.publish(old, first["manifest"], rollback=True)
     assert back.status_code == 200, back.text
-    assert back.json()["build"]["status"] == "live" and back.json()["replaced"] == {"build_id": new, "slot_no": 2, "graph_slot_no": None}
+    assert back.json()["build"]["status"] == "live" and back.json()["replaced"] == {"build_id": new, "slot_no": 2, }
     assert (build_of(new)["status"], slots()[2]["state"]) == ("previous", "draining")
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == old
     switched = reg.audit_events("build.switched")
@@ -615,7 +616,7 @@ def test_a_rollback_while_the_old_slot_still_drains_is_refused_and_nothing_chang
     assert reg.builder("POST", "/v1/slots/1/release", json={}).status_code == 200
     resolved = reg.resolve("risk", "eu-m001").json()["build"]
     assert (resolved["build_id"], resolved["status"], resolved["slot_no"], resolved["slot_identity"]) == \
-        (new, "live", 2, "ontop-slot-02")
+        (new, "live", 2, "neo4j-slot-02")
     assert reg.problems() == []
     # the way a rollback goes: the old slot is released first, then a slot is reserved anew
     assert reg.reserve(old).status_code == 200
@@ -635,7 +636,7 @@ def test_the_slot_of_a_build_that_answers_questions_is_never_released():
     for build in (standing, requested):
         assigned = reg.builder("POST", f"/v1/slots/{build['slot_no']}/release", json={})
         assert (assigned.status_code, reg.code(assigned)) == (409, "slot_state_conflict")
-    reg.sql("UPDATE reg.slot SET state = 'draining' WHERE pool = 'ontop' AND slot_no = ANY(%s)",
+    reg.sql("UPDATE reg.slot SET state = 'draining' WHERE slot_no = ANY(%s)",
             ([standing["slot_no"], requested["slot_no"]],))
     before = reg.dump()
     for build in (standing, requested):
@@ -658,7 +659,7 @@ def test_the_slot_of_a_build_that_answers_questions_is_never_released():
                    (standing["build_id"],))[0]["slot_no"] == standing["slot_no"]
     # put the slot of the standing build back as the routes leave it (the end-of-test check)
     reg.sql("ALTER TABLE reg.slot DISABLE TRIGGER slot_guard")
-    reg.sql("UPDATE reg.slot SET state = 'assigned' WHERE pool = 'ontop' AND slot_no = %s", (standing["slot_no"],))
+    reg.sql("UPDATE reg.slot SET state = 'assigned' WHERE slot_no = %s", (standing["slot_no"],))
     reg.sql("ALTER TABLE reg.slot ENABLE TRIGGER slot_guard")
 
 
@@ -681,7 +682,7 @@ def test_a_slot_reserved_for_a_rollback_that_is_given_up_is_released_again():
     events = reg.audit_events()
 
     released = reg.builder("POST", "/v1/slots/1/release", json={})
-    assert released.status_code == 200 and released.json() == {"pool": "ontop", "slot_no": 1, "generation": generation + 1}
+    assert released.status_code == 200 and released.json() == {"slot_no": 1, "generation": generation + 1}
     assert (slots()[1]["state"], slots()[1]["build_id"], slots()[1]["generation"]) == ("idle", None, generation + 1)
     assert (build_of(old)["status"], build_of(old)["slot_no"]) == ("previous", None)
     assert reg.resolve("risk", "eu-m001").json()["build"]["build_id"] == new and reg.audit_events() == events

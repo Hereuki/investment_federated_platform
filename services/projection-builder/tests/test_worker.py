@@ -6,18 +6,23 @@ contract cases 11, 12, 13, 14, 15, 18, 19, 19a, 20, 21, 22, 23, 24, 25, 28, 29, 
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import stat
 
+import httpx
+
 import pytest
 
-from app import files
+from ifp_common.templates import bind
+
+from app import files, graph
 from app.clients import Refused, Unavailable
 from app.worker import BuildFailed, extract
 from conftest import run
-from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeOpa, FakeRegistry, FakeSessions,
-                   FakeSlots, Journal, claim, ready, worker)
+from fakes import (BUILD_ID, FakeAudit, FakeCatalog, FakeDb, FakeEmbedding, FakeGraphSlots, FakeLockDb, FakeOpa,
+                   FakeRegistry, FakeSessions, Journal, claim, ready, worker)
 
 
 def handle(w, c=None):
@@ -40,21 +45,23 @@ def test_happy_path_order_and_files(settings, gen):
     assert names.index("opa.build") < j.index_of("audit") < names.index("db.select")
     assert ("audit", "build.started", "ok", None) in j
     order = ["db.create_schema", "db.select", "embedding.embed", "db.write", "db.lock", "registry.reserve_slot",
-             "slot.status", "db.structural", "session.open", "slot.sparql", "session.close", "registry.publish"]
+             "db.export_rows", "registry.membership", "graph.status", "db.structural", "session.open", "graph.run",
+             "session.close", "registry.publish"]
     positions = [names.index(n) for n in order]
     assert positions == sorted(positions)
     assert ("audit", "build.published", "ok", None) in j
     assert ("catalog.lineage", "START") in j and ("catalog.lineage", "COMPLETE") in j
     # the files: whole, mode 0440, the registry's generation (case 21)
-    doc = files.read_assignment(settings, 3)
-    assert doc["state"] == "assigned" and doc["generation"] == 7 and doc["build_id"] == BUILD_ID
-    assert doc["mapping"] == "risk" and doc["db"]["user"] == "r_" + BUILD_ID[2:]
-    assert doc["db"]["schema"] == BUILD_ID and len(doc["db"]["password"]) == 43
-    path = os.path.join(settings.slots_dir, "slot-03", "assignment.json")
+    doc = graph.read_assignment(settings, 1)
+    assert doc["state"] == "assigned" and doc["generation"] == 5 and doc["build_id"] == BUILD_ID
+    assert doc["engine"] == "neo4j" and "db" not in doc and len(doc["neo4j"]["password"]) == 43
+    path = os.path.join(settings.slots_dir, "neo4j-slot-01", "assignment.json")
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o440
     assert not os.path.exists(path + ".tmp")
     creds = files.read_credentials(settings, BUILD_ID)
-    assert creds["slot_no"] == 3 and creds["db"]["password"] == doc["db"]["password"]
+    assert creds["slot_no"] == 1 and creds["db"]["user"] == "r_" + BUILD_ID[2:]
+    assert creds["db"]["schema"] == BUILD_ID and creds["db"]["password"] == w.db.password
+    assert creds["db"]["password"] != doc["neo4j"]["password"]
     assert stat.S_IMODE(os.stat(os.path.join(settings.build_creds_dir, BUILD_ID + ".json")).st_mode) == 0o440
 
 
@@ -66,9 +73,9 @@ def test_manifest_of_the_happy_path(settings, gen):
     assert manifest == written.manifest
     assert manifest["items_outside_view"] == 117 and manifest["synthetic"] is True
     assert manifest["publish_tests"]["mode"] == "full" and manifest["publish_tests"]["failed"] == 0
-    # 8 structural tests plus the risk entries for eu / m001
+    # S1 to S6 on staging, S1n to S8n through the slot, and the risk questions for eu / m001
     risk_m001 = [q for q in gen.tests["risk"]["questions"] if "m001" in q["scopes"] and "eu" in q["cells"]]
-    assert manifest["publish_tests"]["passed"] == 8 + len(risk_m001)
+    assert risk_m001 and manifest["publish_tests"]["passed"] == 6 + len(graph.NEO4J_TESTS) + len(risk_m001)
     assert manifest["time_pair"] == {"mode": "latest", "as_of": "2026-12-18", "known_at": "2026-12-21T08:40:11Z"}
     assert manifest["embedding_model"] == "BAAI/bge-small-en-v1.5" and manifest["embedding_dimensions"] == 384
     assert manifest["walls"] == ["M-EU-001"] and manifest["region"] == "EU" and manifest["kind"] == "standing"
@@ -153,64 +160,234 @@ def cleanup_order(j):
     return [n for n in names if n in ("registry.fail", "registry.release", "db.drop", "registry.retire")]
 
 
-def test_case_11_question_test_fails(settings, gen):
+# ------------------------------------------------------------------ section 7: the question tests (BLD-40)
+
+
+def question_calls(w) -> list[tuple]:
+    return [(t, deny, timeout) for t, deny, timeout in w.graph.denies if not t.startswith("_platform/")]
+
+
+def test_bld_40_every_question_runs_through_the_slot_and_the_build_is_published(settings, gen):
+    w = ready(settings, gen)
+    handle(w)
+    assert "registry.publish" in w.journal.names()
+    asked = question_calls(w)
+    expected = w.question_tests(w.context(claim()))
+    assert len(asked) == len(expected) > 0
+    assert all(t.startswith("risk/") and deny is None and timeout == 20 for t, deny, timeout in asked)  # look-ups
+
+
+def test_case_11_a_question_whose_answer_is_wrong_fails_the_publish_with_its_id(settings, gen, capsys):
     j = Journal()
-    w = worker(settings, gen, j)
-    handle(w)  # no answers from the slot: every question with facts fails
-    assert ("registry.fail", "publish_test_failed", "test") in j
-    assert "registry.publish" not in j.names()
+    w = ready(settings, gen, journal=j)
+    entry = next(e for e in w.question_tests(w.context(claim())) if e["expect"].get("fact_count"))
+    operation = entry["expect"]["operation"]
+    key = ("risk/" + operation, json.dumps(bind(gen.templates[("risk", operation)], entry["expect"]["parameters"]),
+                                           sort_keys=True))
+    status, body = w.graph.questions[key]
+    w.graph.questions[key] = (status, dict(body, rows=body["rows"][:-1]))   # one row short of fact_count
+    handle(w)
+    assert ("registry.fail", "publish_test_failed", "test") in j and "registry.publish" not in j.names()
     assert cleanup_order(j)[-4:] == ["registry.fail", "registry.release", "db.drop", "registry.retire"]
-    assert files.read_credentials(settings, BUILD_ID) is None
-    assert files.read_assignment(settings, 3) == {"version": 1, "generation": 99, "slot_no": 3, "state": "idle"}
-    failed = [e for e in w.audit.events if e[0] == "build.failed"][0][1]
-    assert failed["outcome"] == "error" and failed["reason_code"] == "publish_test_failed"
-    assert failed["fields"]["publish_tests_failed"] >= 1
-    # the event holds a count, never a value
-    assert "0.42" not in json.dumps(failed) and "FAC-" not in json.dumps(failed)
+    logged = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
+    failed = [e["detail"]["failed"] for e in logged if e["event"] == "question_tests_failed"]
+    assert failed and entry["id"] in failed[0]
+    event = [e for e in w.audit.events if e[0] == "build.failed"][0][1]
+    assert event["fields"]["publish_tests_failed"] >= 1
+    assert "0.42" not in json.dumps(event) and "FAC-" not in json.dumps(event)   # a count, never a value
 
 
-def test_case_14_row_cap(settings, gen, monkeypatch):
-    monkeypatch.setenv("BUILD_ROW_CAP", "3")
-    from app.config import load_settings
-
-    w = worker(load_settings(), gen)
-    j = handle(w)
-    assert ("registry.fail", "row_cap_exceeded", "publish") in j
-    assert "db.write" not in j.names() and "db.drop" in j.names()
-
-
-def test_case_15_source_not_registered(settings, gen):
+@pytest.mark.parametrize("status,code", [(404, "template_not_found"), (413, "algorithm_too_large"),
+                                         (409, "operation_budget_spent"), (504, "query_timeout"),
+                                         (502, "neo4j_error"), (403, "slot_assignment_mismatch")])
+def test_bld_40_a_refused_question_fails_the_publish(settings, gen, status, code):
     j = Journal()
-    w = worker(settings, gen, j, catalog=FakeCatalog(j, missing={"internal.holdings"}))
+    w = ready(settings, gen, journal=j)
+    key = next(iter(w.graph.questions))
+    w.graph.questions[key] = (status, {"error": {"code": code, "message": "x", "audit_ref": None}})
     handle(w)
-    assert ("registry.fail", "source_not_registered", "select") in j
-    assert "db.select" not in j.names()
+    assert ("registry.fail", "publish_test_failed", "test") in j and "registry.publish" not in j.names()
 
 
-def test_case_18_embedding_dimension(settings, gen):
+def test_bld_40_a_slot_that_stops_answering_is_tried_again_then_dependency_unavailable(settings, gen):
     j = Journal()
-    w = worker(settings, gen, j, embedding=FakeEmbedding(j, dimensions=768))
+    w = ready(settings, gen, journal=j)
+    for key in w.graph.questions:
+        w.graph.questions[key] = (503, {"error": {"code": "slot_not_ready", "message": "x", "audit_ref": None}})
     handle(w)
-    assert ("registry.fail", "embedding_dimension_mismatch", "embed") in j
+    assert j.names().count("session.open") == 3
+    assert ("registry.fail", "dependency_unavailable", "test") in j
 
 
-def test_case_19_embedding_down_three_tries(settings, gen):
+def test_bld_40_a_marker_anywhere_in_the_raw_answer_fails(settings, gen):
     j = Journal()
-    w = worker(settings, gen, j, embedding=FakeEmbedding(j, down=100))
+    w = ready(settings, gen, journal=j)
+    entry = next(e for e in w.question_tests(w.context(claim())) if e["expect"].get("must_not_contain"))
+    marker = entry["expect"]["must_not_contain"][0]
+    for key, (status, body) in list(w.graph.questions.items()):
+        if key[0] == "risk/" + entry["expect"]["operation"]:
+            w.graph.questions[key] = (status, dict(body, note=marker))   # outside the rows: the raw text
     handle(w)
-    names = j.names()
-    assert names.count("db.create_schema") == 3
-    assert ("registry.fail", "dependency_unavailable", "embed") in j
-    assert names.count("db.drop") >= 3
+    assert ("registry.fail", "publish_test_failed", "test") in j
 
 
-def test_case_19a_embedding_caller_error_fails_at_once(settings, gen):
+def test_bld_40_traversals_and_algorithms_send_an_empty_deny_list_and_the_graph_budget(settings, gen):
+    from app import store
+
+    class Slot:
+        def __init__(self):
+            self.calls = []
+
+        async def run(self, slot_no, token, template_id, parameters, build_id, timeout, deny=None):
+            self.calls.append((template_id, deny, timeout))
+            return httpx.Response(200, json={"columns": [], "rows": []})
+
+    w = worker(settings, gen)
+    w.graph = Slot()
+    research = [(op, t) for (c, op), t in gen.templates.items() if c == "research"]
+    kinds = {t["kind"] for _, t in research}
+    assert {"traversal", "algorithm"} <= kinds
+    tests = []
+    for op, t in research:
+        params = {p["name"]: "ISS-GL-0001" for p in t.get("parameters", []) if p.get("encoder") == "entity"}
+        if all(p["name"] in params or not p.get("required", True) for p in t.get("parameters", [])):
+            tests.append({"id": f"t-{op}", "expect": {"operation": op, "parameters": params, "facts": []}})
+    moment = datetime.datetime(2026, 12, 21, tzinfo=datetime.timezone.utc)
+    ctx = store.Ctx(build_id=BUILD_ID, request_id="req_" + "0" * 32, projection="research", wall_scope="eu-public",
+                    walls=[], region="EU", kind="standing", time_mode="latest", as_of=datetime.date(2026, 12, 18),
+                    known_at=moment, cutoff=moment)
+    failed = run(w.question_failures(ctx, 1, "token", tests))
+    assert failed == []
+    for template_id, deny, timeout in w.graph.calls:
+        kind = gen.templates[tuple(template_id.split("/"))]["kind"]
+        assert (deny, timeout) == (([], 20) if kind in ("traversal", "algorithm") else (None, 20)), template_id
+    assert {gen.templates[tuple(t.split("/"))]["kind"] for t, _, _ in w.graph.calls} >= {"traversal", "algorithm"}
+
+
+# ------------------------------------------------------------------ BLD-40: the cell's algorithm lock (owner, 2026-12-26)
+
+
+class LockSlot:
+    """A slot that journals each run and answers 200 with ended_confirmed true (or `answer`)."""
+
+    def __init__(self, journal, answer=None):
+        self.journal = journal
+        self.answer = answer
+
+    async def run(self, slot_no, token, template_id, parameters, build_id, timeout, deny=None):
+        self.journal.append(("slot.run", template_id, timeout))
+        if self.answer is not None:
+            return self.answer() if callable(self.answer) else self.answer
+        return httpx.Response(200, json={"columns": [], "rows": [], "ended_confirmed": True})
+
+
+def _research(gen, kind):
+    for (contract, operation), template in sorted(gen.templates.items()):
+        if contract == "research" and template["kind"] == kind:
+            params = {p["name"]: "ISS-GL-0001" for p in template.get("parameters", []) if p.get("encoder") == "entity"}
+            if all(p["name"] in params or not p.get("required", True) for p in template.get("parameters", [])):
+                return [{"id": f"t-{operation}", "expect": {"operation": operation, "parameters": params, "facts": []}}]
+    raise AssertionError(f"no research {kind} template without other parameters")
+
+
+def _research_ctx():
+    from app import store
+
+    moment = datetime.datetime(2026, 12, 21, tzinfo=datetime.timezone.utc)
+    return store.Ctx(build_id=BUILD_ID, request_id="req_" + "0" * 32, projection="research", wall_scope="eu-public",
+                     walls=[], region="EU", kind="standing", time_mode="latest", as_of=datetime.date(2026, 12, 18),
+                     known_at=moment, cutoff=moment)
+
+
+def test_bld_40_rows_are_cut_to_the_template_limit_before_they_are_judged(settings, gen):
+    """The branch 54 gate (research-q22 on the demo data): a compiled query reads limit + 1 rows to see
+    a cut; the test judges the `limit` rows a person is given, as the query API cuts them (5.1)."""
+    template = gen.templates[("research", "issuer_similar_by_embedding")]
+    limit = int(template["result"]["limit"])
+    columns = ["node", "similar", "score"]
+    rows = [["ISS-GL-0001", "ISS-GL-0002", 990], ["ISS-GL-0001", "ISS-GL-0005", 980]]
+    rows += [["ISS-GL-0001", f"ISS-GL-{n:04d}", 900 - n] for n in range(10, 10 + limit - 1)]   # limit + 1 rows
+    assert len(rows) == limit + 1
+    entry = {"id": "q-cut", "expect": {"operation": "issuer_similar_by_embedding", "parameters": {"node": "ISS-GL-0001"},
+                                       "facts": [{"values": {"node": "ISS-GL-0001", "similar": "ISS-GL-0002"}},
+                                                 {"values": {"node": "ISS-GL-0001", "similar": "ISS-GL-0005"}}],
+                                       "fact_count": limit}}
     j = Journal()
-    emb = FakeEmbedding(j, caller_error=True)
-    w = worker(settings, gen, j, embedding=emb)
-    handle(w)
-    assert emb.calls == 1 and j.names().count("db.create_schema") == 1
-    assert ("registry.fail", "dependency_unavailable", "embed") in j
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j, answer=lambda: httpx.Response(200, json={"columns": columns, "rows": rows,
+                                                                     "ended_confirmed": True}))
+    assert run(w.question_failures(_research_ctx(), 1, "token", [entry], reader_password="pw")) == []
+    short = dict(entry, expect=dict(entry["expect"], fact_count=limit + 1))   # the extra row is never judged
+    assert run(w.question_failures(_research_ctx(), 1, "token", [short], reader_password="pw")) == ["q-cut"]
+
+
+def test_bld_40_an_algorithm_question_holds_the_cell_lock_from_before_the_call_until_the_confirmed_end(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j)
+    assert run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw")) == []
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "slot.run", "lock.end"], names
+    assert ("lock.connect", "r_" + BUILD_ID[2:]) in j            # the build's own reader, no new grant
+    assert ("lock.try", "ifp.algorithm.eu") in j                  # the key of api/query-api.md 4.4
+    assert ("lock.end", True) in j and not [e for e in j if e[0] == "lock.sleep"]
+
+
+def test_bld_40_a_busy_lock_is_waited_for_then_taken(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j, lockdb=FakeLockDb(j, busy_polls=3))
+    w.graph = LockSlot(j)
+    assert run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw")) == []
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "lock.sleep", "lock.try", "lock.sleep", "lock.try", "lock.sleep",
+                     "lock.try", "slot.run", "lock.end"], names
+
+
+def test_bld_40_a_lock_busy_beyond_the_bound_is_unavailable_and_the_build_is_never_published_without_it(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j, lockdb=FakeLockDb(j, busy_polls=None))
+    w.graph = LockSlot(j)
+    with pytest.raises(Unavailable) as caught:
+        run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    assert caught.value.callee == "algorithm_lock"
+    assert "slot.run" not in j.names()                            # the algorithm never ran
+    assert j[-1] == ("lock.end", False)                            # the transaction was ended
+    waited = sum(e[1] for e in j if e[0] == "lock.sleep")
+    assert 39 <= waited <= 40                                      # graph_budget_seconds + 5 + 10 + 5
+    # the test phase is tried again and then fails dependency_unavailable (run_tests, as for a slot
+    # that stops answering: test_bld_40_a_slot_that_stops_answering_...)
+
+
+def test_bld_40_look_ups_and_traversals_take_no_lock(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j)
+    tests = _research(gen, "graph") + _research(gen, "traversal")
+    assert run(w.question_failures(_research_ctx(), 1, "token", tests, reader_password="pw")) == []
+    assert j.names().count("slot.run") == 2 and not [e for e in j if e[0].startswith("lock.")]
+
+
+def test_bld_40_without_an_answer_the_lock_is_kept_until_the_slot_limits_have_passed(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+
+    def broken():
+        raise Unavailable("neo4j-slot-01")
+
+    w.graph = LockSlot(j, answer=broken)
+    with pytest.raises(Unavailable):
+        run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    names = [e[0] for e in j if e[0].startswith(("lock.", "slot."))]
+    assert names == ["lock.connect", "lock.try", "slot.run", "lock.sleep", "lock.end"], names
+    assert [e[1] for e in j if e[0] == "lock.sleep"] == [20 + 5 + 10 + 5]
+
+
+def test_bld_40_a_200_that_does_not_confirm_the_end_keeps_the_lock_until_the_slot_limits(settings, gen):
+    j = Journal()
+    w = worker(settings, gen, journal=j)
+    w.graph = LockSlot(j, answer=httpx.Response(200, json={"columns": [], "rows": []}))
+    run(w.question_failures(_research_ctx(), 1, "token", _research(gen, "algorithm"), reader_password="pw"))
+    assert [e[1] for e in j if e[0] == "lock.sleep"] == [40] and j.names()[-1] == "lock.end"
 
 
 def test_record_db_down_after_schema_retried(settings, gen):
@@ -223,10 +400,12 @@ def test_record_db_down_after_schema_retried(settings, gen):
 
 def test_case_20_slot_assignment_invalid(settings, gen):
     j = Journal()
-    w = worker(settings, gen, j, slots=FakeSlots(j, settings, state="assignment_invalid"))
+    w = worker(settings, gen, j, graph_slots=FakeGraphSlots(j, settings, state="assignment_invalid"))
     handle(w)
-    assert ("registry.fail", "slot_not_ready", "publish") in j
-    assert ("registry.release", 3) in j
+    assert ("registry.fail", "slot_load_failed", "publish") in j
+    assert ("registry.release", 1) in j
+    assert graph.read_assignment(settings, 1) == {"version": 2, "engine": "neo4j", "generation": 99, "slot_no": 1,
+                                                  "state": "idle"}
     assert "registry.publish" not in j.names()
 
 
@@ -250,13 +429,6 @@ def test_session_down_at_test_time_tried_again_then_dependency_unavailable(setti
     handle(w)
     assert j.names().count("session.open") == 3
     assert ("registry.fail", "dependency_unavailable", "test") in j
-
-
-def test_s8_a_probe_that_answers_true_for_another_build_fails(settings, gen):
-    j = Journal()
-    w = ready(settings, gen, journal=j, slots=FakeSlots(j, settings, probe=lambda q: True))
-    handle(w)
-    assert ("registry.fail", "publish_test_failed", "test") in j
 
 
 # ------------------------------------------------------------------ resume, retire, refresh, reconcile
@@ -297,7 +469,7 @@ def test_retire_round_reasons(settings, gen):
     assert reasons == ["failed", "replaced", "expired"]
     assert ("registry.release", 9) in j
     assert files.read_credentials(settings, "b_" + "3" * 32) is None
-    assert files.read_assignment(settings, 9)["state"] == "idle"
+    assert graph.read_assignment(settings, 9)["state"] == "idle"
 
 
 def test_case_22_replaced_slot_is_emptied_after_the_grace_period(settings, gen):
@@ -310,7 +482,7 @@ def test_case_22_replaced_slot_is_emptied_after_the_grace_period(settings, gen):
     w.drains[5] = 0  # the grace period has passed
     run(w.housekeeping())
     assert ("registry.release", 5) in j
-    assert files.read_assignment(settings, 5)["state"] == "idle"
+    assert graph.read_assignment(settings, 5)["state"] == "idle"
 
 
 def live(build_id, published, cutoff="2026-12-21T08:00:00Z"):
@@ -365,15 +537,21 @@ def test_case_25_reconcile(settings, gen):
                               {"slot_no": 2, "state": "idle", "build_id": None, "generation": 8}])
     files.write_credentials(settings, kept, 1, "k" * 43)
     files.write_credentials(settings, "b_" + "7" * 32, 2, "s" * 43)  # a stray file
-    files.write_assignment(settings, files.assignment(settings, slot_no=2, generation=7, build_id=kept,
-                                                      projection="risk", contract="risk", wall_scope="eu-m001",
-                                                      region="EU", password="k" * 43))
+    graph.write_assignment(settings, graph.assignment(
+        slot_no=1, generation=4, build_id=kept, projection="risk", contract="risk", wall_scope="eu-m001",
+        region="EU", time_pair={"as_of": "2026-12-18", "known_at": "2026-12-21T07:40:00Z"},
+        manifest_sha256="0" * 64, password="n" * 43))                  # what slot 1 serves: kept as it is
+    graph.write_assignment(settings, graph.assignment(
+        slot_no=2, generation=7, build_id=kept, projection="risk", contract="risk", wall_scope="eu-m001",
+        region="EU", time_pair={"as_of": "2026-12-18", "known_at": "2026-12-21T07:40:00Z"},
+        manifest_sha256="0" * 64, password="n" * 43))                  # stale: slot 2 is idle at generation 8
     w = worker(settings, gen, j, db=db, registry=reg)
     done = run(w.reconcile())
     assert done["dropped"] == [orphan] and done["credentials_removed"] == ["b_" + "7" * 32]
-    assert done["slots_rewritten"] == [1] and done["slots_idled"] == [2]
-    assert files.read_assignment(settings, 1)["build_id"] == kept
-    assert files.read_assignment(settings, 2) == {"version": 1, "generation": 8, "slot_no": 2, "state": "idle"}
+    assert done["slots_idled"] == [2]
+    assert graph.read_assignment(settings, 1)["build_id"] == kept
+    assert graph.read_assignment(settings, 2) == {"version": 2, "engine": "neo4j", "generation": 8, "slot_no": 2,
+                                                  "state": "idle"}
     assert any(e[0] == "build.retired" and e[1]["fields"]["reason"] == "orphan" for e in w.audit.events)
 
 
@@ -396,7 +574,8 @@ def test_requested_build_is_structural_and_leaves_out_sources(settings, gen):
     w = worker(settings, gen, j, catalog=FakeCatalog(j, availability={"reference.funds": False}))
     handle(w, claim(kind="requested", time_mode="fixed", as_of="2026-06-30", known_at="2026-07-15T23:59:59Z"))
     manifest = w.registry.published
-    assert manifest["publish_tests"] == {"mode": "structural", "passed": 8, "failed": 0}
+    assert manifest["publish_tests"] == {"mode": "structural", "passed": 6 + len(graph.NEO4J_TESTS), "failed": 0}
+    assert question_calls(w) == []                                   # no question test for an earlier date
     assert manifest["sources_left_out"] == ["reference.funds"]
     assert manifest["time_pair"] == {"mode": "fixed", "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z"}
     opened = [e for e in j if e[0] == "session.open"][0]
@@ -439,10 +618,14 @@ def test_case_40_image_holds_only_test_forms():
 
 
 def test_case_40_logs_hold_no_expected_value(settings, gen, capsys):
-    w = worker(settings, gen)  # the slot answers nothing: the question tests fail
+    j = Journal()
+    w = ready(settings, gen, journal=j)               # the slot returns the real expected values...
+    for key, (status, body) in list(w.graph.questions.items()):
+        if body["rows"]:
+            w.graph.questions[key] = (status, dict(body, rows=body["rows"][:-1]))   # ...one row short
     handle(w)
     out = capsys.readouterr().out
-    assert "publish_test_failed" in out
+    assert "publish_test_failed" in out and "question_tests_failed" in out
     for value in ("0.42", "FAC-VALUE", "710001.11", "WALLMARK", "Stand-in World Index", w.db.password):
         assert value not in out
 

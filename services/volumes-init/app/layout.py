@@ -4,7 +4,7 @@ Sources: docs/contracts/topology.yaml (the volumes, and "prepared_by: volumes-in
 docs/contracts/tokens.md, sections 1.3 and 1.4 (who has a key folder).
 
 Compose mounts sub-paths of these volumes into the services (for example keys/private/portal
-or slots/slot-03). A sub-path must exist before a container that mounts it can start. That is
+or slots/neo4j-slot-03). A sub-path must exist before a container that mounts it can start. That is
 why this job makes every folder first.
 """
 
@@ -44,7 +44,9 @@ OPEN = 0o755  # everybody in the container may list and read; only the owner wri
 GROUP = 0o750  # the owner writes, its group reads
 CLOSED = 0o700  # only the owner
 
-MAX_SLOTS = 99  # slot folders are slot-01 ... slot-99
+MAX_SLOTS = 99  # slot folders are neo4j-slot-01 ... neo4j-slot-99
+STEWARD_COPIES = ("steward-ro-copy", "steward-allwalls-copy")
+STEWARD_INSTANCES = ("a", "b")
 
 
 @dataclass(frozen=True)
@@ -58,13 +60,16 @@ def mounts(scope: str) -> tuple[str, ...]:
     if scope == "global":
         return ("models", "global-ref")
     if scope == "cell":
-        return ("keys", "slots", "build-creds", "landing", "audit-anchor", "status")
+        # steward-ro-copy and steward-allwalls-copy: the two steward copies (api/jobs.md 2; in
+        # the default start from branch 53).
+        return ("keys", "slots", "build-creds", "landing", "audit-anchor", "status",
+                "steward-ro-copy", "steward-allwalls-copy")
     raise ValueError("scope must be global or cell")
 
 
-def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_slots: int = 0) -> list[Folder]:
+def folders(scope: str, identities: tuple[str, ...] = (), graph_slots: int = 10) -> list[Folder]:
     """Every folder this job makes, parents before children. The mount points come first.
-    graph_slots (from branch 44; topology.md 9.4): the folders neo4j-slot-<nn> of the Neo4j pool."""
+    graph_slots: the folders neo4j-slot-<nn> of the slot pool (topology.md 9.4)."""
     if scope == "global":
         return [
             Folder("models", OPEN),
@@ -74,8 +79,6 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_
         ]
     if scope != "cell":
         raise ValueError("scope must be global or cell")
-    if not 1 <= slots <= MAX_SLOTS:
-        raise ValueError(f"slots must be a whole number from 1 to {MAX_SLOTS}")
     if not 0 <= graph_slots <= MAX_SLOTS:
         raise ValueError(f"graph slots must be a whole number from 0 to {MAX_SLOTS}")
     if not identities:
@@ -86,7 +89,6 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_
     result += [Folder("keys/public", OPEN)]
     result += [Folder(f"keys/public/{name}", OPEN) for name in PUBLIC_KEY_FOLDERS]
     result += [Folder("slots", GROUP)]
-    result += [Folder(f"slots/slot-{number:02d}", GROUP) for number in range(1, slots + 1)]
     result += [Folder(f"slots/neo4j-slot-{number:02d}", GROUP) for number in range(1, graph_slots + 1)]
     result += [
         Folder("build-creds", GROUP),  # holds database passwords of the live builds
@@ -94,4 +96,9 @@ def folders(scope: str, slots: int = 0, identities: tuple[str, ...] = (), graph_
         Folder("audit-anchor", CLOSED),
         Folder("status", OPEN),
     ]
+    # The steward copies (api/jobs.md 2): the loader writes into the sub-path of the older copy,
+    # each instance mounts its own (a/ or b/) read-only. A sub-path must exist before a container
+    # mounts it, and the loader refuses to run without both (exit 2).
+    for copy in STEWARD_COPIES:
+        result += [Folder(copy, GROUP)] + [Folder(f"{copy}/{instance}", GROUP) for instance in STEWARD_INSTANCES]
     return result

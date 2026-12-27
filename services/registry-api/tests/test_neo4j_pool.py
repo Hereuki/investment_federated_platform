@@ -1,10 +1,10 @@
-"""Branch 44 (drawing 07) without a database (level L1): the Neo4j pool beside the Ontop pool
-(until branch 54), REGISTRY_ENGINE_<PROJECTION>, the membership record and the
+"""Drawing 07 without a database (level L1): the one pool of Neo4j slots (branch 54; the Ontop
+pool and REGISTRY_ENGINE_<PROJECTION> are gone), the membership record and the
 restricted-membership route (api/registry-api.md 3, 5.3, 5.8, 5.10, 5.13, 5.16, 5.17).
 
-Case ids: docs/test-plans/registry-api.md, REG-19 to REG-33. The L1 cases are REG-25, REG-28,
-REG-29 and REG-30; the route-level halves of the L2 cases are named "..._l1_...". The SQL runs
-against a real PostgreSQL in l2/tests/test_neo4j_pool.py.
+Case ids: docs/test-plans/registry-api.md, REG-19, REG-22, REG-23, REG-26 to REG-33. The L1 cases
+are REG-28, REG-29 and REG-30; the route-level halves of the L2 cases are named "..._l1_...". The
+SQL runs against a real PostgreSQL in l2/tests/test_neo4j_pool.py and l2/tests/test_one_pool.py.
 """
 
 import asyncio
@@ -17,13 +17,15 @@ import pytest
 from ifp_common.errors import IfpError
 
 from app import repo, views
-from app.config import ENGINES, load_settings
+from app.config import load_settings
 
 from conftest import IDENTITIES, error_code
 from test_api import BUILD, T0, build_row, request_row, returns
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MIGRATION = os.path.join(os.path.dirname(HERE), "migrations", "0002_neo4j_pool_and_membership.sql")
+MIGRATIONS = os.path.join(os.path.dirname(HERE), "migrations")
+MIGRATION = os.path.join(MIGRATIONS, "0002_neo4j_pool_and_membership.sql")
+ONE_POOL = os.path.join(MIGRATIONS, "0003_one_pool.sql")
 OTHER_BUILD = "b_" + "1" * 32
 IDS = ["HLD-1", "ISS-GL-0042", "PRT-EU-M001"]
 QUERY_APIS = ("query-api", "systems-query", "xregion-query")
@@ -48,60 +50,17 @@ def membership_body(ids=IDS, **changes):
     return body
 
 
-def with_engine(monkeypatch, parts, projection="risk", value="both"):
-    monkeypatch.setenv(f"REGISTRY_ENGINE_{projection.upper()}", value)
-    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", "2")
-    parts[0].settings = load_settings()
+# ------------------------------------------------------------------ the one pool (REG-19)
 
 
-# ------------------------------------------------------------------ settings (REG-25)
-
-
-def test_reg_25_the_defaults_no_neo4j_pool_every_engine_ontop():
-    settings = load_settings()
-    assert settings.registry_graph_slot_count == 0
-    for projection in ("research", "risk", "client", "trading", "ops"):
-        assert settings.engine_of(projection) == "ontop" and settings.engines_of(projection) == ("ontop",)
-    assert settings.engines_of("unknown") == ("ontop",)
-
-
-@pytest.mark.parametrize("value", ["ontop", "both", "neo4j"])
-def test_reg_25_the_engine_of_a_projection_names_its_pools(monkeypatch, value):
-    monkeypatch.setenv("REGISTRY_ENGINE_RESEARCH", value)
-    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", "2")
-    settings = load_settings()
-    assert settings.engines_of("research") == ENGINES[value] and settings.engines_of("risk") == ("ontop",)
-
-
-@pytest.mark.parametrize("name,value", [("REGISTRY_ENGINE_RISK", "graph"), ("REGISTRY_ENGINE_OPS", "Neo4j"),
-                                        ("REGISTRY_GRAPH_SLOT_COUNT", "100"), ("REGISTRY_GRAPH_SLOT_COUNT", "-1")])
-def test_reg_25_an_unknown_engine_or_pool_size_stops_the_start(monkeypatch, name, value):
-    from ifp_common.settings import SettingsError
-
-    monkeypatch.setenv(name, value)
-    with pytest.raises(SettingsError) as stopped:
-        load_settings()
-    assert name in stopped.value.message
-
-
-@pytest.mark.parametrize("value", ["both", "neo4j"])
-def test_reg_25_both_or_neo4j_without_a_neo4j_pool_stops_the_start(monkeypatch, value):
-    from ifp_common.settings import SettingsError
-
-    monkeypatch.setenv("REGISTRY_ENGINE_TRADING", value)
-    with pytest.raises(SettingsError) as stopped:
-        load_settings()
-    assert "REGISTRY_ENGINE_TRADING" in stopped.value.message and "REGISTRY_GRAPH_SLOT_COUNT" in stopped.value.message
-
-
-def test_reg_19_l1_the_start_seeds_both_pools_and_refuses_a_smaller_neo4j_pool(monkeypatch):
+def test_reg_19_l1_the_start_seeds_one_pool_and_refuses_a_database_with_more_slots(monkeypatch):
     from app import startup
 
     calls = []
 
     class Connection:
-        def __init__(self, highest, highest_graph):
-            self.answers = [highest, highest_graph]
+        def __init__(self, highest):
+            self.highest = highest
 
         def __enter__(self):
             return self
@@ -111,139 +70,142 @@ def test_reg_19_l1_the_start_seeds_both_pools_and_refuses_a_smaller_neo4j_pool(m
 
         def execute(self, statement, params=None):
             calls.append((statement, params))
-            if statement in (startup.HIGHEST_SLOT, startup.HIGHEST_GRAPH_SLOT):
-                value = self.answers.pop(0)
-                return type("R", (), {"fetchone": lambda self_: (value,)})()
+            if statement == startup.HIGHEST_SLOT:
+                return type("R", (), {"fetchone": lambda self_: (self.highest,)})()
             return None
 
-    monkeypatch.setenv("REGISTRY_GRAPH_SLOT_COUNT", "2")
-    monkeypatch.setattr(startup.psycopg, "connect", lambda **kw: Connection(10, 2))
+    monkeypatch.setattr(startup.psycopg, "connect", lambda **kw: Connection(10))
     startup.seed(load_settings())
     assert [p for s, p in calls if s == startup.SEED_SLOTS][0][1] == 10
-    assert [p for s, p in calls if s == startup.SEED_GRAPH_SLOTS][0][1] == 2
-    assert "'neo4j'" in startup.SEED_GRAPH_SLOTS and "(pool, slot_no)" in startup.SEED_GRAPH_SLOTS
-    monkeypatch.setattr(startup.psycopg, "connect", lambda **kw: Connection(10, 4))
+    assert "pool" not in startup.SEED_SLOTS and "ON CONFLICT (slot_no)" in startup.SEED_SLOTS
+    monkeypatch.setattr(startup.psycopg, "connect", lambda **kw: Connection(12))
     with pytest.raises(startup.StartProblem) as stopped:
         startup.seed(load_settings())
-    assert "REGISTRY_GRAPH_SLOT_COUNT" in stopped.value.message
+    assert "REGISTRY_SLOT_COUNT" in stopped.value.message
 
 
-# ------------------------------------------------------------------ the pools (route halves of REG-19 to REG-23)
-
-
-def test_reg_19_l1_the_slots_of_both_pools_are_listed_with_their_pool(call, rows):
-    rows(slots=[{"pool": "ontop", "slot_no": 3, "state": "assigned", "build_id": BUILD, "generation": 17,
-                 "updated_at": T0, "build_walls": ["M-EU-001"]},
-                {"pool": "neo4j", "slot_no": 1, "state": "idle", "build_id": None, "generation": 0,
-                 "updated_at": T0, "build_walls": None}])
+def test_reg_19_l1_the_slots_are_listed_as_neo4j_slots_without_a_pool(call, rows):
+    rows(slots=[{"slot_no": 1, "state": "idle", "build_id": None, "generation": 0,
+                 "updated_at": T0, "build_walls": None},
+                {"slot_no": 3, "state": "assigned", "build_id": BUILD, "generation": 17,
+                 "updated_at": T0, "build_walls": ["M-EU-001"]}])
     response = call.request("projection-builder", "GET", "/v1/slots")
     assert response.status_code == 200
-    assert [(i["pool"], i["slot_identity"]) for i in response.json()["items"]] == [("ontop", "ontop-slot-03"),
-                                                                                  ("neo4j", "neo4j-slot-01")]
-    assert repo.slots.calls[0][0][1] is None
-    call.request("projection-builder", "GET", "/v1/slots", params={"pool": "neo4j"})
-    assert repo.slots.calls[1][0][1] == "neo4j"
-    wrong = call.request("projection-builder", "GET", "/v1/slots", params={"pool": "graph"})
+    items = response.json()["items"]
+    assert [i["slot_identity"] for i in items] == ["neo4j-slot-01", "neo4j-slot-03"]
+    assert all("pool" not in item for item in items)
+    wrong = call.request("projection-builder", "GET", "/v1/slots", params={"pool": "neo4j"})
     assert error_code(wrong) == "validation_failed"
 
 
-def test_reg_19_l1_a_neo4j_slot_outside_the_wall_scope_shows_no_build(call, rows):
-    rows(slots=[{"pool": "neo4j", "slot_no": 1, "state": "assigned", "build_id": BUILD, "generation": 3,
+def test_reg_19_l1_a_slot_outside_the_wall_scope_shows_no_build(call, rows):
+    rows(slots=[{"slot_no": 1, "state": "assigned", "build_id": BUILD, "generation": 3,
                  "updated_at": T0, "build_walls": ["M-EU-002"]}])
     response = call.request("oversight-service", "GET", "/v1/slots", params={"wall_scope": "eu-m001"})
     assert response.status_code == 200 and response.json()["items"][0]["build_id"] is None
 
 
-@pytest.mark.parametrize("body,pool", [({}, "ontop"), (None, "ontop"), ({"pool": "ontop"}, "ontop"),
-                                       ({"pool": "neo4j"}, "neo4j")])
-def test_reg_20_l1_a_slot_is_reserved_in_the_pool_named(call, rows, body, pool, monkeypatch, parts):
-    with_engine(monkeypatch, parts)
+@pytest.mark.parametrize("body", [{}, None])
+def test_reg_19_l1_a_slot_is_reserved_without_a_pool(call, rows, body):
     rows(reserve_slot={"slot_no": 1, "generation": 4})
     response = call.request("projection-builder", "POST", f"/v1/builds/{BUILD}/reserve-slot", json=body)
     assert response.status_code == 200
-    prefix = "neo4j-slot" if pool == "neo4j" else "ontop-slot"
-    assert response.json() == {"pool": pool, "slot_no": 1, "slot_identity": f"{prefix}-01", "generation": 4}
+    assert response.json() == {"slot_no": 1, "slot_identity": "neo4j-slot-01", "generation": 4}
     args = repo.reserve_slot.calls[0][0]
-    assert args[3] == pool and args[4]("risk") == ("ontop", "neo4j")
+    assert args[1] == BUILD and len(args) == 3 and repo.reserve_slot.calls[0][1] == {}
 
 
-@pytest.mark.parametrize("body", [{"pool": "graph"}, {"pool": None}, {"pool": "neo4j", "x": 1}])
-def test_reg_20_l1_an_unknown_pool_is_refused(call, rows, body):
+@pytest.mark.parametrize("body", [{"pool": "neo4j"}, {"pool": "ontop"}, {"x": 1}])
+def test_reg_19_l1_a_body_that_names_a_pool_is_refused(call, rows, body):
     rows(reserve_slot={"slot_no": 1, "generation": 4})
     response = call.request("projection-builder", "POST", f"/v1/builds/{BUILD}/reserve-slot", json=body)
     assert error_code(response) == "validation_failed" and repo.reserve_slot.calls == []
 
 
-def test_reg_20_l1_the_repository_refuses_a_pool_the_projection_does_not_publish_to():
+def test_reg_19_l1_the_repository_gives_a_testing_build_no_second_slot():
     class Cursor:
         async def fetchone(self):
-            return build_row(status="building", slot_no=None, graph_slot_no=None)
+            return build_row(status="testing", slot_no=2)
 
     class Conn:
         async def execute(self, statement, params=()):
             return Cursor()
 
     with pytest.raises(IfpError) as refused:
-        asyncio.run(repo.reserve_slot(Conn(), BUILD, T0, "neo4j", lambda projection: ("ontop",)))
+        asyncio.run(repo.reserve_slot(Conn(), BUILD, T0))
     assert refused.value.code == "build_state_conflict"
 
 
-def test_reg_22_l1_a_neo4j_slot_is_released_with_the_pool_in_the_query(call, rows):
+def test_reg_22_l1_a_slot_is_released_without_a_pool(call, rows):
     rows(release_slot={"slot_no": 2, "generation": 9})
-    response = call.request("projection-builder", "POST", "/v1/slots/2/release", params={"pool": "neo4j"}, json={})
-    assert response.status_code == 200 and response.json() == {"pool": "neo4j", "slot_no": 2, "generation": 9}
-    args = repo.release_slot.calls[0][0]
-    assert args[1] == 2 and args[3] == "neo4j"
-    plain = call.request("projection-builder", "POST", "/v1/slots/3/release", json={})
-    assert plain.json()["pool"] == "ontop"
-    wrong = call.request("projection-builder", "POST", "/v1/slots/3/release", params={"pool": "x"}, json={})
+    response = call.request("projection-builder", "POST", "/v1/slots/2/release", json={})
+    assert response.status_code == 200 and response.json() == {"slot_no": 2, "generation": 9}
+    assert repo.release_slot.calls[0][0][1] == 2
+    wrong = call.request("projection-builder", "POST", "/v1/slots/3/release", params={"pool": "neo4j"}, json={})
     assert error_code(wrong) == "validation_failed"
 
 
-def test_reg_21_l1_the_claim_names_the_engine(call, rows):
+def test_reg_19_l1_the_claim_names_no_engine(call, rows):
     claimed = {"request": request_row(status="claimed", build_id=BUILD), "build_id": BUILD, "walls": ["M-EU-001"],
-               "region": "EU", "engine": "both",
-               "state": {"free_slots": 2, "requested_today": 0, "engine": "both"}, "resumed": False}
+               "region": "EU", "state": {"free_slots": 2, "requested_today": 0}, "resumed": False}
     rows(claim=claimed)
     response = call.request("projection-builder", "POST", "/v1/build-requests/claim", json={})
     assert response.status_code == 200
-    assert response.json()["engine"] == "both" and response.json()["state"]["engine"] == "both"
-    assert repo.claim.calls[0][0][3]("risk") == "ontop"
+    assert "engine" not in response.json() and response.json()["state"] == {"free_slots": 2, "requested_today": 0}
+    assert len(repo.claim.calls[0][0]) == 3
 
 
-def test_reg_21_l1_a_requested_build_counts_the_idle_slots_of_its_pools(call, rows, parts, monkeypatch):
-    with_engine(monkeypatch, parts)
+def test_reg_19_l1_a_requested_build_counts_the_idle_slots_of_the_one_pool(call, rows):
     rows(queue_request=IfpError(503, "no_free_slot", "No slot is free."))
     body = {"projection": "risk", "wall_scope": "eu-m001", "kind": "requested", "time_mode": "fixed",
             "as_of": "2026-06-30", "known_at": "2026-07-15T23:59:59Z",
             "requested_by": "person:0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}
     response = call.request("query-api", "POST", "/v1/build-requests", json=body)
     assert error_code(response) == "no_free_slot"
-    assert repo.queue_request.calls[0][1]["engines"] == ("ontop", "neo4j")
+    assert "engines" not in repo.queue_request.calls[0][1]
 
 
-def test_reg_23_l1_publish_without_the_membership_record_is_membership_missing(call, rows, monkeypatch, parts):
-    with_engine(monkeypatch, parts)
+def test_reg_23_l1_publish_without_the_membership_record_is_membership_missing(call, rows):
     rows(lock_build_for_publish=IfpError(409, "membership_missing", "The build has no membership record."))
     response = call.request("projection-builder", "POST", f"/v1/builds/{BUILD}/publish",
                             json={"manifest": {}, "manifest_sha256": "0" * 64})
     assert error_code(response) == "membership_missing"
-    assert repo.lock_build_for_publish.calls[0][1]["engines_of"]("risk") == ("ontop", "neo4j")
+    assert set(repo.lock_build_for_publish.calls[0][1]) == {"rollback"}
 
 
-def test_reg_23_l1_a_build_shows_its_neo4j_slot():
-    view = views.build_view(build_row(graph_slot_no=2))
-    assert view["graph_slot_no"] == 2 and view["graph_slot_identity"] == "neo4j-slot-02"
-    old = views.build_view(build_row())  # a row of before 0002, every Ontop-only build
-    assert old["graph_slot_no"] is None and old["graph_slot_identity"] is None
+def test_reg_23_l1_the_repository_wants_the_record_of_every_build():
+    class Cursor:
+        def __init__(self, row):
+            self.row = row
+
+        async def fetchone(self):
+            return self.row
+
+    class Conn:
+        async def execute(self, statement, params=()):
+            if statement.startswith("SELECT b.build_id"):
+                return Cursor(build_row(status="testing", slot_no=4))
+            if "FROM reg.slot" in statement:
+                return Cursor({"state": "assigned", "generation": 7})
+            return Cursor(None)  # no membership record
+
+    with pytest.raises(IfpError) as refused:
+        asyncio.run(repo.lock_build_for_publish(Conn(), BUILD, rollback=False))
+    assert refused.value.code == "membership_missing"
 
 
-def test_reg_23_l1_a_failed_build_names_both_slots(call, rows):
-    rows(fail=build_row(status="failed", failure_code="publish_test_failed", graph_slot_no=1, slot_no=None))
+def test_reg_19_l1_a_build_shows_its_neo4j_slot_and_no_graph_fields():
+    view = views.build_view(build_row(slot_no=2))
+    assert view["slot_no"] == 2 and view["slot_identity"] == "neo4j-slot-02"
+    assert "graph_slot_no" not in view and "graph_slot_identity" not in view
+
+
+def test_reg_19_l1_a_failed_build_names_its_slot(call, rows):
+    rows(fail=build_row(status="failed", failure_code="publish_test_failed", slot_no=1))
     response = call.request("projection-builder", "POST", f"/v1/builds/{BUILD}/fail",
                             json={"failure_code": "publish_test_failed", "step": "test"})
     assert response.status_code == 200
-    assert response.json()["slot_no"] is None and response.json()["graph_slot_no"] == 1
+    assert response.json()["slot_no"] == 1 and "graph_slot_no" not in response.json()
 
 
 # ------------------------------------------------------------------ the membership record (REG-26)
@@ -395,11 +357,11 @@ def test_reg_30_the_builder_still_never_reads_restrictions(call, rows):
     assert (response.status_code, error_code(response)) == (403, "caller_not_allowed")
 
 
-# ------------------------------------------------------------------ the migration, as text
+# ------------------------------------------------------------------ the migrations, as text
 
 
-def _migration() -> str:
-    with open(MIGRATION, encoding="utf-8") as handle:
+def _migration(path: str = MIGRATION) -> str:
+    with open(path, encoding="utf-8") as handle:
         return handle.read()
 
 
@@ -407,13 +369,18 @@ def test_reg_31_l1_the_record_cannot_be_deleted_or_changed_by_the_service():
     grants = [line for line in _migration().splitlines() if line.startswith("GRANT")]
     assert grants == ["GRANT SELECT, INSERT ON reg.build_membership, reg.build_member_set TO registry_app;"]
     assert "CREATE TRIGGER build_membership_guard BEFORE INSERT ON reg.build_membership" in _migration()
+    assert "build_membership" not in _migration(ONE_POOL)  # branch 54 leaves the record as it is
 
 
-def test_reg_19_l1_the_pool_is_part_of_the_slot_key():
-    text = _migration()
-    assert "ADD PRIMARY KEY (pool, slot_no)" in text
-    assert "CREATE UNIQUE INDEX slot_one_per_build_and_pool ON reg.slot (pool, build_id)" in text
-    assert "CREATE UNIQUE INDEX build_one_per_graph_slot" in text
-    assert "a slot keeps its pool and its number" in text
-    assert "b.graph_slot_no" in repo.BUILD_COLUMNS
-    assert repo.POOLS == {"ontop": "slot_no", "neo4j": "graph_slot_no"}
+def test_reg_33_l1_the_migration_of_branch_54_leaves_one_pool():
+    text = _migration(ONE_POOL)
+    assert "UPDATE reg.build SET slot_no = graph_slot_no" in text
+    assert "DELETE FROM reg.slot WHERE pool = 'ontop'" in text
+    assert "ALTER TABLE reg.build DROP COLUMN graph_slot_no;" in text
+    assert "ALTER TABLE reg.slot DROP COLUMN pool;" in text
+    assert "ALTER TABLE reg.slot ADD PRIMARY KEY (slot_no);" in text
+    assert "CREATE UNIQUE INDEX slot_one_per_build ON reg.slot (build_id)" in text
+    assert "CREATE UNIQUE INDEX build_one_per_slot ON reg.build (slot_no)" in text
+    assert "a slot keeps its number" in text and "its pool" not in text.split("CREATE OR REPLACE FUNCTION")[1]
+    assert not [line for line in text.splitlines() if line.startswith(("GRANT", "REVOKE"))]
+    assert "graph_slot_no" not in repo.BUILD_COLUMNS and not hasattr(repo, "POOLS")

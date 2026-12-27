@@ -10,7 +10,7 @@
 #
 # Steps:
 #   1  networks: TRP-08 (tick-replay reaches no database and not the internet), TIN-11 and
-#      stream.md case 19 (tick-ingest reaches no serving-db and no Ontop slot), DBL-12 (the
+#      stream.md case 19 (tick-ingest reaches no serving-db and no slot), DBL-12 (the
 #      builder, a slot, the portal, an agent and systems-query reach no live-db), DBL-13 (the
 #      live network holds live-db, tick-ingest and query-api only)
 #   2  live-db as live_reader (stream.md case 17 on the platform, ATR-06 in the store): no wall
@@ -92,12 +92,11 @@ done
 check "tick-ingest-eu reaches record-db-eu (the control case)" reach tick-ingest-eu record-db-eu 5432
 check "tick-ingest-eu reaches live-db-eu (the control case)" reach tick-ingest-eu live-db-eu 5432
 no_route "TIN-11 case 19" tick-ingest-eu serving-db-eu 5432
-# Every slot of both pools that the project runs (the Ontop pool shrinks and the Neo4j pool grows
-# with each agent's switch, topology.md 9.2): read from the project, not listed here.
-for slot in $($COMPOSE ps --services 2>/dev/null | tr -d '\r' | grep -E '^(ontop|neo4j)-slot-[0-9]{2}-eu$'); do
+# Every Neo4j slot that the project runs (the pool of 10, topology.md 9.2): read from the project.
+for slot in $($COMPOSE ps --services 2>/dev/null | tr -d '\r' | grep -E '^neo4j-slot-[0-9]{2}-eu$'); do
   no_route "TIN-11 case 19" tick-ingest-eu "$slot" 8000
 done
-for from in projection-builder-eu ontop-slot-01-eu portal-eu agent-trading-m001-eu agent-research-public-eu systems-query-eu; do
+for from in projection-builder-eu neo4j-slot-01-eu portal-eu agent-trading-m001-eu agent-research-public-eu systems-query-eu; do
   if [ -n "$($COMPOSE ps -q "$from" 2>/dev/null)" ]; then
     no_route "DBL-12" "$from" live-db-eu 5432
   else

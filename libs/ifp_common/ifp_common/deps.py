@@ -203,10 +203,12 @@ def _route_has_allow_list(request: Request) -> bool:
     return False
 
 
-def require_session(audience: str, *, check_open: bool = False):
+def require_session(audience: str | tuple[str, ...], *, check_open: bool = False):
     """See ifp_common.session.require_session."""
-    if not isinstance(audience, str) or not _NAME.fullmatch(audience):
-        raise ValueError("the audience is this service's audience name")
+    names = (audience,) if isinstance(audience, str) else audience
+    if not isinstance(names, tuple) or not names or \
+            not all(isinstance(name, str) and _NAME.fullmatch(name) for name in names):
+        raise ValueError("the audience is this service's audience name, or a tuple of names")
 
     async def dependency(request: Request) -> SessionClaims:
         caller = await caller_of(request)

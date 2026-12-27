@@ -1,10 +1,10 @@
-"""A small sample world, and the running of templates on it.
+"""A small sample world: the builds of the planted cases.
 
 fixtures/agents/sample_world.yaml holds the planted cases of
 docs/contracts/demo-world.md. This module turns them into the statements one
 build would show through the mapping of docs/contracts/generated-layout.md,
-7.3: one graph per agent, cell and wall scope. A template is then run on that
-graph with rdflib, and its rows are compared with the expected facts.
+7.6: one graph per agent, cell and wall scope. The checks ask what a build holds (properties,
+markers, chunks) and what is left after a restriction.
 
 What a build holds is decided here the way the builder decides it
 (docs/contracts/api/projection-builder.md, section 5):
@@ -23,7 +23,7 @@ API (api/query-api.md, 4.2) is mimicked by restricted_row and
 restricted_chunk, so that a check can ask what is left after a restriction.
 
 generatedworld.py builds the same kind of graph from the files the generators
-of the data products really write, and runs the same templates on it.
+of the data products really write.
 """
 
 from __future__ import annotations
@@ -311,72 +311,6 @@ def as_text(value) -> str | None:
     if isinstance(value, URIRef):
         return agentlib.entity_id(value)
     return str(value)
-
-
-def run_on(found: Build, operation: str, parameters: dict) -> dict:
-    """Run one template on one build.
-
-    Returns {"rows": [...], "truncated": bool}. Each row has "values" (the
-    columns of the template, by column name; a decimal in the written form
-    of its scale), "subject" (the id, None for a total), "statement",
-    "label", "provenance" (of the record the template names with
-    provenance_of) and "texts" (everything the row holds, for the search of
-    must_not_contain).
-    """
-    agent = found.agent
-    spec = agentlib.template_spec(agent, operation)
-    text = agentlib.template_text(agent, operation)
-    result = spec["result"]
-    query, _ = agentlib.parse(text)
-    scales = {
-        column["var"]: agentlib.column_scale(query, column) for column in result["columns"] if column["type"] == "decimal"
-    }
-    rows = []
-    answer = found.graph.query(agentlib.fill(text, spec, parameters))
-    for row in answer:
-        bound = {}
-        for variable in answer.vars:
-            value = as_text(row[variable])
-            if value is not None and scales.get(str(variable)) is not None:
-                value = agentlib.fixed(value, scales[str(variable)])
-            bound[str(variable)] = value
-        fill_in = {name: ("" if value is None else value) for name, value in bound.items()}
-        statement = result["statement"].format(**fill_in)
-        label = result["subject"]["label"].format(**fill_in)
-        source = row[result["provenance_of"]] if "provenance_of" in result else None
-        rows.append(
-            {
-                "values": {
-                    column["name"]: bound[column["var"]]
-                    for column in result["columns"]
-                    if bound.get(column["var"]) is not None
-                },
-                "subject": bound.get(result["subject"].get("var")),
-                "statement": statement,
-                "label": label,
-                "provenance": found.provenance.get(source, {}),
-                "texts": [value for value in bound.values() if value is not None] + [statement, label],
-            }
-        )
-    limit = result["limit"]
-    return {"rows": rows[:limit], "truncated": len(rows) > limit}
-
-
-def run(agent: str, operation: str, cell: str, scope: str, parameters: dict) -> dict:
-    """Run one template on one sample build."""
-    return run_on(build(agent, cell, scope), operation, parameters)
-
-
-def failures(agent: str, expect: dict, result: dict) -> list[str]:
-    """The publish test of one entry on the rows of a run: what fails (generated-layout.md, 4.5)."""
-    spec = agentlib.template_spec(agent, expect["operation"])
-    texts = [text for row in result["rows"] for text in row["texts"]]
-    return agentlib.publish_test_failures(expect, result["rows"], spec, texts)
-
-
-def matches(agent: str, operation: str, expected: dict, row: dict) -> bool:
-    """Every expected value is in the row, compared by the type of its column."""
-    return agentlib.fact_matches({"values": expected}, row, agentlib.template_spec(agent, operation))
 
 
 # --- Text chunks -------------------------------------------------------------------

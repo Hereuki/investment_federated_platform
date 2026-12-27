@@ -2,8 +2,8 @@
 
 Drawing 07 (Neo4j replaces the virtual graph, revision 7, accepted 2026-12-25) and the owner's
 decisions (`docs/design/decisions.md` 4a; `docs/design/left-out.md` items 23 and 24). This contract
-replaces `api/ontop-supervisor.md` in branch 54; until branch 54 both stand side by side: Ontop serves the
-agents that have not switched, and its two steward endpoints serve the steward route until branch 53.
+replaced the Ontop supervisor's in branch 54: every build and the steward route are served by the
+Neo4j image.
 
 Terms used here:
 
@@ -43,7 +43,7 @@ One image, three modes (`NEO4J_MODE`):
 
 | Mode | Containers | What the database holds | Networks |
 |---|---|---|---|
-| `slot` | `neo4j-slot-01-<cell>` ... `neo4j-slot-10-<cell>` (the Neo4j pool; how many are declared depends on the migration state, below) | one build: its nodes, its relationships and one `:Build` node, imported from the build's staging tables | `<cell>-serving` only |
+| `slot` | `neo4j-slot-01-<cell>` ... `neo4j-slot-10-<cell>` (the pool of 10, below) | one build: its nodes, its relationships and one `:Build` node, imported from the build's staging tables | `<cell>-serving` only |
 | `steward` | `neo4j-steward-a-<cell>`, `neo4j-steward-b-<cell>` | the `steward_ro` copy of the record: rows behind no wall, no quarantine (today's `steward_ro` lens) | `<cell>-steward` only |
 | `steward-allwalls` | `neo4j-steward-allwalls-a-<cell>`, `neo4j-steward-allwalls-b-<cell>` | the `steward_allwalls` copy: every row and the quarantine | `<cell>-steward` only |
 
@@ -51,20 +51,9 @@ A slot is not on `<cell>-serving-db`: it never reads `serving-db` (drawing 07; r
 steward instance is not on `<cell>-record-steward`: the loaders read the record, the instances read
 only their copy volume (section 5a).
 
-**Containers per migration state** (per cell, EU and US alike; the delivery plan's slot table):
-
-| State | Neo4j slots declared | Steward instances |
-|---|---|---|
-| up to branch 43 | none (branch 42 builds the image; branch 40 measured it in a throw-away project) | none |
-| from branch 44 | 2 (the extra spares, idle, no JVM) | none in the default start |
-| from branch 46 | as above | 4, in the Compose profile `steward-neo4j` only (the default start does not grow) |
-| at a switch's gate (an agent with n live builds) | as before + n second slots | as above |
-| after branch 47 / 49 / 50 / 51 / 52 | 4 / 6 / 8 / 9 / 10 | as above |
-| from branch 53 | 10 | 4, in the default start |
-| from branch 54 | 10 (8 live + 2 spare), all inside the cap of 10 | 4 |
-
-From branch 47 a slot holds a live build for the first time (Research). Until branch 54 the Ontop pool
-serves the agents that have not switched (`api/ontop-supervisor.md`, until branch 54).
+**Containers** (per cell, EU and US alike): 10 Neo4j slots (8 live builds + 2 spares, all inside
+`caps.slots_per_cell`, 10) and 4 steward instances, in the default start. An idle spare runs no
+JVM. (The states of the migration, branches 44 to 54, are in `docs/plan/delivery-plan.md`, phase H.)
 
 | Item | Value |
 |---|---|
@@ -77,7 +66,7 @@ serves the agents that have not switched (`api/ontop-supervisor.md`, until branc
 | Slot hand-off (slot mode) | `<cell>-slots`, sub-path `neo4j-slot-<nn>`, at `/run/ifp/slot`, read-only: `assignment.json` and `export/` (the CSV files, written by `projection-builder`) |
 | Copy volume (steward modes) | `<cell>-steward-ro-copy` (mode `steward`) or `<cell>-steward-allwalls-copy` (mode `steward-allwalls`), sub-path `a/` or `b/` (the instance's letter), at `/run/ifp/copy`, read-only |
 | Data volume | its own writable volume at `/slot`, owner 10001: `<cell>-neo4j-slot-<nn>-data`, `<cell>-neo4j-steward-a-data`, `<cell>-neo4j-steward-b-data`, `<cell>-neo4j-steward-allwalls-a-data`, `<cell>-neo4j-steward-allwalls-b-data`. It holds the database, the transaction logs, Neo4j's log files and the configuration copy, and nothing else |
-| Memory limit | slot 2,048 MiB (heap 768 MiB, page cache 64 MiB); steward instance 1,152 MiB (heap 512 MiB, page cache 64 MiB). Measured peaks 1,689 and 944 MiB (branch 40, runbook 3.6; accepted by the owner 2026-12-25, `topology.md` 7.1). The supervisor (about 41 MiB, the same Python stack as the Ontop supervisor, until branch 54) is inside these limits |
+| Memory limit | slot 2,048 MiB (heap 768 MiB, page cache 64 MiB); steward instance 1,152 MiB (heap 512 MiB, page cache 64 MiB). Measured peaks 1,689 and 944 MiB (branch 40, runbook 3.6; accepted by the owner 2026-12-25, `topology.md` 7.1). The supervisor (about 41 MiB) is inside these limits |
 | Waits for | `volumes-init-<cell>`, `keys-init-<cell>` completed. Steward modes: also the two loaders of its copy completed (section 5a) |
 | Health check | `neo4j` in `topology.yaml` (from branch 44): `bash` opens `127.0.0.1:8000`, sends `GET /readyz` and wants ` 200 ` in the first line (section 7). Start period 300 s |
 | Stop | on SIGTERM the supervisor stops Neo4j first, then exits with code 0, within 30 seconds |
@@ -88,13 +77,12 @@ query routes also need the session token:
 
 | Mode | Allowed callers | Assertion audience | Session audience |
 |---|---|---|---|
-| `slot` | `query-api`, `systems-query`, `xregion-query`, `projection-builder` | the slot's own identity, for example `neo4j-slot-03` (the registry's `graph_slot_identity`) | `ontop-slot` until branch 54; `graph-slot` from branch 54. In branch 54 `session-service` switches to `graph-slot` and the supervisor accepts both for one token lifetime (600 s; 900 s for `build_test`), then refuses `ontop-slot`: a token carrying only `ontop-slot` is accepted only if its `exp` is at most 900 s after the supervisor's own start (`tokens.md` 3.2; no setting holds a date) |
+| `slot` | `query-api`, `systems-query`, `xregion-query`, `projection-builder` | the slot's own identity, for example `neo4j-slot-03` (the registry's `slot_identity`) | `graph-slot`. `session-service` writes `graph-slot` only (since branch 54); the former name `ontop-slot` is accepted for one token lifetime (600 s; 900 s for `build_test`), then refused: a token that carries `ontop-slot` and not `graph-slot` is accepted only if its `exp` is at most 900 s after the supervisor's own start, else 403 `session_wrong_audience` (`tokens.md` 3.2; no setting holds a date) |
 | `steward` | `steward-query` | `neo4j-steward-a` or `neo4j-steward-b` | `neo4j-steward` (shared by `a` and `b`) |
 | `steward-allwalls` | `steward-query` | `neo4j-steward-allwalls-a` or `neo4j-steward-allwalls-b` | `neo4j-steward-allwalls` (only in a token whose `all_walls` is true) |
 
-`session-service` adds `neo4j-steward` (and `neo4j-steward-allwalls` with `all_walls`) to every
-`steward` token from branch 46, beside `ontop-steward` and `ontop-steward-allwalls` (until branch 54), which go in branch
-54 (`tokens.md`, 3.2).
+`session-service` writes `neo4j-steward` (and `neo4j-steward-allwalls` with `all_walls`) into every
+`steward` token (`tokens.md`, 3.2).
 
 ## 3. Settings
 
@@ -195,6 +183,27 @@ Validation of a new generation:
 | `export/` holds exactly the files of the export plan of `projection` and its manifest file `_manifest.json`, a JSON object whose `files` array has one entry per CSV file with `name` (the file name) and `sha256` (64 lowercase hex of the file's bytes); other members are allowed and not read. The entries' `name` are exactly the plan's files, each file's SHA-256 equals its entry's, and the SHA-256 of the manifest's bytes equals `export.manifest_sha256` | `assignment_invalid` |
 
 A lower or equal `generation` is ignored (logged once as `assignment_stale`).
+
+**A restart of the container** (`docker restart`, a host reboot, `docker compose down` then up)
+keeps the build: CPS-27 ("data, keys and builds are kept"); found by the branch 54 gate, where every
+live build of the cell stopped answering after one. The builder deletes `export/` after step 7 (its
+9n), so after a restart the `export/` check above can no longer pass, although the data volume still
+holds the loaded database. So, after step 7 passes, the supervisor writes a **resume marker**
+`/slot/resume.json` into its own data volume (never into `SLOT_DIR`), as a temporary file renamed:
+`{"version": 1, "generation", "build_id", "projection", "wall_scope", "region", "manifest_sha256"}`
+of the assignment it loaded; no password, no data. For the first generation it sees after its start
+only, an `assigned` file that passes every check of the table but the `export/` check, with `export/`
+absent (a folder that is present, even empty or partly written, is checked in full as above), a
+store on the data volume and a marker equal to the assignment in all six values is **resumed**: no
+import; steps 5 and 6 from the data volume (the read-only start and the `:Build` check, as for a
+child that exits while `ready`); `ready` only if `:Build` matches, else `failed` with the reason of
+section 8 (`build_check_failed`; a start that does not answer: `child_exited`, restarted with
+back-off). Logged once as `slot_resumed` (the assignment's public values). State `loading`,
+`load_step` 5, while it runs. Every other case is validated as above: no marker, a marker for
+another generation, build or manifest, or `export/` absent for a later generation is
+`assignment_invalid` (`export_files`). The marker is deleted before the data volume is emptied (a new
+generation, an idle or invalid assignment, a failed load) and when the `:Build` check fails. The
+builder is unchanged: it never writes an export again for a build that is loaded.
 
 States of a slot:
 
@@ -337,14 +346,13 @@ From branch 42. Request (JSON):
 | `deny` | array of strings | traversal and algorithm only | the expanded deny list (entity ids). Absent for a look-up |
 | `timeout_seconds` | integer | no | look-up: 1 to `QUERY_TIMEOUT_SECONDS`; traversal and algorithm: 1 to `caps.graph_budget_seconds`; default the maximum |
 
-Admission checks, in this order. The first failure ends the request; Neo4j is not called. Checks 1 to 7
-are those of today's Ontop supervisor, unchanged (`api/ontop-supervisor.md`, 6.1, until branch 54).
+Admission checks, in this order. The first failure ends the request; Neo4j is not called.
 
 | # | Check | On failure |
 |---|---|---|
 | 1 | service assertion: checks 1-7 of `tokens.md`, 1.2, with audience = own `IFP_SERVICE` | 401 `assertion_missing`, `assertion_invalid`, `assertion_expired`, `assertion_wrong_audience`, `assertion_replayed`; 403 `wrong_cell` |
 | 2 | the caller (`iss`) is allowed for this mode (section 2) | 403 `caller_not_allowed` |
-| 3 | session token: checks 1-6 of `tokens.md`, 3.3, with the session audience of section 2 | 401 `session_missing`, `session_invalid`, `session_expired`; 403 `wrong_cell`, `session_wrong_audience`, `session_holder_mismatch` |
+| 3 | session token: checks 1-6 of `tokens.md`, 3.3, with the session audience of section 2 (`graph-slot`; `ontop-slot` only within its window) | 401 `session_missing`, `session_invalid`, `session_expired`; 403 `wrong_cell`, `session_wrong_audience`, `session_holder_mismatch` |
 | 4 | the token's `kind` is `build_test` if and only if the caller is `projection-builder` | 403 `session_kind_not_allowed` |
 | 5 | the state is `ready` | 503 `slot_idle`, `slot_loading` or `slot_not_ready` |
 | 6 | the token's `projection`, `wall_scope` and `region` equal the assignment's, and `kind` is not `steward` | 403 `slot_assignment_mismatch` |
@@ -470,8 +478,7 @@ so, and 500 `internal_error` if it succeeds, after which the slot is `failed`).
 
 ### 6.2 `POST /v1/cypher` - one free-form read-only query (steward modes)
 
-From branch 46 (behind the profile `steward-neo4j` and the steward switch `STEWARD_ENGINE`; in the
-default start from branch 53). Caller: `steward-query` only. It reverses "no free-form Cypher" for
+In the default start from branch 53 (from branch 46 behind the profile `steward-neo4j`). Caller: `steward-query` only. It reverses "no free-form Cypher" for
 stewards only; agents never reach a steward instance (ONT-20).
 
 Request (JSON):
@@ -623,6 +630,7 @@ any.
 | assignment file unreadable or invalid | state `assignment_invalid`; no child; queries 503 `slot_not_ready`; unhealthy. The builder's publish then fails and the old build stays live |
 | a load step fails | state `failed`, `load_failed`, the step named; data volume emptied; the builder's publish fails |
 | the child exits while `ready` | state `failed`; the supervisor restarts it read-only from the data volume (steps 5 and 6; no import), with back-off from 1 s doubling to 30 s |
+| the container restarts while a build is `ready` (its `export/` already deleted by the builder) | resumed from the data volume when the resume marker equals the assignment (section 5, "A restart of the container"): steps 5 and 6, no import, `slot_resumed`; else `assignment_invalid` as today. A restart of the container keeps the build: CPS-27; found by the branch 54 gate |
 | `:Build` or the load stamp no longer matches | state `failed`; Neo4j stopped; not restarted until a new generation or copy |
 | a run not confirmed in time | section 6.1, 503 `run_unconfirmed` |
 | a copy stamped by the other role | state `failed`, `copy_role_mismatch`; not loaded |
@@ -630,7 +638,7 @@ any.
 | unknown `kid` in a token | the key index is read again (at most once every 5 seconds); still unknown: 401 `assertion_invalid` or `session_invalid` |
 
 When a slot is freed (an idle assignment) or re-pointed, its data volume is emptied: the database,
-the transaction logs and the log files (drawing 07). A build is never left at rest in a slot that no
+the transaction logs, the log files and the resume marker (drawing 07). A build is never left at rest in a slot that no
 longer serves it; the CSV export is deleted by the builder after step 7 or on failure.
 
 ## 9. Test plan
@@ -644,8 +652,6 @@ and `docs/test-plans/steward-loader.md` (STL). The image's own checks: `deploy/i
 Decision D14 is replaced (`decisions.md` 4a): Neo4j and GDS are pinned to versions taken from the GDS
 compatibility matrix (Neo4j 5.26.35 Community and GDS 2.13.16; the base image by digest, the GDS jar by
 checksum: branch 40, NSI-01); known alerts are accepted and written down; there is **no fall-back**.
-The reserved fall-back of the Ontop design (translated SQL, until branch 54) does not carry over; it goes with Ontop in
-branch 54.
 
 | Item | Where |
 |---|---|
@@ -681,3 +687,6 @@ branch 54.
   the copy's freshness mark, read through the `stw` views; the steward roles have no right on
   `ctl.ingest_batch`.
 - The status route needs the assertion only, as today.
+- A restart of the container resumes the loaded build from the data volume (the resume marker,
+  section 5) rather than asking the builder for a new export: the builder deletes `export/` after
+  step 7 and is unchanged (found by the branch 54 gate, CPS-27).

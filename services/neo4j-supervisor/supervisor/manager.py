@@ -18,6 +18,13 @@ The load sequence; nothing is admitted before step 7:
 A step that fails: state failed, reason load_failed, load_step = that step, Neo4j stopped and the
 data volume emptied; not retried (the builder's publish fails). A newer assignment that arrives
 during the load ends it at once.
+
+After step 7 the resume marker (resume.py) is written into the data volume. A restart of the
+container keeps the build (CPS-27): for the first generation seen after a start, an `assigned` file
+that passes every check but export/ (deleted by the builder after step 7), with export/ absent, a
+store on the data volume and a marker equal to the assignment, is resumed: no import, steps 5 and 6
+(the read-only start from the data volume and the :Build check), then ready. Every other case is
+validated as before.
 """
 
 from __future__ import annotations
@@ -31,6 +38,7 @@ from ifp_common.logging import log_event
 
 from . import assignment as assignment_module
 from . import graph as graph_module
+from . import resume as resume_module
 from .assignment import Assignment
 from .graph import Graph
 from .neo4j_process import STEP5_GRACE_SECONDS, LoadError, Neo4jProcess
@@ -101,6 +109,7 @@ class Manager:
         self._next_check = 0.0
         self._backoff = BACKOFF_FIRST
         self._retry_at = 0.0
+        self._fresh = True                       # no generation seen since the start: a resume is possible
 
     # ------------------------------------------------------------------ read side
 
@@ -188,6 +197,7 @@ class Manager:
                     log_event("assignment_removed", generation=self.generation)
                     self._free()
                 return
+            fresh, self._fresh = self._fresh, False
             generation = assignment_module.generation_of(document)
             if generation is not None and generation <= self.generation:
                 if self._stale_logged != generation:
@@ -196,7 +206,10 @@ class Manager:
                 return
             new = assignment_module.validate(document, slot_no=self.settings.slot_number,
                                              region=self.settings.ifp_region, slot_dir=self.settings.slot_dir,
-                                             plans=self.release.plans)
+                                             plans=self.release.plans, allow_absent_export=fresh)
+            if new.state == "assigned" and new.export_dir is None \
+                    and not (self.process.has_store() and resume_module.matches(self.process.data_dir, new)):
+                raise assignment_module.Invalid("export_files", new.generation)
         except assignment_module.Invalid as invalid:
             log_event("assignment_invalid", "warning", check=invalid.check, generation=invalid.generation)
             self._empty()
@@ -207,11 +220,16 @@ class Manager:
                 self.load_step = None
             self._set(INVALID, "assignment_invalid")
             return
+        if new.state == "assigned" and new.export_dir is None:
+            self._resume(new)
+            return
         log_event("assignment_new", **new.public())
         self._repoint(new)
 
     def _empty(self) -> None:
-        """No call is admitted from here; Neo4j stopped; the data volume emptied."""
+        """No call is admitted from here; Neo4j stopped; the data volume emptied (the resume
+        marker first)."""
+        resume_module.remove(self.process.data_dir)
         with self._lock:
             if self.state == READY:
                 self.state = LOADING
@@ -338,7 +356,29 @@ class Manager:
         with self._lock:
             self.graph = graph
             self.restartable = True
+        try:
+            resume_module.write(self.process.data_dir, a)
+        except OSError as exc:   # the slot serves; only a restart of the container would load again
+            log_event("resume_marker_unwritten", "warning", exception=type(exc).__name__)
         self._ready()
+
+    def _resume(self, a: Assignment) -> None:
+        """The container was restarted while this build was ready (CPS-27): the database is on
+        the data volume and the marker names this assignment. Steps 5 and 6 from the data volume
+        (no import), as for a child that exited; ready only if :Build matches."""
+        with self._lock:
+            self.generation = a.generation
+            self.current = a
+            self.restartable = True
+            self.last_check_at = None
+            self.load_step = 5
+        self._backoff = BACKOFF_FIRST
+        log_event("slot_resumed", **a.public())
+        self._set(LOADING)
+        self._restart()
+        if self.state == LOADING and not self._stop.is_set():
+            # the file changed during the start: failed, restartable; the next round looks at it
+            self._fail("child_exited", restart=True)
 
     def _restart(self) -> None:
         """Neo4j stopped after a complete load (it died, or a run was not confirmed): start it
@@ -402,6 +442,9 @@ class Manager:
             self.state = FAILED      # no call is admitted while Neo4j is stopped
             self.projections.clear()
             self.restartable = restart and self.restartable
+            proven = self.restartable
+        if not proven:           # not started again until a new generation: no resume either
+            resume_module.remove(self.process.data_dir)
         self._close_graph()
         self.process.stop()
         self._retry_at = time.monotonic() + self._backoff

@@ -16,3 +16,9 @@ Full plan: `docs/test-plans/job-first-builds.md`; job cases 26 to 32 of `docs/co
 | case 32 only registry-api is called | L1 | `test_case_32_only_the_registry_is_called` |
 | a missing setting stops the job | L1 | `test_a_missing_setting_stops_the_job` |
 | the real job against the real registry and builder | L2/L3 | `services/projection-builder/checks/l2.sh`, step 6 |
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- JFB-07 to JFB-11: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): no script watches the first builds while they run; it would need an L4 watcher of the registry during a first start.

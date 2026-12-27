@@ -1234,7 +1234,9 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   instances); a new ingest batch reloads the standby copies and `steward-query` moves to them; the barrier suite
   with the steward copies in parts 4 to 6; the steward instances' memory recorded.
 - **Merge gate**: the standard gate + L3 + the barrier suite.
-- **Status**: planned.
+- **Status**: built and gated on integration/phase-h-n2 (26-27 Dec 2026, one run from a clean start: 8 of 8 per cell, every suite of the switch gate, wall 315 ok, contract tests 9/9 per cell, e2e, the real-model suites, audit intact; fixes found on the way: the builder's question rows cut to the template's limit (BLD-40), the steward driver's notifications off, a restarted slot resumes its build (ONT-89), NW-13's empty standby) (`feat/migrate-steward-route`: the four steward instances and the two loaders in the
+  default start, `STEWARD_ENGINE=neo4j` on steward-query and oversight-service, the Ontop steward endpoints and calls 45,
+  46, 55, 56 gone; volumes-init makes the copies' `a/` and `b/`).
 
 **54 `feat/retire-ontop`**
 
@@ -1261,7 +1263,9 @@ Its merge gate: the standard gate + steps 3 to 6 green.
   window and refused after it; WEB-14 and ART-44 on the settled pool; step 4 of the switch procedure, every
   suite, from a clean start.
 - **Merge gate**: the standard gate + every suite green.
-- **Status**: planned.
+- **Status**: built and gated with 53 (see 53) (`feat/retire-ontop`: one pool of 10 Neo4j slots per cell, `REGISTRY_SLOT_COUNT=10`,
+  registry migration 0003; session audience `graph-slot` with `ontop-slot` accepted for 900 s after a supervisor's start;
+  129 containers, 74,752 MiB; the steward policy kind `steward_cypher`).
 
 **55 `feat/proof-neo4j-clean-run`** (milestone N2)
 

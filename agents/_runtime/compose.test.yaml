@@ -5,7 +5,7 @@
 #
 # This file is laid over the query API's stack test (services/query-api/compose.test.yaml): that
 # file brings the real record, serving, platform, audit and identity databases, the real jobs and
-# ingestion, audit-service, Keycloak, catalog-api, registry-api, session-service, opa, ten Ontop
+# ingestion, audit-service, Keycloak, catalog-api, registry-api, session-service, opa, the Neo4j
 # slots, the builder with first-builds (the eight EU builds) and query-api. This file adds:
 #
 #   llm-gateway-eu        the real gateway image, as deploy/compose/cell-eu.yaml runs it, with

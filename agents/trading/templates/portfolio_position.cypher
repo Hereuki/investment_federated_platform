@@ -1,5 +1,4 @@
-// The position of one portfolio in one instrument. The Cypher form of
-// portfolio_position.rq.
+// The position of one portfolio in one instrument.
 MATCH (portfolio:Portfolio {id: $portfolio})<-[:HELD_IN]-(holding:Holding)-[:HOLDS_INSTRUMENT]->(instrument:Instrument {id: $instrument})
 WHERE portfolio.name IS NOT NULL
   AND instrument.name IS NOT NULL

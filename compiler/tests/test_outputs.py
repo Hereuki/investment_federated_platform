@@ -1,5 +1,4 @@
-"""The other generated files: OLG-15, the Ontop mappings and lenses (the offline part of CMP-16 and
-CMP-17), the builder and ingest plans, the compiled contracts and questions, the catalog lists,
+"""The other generated files: OLG-15, the builder and ingest plans, the compiled contracts and questions, the catalog lists,
 the taxonomy lists and the policy data.
 """
 
@@ -9,11 +8,9 @@ import json
 import re
 
 import yaml
-from rdflib import Graph
 
-from compiler import ontology
 from compiler.build import validate
-from compiler.common import Problems, snake
+from compiler.common import snake
 from conftest import ROOT, doc
 
 AGENTS = ("research", "risk", "client", "trading", "ops")
@@ -22,66 +19,22 @@ CONTRACTS = AGENTS + ("sys-sample-dashboard",)
 
 def test_olg15_every_term_used_anywhere_exists(real):
     """OLG-15: run through the compiler. The real sources validate (no unknown_term), and every
-    ifp: term of every compiled template and mapping is a term of the ontology or a platform term."""
+    label and relationship type of every compiled Cypher text is one of the label map."""
     validate(ROOT)
-    onto = ontology.load(ROOT, Problems(ROOT))
-    known = set(onto.classes) | set(onto.relations) | set(onto.properties) | set(onto.attribute_names())
-    known |= {"Build", "buildId", "buildProjection", "buildWallScope", "buildRegion", "recSource", "recValidFrom",
-              "recValidTo", "recKnownAt", "Link", "linkRelation", "linkFrom", "linkTo", "weight"}
+    label_map = doc(real, "graph/label_map.json")
+    labels = {c["label"] for c in label_map["classes"].values()} | {label_map["build"]["label"]}
+    types = {r["type"] for r in label_map["relations"].values()}
     for path, data in real.files.items():
-        if path.startswith(("templates/", "ontop/")) and not path.endswith("lenses.json"):
-            text = (json.loads(data).get("sparql") or "") if path.endswith(".json") else data.decode()
-            for term in re.findall(r"\bifp:([A-Za-z][A-Za-z0-9]*)", text):
-                assert term in known, (path, term)
-
-
-def test_every_template_term_is_mapped_for_its_contract(real):
-    """What a template reads, its contract's mapping provides (CMP-16, without Ontop)."""
-    for contract in CONTRACTS:
-        mapping = real.files[f"ontop/{contract}/mapping.obda"].decode()
-        for path in (p for p in real.files if p.startswith(f"templates/{contract}/")):
-            text = doc(real, path).get("sparql") or ""  # a Cypher-only template has no SPARQL form
-            for term in set(re.findall(r"\bifp:([A-Za-z][A-Za-z0-9]*)", text)):
-                assert f"ifp:{term} " in mapping, (path, term)
-
-
-def test_mappings_read_only_the_contracts_columns(real):
-    """4.2: the Risk mapping holds a mandate's name only; the Client mapping its objective too."""
-    risk = real.files["ontop/risk/mapping.obda"].decode()
-    client = real.files["ontop/client/mapping.obda"].decode()
-    assert "ifp:objective" not in risk and "ifp:objective" in client
-    assert 'SELECT id, name, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."n_mandate"' in risk
-    assert "e_supplies_to_link_revenue_share_pct" in real.files["ontop/research/mapping.obda"].decode()
-    for contract in CONTRACTS:
-        text = real.files[f"ontop/{contract}/mapping.obda"].decode()
-        assert text.startswith("[PrefixDeclaration]\nifp:    https://ifp.example/ontology#\n")
-        assert "reach_" not in text and '"chunk"' not in text and "tick_slice" not in text
-        Graph().parse(data=real.files[f"ontop/{contract}/ontology.ttl"].decode(), format="turtle")
-    assert real.files["ontop/sys-sample-dashboard/mapping.obda"] == real.files["ontop/ops/mapping.obda"]
-
-
-def test_steward_mapping_and_lenses(real):
-    """7.3 (CMP-17 without Ontop): one lens per view, keys and non-null columns; the mapping reads the lenses."""
-    lenses = doc(real, "ontop/steward/lenses.json")["relations"]
-    onto = ontology.load(ROOT, Problems(ROOT))
-    assert len(lenses) == len(onto.classes) + len(onto.relations)
-    holding = next(lens for lens in lenses if lens["name"] == ['"stwl"', '"holding"'])
-    assert holding == {"baseRelation": ['"stw"', '"holding"'], "name": ['"stwl"', '"holding"'], "type": "BasicLens",
-                       "columns": {"added": [], "hidden": []},
-                       "nonNullConstraints": {"added": ['"id"', '"source"', '"valid_from"', '"known_at"']},
-                       "uniqueConstraints": {"added": [{"determinants": ['"id"'], "name": "holding_uq"}]}}
-    # Ontop 5.5.0 (JsonBasicLens) reads exactly these fields; "base" is not one of them, and a lens
-    # without "baseRelation" or "columns" stops Ontop with a NullPointerException.
-    for lens in lenses:
-        assert {"name", "baseRelation", "columns", "type"} <= lens.keys() and "base" not in lens
-        assert lens["type"] == "BasicLens" and lens["columns"] == {"added": [], "hidden": []}
-    relation = next(lens for lens in lenses if lens["name"] == ['"stwl"', '"rel_issued_by"'])
-    assert relation["uniqueConstraints"]["added"][0]["determinants"] == ['"src_id"', '"dst_id"']
-    mapping = real.files["ontop/steward/mapping.obda"].decode()
-    assert 'FROM "stwl"."holding"' in mapping and '"stw".' not in mapping and "ifp:weight {weight}" not in mapping
-    views = real.files["db/record/0005_stw_views.sql"].decode()
-    for lens in lenses:
-        assert f"CREATE VIEW stw.{lens['baseRelation'][1].strip(chr(34))} " in views
+        if not path.startswith("templates/") or path == "templates/_platform/identity_probe.json":
+            continue
+        template = json.loads(data)
+        texts = [template.get("cypher") or "", (template.get("traversal") or {}).get("step") or ""]
+        texts += [text for text in (template.get("algorithm") or {}).values() if isinstance(text, str)]
+        for text in texts:
+            for label in re.findall(r"\(\w*:([A-Z][A-Za-z0-9]*)", text):
+                assert label in labels or label == "IfpWriteProbe", (path, label)
+            for kind in re.findall(r"\[\w*:([A-Z][A-Z0-9_]*)", text):
+                assert kind in types, (path, kind)
 
 
 def test_builder_plans(real):
@@ -132,10 +85,9 @@ def test_compiled_contracts(real):
     assert risk["display_name"] == "Risk agent" and risk["max_steps"] == 6
     assert [o["name"] for o in risk["operations"]] == sorted(o["name"] for o in risk["operations"])
     totals = next(o for o in risk["operations"] if o["name"] == "holding_totals")
-    assert {k: v for k, v in totals.items() if k != "engines"} == {
-        "aggregate": True, "kind": "graph", "name": "holding_totals",
+    assert totals == {
+        "aggregate": True, "engines": ["neo4j"], "kind": "graph", "name": "holding_totals",
         "summary": "Number of holdings of the mandate portfolio, by weight band."}
-    assert "ontop" in totals["engines"] or "neo4j" in totals["engines"]
     assert risk["terms"]["properties"] == {"ifp:Mandate": ["ifp:name"]}
     assert risk["guarantees"] == {"max_build_age_hours": 168, "min_quality_score": "0.900"}
     assert risk["platform_operations"] == sorted(risk["platform_operations"])
@@ -219,6 +171,39 @@ def test_policy_data(real):
     assert data["role_agents"]["risk-analyst"]["agents"] == ["risk", "research"]
     assert {"agent": "risk", "scope": "m001"} in data["standing_builds"]
     assert data["model_routing"]["prefer"] == ["hosted", "local"] and data["model_routing"]["on_none"] == "refuse"
+
+
+# The eleven caps added for drawing 07, with the values of docs/contracts/generated-layout.md,
+# section 5 ("Caps added for drawing 07"; docs/ is not in the image, so they are written here).
+DRAWING_07_CAPS = {
+    "local_facts_per_envelope": 12,
+    "local_results_reserve_chars": 3000,
+    "local_prompt_budget_chars": 9000,
+    "agent_guided_max_operations": 4,
+    "graph_budget_seconds": 20,
+    "algorithms_per_cell": 1,
+    "algorithm_lock_wait_seconds": 3,
+    "projection_max_nodes": 17728,
+    "projection_max_relationships": 62520,
+    "graph_calls_per_session": 4,
+    "algorithm_calls_per_person_per_hour": 30,
+}
+# The nine of caps.yaml before drawing 07 (the same section).
+FIRST_NINE_CAPS = {
+    "build_row_cap": 50000, "chain_depth_cap": 4, "slots_per_cell": 10, "requested_builds_per_person_per_day": 3,
+    "requested_build_ttl_hours": 24, "session_ttl_seconds": 600, "xregion_min_group_size": 5,
+    "xregion_sessions_per_person_per_day": 20, "xregion_queries_per_session": 3,
+}
+
+
+def test_cmp60_the_caps_of_drawing_07_have_the_values_of_the_layout(real):
+    """CMP-60 (schema-compiler.md): generated/policy/data.json `caps` holds the eleven new keys
+    with the values of generated-layout.md 5, and nothing else besides the first nine (branch 55)."""
+    caps = doc(real, "policy/data.json")["ifp"]["caps"]
+    assert len(DRAWING_07_CAPS) == 11 and len(FIRST_NINE_CAPS) == 9
+    assert {key: caps.get(key) for key in DRAWING_07_CAPS} == DRAWING_07_CAPS
+    assert caps == {**FIRST_NINE_CAPS, **DRAWING_07_CAPS}
+    assert all(type(value) is int for value in caps.values())
 
 
 def test_the_shared_library_reads_the_policy_data(real):

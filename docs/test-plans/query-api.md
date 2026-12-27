@@ -17,8 +17,9 @@
 4. Ask `opa` to decide (caller, template, purpose, time pair).
 5. Find the live build for (agent, wall scope, region, time pair) and its slot in the registry.
 6. Write `query.opened` before reading any data; `query.closed` after.
-7. Run the identity probe against the build's one-row identity table; then fill the template through typed
-   encoders and send it to the slot's supervisor with the assertion and the session token.
+7. Run the identity probe against the build's one-row identity table; then check the parameters through
+   typed encoders and send the template id and the bound parameters to the build's Neo4j slot supervisor
+   with the assertion and the session token (never query text).
 8. Serve the plain-SQL operations under the build's own database user, with the same probe: `semantic_search`,
    `series_at`; and `latest_value` from `live-db` under row-level security.
 9. Remove anything on the restriction list; shape rows to the contract; return a signed envelope with
@@ -27,13 +28,13 @@
     answer is `ask-service`'s read of a turn, which fetches it from the audit service with the session token
     and then calls this path). `request_build`: queue a build for an earlier time pair within the caps.
 11. Show a caller only its own contract's OpenAPI document and tool list.
-12. (Drawing 07, from branch 45) Run each contract on its engine (`QUERY_ENGINE_<CONTRACT>`): on
-    `neo4j`, the SQL identity probe on staging only, then `POST /v1/run` on the build's Neo4j slot
-    with the template id and bound parameters, never Cypher; traversals and algorithms with their
-    budget (20 s), the deny list on their input, the call caps, the cell's algorithm lock and the
+12. (Drawing 07, from branch 45; the only engine from branch 54) Run every contract on Neo4j: the
+    SQL identity probe on staging only, then `POST /v1/run` on the build's Neo4j slot with the
+    template id and bound parameters, never Cypher; traversals and algorithms with their budget
+    (20 s), the deny list on their input, the call caps, the cell's algorithm lock and the
     embedding check (`derived_withheld`); decimals restored from scaled integers. On the steward
     instance, free-form read-only Cypher on the steward copies with the result rule (from branch
-    46, default from 53). The Ontop path stays until branch 54.
+    46, default from 53).
 
 ## What it must refuse (always with a reason, never an empty answer)
 
@@ -56,7 +57,7 @@
 | QRY-05 | L1 | No token; bad signature; expired; other cell's token; a Keycloak token in place of a session token | Each refused | risk 4 |
 | QRY-06 | L3 | Use a session token after its answer was filed | Refused "session closed" | fix A4 |
 | QRY-07 | L1 | The Risk agent calls a Research template; a template name that does not exist | Refused "outside your contract"; unknown: 404 | EP3 |
-| QRY-08 | L1 | A parameter of the wrong type; a string parameter containing SPARQL syntax (quotes, braces, a second statement; until branch 54) or Cypher syntax (`'}) MATCH (n) DETACH DELETE n //`, a backtick, `$deny`) | Wrong type: refused. Injection: the value is encoded as a literal and matches nothing, or is refused; the query that reaches Ontop (until branch 54) has the template's shape only; on `neo4j` the value reaches the slot only as a bound parameter, never as text (branch 45) | design 3.2 |
+| QRY-08 | L1 | A parameter of the wrong type; a string parameter containing Cypher syntax (`'}) MATCH (n) DETACH DELETE n //`, a backtick, `$deny`) or a second statement | Wrong type: refused. Injection: the value is refused by its encoder, or reaches the slot only as a bound parameter, never as text; the slot receives the template id and the bound parameters only | design 3.2 |
 | QRY-09 | L1 | No live build for the scope and time pair | Refused "no view for that date" with the offer to request one; not an empty result | decision D8 |
 | QRY-10 | L1 | The live build is older than the contract's freshness guarantee | Refused "view too stale for this agent" | drawing 01 quality and freshness |
 | QRY-11 | L1 | The audit client fails on `query.opened` | Refused; no data source is contacted | audit rule |
@@ -71,15 +72,14 @@
 | QRY-20 | L1 | Ask for another contract's OpenAPI document or tool list | Refused | design 5.2 |
 | QRY-21 | L3 | Reopening a stored answer (`ask-service` read of a turn, then `restriction_check`) by the owner; by another person with the same wall scope | Owner: returned. Other: refused by the audit service's own check | fix B2 |
 | QRY-22 | L3 | `request_build` for an earlier time pair, within caps; then above the per-person cap | First: queued, progress reported, then answered from the temporary build, with sources lacking an availability date named as left out. Second: refused | decision D8, fix E4 |
-| QRY-23 | L4 | From `query-api` (agents' instance), resolve and connect to the steward Ontop endpoints (until branch 54), the four Neo4j steward instances (from branch 53) and `record-db` | No route | fix C4, design 14 |
-| QRY-24 | L3 | `steward-query`: a free-form read with a steward session; then the all-walls endpoint without, and with, an approved session. SPARQL until branch 54; Cypher on the Neo4j steward copies with `STEWARD_ENGINE=neo4j` (branch 46 in a test project, branch 53 on the default start) | First: rows behind no wall only. Without approval: refused. With approval, inside its time limit: rows of every wall; after expiry: refused | decision Q3, fix C1 |
+| QRY-23 | L4 | From `query-api` (agents' instance), resolve and connect to the four Neo4j steward instances (from branch 53) and `record-db` | No route | fix C4, design 14 |
+| QRY-24 | L3 | `steward-query`: a free-form read-only Cypher query with a steward session on the Neo4j steward copies (branch 46 in a test project, branch 53 on the default start); then the all-walls copy without, and with, an approved session | First: rows behind no wall only. Without approval: refused. With approval, inside its time limit: rows of every wall; after expiry: refused | decision Q3, fix C1 |
 | QRY-25 | L3 | `systems-query`: the sample system calls its two operations with a "no wall" token bound to its key | Two signed envelopes; each call audited with the system's name | decision D13, fix G1 |
 | QRY-26 | L3 | `systems-query`: the same token without the system's assertion; a token with a walled scope | Both refused | fix G1 |
 | QRY-27 | L4 | Generated requests against every OpenAPI document (`contract-tests`) | No response breaks its schema; every error has the standard error body; no 5xx | conventions: errors |
 | QRY-28 | L1 | `catalog_lookup` with a {`M-EU-001`} session | Entries describing `M-EU-002` or `RL-EU-01` data are absent | fix B3 |
-| QRY-29 | L2 | (Ontop, until branch 54; goes in 54) The per-contract fallback switch "stored SQL" is on for the slice template | The same facts as through Ontop | decision D14 |
 | QRY-30 | L4 | Search the four instances' logs for marker values and questions | None found | conventions: logs |
-| QRY-31 | L1 | Start the service | `release.loaded` carries the fingerprint of the baked contracts, mappings and policy data | fix E2 |
+| QRY-31 | L1 | Start the service | `release.loaded` carries the fingerprint of the baked contracts, graph files and policy data | fix E2 |
 
 ### Neo4j (drawing 07): cases added in branch 41
 
@@ -91,9 +91,9 @@ same cases in unit-test form.
 
 | Id | Level | What is done | What must happen | Ties to | Branch |
 |---|---|---|---|---|---|
-| QRY-32 | L1 | Engine switch: every `QUERY_ENGINE_<CONTRACT>` unset; one set to `neo4j` with a template whose `engines` lacks `neo4j`; a value other than `ontop` and `neo4j`; `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j` on `systems-query` | Every unset contract on `ontop` (until branch 54; integration switched Research, branch 47: `QUERY_ENGINE_RESEARCH=neo4j` in the cell files, and its traversal and algorithm templates make the instance refuse to start on `ontop`, exit 2; branches 49 to 52 switched Risk, Client, Trading and Ops, `QUERY_ENGINE_RISK`, `QUERY_ENGINE_CLIENT`, `QUERY_ENGINE_TRADING` and `QUERY_ENGINE_OPS=neo4j` on query-api, systems-query and xregion-query, and `QUERY_ENGINE_SYS_SAMPLE_DASHBOARD=neo4j` on systems-query; switched, gate pending); the instance does not start (exit 2, `template_engine_missing`) twice; the systems contract on `neo4j` | query-api 3, 4.5 | 45 |
-| QRY-33 | L3 | With every contract on `ontop` (until branch 54) after branch 45's change | The slice check, JFB-06 and `slice_browser.sh` pass as before | plan 45 | 45 |
-| QRY-34 | L2 | A look-up on `neo4j` (fixture): the request the slot receives | `template_id`, `build_id`, bound `parameters`, `timeout_seconds` = `QUERY_TIMEOUT_SECONDS`; no `deny`, no Cypher, no password; the assertion's `aud` is the build's `graph_slot_identity` | query-api 4 step 13 | 45 |
+| QRY-32 | L1 | One engine (branch 54): the start with a served template whose `engines` lacks `neo4j`; `SLOT_URL_TEMPLATE` left out and without `{nn}`; the caps and the deny expansion read at start | the instance does not start (exit 2, `template_engine_missing`); the default `http://neo4j-slot-{nn}-<cell>:8000`, and exit 1 without `{nn}`; a missing cap or deny file stops the start | query-api 3, 4.5 | 45; 54 |
+| QRY-33 | L3 | After branch 45's change, and again with every contract on Neo4j (branch 54) | The slice check, JFB-06 and `slice_browser.sh` pass | plan 45 | 45; 54 |
+| QRY-34 | L2 | A look-up on `neo4j` (fixture): the request the slot receives | `template_id`, `build_id`, bound `parameters`, `timeout_seconds` = `QUERY_TIMEOUT_SECONDS`; no `deny`, no Cypher, no password; the assertion's `aud` is the build's `slot_identity` | query-api 4 step 13 | 45 |
 | QRY-35 | L2 | Decimals on `neo4j`: the slot returns `45` (scale 1) and `-12`, `0` (scale 2); a decimal parameter `"3.0"` compared with `weight_pct`; a parameter beyond the int64 range at its scale; a computed `sum` returned as `3740` at scale 2 | `"4.5"`, `"-0.12"`, `"0.00"`; bound as `30`; 422 `validation_failed`; `"37.40"` | query-api 6.2, decision 4a (scaled integers) | 45 (49 on the Risk builds) |
 | QRY-36 | L2 | Traversal (fixture): a reach that completes; one stopped by a 1-second test budget; one stopped by its node cap | `kind` `traversal`, `completion.state` `complete`; `stopped`, `reason` `budget`, `steps_reached` N and the last fact "Stopped at the budget, N steps reached."; `stopped`, `reason` `node_cap` | query-api 4.3 | 45 |
 | QRY-37 | L2 | Algorithm (fixture): communities; a count above the template's size rule; one over a 1-second test budget | facts marked `derived`, named by the smallest member id, `provenance.walls` the union; 413 `algorithm_too_large` before any projection; 409 `operation_budget_spent`, no fact | query-api 4.3, left-out 24 (b) | 45 |
@@ -103,14 +103,17 @@ same cases in unit-test form.
 | QRY-41 | L3 | **barrier**, the deny list never leaves the request: after traversals and algorithms with a restriction in force, search the query API's logs, the audit fields and payloads of the run, and the envelopes | no restricted id found anywhere; the slot's own logs are the log test of `neo4j-supervisor.md` | query-api 4.3, decision 4a | 45 (47 live) |
 | QRY-42 | L1 | Call caps: `caps.graph_calls_per_session` + 1 traversals in one session; `caps.algorithm_calls_per_person_per_hour` + 1 algorithms by one person | the last one 429 `graph_call_cap_reached`; no slot call | query-api 4.3, opa-policy 6.3 | 45 |
 | QRY-43 | L1 | A look-up on `neo4j` after a restriction (QRY-14 on `neo4j`) | the output filter removes the facts; no `deny` was sent; a total keeps the restricted entity unnamed | query-api 4.2 | 45 (47 live) |
-| QRY-44 | L3 | Steward Cypher (`STEWARD_ENGINE=neo4j`): `CREATE`, `MERGE`, `SET`, `DELETE`, `CALL db.labels()`, `SHOW TRANSACTIONS`, `TERMINATE TRANSACTIONS`, `SHOW SETTINGS`, `CALL dbms.listConfig()`, `USE system ...`, the `EXPLAIN`, `PROFILE` and `CYPHER` prefixes | 422 `query_not_allowed` each; nothing reaches Neo4j (guard 1); the supervisor's own cases are in `neo4j-supervisor.md` | query-api 8.2, left-out 24 (d) | 46 (test project), 53 (default start) |
+| QRY-44 | L3 | Steward Cypher: `CREATE`, `MERGE`, `SET`, `DELETE`, `CALL db.labels()`, `SHOW TRANSACTIONS`, `TERMINATE TRANSACTIONS`, `SHOW SETTINGS`, `CALL dbms.listConfig()`, `USE system ...`, the `EXPLAIN`, `PROFILE` and `CYPHER` prefixes | 422 `query_not_allowed` each; nothing reaches Neo4j (guard 1); the supervisor's own cases are in `neo4j-supervisor.md` | query-api 8.2, left-out 24 (d) | 46 (test project), 53 (default start) |
 | QRY-45 | L3 | Steward result rule: after a restriction, a data steward (not all-walls) returns the issuer as a node, as a relationship end (`RETURN r`), inside a path, as a bare string, inside a list (`RETURN collect(i.id)`) and as a nested property value (a map holding the id); an all-walls session asks the same; a query hiding the id with `substring` | no row with the id in the first six (the check runs on the typed values before flattening); the all-walls session sees it; the `substring` row passes (the stated limit) | query-api 8.2, decision 4a (stewards) | 46 / 53 |
 | QRY-46 | L3 | Steward instance choice: `a` and `b` ready with different load stamps; the newer one draining; neither ready; the answer's `time_pair` | the newer is used; the older; 503 `steward_copy_unavailable`; `known_at` = the used instance's `loaded_at` | query-api 8.2 | 46 / 53 |
-| QRY-47 | L3 | The path not served: `/v1/steward/sparql` with `STEWARD_ENGINE=neo4j`; `/v1/steward/cypher` with `ontop` | 404 `not_found` both | query-api 3, 5 | 46 |
-| QRY-48 | L4 | A switched contract on the stack (Research): every operation through REST and MCP | answers from the Neo4j slot (`engine.name` `neo4j`, `engine.slot` = `graph_slot_identity`); the parity suite equal (`tests/parity/TESTPLAN.md`) | plan, switch procedure | 47 (then 49 to 52 per contract) |
-| QRY-49 | L4 | `xregion-query` with `QUERY_ENGINE_RISK=neo4j`: `holding_totals`; groups of 3 and 7 | only the group of 7; the aggregate rules hold on Cypher; never `deny` or the lock | query-api 9 | 49 |
+| QRY-48 | L4 | Every contract on the stack: every operation through REST and MCP | answers from the Neo4j slot (`engine.name` `neo4j`, `engine.slot` = the build's `slot_identity`); the parity suite equal (`tests/parity/TESTPLAN.md`) | plan, switch procedure | 47 (then 49 to 52 per contract); 54 |
+| QRY-49 | L4 | `xregion-query`: `holding_totals` on the Risk builds; groups of 3 and 7 | only the group of 7; the aggregate rules hold on Cypher; never `deny` or the lock | query-api 9 | 49 |
 | QRY-50 | L1 | The receipt fields: `query.closed` of a look-up, a traversal and an algorithm on `neo4j` | `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached`, `caps` filled as the contract says; no field holds a parameter or the deny list | query-api 10, audit-service 5.2 | 45 |
-| QRY-51 | L1 | Removed in branch 54 | QRY-29 and contract cases 34 and 35 (the fall-back), `QUERY_ENGINE` and the per-contract switch, the SPARQL `ASK` probe: the tests are deleted with the reason "Ontop removed" | plan 54 | goes in 54 |
+
+Removed in branch 54: QRY-29 (the reserved fall-back "stored SQL", with contract cases 34 and 35),
+QRY-47 (the steward path not served under the other value of the steward engine setting) and the
+placeholder QRY-51 (`QUERY_ENGINE`, the per-contract switch of contract case 46, the SPARQL `ASK`
+probe) - Ontop removed (branch 54).
 
 ## Test data
 

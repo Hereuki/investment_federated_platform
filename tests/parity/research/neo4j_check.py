@@ -176,7 +176,7 @@ def check_lookups(d, exp: dict, build: str) -> int:
         got = [as_fact(r, tpl, exp["scales"][op]) for r in rows[:limit]]
         if got != entry["rows"] or (len(rows) > limit) != entry["truncated"]:
             fail(f"{entry['question']} [{build}] {op}: Cypher {got[:3]}... ({len(rows)} rows) "
-                 f"!= SPARQL {entry['rows'][:3]}... ({len(entry['rows'])} rows)")
+                 f"!= expected {entry['rows'][:3]}... ({len(entry['rows'])} rows)")
         n += 1
     # The identity check: another build id gives nothing.
     other = {**platform(exp, build), "_build_id": "b_" + "0" * 32}

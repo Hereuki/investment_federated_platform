@@ -92,7 +92,7 @@ def test_envelope_and_error_schemas_are_written_out(real):
 
 
 def test_the_example_of_tokens_md_is_a_valid_envelope(real):
-    """The complete example of tokens.md, 4.5, passes the generated Envelope schema."""
+    """CMP-68: the complete example of tokens.md, 4.5, passes the generated Envelope schema."""
     import jsonschema
 
     schema = doc(real, "openapi/risk.openapi.json")["components"]["schemas"]["Envelope"]
@@ -100,20 +100,20 @@ def test_the_example_of_tokens_md_is_a_valid_envelope(real):
     validator.validate(TOKENS_EXAMPLE)
     broken = {"body": dict(TOKENS_EXAMPLE["body"], facts=[{"fact_id": "x"}]), "sig": TOKENS_EXAMPLE["sig"]}
     assert list(validator.iter_errors(broken))
-    # The same answer on Neo4j, and the traversal of tokens.md 4.5 (its fields merged into the example).
+    # The traversal of tokens.md 4.5 (its fields merged into the example).
     body = TOKENS_EXAMPLE["body"]
-    neo4j = dict(body, engine={"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03",
-                               "seed": 42})
-    validator.validate({"body": neo4j, "sig": TOKENS_EXAMPLE["sig"]})
+    neo4j = body
     traversal = dict(neo4j, kind="traversal", completion={"state": "stopped", "reason": "budget", "steps_reached": 3},
                      facts=[dict(body["facts"][0], marks=["derived"],
                                  provenance=dict(body["facts"][0]["provenance"], walls=[]))])
     validator.validate({"body": traversal, "sig": TOKENS_EXAMPLE["sig"]})
     # What the schema refuses: an envelope made before branch 45, a Neo4j engine without its seed, an
-    # Ontop engine with a GDS version, a mark that 4.4 does not name, a completion state not in 4.3.
+    # engine other than neo4j (the Ontop engine went in branch 54), a mark that 4.4 does not name, a
+    # completion state not in 4.3.
     old = {k: v for k, v in body.items() if k not in ("completion", "engine")}
     for wrong in (old, dict(neo4j, engine=dict(neo4j["engine"], seed=None)),
-                  dict(body, engine=dict(body["engine"], gds="2.13.16")),
+                  dict(body, engine={"name": "ontop", "version": "5.5.0", "gds": None, "slot": "ontop-slot-03",
+                                     "seed": None}),
                   dict(body, facts=[dict(body["facts"][0], marks=["model-derived"])]),
                   dict(traversal, completion=dict(traversal["completion"], state="partial"))):
         assert list(validator.iter_errors({"body": wrong, "sig": TOKENS_EXAMPLE["sig"]})), wrong
@@ -129,7 +129,7 @@ def test_the_example_of_tokens_md_is_a_valid_envelope(real):
 
 
 # The complete example of docs/contracts/tokens.md, section 4.5 (docs/ is not in the image), in its
-# form from branch 45: `completion`, `engine` (Ontop until branch 54), `marks` and `provenance.walls`.
+# form from branch 45: `completion`, `engine` (Neo4j), `marks` and `provenance.walls`.
 TOKENS_EXAMPLE = {
     "body": {
         "envelope_id": "env_6a1c3e5f7b9d4f2a8c0e1b3d5f7a9c1e", "kind": "graph", "cell": "eu", "region": "EU",
@@ -159,7 +159,7 @@ TOKENS_EXAMPLE = {
         "truncated": False,
         "origin": None,
         "completion": None,
-        "engine": {"name": "ontop", "version": "5.5.0", "gds": None, "slot": "ontop-slot-03", "seed": None},
+        "engine": {"name": "neo4j", "version": "5.26.35", "gds": "2.13.16", "slot": "neo4j-slot-03", "seed": 42},
     },
     "sig": {"alg": "EdDSA", "kid": "eu.query-api.envelope",
             "value": "Zm9yLWlsbHVzdHJhdGlvbi1vbmx5LW5vdC1hLXJlYWwtc2lnbmF0dXJlLXZhbHVlLXBhZGRlZC10by02NC1ieXRlcw"},

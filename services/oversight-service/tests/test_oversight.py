@@ -12,12 +12,12 @@ from conftest import error_code
 from fakes import PUBLIC_EVENT, RESTRICTION_EVENT, SUBS, WALLED_EVENT, WALLED_PRODUCT
 
 ENTITIES = [{"class": "ifp:Issuer", "id": "ISS-GL-0042"}, {"class": "ifp:Instrument", "id": "INS-GL-0042"}]
-QUERY = "PREFIX ifp: <https://ifp.example/ontology#> SELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 10"
+QUERY = "MATCH (f:Fund) RETURN f.id AS f, f.name AS n LIMIT 10"
 
 
 def console(service, person="stella.steward", *, all_walls=False, approval_id=None, query=QUERY, **kw):
     return service.call("POST", "/v1/steward/console/queries", person, json={
-        "operation": "sparql", "parameters": {"query": query, "limit": 200}, "all_walls": all_walls,
+        "operation": "cypher", "parameters": {"query": query, "limit": 200}, "all_walls": all_walls,
         "approval_id": approval_id}, **kw)
 
 
@@ -174,7 +174,7 @@ def test_case10_ovs01_stella_asks_carl_approves_stella_reads_every_row(service):
 def test_case11_all_walls_without_an_approval(service):
     response = console(service, all_walls=True)
     assert (response.status_code, error_code(response)) == (403, "all_walls_not_approved")
-    assert service.platform.sparql_bodies == []
+    assert service.platform.steward_bodies == []
 
 
 def test_case12_a_compliance_officer_alone(service):
@@ -186,22 +186,23 @@ def test_case13_ovs13_a_console_query_behind_no_wall(service):
     answer = console(service).json()
     assert answer["all_walls"] is False and answer["all_walls_basis"] is None
     assert "WALLMARK" not in str(answer)
-    assert service.platform.sparql_bodies[-1] == {"query": QUERY, "all_walls": False, "limit": 200}
+    assert service.platform.steward_bodies[-1] == {"query": QUERY, "all_walls": False, "limit": 200}
 
 
 def test_case14_the_refusal_of_steward_query_is_passed_on_and_the_session_closed(service):
     service.platform.steward_refusal_code = (422, "query_not_allowed")
-    response = console(service, query="INSERT DATA { <a:b> <c:d> 'e' }")
+    response = console(service, query="CREATE (n:Fund {id: 'x'})")
     assert (response.status_code, error_code(response)) == (422, "query_not_allowed")
     assert every_session_closed(service)
 
 
 @pytest.mark.parametrize("body", [
     {"operation": "update", "parameters": {"query": QUERY}, "all_walls": False, "approval_id": None},
-    {"operation": "sparql", "parameters": {"query": ""}, "all_walls": False, "approval_id": None},
-    {"operation": "sparql", "parameters": {"query": QUERY, "limit": 0}, "all_walls": False, "approval_id": None},
-    {"operation": "sparql", "parameters": {"query": QUERY}, "all_walls": False},
-    {"operation": "sparql", "parameters": {"query": QUERY}, "all_walls": False, "approval_id": "x"},
+    {"operation": "sparql", "parameters": {"query": QUERY}, "all_walls": False, "approval_id": None},
+    {"operation": "cypher", "parameters": {"query": ""}, "all_walls": False, "approval_id": None},
+    {"operation": "cypher", "parameters": {"query": QUERY, "limit": 0}, "all_walls": False, "approval_id": None},
+    {"operation": "cypher", "parameters": {"query": QUERY}, "all_walls": False},
+    {"operation": "cypher", "parameters": {"query": QUERY}, "all_walls": False, "approval_id": "x"},
 ])
 def test_case14_a_console_body_of_another_shape(service, body):
     response = service.call("POST", "/v1/steward/console/queries", "stella.steward", json=body)
@@ -229,7 +230,7 @@ def test_case16_every_opened_session_is_closed_also_after_a_failure(service):
 
 def test_console_operations_are_a_fixed_list(service):
     answer = service.call("GET", "/v1/steward/console/operations").json()
-    assert [item["operation"] for item in answer["items"]] == ["sparql"] and answer["next_cursor"] is None
+    assert [item["operation"] for item in answer["items"]] == ["cypher"] and answer["next_cursor"] is None
     assert service.platform.calls == [call for call in service.platform.calls if call[2] == "/v1/keycloak/jwks"]
 
 

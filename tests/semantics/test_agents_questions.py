@@ -20,10 +20,9 @@ def _specs(agent):
     return {operation: agentlib.template_spec(agent, operation) for operation in agentlib.template_names(agent)}
 
 
-def _queries(agent):
-    """The .rq texts: look-ups only (a traversal or an algorithm has no SPARQL form)."""
-    return {operation: agentlib.template_text(agent, operation)
-            for owner, operation in agentlib.sparql_templates() if owner == agent}
+def _scales(agent):
+    """The scale of every decimal a look-up returns, read off its .cypher (agentlib.column_scales)."""
+    return {operation: agentlib.column_scales(agent, operation) for operation in agentlib.template_names(agent)}
 
 
 def _name(question):
@@ -68,7 +67,7 @@ def test_question_ids_are_unique_in_each_cell(agent):
 @pytest.mark.parametrize(("agent", "question"), _entries())
 def test_question_names_what_exists(agent, question):
     """Operation, wall scopes, cells, parameters and columns exist; the counts fit; values have their written form."""
-    findings = agentlib.check_question(agent, question, agentlib.contract(agent), _specs(agent), _queries(agent))
+    findings = agentlib.check_question(agent, question, agentlib.contract(agent), _specs(agent), _scales(agent))
     assert not findings, f"agents/{agent}/questions.yaml:\n{agentlib.report(findings)}"
 
 

@@ -36,7 +36,7 @@ Contract: `docs/contracts/api/oversight-service.md`; approval records and tokens
 | `GET /v1/steward/contracts[/{contract}]` | cut from the image's compiled contracts; no call, no session |
 | `GET /v1/steward/builds` | registry-api with `wall_scope` `<cell>-public`; with `all_walls=true` an all-walls session is opened first (the proof) and `wall_scope` is `<cell>-all` |
 | `GET /v1/steward/feedback` | audit-service `feedback.recorded` events, reduced to rating, category, incident: no text |
-| `GET /v1/steward/console/operations`, `POST /v1/steward/console/queries` | the fixed list (read-only SPARQL); a query goes to `steward-query`, its envelope is verified (`signer` `steward-query`, else 422 `envelope_invalid`) |
+| `GET /v1/steward/console/operations`, `POST /v1/steward/console/queries` | the fixed list (one operation, read-only Cypher on a steward copy); a query goes to `steward-query` (`POST /v1/steward/cypher`), its envelope is verified (`signer` `steward-query`, else 422 `envelope_invalid`) |
 | `POST/GET /v1/oversight/approvals`, `GET .../{id}`, `POST .../{id}/cancel` | session-service, the person's token, unchanged |
 | `POST /v1/oversight/approvals/{id}/decision` | session-service; an approved restriction or erasure is executed at once by the approver: the one-use approval token (checked), then registry-api (`POST`/`DELETE /v1/restrictions`) or audit-service (`POST /v1/erasures` with the approver's steward session). Tried again while the token lives, at most `EXECUTE_ATTEMPTS`; never reported done unless the executor confirmed it (`execution.state` `not_needed`, `done`, `failed` with the code) |
 | `GET/POST /v1/oversight/restrictions`, `DELETE .../{id}?reason_code=` | the list through `steward-query` (oversight sessions only); "add" and "lift" create approval requests |
@@ -85,4 +85,4 @@ stack check plays the portal with real sign-ins of the demo users (`checks/stack
   one line, "the glossary names ifp:Issuer": catalog-api paged the glossary in the database's
   collation and compared its cursor in code points, so q=issuer, limit 5 left ifp:Issuer out
   (fixed in catalog-api). Memory after the full gate: oversight-service-eu peak 54 MiB of 128,
-  steward-query-eu 74 of 160, ontop-steward-eu 391 of 1,024, oom_kill 0.
+  steward-query-eu 74 of 160, the steward endpoint of the time 391 of 1,024, oom_kill 0.

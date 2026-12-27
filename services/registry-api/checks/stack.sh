@@ -123,17 +123,14 @@ else
 fi
 
 slots_out="$(in_registry python -m app.cli slots 2>&1)"; slots_code=$?
-# From branch 44 the table has a POOL column and lists both pools (drawing 07).
-slot_rows="$(printf '%s\n' "$slots_out" | grep -c -E '^ontop +[0-9]+ +ontop-slot-[0-9]{2} ')"
-graph_rows="$(printf '%s\n' "$slots_out" | grep -c -E '^neo4j +[0-9]+ +neo4j-slot-[0-9]{2} ')"
+# One pool of Neo4j slots (branch 54): SLOT, IDENTITY, STATE, ...
+slot_rows="$(printf '%s\n' "$slots_out" | grep -c -E '^[0-9]+ +neo4j-slot-[0-9]{2} ')"
 wanted="$(in_registry printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
 wanted="${wanted:-10}"
-wanted_graph="$(in_registry printenv REGISTRY_GRAPH_SLOT_COUNT 2>/dev/null | tr -d '\r')"
-wanted_graph="${wanted_graph:-0}"
-if [ "$slots_code" -eq 0 ] && [ "$slot_rows" = "$wanted" ] && [ "$graph_rows" = "$wanted_graph" ]; then
-  ok "python -m app.cli slots prints the $wanted Ontop slots and the $wanted_graph Neo4j slots"
+if [ "$slots_code" -eq 0 ] && [ "$slot_rows" = "$wanted" ]; then
+  ok "python -m app.cli slots prints the $wanted Neo4j slots"
 else
-  fail "python -m app.cli slots prints the $wanted Ontop and $wanted_graph Neo4j slots (exit code $slots_code, $slot_rows and $graph_rows rows)"
+  fail "python -m app.cli slots prints the $wanted Neo4j slots (exit code $slots_code, $slot_rows rows)"
 fi
 printf '%s\n' "$slots_out" | sed 's/^/     /'
 

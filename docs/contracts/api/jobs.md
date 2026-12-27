@@ -51,7 +51,7 @@ No network, no volume, 64 MiB, runs as uid 10001.
 
 | Variable | Type | Default | Meaning |
 |---|---|---|---|
-| `PREFLIGHT_MIN_MEMORY_GB` | integer | `32` until branch 43; `81` from branch 44; `73` from branch 54 | warn below this much memory. From branch 44 it is the host figure the owner accepted on 2026-12-25 (`topology.md` 7.1): 81 GiB for Docker during the migration, 73 GiB after it |
+| `PREFLIGHT_MIN_MEMORY_GB` | integer | `73` (from branch 54; `81` during the migration, branches 44 to 53; `32` before) | warn below this much memory: the host figure the owner accepted on 2026-12-25 (`topology.md` 7.1), 73 GiB for Docker after the migration |
 | `PREFLIGHT_MIN_DISK_GB` | integer | `30` | warn below this much free disk |
 | `PREFLIGHT_MIN_CPUS` | integer | `5` (from branch 44) | warn below this many processors: the Neo4j slots and `local-llm` then share processors (no disjoint sets; `api/neo4j-supervisor.md`) |
 
@@ -68,19 +68,27 @@ No network, no volume, 64 MiB, runs as uid 10001.
 When both values are enough:
 
 ```
-preflight: Docker has 47.0 GB of memory, 112.4 GB of free disk, 12 processors. OK.
+preflight: Docker has 80.0 GB of memory, 112.4 GB of free disk, 12 processors. The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. OK.
 ```
+
+From branch 55 the last line names the minimums in use (by default the host figure: 73 GB of
+memory, 30 GB of free disk, 5 processors), so the figure is printed on every start, not only in
+a warning; it ends `OK.` or `Starting anyway.` as before.
 
 When one is too small (one block per problem, then the same last line):
 
 ```
-WARNING: Docker has only 15.6 GB of memory. The platform is sized for 48 GB and needs at least 32 GB.
+WARNING: Docker has only 15.6 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.
          Containers may be stopped by the system and answers will be slow.
-         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+         Give Docker more memory, then start again. How: docs/runbook.md, section 5.
 WARNING: Docker has only 12.3 GB of free disk. At least 30 GB are needed for images, models and data.
-         Free space or raise the disk limit in Docker Desktop (Settings > Resources).
-preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. Starting anyway.
+         Free some space or give Docker more disk. How: docs/runbook.md, section 5.
+preflight: Docker has 15.6 GB of memory, 12.3 GB of free disk, 8 processors. The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. Starting anyway.
 ```
+
+Every line that says what to do names `docs/runbook.md`, section 5 (from branch 55;
+`job-preflight.md` JPF-05). The steps for Docker Desktop's settings are written there, not in
+the message.
 
 GB means 2^30 bytes, one decimal. Docker reports a little less memory than its own setting
 says (the Linux kernel keeps some for itself), so a Docker set to exactly "32 GB" gets the
@@ -90,17 +98,17 @@ memory warning. That is accepted: the warning is a line of text and nothing stop
 fewer than `PREFLIGHT_MIN_CPUS` processors are visible:
 
 ```
-WARNING: Docker has only 62.7 GB of memory. The platform is sized for 81 GB during the Neo4j
-         migration (73 GB after it) and needs at least 81 GB.
+WARNING: Docker has only 62.7 GB of memory. The platform is sized for 73 GB and needs at least 73 GB.
          Containers may be stopped by the system and answers will be slow.
-         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+         Give Docker more memory, then start again. How: docs/runbook.md, section 5.
 WARNING: Docker has only 4 processors. The Neo4j slots and the local model will share them,
          so answers that run a graph algorithm will be slower.
+         Give Docker more processors if you can. How: docs/runbook.md, section 5.
 ```
 
-The figure follows `PREFLIGHT_MIN_MEMORY_GB` ("sized for 81 GB during the Neo4j migration" from
-branch 44; from branch 54 "sized for 73 GB"). The owner raises Docker's memory to about 84 GiB
-before the switch branches (`docs/design/left-out.md`, item 24).
+The figure follows `PREFLIGHT_MIN_MEMORY_GB` ("sized for 73 GB" from branch 54; during the
+migration, branches 44 to 53, "sized for 81 GB during the Neo4j migration"). The owner raised
+Docker's memory to about 84 GiB before the switch branches (`docs/design/left-out.md`, item 24).
 
 ### Exit codes
 
@@ -127,7 +135,6 @@ Runs as root (the only in-house container that does), with the capabilities `CHO
 | Variable | Type | Default | Meaning |
 |---|---|---|---|
 | `VOLUMES_INIT_SCOPE` | string | required | `global` or `cell` |
-| `VOLUMES_INIT_SLOTS` | integer | `10` | cell scope: number of Ontop slot folders (until branch 54) |
 | `VOLUMES_INIT_GRAPH_SLOTS` | integer | `0` until branch 43; `10` from branch 44 | cell scope: number of Neo4j slot folders `neo4j-slot-<nn>/` (always the largest Neo4j pool, so a switch branch changes no job setting; an unused folder stays empty) |
 | `VOLUMES_INIT_UID`, `VOLUMES_INIT_GID` | integer | `10001` | the owner to set |
 | `IFP_CELL` | string | cell scope: required | used in log lines only |
@@ -146,7 +153,7 @@ Scope `cell`:
 | Mount | Folders | Mode |
 |---|---|---|
 | `/vol/keys` (volume `<cell>-keys`) | `private/`, one `private/<identity>/` for every identity, `public/`, `public/assertion/`, `public/session/`, `public/envelope/` | private folders `0700`, public folders `0755` |
-| `/vol/slots` (`<cell>-slots`) | `slot-01/` ... `slot-<VOLUMES_INIT_SLOTS>/` (two digits; Ontop, until branch 54); from branch 44 also `neo4j-slot-01/` ... `neo4j-slot-<VOLUMES_INIT_GRAPH_SLOTS>/` (the builder writes `assignment.json` and `export/` inside) | `0750` |
+| `/vol/slots` (`<cell>-slots`) | `neo4j-slot-01/` ... `neo4j-slot-<VOLUMES_INIT_GRAPH_SLOTS>/` (two digits; the builder writes `assignment.json` and `export/` inside) | `0750` |
 | `/vol/steward-ro-copy` (`<cell>-steward-ro-copy`), `/vol/steward-allwalls-copy` (`<cell>-steward-allwalls-copy`), from branch 46 | `.`, `a/`, `b/` | `0750` |
 | `/vol/build-creds` (`<cell>-build-creds`) | `.` | `0750` |
 | `/vol/landing` (`<cell>-landing`) | `.` | `0755` |
@@ -245,9 +252,7 @@ All randomness comes from the operating system's secure source.
 }
 ```
 
-Services that only verify (until branch 54: `ontop-slot-01` ... `ontop-slot-10`,
-`ontop-steward`, `ontop-steward-allwalls`; from branch 44 `neo4j-slot-01` ... `neo4j-slot-10` and
-from branch 46 `neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`,
+Services that only verify (`neo4j-slot-01` ... `neo4j-slot-10`, `neo4j-steward-a`, `neo4j-steward-b`, `neo4j-steward-allwalls-a`,
 `neo4j-steward-allwalls-b`; `audit-anchor`) get no key. The two steward loaders call no service
 and get no key either. No key value is ever logged; the job logs
 counts: `{"event": "keys_ready", "detail": {"present": 0, "created": 42}}`.
@@ -452,14 +457,10 @@ their state").
 3. Poll `GET /v1/build-requests/{request_id}` for each request every `FIRST_BUILDS_POLL_SECONDS`
    until every one is `done`, `failed` or `refused`, or the time limit has passed.
 
-**Builds on either engine** (drawing 07, from branch 44). The job does not know engines: it
-queues the same requests, and a request is `done` when its build is live, on whichever pool or
-pools its projection publishes to (`REGISTRY_ENGINE_<PROJECTION>`, `api/registry-api.md`). A
-build of a switching agent is live only after it passed in both pools, so it may take longer
-(a Neo4j load takes 74 to 85 s at `build_row_cap`, measured in branch 40). Up to branch 46
-every standing build is on Ontop (its pool exists until branch 54), and JFB-06 is unchanged;
-from branch 47 the switched agents' builds are on Neo4j slots. The banner's "Views built" counts
-live builds the same way on both engines.
+**Builds on a Neo4j slot** (drawing 07). The job does not know engines: it queues the same
+requests, and a request is `done` when its build is live on its Neo4j slot. A Neo4j load takes 74
+to 85 s at `build_row_cap` (measured in branch 40), so the builds are live later than they were on
+Ontop; JFB-06 is unchanged. The banner's "Views built" counts live builds.
 4. Write the status file after step 2 and after every change (temporary name, then rename), so
    it is always complete JSON.
 
@@ -620,8 +621,8 @@ stewards read (review of revision 5, M5).
 | `steward-loader-ro-<cell>` | `steward_ro` (rows behind no wall, no quarantine) | `<cell>-steward-ro-copy` | `neo4j-steward-a-<cell>` (sub-path `a/`), `neo4j-steward-b-<cell>` (`b/`) |
 | `steward-loader-allwalls-<cell>` | `steward_allwalls` (every row and `stw.rejected_record`) | `<cell>-steward-allwalls-copy` | `neo4j-steward-allwalls-a-<cell>` (`a/`), `neo4j-steward-allwalls-b-<cell>` (`b/`) |
 
-They replace allowed calls 55 and 56 (the steward Ontop endpoints reading the record, until branch 54) by allowed calls 109 and 110 (`topology.md`, section 6), from branch 53 in the
-default start.
+Their reads are allowed calls 109 and 110 (`topology.md`, section 6), in the default start from
+branch 53.
 
 ### Runs as
 
@@ -738,7 +739,7 @@ Each job has unit tests in its own folder, run with `docker build --target test`
 | 14 | the two cells | share no key value |
 | 15 | system with `public_key.pem` | its public key is copied; no private key is made for it |
 | 16 | public key present, private key missing (not a system) | exit 1; nothing written |
-| 17 | verify-only services | no private folder content for `ontop-slot-*`, `ontop-steward*` (until branch 54), `neo4j-slot-*`, `neo4j-steward*`, `steward-loader-*`, `audit-anchor` |
+| 17 | verify-only services | no private folder content for `neo4j-slot-*`, `neo4j-steward*`, `steward-loader-*`, `audit-anchor` |
 | 18 | log output | no key material |
 
 `model-fetch` (against a local stub of the download host):
@@ -824,8 +825,8 @@ file has changed.
   `(still building: ...)`, `<CELL> unknown`.
 - The banner names a failed build; its reason (the `failure_code` of the status file) is in
   the `banner` log line on stderr (`failed_builds`), so the banner keeps its fixed layout.
-- (Branch 41, drawing 07) `preflight` warns below the accepted host figure from branch 44 (81 GB
-  during the migration, 73 GB from branch 54) and below 5 processors (no disjoint processor sets
+- (Branch 41, drawing 07) `preflight` warns below the accepted host figure (73 GB from branch 54;
+  81 GB during the migration) and below 5 processors (no disjoint processor sets
   for the Neo4j slots and `local-llm`).
 - (Branch 41) The two steward loaders are Compose jobs, one role and one volume each, run after
   every `ingest-batch` through `depends_on`; they need no key, write into the older instance's

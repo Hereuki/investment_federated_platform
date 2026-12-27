@@ -12,11 +12,6 @@ Terms used here:
   the one normative schema.
 - **FIBO**: the industry-standard finance ontology. Each of our classes links to its FIBO
   equivalent, or says there is none.
-- **SPARQL** (until branch 54): the query language for data described by an ontology, the
-  template language of the Ontop engine.
-- **Mapping** (until branch 54): the file that tells Ontop which table columns become which
-  ontology terms.
-- **Lens**: Ontop's declaration of a view and its keys (until branch 54).
 - **Cypher**: Neo4j's query language. From branch 43 teams write look-ups and traversals in
   Cypher; the compiler parses and checks every query and writes every projection and algorithm
   call (drawing 07, decisions 4a).
@@ -24,8 +19,7 @@ Terms used here:
   closed allow-list (4.4).
 - **Label map**: the generated file that turns ontology terms into Neo4j labels, relationship
   types and properties (7.13).
-- **Engine**: what answers a compiled template: `ontop` (until branch 54) or `neo4j`. The query
-  API picks it per contract (`QUERY_ENGINE_<CONTRACT>`, until branch 54; `api/query-api.md`).
+- **Engine**: what answers a compiled template: `neo4j`, the one engine (`api/query-api.md`).
 - **ODCS**: Open Data Contract Standard, version 3.2.0 - the format of a data-product contract.
 
 ## 1. The folders at a glance
@@ -137,8 +131,7 @@ declare them):
 
 A term declared in `ifp.ttl` is a platform term. The compiler makes no record table, no build
 table and no glossary entry for it, and asks it for no domain, core graph or FIBO link. Only
-`ifp:Build`, the provenance terms and `ifp:Link` are mapped: in the Ontop mappings (until branch 54) of
-7.3, and in the label map of 7.13, where `ifp:Build` is the one `:Build` node of a build
+`ifp:Build`, the provenance terms and `ifp:Link` are mapped: in the label map of 7.13, where `ifp:Build` is the one `:Build` node of a build
 and `ifp:Link` is a relationship with its attributes, never a node.
 
 ### 2.3 Example (`ontology/instruments/`)
@@ -232,8 +225,7 @@ string. A JSON number is accepted only when it is a whole number (`457`); any ot
 in a decimal column fails the check `datatype`.
 
 The query API writes every decimal of a graph template with the scale named in the compiled
-template (7.5), whatever form the slot returned. (Ontop, until branch 54, returns a stored value
-as it is stored and a computed sum with twenty decimals.) The one routine for it is
+template (7.5), whatever form the slot returned (a scaled integer, restored at its scale). The one routine for it is
 `ifp_common.decimals.fixed(value, scale)` (`tokens.md`, 8.12): exactly `scale` decimals, rounded
 half up; a zero is never written with a minus sign. The builder uses the same routine for a
 decimal in a chunk text. Series and live values (`numeric(20,8)`) are not graph values; their
@@ -611,7 +603,6 @@ filled. The reader looks at product folders only and ignores this file.
 agents/<agent>/
   contract.yaml          the semantic contract
   projection.yaml        the projection spec
-  templates/<operation>.rq     the query template in SPARQL (until branch 54)
   templates/<operation>.cypher the query template in Cypher: look-ups and traversals (from branch 43)
   templates/<operation>.yaml   its parameters and result; an algorithm template is this file only
   questions.yaml         test questions with expected answers
@@ -677,8 +668,7 @@ defining_relations:                   # the deny expansion (7.13), applied in th
 | `defining_relations[].deny` | `subject` (a node whose relation points at a denied node is denied) or `object` (the other way round) |
 
 **What `terms` limits.** `classes` and `relations` are the only ones a template of this contract
-may name, the only ones its projection may list, the only ones its Ontop mapping holds (until branch 54),
-and the only labels and relationship types its Cypher may name (from branch 43).
+may name, the only ones its projection may list, and the only labels and relationship types its Cypher may name (from branch 43).
 `properties` narrows a class further. Its form is `ifp:<Class>: [ifp:<property>, ...]`; `{}`
 means no class is narrowed. For a class listed there, only the listed properties exist for
 this contract, and that limits two things alike:
@@ -804,72 +794,25 @@ Rules the compiler checks (the example is cut short: it does not list every edge
 A template is a pair of files with the same base name; the base name is the operation name
 (snake_case).
 
-**Two engines during the migration** (drawing 07; the delivery plan, phase H). A template may
-have a SPARQL form (`.rq`, the Ontop engine, until branch 54) and, from branch 43, a Cypher form
-(`.cypher`, for the Neo4j engine), with one `.yaml` for both. Each switch branch (47, 49, 50, 51,
-52) adds the Cypher form of its agent's templates; a reader from another team checks every
-rewrite against its `.rq` (kept until branch 54) and its test questions, and the parity suite
-(`tests/parity/`) compares both engines value by value. The compiled template states which
-engines it supports (`engines`, 7.5): `ontop` when a `.rq` exists (until branch 54), `neo4j` when
-a `.cypher` exists or the template is an algorithm template. The `.rq` files stay until branch 54.
+**One engine** (drawing 07; the delivery plan, phase H). A template is a Cypher form (`.cypher`,
+for the Neo4j engine) and its `.yaml`; an algorithm template is the `.yaml` alone. The switch
+branches (47, 49, 50, 51, 52) wrote the Cypher form of every agent's templates; the parity suite
+(`tests/parity/`) compares each with the expected answers of its test questions. The compiled
+template states its engine (`engines`, 7.5): `["neo4j"]`.
 
 **Three kinds** (key `kind` of the `.yaml`, default `graph`):
 
 | `kind` | What | Engines | Written by the team as |
 |---|---|---|---|
-| `graph` (a look-up) | a node, its properties, its neighbours, a fixed chain, a total | both | `.rq` (until branch 54) and/or `.cypher` |
+| `graph` (a look-up) | a node, its properties, its neighbours, a fixed chain, a total | `neo4j` | `.cypher` |
 | `traversal` | reach and paths of unknown depth along a relation: complete, or stopped at the budget | `neo4j` only | `.cypher` (one step, or a bounded pattern) |
 | `algorithm` | communities, paths and similarity on an approved subgraph | `neo4j` only | `.yaml` only: subgraph type, algorithm, parameters. No Cypher |
 
-The rules of the `.yaml` file and the aggregate rules below hold for every engine. The rules of
+The rules of the `.yaml` file and the aggregate rules below hold for every kind. The rules of
 the Cypher form, the checker's closed allow-list, the deny filter and the traversal and algorithm
 templates follow after the aggregate example ("The Cypher form").
 
-#### The SPARQL form (`.rq`, until branch 54)
-
-`templates/fund_holding_weight.rq` - SPARQL written in ontology terms (until branch 54):
-
-```sparql
-PREFIX ifp: <https://ifp.example/ontology#>
-SELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct
-WHERE {
-  ?_p_fund       a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .
-  ?holding       a ifp:Holding ; ifp:heldIn ?portfolio ;
-                 ifp:holdsInstrument ?_p_instrument ; ifp:weightPct ?weight_pct .
-  ?_p_instrument ifp:name ?instrument_name .
-  BIND (?_p_fund AS ?fund)
-  BIND (?_p_instrument AS ?instrument)
-}
-ORDER BY ?holding
-```
-
-Rules for the `.rq` file:
-
-- `SELECT` (or `ASK`) only. No property paths of unknown length (`*`, `+`, `?`). No `SERVICE`.
-  No `SELECT *`, no `LIMIT` or `OFFSET` (the compiler adds the limit), no `FROM`, no `GRAPH`.
-- A typed blank is a variable named `?_p_<parameter>`. It is the ONLY way to pass a value in.
-- Only terms listed in the contract, and for a class narrowed by `terms.properties` only the
-  listed properties (4.2).
-- Prefixes: a template declares `ifp:` and may declare `xsd:`; no other prefix. The compiler
-  adds the `xsd:` declaration to the compiled text when the template has none, because the
-  encoders below write `^^xsd:...`.
-- **Link nodes.** The attributes, the weight and the provenance of a relation are read on its
-  link node:
-  `?link a ifp:Link ; ifp:linkRelation ifp:suppliesTo ; ifp:linkFrom ?supplier ; ifp:linkTo ?customer ; ifp:revenueSharePct ?share .`
-  The relation must be in the contract.
-- At most one sub-query, not nested. The subject variable and the `provenance_of` variable
-  must be visible in the outermost `WHERE` group (projected by the sub-query); the compiler
-  puts its two insertions there. A template with `aggregate: false` has no `GROUP BY` and no
-  aggregate function outside the sub-query: the inserted `?_prov_` variables could not be
-  selected beside them.
-- Rows are ordered: a `SELECT` template ends with an `ORDER BY`, so that a cut at `limit` is
-  the same every time (`ASK` is exempt). Expressions such as `DESC(ABS(?x))` are allowed. The
-  last key is one that cannot be equal in two rows (the subject, or an entity that is unique
-  in the result).
-- Teams do not write the build-identity check or the provenance pattern: the compiler inserts
-  both (section 7.5).
-
-#### The `.yaml` file (every engine)
+#### The `.yaml` file
 
 `templates/fund_holding_weight.yaml`:
 
@@ -900,16 +843,15 @@ kind: graph                           # graph (default) | traversal | algorithm 
 
 Rules for the `.yaml` file:
 
-- `result.subject.var` and `provenance_of` name variables the query returns (the `SELECT` of the
-  SPARQL form, until branch 54; the `RETURN` aliases of the Cypher form). `provenance_of` is
-  bound to an entity or to a link (`?link` in SPARQL, until branch 54; a relationship variable in
-  Cypher); for a link the fact's provenance is that of the relation row.
+- `result.subject.var` and `provenance_of` name variables the query returns (the `RETURN` aliases
+  of the Cypher form). `provenance_of` is bound to an entity or to a link (a relationship
+  variable); for a link the fact's provenance is that of the relation row.
 - `kind: traversal` adds `node_cap` (integer, 1 to `caps.projection_max_nodes`) and a
   `traversal` block; `kind: algorithm` adds `node_cap` and an `algorithm` block (both under "The
   Cypher form" below). A traversal or algorithm template has `aggregate: false`.
 - **The subject has its class** (`subject_class`). The query types the subject variable with
-  the class of `result.subject.class`: it holds `?<var> a <class>` (SPARQL, until branch 54) or
-  binds the node with the class's label, `(<var>:<Label>)` (Cypher), or the variable is bound
+  the class of `result.subject.class`: it binds the node with the class's label,
+  `(<var>:<Label>)`, or the variable is bound
   from an entity parameter of that class. The restriction rule and the per-person encryption
   take the class of a fact's subject from here.
 - A column of type `entity` holds an entity; the query API returns its id. Every parameter of
@@ -917,36 +859,33 @@ Rules for the `.yaml` file:
   restriction rule can see it (`parameter_mismatch`).
 - **The type of a column fits what its variable is bound to** (`column_type`): `entity` for an
   entity; the type of the property or relation attribute for a value (2.4); the parameter's
-  type for a variable bound from a typed blank; `integer` for a `COUNT`. A column filled by
+  type for a variable bound from a parameter; `integer` for a `count`. A column filled by
   another expression states the type the expression gives. A column of type `enum` may state
   `values`, the closed list of its texts; in a total it must (below).
 - A column of type `decimal` takes its scale (2.4) from the property or attribute its variable
-  is bound to in the query (`?holding ifp:weightPct ?weight_pct` in SPARQL, until branch 54;
-  `holding.weightPct AS weight_pct` in Cypher: scale 1). A decimal column that is computed, or
+  is bound to in the query (`holding.weightPct AS weight_pct`: scale 1). A decimal column that is computed, or
   bound to more than one property, states it:
   `{ name: total, var: total, type: decimal, scale: 2 }`. Otherwise `missing_scale`. A
-  computed value is rounded half up to that scale. In Cypher a computed decimal is only `sum`,
+  computed value is rounded half up to that scale. A computed decimal is only `sum`,
   `+` or `-` of decimals of that same scale (`decimal_expression`).
 
-Parameter types and their encoders (the compiler names the encoder; the query API runs it). The
-SPARQL column is the Ontop engine's, until branch 54; the Cypher column is the Neo4j engine's,
-where a value is never written into the query text: the query API encodes it, sends it in the
+Parameter types and their encoders (the compiler names the encoder; the query API runs it). A
+value is never written into the query text: the query API encodes it, sends it in the
 `parameters` of `POST /v1/run` and the supervisor binds it as a Cypher parameter
 (`api/neo4j-supervisor.md`).
 
-| `type` | Accepts | Written into the SPARQL as (until branch 54) | Bound into the Cypher as | Refused when |
-|---|---|---|---|---|
-| `entity` | an entity id | `<https://ifp.example/id/<class>/<id>>` | a STRING parameter, the id itself (compared with the node property `id`) | not 1-64 characters of `A-Z a-z 0-9 . _ -` |
-| `string` | text up to `max_length` (default 200) | a double-quoted literal with `\`, `"`, line breaks and control characters escaped | a STRING parameter, unchanged | too long, or contains a character below U+0020 other than tab |
-| `integer` | a JSON integer | `"<n>"^^xsd:integer` | an INTEGER parameter | not an integer, outside `minimum` / `maximum`, or outside the signed 64-bit range |
-| `decimal` | a string matching `^-?\d{1,18}(\.\d{1,8})?$` | `"<n>"^^xsd:decimal` | an INTEGER parameter: the value times 10 to the power of the scale the compiler wrote for the parameter (the scale of the property it is compared with, 2.4), by `ifp_common.decimals.to_scaled` | no match; more decimals than that scale; the scaled value outside the signed 64-bit range |
-| `date` | `YYYY-MM-DD` | `"<d>"^^xsd:date` | a DATE parameter | not a real date |
-| `dateTime` | UTC timestamp with `Z` | `"<t>"^^xsd:dateTime` | a DATETIME parameter in UTC | wrong form |
-| `boolean` | JSON boolean | `true` / `false` | a BOOLEAN parameter | - |
-| `enum` | one of `values` | a double-quoted literal | a STRING parameter | not in the list |
+| `type` | Accepts | Bound into the Cypher as | Refused when |
+|---|---|---|---|
+| `entity` | an entity id | a STRING parameter, the id itself (compared with the node property `id`) | not 1-64 characters of `A-Z a-z 0-9 . _ -` |
+| `string` | text up to `max_length` (default 200) | a STRING parameter, unchanged | too long, or contains a character below U+0020 other than tab |
+| `integer` | a JSON integer | an INTEGER parameter | not an integer, outside `minimum` / `maximum`, or outside the signed 64-bit range |
+| `decimal` | a string matching `^-?\d{1,18}(\.\d{1,8})?$` | an INTEGER parameter: the value times 10 to the power of the scale the compiler wrote for the parameter (the scale of the property it is compared with, 2.4), by `ifp_common.decimals.to_scaled` | no match; more decimals than that scale; the scaled value outside the signed 64-bit range |
+| `date` | `YYYY-MM-DD` | a DATE parameter | not a real date |
+| `dateTime` | UTC timestamp with `Z` | a DATETIME parameter in UTC | wrong form |
+| `boolean` | JSON boolean | a BOOLEAN parameter | - |
+| `enum` | one of `values` | a STRING parameter | not in the list |
 
-A refused value is 422 `validation_failed`; the query is never built (SPARQL, until branch 54)
-or never sent to the slot (Cypher). A list parameter (for `UNWIND`) is not offered to teams in this release.
+A refused value is 422 `validation_failed`; the query is never sent to the slot. A list parameter (for `UNWIND`) is not offered to teams in this release.
 
 **Rules for a template with `aggregate: true`** (a total over groups; the only kind of answer
 that may cross regions):
@@ -957,8 +896,8 @@ that may cross regions):
 - Every parameter has type `enum` or `boolean`. A free value (an id, a number, a date) would let
   a caller narrow a group to one record, or subtract two totals to find one.
 - **A total names no entity and no record.** `result.subject` has only a `label` (no `var`, no
-  `class`) and there is no `provenance_of`. The compiler inserts the build-identity check and
-  no provenance pattern. In the envelope the fact's `subject` is
+  `class`) and there is no `provenance_of`. The compiler inserts the `:Build` match and no
+  provenance column. In the envelope the fact's `subject` is
   `{ "class": null, "id": null, "label": <the filled label> }`. Its `provenance` has
   `data_product`, `owner`, `valid_from`, `valid_to`, `known_at` and `quality_score` null;
   `freshness_ok` is true only if every source of the build is fresh; `synthetic` is the
@@ -966,9 +905,8 @@ that may cross regions):
 - **A total carries no free text.** Every column has the type `integer`, `decimal`, `boolean`
   or `enum`, and an `enum` column states `values`: the closed list of the group labels. There
   is no `entity`, `string`, `date` or `dateTime` column: a text could carry a name (a client,
-  an objective with its marker) and a date could single out one record. The `SELECT` (SPARQL until branch 54)
-  or the final `RETURN` (Cypher) returns exactly the variables of the columns
-  and no other. `label` names `enum` columns only;
+  an objective with its marker) and a date could single out one record. The final `RETURN`
+  returns exactly the variables of the columns and no other. `label` names `enum` columns only;
   `statement` names columns only.
 - **A total that stays in its cell** (branch 39) says `cross_region: false` beside `aggregate:
   true`. It follows every rule above, but it is not offered to the other cell: no
@@ -982,27 +920,14 @@ that may cross regions):
   that is not in `values`, or any value that is an address, ends the request with 500
   `internal_error` and nothing is returned (`api/query-api.md`, 9).
 
-- In Cypher (from branch 43) the same rules hold, plus: the total has no `$deny` (it is a
-  look-up, kind `graph`; totals keep restricted entities unnamed, as today); its parameters are
-  bound, never pasted; `group_size` is a `count(...)` in the final `RETURN`.
+- Also: the total has no `$deny` (it is a look-up, kind `graph`; totals keep restricted entities
+  unnamed); its parameters are bound, never pasted; `group_size` is a `count(...)` in the final
+  `RETURN`.
 
-#### The aggregate of the demo (its SPARQL form until branch 54)
+#### The aggregate of the demo
 
-The aggregate of the demo, `templates/holding_totals.rq` (SPARQL form, until branch 54):
-
-```sparql
-PREFIX ifp: <https://ifp.example/ontology#>
-SELECT ?weight_band (COUNT(?holding) AS ?holding_count) (COUNT(?holding) AS ?group_size)
-WHERE {
-  ?mandate a ifp:Mandate ; ifp:hasMandatePortfolio ?portfolio .
-  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:weightPct ?weight_pct .
-  BIND (IF(?weight_pct >= 3.0, "large", "other") AS ?weight_band)
-}
-GROUP BY ?weight_band
-ORDER BY ?weight_band
-```
-
-and the result part of `templates/holding_totals.yaml`:
+The aggregate of the demo, `holding_totals`: the result part of `templates/holding_totals.yaml`
+(below), and its Cypher form.
 
 ```yaml
 parameters: []
@@ -1017,7 +942,7 @@ result:
 aggregate: true
 ```
 
-Its Cypher form, `templates/holding_totals.cypher` (written in branch 49 with the Risk switch):
+`templates/holding_totals.cypher` (written in branch 49 with the Risk switch):
 
 ```cypher
 MATCH (:Mandate)-[:HAS_MANDATE_PORTFOLIO]->(:Portfolio)<-[:HELD_IN]-(holding:Holding)
@@ -1027,8 +952,8 @@ ORDER BY weight_band
 ```
 
 The compiler writes the literal `3.0` as `30`: a decimal literal compared with a decimal property
-is scaled by that property's scale (`weightPct`, scale 1). The parity suite compares both forms on
-the same build (`tests/parity/TESTPLAN.md`).
+is scaled by that property's scale (`weightPct`, scale 1). The parity suite compares the answer
+with its expected answer (`tests/parity/TESTPLAN.md`).
 
 #### The Cypher form (`.cypher`, from branch 43)
 
@@ -1075,12 +1000,12 @@ compiler adds them (7.5). Rules for the `.cypher` file:
   stands only between two typed relationships (as `(:Portfolio)` could be written `()` in the
   example). `MATCH (n)` alone is refused (`clause_not_allowed`).
 - **Ordered rows.** The final `RETURN` is followed by `ORDER BY`, whose last key cannot be equal
-  in two rows (the subject, or an entity that is unique in the result), as in SPARQL until branch 54. `SKIP`
+  in two rows (the subject, or an entity that is unique in the result). `SKIP`
   may follow with an integer literal or an integer parameter.
 - **No aggregate in the final `RETURN` of a template with `aggregate: false`**: aggregates
   (`count`, `sum`, `min`, `max`, `collect`) are allowed in a `WITH` before it and inside
-  `COUNT {}` and `COLLECT {}`, so the compiler can add the provenance columns beside the subject
-  (the rule of the SPARQL sub-query until branch 54, carried over). The subject variable and the
+  `COUNT {}` and `COLLECT {}`, so the compiler can add the provenance columns beside the subject.
+  The subject variable and the
   `provenance_of` variable are visible in the final `RETURN`.
 - **Variable-length, quantified and shortest-path patterns** are allowed only in
   `kind: traversal` (`pattern_kind`), always with an upper bound that is an integer literal of
@@ -1093,7 +1018,7 @@ compiler adds them (7.5). Rules for the `.cypher` file:
   summed with decimals of the same scale. Everything else that touches a decimal (`avg`, `*`,
   `/`, `%`, `^`, `toString`, `toInteger`, `toFloat`, a mix of scales, a comparison with an
   integer column) is refused (`decimal_expression`). A float literal anywhere else is refused.
-- **What the restriction rule needs** stays as in SPARQL (until branch 54): the subject has its class
+- **What the restriction rule needs**: the subject has its class
   (`subject_class`), every entity parameter comes back in every row (`parameter_mismatch`), and
   every column has the type of what it is bound to (`column_type`); an `entity` column is the
   `id` of a labelled node or an entity parameter.
@@ -1434,7 +1359,7 @@ questions:
 | `expect.operation`, `expect.parameters` | exactly one operation per entry. A question that needs two operations is two entries with the same question text and the ids `<id>` and `<id>b`; both may carry `routing`, only the first carries `suggestion`. The `__other_region` form of an operation is never named |
 | `expect.facts[].values` | column name to expected value: some result row must hold all of them |
 | `expect.facts[].contains` | column name to text: in the same row the value of that `string` column must contain the text |
-| `expect.facts[].provenance` | any of `data_product`, `valid_from`, `valid_to`, `known_at`: the same row's provenance must equal them. They are compared with the provenance columns of the compiled query: `?_prov_source`, `?_prov_valid_from`, `?_prov_valid_to`, `?_prov_known_at` in SPARQL (until branch 54); `_prov_source`, `_prov_valid_from`, `_prov_valid_to`, `_prov_known_at` in Cypher. Not allowed when the operation is a total: it has no provenance |
+| `expect.facts[].provenance` | any of `data_product`, `valid_from`, `valid_to`, `known_at`: the same row's provenance must equal them. They are compared with the provenance columns of the compiled query: `_prov_source`, `_prov_valid_from`, `_prov_valid_to`, `_prov_known_at`. Not allowed when the operation is a total: it has no provenance |
 | `expect.fact_count` | optional: the exact number of facts. Left out when part of the answer is generated |
 | `expect.must_not_contain` | strings that may appear nowhere in the result |
 
@@ -1449,7 +1374,7 @@ that uses these entries):
 | `decimal` | a string in the form of 2.4: `"4.5"` | as numbers, so `"4.5"` equals `4.50`; a scaled integer from a Neo4j slot (45) is turned back with the column's scale first (2.4). The written form is tested at the query API, not here |
 | `integer`, `boolean` | the value | by value |
 | `string`, `enum`, `date` | the text | exactly, character by character |
-| `dateTime` | UTC with `Z`: `"2026-12-18T06:00:00Z"` | as moments: both sides are read as timestamps (Ontop, until branch 54, returns `+00:00` where the contract writes `Z`; Neo4j returns a DATETIME) |
+| `dateTime` | UTC with `Z`: `"2026-12-18T06:00:00Z"` | as moments: both sides are read as timestamps (Neo4j returns a DATETIME) |
 
 **What an entry cannot say** is tested at level L3 by the stack tests, from `demo-world.md`:
 the range of a value and `live` (`trading-q3`); the number of items outside the view
@@ -1726,11 +1651,6 @@ generated/
   release.json                              the release fingerprint (7.9)
   db/record/NNNN_<name>.sql                 record-table migrations (7.2)
   db/record/manifest.json                   which term is created by which migration
-  ontop/<contract>/mapping.obda             the Ontop mapping of one contract (7.3; until branch 54)
-  ontop/<contract>/ontology.ttl             the class hierarchy Ontop loads (until branch 54)
-  ontop/steward/mapping.obda                the steward mapping over the stw views (until branch 54)
-  ontop/steward/lenses.json                 the steward lenses (7.3; until branch 54)
-  ontop/steward/ontology.ttl                (until branch 54)
   graph/label_map.json                      ontology terms -> labels, relationship types, properties (7.13; from branch 43)
   graph/deny/<contract>.json                the deny expansion per class, as SQL on staging (7.13; from branch 43)
   graph/steward.export.json                 what the steward loaders export from the stw views (7.3; from branch 46)
@@ -1760,7 +1680,6 @@ Which image holds what (copied at image build):
 
 | Image | Holds |
 |---|---|
-| `ifp/ontop` (until branch 54) | `ontop/` |
 | `ifp/neo4j-slot` (from branch 42) | `templates/` (the supervisor runs only the `cypher` of a compiled template baked into the image, by template id), `graph/label_map.json` (constraints and indexes at load step 3), `builder/*.export.json` (the import options and the FastRP settings of load steps 1 and 4), `graph/steward.export.json` (the steward load sequence), `policy/data.json` (`caps`), `release.json` |
 | `ifp/steward-loader` (from branch 46) | `graph/steward.export.json`, `release.json` |
 | `ifp/opa` | `policy/bundle/` |
@@ -1781,17 +1700,14 @@ Which image holds what (copied at image build):
 | `ifp/keys-init` | `systems/*/registration.yaml` and any `public_key.pem` |
 
 Images that are not in this table hold nothing from `generated/`. A service without a route to
-`audit-service` (the portal, the agents, the Ontop supervisors (until branch 54), the Neo4j
-supervisors, the steward loaders, `first-builds`, `tick-replay`, `welcome`) does not write the
+`audit-service` (the portal, the agents, the Neo4j supervisors, the steward loaders, `first-builds`, `tick-replay`, `welcome`) does not write the
 audit event `release.loaded`; it logs the release hash on its own standard output instead.
 
-`ifp/query-api` and `ifp/projection-builder` both fill compiled templates (7.5). They use the
-same routine, `ifp_common.templates.fill(template, parameters, platform_values)`, so a question
-publish test run by the builder builds exactly the query the query API would build. That holds
-for the SPARQL form, until branch 54. For the Cypher form nobody fills text: both encode the
-parameters with the same routine, `ifp_common.templates.encode(template, parameters)` (the
-encoders of 4.4, decimals scaled), and send them to the slot's `POST /v1/run`; the supervisor
-binds them (`api/neo4j-supervisor.md`).
+`ifp/query-api` and `ifp/projection-builder` both run compiled templates (7.5). Nobody fills
+text: both encode the parameters with the same routine, `ifp_common.templates.bind(template,
+parameters)` (the encoders of 4.4, decimals scaled), and send them to the slot's `POST /v1/run`;
+the supervisor binds them (`api/neo4j-supervisor.md`). So a question publish test run by the
+builder runs exactly the query the query API would run.
 
 All generated JSON is written with sorted keys, two-space indentation, LF, a final newline, and
 no timestamps.
@@ -1828,103 +1744,12 @@ reset of the volumes.
 }
 ```
 
-### 7.3 Ontop mappings and steward lenses (until branch 54); the steward export (from branch 46)
-
-#### Ontop mappings and steward lenses (until branch 54)
-
-The Ontop engine's files. They stay until branch 54, while any contract or the steward route
-still runs on Ontop; the Neo4j engine uses the label map of 7.13 instead.
-
-**Format: Ontop's native mapping language (`.obda`)**, one file per contract. It maps the build
-tables of the contract's projection, restricted to the contract's terms, plus the platform terms.
-The token `__BUILD_SCHEMA__` stands for the build's schema; the slot's supervisor replaces it
-when it is assigned a build.
-
-```
-[PrefixDeclaration]
-ifp:    https://ifp.example/ontology#
-id:     https://ifp.example/id/
-xsd:    http://www.w3.org/2001/XMLSchema#
-
-[MappingDeclaration] @collection [[
-mappingId   build_identity
-target      id:build/{build_id} a ifp:Build ; ifp:buildId {build_id}^^xsd:string ; ifp:buildProjection {projection}^^xsd:string ; ifp:buildWallScope {wall_scope}^^xsd:string ; ifp:buildRegion {region}^^xsd:string .
-source      SELECT build_id, projection, wall_scope, region FROM "__BUILD_SCHEMA__"."build_identity"
-
-mappingId   n_holding
-target      id:holding/{id} a ifp:Holding ; ifp:quantity {quantity}^^xsd:decimal ; ifp:weightPct {weight_pct}^^xsd:decimal ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
-source      SELECT id, quantity, weight_pct, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."n_holding"
-
-mappingId   n_holding_valid_to
-target      id:holding/{id} ifp:recValidTo {valid_to}^^xsd:date .
-source      SELECT id, valid_to FROM "__BUILD_SCHEMA__"."n_holding" WHERE valid_to IS NOT NULL
-
-mappingId   e_holds_instrument
-target      id:holding/{src_id} ifp:holdsInstrument id:instrument/{dst_id} .
-source      SELECT src_id, dst_id FROM "__BUILD_SCHEMA__"."e_holds_instrument"
-
-mappingId   e_holds_instrument_link
-target      id:link/holds_instrument/{src_id}/{dst_id} a ifp:Link ; ifp:linkRelation ifp:holdsInstrument ; ifp:linkFrom id:holding/{src_id} ; ifp:linkTo id:instrument/{dst_id} ; ifp:weight {weight}^^xsd:double ; ifp:recSource {source}^^xsd:string ; ifp:recValidFrom {valid_from}^^xsd:date ; ifp:recKnownAt {known_at}^^xsd:dateTime .
-source      SELECT src_id, dst_id, weight, source, valid_from, known_at FROM "__BUILD_SCHEMA__"."e_holds_instrument"
-
-mappingId   e_holds_instrument_link_valid_to
-target      id:link/holds_instrument/{src_id}/{dst_id} ifp:recValidTo {valid_to}^^xsd:date .
-source      SELECT src_id, dst_id, valid_to FROM "__BUILD_SCHEMA__"."e_holds_instrument" WHERE valid_to IS NOT NULL
-]]
-```
-
-What a per-contract mapping holds:
-
-- One node mapping per class of the contract, with the columns of the properties the contract
-  has for that class (4.2) and the provenance terms. A NULL column gives no triple.
-- For every relation of the contract: the plain triple, and the **link node**. The link node
-  has the address `id:link/<relation in snake_case>/<src id>/<dst id>` and carries
-  `ifp:linkRelation`, `ifp:linkFrom`, `ifp:linkTo`, `ifp:weight`, the four provenance terms
-  (`ifp:recSource`, `ifp:recValidFrom`, `ifp:recKnownAt`, and `ifp:recValidTo` where it is
-  set) from the tag columns of the relation's row, and one term `ifp:<attributeName>` per
-  attribute of the relation, from the attribute's column. In the research mapping:
-
-  ```
-  mappingId   e_supplies_to_link_revenue_share_pct
-  target      id:link/supplies_to/{src_id}/{dst_id} ifp:revenueSharePct {revenue_share_pct}^^xsd:decimal .
-  source      SELECT src_id, dst_id, revenue_share_pct FROM "__BUILD_SCHEMA__"."e_supplies_to" WHERE revenue_share_pct IS NOT NULL
-  ```
-
-- `reach_<chain>`, `d_<name>`, `score`, `chunk` and `tick_slice` are not mapped: they have no
-  ontology terms. The platform operations read `chunk` and `tick_slice` in SQL.
-
-Build tables are real tables with real keys, so the per-contract mappings need **no lenses**.
-
-The steward mapping (`ontop/steward/mapping.obda`) has the same targets over the views of schema
-`stw` (all classes and relations, no build identity). Views give Ontop no keys, so the compiler
-emits `ontop/steward/lenses.json` in Ontop's lens format, one lens per view:
-
-```json
-{
-  "relations": [
-    {
-      "name": ["\"stwl\"", "\"holding\""],
-      "baseRelation": ["\"stw\"", "\"holding\""],
-      "type": "BasicLens",
-      "columns": { "added": [], "hidden": [] },
-      "uniqueConstraints": { "added": [ { "name": "holding_uq", "determinants": ["\"id\""] } ] },
-      "nonNullConstraints": { "added": ["\"id\"", "\"source\"", "\"valid_from\"", "\"known_at\""] }
-    }
-  ]
-}
-```
-
-The steward mapping reads the lenses (`"stwl"."holding"`), not the views directly. Each declared
-key is also a data check of the steward slice. `ontop-steward` and `ontop-steward-allwalls` use
-the same mapping and lenses; they differ only in the database role they sign in with.
-
-#### The steward export (Neo4j, from branch 46)
+### 7.3 The steward export (from branch 46)
 
 The steward copies of drawing 07 are loaded from the same views of schema `stw` (`data-model.md`,
-2.9); there are no lenses. Two loaders (`steward-loader-ro-<cell>` signed in as `steward_ro`,
+2.9). Two loaders (`steward-loader-ro-<cell>` signed in as `steward_ro`,
 `steward-loader-allwalls-<cell>` as `steward_allwalls`; `api/jobs.md`) read the views as their
-own role, so row-level security decides the rows exactly as it does for the Ontop (until branch 54) steward
-endpoints today, and write a copy into their own volume. The standby instance of their copy
+own role, so row-level security decides the rows, and write a copy into their own volume. The standby instance of their copy
 loads it (`api/neo4j-supervisor.md`, the steward load sequence). The compiler writes what they
 export, `generated/graph/steward.export.json`:
 
@@ -1999,8 +1824,7 @@ is a signed envelope.
 (`Envelope` and `Error` are written out in full by the compiler from `tokens.md`, section 4, and
 the error shape in `README.md`. The `Envelope` is the form from branch 45 that `api/query-api.md`
 5.1 fills: `kind` includes `traversal` and `algorithm`; `completion` and `engine` are required in the
-body (null, or the objects of `tokens.md` 4.3, the Ontop engine with `gds` and `seed` null, the
-Neo4j engine with both set); `marks` (`[]`, `["derived"]` or `["derived", "model-derived"]`) and
+body (null, or the object of `tokens.md` 4.3, the Neo4j engine with `gds` and `seed` set); `marks` (`[]`, `["derived"]` or `["derived", "model-derived"]`) and
 `provenance.walls` (null or a list of strings) are required in every fact. An envelope stored
 before branch 45 does not pass it; readers of stored envelopes follow `tokens.md` 4.4.)
 
@@ -2048,94 +1872,17 @@ replacing a final `__other_region` with `/other-region`. No operation name may i
 ### 7.5 Compiled templates
 
 `generated/templates/<contract>/<operation>.json` - what the query API loads, and, from branch
-42, what the Neo4j slot's supervisor runs by template id. During the migration one compiled
-template carries the SPARQL form (until branch 54) beside the Cypher form and states which
-engines it supports (`engines`); the query API refuses to start when a contract it runs on
-`neo4j` has a template without `neo4j` in `engines` (`api/query-api.md`).
+42, what the Neo4j slot's supervisor runs by template id. A compiled template carries the
+Cypher form and states its engine (`engines`, `["neo4j"]`); the query API refuses to start when
+a template lacks `neo4j` in `engines` (`api/query-api.md`).
 
-#### The SPARQL form (until branch 54)
-
-For the SPARQL form the compiler has:
-
-1. checked the SPARQL (it parses; only contract terms; no forbidden constructs; every
-   `?_p_<name>` is a declared parameter and every declared parameter is used);
-2. replaced each `?_p_<name>` by a slot `{{name}}` and named its encoder; added the `xsd:`
-   prefix declaration when the template has none;
-3. **inserted the build-identity check** (the four `{{_...}}` slots, filled by the query API from
-   the session token and the registry, never from the request). A template without it cannot be
-   produced;
-4. inserted the provenance pattern for `provenance_of` (an entity or a link node). Both
-   insertions go into the outermost `WHERE` group. A template with `aggregate: true` gets the
-   identity check and no provenance pattern: its SPARQL has no `?_prov_` variable and its
-   compiled `result.subject` is `{ "var": null, "class": null, "label": ... }`;
-5. written the `scale` of every column of type `decimal` (2.4, 4.4).
-
-```json
-{
-  "contract": "risk",
-  "operation": "fund_holding_weight",
-  "version": "1.0.0",
-  "kind": "graph",
-  "aggregate": false,
-  "identity_check": true,
-  "parameters": [
-    { "name": "fund", "encoder": "entity", "class": "fund", "required": true },
-    { "name": "instrument", "encoder": "entity", "class": "instrument", "required": true }
-  ],
-  "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?holding ?fund ?fund_name ?instrument ?instrument_name ?weight_pct ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{fund}} a ifp:Fund ; ifp:name ?fund_name ; ifp:hasPortfolio ?portfolio .\n  ?holding a ifp:Holding ; ifp:heldIn ?portfolio ; ifp:holdsInstrument {{instrument}} ; ifp:weightPct ?weight_pct .\n  {{instrument}} ifp:name ?instrument_name .\n  BIND ({{fund}} AS ?fund)\n  BIND ({{instrument}} AS ?instrument)\n  ?holding ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?holding ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY ?holding\nLIMIT 101",
-  "result": {
-    "subject": { "var": "holding", "class": "ifp:Holding", "label": "{fund_name} / {instrument_name}" },
-    "columns": [
-      { "name": "fund", "var": "fund", "type": "entity" },
-      { "name": "instrument", "var": "instrument", "type": "entity" },
-      { "name": "weight_pct", "var": "weight_pct", "type": "decimal", "scale": 1 }
-    ],
-    "statement": "{fund_name} holds {instrument_name} at a weight of {weight_pct}%.",
-    "limit": 100
-  },
-  "source_sha256": "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
-}
-```
-
-Platform slots are encoded as `string`. The compiler adds `LIMIT` after the template's
-`ORDER BY`; it is `limit + 1`, so the query API can set `truncated`. A column of type `enum`
-keeps its `values`.
-
-**The reserved fall-back: `translated_sql`.** The owner accepted Ontop and asked to keep
-"translate at build time" as a fall-back. A compiled graph template may therefore carry one more
-member, written when the compiler is run with `--translate` (it asks Ontop, in its development
-mode inside the compiler's test image, for the SQL of the template and stores the result):
-
-```json
-"translated_sql": {
-  "sql": "SELECT h.id AS holding, ... FROM n_holding h JOIN build_identity b ON b.build_id = $1 AND b.projection = $2 AND b.wall_scope = $3 AND b.region = $4 WHERE f.id = $5 AND i.id = $6 LIMIT 101",
-  "parameters": ["_build_id", "_projection", "_wall_scope", "_region", "fund", "instrument"],
-  "columns": ["holding", "fund", "fund_name", "instrument", "instrument_name", "weight_pct", "_prov_source", "_prov_valid_from", "_prov_valid_to", "_prov_known_at"],
-  "ontop_version": "5.5.0"
-}
-```
-
-| Field | Meaning |
-|---|---|
-| `sql` | one PostgreSQL `SELECT` with positional parameters `$1`...; table names are unqualified, so the reader's `search_path` (the build schema) decides the build. It keeps the build-identity join: no row comes back from a wrong build |
-| `parameters` | the slot name bound to each `$n`, in order. Values are bound, never pasted into the text |
-| `columns` | the result columns, named as the SPARQL variables, in the same order |
-| `ontop_version` | the Ontop version that produced the SQL |
-
-The member is optional; a template without it works only with the engine `ontop`. Which engine
-runs is the query API's setting `QUERY_ENGINE` (`api/query-api.md`). The committed release has
-the member for at least `risk/fund_holding_weight`, so the equivalence test of the query API can
-run. A release that sets `QUERY_ENGINE=translated_sql` must have it for every graph template
-(the query API refuses to start otherwise). The member goes in branch 54 with `QUERY_ENGINE`.
-
-#### The Cypher form (from branch 43; `ontop` stays in `engines` until branch 54)
+#### The Cypher form (from branch 43)
 
 For the Cypher form (4.4) the compiler has:
 
 1. parsed the `.cypher` file into a syntax tree with `ifp_common.cypher` and checked every node
    of it against the closed allow-list of 4.4, the contract's terms and the label map (7.13);
-   every rule of 4.4 that the SPARQL form (until branch 54) had holds under the same name;
+   every rule of 4.4 holds under its name;
 2. named the encoder of every parameter and, for a decimal parameter, the scale it is bound at
    (`cypher_parameters`);
 3. **inserted the `:Build` match** as the first clause:
@@ -2154,8 +1901,7 @@ For the Cypher form (4.4) the compiler has:
    and the mapping back (4.4, "Algorithm templates");
 9. written the `scale` of every column of type `decimal`.
 
-The compiled template of 4.4's example, as it is after the Risk switch (branch 49), with both
-forms:
+The compiled template of 4.4's example:
 
 ```json
 {
@@ -2163,7 +1909,7 @@ forms:
   "operation": "fund_holding_weight",
   "version": "1.0.0",
   "kind": "graph",
-  "engines": ["neo4j", "ontop"],
+  "engines": ["neo4j"],
   "aggregate": false,
   "identity_check": true,
   "deny": false,
@@ -2172,7 +1918,6 @@ forms:
     { "name": "instrument", "encoder": "entity", "class": "instrument", "required": true }
   ],
   "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
-  "sparql": "<the SPARQL form shown above; until branch 54>",
   "cypher": "MATCH (_b:Build {buildId: $_build_id, projection: $_projection, wallScope: $_wall_scope, region: $_region})\nMATCH (fund_node:Fund {id: $fund})-[:HAS_PORTFOLIO]->(:Portfolio)<-[:HELD_IN]-(holding:Holding)-[:HOLDS_INSTRUMENT]->(instrument_node:Instrument {id: $instrument})\nRETURN holding.id AS holding, $fund AS fund, fund_node.name AS fund_name, $instrument AS instrument, instrument_node.name AS instrument_name, holding.weightPct AS weight_pct, holding.source AS _prov_source, holding.validFrom AS _prov_valid_from, holding.validTo AS _prov_valid_to, holding.knownAt AS _prov_known_at\nORDER BY holding\nLIMIT 101",
   "cypher_parameters": [
     { "name": "fund", "encoder": "entity", "scale": null },
@@ -2197,13 +1942,17 @@ forms:
 }
 ```
 
-The members added for the Neo4j engine:
+`source_sha256` is the SHA-256 of the template's query file, a newline and its `.yaml` (the
+`.cypher`; for an algorithm template an empty query file). Platform slots are bound as strings.
+A column of type `enum` keeps its `values`.
+
+The members of the Neo4j engine:
 
 | Member | Type | Meaning |
 |---|---|---|
-| `engines` | array of strings | `["ontop"]` (a `.rq` only, until its switch), `["neo4j", "ontop"]` (both forms, during and after the switch, until branch 54) or `["neo4j"]` (a traversal, an algorithm, and every template from branch 54). Sorted |
+| `engines` | array of strings | `["neo4j"]`, for every template |
 | `kind` | string | `graph`, `traversal` or `algorithm` (4.4). It is also the policy's `request.kind` for a template call: `template` for `graph` (unchanged), `traversal`, `algorithm` (`api/opa-policy.md`) |
-| `cypher` | string or null | the compiled Cypher text; null when `engines` has no `neo4j`. For an algorithm it is null and the texts are in `algorithm` |
+| `cypher` | string or null | the compiled Cypher text. For an algorithm it is null and the texts are in `algorithm` |
 | `cypher_parameters` | array | per declared parameter: `name`, `encoder` (4.4), `scale` (the scale a decimal is bound at; null otherwise) |
 | `deny` | boolean | true for `traversal` and `algorithm`: the query API sends the expanded deny list in `deny` of `POST /v1/run`, and the supervisor binds it as `$deny`; false: a `deny` in the request is refused |
 | `node_cap` | integer or null | the template's node cap (4.4), at most `caps.projection_max_nodes`; null for a look-up |
@@ -2242,7 +1991,7 @@ Their form: the member set of the other templates (`contract` `_platform`, `oper
 `publish_residency` return one row with one column `outside` (0 on a sound copy; a node or a
 relationship without `residency` counts as outside, since staging holds it `NOT NULL`).
 
-#### The identity probe (its SPARQL form until branch 54)
+#### The identity probe
 
 `generated/templates/_platform/identity_probe.json` - run by the query API before every
 operation, including vector search and series reads:
@@ -2251,19 +2000,15 @@ operation, including vector search and series reads:
 {
   "operation": "_identity_probe",
   "platform_slots": ["_build_id", "_projection", "_wall_scope", "_region"],
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nASK { ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} . }",
   "sql": "SELECT build_id, projection, wall_scope, region FROM build_identity"
 }
 ```
 
-The SPARQL form (until branch 54) goes through the Ontop slot; the SQL form is used on the
-query API's own connection as the build's reader (whose `search_path` is the build schema). A
-mismatch is a refusal, 409 `build_identity_mismatch`, with an alarm - never an empty answer.
-
-For a contract on the Neo4j engine the query API runs the SQL form only, on the staging schema
-(step 12 of `api/query-api.md`): the `:Build` match inside every compiled Cypher text and the
-supervisor's own check of `:Build` every 30 s (`_platform/build_node`) take the place of the
-`ASK`. The member `sparql` is kept until branch 54.
+The SQL form is used on the query API's own connection as the build's reader (whose
+`search_path` is the build's staging schema; step 12 of `api/query-api.md`). A mismatch is a
+refusal, 409 `build_identity_mismatch`, with an alarm - never an empty answer. The `:Build` match
+inside every compiled Cypher text and the supervisor's own check of `:Build` every 30 s
+(`_platform/build_node`) complete it on the slot.
 
 ### 7.6 Plans for the builder and for ingestion
 
@@ -2530,7 +2275,7 @@ not empty wins, and the gateway logs the value it uses at start.
 OPA decision paths (input and result are fixed by the policy contract of the access zone):
 `ifp/session/allow`, `ifp/query/allow`, `ifp/model/routes`, `ifp/build/allow`.
 
-### 7.9 Release fingerprint (`generated/release.json`; its `ontop/` files until branch 54)
+### 7.9 Release fingerprint (`generated/release.json`)
 
 One document that names exactly what was released. Every service reads it at start and reports it
 in a `release.loaded` audit event; envelopes and manifests quote its parts.
@@ -2543,7 +2288,6 @@ in a `release.loaded` audit event; envelopes and manifests quote its parts.
   "parts": {
     "ontology": "sha256:...",
     "contracts": "sha256:...",
-    "mappings": "sha256:aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233",
     "graph": "sha256:...",
     "templates": "sha256:...",
     "policy": "sha256:bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff0011223344aa",
@@ -2552,15 +2296,13 @@ in a `release.loaded` audit event; envelopes and manifests quote its parts.
   },
   "contract_versions": { "risk": "1.0.0", "sys-sample-dashboard": "1.0.0" },
   "instructions": { "risk": "sha256:..." },
-  "files": { "ontop/risk/mapping.obda": "sha256:...", "graph/label_map.json": "sha256:..." }
+  "files": { "graph/label_map.json": "sha256:...", "templates/risk/fund_holding_weight.json": "sha256:..." }
 }
 ```
 
-`mappings` is the part of the files under `ontop/` (until branch 54; it goes with them). `graph`
-(from branch 43) is the part of the files under `graph/` and of the export plans
+`graph` (from branch 43) is the part of the files under `graph/` and of the export plans
 `builder/*.export.json`: the label map, the deny expansions and the steward export. An envelope's
-`versions.mapping` quotes `mappings` while its contract runs on Ontop (until branch 54) and `graph`
-once it runs on Neo4j (`tokens.md`, 4.3).
+`versions.mapping` quotes `graph` (`tokens.md`, 4.3).
 
 Each part is the SHA-256 of the sorted list of `<path> <file sha256>` lines of its files;
 `release` is the SHA-256 over the parts in key order. `files` lists every generated file except
@@ -2822,8 +2564,7 @@ What `validate` enforces (the contract gate), each with its error code:
 | `missing_annotation` | every class has a domain equal to its folder, at least one core graph, a label and a definition; every relation and property a domain, a core graph, a label and a definition. Terms of `ifp.ttl` are exempt (2.2) |
 | `unknown_term` | a contract, mapping, projection or template uses only terms the ontology has |
 | `term_outside_contract` | a template and a projection use only terms of the contract, and of a class narrowed by `terms.properties` only the listed properties (4.2) |
-| `forbidden_sparql` (until branch 54) | no path of unknown length, no update, no `SERVICE`, `SELECT` or `ASK` only; no `SELECT *`, `LIMIT`, `OFFSET`, `FROM` or `GRAPH`; a `SELECT` template ends with an `ORDER BY`; at most one sub-query, not nested; no `GROUP BY` and no aggregate function outside the sub-query of a template with `aggregate: false` (4.4) |
-| `parameter_mismatch` | declared parameters and `?_p_` variables are the same set; every parameter of type `entity` is returned in every row, as an `entity` column or as the subject (4.4) |
+| `parameter_mismatch` | the declared parameters and the `$<name>` of the query are the same set; every parameter of type `entity` is returned in every row, as an `entity` column or as the subject (4.4) |
 | `subject_class` | the query types the subject variable with the class of `result.subject.class`, or binds it from an entity parameter of that class (4.4) |
 | `column_type` | the type of a column fits what its variable is bound to: an entity, a property or attribute of that type, a typed blank, a `COUNT` (4.4) |
 | `weaker_wall_rule` | section 3.4, rule 1 |
@@ -2845,7 +2586,7 @@ What `validate` enforces (the contract gate), each with its error code:
 | `instructions_rule` | `instructions.md` is not empty and at most 2,500 characters (4.6) |
 
 The checker of the Cypher form (from branch 43, 4.4) adds these codes. Every code of the table
-above that is not SPARQL-only (until branch 54) (`term_outside_contract`, `parameter_mismatch`, `subject_class`,
+above (`term_outside_contract`, `parameter_mismatch`, `subject_class`,
 `column_type`, `missing_scale`, `aggregate_rule`, ...) applies to the Cypher form under the same
 name.
 
@@ -2905,11 +2646,11 @@ checker reads it with the suite (the merge gate of branch 43):
 - A data-product folder has four files; wall rule, residency tag, synthetic flag and lineage sit
   together in `product.yaml`. Wall rules have four forms with a strength class.
 - Landing files are JSON Lines with a `_manifest.json` written last.
-- Until branch 54, a template is a `.rq` file plus a `.yaml` file; a typed blank is a variable
-  `?_p_<name>`; compiled slots are `{{name}}`.
-- The compiler inserts both the build-identity check and the provenance pattern.
-- Mapping format (until branch 54): Ontop native `.obda`, with the token `__BUILD_SCHEMA__`
-  replaced by the slot's supervisor. Lenses only for the steward views.
+- A template is a `.cypher` file plus a `.yaml` file (an algorithm template the `.yaml` alone);
+  a value comes in only as a declared parameter `$<name>` (until branch 54 a template was a `.rq`
+  file with typed blanks `?_p_<name>`, compiled into slots `{{name}}`).
+- The compiler inserts both the build-identity check (the `:Build` match) and the provenance
+  columns.
 - A system contract reuses an agent's projection and a subset of its operations.
 - The standing builds list lives in `policy/wall_scopes.yaml`.
 - Each agent has exactly one purpose; the role table lists a default agent first.
@@ -2920,7 +2661,7 @@ checker reads it with the suite (the merge gate of branch 43):
   and `<operation>/other-region` in the envelope; aggregate templates carry `group_size` and take
   only `enum` or `boolean` parameters; no plan lists a stream product; the eight caps (nine
   since the semantics alignment) live only in `policy/caps.yaml`; a compiled template may carry
-  `translated_sql` (until branch 54), the reserved fall-back to Ontop at run time.
+  `translated_sql`, the reserved fall-back to Ontop at run time (gone with Ontop in branch 54).
 - After the semantics alignment (`CHANGES-AFTER-SEMANTICS.md`):
   - stand-in schemes copy nothing of a real scheme, also not the form of its codes and not
     its list of labels; the kind of structure may be alike; a scheme states its entity id
@@ -2951,7 +2692,7 @@ checker reads it with the suite (the merge gate of branch 43):
     `CARRY` and `TERM`.
 - Branch 41 (drawing 07, Neo4j replaces the virtual graph; written before any code):
   - teams write look-ups and traversals in Cypher (`.cypher`) and algorithm templates as a
-    `.yaml` only; the `.rq` files stay until branch 54 and a compiled template states its
+    `.yaml` only; the `.rq` files stayed until branch 54 and a compiled template states its
     `engines`;
   - the checker works on a syntax tree against a closed allow-list written out by name in 4.4,
     with no wildcard; no procedure in team text; the functions and procedures only the compiler

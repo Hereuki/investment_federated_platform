@@ -52,6 +52,8 @@ From the repository root, Docker only.
 | case 26 | L1 | `test_audit_and_start.py::test_case26_*` | passes |
 | case 27 | L1, L2 | `test_other_kinds.py::test_case27_*`; `test_l2.py::test_the_xregion_budget_*` (25 requests at once on two instances: exactly 20) | passes (this cell's side; the broker is branch 34) |
 | case 28 | L1 | `test_audit_and_start.py::test_case28_*` | passes |
+| case 29 | L1 | `test_approvals.py` (the steward token's `aud`: `neo4j-steward`; with all walls also `neo4j-steward-allwalls`) | passes (branch 54: until then the token carried the Ontop steward names only, so a Neo4j steward instance refused it, `session_wrong_audience`) |
+| case 30 | L1, L2 | the exact `aud` of every kind: `test_sessions.py` (agent), `test_systems.py` (system), `test_other_kinds.py::test_case16_*` (build test) and the cross-region test, `test_approvals.py` (steward); `test_l2.py::test_build_test_*`: `graph-slot`, no `ontop-slot`, no Ontop steward name | passes (branch 54) |
 | section 10 | L2 | `checks/l2.sh` steps 3 and 4; `test_l2.py::test_ses16_*`, `test_keycloak_away_*` | passes |
 
 ## Runs of branch 33 (`feat/systems-door`)
@@ -64,3 +66,13 @@ From the repository root, Docker only.
 
 L1 result of branch 31: `docker build -f services/session-service/Dockerfile --target test .`: 198 passed,
 3 xfailed (branch 33) in 56 s.
+
+## Runs of branch 54 (`feat/retire-ontop`)
+
+The slot session audience is `graph-slot` in agent, system, build-test and cross-region tokens;
+steward tokens carry `neo4j-steward` (and `neo4j-steward-allwalls`) and no Ontop name.
+
+| Level | Command | Result |
+|---|---|---|
+| L1 | `docker build -f services/session-service/Dockerfile --target test --build-context ifp/python-base=docker-image://ifp-h/python-base .` | 226 passed |
+| L2 | `sh services/session-service/checks/l2.sh` (project `ifp-t17-session`) | passes: every step ok, 17 tests in the main suite. `compose.test.yaml` mounts the two steward copy volumes into `volumes-init-eu` (since branch 53 the job refuses to run without them; the L2 had not been run since) |

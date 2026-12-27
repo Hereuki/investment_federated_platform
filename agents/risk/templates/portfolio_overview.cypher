@@ -1,5 +1,4 @@
-// Value, currency and benchmark of one portfolio. The Cypher form of
-// portfolio_overview.rq.
+// Value, currency and benchmark of one portfolio.
 MATCH (portfolio:Portfolio {id: $portfolio})-[:BENCHMARKED_AGAINST]->(benchmark:Benchmark)
 WHERE portfolio.name IS NOT NULL
   AND portfolio.navAmount IS NOT NULL

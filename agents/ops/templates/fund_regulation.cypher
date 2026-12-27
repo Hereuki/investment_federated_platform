@@ -1,5 +1,5 @@
-// The regulations that govern one fund. The Cypher form of fund_regulation.rq;
-// the sample system's contract sys-sample-dashboard calls it too.
+// The regulations that govern one fund. The sample system's contract
+// sys-sample-dashboard calls it too.
 MATCH (fund:Fund {id: $fund})-[:GOVERNED_BY]->(regulation:Regulation)
 WHERE fund.name IS NOT NULL
   AND regulation.name IS NOT NULL

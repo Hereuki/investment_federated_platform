@@ -4,12 +4,11 @@ Level L1. Test ids: docs/test-plans/query-api.md, QRY-32 to QRY-50.
 The supervisor of the Neo4j slot (branch 42) and the registry's membership route (branch 44) are
 written in parallel: here they are strict stand-ins (FakeGraphSlot below, FakeRegistry of
 conftest) that check what this service sends: the assertion addressed to the build's
-graph_slot_identity, the session token with a slot audience (ontop-slot or graph-slot), the body
+slot_identity, the session token with the slot audience graph-slot, the body
 {template_id, build_id, parameters, timeout_seconds, deny (traversal and algorithm only)} with no
 Cypher text and no platform value, and the exact body of the membership route. The compiled
-templates with a Cypher form come from the compiler (branch 43): here they are fixtures in the
-layout of generated-layout.md 7.5 and 7.13: a Cypher version of the slice template and one
-template of each new kind. Cases that need the real slot or the real registry are L2/L3 and run
+templates with a Cypher form come from the compiler (branch 43): here the new kinds are fixtures
+in the layout of generated-layout.md 7.5 and 7.13: one template of each new kind. Cases that need the real slot or the real registry are L2/L3 and run
 on integration/phase-h.
 """
 
@@ -25,7 +24,7 @@ import pytest
 
 from conftest import BUILD_ID, ReplayCache, new_id, verify_assertion
 from ifp_common.envelope import verify_envelope
-from ifp_common.session import SLOT_SESSION_AUDIENCES, verify_session_token
+from ifp_common.session import verify_session_token
 
 GRAPH_CAPS = {"graph_budget_seconds": 20, "algorithms_per_cell": 1, "algorithm_lock_wait_seconds": 3,
               "projection_max_nodes": 17728, "projection_max_relationships": 62520, "graph_calls_per_session": 4,
@@ -97,7 +96,7 @@ class FakeGraphSlot:
                                   self.keys.keyset(), audience=identity, cell="eu", replay=self.replay)
         assert caller.identity in ("query-api", "systems-query")
         token = request.headers["Authorization"].split(" ", 1)[1]
-        claims = verify_session_token(token, SLOT_SESSION_AUDIENCES, self.keys.keyset(), caller, cell="eu")
+        claims = verify_session_token(token, "graph-slot", self.keys.keyset(), caller, cell="eu")
         body = json.loads(request.content)
         # checks 8 to 10 of the supervisor: no Cypher, no other key, no "_" parameter
         assert set(body) - {"deny"} == {"template_id", "build_id", "parameters", "timeout_seconds"}, body
@@ -192,13 +191,12 @@ class FakeLockConnection:
 
 
 def neo4j_templates(generated) -> None:
-    """The risk contract with both forms (generated-layout.md 7.5), a stepwise traversal, a
-    bounded traversal, two algorithms (communities; cosine on the FastRP vectors) and the deny
+    """The risk contract (generated-layout.md 7.5), a stepwise traversal, a bounded traversal, two algorithms (communities; cosine on the FastRP vectors) and the deny
     expansion of 7.13."""
     contract = generated.contracts["risk"]
     for (name, _), template in generated.templates.items():
         if name == "risk":
-            template.update(engines=["neo4j", "ontop"], deny=False, node_cap=None, size_rule=None, traversal=None,
+            template.update(engines=["neo4j"], deny=False, node_cap=None, size_rule=None, traversal=None,
                             algorithm=None,
                             cypher_parameters=[{"name": p["name"], "encoder": p["encoder"], "scale": None}
                                                for p in template.get("parameters", [])])
@@ -268,8 +266,6 @@ class Neo4jWorld:
         self.instance = instance
         rt = instance.rt
         neo4j_templates(rt.generated)
-        rt.engines = {name: "ontop" for name in rt.generated.served}
-        rt.engines["risk"] = "neo4j"
         rt.graph_caps = dict(GRAPH_CAPS)
         self.slot = FakeGraphSlot(instance.keys)
         rt.graph_slots = graph.GraphSlots("http://neo4j-slot-{nn}-eu:8000",
@@ -300,7 +296,7 @@ class Neo4jWorld:
 
         instance.build_db.deny_expansion = deny_expansion
         build = instance.registry.builds[("risk", "eu-m001", "latest")]
-        build["graph_slot_no"], build["graph_slot_identity"] = 12, "neo4j-slot-12"
+        build["slot_no"], build["slot_identity"] = 12, "neo4j-slot-12"
 
     def ask(self, operation="factor_exposure_changes", body=None, **kw):
         return self.instance.ask(operation, body, **kw)
@@ -322,92 +318,30 @@ def closed_of(instance) -> dict:
 # ------------------------------------------------------------------ QRY-32 the engine switch
 
 
-def test_qry_32_the_topology_switches_every_agent_contract(agents_env):
-    """The topology's environment after branch 52: every agent contract on neo4j (N1); a contract
-    without its setting would be on ontop."""
-    from conftest import _fresh_app_modules
-
-    _fresh_app_modules()
-    from app import startup
-    from app.config import load_settings
-
-    settings = load_settings()
-    engines, caps = startup.read_engines(settings, startup.read_generated(settings))
-    assert engines.pop("research") == "neo4j" and engines.pop("risk") == "neo4j" and caps is not None
-    assert engines.pop("client") == "neo4j" and engines.pop("trading") == "neo4j"
-    assert engines.pop("ops") == "neo4j" and engines == {}
-    assert startup.read_engines(settings, startup.read_generated(settings),
-                                environ={"QUERY_ENGINE_RESEARCH": "neo4j"})[0]["ops"] == "ontop"
-
-
-def test_qry_32_every_contract_defaults_to_ontop_and_answers_as_before(instance):
-    """Also QRY-33 in small: on ontop the slice answers as before, with the fields of branch 45
-    (engine ontop, completion null, marks [], walls null). The Ontop world sets Risk, Client, Trading and Ops on ontop
-    (conftest.instance); Research is on neo4j (branch 47), so the graph caps are read; every other
-    contract is unset and on ontop."""
-    assert instance.rt.engines.pop("research") == "neo4j"
-    assert set(instance.rt.engines.values()) == {"ontop"} and instance.rt.graph_caps is not None
-    response = instance.ask()
-    assert response.status_code == 200 and instance.slot.queries          # the Ontop slot answered
-    body = response.json()["body"]
-    assert body["engine"] == {"name": "ontop", "version": "5.5.0", "gds": None, "slot": "ontop-slot-03", "seed": None}
-    assert body["completion"] is None
-    assert all(f["marks"] == [] and f["provenance"]["walls"] is None for f in body["facts"])
-    assert closed_of(instance)["engine"] == "ontop" and closed_of(instance)["slot_identity"] == "ontop-slot-03"
-
-
-def test_qry_32_engine_settings():
-    from app import engine
-
-    assert engine.variable("risk") == "QUERY_ENGINE_RISK"
-    assert engine.variable("sys-sample-dashboard") == "QUERY_ENGINE_SYS_SAMPLE_DASHBOARD"
-    engines, unused = engine.read_engines({"QUERY_ENGINE_RISK": "neo4j", "QUERY_ENGINE_OPS": "ontop",
-                                           "QUERY_ENGINE_STEWARD": "neo4j", "QUERY_ENGINE_GHOST": "ontop",
-                                           "QUERY_ENGINE": "ontop"}, ["risk", "ops", "client"])
-    assert engines == {"risk": "neo4j", "ops": "ontop", "client": "ontop"} and unused == ["QUERY_ENGINE_GHOST"]
-    engines, _ = engine.read_engines({"QUERY_ENGINE_SYS_SAMPLE_DASHBOARD": "neo4j"}, ["sys-sample-dashboard"])
-    assert engines == {"sys-sample-dashboard": "neo4j"}
-    with pytest.raises(engine.EngineProblem):
-        engine.read_engines({"QUERY_ENGINE_RISK": "sparql"}, ["risk"])
-    with pytest.raises(engine.EngineProblem) as no_cypher:
-        engine.check_templates({"risk": "neo4j"}, {("risk", "a"): {"kind": "graph", "engines": ["ontop"]}})
-    assert no_cypher.value.code == 2
-    with pytest.raises(engine.EngineProblem) as neo4j_only:
-        engine.check_templates({"risk": "ontop"}, {("risk", "a"): {"kind": "traversal", "engines": ["neo4j"]}})
-    assert neo4j_only.value.code == 2
-    engine.check_templates({"risk": "neo4j"}, {("risk", "a"): {"kind": "traversal", "engines": ["neo4j"]}})
-
-
-def test_qry_32_the_start_refuses_a_contract_on_neo4j_without_cypher_templates(agents_env, tmp_path, monkeypatch,
-                                                                               capsys):
+def test_qry_32_the_start_refuses_a_template_without_its_cypher_form(agents_env, tmp_path, monkeypatch, capsys):
+    """One engine since branch 54 (api/query-api.md 3): a served template whose `engines` lacks
+    neo4j stops the start (exit 2, template_engine_missing)."""
     from conftest import KeyVolume, _fresh_app_modules
 
     KeyVolume(str(tmp_path / "keys"))
-    monkeypatch.setenv("QUERY_ENGINE_RISK", "neo4j")
     _fresh_app_modules()
     from app import startup
     from app.config import load_settings
     from app.startup import StartProblem, build_runtime
 
-    # Since branch 49 every Risk template has its Cypher form: one is given the engines of a
-    # template without it (only ontop), the case this rule is for.
     real_read_generated = startup.read_generated
 
     def one_template_without_cypher(*args, **kwargs):
         generated = real_read_generated(*args, **kwargs)
         key = min(key for key in generated.templates if key[0] == "risk")
-        generated.templates[key] = dict(generated.templates[key], engines=["ontop"])
+        generated.templates[key] = dict(generated.templates[key], engines=[])
         return generated
 
     monkeypatch.setattr(startup, "read_generated", one_template_without_cypher)
     with pytest.raises(StartProblem) as stopped:
         build_runtime(load_settings())
-    assert stopped.value.code == 2 and "QUERY_ENGINE_RISK" in stopped.value.message
+    assert stopped.value.code == 2 and "has no Cypher form" in stopped.value.message
     assert "template_engine_missing" in capsys.readouterr().out
-    monkeypatch.setenv("QUERY_ENGINE_RISK", "sparql")
-    with pytest.raises(SystemExit) as wrong:
-        build_runtime(load_settings())
-    assert "QUERY_ENGINE_RISK" in str(wrong.value)
 
 
 def test_qry_32_the_start_reads_the_graph_caps_and_the_deny_expansion(agents_env):
@@ -421,42 +355,32 @@ def test_qry_32_the_start_reads_the_graph_caps_and_the_deny_expansion(agents_env
     generated = startup.read_generated(settings)
     neo4j_templates(generated)
     generated.policy["ifp"]["caps"].update(GRAPH_CAPS)
-    # Research's traversal and algorithm templates run on Neo4j only (branch 47 switched it).
-    on_neo4j = {"QUERY_ENGINE_RISK": "neo4j", "QUERY_ENGINE_RESEARCH": "neo4j"}
-    engines, caps = startup.read_engines(settings, generated, environ=on_neo4j)
-    assert engines["risk"] == "neo4j" and caps == GRAPH_CAPS
+    assert startup.read_graph(generated) == GRAPH_CAPS
     del generated.policy["ifp"]["caps"]["graph_budget_seconds"]
     with pytest.raises(SystemExit) as stopped:
-        startup.read_engines(settings, generated, environ=on_neo4j)
+        startup.read_graph(generated)
     assert "graph_budget_seconds" in str(stopped.value)
     generated.policy["ifp"]["caps"].update(GRAPH_CAPS)
     generated.deny["risk"]["steps"][0]["sql"] = "SELECT 1"                 # no parameter: refused
     with pytest.raises(SystemExit) as stopped:
-        startup.read_engines(settings, generated, environ=on_neo4j)
+        startup.read_graph(generated)
     assert "graph/deny/risk.json" in str(stopped.value)
     del generated.deny["risk"]
     with pytest.raises(SystemExit):
-        startup.read_engines(settings, generated, environ=on_neo4j)
-    # on ontop the caps are not needed (the stack answers as before without them): a release
-    # without Neo4j-only templates, every contract unset
-    lookups_only = startup.read_generated(settings)
-    lookups_only.templates = {key: template for key, template in lookups_only.templates.items()
-                              if template.get("kind", "graph") == "graph"}
-    assert startup.read_engines(settings, lookups_only, environ={})[1] is None
-    # and the release as it is refuses to start with Research left on ontop (exit 2)
-    with pytest.raises(SystemExit) as stopped:
-        startup.read_engines(settings, startup.read_generated(settings), environ={})
-    assert stopped.value.code == 2 and "QUERY_ENGINE_RESEARCH" in stopped.value.message
+        startup.read_graph(generated)
+    # the release as it is starts: every template has its Cypher form
+    assert startup.read_graph(startup.read_generated(settings))["graph_budget_seconds"] >= 1
 
 
-def test_qry_32_the_graph_slot_address_default_and_its_check(agents_env, monkeypatch):
+def test_qry_32_the_slot_address_default_and_its_check(agents_env, monkeypatch):
     from conftest import _fresh_app_modules
 
     _fresh_app_modules()
     from app.config import load_settings
 
-    assert load_settings().graph_slot_url_template == "http://neo4j-slot-{nn}-eu:8000"
-    monkeypatch.setenv("GRAPH_SLOT_URL_TEMPLATE", "http://neo4j-slot-eu:8000")
+    monkeypatch.delenv("SLOT_URL_TEMPLATE")
+    assert load_settings().slot_url_template == "http://neo4j-slot-{nn}-eu:8000"
+    monkeypatch.setenv("SLOT_URL_TEMPLATE", "http://neo4j-slot-eu:8000")
     with pytest.raises(SystemExit):
         load_settings()
 
@@ -467,10 +391,10 @@ def test_qry_32_the_graph_slot_address_default_and_its_check(agents_env, monkeyp
 def test_qry_34_a_look_up_on_neo4j_the_request_the_slot_receives(neo):
     response = neo.ask()
     assert response.status_code == 200, response.text
-    assert neo.instance.slot.queries == []                       # nothing reached an Ontop slot (no ASK)
+    assert neo.instance.slot.queries == []                       # the world's slot 12 answered, not slot 03
     assert neo.instance.build_db.reads == [BUILD_ID]             # the SQL probe on staging, as the build's reader
     call = neo.slot.calls[0]
-    assert call["identity"] == "neo4j-slot-12"                   # the assertion's aud: graph_slot_identity
+    assert call["identity"] == "neo4j-slot-12"                   # the assertion's aud: slot_identity
     assert call["template_id"] == "risk/factor_exposure_changes" and call["build_id"] == BUILD_ID
     assert call["parameters"] == {"portfolio": "PRT-EU-M001"}    # bound; no platform value
     assert "deny" not in call                                    # a look-up gets no deny
@@ -480,23 +404,6 @@ def test_qry_34_a_look_up_on_neo4j_the_request_the_slot_receives(neo):
     assert all(f["marks"] == [] and f["provenance"]["walls"] is None for f in body["facts"])
 
 
-def test_qry_34_the_slice_on_neo4j_gives_the_same_facts_as_on_ontop(instance):
-    """PAR-05 in small, with the parity harness (tests/parity/parity.py): the fixture Cypher
-    version of the slice template; the real policy engine (a look-up keeps the kind template)."""
-    import parity  # tests/parity/parity.py, copied next to the tests by the test stage
-
-    token, claims = instance.session()
-    ontop = instance.ask(token=token, claims=claims)
-    world = Neo4jWorld(instance)
-    instance.rt.policy = world.real_policy
-    token, claims = instance.session()
-    neo4j = instance.ask(token=token, claims=claims)
-    assert ontop.status_code == 200 and neo4j.status_code == 200, neo4j.text
-    assert parity.compare_envelopes(ontop.json(), neo4j.json()) == []
-    changes = [f["values"]["weekly_change"] for f in neo4j.json()["body"]["facts"]]
-    assert changes[0] == "-0.12" and changes[-1] == "0.00"       # MOMENTUM first, TERM last
-
-
 def test_qry_34_an_altered_identity_row_is_refused_before_the_slot(neo):
     neo.instance.build_db.identity[BUILD_ID] = [(BUILD_ID, "risk", "eu-m002", "EU")]
     response = neo.ask()
@@ -504,29 +411,15 @@ def test_qry_34_an_altered_identity_row_is_refused_before_the_slot(neo):
     assert neo.slot.calls == []
 
 
-def test_qry_34_a_build_without_a_neo4j_slot_is_unavailable_never_the_other_engine(neo):
-    neo.instance.registry.builds[("risk", "eu-m001", "latest")]["graph_slot_no"] = None
+def test_qry_34_a_build_without_a_slot_is_unavailable(neo):
+    neo.instance.registry.builds[("risk", "eu-m001", "latest")]["slot_no"] = None
     response = neo.ask()
     assert response.status_code == 503 and code_of(response) == "build_unavailable"
     assert neo.instance.slot.queries == []
 
 
-@pytest.mark.parametrize("operation, body", [("semantic_search", {"text": "Halcyon"}),
-                                             ("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})])
-def test_qry_34_a_platform_operation_of_a_contract_on_neo4j_needs_no_ontop_slot(neo, operation, body):
-    """A switched contract's build holds a Neo4j slot and no Ontop slot (registry-api.md 3, the two
-    pools). semantic_search and series_at read the build's tables as its reader and use no slot
-    (4.1), so the build resolves with the contract's engine, never the Ontop default: found by the
-    integration gate (Research's series_at refused build_unavailable)."""
-    build = neo.instance.registry.builds[("risk", "eu-m001", "latest")]
-    build["slot_no"], build["slot_identity"] = None, None
-    response = neo.ask(operation, body)
-    assert response.status_code == 200, response.text
-    assert neo.instance.slot.queries == [] and neo.slot.calls == []
-
-
-def test_qry_34_a_platform_operation_on_neo4j_without_its_neo4j_slot_is_unavailable(neo):
-    neo.instance.registry.builds[("risk", "eu-m001", "latest")]["graph_slot_no"] = None
+def test_qry_34_a_platform_operation_on_a_build_without_its_slot_is_unavailable(neo):
+    neo.instance.registry.builds[("risk", "eu-m001", "latest")]["slot_no"] = None
     response = neo.ask("series_at", {"series": "EOD-INS-GL-0001", "limit": 1})
     assert response.status_code == 503 and code_of(response) == "build_unavailable"
 
@@ -897,11 +790,11 @@ def test_qry_50_the_receipt_fields_of_a_look_up_a_traversal_and_an_algorithm(neo
 # ------------------------------------------------------------------ the session audiences, the slot's refusals, MCP
 
 
-def test_a_session_with_the_new_slot_audience_only_is_accepted_by_the_slot(neo):
-    token, claims = neo.instance.session(aud=["query-api", "llm-gateway", "graph-slot", "catalog-api", "audit-service"])
+def test_the_session_token_goes_to_the_slot_with_the_slot_audience_graph_slot(neo):
+    token, claims = neo.instance.session()
     response = neo.ask(token=token, claims=claims)
     assert response.status_code == 200, response.text
-    assert "graph-slot" in neo.slot.calls[0]["aud"] and "ontop-slot" not in neo.slot.calls[0]["aud"]
+    assert "graph-slot" in neo.slot.calls[0]["aud"]
 
 
 @pytest.mark.parametrize("status,code,expected", [

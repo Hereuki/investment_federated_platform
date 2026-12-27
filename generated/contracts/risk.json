@@ -16,8 +16,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "factor_exposure_changes",
@@ -26,8 +25,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_holding_weight",
@@ -36,8 +34,7 @@
     {
       "aggregate": true,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "holding_totals",
@@ -46,8 +43,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "portfolio_factor_exposures",
@@ -56,8 +52,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "portfolio_overview",

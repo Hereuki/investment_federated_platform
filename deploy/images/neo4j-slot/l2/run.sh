@@ -21,6 +21,31 @@ if [ -z "$peak" ] || [ "$peak" -ge 2147483648 ] || [ "$oom" != "false 0" ]; then
 else
   echo "ONT-17: passed"
 fi
+# ONT-89 (after ONT-17: a restart starts a new memory count): a restart of the container keeps
+# the build. Build A loaded as generation 8, export/ deleted as the builder does after step 7, the
+# slot restarted: ready again with the same build and answers, resumed from its data volume with no
+# import (one slot_resumed line, no new import_finished line); then freed (generation 9).
+ont89() { compose run --rm --entrypoint python test /opt/ifp/l2/ont89.py "$1"; }
+if ont89 load; then
+  imports="$(docker logs "$slot" 2>&1 | grep -c '"import_finished"')"
+  docker restart -t 40 "$slot" >/dev/null
+  if ont89 check; then
+    after="$(docker logs "$slot" 2>&1 | grep -c '"import_finished"')"
+    resumed="$(docker logs "$slot" 2>&1 | grep -c '"slot_resumed"')"
+    echo "ONT-89: import_finished lines before the restart $imports, after $after; slot_resumed lines $resumed"
+    if [ "$after" = "$imports" ] && [ "$resumed" = "1" ]; then echo "ONT-89: passed"; else echo "ONT-89: FAILED"; code=1; fi
+  else
+    echo "ONT-89: FAILED"; code=1
+  fi
+  ont89 free || code=1
+else
+  echo "ONT-89: FAILED"; code=1
+fi
+# ONT-45 (after ONT-17 and ONT-89: a restart starts a new memory count): the former slot audience within one
+# token lifetime of the supervisor's start, then refused. The restart starts the supervisor again
+# (its window opens again); the slot is idle.
+docker restart -t 40 "$slot" >/dev/null
+compose run --rm --entrypoint python test /opt/ifp/l2/ont45.py || code=1
 # ONT-40, supervisor half: the container log holds no deny marker, no password, no parameter.
 if docker logs "$slot" 2>&1 | grep -E -q 'ENT-RESTRICTED-L2-MARKER|l2-neo4j-password|DETACH DELETE'; then
   echo "ONT-40 (container log): FAILED"; code=1

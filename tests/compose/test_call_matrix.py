@@ -31,7 +31,7 @@ def _networks(rendered) -> dict[str, set[str]]:
 
 def _services(pattern: str, cell: str, names: set[str]) -> set[str]:
     """The services a caller or callee of allowed_calls names in one cell: `<name>-<cell>` when the
-    cell has it, else the global `<name>`; `*` as in the contract (agent-*, ontop-slot-*)."""
+    cell has it, else the global `<name>`; `*` as in the contract (agent-*, neo4j-slot-*)."""
     for candidate in (f"{pattern}-{cell}", pattern):
         found = {name for name in names if fnmatch.fnmatchcase(name, candidate)}
         if found:

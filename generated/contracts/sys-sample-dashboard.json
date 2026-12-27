@@ -16,8 +16,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "fund_regulation",
@@ -26,8 +25,7 @@
     {
       "aggregate": false,
       "engines": [
-        "neo4j",
-        "ontop"
+        "neo4j"
       ],
       "kind": "graph",
       "name": "funds_by_domicile",

@@ -1,6 +1,6 @@
 // Domicile, portfolio, registration number and benchmark of one fund. The
-// Cypher form of fund_profile.rq: the registration number and the benchmark
-// are optional, as there; a benchmark without a name gives no benchmark.
+// registration number and the benchmark are optional; a benchmark without a
+// name gives no benchmark.
 MATCH (jurisdiction:Jurisdiction)<-[:DOMICILED_IN]-(fund:Fund {id: $fund})-[:HAS_PORTFOLIO]->(portfolio:Portfolio)
 WHERE fund.name IS NOT NULL
   AND jurisdiction.name IS NOT NULL

@@ -102,7 +102,7 @@ class Platform:
         self.audit_queries: list[dict] = []
         # steward-query
         self.envelope_mode = "good"            # good, broken, query-api
-        self.sparql_bodies: list[dict] = []
+        self.steward_bodies: list[dict] = []
         self.steward_paths: list[str] = []
         self.steward_refusal_code: tuple[int, str] | None = None
 
@@ -180,8 +180,8 @@ class Platform:
         sid = new_id("ses")
         claims = {
             "iss": "session-service", "cell": "eu", "region": "EU", "sid": sid, "jti": sid, "kind": "steward",
-            "aud": ["steward-query", "ontop-steward", "catalog-api", "audit-service"]
-            + (["ontop-steward-allwalls"] if all_walls else []),
+            "aud": ["steward-query", "neo4j-steward", "catalog-api", "audit-service"]
+            + (["neo4j-steward-allwalls"] if all_walls else []),
             "sub": "person:" + person["sub"], "sub_type": "person", "roles": sorted(roles), "agent": None,
             "projection": None, "contract": "steward", "holder": None,
             "wall_scope": "eu-all" if all_walls else "eu-public", "walls": [], "all_walls": all_walls,
@@ -380,9 +380,9 @@ class Platform:
             items = [r for r in self.restrictions.values() if state == "all" or r["removed_at"] is None]
             return ok({"items": items, "next_cursor": None, "last_restriction_change_at": None,
                        "audit_ref": new_id("evt")})
-        if path in ("/v1/steward/sparql", "/v1/steward/cypher"):
+        if path == "/v1/steward/cypher":
             body = json.loads(request.content)
-            self.sparql_bodies.append(body)
+            self.steward_bodies.append(body)
             self.steward_paths.append(path)
             if self.steward_refusal_code:
                 return error(*self.steward_refusal_code)
@@ -400,7 +400,7 @@ class Platform:
         content = {
             "envelope_id": envelope_id, "kind": "graph", "cell": "eu", "region": "EU", "signer": signer,
             "issued_at": now_ts(), "session_id": session.sid, "run_id": None, "audit_ref": new_id("evt"),
-            "operation": {"contract": "steward", "name": "sparql", "template_version": "free-form", "surface": "rest"},
+            "operation": {"contract": "steward", "name": "cypher", "template_version": "free-form", "surface": "rest"},
             "build": None, "time_pair": {"mode": "latest", "as_of": now_ts()[:10], "known_at": now_ts()},
             "versions": {"contract": "free-form"},
             "facts": [{"fact_id": f"{envelope_id}:{n}", "statement": f"Row {n} of a steward query.",

@@ -345,17 +345,6 @@ services:
     network_mode: none
     labels: {ifp.kind: image}
 
-  # Builds ifp/ontop (starts from ontop/ontop:5.5.0). Never runs.
-  image-ontop:
-    image: ifp/ontop
-    pull_policy: build
-    build:
-      context: "../.."
-      dockerfile: deploy/images/ontop/Dockerfile
-    scale: 0
-    network_mode: none
-    labels: {ifp.kind: image}
-
   # Builds ifp/neo4j-slot (starts from neo4j:5.26.35-community). Never runs.
   image-neo4j-slot:
     image: ifp/neo4j-slot
@@ -443,7 +432,6 @@ services:
         "ifp/python-base": "service:python-base"
     scale: 0
     network_mode: none
-    profiles: [steward-neo4j]
     labels: {ifp.kind: image}
 
   # Builds ifp/oversight-service (starts from ifp/python-base). Never runs.
@@ -586,7 +574,7 @@ services:
       IFP_SERVICE: preflight
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
-      PREFLIGHT_MIN_MEMORY_GB: "81"
+      PREFLIGHT_MIN_MEMORY_GB: "73"
       PREFLIGHT_MIN_DISK_GB: "30"
       PREFLIGHT_MIN_CPUS: "5"
     network_mode: none
@@ -915,10 +903,10 @@ services:
       xregion-broker: {condition: service_healthy}
       xregion-query-eu: {condition: service_healthy}
       xregion-query-us: {condition: service_healthy}
-      ontop-steward-eu: {condition: service_healthy}
-      ontop-steward-allwalls-eu: {condition: service_healthy}
-      ontop-steward-us: {condition: service_healthy}
-      ontop-steward-allwalls-us: {condition: service_healthy}
+      steward-loader-ro-eu: {condition: service_completed_successfully}
+      steward-loader-allwalls-eu: {condition: service_completed_successfully}
+      steward-loader-ro-us: {condition: service_completed_successfully}
+      steward-loader-allwalls-us: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: job, ifp.zone: bootstrap, ifp.cell: global}
 

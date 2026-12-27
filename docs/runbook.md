@@ -76,6 +76,12 @@ All on 2026-12-24, on the machine above, with `docker compose -p ifp-main` (sect
 started from nothing: `docker compose --profile test down -v` (every volume, the downloaded models
 too), every `ifp/*` image removed, no container of the project left.
 
+These figures are a record of the first build, before drawing 07: the graph was then served by Ontop
+slots and two Ontop steward endpoints per cell, which branch 54 removed. Where a row below names
+Ontop, it records that run. Today the builds are served by the Neo4j slots (10 per cell, 2,048 MiB
+each) and the steward route by four Neo4j steward instances per cell (1,152 MiB each); their measured
+figures are in 3.6, and branch 55 measures the whole default start again (`docs/plan/delivery-plan.md`).
+
 ### 3.1 Images
 
 **Third-party images**, pulled by `docker pull` before the build (each alone, one after the other).
@@ -237,6 +243,18 @@ GDS adds about 13 s to every start of a slot (23.8 s against 10.0 s for a stewar
 slot that has not finished loading is not served (drawing 07, step 7), so a build takes 74 to
 85 s from the import to ready at the cap.
 
+**On the running platform (branch 55, the demo data)**, measured on `ifp-main` during the run of
+section 4.1:
+
+| Figure | Measured |
+|---|---|
+| A build from its request to live (select, export, import, FastRP, two JVM starts, publish tests, switch), the registry's `live_at - created_at` | 88 to 143 s per build (the 16 standing builds and 3 requested builds of EU; Research EU public the slowest) |
+| Memory of a slot holding a build (cgroup `memory.peak`, the whole run) | 1,816 to 1,895 MiB of 2,048; an idle spare 48 MiB |
+| Memory of a steward instance (the same) | an active copy 1,029 to 1,041 MiB of 1,152; a standby 44 MiB until it loads |
+| Traversals answered (the audit trail's `duration_ms` of `query.closed`, the whole call with policy and audit) | supplier reach 50 to 117 ms; customer reach 46 to 64 ms |
+| Algorithms answered (the same) | communities 14 to 1,197 ms (38 calls, mean 264 ms); supply paths 179 to 201 ms; similar by neighbours 65 to 68 ms; similar by embedding 72 to 92 ms |
+| Memory in use, the whole platform, at the end of the gate | 44,623 MiB in 106 containers (60% of the 74,752 MiB ceiling); no container OOM-killed or restarted |
+
 ## 4. Checks after a start
 
 Run the welcome check first, before anything else touches the platform (JWL-08 reads the console as
@@ -254,8 +272,68 @@ Run them on separate fresh volumes (the P1 merge gate did: the build check after
 the first set, then the e2e suite with `E2E_GATE=true` first on a second set: 52 passed, 4 skipped,
 1 xfailed).
 
-Then the checks of the elements. What ran on the clean run of branch 37, in this order, with its result
-and time (the commands as in each script's header; `COMPOSE="docker compose -p ifp-main"` here):
+Then the checks of the elements. The run of branch 55 (Neo4j only, after branch 54 removed Ontop) comes
+first; the tables of branch 37's clean run (Ontop) follow it as the record of that run. The commands are
+as in each script's header; `COMPOSE="docker compose -p ifp-main"` here.
+
+### 4.1 The run of branch 55 (Neo4j only), 2026-12-26 and 27
+
+**With the stub** (`IFP_LOCAL_ROUTE=stub`), after a start with clean volumes (the models kept), then
+ATR-05 on the real model, then the stub again:
+
+| Check | Result | Time |
+|---|---|---|
+| the start: `IFP_LOCAL_ROUTE=stub docker compose up --build -d`, volumes removed except the models | welcome exited 0; banner EU 8 of 8, US 8 of 8 live; 106 containers running | 1,020 s |
+| `services/welcome/checks/stack_check.sh` (first) | all ok | 234 s |
+| `agents/_runtime/checks/teams/stack_check.sh` | no FAIL (JFB-06: 8 assigned, 2 idle per pool) | 317 s |
+| `bash services/registry-api/checks/stack.sh` | all checks ok | 41 s |
+| `services/ask-service/checks/build_on_request_check.sh` | all ok | 214 s |
+| `ONLY_ATR05_BUILD=1 sh services/tick-ingest/checks/stack_check.sh` (real model) | no FAIL | 133 s |
+| `deploy/images/edge/checks/stack_check.sh` | all ok | 986 s |
+| `bash deploy/images/edge/checks/s1_browser.sh`; `portal/web/checks/slice_browser.sh`; `history_browser.sh` | all ok | 92, 9, 12 s |
+| the slice checks of `portal/api`, `ask-service`, `agents/_runtime`, `query-api` | all ok | 28, 11, 5, 8 s |
+| `IFP_PROJECT=ifp-main sh deploy/images/keycloak/tests/stack.sh` | all checks hold | 30 s |
+| `portal/api/checks/history_check.sh` | all ok | 23 s |
+| `services/tick-ingest/checks/stack_check.sh` | no FAIL | 202 s |
+| the skeleton checks | all hold | 150 s |
+| `docker compose --profile test run --rm e2e` | 51 passed, 5 skipped, 1 xfailed | 127 s |
+| the DBO cases | all ok | 175 s |
+| `docker compose --profile test run --rm contract-tests-eu`, then `-us` | all hold, ok 9 each | 20, 17 s |
+| `PROJECT=ifp-main sh tests/wall/check.sh --hostile` (all seven parts) | all hold: ok 315, xfail 4 (cross-region, left out) | 1,918 s |
+| the ONT-21 check | no FAIL | 44 s |
+| audit verify, both cells | intact (EU 5,045 events, US 2,496; findings 0) | - |
+
+**With the default route (the real local model, no key)**, on the same volumes:
+
+| Check | Result | Time |
+|---|---|---|
+| `tests/local-model/checks/stack_check.sh` (LLC, LLM-32, ARK-12) | no FAIL; the slice question answered and verified (73.0 s); ten turns all answered, 8.0 to 10.4 s (mark 30 s); local-llm-eu peak 2,425 of 3,584 MiB, oom_kill 0 | about 400 s |
+| `agents/_runtime/checks/teams/answers_check.sh` | no FAIL; first questions 9.3 to 35.0 s | 194 s |
+| `CASES=no_model_permitted sh tests/e2e/checks/web15_refusals.sh` | all ok | 40 s |
+| `services/oversight-service/checks/stack_check.sh` | all ok | 18 s |
+| audit verify, both cells | intact (EU 5,391 events, US 2,661; findings 0) | - |
+| `docker compose --profile test run --rm e2e` (both cells; WEB-12: all 20 people ask their agent, the real model) | 51 passed, 5 skipped, 1 xfailed | 831 s |
+| **the second start (definition of done, item 12)**: `docker compose down`, `docker compose up -d`, until welcome exits 0 | live builds identical before and after (17); every slot resumed its build (17 `slot_resumed`, ONT-89); public keys unchanged (JKI-10); audit verify intact in both cells (EU 6,269 events, US 3,199) | 56 + 192 s |
+| the welcome check after that start | JWL-08 FAIL: the steward instances load their copy again (about 220 s) and wrote their `steward_load_ready` line after the banner; fixed (`attach: false`, as the slots) and passed on the clean install (section 4.1, below) | 312 s |
+
+The four steward instances per cell, read by `docker stats` during the run: each active copy 996 to
+1,024 MiB of its 1,152 MiB limit, at rest and after the barrier suite alike; each standby 39 MiB until it
+loads (allwalls-b loaded during the run, 1,004 to 1,020 MiB).
+
+**Found by the run of branch 55 and fixed in it**
+
+| Found | Cause | Fix |
+|---|---|---|
+| Every Research build failed its publish tests (`research-q22`): 11 rows judged against 10 | the builder judged the rows a compiled template reads (its limit plus one, to see a cut answer) where the query API cuts them to the limit | the builder cuts the rows to the template's limit before it judges them (BLD-40) |
+| The welcome check failed JWL-08: the steward instances wrote Neo4j notification warnings every 30 s | the steward driver kept server notifications on, as the slot supervisor does not | the steward driver opens with notifications off |
+| After `compose up` recreated the slot containers, every slot stayed `assignment_invalid` and no view answered | a loaded slot's `export/` is deleted after the load (projection-builder 9n), so a restarted container could not check its assignment again | the slot keeps a resume marker and a restart resumes the loaded build (ONT-89) |
+| The barrier suite failed NW-13 and NW-17 on `neo4j-steward-b-*` | the standby's sub-path is empty until the next batch: a test defect | an empty `b/` passes; an empty `a/` still fails (NW-13) |
+| After the second start the welcome check failed JWL-08: the four steward instances of each cell wrote a line after the banner | on a second start the builds are already live, so `welcome` finished before the steward instances had loaded their copies again; their ready line went to the console | the steward instances are kept out of the foreground output (`attach: false` in `topology.yaml`, as the slots) |
+| The model check failed while the machine slept for 5 h 40 min in its middle (sign-in tokens expired) | the host, not the platform | none needed: the same check passed on the same stack after the wake |
+
+### 4.2 The clean run of branch 37 (Ontop), 2026-12-24
+
+What ran on the clean run of branch 37, in this order, with its result and time:
 
 **With the default route (the real local model, no key)**, right after the cold start:
 
@@ -323,7 +401,7 @@ and time (the commands as in each script's header; `COMPOSE="docker compose -p i
 |---|---|
 | `Bind for 127.0.0.1:8080 failed: port is already allocated` (or 8081, 8082, 8090, 8091) | Another program holds that port on this machine (often a second copy of the platform). Stop it, or stop the other copy with `docker compose -p <its project> down`, then run the one command again. The platform publishes exactly these five ports, all on 127.0.0.1 |
 | `docker compose start <service>` fails with "no such service: image-..." | Use `docker start <container>` (section 1) |
-| `preflight` prints a warning about memory or disk | The platform's limits add up to 48 GiB; it ran in about 19 GiB here (section 3). Below about 24 GB for Docker use `IFP_LOCAL_ROUTE=stub`; give Docker at least 30 GB of free disk |
+| `preflight` prints a warning about memory, disk or processors | The start goes on; the warning says what may go wrong. **Memory:** give Docker at least the figure the warning names (73 GB by default, the host figure of branch 54): Docker Desktop, Settings > Resources > Memory, Apply & restart, then run the one command again. `IFP_LOCAL_ROUTE=stub` (section 2) leaves the local model out and saves its memory. **Disk:** free space, or raise the disk limit in Settings > Resources; give Docker at least 30 GB of free disk. **Processors:** give Docker at least 5 (Settings > Resources > CPU limit); with fewer, the Neo4j slots and the local model share processors and answers that run a graph algorithm are slower. The figures measured in branch 37 are in section 3 |
 | `welcome` waits for a long time on a first start | It waits for the model download (2.6 GB) and the sixteen first builds. Follow `docker compose logs -f model-fetch first-builds-eu first-builds-us` |
 | The banner says a view failed | `docker compose logs first-builds-eu` names the build and its failure code; the sign-in works regardless. `docker compose down` and the one command again retry only what is missing |
 | A question ends "The view is too old for this agent" | The view is older than the agent's contract allows (168 hours); the builder refreshes standing views every hour once they are 84 hours old. Check that `projection-builder-<cell>` runs |

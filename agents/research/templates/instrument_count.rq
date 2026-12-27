@@ -1,9 +1,0 @@
-# The number of instruments in this view, as one group (an aggregate groups its rows). Branch 39, item B.
-PREFIX ifp: <https://ifp.example/ontology#>
-SELECT ?counted_in (COUNT(DISTINCT ?instrument) AS ?instrument_count) (COUNT(DISTINCT ?instrument) AS ?group_size)
-WHERE {
-  ?instrument a ifp:Instrument .
-  BIND (IF(BOUND(?instrument), "view", "none") AS ?counted_in)
-}
-GROUP BY ?counted_in
-ORDER BY ?counted_in

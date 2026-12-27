@@ -45,14 +45,8 @@ def test_top_folder_holds_only_its_pages():
 
 @pytest.mark.parametrize("agent", AGENTS)
 def test_agent_folder_is_the_contract_layout(agent):
-    """Five files, and in templates/ one .rq and one .yaml per operation. Nothing else.
-
-    From branch 43 a traversal template is <operation>.yaml and .cypher, an algorithm template
-    the .yaml alone (layout 4.4, "Three kinds").
-
-    Phase H: an operation may also have its Cypher form, <operation>.cypher, beside the pair
-    (the switch branches write it; the .rq stays until branch 54). test_agents_cypher.py checks it.
-    """
+    """Five files, and in templates/ one .cypher and one .yaml per operation (an algorithm
+    template the .yaml alone; layout 4.4, "Three kinds"). Nothing else."""
     folder = agentlib.agent_dir(agent)
     found = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
     templates = {name for name in found if name.startswith("templates/")}
@@ -63,22 +57,21 @@ def test_agent_folder_is_the_contract_layout(agent):
     )
     assert templates, f"agents/{agent}/templates/ holds no template"
     for name in sorted(templates):
-        assert re.fullmatch(r"templates/[a-z][a-z0-9]*(_[a-z0-9]+)*\.(rq|yaml|cypher)", name), (
-            f"agents/{agent}/{name}: a template file is <operation>.rq, <operation>.yaml or <operation>.cypher, "
+        assert re.fullmatch(r"templates/[a-z][a-z0-9]*(_[a-z0-9]+)*\.(yaml|cypher)", name), (
+            f"agents/{agent}/{name}: a template file is <operation>.yaml or <operation>.cypher, "
             f"the operation in snake_case"
         )
     for operation in agentlib.template_names(agent):
-        # A look-up is a pair (.rq and .yaml); a traversal is .yaml and .cypher; an algorithm the
-        # .yaml alone (layout 4.4, "Three kinds").
+        # A look-up and a traversal are .yaml and .cypher; an algorithm the .yaml alone
+        # (layout 4.4, "Three kinds").
         kind = agentlib.template_kind(agent, operation)
         for suffix in sorted(agentlib.TEMPLATE_FILES.get(kind, agentlib.TEMPLATE_FILES["graph"])):
             assert f"templates/{operation}{suffix}" in templates, (
                 f"agents/{agent}/templates/{operation}{suffix} is missing: a template of the kind {kind} has it"
             )
-        if kind in agentlib.NEO4J_ONLY_KINDS:
-            extra = {name for name in templates if name.startswith(f"templates/{operation}.")} \
-                - {f"templates/{operation}{suffix}" for suffix in agentlib.TEMPLATE_FILES[kind]}
-            assert not extra, f"agents/{agent}: {sorted(extra)} do not belong to a template of the kind {kind}"
+        extra = {name for name in templates if name.startswith(f"templates/{operation}.")} \
+            - {f"templates/{operation}{suffix}" for suffix in agentlib.TEMPLATE_FILES.get(kind, agentlib.TEMPLATE_FILES["graph"])}
+        assert not extra, f"agents/{agent}: {sorted(extra)} do not belong to a template of the kind {kind}"
 
 
 @pytest.mark.parametrize("path", ALL_FILES, ids=semlib.rel)

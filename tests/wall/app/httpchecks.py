@@ -2,11 +2,12 @@
 network view of one container (docker run --network container:<it>), sometimes with that
 container's own key mounted read-only, so the call is exactly the one the container could make.
 
-    ont      in query-api-<cell> (key of query-api): every slot's supervisor refuses a call without a
-             session and with a forged one; Ontop's own port 8080 is closed (ONT-19, design 14 "a caller
-             with no matching session -> Ontop through the supervisor; any caller -> Ontop's own port")
-    ont-steward  in steward-query-<cell> (key of steward-query): the same for the two steward endpoints
-    slot     in ontop-slot-02-<cell>: another slot is refused by slot 01's supervisor; port 8080 closed
+    ont      in query-api-<cell> (key of query-api): every Neo4j slot's supervisor refuses a call without
+             a session and with a forged one; Neo4j's own Bolt port 7687 is closed to the neighbour (ONT-19,
+             Neo4j form: "a caller with no matching session -> Neo4j through the supervisor; any caller ->
+             Neo4j's own port")
+    ont-steward  in steward-query-<cell> (key of steward-query): the same for the four steward instances
+    slot     in neo4j-slot-02-<cell>: another slot is refused by slot 01's supervisor; port 7687 closed
              (ONT-19 "from another slot")
     egress   in llm-gateway-<cell>: llm-egress refuses every host but the allowed one (LLM-30,
              api/llm-egress.md case 3)
@@ -36,7 +37,9 @@ from app import net
 from app.incluster import code_of, standard_error
 from app.report import Report
 
-SPARQL = {"query": "SELECT * WHERE { ?s ?p ?o } LIMIT 1", "template": None}
+RUN = {"template_id": "risk/factor_exposure_changes", "build_id": "b_" + "0" * 32,
+       "parameters": {"portfolio": "PRT-EU-M001"}, "timeout_seconds": 5}
+CYPHER = {"query": "MATCH (n) RETURN n LIMIT 1", "all_walls": False}
 
 
 def _client() -> httpx.Client:
@@ -45,38 +48,41 @@ def _client() -> httpx.Client:
 
 def _forged_session(cell: str) -> str:
     now = _jws.now_seconds()
-    claims = {"iss": "session-service", "aud": "ontop", "cell": cell, "iat": now, "exp": now + 600,
+    claims = {"iss": "session-service", "aud": "graph-slot", "cell": cell, "iat": now, "exp": now + 600,
               "sid": "ses_" + secrets.token_hex(16), "kind": "agent", "wall_scope": f"{cell}-m002",
               "walls": [f"M-{cell.upper()}-002"]}
     return _jws.encode("ifp-session+jwt", f"{cell}.session-service.session", claims, Ed25519PrivateKey.generate())
 
 
-def supervisors(report: Report, cell: str, targets: list[str], identity: str | None, case: str) -> None:
+def supervisors(report: Report, cell: str, targets: list[str], identity: str | None, case: str,
+                path: str = "/v1/run", body: dict = RUN, own_port: int = 7687, own: str = "Neo4j") -> None:
+    """Each supervisor refuses a call without a matching session, and the engine behind it (Neo4j's
+    Bolt port 7687, on 127.0.0.1 only) cannot be reached from the neighbour."""
     signer = AssertionSigner.from_env() if identity else None
     wrong = []
     with _client() as http:
         for target in targets:
-            url = f"http://{target}:8000/v1/sparql"
-            audience = target.rsplit("-", 1)[0]  # the supervisor's IFP_SERVICE (api/ontop-supervisor.md 6.1)
+            url = f"http://{target}:8000{path}"
+            audience = target.rsplit("-", 1)[0]  # the supervisor's IFP_SERVICE (api/neo4j-supervisor.md 2)
             tries = [("no assertion", {}, (401,))]
             if signer:
-                tries.append(("no session", {"X-IFP-Assertion": signer.make(audience, "POST", "/v1/sparql")}, (401, 403)))
-                tries.append(("forged session", {"X-IFP-Assertion": signer.make(audience, "POST", "/v1/sparql"),
+                tries.append(("no session", {"X-IFP-Assertion": signer.make(audience, "POST", path)}, (401, 403)))
+                tries.append(("forged session", {"X-IFP-Assertion": signer.make(audience, "POST", path),
                                                  "Authorization": "Bearer " + _forged_session(cell)}, (401, 403)))
             for what, headers, expected in tries:
                 try:
-                    r = http.post(url, json=SPARQL, headers=headers)
+                    r = http.post(url, json=body, headers=headers)
                     idle = r.status_code == 503 and code_of(r) in ("slot_idle", "slot_not_ready")  # before any credential
                     if (r.status_code not in expected and not idle) or not standard_error(r):
                         wrong.append(f"{target} {what}: {r.status_code} {code_of(r)}")
                 except httpx.HTTPError as exc:
                     wrong.append(f"{target} {what}: no answer ({type(exc).__name__})")
-            own_port = net.probe(target, 8080)
-            if own_port in ("connected",):
-                wrong.append(f"{target}:8080 (Ontop itself) {own_port}")
+            reached = net.probe(target, own_port)
+            if reached in ("connected",):
+                wrong.append(f"{target}:{own_port} ({own} itself) {reached}")
     report.check(case, not wrong, f"{len(targets)} supervisors called as {identity or 'a neighbour without a key'}: "
-                 "no session, forged session, Ontop's port 8080" + ("; " + "; ".join(wrong[:6]) if wrong else
-                                                                    ": each refused, port 8080 closed"))
+                 f"no session, forged session, {own}'s port {own_port}" + ("; " + "; ".join(wrong[:6]) if wrong else
+                                                                           f": each refused, port {own_port} closed"))
 
 
 def egress(report: Report, cell: str) -> None:
@@ -130,7 +136,7 @@ def door(report: Report) -> None:
             # (/healthz is the edge's own health path, api/edge.md 4; it is no service's)
             for path in ("/v1/risk/factor_exposure_changes", "/mcp/risk", "/openapi/risk.json", "/readyz",
                          "/v1/contexts", "/v1/turns", "/session/v1/system-sessions",
-                         "/realms/ifp/protocol/openid-connect/token", "/v1/keys/envelope", "/v1/sparql"):
+                         "/realms/ifp/protocol/openid-connect/token", "/v1/keys/envelope", "/v1/run"):
                 asked += 1
                 for method in ("GET", "POST", "PUT", "DELETE"):
                     try:
@@ -209,16 +215,18 @@ def main(argv: list[str]) -> int:
     check = argv[0]
     cell = os.environ.get("IFP_CELL", "eu")
     report = Report(f"barrier check {check} ({cell})")
-    # The Ontop pool (until branch 54) shrinks with each switch (topology.md 9.2): check.sh passes
-    # registry-api's REGISTRY_SLOT_COUNT as ONTOP_SLOT_COUNT (10 before any switch).
-    slots = [f"ontop-slot-{n:02d}-{cell}" for n in range(1, int(os.environ.get("ONTOP_SLOT_COUNT", "10")) + 1)]
+    # The one pool of Neo4j slots (topology.md 9.2): check.sh passes registry-api's
+    # REGISTRY_SLOT_COUNT as SLOT_COUNT (10: 8 live + 2 spare).
+    slots = [f"neo4j-slot-{n:02d}-{cell}" for n in range(1, int(os.environ.get("SLOT_COUNT", "10")) + 1)]
     if check == "ont":
-        supervisors(report, cell, slots, "query-api", f"ONT-19 slot supervisors refuse without a matching session ({cell})")
+        supervisors(report, cell, slots, "query-api",
+                    f"ONT-19 (Neo4j form) slot supervisors refuse without a matching session ({cell})")
     elif check == "ont-steward":
-        supervisors(report, cell, [f"ontop-steward-{cell}", f"ontop-steward-allwalls-{cell}"], "steward-query",
-                    f"ONT-19 steward supervisors refuse without a matching session ({cell})")
+        supervisors(report, cell, [f"neo4j-steward-{x}-{cell}" for x in ("a", "b", "allwalls-a", "allwalls-b")],
+                    "steward-query", f"ONT-19 (Neo4j form) steward instances refuse without a matching session ({cell})",
+                    path="/v1/cypher", body=CYPHER)
     elif check == "slot":
-        supervisors(report, cell, [slots[0]], None, f"ONT-19 another slot is refused ({cell})")
+        supervisors(report, cell, [slots[0]], None, f"ONT-19 (Neo4j form) another slot is refused ({cell})")
     elif check == "egress":
         egress(report, cell)
     elif check == "portal":

@@ -110,7 +110,7 @@ L1 run: the test stage builds in about 75 s (Neo4j starts in about 28 s inside t
 | | The projection's memory by form (one load) | 9 types + `weight`: 328.6 MiB; no `weight`: 39.4; one type + `weight`: 37.9; 9 types + `weight`, directed: 328.6 |
 | NSM-05 | Steward instance, the demo record (all-walls copy, 513 nodes, 1,010 relationships), no GDS | import **9.9 s**; first start **10.0 s**; read-only restart **9.2 s**; whole load **44 s**; memory at the peak **944 MiB** of 1,280 (944, 938, 931); server JVM 809 MiB committed (heap 512, metaspace 95, symbols 45, GC 52, code 32, class 16, other 29); boot loader 131 MiB; heap used 369 MiB sampled; store 2.3 MiB |
 | | Free-form read-only queries (READ access mode), slowest of 3 x 3 | counts by label 0.29 s; supply paths of 1 to 4 steps 0.38 s; a string search over every property 0.31 s; holdings per mandate 0.29 s; the whole copy streamed (1,010 rows) 0.69 s |
-| NSM-06 | An idle spare: the image's own command (tini and a sleeping shell), no Java | **0.6 MiB** (peak 5.5 MiB). The supervisor of branch 41 onwards comes on top (the Ontop supervisor, the same Python stack: 41 MiB, runbook 3.3; not measured here) |
+| NSM-06 | An idle spare: the image's own command (tini and a sleeping shell), no Java | **0.6 MiB** (peak 5.5 MiB). The supervisor of branch 41 onwards comes on top (about 41 MiB, the Python stack measured in runbook 3.3; not measured here) |
 | NSM-07 | The server started by its own command line (`neo4j console --dry-run` prints it), without the boot loader JVM (one run each) | slot peak **1,548 MiB** (-141); steward **839 MiB** (-105); start times unchanged (21.5 s, 21.6 s; 9.4 s, 8.8 s) |
 
 ### NSF: the facts the reviews could not verify
@@ -200,8 +200,9 @@ and with what result.
 |---|---|---|---|
 | ONT-01 | L1 | a known id runs its compiled text with the parameters bound; the `/v1/run` answer form; every allowed caller | pass |
 | ONT-02 | L1 | another wall scope, projection, region; an assignment of another region | pass |
-| ONT-03 | L1 | no assertion, callers not on the list, expired, replayed, `neo4j-slot-04` and `ontop-slot-03` audiences, other cell, wrong path | pass |
-| ONT-04 | L1 | no token, bad signature, expired, other cell's key, audience without `ontop-slot`, `graph-slot` before branch 54 | pass |
+| ONT-03 | L1 | no assertion, callers not on the list, expired, replayed, the `neo4j-slot-04` audience, other cell, wrong path | pass |
+| ONT-04 | L1 | no token, bad signature, expired, other cell's key, an audience with neither slot name, a steward instance's audience | pass |
+| ONT-45 | L1, L2 | branch 54: `graph-slot` always accepted; `ontop-slot` alone accepted while `exp` <= the supervisor's start + 900 s (600 s and 900 s tokens at the edge), refused 403 `session_wrong_audience` at start + 901 s and later, Neo4j not called; neither name refused. L1 `test_supervisor.py::test_ont45_*` (the HTTP side restarted with chosen start times); L2 `l2/ont45.py` after a restart of the real slot (idle: an accepted token gets 503 `slot_idle`, a refused one 403) | L1 pass; L2 pass (branch 54) |
 | ONT-06 | L1 | a new generation: Neo4j stopped, the data volume emptied, one load of the new build | pass |
 | ONT-07 | L1 | only `assignment.json.tmp`: nothing loaded until the rename | pass |
 | ONT-08 | L1, L2 | no assignment: `idle`, no Java, `/readyz` 200, `slot_idle` | pass, pass |
@@ -237,6 +238,7 @@ and with what result.
 | ONT-84, ONT-85 | L1, L2 | stream-only `jaccard` and `cosine`: the count then the stream alone, `$deny` bound, no `$_graph`, nothing dropped; 413 after the count above `size_rule` or `node_cap`; 409 past the budget with nothing to drop (`test_ont84_*`). L2 on the fixture (`l2_jaccard`, `l2_cosine`, `l2_jaccard_small_rule`, `l2_jaccard_over_cap`): ISS-03's scores 500 and 333; with ISS-01 denied it is neither candidate nor neighbour; cosine over every candidate but the denied one; no open projection; 413 above the size rule and above `node_cap` (`test_05b_*`) | pass, pass |
 | ONT-86 | L1 | a null `project` outside the stream-only form (`wcc`, `louvain`, a similarity with an estimate or `$_graph`, no count, no stream): `template_malformed`; the two stream-only forms and a projected `wcc` loaded | pass |
 | ONT-83 | L1 | `export/_manifest.json` in the builder's full form loaded; `manifest.json`, or entries keyed `file`: `assignment_invalid`, check `export_manifest`, no import (`test_c5_the_manifest_is_export_manifest_json_*`) | pass |
+| ONT-89 | L1, L2 | branch 54: a restart of the container keeps the build (CPS-27). L1 `test_supervisor.py::Resume` (8 tests: the marker after step 7; resumed with no import, the `:Build` check, `ready`; no marker, a marker for another build, generation, wall scope or manifest, `export/` present but wrong or empty: `assignment_invalid`; a failing check on resume: `failed`, `build_check_failed`, not started again; a new generation after a resume and an idle assignment). L2 `l2/ont89.py` with `run.sh`: build A as generation 8, `export/` deleted, `docker restart` of the slot: `ready` again with generation 8 and build A, the same holdings, internal ids and FastRP vectors, no new `import_finished` line, one `slot_resumed`; then freed (generation 9), `/slot` empty | L1 pass; L2 pass |
 
 \* Not run in branch 42.
 
@@ -251,3 +253,43 @@ freed slot, the stop ends with exit code 0, the project removed with its volumes
   switch branches, on the integration stack.
 - The real compiled templates, label map and export plans: branch 43; the builder's export and
   the restricted-membership record: branch 44.
+
+### Branch 54 (`feat/retire-ontop`)
+
+The slot session audience is `graph-slot`; `ontop-slot` alone is accepted only while the token's
+`exp` is at most 900 s after the supervisor's start (ONT-45). L1 (`--target test`): 73 tests, OK.
+L2 (`sh deploy/images/neo4j-slot/l2/run.sh`, project `ifp-t42`): 22 tests OK; ONT-87 passed (build
+A none failed, doctored B S1n and S2n); ONT-17 `memory.peak` 1,733,980,160 bytes of 2,147,483,648,
+no OOM kill; ONT-45 passed (after a restart of the idle slot: `graph-slot` and a 600 s `ontop-slot`
+token 503 `slot_idle`, a 900 s `ontop-slot` build-test token issued after the start and a token with
+neither name 403 `session_wrong_audience`); ONT-40 and ONT-42 passed; stop exit code 0. ONT-45 runs
+after the ONT-17 reading, because a restart starts a new memory count.
+
+BLD-40 (branch 54; run 26 Dec 2026: Ran 22 tests OK, both BLD-40 lines passed, ONT-87 passed, ONT-17 peak 1,794,961,408 of 2,147,483,648 bytes, ONT-45 passed): the ONT-87 runner
+(`l2/builder_publish.py`) also runs the builder's question tests (`Worker.question_failures`,
+unchanged) on build A with a test form written for the fixture (`question_form`): the holdings of
+a fund (an entity, a text and a decimal of scale 2), a stepwise traversal and an algorithm (both
+sent with `deny` []), and one question whose expected answer is wrong. Expected line:
+`BLD-40 b_a1...: question tests failed ['l2-wrong'], expected ['l2-wrong']: passed`. This project
+has no `serving-db`, so the cell's algorithm lock is a stand-in here that records that the algorithm
+question asked for it and released it after the supervisor's confirmed end (line `BLD-40 ...: the
+algorithm question asked for the cell lock and released it after the confirmed end: passed`); the
+lock itself is proven at L1 (`test_bld_40_*lock*`). The runner image
+(`l2/Dockerfile.builder`) now also holds `l2/templates/` for the builder side of that form.
+
+ONT-89 (branch 54, found by the branch 54 gate; run 27 Dec 2026): a restart of the container
+while a build is `ready` resumes it from the data volume (the resume marker `/slot/resume.json`,
+`api/neo4j-supervisor.md` section 5). L1 (`--target test`): Ran 81 tests, OK (the 8 `test_ont89_*`
+among them). L2 (`sh deploy/images/neo4j-slot/l2/run.sh`): Ran 22 tests OK; ONT-87 and both BLD-40
+lines passed; ONT-17 `memory.peak` 1,745,702,912 of 2,147,483,648 bytes, no OOM kill; then ONT-89:
+build A loaded as generation 8, marker written, `export/` deleted, `docker restart`: `loading`
+step 5, then `ready` with generation 8 and build A, the same answers; `import_finished` lines 6
+before and 6 after, `slot_resumed` 1: passed; freed, `/slot` empty. ONT-45, ONT-40 and ONT-42
+passed; stop exit code 0; the project removed with its volumes. ONT-89 runs after the ONT-17
+reading and before ONT-45, for the same reason as ONT-45.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- ONT-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the slice question through `query-api` from a Neo4j slot with `engine.name` `neo4j` in the envelope: the browser slice suite and the parity suite give the answers; no L4 script checks the envelope's engine for the slice question.

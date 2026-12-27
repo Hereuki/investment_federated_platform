@@ -20,7 +20,7 @@ contract wins.
 |---|---|---|
 | `contract.yaml` | The terms of the ontology the agent may use, and the operations it may call. | compiler, policy |
 | `projection.yaml` | What a view holds: classes, relations, weights, relation chains with their depth, scores, text chunks, series. | compiler, builder |
-| `templates/<operation>.rq` | The query of one operation, in SPARQL, written in ontology terms. | compiler |
+| `templates/<operation>.cypher` | The query of one operation, in parameterised Cypher, written in the labels of the ontology (an algorithm template has none: its `.yaml` names the algorithm). | compiler |
 | `templates/<operation>.yaml` | The parameters and the result of that operation. | compiler |
 | `questions.yaml` | Test questions with the answers we expect. | builder, ask screen |
 | `instructions.md` | The text the model gets as its instructions. | model gateway |
@@ -78,25 +78,28 @@ Say the Risk team wants an operation `portfolio_benchmark`.
    must be in `ontology/` and in `terms` of `risk/contract.yaml`. If a class
    or relation is new to the agent, add it to `terms` and to `nodes` or
    `edges` of `risk/projection.yaml`.
-2. **Write the query**: `risk/templates/portfolio_benchmark.rq`.
-   - `SELECT` only (or `ASK`). Name each variable; no `SELECT *`.
-   - A value from the caller is a blank: a variable named `?_p_<parameter>`.
-     There is no other way to pass a value in.
-   - Give the entity you were asked about back as a column:
-     `BIND (?_p_portfolio AS ?portfolio)`. Every parameter of type `entity`
-     comes back in every row, as an `entity` column or as the subject.
-   - Say what the subject of a row is: `?holding a ifp:Holding`. A subject
-     that is a parameter needs no such line.
-   - Read only the properties the contract has for a class. Where
-     `terms.properties` lists a class, a template reads the listed properties
-     of it and no other.
-   - End with `ORDER BY`. The most important rows come first. The last key is
-     one that cannot be equal in two rows (the subject, or an entity column),
-     so a cut at the limit is the same every time.
-   - Do not write `LIMIT`, `OFFSET`, `FROM`, `GRAPH`, the build check or the
-     provenance terms. The compiler adds what is needed.
-   - At most one sub-query, and none inside it. No `GROUP BY` and no count or
-     sum outside a sub-query, unless the template is a total.
+2. **Write the query**: `risk/templates/portfolio_benchmark.cypher`, in parameterised Cypher
+   (`generated-layout.md`, 4.4, "The Cypher form").
+   - Only the clauses of the closed list: `MATCH`, `OPTIONAL MATCH`, `WHERE`, `WITH`, `UNWIND`,
+     `RETURN`, `ORDER BY`, `SKIP`. No `LIMIT`, no `CALL`, no write clause.
+   - A class is a label (`:Holding`), a relation a relationship type in upper snake case
+     (`:HOLDS_INSTRUMENT`), a property its local name (`h.weightPct`), the id of an entity the
+     property `id`.
+   - A value from the caller is a parameter, `$<parameter>`. There is no other way to pass a
+     value in.
+   - Name every returned value with `AS`. An entity comes back as `v.id AS <column>` of a
+     labelled node, or as its parameter (`$portfolio AS portfolio`). Every parameter of type
+     `entity` comes back in every row, as an `entity` column or as the subject.
+   - Read only the properties the contract has for a class. Where `terms.properties` lists a
+     class, a template reads the listed properties of it and no other.
+   - End with `ORDER BY` on returned names. The most important rows come first. The last key is
+     one that cannot be equal in two rows (the subject, or an entity column), so a cut at the
+     limit is the same every time.
+   - Do not write the `:Build` match, `$deny`, the provenance columns or `LIMIT`. The compiler
+     adds what is needed. A decimal literal compared with a decimal property is written as a
+     decimal (`h.weightPct >= 3.0`); the compiler writes it at the property's scale.
+   - No aggregate function in the final `RETURN` unless the template is a total; count in a
+     `WITH` before it.
 3. **Describe it**: `risk/templates/portfolio_benchmark.yaml`. It names the
    parameters with their types, the subject, the columns, one sentence per
    row (`statement`), the variable whose record gives the source of the fact
@@ -117,37 +120,31 @@ Say the Risk team wants an operation `portfolio_benchmark`.
    and the facts you expect. Take the values from the planted cases of
    `docs/contracts/demo-world.md`. A publish test must expect something: at
    least one fact or a `fact_count`. Every template has a publish test.
-7. **See what the generated data give.** The script below prints, for every
-   test question, the rows the files of the generators give. An expected
-   value must be among them:
-
-   ```
-   docker build -f tests/semantics/Dockerfile --target base -t semantics-base .
-   docker run --rm --network none -v "$PWD:/repo:ro" -w /repo semantics-base \
-     python tests/semantics/generatedworld.py risk
-   ```
+7. **Add its expected rows to the parity suite.** The expected answers of
+   `tests/parity/expected/<contract>.yaml` are fixed data: every row of every test question in
+   order, as the slot returns it and as the query API returns it. Then run the Cypher on Neo4j
+   against them: `sh tests/parity/l2/l2.sh risk`.
 
 8. **Run the checks** (below). They tell you what is wrong, one line each.
 
 A template for a total over groups (`aggregate: true`) has more rules
-(`generated-layout.md`, 4.4): a `GROUP BY`; a column `group_size` of type
-`integer`; no parameter other than `enum` or `boolean`; a subject with a
-`label` only; no `provenance_of`; only columns of type `integer`, `decimal`,
-`boolean` or `enum`, and an `enum` column states its `values`; the `SELECT`
-returns exactly the variables of the columns.
+(`generated-layout.md`, 4.4): an aggregate function in the final `RETURN`; a
+column `group_size` of type `integer`, a `count(...)`; no parameter other than
+`enum` or `boolean`; a subject with a `label` only; no `provenance_of`; only
+columns of type `integer`, `decimal`, `boolean` or `enum`, and an `enum` column
+states its `values`; the final `RETURN` returns exactly the columns.
 
-### Relation attributes and link nodes
+### Relation attributes
 
 A relation can carry values of its own, for example the revenue share of a
-supplier link. They are read through a link node:
+supplier link. They are properties of the relationship:
 
-```sparql
-?link a ifp:Link ; ifp:linkRelation ifp:suppliesTo ;
-      ifp:linkFrom ?supplier ; ifp:linkTo ?_p_issuer ;
-      ifp:revenueSharePct ?revenue_share_pct .
+```cypher
+MATCH (supplier:Issuer)-[link:SUPPLIES_TO]->(issuer:Issuer {id: $issuer})
+WHERE link.revenueSharePct IS NOT NULL
 ```
 
-Where a fact is about a relation, the template names the link node as
+Where a fact is about a relation, the template names the relationship as
 `provenance_of`. The source of the fact is then the data product of the
 relation, not of one of its two ends.
 
@@ -239,32 +236,24 @@ objective of a mandate, a walled text, is in the Client views only.
 - A question that the demo world names (`docs/contracts/demo-world.md`,
   section 8) keeps the expected values and the count given there. The checks
   compare them.
-- Every expected value is one the generators really write. The checks build
-  the views from the generated files and run every publish test on them
-  (`tests/semantics/test_agents_generated.py`).
+- Every expected value is one the generators really write. The parity suite
+  runs the Cypher of every test question on Neo4j over the views built from
+  the generated files (`tests/parity/`, L2).
 
-## What the compiler will add
+## What the compiler adds
 
-The compiler is not written yet (branch 08). From these files it will write:
+From these files the compiler writes (`generated-layout.md`, section 7):
 
-- per template, a compiled template: each `?_p_<name>` becomes a slot with an
-  encoder, the build-identity check and the provenance pattern are inserted,
-  and `LIMIT` is set to `limit` + 1;
+- per template, a compiled template: the `:Build` match first, the provenance
+  columns of `provenance_of` (a node or a relationship) last in the final
+  `RETURN`, `LIMIT` set to `limit` + 1, every parameter with its encoder; a
+  total gets the `:Build` match and no provenance column;
 - per contract, the REST description and the MCP tool list, with the same
   operations on both;
-- per projection, the plan the builder follows, and the mapping that lets
-  Ontop read a build as a graph;
+- per projection, the plan the builder follows and the export plan of a
+  build for Neo4j; the label map of the ontology;
 - the instructions with their hash, the test questions for the builder, and
   the lists for the catalog.
-
-The contracts now say what the compiler does with these files
-(`generated-layout.md`, section 7): a relation attribute is read on the link
-node as `ifp:<attribute name>`; a link node carries the record terms, so
-`provenance_of` may name it; the provenance pattern and the identity check go
-into the outermost group of the query; a total gets the identity check and no
-provenance pattern.
-
-*None of this has run: the compiler is not written yet.
 
 ## How to run the checks
 
@@ -308,10 +297,10 @@ every point is closed. Each line names the decision and its id in
 
 ## What is still open
 
-- *Nothing here has run against a real view. The checks use rdflib as the
-  SPARQL engine, on views built in memory from the generated files. Ontop,
-  the builder and the query API come in later branches. `TESTPLAN.md` lists
-  the places to try first.
+- *The checks of `tests/semantics/` build the views in memory from the
+  generated files; the templates themselves run on Neo4j in the parity L2
+  (`tests/parity/`) and on the real builds. `TESTPLAN.md` lists the places to
+  try first.
 - *The name net finds an entity by its `name` only. A text that names an
   entity by another word, or an entity that is not in the view, is not found
   (`docs/contracts/demo-world.md`, 7.7, says the same).

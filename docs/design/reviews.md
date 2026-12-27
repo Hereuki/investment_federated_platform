@@ -3,6 +3,9 @@
 On 21 December 2026 two independent reviewers were asked to attack the final design ("adversarial reviews").
 Nothing had been built or run at that time; both reviews worked from documents.
 
+This file is a record. Where a fix names Ontop (group C), it describes the design of that time: drawing 07
+carried those fixes over to the Neo4j slot supervisor, and Ontop was removed in branch 54.
+
 **Both verdicts: "not acceptable as written".** Both also said the core is sound and that all 22 owner
 answers are honoured. Two things were wrong:
 
@@ -145,7 +148,9 @@ corrected, by the branch that builds the part.
 - The synthetic generators work to a stated row budget (a volume cannot be capped).
 - `docker compose down -v` is the only supported reset.
 - OPA calls nothing; the calling service records the policy decision id in its own audit event.
-- SPARQL templates are filled through strict typed encoders; injection attempts are tests.
+- Template parameters pass strict typed encoders and are bound as Cypher parameters, never written into
+  the text (the first build wrote them into SPARQL text, through the same encoders); injection attempts are
+  tests.
 - Service assertions carry an intended recipient and a one-time id.
 - Routing proposes only agents that have a live build for the chosen context.
 - Projection specs and mappings are declarative data: no SQL, no code.

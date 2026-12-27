@@ -18,6 +18,9 @@ The manifest export/_manifest.json (api/neo4j-supervisor.md section 5, tokens.md
     {"files": [{"name": "nodes_Holding.csv", "sha256": "<64 hex>", "kind": "nodes", ...}, ...], ...}
 
 read() never raises for a missing file; validate() raises Invalid with the check that failed.
+With allow_absent_export (the first generation seen after a start: manager.py, the resume), an
+`assigned` file whose export/ is absent passes with export_dir None; the manager then needs the
+resume marker (resume.py). An export/ that is present is always checked in full.
 The password stays inside the Assignment object: public() is what may be shown or logged.
 """
 
@@ -55,7 +58,8 @@ class Assignment:
     region: str | None = None
     as_of: str | None = None
     known_at: str | None = None
-    export_dir: str | None = None
+    export_dir: str | None = None   # None: export/ is absent (allow_absent_export, a resume)
+    manifest_sha256: str | None = None
     plan: ExportPlan | None = None
     password: str | None = dataclasses.field(default=None, repr=False)
 
@@ -147,7 +151,8 @@ def check_export(folder: str, manifest_sha256: str, plan: ExportPlan, generation
             raise Invalid("export_file_sha256", generation)
 
 
-def validate(document: dict, *, slot_no: int, region: str, slot_dir: str, plans: dict) -> Assignment:
+def validate(document: dict, *, slot_no: int, region: str, slot_dir: str, plans: dict,
+             allow_absent_export: bool = False) -> Assignment:
     """The checks of section 5, in order. Raises Invalid naming the failed check."""
     generation = generation_of(document)
     if generation is None:
@@ -191,10 +196,14 @@ def validate(document: dict, *, slot_no: int, region: str, slot_dir: str, plans:
     if plan is None:
         raise Invalid("export_plan", generation)
     folder = os.path.join(slot_dir, "export")
-    if not os.path.isdir(folder):
+    if allow_absent_export and not os.path.lexists(folder):
+        folder = None
+    elif not os.path.isdir(folder):
         raise Invalid("export_files", generation)
-    check_export(folder, export["manifest_sha256"], plan, generation)
+    else:
+        check_export(folder, export["manifest_sha256"], plan, generation)
     return Assignment(generation=generation, state="assigned", build_id=build_id,
                       projection=document["projection"], contract=document["contract"],
                       wall_scope=document["wall_scope"], region=document["region"], as_of=tp["as_of"],
-                      known_at=tp["known_at"], export_dir=folder, plan=plan, password=password)
+                      known_at=tp["known_at"], export_dir=folder, manifest_sha256=export["manifest_sha256"],
+                      plan=plan, password=password)

@@ -2,7 +2,7 @@
 running platform. The client plays the portal: real sign-ins of the demo users through
 ifp-portal-eu, the portal's service assertion, against the REAL ask-service, which passes every
 steward and oversight request to the REAL oversight-service (and from there session-service,
-registry-api, catalog-api, audit-service, steward-query and the two steward Ontop endpoints).
+registry-api, catalog-api, audit-service, steward-query and the Neo4j steward instances).
 
     signin    (portal-eu) one demo user signs in with the authorization code flow and PKCE, as the
               portal does; the token is exchanged for ifp-platform-eu and printed
@@ -49,9 +49,8 @@ REALM = "/realms/ifp"
 REDIRECT = "http://localhost:8080/api/v1/auth/callback"
 ASK_URL = os.environ.get("ASK_URL", "http://ask-service-eu:8000")
 ENTITIES = [{"class": "ifp:Issuer", "id": "ISS-GL-0042"}, {"class": "ifp:Instrument", "id": "INS-GL-0042"}]
-P = "PREFIX ifp: <https://ifp.example/ontology#> "
-PUBLIC_QUERY = P + "SELECT ?f ?n WHERE { ?f a ifp:Fund ; ifp:name ?n } LIMIT 50"
-WALLED_QUERY = P + "SELECT ?m ?o WHERE { ?m a ifp:Mandate ; ifp:objective ?o } LIMIT 50"
+PUBLIC_QUERY = "MATCH (f:Fund) RETURN f.id AS f, f.name AS n ORDER BY f LIMIT 50"
+WALLED_QUERY = "MATCH (m:Mandate) RETURN m.id AS m, m.objective AS o ORDER BY m LIMIT 50"
 RESEARCH_Q2 = "Which suppliers does Halcyon Robotics AG depend on?"
 
 failures = 0
@@ -171,7 +170,7 @@ def code(response) -> str | None:
 
 def console(person: str, query: str, *, all_walls: bool = False, approval_id: str | None = None):
     return ask("POST", "/v1/steward/console/queries", person, {
-        "operation": "sparql", "parameters": {"query": query, "limit": 200}, "all_walls": all_walls,
+        "operation": "cypher", "parameters": {"query": query, "limit": 200}, "all_walls": all_walls,
         "approval_id": approval_id})
 
 
@@ -230,7 +229,7 @@ def console_steps(t: dict) -> None:
     refused = console(t["stella"], WALLED_QUERY, all_walls=True)
     check("console: all walls without an approval: 403 all_walls_not_approved",
           code(refused) == "all_walls_not_approved", refused.text[:200])
-    update = console(t["stella"], "INSERT DATA { <https://ifp.example/id/x/1> <https://ifp.example/ontology#name> 'x' }")
+    update = console(t["stella"], "CREATE (n:Fund {id: 'x', name: 'x'})")
     check("console: an update: 422 query_not_allowed", code(update) == "query_not_allowed", update.text[:200])
 
 

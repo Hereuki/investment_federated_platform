@@ -7,13 +7,13 @@ L1, no database. Runs in the image's test stage (docker build -f agents/research
 
 What it checks (agents/research/TESTPLAN.md, RNC-* and RNP-*):
 
-- RNC: every look-up has its Cypher rewrite beside its .rq (the .rq stays until branch 54) and the
-  rewrite keeps the rules of drawing 07's checker panel and of generated-layout.md 4.4 as far as
-  the team's text shows them: the closed clause list, no LIMIT, no procedure or GDS call, no
+- RNC: every look-up is its .cypher and its .yaml (no .rq is left), and the Cypher keeps the
+  rules of drawing 07's checker panel and of generated-layout.md 4.4 as far as the team's text
+  shows them: the closed clause list, no LIMIT, no procedure or GDS call, no
   variable-length pattern in a look-up, no :Build and no provenance (the compiler inserts them),
   parameters only and exactly the template's, labels and relationship types from the contract's
-  terms through the ontology map, the properties of its .rq, the columns of its .rq, the subject's
-  class, every entity parameter in every row, a unique last ORDER BY key, the aggregate rules.
+  terms through the ontology map, exactly the names its .yaml needs, the subject's class, every
+  entity parameter in every row, a unique last ORDER BY key, the aggregate rules.
   The one-level step of a traversal (branch 48) is held to the same rules. This is the team's
   lint, not the checker: branch 43's compiler is the barrier.
 - RNP (the data): tests/parity/research/expected.yaml, the parity answers, covers every look-up in every build
@@ -103,24 +103,14 @@ def bound_nodes(text: str) -> dict[str, str]:
     return {v: label for v, label in re.findall(r"\((\w+):(\w+)", text)}
 
 
-def rq_vars(operation: str) -> set[str]:
-    head = (TEMPLATES / f"{operation}.rq").read_text(encoding="utf-8").split("WHERE", 1)[0]
-    return set(re.findall(r"AS \?(\w+)\)", head)) | {v for v in re.findall(r"\?(\w+)", head)} - set(
-        re.findall(r"\(\w+\(DISTINCT \?(\w+)\)", head))
-
-
-def rq_terms(operation: str) -> set[str]:
-    return set(re.findall(r"ifp:(\w+)", (TEMPLATES / f"{operation}.rq").read_text(encoding="utf-8")))
-
-
 # ------------------------------------------------------------------ RNC: the look-ups
 
 
-def test_rnc01_every_lookup_has_its_cypher_beside_its_rq():
+def test_rnc01_every_lookup_is_its_cypher_and_its_yaml():
     for operation in LOOKUPS:
-        for ext in ("cypher", "rq", "yaml"):
+        for ext in ("cypher", "yaml"):
             assert (TEMPLATES / f"{operation}.{ext}").is_file(), f"{operation}.{ext}"
-    assert sorted(p.stem for p in TEMPLATES.glob("*.rq")) == LOOKUPS, "the .rq files stay until branch 54"
+    assert not list(TEMPLATES.glob("*.rq")), "the SPARQL form went in branch 54"
 
 
 @pytest.mark.parametrize("operation", LOOKUPS + TRAVERSALS)
@@ -167,13 +157,14 @@ def test_rnc05_labels_and_types_from_the_contract_terms(operation):
 
 
 @pytest.mark.parametrize("operation", LOOKUPS)
-def test_rnc06_the_properties_and_columns_of_its_rq(operation):
-    """The rewrite reads only what its .rq reads, and returns every variable the .rq selects."""
-    text = cypher(operation)
-    props = set(re.findall(r"\b[a-z_]\w*\.([a-zA-Z]\w*)\b", text)) - {"id"}
-    assert props <= rq_terms(operation), props - rq_terms(operation)
+def test_rnc06_exactly_the_names_its_yaml_needs(operation):
+    """The look-up returns the subject, provenance_of, every column and every name of the label and
+    the statement, and nothing else (a link is the relationship itself in Neo4j: not returned)."""
+    text, result = cypher(operation), spec(operation)["result"]
+    wanted = {result["subject"].get("var"), result.get("provenance_of")} | {c["var"] for c in result["columns"]}
+    wanted |= set(re.findall(r"\{(\w+)\}", result["statement"] + " " + result["subject"]["label"]))
+    wanted -= {None, "link"}
     aliases = set(returned(text))
-    wanted = rq_vars(operation) - {"link"}  # a link node is the relationship itself in Neo4j
     assert aliases == wanted, (aliases ^ wanted)
 
 

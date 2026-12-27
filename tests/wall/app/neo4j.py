@@ -16,6 +16,8 @@ only the verdict; nothing of a value is printed.
                                   stdin: cypher-shell output of every node and relationship
                                   (NW-12, DBS-18 Neo4j form; NW-15)
     neo4j logs <cell> <container> stdin: "#file <name> <bytes>" and the files' lines (NW-20, NW-21)
+    neo4j steward <cell> <container> steward_ro|steward_allwalls
+                                  stdin: "#file <name> <bytes>" lines and the copy's files (NW-13, NW-14, NW-17)
     neo4j membership <cell>       stdin: "id residency" per entity id of reg.build_membership, the
                                   residency read from the cell's record ("-" when the id is in no
                                   rec table) (NW-19, DBP-10)
@@ -91,9 +93,13 @@ def judge_rows(report: Report, cell: str, container: str, scope: str, text: str)
                  else f"_fastrp {'present' if has_fastrp else 'missing'}; found {', '.join(derived) or 'nothing'}")
 
 
-def judge_logs(report: Report, cell: str, container: str, lines) -> None:
+STEWARD_QUERY_TEXT = re.compile(r"\b(MATCH|OPTIONAL MATCH|RETURN|UNWIND|CALL|SHOW|TERMINATE)\b\s*[\(\w]")
+
+
+def judge_logs(report: Report, cell: str, container: str, lines, case: str = "NW-20") -> None:
     """NW-20 (and NW-21 once deny was sent): no marker, no test question, no query text in any file
-    under /slot/logs; query.log empty."""
+    under /slot/logs; query.log empty. NW-22 (a steward instance, from branch 53 in the default
+    start): the same, where query text is any steward Cypher (free-form, so no $deny marks it)."""
     files: dict[str, int] = {}
     body = []
     for line in lines:
@@ -106,9 +112,11 @@ def judge_logs(report: Report, cell: str, container: str, lines) -> None:
     found = markers.find(text)
     asked = [q for q in markers.questions() if q and q in text]
     query_text = re.search(r"\b(MATCH|RETURN|UNWIND)\b .*\$deny|\bgds\.[a-zA-Z.]+\(", text) is not None
+    if case == "NW-22":
+        query_text = query_text or STEWARD_QUERY_TEXT.search(text) is not None
     query_log = files.get("query.log", 0)
     holds = not found and not asked and not query_text and query_log == 0
-    report.check(f"NW-20 ({cell}, {container})", holds,
+    report.check(f"{case} ({cell}, {container})", holds,
                  f"{len(files)} log files: no marker, no question, no query text; query.log empty" if holds
                  else f"markers {len(found)}, questions {len(asked)}, query text {query_text}, query.log {query_log} bytes")
 
@@ -137,6 +145,42 @@ def judge_membership(report: Report, cell: str, lines) -> None:
                  f"{len(pairs)} ids: none resident in {other}, each in the cell's record, no marker value" if holds
                  else f"{len(foreign)} ids resident in {other} ({', '.join(foreign[:5])}), {len(missing)} not in "
                       f"the cell's record ({', '.join(missing[:5])}), {len(found)} marker values")
+
+
+def judge_steward_copy(report: Report, cell: str, container: str, copy: str, lines) -> None:
+    """NW-13 / NW-17 (the steward_ro copy) and NW-14 / NW-17 (the steward_allwalls copy), from branch 53
+    in the default start: the copy an instance holds (its sub-path of the copy volume, the CSV files and
+    stamp.json, read as text inside the instance; the instance loads exactly these files and checks
+    their counts). steward_ro: no walled marker, no marker of the other cell, no quarantine
+    (nodes_RejectedRecord.csv, ids "rejected:"). steward_allwalls: its own cell's markers only."""
+    files, body = [], []
+    for line in lines:
+        if line.startswith("#file "):
+            files.append(line.split()[1] if len(line.split()) > 1 else "")
+        else:
+            body.append(line)
+    text = "\n".join(body)
+    case = ("NW-13 / NW-17" if copy == "steward_ro" else "NW-14 / NW-17") + f" ({cell}, {container})"
+    if not files or not text.strip():
+        # The first copy goes to a/; b/ gets the next batch (docs/test-plans/steward-loader.md, STL-04), so a
+        # b instance with an empty sub-path holds nothing and leaks nothing. An empty a/ still fails.
+        standby = "-b-" in container
+        report.check(case, standby, "the standby's sub-path is empty: no copy written yet (b/ gets the next batch, "
+                     "STL-04)" if standby else "no steward copy read (the loader has not written one, or the "
+                     "sub-path is empty)")
+        return
+    values = markers.by_value()
+    found = [values[v] for v in markers.find(text)]
+    if copy == "steward_ro":
+        wrong = sorted({m.label for m in found if m.cell != cell or (m.kind != "residency" and m.wall)})
+        quarantine = [f for f in files if "RejectedRecord" in f] + (["rejected: ids"] if "rejected:" in text else [])
+        holds = not wrong and not quarantine
+        report.check(case, holds, f"{len(files)} files: no walled marker, none of the other cell, no quarantine" if holds
+                     else f"walled or foreign markers {', '.join(wrong[:6])}; quarantine {', '.join(quarantine[:3])}")
+    else:
+        wrong = sorted({m.label for m in found if not markers.allowed("record", cell, m)})
+        report.check(case, not wrong, f"{len(files)} files: its own cell's markers only" if not wrong
+                     else f"markers of the other cell: {', '.join(wrong[:6])}")
 
 
 def judge_cross(report: Report, cell: str, lines) -> None:
@@ -177,7 +221,9 @@ def main(argv: list[str], stdin=None) -> int:
     elif what == "rows":
         judge_rows(report, rest[0], rest[1], rest[2], "\n".join(lines))
     elif what == "logs":
-        judge_logs(report, rest[0], rest[1], lines)
+        judge_logs(report, rest[0], rest[1], lines, *(rest[2:3]))
+    elif what == "steward":
+        judge_steward_copy(report, rest[0], rest[1], rest[2], lines)
     elif what == "membership":
         judge_membership(report, rest[0], lines)
     elif what == "cross":

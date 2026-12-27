@@ -217,12 +217,11 @@ def test_jfb_06_clean_start_sixteen_builds():
     raise AssertionError("L4: run on the full stack")
 
 
-def test_builds_on_either_engine_are_followed_the_same_way(tmp_path):
-    """api/jobs.md 5, "Builds on either engine" (drawing 07, from branch 44): the job does not
-    know engines. A build of a switching agent (both pools) takes longer to be done, and a load
-    that fails on its Neo4j slot ends as a failed build with the builder's code; the request
-    bodies are the same as on Ontop."""
-    slow = {("research", "eu-public"), ("research", "eu-rl01")}  # a switching agent: tested in both pools
+def test_slow_loads_and_a_failed_load_are_followed_like_any_build(tmp_path):
+    """api/jobs.md 5 (drawing 07): the job does not know engines. A build whose Neo4j load takes
+    longer is simply done later, and a load that fails on its slot ends as a failed build with
+    the builder's code; the request bodies name no engine."""
+    slow = {("research", "eu-public"), ("research", "eu-rl01")}  # loads that take longer
     outcome = {("trading", "eu-m001"): ("failed", "slot_load_failed")}
     registry = Registry(lambda key: outcome.get(key, ("done", None)), polls=2)
     original = registry.request

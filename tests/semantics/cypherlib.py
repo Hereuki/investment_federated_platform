@@ -1,8 +1,7 @@
 """Helpers of the checks on the Cypher form of the agents' templates (phase H, drawing 07).
 
-During the migration an agent's template is three files: <operation>.rq (SPARQL, until branch
-54), <operation>.yaml and <operation>.cypher, the parameterised Cypher the switch branches write
-(delivery-plan.md, phase H, the switch procedure, step 1). This module holds:
+An agent's look-up template is two files: <operation>.yaml and <operation>.cypher, the
+parameterised Cypher (delivery-plan.md, phase H). This module holds:
 
 - the label map: an ontology class is a node label (its local name), an object property a
   relationship type (its local name in upper snake case: ifp:holdsInstrument -> HOLDS_INSTRUMENT),
@@ -13,16 +12,15 @@ During the migration an agent's template is three files: <operation>.rq (SPARQL,
   procedure_not_allowed, compiler_only_function, pattern_kind, limit_in_template,
   label_not_in_contract, decimal_expression, and the carried-over term_outside_contract,
   parameter_mismatch, subject_class, column_type, missing_scale, aggregate_rule), plus two rules
-  of the team's own for parity with the .rq (`unordered`, and `not_checked_here` for allowed forms
-  this lint does not read). The compiler's checker is the real barrier; this is the team-side
-  check that the rewrite keeps the .rq's meaning;
+  of the team's own (`unordered`, and `not_checked_here` for allowed forms this lint does not
+  read). The compiler's checker is the real barrier; this is the team-side check that the text
+  gives what its .yaml describes;
 - the scaled-integer rule (a decimal is stored as value x 10^scale) and the property graph of a
   build, as a slot holds it;
-- `expected`, the parity expectations of a contract: every operation of its test questions,
-  run on the builds of the generated demo data (generatedworld), with every row in order, both
-  as the slot returns it (ids, scaled integers) and as the query API returns it (decimals
-  restored). tests/parity/make_expected.py writes them; tests/parity/l2/ runs the Cypher on
-  Neo4j against them.
+- `contract_source`, which agent's templates and builds a contract uses, for the parity
+  expectations (tests/parity/expected/<contract>.yaml: fixed data, every row in order as the
+  slot returns it and as the query API returns it); tests/parity/l2/ runs the Cypher on Neo4j
+  against them.
 
 Nothing here writes a file or talks to a network.
 """
@@ -30,7 +28,6 @@ Nothing here writes a file or talks to a network.
 from __future__ import annotations
 
 import decimal
-import json
 import re
 from typing import NamedTuple
 
@@ -72,8 +69,9 @@ def restored(number: int, scale: int) -> str:
 #
 # The names below follow generated-layout.md 4.4 ("The closed allow-list", branch 41) and the
 # refusal codes of its section 8. Two codes are this lint's own, for rules the contract leaves to
-# the team: `unordered` (ORDER BY reads returned names and ends with the .rq's last key, so that
-# both engines cut at the same row) and `not_checked_here` (a form the contract allows but this
+# the team: `unordered` (ORDER BY reads returned names and ends with a key that is unique in the
+# result - the subject or an entity or enum column - so that a cut at the limit is the same every
+# time) and `not_checked_here` (a form the contract allows but this
 # text-level lint does not read: subquery expressions, comprehensions, UNWIND, paths; the
 # compiler's checker of branch 43 judges them).
 
@@ -255,19 +253,6 @@ def order_keys(body: str) -> list[tuple[str, str]]:
     return keys
 
 
-def rq_selected(text: str) -> list[str]:
-    query, _ = agentlib.parse(text)
-    return [str(name) for name in query.selected]
-
-
-def rq_last_order_key(text: str) -> str | None:
-    found = re.search(r"ORDER\s+BY\s+(.+?)\s*$", re.sub(r"#[^\n]*", "", text), flags=re.DOTALL | re.IGNORECASE)
-    if not found:
-        return None
-    names = re.findall(r"\?([A-Za-z_]\w*)", found.group(1))
-    return names[-1] if names else None
-
-
 # --- The rules -------------------------------------------------------------------------------
 
 
@@ -287,7 +272,7 @@ def _scaled_property(prop: str) -> int | None:
     return agentlib.scales().get(agentlib.term(f"ifp:{prop}"))
 
 
-def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: dict) -> list[Finding]:
+def lint(operation: str, cypher: str, spec: dict, contract_document: dict) -> list[Finding]:
     """Every rule of the module docstring for one look-up. [] when the template passes."""
     out: list[Finding] = []
 
@@ -444,14 +429,18 @@ def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: di
         if prop not in allowed:
             add("term_outside_contract", f"{var}.{prop} is not a property the contract has")
 
-    # RETURN: the names of the .rq; an entity is the id of a labelled node or an entity parameter.
+    # RETURN: every name the .yaml needs (the subject, provenance_of unless it is the relationship
+    # of a link, every column, every placeholder of the label and the statement); an entity is the
+    # id of a labelled node or an entity parameter.
     returns = next((body for name, body in parts if name == "RETURN"), "")
     items = return_items(returns)
     names = [name for _, name in items]
     link_vars = {result["provenance_of"]} & set(rel_vars) if "provenance_of" in result else set()
-    selected = [name for name in rq_selected(rq) if name not in link_vars]
-    if names != selected:
-        add("column_type", f"RETURN gives {names}, the .rq selects {selected}")
+    needed = [result["subject"].get("var"), result.get("provenance_of"), *columns]
+    needed += re.findall(r"\{([A-Za-z_]\w*)\}", result["subject"].get("label", "") + " " + result.get("statement", ""))
+    missing = sorted({name for name in needed if name and name not in link_vars} - set(names))
+    if missing:
+        add("column_type", f"RETURN gives {names}, the .yaml needs also {missing}")
     expressions = {name: expression for expression, name in items}
     entity_vars = {var for var, column in columns.items() if column["type"] == "entity"}
     if result["subject"].get("var"):
@@ -506,13 +495,16 @@ def lint(operation: str, cypher: str, rq: str, spec: dict, contract_document: di
     if "provenance_of" in result and result["provenance_of"] not in required_vars:
         add("column_type", f"provenance_of {result['provenance_of']} is no variable of a MATCH")
 
-    # ORDER BY (lint's own rule `unordered`): returned names only, the .rq's last key.
+    # ORDER BY (lint's own rule `unordered`): returned names only; the last key is unique in the
+    # result: the subject, or an entity or enum column (for a total: a column of the group).
     keys = order_keys(next((body for name, body in parts if name == "ORDER BY"), ""))
     for expression, _ in keys:
         if "." in expression or not set(re.findall(r"\b([a-z_]\w*)\b(?!\s*\()", expression)) <= set(names):
             add("unordered", f"ORDER BY reads returned names only ({expression})")
-    if keys and keys[-1][0] != rq_last_order_key(rq):
-        add("unordered", f"the last ORDER BY key is {keys[-1][0]}, the .rq's is {rq_last_order_key(rq)}")
+    unique = {var for var, column in columns.items() if column["type"] in ("entity", "enum")}
+    unique.add(result["subject"].get("var"))
+    if keys and keys[-1][0] not in unique:
+        add("unordered", f"the last ORDER BY key is {keys[-1][0]}, not the subject or an entity or enum column")
 
     # Decimals (decimal_expression): compared, added, subtracted or summed only; a float literal
     # only where it meets a scaled property, and whole at its scale.
@@ -631,7 +623,7 @@ def property_graph(build) -> dict:
     return {"nodes": nodes, "rels": rels}
 
 
-# --- The parity expectations -----------------------------------------------------------------
+# --- The parity expectations (tests/parity/expected/, fixed data) ----------------------------
 
 # Which agent's templates and builds a contract uses, the scope its sessions have (systems: the
 # public scope only, session-service.md 5.5) and the query API instances that run it.
@@ -647,142 +639,6 @@ def contract_source(contract: str) -> dict:
         if spec.get("aggregate") and spec.get("cross_region", True) is not False:
             run_by[op].append("xregion-query")
     return {"agent": contract, "operations": list(document["operations"]), "scopes": None, "run_by": run_by}
-
-
-def _slot_value(value, scale):
-    if value is None:
-        return None
-    if isinstance(value, URIRef):
-        return agentlib.entity_id(value)
-    if isinstance(value, Literal):
-        if value.datatype == XSD.decimal:
-            return scaled(str(value), scale)
-        if value.datatype == XSD.integer:
-            return int(str(value))
-        if value.datatype == XSD.boolean:
-            return str(value).lower() == "true"
-    return str(value)
-
-
-def _api_value(column: dict, text):
-    """A column value as the query API returns it: a number as a number, a decimal as its text."""
-    if text is None:
-        return None
-    if column["type"] == "integer":
-        return int(text)
-    if column["type"] == "boolean":
-        return text == "true"
-    return text
-
-
-def run_rows(agent: str, operation: str, cell: str, scope: str, parameters: dict) -> dict:
-    """The rows of one template on one build of the generated data, every returned name kept."""
-    import generatedworld
-    import sampleworld
-
-    found = generatedworld.build(agent, cell, scope)
-    spec = agentlib.template_spec(agent, operation)
-    text = agentlib.template_text(agent, operation)
-    result = spec["result"]
-    query, _ = agentlib.parse(text)
-    var_scales = {name: next(iter(found_scales)) for name, found_scales in agentlib.variable_scales(query).items()
-                  if len(found_scales) == 1}
-    for column in result["columns"]:
-        if column["type"] == "decimal":
-            var_scales[column["var"]] = agentlib.column_scale(query, column)
-    link_vars = set()
-    answer = found.graph.query(agentlib.fill(text, spec, parameters))
-    rows = []
-    for row in answer:
-        raw = {str(var): row[var] for var in answer.vars}
-        provenance_var = result.get("provenance_of")
-        if provenance_var and isinstance(raw.get(provenance_var), URIRef) and "/link/" in str(raw[provenance_var]):
-            link_vars.add(provenance_var)
-        slot = {name: _slot_value(value, var_scales.get(name)) for name, value in raw.items() if name not in link_vars}
-        bound = {}
-        for name, value in raw.items():
-            text_value = sampleworld.as_text(value)
-            if text_value is not None and var_scales.get(name) is not None:
-                text_value = agentlib.fixed(text_value, var_scales[name])
-            bound[name] = text_value
-        fill_in = {name: ("" if value is None else value) for name, value in bound.items()}
-        source = raw.get(provenance_var) if provenance_var else None
-        provenance = {PROVENANCE_COLUMNS[key]: value for key, value in found.provenance.get(source, {}).items()}
-        entry = {"slot": slot,
-                 "values": {column["name"]: _api_value(column, bound.get(column["var"])) for column in result["columns"]}}
-        if result["subject"].get("var"):
-            entry["subject"] = bound.get(result["subject"]["var"])
-        entry["label"] = result["subject"]["label"].format(**fill_in)
-        entry["statement"] = result["statement"].format(**fill_in)
-        if provenance_var:
-            entry["provenance"] = provenance
-        rows.append(entry)
-    limit = result["limit"]
-    return {"rows": rows[:limit], "truncated": len(rows) > limit}
-
-
-def slot_parameters(spec: dict, parameters: dict) -> dict:
-    """The parameters as the supervisor binds them: an id, a text, a number; a decimal scaled."""
-    out = {}
-    for parameter in spec.get("parameters") or []:
-        if parameter["name"] not in parameters:
-            continue
-        value = parameters[parameter["name"]]
-        if parameter["type"] == "decimal":
-            raise ValueError("no template of these agents takes a decimal parameter; its scale is the compared property's")
-        out[parameter["name"]] = value
-    return out
-
-
-def expected(contract: str) -> dict:
-    """The parity expectations of one contract (tests/parity/expected/<contract>.yaml)."""
-    source = contract_source(contract)
-    agent = source["agent"]
-    operations = {}
-    for operation in source["operations"]:
-        spec = agentlib.template_spec(agent, operation)
-        rq = agentlib.template_text(agent, operation)
-        query, _ = agentlib.parse(rq)
-        decimals = {column["name"]: agentlib.column_scale(query, column)
-                    for column in spec["result"]["columns"] if column["type"] == "decimal"}
-        operations[operation] = {
-            "run_by": source["run_by"][operation],
-            "aggregate": bool(spec.get("aggregate")),
-            "limit": spec["result"]["limit"],
-            "provenance_of": spec["result"].get("provenance_of"),
-            "decimals": decimals,
-            "cases": [],
-        }
-    seen = {}
-    for question in agentlib.questions(agent)["questions"]:
-        if question["expect"]["operation"] not in operations:
-            continue
-        for cell in agentlib.question_cells(question):
-            expect = agentlib.for_cell(question["expect"], cell)
-            for scope in question["scopes"]:
-                if source["scopes"] and scope not in source["scopes"]:
-                    continue
-                key = (expect["operation"], cell, scope, json.dumps(expect["parameters"], sort_keys=True))
-                if key in seen:
-                    seen[key]["questions"].append(question["id"])
-                    continue
-                spec = agentlib.template_spec(agent, expect["operation"])
-                found = run_rows(agent, expect["operation"], cell, scope, expect["parameters"])
-                case = {"questions": [question["id"]], "cell": cell, "scope": scope,
-                        "parameters": dict(expect["parameters"]),
-                        "slot_parameters": slot_parameters(spec, expect["parameters"]),
-                        "truncated": found["truncated"], "row_count": len(found["rows"]), "rows": found["rows"]}
-                seen[key] = case
-                operations[expect["operation"]]["cases"].append(case)
-    for entry in operations.values():
-        entry["cases"].sort(key=lambda case: (case["cell"], case["scope"], case["questions"][0]))
-    used = set()
-    for operation in operations:
-        used |= set(re.findall(r"\.([A-Za-z_]\w*)", strip(cypher_text(agent, operation))))
-    scales_by_property = {semlib.local(term): scale for term, scale in agentlib.scales().items()
-                          if semlib.local(term) in used}
-    return {"contract": contract, "agent": agent, "projection": agentlib.projection(agent)["projection"],
-            "property_scales": dict(sorted(scales_by_property.items())), "operations": operations}
 
 
 def cypher_text(agent: str, operation: str) -> str:

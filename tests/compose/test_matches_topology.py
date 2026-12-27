@@ -67,7 +67,9 @@ def test_every_topology_service_is_present_and_nothing_else(expected, rendered):
 def test_container_count_of_the_default_start(expected, rendered):
     default = [n for n, s in rendered.services.items() if not s.get("profiles")]
     counts = expected.topo["memory_budget"]["containers_default_start"]
-    assert len(default) == counts["total"] == 125  # 121 + the 2 Neo4j spares per cell (branch 44)
+    # topology.md 9.2: per cell 51 standing (10 Neo4j slots, 4 steward instances) and 8 jobs
+    # (2 steward loaders among them); 106 standing and 23 jobs in all
+    assert len(default) == counts["total"] == 129
     jobs = [n for n in default if expected.services[n]["kind"] == "job"]
     assert len(jobs) == counts["global_jobs"] + len(expected.cells) * counts["per_cell_jobs"]
 
@@ -174,9 +176,9 @@ def test_profiles(expected, rendered):
     for name, entry in expected.services.items():
         want = [entry["profile"]] if entry.get("profile") else None
         assert rendered.services[name].get("profiles") == want, name
-    # steward-neo4j: the Neo4j steward instances and loaders, branch 46 until 53
-    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile",
-                                                                                       "steward-neo4j"}
+    # steward-neo4j held the Neo4j steward instances and loaders from branch 46 until 53, when they
+    # joined the default start.
+    assert {e["profile"] for e in expected.services.values() if e.get("profile")} == {"test", "dev", "hostile"}
     # The hostile agent answers to the Client agent's network name: never started with the test
     # profile, only by tests/wall/hostile.sh (branch 37).
     assert {n for n, e in expected.services.items() if e.get("profile") == "hostile"} == {
@@ -244,8 +246,8 @@ def test_in_house_defaults(expected, rendered):
     roots = {n for n, s in rendered.services.items() if s.get("user") == "0:0"}
     assert roots == {"volumes-init", *(f"volumes-init-{c}" for c in expected.cells)}
     also = {e["name"] for e in expected.topo["images"]["built"] if e.get("in_house_defaults")}
-    # ifp/ontop (until branch 54) and ifp/neo4j-slot (from branch 44): in-house supervisors on a third-party base
-    assert also == {"ifp/ontop", "ifp/neo4j-slot"}, "the images that are in-house without the in-house base"
+    # ifp/neo4j-slot: the in-house supervisor on a third-party base
+    assert also == {"ifp/neo4j-slot"}, "the images that are in-house without the in-house base"
 
 
 def test_no_container_is_left_without_hardening(expected, rendered):
@@ -288,9 +290,10 @@ QUIET_PER_CELL = (
     # The always-on loops and the services they call on every round (owner's decision on JWL-08).
     + ["tick-ingest", "tick-replay", "sample-system", "api-door", "systems-query", "session-service",
        "audit-service", "catalog-api"]
-    + [f"ontop-slot-{nn:02d}" for nn in range(1, 3)]  # 2 after branch 52, the spares (topology.md 9.2)
-    # The Neo4j slots (from branch 44) log every run of the slot they serve, as the Ontop slots do.
-    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 11)]  # 10 after branch 52
+    # The Neo4j slots log every run of the slot they serve.
+    + [f"neo4j-slot-{nn:02d}" for nn in range(1, 11)]  # the pool of 10 (topology.md 9.2)
+    # The steward instances load their copy again on a second start, after the welcome text (branch 55).
+    + ["neo4j-steward-a", "neo4j-steward-b", "neo4j-steward-allwalls-a", "neo4j-steward-allwalls-b"]
 )
 
 
@@ -507,7 +510,6 @@ def test_no_container_gets_a_volume_without_a_name(expected, rendered):
     assert declared == {
         "apache/kafka:4.4.0": ["/etc/kafka/secrets", "/mnt/shared/config", "/var/lib/kafka/data"],
         "ifp/postgres": ["/var/lib/postgresql"],
-        "ifp/ontop": ["/tmp"],
         "ifp/neo4j-slot": ["/data", "/logs"],  # from the base image neo4j:5.26.35-community (NSI-09)
     }, "what docker image inspect shows for the images of this file (Config.Volumes)"
     seen = set()
@@ -553,6 +555,8 @@ def test_a_cell_volume_is_not_mounted_in_the_other_cell(expected, rendered):
 
 
 def test_private_keys_are_mounted_by_their_owner_only(expected, rendered):
+    # JKI-08 (job-keys-init.md): each private folder is mounted by its owner only, keys read-only;
+    # with services/volumes-init/tests test_10 also JVI-08 (job-volumes-init.md).
     for name, service in rendered.services.items():
         for source, target, read_only, subpath in _rendered_mounts(service):
             if not source.endswith("-keys"):
@@ -584,7 +588,7 @@ def test_private_key_folders_are_identities_of_the_token_contract(rendered):
 def test_health_checks(expected, rendered):
     base_timing = expected.conv["healthcheck_timing"]
     overrides = expected.conv["healthcheck_timing_overrides"]
-    assert set(overrides) == {"keycloak", "llama", "kafka", "ontop", "tei", "neo4j"}
+    assert set(overrides) == {"keycloak", "llama", "kafka", "tei", "neo4j"}
     for name, entry in expected.services.items():
         have = rendered.services[name].get("healthcheck")
         if not entry.get("healthcheck"):
@@ -620,7 +624,7 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
     """A probe runs in every container for as long as the stack runs: with 102 containers the
     cost of the probe decides the idle load. bash built-ins, or one small program."""
     checks = expected.conv["healthchecks"]
-    assert set(checks) == {"in_house", "ontop", "postgres", "keycloak", "opa", "caddy_edge",
+    assert set(checks) == {"in_house", "postgres", "keycloak", "opa", "caddy_edge",
                            "caddy_door", "llama", "tei", "kafka", "neo4j"}
     for name, text in checks.items():
         test = json.loads(text)
@@ -634,7 +638,6 @@ def test_no_probe_starts_a_python_or_a_java_program(expected, rendered):
                        if e.get("healthcheck") and e.get("build") and expected.from_python_base(e["build"])}
     assert in_house_checks == {"in_house"}
     assert "GET /healthz " in checks["in_house"] and "/dev/tcp/127.0.0.1/8000" in checks["in_house"]
-    assert "GET /readyz " in checks["ontop"]
     assert "GET /readyz " in checks["neo4j"]
 
 
@@ -656,7 +659,7 @@ def test_bash_health_checks_keep_their_dollar_signs(rendered):
                 assert "bash" in line, line.strip()[:80]
                 assert '\\"$$line\\"' in line or '\\"$$(head' in line, line.strip()[:80]
                 assert not re.search(r"(?<!\$)\$(?!\$)", line), line.strip()[:80]
-    assert seen >= 82, "53 in-house, 24 Ontop, 2 Kafka, 2 embedding, 1 Keycloak in the default start"
+    assert seen >= 82, "the in-house services, 28 Neo4j slots and steward instances, 2 Kafka, 2 embedding, 1 Keycloak in the default start"
 
 
 def test_depends_on(expected, rendered):
@@ -702,7 +705,7 @@ def test_memory_budget(expected, rendered):
                if not e.get("profile") and e["kind"] == "service"}
     contract = {n: e["mem_mb"] for n, e in default.items()}
     assert sum(contract.values()) == budget["total_default_start"]
-    assert budget["ceiling"] == 72 * 1024  # 73,728 MiB after branch 52 (57,344 from 44, 61,440 after 47, 65,536 after 49, 69,632 after 50, 71,680 after 51; topology.md 9.9)
+    assert budget["ceiling"] == 74752 == 73 * 1024  # from branch 54 (topology.md 7.1 and 9.9): the accepted host figure of 73 GiB
     in_global = sum(v for n, v in contract.items() if default[n]["_cell"] == "global")
     assert in_global == budget["global_standing"]
     for cell in expected.cells:
@@ -733,6 +736,6 @@ def test_identities_file_lists_who_has_a_signing_key(expected):
     if systems.is_dir():
         want |= {f"sys-{item.name}" for item in systems.iterdir() if item.is_dir()}
     assert set(have) == want
-    verify_only = {"audit-anchor", "ontop-steward", "ontop-steward-allwalls",
-                   *(f"ontop-slot-{n:02d}" for n in range(1, 11))}
+    verify_only = {"audit-anchor", "neo4j-steward-a", "neo4j-steward-b", "neo4j-steward-allwalls-a",
+                   "neo4j-steward-allwalls-b", *(f"neo4j-slot-{n:02d}" for n in range(1, 11))}
     assert not verify_only & set(have)

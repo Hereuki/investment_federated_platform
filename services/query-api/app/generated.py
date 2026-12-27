@@ -153,8 +153,8 @@ class Generated:
         """Every operation of every served contract has a compiled template with the identity
         check, an input schema in the OpenAPI document and a tool of the same name; the probe
         has both forms; the caps the query API reads are there."""
-        if not isinstance(self.probe.get("sql"), str) or not isinstance(self.probe.get("sparql"), str):
-            raise GeneratedProblem("templates/_platform/identity_probe.json lacks its SQL or SPARQL form")
+        if not isinstance(self.probe.get("sql"), str):
+            raise GeneratedProblem("templates/_platform/identity_probe.json lacks its SQL form")
         caps = (self.policy.get("ifp") or {}).get("caps") or {}
         for name in ("xregion_min_group_size", "xregion_queries_per_session"):
             if not isinstance(caps.get(name), int):
@@ -178,12 +178,6 @@ class Generated:
                     raise GeneratedProblem(f"contracts/{contract}.json names an unknown platform operation")
                 if (contract, operation) not in self.request_schemas or operation not in tool_names:
                     raise GeneratedProblem(f"openapi or mcp of {contract} lacks the operation {operation}")
-
-    def templates_without_sql(self) -> list[str]:
-        """The graph templates of the served contracts without the member translated_sql."""
-        return sorted(f"{contract}/{operation}" for (contract, operation), template in self.templates.items()
-                      if contract in self.served and template.get("kind") == "graph"
-                      and not isinstance(template.get("translated_sql"), dict))
 
     # ------------------------------------------------------------------ look-ups
 
@@ -231,17 +225,14 @@ class Generated:
     def versions(self, contract: str) -> dict:
         """The envelope's `versions` (tokens.md, 4.3): the contract's and the ontology's
         version, and the mapping, policy and release fingerprints of release.json. `mapping`
-        is the fingerprint of the Ontop mapping of the contract's projection when release.json
-        lists that file, else the fingerprint of all mappings."""
+        quotes the part `graph` (the label map, the deny expansions and the export plans;
+        generated-layout.md 7.9)."""
         document = self.contracts[contract]
-        projection = document.get("projection") or contract
-        files = self.release.get("files") or {}
         parts = self.release.get("parts") or {}
-        mapping = files.get(f"ontop/{projection}/mapping.obda") or parts.get("mappings")
         return {
             "contract": document["version"],
             "ontology": self.release["ontology_version"],
-            "mapping": mapping,
+            "mapping": parts.get("graph"),
             "policy": parts.get("policy"),
             "release": self.release["release"],
         }

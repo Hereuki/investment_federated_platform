@@ -1,6 +1,6 @@
 """Level L3, branch 27: QRY-22 (and BLD-18, the cut-off rule of fix E4 seen from the query API)
 on the stack of checks/l2.sh, step 7b: the real registry queue, the real builder, policy engine
-and Ontop slots, first-builds having made the eight EU builds (8 slots assigned, 2 idle).
+and Neo4j slots, first-builds having made the eight EU builds (8 slots assigned, 2 idle).
 
     1  rob.risk, risk x eu-m001, as-of 2026-06-30 known-at 2026-06-30T23:59:59Z: request_build
        202 queued, build.requested in the trail; called again until 200 done (the contract's

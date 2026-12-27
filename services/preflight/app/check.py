@@ -16,14 +16,17 @@ import shutil
 
 GB = 2**30
 
-# From branch 44 (drawing 07; api/jobs.md 1): the host figure the owner accepted on 2026-12-25
-# (topology.md 7.1): 81 GiB for Docker during the Neo4j migration, 73 GiB after it (branch 54).
-HOST_FIGURE_MIGRATION_GB = 81
-HOST_FIGURE_AFTER_GB = 73
-DEFAULT_MIN_MEMORY_GB = HOST_FIGURE_MIGRATION_GB
+# The host figure the owner accepted on 2026-12-25 (topology.md 7.1; api/jobs.md 1): 73 GiB for
+# Docker from branch 54 (81 GiB during the Neo4j migration, branches 44 to 53).
+HOST_FIGURE_GB = 73
+DEFAULT_MIN_MEMORY_GB = HOST_FIGURE_GB
 DEFAULT_MIN_DISK_GB = 30
 # Below this many processors the Neo4j slots and local-llm share processors (no disjoint sets).
 DEFAULT_MIN_CPUS = 5
+
+# Where a person reads what to do about a warning (job-preflight.md, JPF-05): the runbook's
+# troubleshooting table. Every line that says how to fix something names it.
+RUNBOOK = "docs/runbook.md, section 5"
 
 COULD_NOT_READ_MEMORY = "preflight: could not read the memory size; continuing."
 COULD_NOT_READ_DISK = "preflight: could not read the free disk size; continuing."
@@ -70,10 +73,13 @@ def _gb(value: int) -> str:
 
 def sized_for(min_memory_gb: int) -> str:
     """The figure the memory warning names: it follows the minimum (api/jobs.md 1)."""
-    if min_memory_gb == HOST_FIGURE_MIGRATION_GB:
-        return (f"The platform is sized for {HOST_FIGURE_MIGRATION_GB} GB during the Neo4j\n"
-                f"         migration ({HOST_FIGURE_AFTER_GB} GB after it) and needs at least {min_memory_gb} GB.")
     return f"The platform is sized for {min_memory_gb} GB and needs at least {min_memory_gb} GB."
+
+
+def needs(min_memory_gb: int, min_disk_gb: int, min_cpus: int) -> str:
+    """The sentence of the last line that names the minimums (by default the host figure)."""
+    return (f"The platform needs {min_memory_gb} GB of memory, {min_disk_gb} GB of free disk "
+            f"and {min_cpus} processors.")
 
 
 def report(memory: int | None, disk: int | None, processors: int | None,
@@ -89,7 +95,7 @@ def report(memory: int | None, disk: int | None, processors: int | None,
         lines += (f"WARNING: Docker has only {_gb(memory)} GB of memory. " + sized_for(min_memory_gb)).split("\n")
         lines += [
             "         Containers may be stopped by the system and answers will be slow.",
-            "         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.",
+            f"         Give Docker more memory, then start again. How: {RUNBOOK}.",
         ]
     if disk is None:
         lines.append(COULD_NOT_READ_DISK)
@@ -98,21 +104,26 @@ def report(memory: int | None, disk: int | None, processors: int | None,
         lines += [
             f"WARNING: Docker has only {_gb(disk)} GB of free disk. At least {min_disk_gb} GB "
             "are needed for images, models and data.",
-            "         Free space or raise the disk limit in Docker Desktop (Settings > Resources).",
+            f"         Free some space or give Docker more disk. How: {RUNBOOK}.",
         ]
     if processors and processors < min_cpus:
         problem = True
         lines += [
             f"WARNING: Docker has only {processors} processors. The Neo4j slots and the local model will share them,",
             "         so answers that run a graph algorithm will be slower.",
+            f"         Give Docker more processors if you can. How: {RUNBOOK}.",
         ]
     if memory is None and disk is None:
         return lines  # nothing was measured: there is no summary to give
     memory_text = "an unknown amount" if memory is None else f"{_gb(memory)} GB"
     disk_text = "an unknown amount" if disk is None else f"{_gb(disk)} GB"
     processors_text = "an unknown number of" if not processors else str(processors)
+    # The last line also names what the platform needs (the definition of done, item 15: the
+    # host figure is printed on every start, not only in the warning). The figures are the
+    # minimums in use, so they follow the settings like the warnings do.
     lines.append(
         f"preflight: Docker has {memory_text} of memory, {disk_text} of free disk, "
-        f"{processors_text} processors. {'Starting anyway.' if problem else 'OK.'}"
+        f"{processors_text} processors. {needs(min_memory_gb, min_disk_gb, min_cpus)} "
+        f"{'Starting anyway.' if problem else 'OK.'}"
     )
     return lines

@@ -91,12 +91,10 @@ for cell in eu us; do
   slots="$(reg "SELECT state || ' ' || count(*) FROM reg.slot GROUP BY state ORDER BY state" | tr '\n' ',')"
   expected="client/$cell-m001 client/$cell-m002 ops/$cell-public research/$cell-public research/$cell-rl01 risk/$cell-m001 risk/$cell-m002 trading/$cell-m001 "
   check "JFB-06 $cell: the eight standing builds live: $live" test "$live" = "$expected"
-  # The two pools of registry-api.md 3 (until branch 54): every slot row of both pools; the
-  # 8 standing builds hold 8 of them, the rest are idle (2 Ontop spares before any switch; after
-  # Research's switch 2 Ontop spares and 2 Neo4j extra spares).
-  total=$(( $($COMPOSE exec -T "registry-api-$cell" printenv REGISTRY_SLOT_COUNT | tr -d '\r') \
-          + $($COMPOSE exec -T "registry-api-$cell" printenv REGISTRY_GRAPH_SLOT_COUNT 2>/dev/null | tr -d '\r' || echo 0) ))
-  check "JFB-06 $cell: slots $slots (of $total in both pools)" test "$slots" = "assigned 8,idle $(( total - 8 )),"
+  # The one pool of registry-api.md 3: the 8 standing builds hold 8 of its slots, the 2 spares
+  # are idle.
+  total=$($COMPOSE exec -T "registry-api-$cell" printenv REGISTRY_SLOT_COUNT | tr -d '\r')
+  check "JFB-06 $cell: slots $slots (of $total)" test "$slots" = "assigned 8,idle $(( total - 8 )),"
 done
 welcome="$($COMPOSE ps -a -q welcome)"
 banner="$(docker logs "$welcome" 2>/dev/null | tr -d '\r' | grep 'Views built:')"

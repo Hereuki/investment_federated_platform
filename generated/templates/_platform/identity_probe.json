@@ -6,6 +6,5 @@
     "_wall_scope",
     "_region"
   ],
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nASK { ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} . }",
   "sql": "SELECT build_id, projection, wall_scope, region FROM build_identity"
 }

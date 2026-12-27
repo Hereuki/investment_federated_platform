@@ -32,7 +32,6 @@ services:
       IFP_KEYS_DIR: /run/ifp/keys
       IFP_LOG_LEVEL: info
       VOLUMES_INIT_SCOPE: cell
-      VOLUMES_INIT_SLOTS: "2"
       VOLUMES_INIT_GRAPH_SLOTS: "10"
     network_mode: none
     volumes:
@@ -42,6 +41,8 @@ services:
       - {type: volume, source: "<cell>-landing", target: /vol/landing, read_only: false}
       - {type: volume, source: "<cell>-audit-anchor", target: /vol/audit-anchor, read_only: false}
       - {type: volume, source: "<cell>-status", target: /vol/status, read_only: false}
+      - {type: volume, source: "<cell>-steward-ro-copy", target: /vol/steward-ro-copy, read_only: false}
+      - {type: volume, source: "<cell>-steward-allwalls-copy", target: /vol/steward-allwalls-copy, read_only: false}
     depends_on:
       image-volumes-init: {condition: service_started}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
@@ -329,13 +330,7 @@ services:
       IFP_PW_REGISTRY_OWNER: "${IFP_<CELL>_PW_REGISTRY_OWNER:-demo-<cell>-registry-owner}"  # DEMO
       IFP_PW_REGISTRY_APP: "${IFP_<CELL>_PW_REGISTRY_APP:-demo-<cell>-registry-app}"  # DEMO
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      REGISTRY_SLOT_COUNT: "2"
-      REGISTRY_GRAPH_SLOT_COUNT: "10"
-      REGISTRY_ENGINE_RESEARCH: neo4j
-      REGISTRY_ENGINE_RISK: neo4j
-      REGISTRY_ENGINE_CLIENT: neo4j
-      REGISTRY_ENGINE_TRADING: neo4j
-      REGISTRY_ENGINE_OPS: neo4j
+      REGISTRY_SLOT_COUNT: "10"
     networks: ["<cell>-control", "<cell>-platform-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/registry-api}}
@@ -483,18 +478,13 @@ services:
       CATALOG_URL: "http://catalog-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
       EMBEDDING_URL: "http://embedding-<cell>:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
       SERVING_DB_HOST: "serving-db-<cell>"
       SERVING_DB_NAME: serving
       LIVE_DB_HOST: "live-db-<cell>"
       LIVE_DB_NAME: live
       IFP_PW_LIVE_READER: "${IFP_<CELL>_PW_LIVE_READER:-demo-<cell>-live-reader}"  # DEMO
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
       XREGION_URL: "http://xregion-broker:8000"
     networks: ["<cell>-control", "<cell>-serving", "<cell>-serving-db", "<cell>-embed", "<cell>-live-db", "<cell>-xr", "<cell>-agent-research-public", "<cell>-agent-research-rl01", "<cell>-agent-risk-m001", "<cell>-agent-risk-m002", "<cell>-agent-client-m001", "<cell>-agent-client-m002", "<cell>-agent-trading-m001", "<cell>-agent-ops-public"]
     volumes:
@@ -998,100 +988,6 @@ services:
     depends_on:
       image-postgres: {condition: service_started}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
-
-  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
-  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
-  # slots run no Java.
-  ontop-slot-01-<cell>:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "<cell>"
-      IFP_REGION: "<CELL>"
-      IFP_SERVICE: ontop-slot-01
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: slot
-      SLOT_NO: "01"
-      SLOT_DIR: /run/ifp/slot
-      SERVING_DB_HOST: "serving-db-<cell>"
-      SERVING_DB_NAME: serving
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["<cell>-serving", "<cell>-serving-db"]
-    volumes:
-      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-01}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      volumes-init-<cell>: {condition: service_completed_successfully}
-      keys-init-<cell>: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    attach: false
-    labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
-
-  # [serving] service. One translator per live build (SPARQL in, SQL out). The supervisor is the
-  # only listener; it admits a request only if the session token matches the slot's assignment. Idle
-  # slots run no Java.
-  ontop-slot-02-<cell>:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "<cell>"
-      IFP_REGION: "<CELL>"
-      IFP_SERVICE: ontop-slot-02
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: slot
-      SLOT_NO: "02"
-      SLOT_DIR: /run/ifp/slot
-      SERVING_DB_HOST: "serving-db-<cell>"
-      SERVING_DB_NAME: serving
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["<cell>-serving", "<cell>-serving-db"]
-    volumes:
-      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-      - {type: volume, source: "<cell>-slots", target: /run/ifp/slot, read_only: true, volume: {subpath: slot-02}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      volumes-init-<cell>: {condition: service_completed_successfully}
-      keys-init-<cell>: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    attach: false
     labels: {ifp.kind: service, ifp.zone: serving, ifp.cell: "<cell>"}
 
   # [serving] service. One Neo4j instance per live build behind the slot supervisor (slot mode).
@@ -1629,8 +1525,7 @@ services:
       CATALOG_URL: "http://catalog-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
       EMBEDDING_URL: "http://embedding-<cell>:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
-      GRAPH_SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
       SLOTS_DIR: /run/ifp/slots
       BUILD_CREDS_DIR: /run/ifp/build-creds
       BUILD_ROW_CAP: "50000"
@@ -1982,8 +1877,9 @@ services:
     attach: false
     labels: {ifp.kind: service, ifp.zone: stream, ifp.cell: "<cell>"}
 
-  # [steward] service. The query API image in steward mode: free-form read-only SPARQL for stewards
-  # and compliance. The only caller of the steward Ontop endpoints; not on any agent network.
+  # [steward] service. The query API image in steward mode: free-form read-only Cypher for stewards
+  # and compliance on the steward copies (from branch 53). The only caller of the Neo4j steward
+  # instances; not on any agent network.
   steward-query-<cell>:
     image: ifp/query-api
     pull_policy: never
@@ -2007,9 +1903,6 @@ services:
       OPA_URL: "http://opa-<cell>:8181"
       REGISTRY_URL: "http://registry-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      STEWARD_ONTOP_URL: "http://ontop-steward-<cell>:8000"
-      STEWARD_ALLWALLS_ONTOP_URL: "http://ontop-steward-allwalls-<cell>:8000"
-      STEWARD_ENGINE: ontop
       STEWARD_NEO4J_URLS: "http://neo4j-steward-a-<cell>:8000,http://neo4j-steward-b-<cell>:8000"
       STEWARD_ALLWALLS_NEO4J_URLS: "http://neo4j-steward-allwalls-a-<cell>:8000,http://neo4j-steward-allwalls-b-<cell>:8000"
     networks: ["<cell>-control", "<cell>-steward"]
@@ -2029,105 +1922,12 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] service. Ontop over views of the record tables, signed in as steward_ro: sees only
-  # rows behind no wall.
-  ontop-steward-<cell>:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "<cell>"
-      IFP_REGION: "<CELL>"
-      IFP_SERVICE: ontop-steward
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: steward
-      RECORD_DB_HOST: "record-db-<cell>"
-      RECORD_DB_NAME: record
-      RECORD_DB_USER: steward_ro
-      IFP_PW_STEWARD_RO: "${IFP_<CELL>_PW_STEWARD_RO:-demo-<cell>-steward-ro}"  # DEMO
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["<cell>-steward", "<cell>-record-steward"]
-    volumes:
-      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      keys-init-<cell>: {condition: service_completed_successfully}
-      record-db-<cell>: {condition: service_healthy}
-      ingest-batch-<cell>: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
-
-  # [steward] service. Ontop over views of the record tables, signed in as steward_allwalls: sees
-  # every row of the cell. The supervisor admits only sessions carrying a valid, unexpired all-walls
-  # claim.
-  ontop-steward-allwalls-<cell>:
-    image: ifp/ontop
-    pull_policy: never
-    user: "10001:10001"
-    read_only: true
-    tmpfs: [/tmp]
-    init: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
-    stop_grace_period: "30s"
-    mem_limit: "1024m"
-    environment:
-      IFP_CELL: "<cell>"
-      IFP_REGION: "<CELL>"
-      IFP_SERVICE: ontop-steward-allwalls
-      IFP_KEYS_DIR: /run/ifp/keys
-      IFP_LOG_LEVEL: info
-      ONTOP_MODE: steward-allwalls
-      RECORD_DB_HOST: "record-db-<cell>"
-      RECORD_DB_NAME: record
-      RECORD_DB_USER: steward_allwalls
-      IFP_PW_STEWARD_ALLWALLS: "${IFP_<CELL>_PW_STEWARD_ALLWALLS:-demo-<cell>-steward-allwalls}"  # DEMO
-      JAVA_HEAP_MB: "384"
-      ONTOP_POOL_MAX: "4"
-    networks: ["<cell>-steward", "<cell>-record-steward"]
-    volumes:
-      - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/public, read_only: true, volume: {subpath: public}}
-    healthcheck:
-      test: [CMD, bash, "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && read -r line <&3 && case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
-      interval: "30s"
-      timeout: "5s"
-      retries: 4
-      start_period: "300s"
-      start_interval: "2s"
-    depends_on:
-      image-ontop: {condition: service_started}
-      keys-init-<cell>: {condition: service_completed_successfully}
-      record-db-<cell>: {condition: service_healthy}
-      ingest-batch-<cell>: {condition: service_completed_successfully}
-    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-    labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
-
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
-  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
-  # instance a: active or standby. steward-query sends new queries to the ready instance with the
-  # newer load stamp.
+  # [steward] service. Branch 46. The steward_ro copy of the record behind the Neo4j supervisor in
+  # mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded), instance a: active or
+  # standby. steward-query sends new queries to the ready instance with the newer load stamp.
   neo4j-steward-a-<cell>:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2167,16 +1967,15 @@ services:
       volumes-init-<cell>: {condition: service_completed_successfully}
       keys-init-<cell>: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_ro copy of the record behind
-  # the Neo4j supervisor in mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
-  # instance b: active or standby. steward-query sends new queries to the ready instance with the
-  # newer load stamp.
+  # [steward] service. Branch 46. The steward_ro copy of the record behind the Neo4j supervisor in
+  # mode steward (free-form read-only Cypher, guards 1 to 4; no GDS loaded), instance b: active or
+  # standby. steward-query sends new queries to the ready instance with the newer load stamp.
   neo4j-steward-b-<cell>:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2216,16 +2015,16 @@ services:
       volumes-init-<cell>: {condition: service_completed_successfully}
       keys-init-<cell>: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
-  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
-  # no GDS loaded), instance a: active or standby. steward-query sends new queries to the ready
-  # instance with the newer load stamp.
+  # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
+  # supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance a: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
   neo4j-steward-allwalls-a-<cell>:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2265,16 +2064,16 @@ services:
       volumes-init-<cell>: {condition: service_completed_successfully}
       keys-init-<cell>: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] service, profile steward-neo4j. Branch 46. The steward_allwalls copy of the record
-  # behind the Neo4j supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4;
-  # no GDS loaded), instance b: active or standby. steward-query sends new queries to the ready
-  # instance with the newer load stamp.
+  # [steward] service. Branch 46. The steward_allwalls copy of the record behind the Neo4j
+  # supervisor in mode steward-allwalls (free-form read-only Cypher, guards 1 to 4; no GDS loaded),
+  # instance b: active or standby. steward-query sends new queries to the ready instance with the
+  # newer load stamp.
   neo4j-steward-allwalls-b-<cell>:
     image: ifp/neo4j-slot
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: ["/tmp:exec", /data, /logs]
@@ -2314,16 +2113,16 @@ services:
       volumes-init-<cell>: {condition: service_completed_successfully}
       keys-init-<cell>: {condition: service_completed_successfully}
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    attach: false
     labels: {ifp.kind: service, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_ro only and writes
-  # a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the batch)
-  # into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch; writes
-  # nothing when the newest copy already has the latest batch and is of today.
+  # [steward] job. Branch 46. Reads the record as steward_ro only and writes a steward copy (CSV
+  # sorted by id, stamp.json with current_user, the load time and the batch) into the sub-path a/ or
+  # b/ that holds the older copy. Runs after each ingest-batch; writes nothing when the newest copy
+  # already has the latest batch and is of today.
   steward-loader-ro-<cell>:
     image: ifp/steward-loader
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]
@@ -2356,14 +2155,13 @@ services:
     logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
     labels: {ifp.kind: job, ifp.zone: steward, ifp.cell: "<cell>"}
 
-  # [steward] job, profile steward-neo4j. Branch 46. Reads the record as steward_allwalls only and
-  # writes a steward copy (CSV sorted by id, stamp.json with current_user, the load time and the
-  # batch) into the sub-path a/ or b/ that holds the older copy. Runs after each ingest-batch;
-  # writes nothing when the newest copy already has the latest batch and is of today.
+  # [steward] job. Branch 46. Reads the record as steward_allwalls only and writes a steward copy
+  # (CSV sorted by id, stamp.json with current_user, the load time and the batch) into the sub-path
+  # a/ or b/ that holds the older copy. Runs after each ingest-batch; writes nothing when the newest
+  # copy already has the latest batch and is of today.
   steward-loader-allwalls-<cell>:
     image: ifp/steward-loader
     pull_policy: never
-    profiles: [steward-neo4j]
     user: "10001:10001"
     read_only: true
     tmpfs: [/tmp]
@@ -2424,7 +2222,6 @@ services:
       CATALOG_URL: "http://catalog-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
       STEWARD_QUERY_URL: "http://steward-query-<cell>:8000"
-      STEWARD_ENGINE: ontop
     networks: ["<cell>-control"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/oversight-service}}
@@ -2468,16 +2265,10 @@ services:
       REGISTRY_URL: "http://registry-api-<cell>:8000"
       CATALOG_URL: "http://catalog-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
       SERVING_DB_HOST: "serving-db-<cell>"
       SERVING_DB_NAME: serving
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
-      QUERY_ENGINE_SYS_SAMPLE_DASHBOARD: neo4j
     networks: ["<cell>-control", "<cell>-systems", "<cell>-serving", "<cell>-serving-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/systems-query}}
@@ -2719,15 +2510,10 @@ services:
       OPA_URL: "http://opa-<cell>:8181"
       REGISTRY_URL: "http://registry-api-<cell>:8000"
       AUDIT_URL: "http://audit-service-<cell>:8000"
-      SLOT_URL_TEMPLATE: "http://ontop-slot-{nn}-<cell>:8000"
+      SLOT_URL_TEMPLATE: "http://neo4j-slot-{nn}-<cell>:8000"
       SERVING_DB_HOST: "serving-db-<cell>"
       SERVING_DB_NAME: serving
       BUILD_CREDS_DIR: /run/ifp/build-creds
-      QUERY_ENGINE_RESEARCH: neo4j
-      QUERY_ENGINE_RISK: neo4j
-      QUERY_ENGINE_CLIENT: neo4j
-      QUERY_ENGINE_TRADING: neo4j
-      QUERY_ENGINE_OPS: neo4j
     networks: ["<cell>-xr", "<cell>-control", "<cell>-serving", "<cell>-serving-db"]
     volumes:
       - {type: volume, source: "<cell>-keys", target: /run/ifp/keys/own, read_only: true, volume: {subpath: private/xregion-query}}
@@ -2941,12 +2727,13 @@ networks:
     internal: true
     ipam: {config: [{subnet: "<subnet_prefix>.9.0/24"}]}
 
-  # SPARQL to the slots. Each slot's supervisor still checks the caller and the session.
+  # Compiled templates to the slots (POST /v1/run). Each slot's supervisor still checks the caller
+  # and the session.
   <cell>-serving:
     internal: true
     ipam: {config: [{subnet: "<subnet_prefix>.10.0/24"}]}
 
-  # Build tables.
+  # Build tables. A Neo4j slot reads no database and is not a member.
   <cell>-serving-db:
     internal: true
     ipam: {config: [{subnet: "<subnet_prefix>.11.0/24"}]}
@@ -2956,8 +2743,7 @@ networks:
     internal: true
     ipam: {config: [{subnet: "<subnet_prefix>.12.0/24"}]}
 
-  # The steward Ontop endpoints read the record tables in place (until branch 54); the steward
-  # loaders read the steward views (branch 46, profile steward-neo4j).
+  # The two steward loaders read the steward views.
   <cell>-record-steward:
     internal: true
     ipam: {config: [{subnet: "<subnet_prefix>.13.0/24"}]}
@@ -3088,8 +2874,8 @@ volumes:
   # 1.4)
   <cell>-keys: {}
 
-  # Writer: projection-builder-<cell>. Holds: slot-<nn>/assignment.json (tokens.md, section 6);
-  # neo4j-slot-<nn>/assignment.json and export/ (tokens.md 6.1)
+  # Writer: projection-builder-<cell>. Holds: neo4j-slot-<nn>/assignment.json and export/ (tokens.md
+  # 6.1)
   <cell>-slots: {}
 
   # Writer: neo4j-slot-01-<cell>. Holds: the database, transaction logs, log files, the

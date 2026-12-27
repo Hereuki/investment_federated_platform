@@ -10,11 +10,10 @@
       "scale": null
     }
   ],
-  "cypher_source_sha256": "sha256:09084ce1b63dc9b2d9d4794492f156c3e30301fd1682a2e4ba76db0fc97b97b9",
+  "cypher_source_sha256": "sha256:81192a23601bb4eed94934a69f133c54455f5e7dd669a33f7e5c84560920f592",
   "deny": false,
   "engines": [
-    "neo4j",
-    "ontop"
+    "neo4j"
   ],
   "identity_check": true,
   "kind": "graph",
@@ -79,39 +78,7 @@
     }
   },
   "size_rule": null,
-  "source_sha256": "sha256:00134628e7e678b2cf63e4e9dcd7822282de2a3e99e9721f314f30179d454d1c",
-  "sparql": "PREFIX ifp: <https://ifp.example/ontology#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\nSELECT ?exposure ?portfolio ?portfolio_name ?factor ?factor_name ?exposure_value ?previous_value ?weekly_change ?_prov_source ?_prov_valid_from ?_prov_valid_to ?_prov_known_at\nWHERE {\n  ?_build a ifp:Build ; ifp:buildId {{_build_id}} ; ifp:buildProjection {{_projection}} ; ifp:buildWallScope {{_wall_scope}} ; ifp:buildRegion {{_region}} .\n  {{portfolio}} a ifp:Portfolio ; ifp:name ?portfolio_name .\n  ?exposure a ifp:FactorExposure ; ifp:exposureOf {{portfolio}} ; ifp:toFactor ?factor ; ifp:exposureValue ?exposure_value ; ifp:previousExposureValue ?previous_value ; ifp:weeklyChange ?weekly_change .\n  ?factor a ifp:RiskFactor ; ifp:name ?factor_name .\n  BIND ({{portfolio}} AS ?portfolio)\n  ?exposure ifp:recSource ?_prov_source ; ifp:recValidFrom ?_prov_valid_from ; ifp:recKnownAt ?_prov_known_at .\n  OPTIONAL { ?exposure ifp:recValidTo ?_prov_valid_to }\n}\nORDER BY DESC(ABS(?weekly_change)) ?factor\nLIMIT 101",
-  "translated_sql": {
-    "columns": [
-      "exposure",
-      "portfolio",
-      "portfolio_name",
-      "factor",
-      "factor_name",
-      "exposure_value",
-      "previous_value",
-      "weekly_change",
-      "_prov_source",
-      "_prov_valid_from",
-      "_prov_valid_to",
-      "_prov_known_at"
-    ],
-    "ontop_version": "5.5.0",
-    "parameters": [
-      "portfolio",
-      "_build_id",
-      "_build_id",
-      "_build_id",
-      "_projection",
-      "_build_id",
-      "_wall_scope",
-      "_build_id",
-      "_region",
-      "portfolio",
-      "portfolio"
-    ],
-    "sql": "SELECT ('https://ifp.example/id/factor_exposure/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"src_id1m5\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"exposure\", ('https://ifp.example/id/portfolio/' || $1) AS \"portfolio\", q.\"name15m29\" AS \"portfolio_name\", ('https://ifp.example/id/risk_factor/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(q.\"dst_id1m2\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) AS \"factor\", q.\"name15m5\" AS \"factor_name\", CAST(q.\"exposure_value1m23\" AS text) AS \"exposure_value\", CAST(q.\"previous_exposure_value1m31\" AS text) AS \"previous_value\", CAST(q.\"weekly_change1m19\" AS text) AS \"weekly_change\", q.\"source40m14\" AS \"_prov_source\", TO_CHAR(q.\"valid_from40m32\", 'YYYY-MM-DD') AS \"_prov_valid_from\", TO_CHAR(q.\"valid_to40m24\", 'YYYY-MM-DD') AS \"_prov_valid_to\", q.\"v0\" AS \"_prov_known_at\"\nFROM (\nSELECT v3.\"dst_id\" AS \"dst_id1m2\", v4.\"exposure_value\" AS \"exposure_value1m23\", v1.\"name\" AS \"name15m29\", v5.\"name\" AS \"name15m5\", v4.\"previous_exposure_value\" AS \"previous_exposure_value1m31\", v4.\"source\" AS \"source40m14\", v2.\"src_id\" AS \"src_id1m5\", TO_JSON(v4.\"known_at\")#>>'{}' AS \"v0\", v4.\"valid_from\" AS \"valid_from40m32\", v4.\"valid_to\" AS \"valid_to40m24\", v4.\"weekly_change\" AS \"weekly_change1m19\"\nFROM \"n_portfolio\" v1, \"e_exposure_of\" v2, \"e_to_factor\" v3, \"n_factor_exposure\" v4, \"n_risk_factor\" v5, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v6\nWHERE $2 = v6.\"build_id\"\nLIMIT 1) v8, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v9\nWHERE $3 = v9.\"build_id\"\nLIMIT 1) v11, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v12\nWHERE ($4 = v12.\"build_id\" AND $5 = v12.\"projection\")\nLIMIT 1) v14, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v15\nWHERE ($6 = v15.\"build_id\" AND $7 = v15.\"wall_scope\")\nLIMIT 1) v17, (SELECT 1 AS uselessVariable\nFROM \"build_identity\" v18\nWHERE ($8 = v18.\"build_id\" AND $9 = v18.\"region\")\nLIMIT 1) v20\nWHERE (v1.\"name\" IS NOT NULL AND v4.\"exposure_value\" IS NOT NULL AND v4.\"previous_exposure_value\" IS NOT NULL AND v4.\"weekly_change\" IS NOT NULL AND v5.\"name\" IS NOT NULL AND v2.\"src_id\" = v3.\"src_id\" AND v2.\"src_id\" = v4.\"id\" AND v3.\"dst_id\" = v5.\"id\" AND $10 = v1.\"id\" AND $11 = v2.\"dst_id\")\nORDER BY ABS(CAST(v4.\"weekly_change\" AS DECIMAL)) DESC NULLS LAST, ('https://ifp.example/id/risk_factor/' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v3.\"dst_id\", '%', '%25'), ' ', '%20'), '!', '%21'), '\"', '%22'), '#', '%23'), '$', '%24'), '&', '%26'), '''', '%27'), '(', '%28'), ')', '%29'), '*', '%2A'), '+', '%2B'), ',', '%2C'), '/', '%2F'), ':', '%3A'), ';', '%3B'), '<', '%3C'), '=', '%3D'), '>', '%3E'), '?', '%3F'), '@', '%40'), '[', '%5B'), '\\', '%5C'), ']', '%5D'), '^', '%5E'), '`', '%60'), '{', '%7B'), '|', '%7C'), '}', '%7D')) NULLS FIRST\nLIMIT 101\n) q"
-  },
+  "source_sha256": "sha256:46b30f9a7e2a2a046333f3edf122bf584d1205e346525b850696847e23a9e95e",
   "traversal": null,
   "version": "1.0.0"
 }

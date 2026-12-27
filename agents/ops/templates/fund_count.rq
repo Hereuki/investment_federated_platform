@@ -1,9 +1,0 @@
-# The number of funds in this view, as one group (an aggregate groups its rows). Branch 39, item B.
-PREFIX ifp: <https://ifp.example/ontology#>
-SELECT ?counted_in (COUNT(DISTINCT ?fund) AS ?fund_count) (COUNT(DISTINCT ?fund) AS ?group_size)
-WHERE {
-  ?fund a ifp:Fund .
-  BIND (IF(BOUND(?fund), "view", "none") AS ?counted_in)
-}
-GROUP BY ?counted_in
-ORDER BY ?counted_in

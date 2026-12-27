@@ -1,20 +1,16 @@
-"""Agents: the test questions and the generated demo data agree.
+"""Agents: what the builds of the generated demo data hold.
 
 The generators of the data products write the demo data (python -m seedlib,
 data-products/README.md). generatedworld.py builds, from the files they
-really write, what a standing build of each agent holds, and runs the
-templates on it. This module runs every publish test of every questions.yaml
-on those builds, in both cells and every wall scope, with the judgement of
-docs/contracts/api/projection-builder.md, section 7. An expected value that
-the generated data do not give fails here, and so does a generator that
-stops writing a planted value.
+really write, what a standing build of each agent holds. This module proves on
+those builds the cases of docs/contracts/demo-world.md that the agents' files
+carry: the two-date case P1 (7.2), the wall markers (7.4), the restriction case
+P5 for chunks (7.7), and the platform answers of the test questions.
 
-It also proves, on the generated data, the cases of docs/contracts/demo-world.md
-that the agents' files carry: the slice (section 8), the two-date case P1
-(7.2), the wall markers (7.4) and the restriction case P5 (7.7).
-
-This is not the builder: no database, no Ontop, no embedding. The builder
-runs the same questions on the real builds.
+The templates are not run here: the parity L2 loads these builds into Neo4j and
+runs the Cypher of every test question against the expected answers
+(tests/parity/expected/, `sh tests/parity/l2/l2.sh`). This is not the builder: no
+database, no embedding. The builder runs the same questions on the real builds.
 """
 
 import pytest
@@ -34,70 +30,7 @@ WORLD = agentlib.demo_world()
 CASE = WORLD["restriction_case"]
 
 
-def _runs():
-    return [
-        pytest.param(agent, question, cell, scope, id=f"{question['id']}[{cell}-{scope}]")
-        for agent, question, cell, scope in generatedworld.runs()
-    ]
-
-
-# --- Every publish test on the generated data ---------------------------------------
-
-
-@pytest.mark.parametrize(("agent", "question", "cell", "scope"), _runs())
-def test_question_agrees_with_the_generated_data(agent, question, cell, scope):
-    """Every expected fact is in the rows, the count fits, and no forbidden text appears."""
-    expect = agentlib.for_cell(question["expect"], cell)
-    result = generatedworld.run(agent, expect["operation"], cell, scope, expect["parameters"])
-    assert not result["truncated"], "the generated data give more rows than the limit of the template"
-    problems = sampleworld.failures(agent, expect, result)
-    assert not problems, f"{problems}; rows: {[row['values'] for row in result['rows']]}"
-
-
-def test_every_template_returns_a_row_on_the_generated_data():
-    """No template passes its publish tests only because it returns nothing."""
-    returned = set()
-    for agent, question, cell, scope in generatedworld.runs():
-        expect = agentlib.for_cell(question["expect"], cell)
-        if generatedworld.run(agent, expect["operation"], cell, scope, expect["parameters"])["rows"]:
-            returned.add((agent, expect["operation"]))
-    assert returned == set(agentlib.sparql_templates()), sorted(set(agentlib.sparql_templates()) - returned)
-
-
-def test_a_wrong_expected_value_is_found_on_the_generated_data():
-    """The comparison bites: a changed value, count or provenance of a question fails."""
-    good = next(q for q in agentlib.questions("risk")["questions"] if q["id"] == "risk-q2")["expect"]
-    result = generatedworld.run("risk", "fund_holding_weight", "eu", "m001", good["parameters"])
-    assert not sampleworld.failures("risk", good, result)
-    for path, value in (
-        ("facts.0.values.weight_pct", "4.2"),
-        ("facts.0.provenance.valid_from", "2026-06-30"),
-        ("facts.0.provenance.data_product", "internal.holdings"),
-        ("fact_count", 2),
-    ):
-        wrong = agentlib.patched(good, {path: value})
-        assert sampleworld.failures("risk", wrong, result), f"a wrong {path} is not found"
-
-
-# --- The slice ----------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("cell", CELLS)
-@pytest.mark.parametrize("scope", ["m001", "m002"])
-def test_the_slice_returns_the_planted_changes_largest_first(cell, scope):
-    """demo-world.md, 7.3 and 8: value, value one week earlier and change of every factor, by the size of the change."""
-    portfolio = f"PRT-{cell.upper()}-M{scope[1:]}"
-    rows = generatedworld.run("risk", "factor_exposure_changes", cell, scope, {"portfolio": portfolio})["rows"]
-    found = [
-        [row["values"][name] for name in ("factor", "exposure_value", "previous_value", "weekly_change")] for row in rows
-    ]
-    assert found == WORLD["exposure_changes"][scope]
-    # The row is the version of the demo date, from the product that derives it.
-    for row in rows:
-        assert row["provenance"]["data_product"] == "derived.factor_exposures"
-        assert row["provenance"]["valid_from"] == generatedworld.demo_date()
-    other = "m002" if scope == "m001" else "m001"
-    assert generatedworld.run("risk", "factor_exposure_changes", cell, other, {"portfolio": portfolio})["rows"] == []
+# --- The versions of an exposure ----------------------------------------------------
 
 
 @pytest.mark.parametrize("cell", CELLS)
@@ -126,9 +59,15 @@ def test_a_build_holds_one_version_of_an_exposure(cell):
 def test_the_fund_holding_has_the_weight_of_its_time_pair(as_of, known_at, weight):
     """demo-world.md, 7.2: what was known then, what was true, and the latest."""
     entities, links = generatedworld.visible_rows("eu", "public", as_of, known_at)
-    found = sampleworld.graph_of("risk", list(entities), list(links), strict=False)
-    rows = sampleworld.run_on(found, "fund_holding_weight", {"fund": "FND-GL-0001", "instrument": "INS-GL-0003"})["rows"]
-    assert [row["values"]["weight_pct"] for row in rows] == [weight]
+    graph = sampleworld.graph_of("risk", list(entities), list(links), strict=False).graph
+    ifp = semlib.IFP
+    found = []
+    for holding in graph.subjects(RDF.type, ifp.Holding):
+        instruments = {agentlib.entity_id(i) for i in graph.objects(holding, ifp.holdsInstrument)}
+        funds = {agentlib.entity_id(f) for p in graph.objects(holding, ifp.heldIn) for f in graph.subjects(ifp.hasPortfolio, p)}
+        if "INS-GL-0003" in instruments and "FND-GL-0001" in funds:
+            found += [agentlib.fixed(str(value), 1) for value in graph.objects(holding, ifp.weightPct)]
+    assert found == [weight]
 
 
 # --- Walls --------------------------------------------------------------------------
@@ -205,35 +144,6 @@ def test_no_generated_chunk_names_the_restricted_issuer_after_the_restriction(ag
         semlib.local(agentlib.term(chunk["subject"])) for chunk in agentlib.projection(agent)["chunks"]
     }
     assert bool(removed) == bool(holds_them), "the check must see the chunks about the restricted entities"
-
-
-def test_no_generated_fact_names_the_restricted_issuer_after_the_restriction():
-    """The same for facts: every test question is run; the rows the rule leaves are searched."""
-    removed = 0
-    for agent, question, cell, scope in generatedworld.runs():
-        expect = agentlib.for_cell(question["expect"], cell)
-        for row in generatedworld.run(agent, expect["operation"], cell, scope, expect["parameters"])["rows"]:
-            if sampleworld.restricted_row(agent, expect["operation"], row, CASE["entities"]):
-                removed += 1
-                continue
-            assert not any(_names_the_restricted(text) for text in row["texts"]), (
-                f"{agent}/{expect['operation']} {cell}-{scope}: this fact stays after the restriction: {row}"
-            )
-    assert removed, "no run returns a fact about the restricted entities; the check proves nothing"
-
-
-@pytest.mark.parametrize("cell", CELLS)
-def test_the_restriction_takes_the_planted_engagement_out_of_the_answer(cell):
-    """demo-world.md, 7.7: client-q5 returns ENG-<R>-0001 before the restriction and not after."""
-    rows = generatedworld.run("client", "stewardship_engagements", cell, "m001", {"status": "open"})["rows"]
-    planted = f"ENG-{cell.upper()}-0001"
-    assert planted in [row["values"]["engagement"] for row in rows]
-    left = [
-        row["values"]["engagement"]
-        for row in rows
-        if not sampleworld.restricted_row("client", "stewardship_engagements", row, CASE["entities"])
-    ]
-    assert planted not in left and left, "the other open engagements stay"
 
 
 # --- Questions on platform operations -------------------------------------------------

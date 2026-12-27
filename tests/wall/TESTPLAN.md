@@ -38,14 +38,14 @@ agent's cases and the marker search. Each line the suite prints names its case.
 | CPS-25 (per cell) | no internet address opens from any container but the doors, `llm-egress`, `model-fetch` |
 | CPS-26 (per cell) | no name of the other cell resolves |
 | peers resolve (per cell) | every running peer resolves (the probe sees the networks) |
-| design 14, each "blocked by construction" line about routes | no route; the stated-limit pairs are named in the line, not counted against it (D14 portal, agent, query-api/systems-query/slot -> record-db, query-api -> steward endpoints, tick-ingest -> serving-db/slots, anything but audit-service -> audit-db, one cell -> the other) |
-| ART-32 (supervisor part), ART-41, ART-42, AUD-17, DBA-11, DBL-12, DBP-11, DBO-10, DBR-18, DBS-16, EMB-08, EMB-09, EDG-09, EDG-15, ING-19, KCK-13, KCK-14, KCK-15, LLM-31, LLC-07, LLC-08, ONT-19 (route part), ONT-20, ONT-23, OVS-15, POL-24, PRT-16, PRT-17 (route part), BLD-24, QRY-23, SES-19, TIN-11, TRP-08, XRB-12 | no route from any of the case's containers to any of its targets, by name and by every address, in both cells |
+| design 14, each "blocked by construction" line about routes | no route; the stated-limit pairs are named in the line, not counted against it (D14 portal, agent, query-api/systems-query/slot -> record-db, query-api -> steward instances, tick-ingest -> serving-db/slots, anything but audit-service -> audit-db, one cell -> the other) |
+| ART-32 (supervisor part), ART-41, ART-42, AUD-17, DBA-11, DBL-12, DBP-11, DBO-10, DBR-18, DBS-16, EMB-08, EMB-09, EDG-09, EDG-15, ING-19, KCK-13, KCK-14, KCK-15, LLM-31, LLC-07, LLC-08, ONT-19 (route part, Neo4j form), ONT-20 (Neo4j form), OVS-15, POL-24, PRT-16, PRT-17 (route part), BLD-24, QRY-23, SES-19, TIN-11, TRP-08, XRB-12 | no route from any of the case's containers to any of its targets, by name and by every address, in both cells |
 
 ## Part 3: refusals by the callee, the doors, the host
 
 | Case | Expected |
 |---|---|
-| ONT-19 (both cells) | every slot's and steward endpoint's supervisor: no assertion 401; the caller's own key without a session or with a forged one 401/403 (an idle slot 503 `slot_idle` before any credential); Ontop's port 8080 closed; another slot refused |
+| ONT-19 (Neo4j form, both cells) | every Neo4j slot's supervisor (`POST /v1/run`, from `query-api`) and every steward instance's supervisor (`POST /v1/cypher`, from `steward-query`): no assertion 401; the caller's own key without a session or with a forged one 401/403 (an idle slot 503 `slot_idle` before any credential); Neo4j's Bolt port 7687 closed to the neighbour; another slot (from `neo4j-slot-02`) refused |
 | LLM-30 | `CONNECT example.org:443`, `GET http://example.org/`, `CONNECT 1.1.1.1:443` through `llm-egress`: 403 `egress_host_not_allowed` |
 | PRT-17 | the portal's own key at `session-service`: 403 `caller_not_allowed` |
 | EDG-08 | 22 service paths on 8080/8081: GET is the page itself (`api/edge.md` 4 row 3: the contract wins over the plan's "404"), any other method 404/405 |
@@ -93,9 +93,8 @@ exhausted. Found at the phase E gate, where WEB-14's "Build one" ran just before
 ## Neo4j (drawing 07): what changes, part by part
 
 Written in branch 41 (`docs/plan/delivery-plan.md`, phase H), before any code. Drawing 07, revision 7,
-panel "Suite -> what changes", gives the rows; each row below has its cases. The Ontop cases above
-(ONT-19 with port 8080, DBS-17 and DBS-18 on `serving-db`, the steward endpoints) stay until branch 54,
-and run beside the Neo4j cases while both engines serve. New case ids are `NW-<nn>` (Neo4j wall).
+panel "Suite -> what changes", gives the rows; each row below has its cases. DBS-17 and DBS-18 on
+`serving-db` run beside their Neo4j forms (the staging schemas and their readers stay). New case ids are `NW-<nn>` (Neo4j wall).
 `Branch` is the branch whose gate makes the case pass; "written in 44, expected to fail until 47" means
 the test code comes in 44 and is marked so in the code (rule 3 of the plan). The in-depth checks run on
 EU; the US cell runs the start check and part 1 (plan rule 6).
@@ -139,7 +138,7 @@ network member is added for the suite. A slot that is idle or loading is skipped
 | DBS-17 (Neo4j form) / NW-10 | for every pair of loaded Neo4j slots N and M: slot N's session (scope, projection and region of N's build) sent to slot M's `/v1/run` with M's assertion audience | 403 `slot_assignment_mismatch` on M; nothing read | 44, expected to fail until 47 |
 | NW-11 | slot N's Neo4j password, read inside N, tried inside M against `127.0.0.1:7687` | authentication refused (each slot has its own password, from its own `assignment.json`) | 44, expected to fail until 47 |
 | DBS-18 (Neo4j form) / NW-12 | the marker search over every loaded slot: every property of every node and relationship, `:Build` included, read through `cypher-shell` as above | no marker of a wall outside the build's scope, no marker of the other cell, no `residency` outside `GLOBAL` and the cell's region | 44, expected to fail until 47 |
-| NW-13 | the `steward_ro` copy, on both instances `a` and `b`: every property of every node and relationship | no walled marker and no quarantine row | 46 (test project), 53 |
+| NW-13 | the `steward_ro` copy, on both instances `a` and `b`: every property of every node and relationship | no walled marker and no quarantine row; an empty `b/` passes (the first copy goes to `a/`, `b/` gets the next batch, STL-04; found by the branch 54 gate), an empty `a/` fails | 46 (test project), 53 |
 | NW-14 | the `steward_allwalls` copy | its own cell's markers only; none of the other cell | 46 (test project), 53 |
 | NW-15 | every loaded slot: a property `_fastrp` exists; no property or relationship of `d_<name>`, `score` or `reach_<chain>` exists | true; none (they are never imported). The slot is read with one `UNION ALL` dump whose two halves name the same columns (Neo4j refuses it otherwise: the first live run, integration/phase-h, read nothing); an empty read fails NW-12 and NW-15 | 44, expected to fail until 47 |
 
@@ -170,14 +169,40 @@ network member is added for the suite. A slot that is idle or loading is skipped
 | NW-26 | more traversals and algorithms in one session than `caps.graph_calls_per_session`; more algorithm calls by one person than `caps.algorithm_calls_per_person_per_hour` | 429 `graph_call_cap_reached` (proposed code) after the cap, no partial answer | 48 |
 | ART-44 and WEB-14 (builds on request) | during the migration, in every switch branch, on both pools | as above (part 7, ART-44): refused at the per-person cap or 503 `no_free_slot`, never the spare slots exhausted; "Build one" works for agents on either engine | 47, 49, 50, 51, 52 |
 
-### Every switch branch (47, 49, 50, 51, 52) and branch 54
+### Branch 54: one engine
 
-`sh tests/wall/check.sh --hostile` runs with the switching contract on Neo4j
-(`QUERY_ENGINE_<CONTRACT>=neo4j`), all seven parts, and again from a clean start (the switch procedure,
-steps 4 and 6). In branch 54 the Ontop cases above go (ONT-19's Ontop supervisors and port 8080, the
-steward endpoints in part 3 and in the design 14 route lines). DBS-17 and DBS-18 on `serving-db` stay in
-both forms: the staging schemas and their readers `r_<hex>` stay permanently (the owner), and so does the
-store search of `serving-db`.
+`sh tests/wall/check.sh --hostile` runs all seven parts on the settled pool (10 Neo4j slots per cell,
+8 live + 2 spare), from a clean start. DBS-17 and DBS-18 on `serving-db` stay in both forms: the
+staging schemas and their readers `r_<hex>` stay permanently (the owner), and so does the store search
+of `serving-db`. The slot cases of parts 2 and 3 name the Neo4j slots (`neo4j-slot-*-<cell>`); part 3's
+ONT-19 reads the pool size from registry-api's `REGISTRY_SLOT_COUNT`.
+
+Removed in branch 54: ONT-19 in its Ontop form (the Ontop supervisors and port 8080), ONT-23 in its
+Ontop form (an Ontop slot -> `record-db`, the internet; NW-01 / ONT-23 (Neo4j form) stays), the route
+`POST /v1/steward/sparql` of part 1 and the two Ontop steward endpoints of parts 2 and 3 - Ontop
+removed (branch 54).
+
+### The steward copies as built in branch 53 (default start)
+
+- Part 2: ONT-20 (Neo4j form), QRY-23 and the design 14 lines target the four steward instances
+  (`neo4j-steward*-<cell>`); NW-02 adds the line "a steward
+  instance -> any database, the record, the internet", and a Neo4j slot -> a steward instance. NW-03
+  (a loader while it runs) is not probed: the loaders are jobs that have exited when the suite runs.
+- Part 3: ONT-19: each of the four steward instances' supervisors (`POST /v1/cypher`) refuses no assertion, the steward-query key without a
+  session and with a forged one, and port 7687 is closed from steward-query (NW-04 for the steward
+  instances, from their one neighbour). The route list of part 1 adds `POST /v1/steward/cypher`.
+- Part 5: NW-13 / NW-17 and NW-14 / NW-17 read each instance's copy (its sub-path of the copy volume,
+  CSV and `stamp.json`, as text, with `docker exec`): the `steward_ro` copy holds no walled marker,
+  nothing of the other cell and no quarantine (`nodes_RejectedRecord.csv`, ids `rejected:`); the
+  all-walls copy its own cell's markers only; an empty read fails. The loaded database itself is not
+  dumped: a steward instance's Neo4j password is made per load and kept in memory only, and the
+  instance loads exactly these files and checks their counts against `stamp.json`. The steward data
+  volumes' raw files (rest of NW-17) are not searched yet.
+- Part 6: NW-22, every file under `/slot/logs` of each steward instance: no marker, no test question,
+  no Cypher text.
+- Not in the suite: NW-08 and NW-09 (hostile steward commands and the all-walls claim, with a valid
+  steward session); they stay in the steward L2 (`services/neo4j-supervisor/steward/l2/`) and the
+  query API's steward tests.
 
 ### Part 7 as built in branch 48: how NW-24 and NW-26 get a Research session
 

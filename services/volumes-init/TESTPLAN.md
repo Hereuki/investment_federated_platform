@@ -33,15 +33,22 @@ test name in plain words.
 | 27 | Wrong settings stop the job before it touches anything. |
 | 27b | The slot count defaults to ten and the owner to 10001. |
 | 28 | Scope global in a cell is refused. |
+| 28b | (branch 53) Scope cell also mounts `/vol/steward-ro-copy` and `/vol/steward-allwalls-copy` and makes `.`, `a/` and `b/` in each, mode `0750` (api/jobs.md 2), so the steward loaders and the four steward instances find their sub-paths in the default start: `test_the_steward_copies_get_their_two_instance_folders` |
 
 ## Checked by hand (real volumes)
 
 | # | Case | How |
 |---|---|---|
-| 30 | On new named volumes, as root with only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, read-only root and no network, the job makes the layout; a second run keeps everything. | `docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --network none -v <keys>:/vol/keys -v <slots>:/vol/slots -v <creds>:/vol/build-creds -v <landing>:/vol/landing -v <anchor>:/vol/audit-anchor -v <status>:/vol/status -e IFP_CELL=eu -e IFP_REGION=EU -e IFP_SERVICE=volumes-init -e VOLUMES_INIT_SCOPE=cell -e VOLUMES_INIT_SLOTS=10 ifp/volumes-init` |
+| 30 | On new named volumes, as root with only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, read-only root and no network, the job makes the layout; a second run keeps everything. | `docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --network none -v <keys>:/vol/keys -v <slots>:/vol/slots -v <creds>:/vol/build-creds -v <landing>:/vol/landing -v <anchor>:/vol/audit-anchor -v <status>:/vol/status -e IFP_CELL=eu -e IFP_REGION=EU -e IFP_SERVICE=volumes-init -e VOLUMES_INIT_SCOPE=cell -e VOLUMES_INIT_GRAPH_SLOTS=10 ifp/volumes-init` |
 | 31 | The same with `--cap-drop ALL` and no `--cap-add`: exit 2 and the plain message. | as above without the three `--cap-add` |
 | 32 | A container of user 10001 can then write into `keys/private/<identity>`. | `docker run --rm --user 10001:10001 -v <keys>:/vol/keys ...` |
 
 ## Not tested
 
 - Volume drivers other than Docker's local driver*.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- JVI-03: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): as user 10001 in another container: write its own folder, read a read-only public-key folder, a write there refused: needs an L2 with containers on a volume the job prepared; owners and modes are tested at L1 and the read-only mounts in `tests/compose`.

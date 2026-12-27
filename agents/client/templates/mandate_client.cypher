@@ -1,5 +1,4 @@
-// The client behind one mandate and each contact at that client. The Cypher
-// form of mandate_client.rq.
+// The client behind one mandate and each contact at that client.
 MATCH (mandate:Mandate {id: $mandate})-[:GIVEN_BY]->(client:Client)<-[:CONTACT_FOR]-(contact:ClientContact)
 WHERE mandate.name IS NOT NULL
   AND client.name IS NOT NULL

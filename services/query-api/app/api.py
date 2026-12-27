@@ -13,13 +13,10 @@ Every path but health goes through the sequence of section 4, in its order:
      9  build                             POST /v1/builds/resolve; the build's credential file
     10  staleness                         latest only: published_at within max_build_age_hours
     11  policy                            opa, ifp/query/allow
-    12  identity probe                    SQL as the build's reader, then the SPARQL ASK on the slot
-                                          (a contract on Neo4j: the SQL form on staging only)
-    13  run                               the filled template on the build's slot (or its stored SQL,
-                                          QUERY_ENGINE=translated_sql); a contract on Neo4j
-                                          (QUERY_ENGINE_<CONTRACT>=neo4j): POST /v1/run on the
-                                          build's Neo4j slot, by template id, parameters bound;
-                                          a platform operation reads the build's tables (or catalog-api)
+    12  identity probe                    SQL as the build's reader, on the staging schema
+    13  run                               POST /v1/run on the build's Neo4j slot, by template id,
+                                          parameters bound; a platform operation reads the build's
+                                          tables (or catalog-api)
     14  restrictions                      the registry's restricted entities of step 9 (or its list)
     15  envelope                          shaped and signed (tokens.md 4)
     16  query.closed                      only then is the envelope returned
@@ -28,8 +25,8 @@ Every path but health goes through the sequence of section 4, in its order:
 written as call.refused, every failure from step 7 on as query.closed with outcome refused or
 error, so that each query.opened has its pair.
 
-Built in branch 45 (drawing 07): the engine switch per contract (app/engine.py), step 13 on a
-Neo4j slot (app/graph.py), the kinds traversal and algorithm with their budget
+Built in branch 45 (drawing 07): step 13 on a Neo4j slot (app/graph.py; since branch 54 the
+only engine, app/engine.py), the kinds traversal and algorithm with their budget
 (operation_budget_seconds; look-ups keep QUERY_TIMEOUT_SECONDS), the algorithm lock
 (app/algolock.py), the deny expansion sent as $deny for those two kinds only, 409
 derived_withheld for a build-time derived answer (FastRP) on a build that holds an entity
@@ -99,8 +96,6 @@ DERIVED_WITHHELD_MESSAGE = ("This answer is derived from the whole view, and the
 POLICY_KIND_OF_TEMPLATE = {"graph": "template", "traversal": "traversal", "algorithm": "algorithm"}
 # The marks of a derived fact (tokens.md 4.4): a query-time derived value, and embedding similarity.
 MARKS = ("derived", "model-derived")
-# The Ontop version of a template's engine field when its stored SQL does not name it (until 54).
-ONTOP_VERSION = "5.5.0"
 STOPPED_STATEMENT = {"budget": "Stopped at the budget, {n} steps reached.",
                      "node_cap": "Stopped at the node cap, {n} steps reached."}
 RELEASE_RETRY_FIRST_SECONDS, RELEASE_RETRY_MAX_SECONDS = 1.0, 30.0
@@ -135,7 +130,6 @@ class Runtime:
     session_client: object
     registry: clients.Registry
     policy: clients.Policy
-    slots: clients.Slots
     build_db: clients.BuildDb
     embedding: clients.Embedding | None = None
     catalog: clients.Catalog | None = None
@@ -144,17 +138,11 @@ class Runtime:
     tasks: list = field(default_factory=list)
     live_check: object = None  # async () -> bool; replaced in the tests
     live_db: object = None  # app.live.LiveDb, made at first use; replaced in the tests
-    # branch 45 (drawing 07): the engine of every served contract, and the Neo4j path
-    engines: dict = field(default_factory=dict)
+    # branch 45 (drawing 07): the Neo4j path
     graph_caps: dict | None = None
     graph_slots: object = None      # app.graph.GraphSlots
     algorithm_lock: object = None   # app.algolock.AlgorithmLock
     graph_calls: object = None      # app.calls.CallCounter
-
-
-class _SlotMoved(IfpError):
-    """The slot answered 409 build_identity_mismatch: it serves another build than the registry
-    named (a switch between step 9 and step 13). The request resolves once more."""
 
 
 # ------------------------------------------------------------------ small helpers
@@ -244,15 +232,6 @@ def marks_of_template(template: dict) -> list[str]:
     if template.get("kind") not in NEO4J_ONLY_KINDS:
         return []
     return ["derived", "model-derived"] if uses_embedding(template) else ["derived"]
-
-
-def ontop_engine(template: dict, build: dict) -> dict | None:
-    """The envelope's `engine` of an answer of an Ontop slot (until branch 54); null for the
-    stored SQL of the fall-back, which uses no slot."""
-    if not build.get("slot_identity"):
-        return None
-    version = (template.get("translated_sql") or {}).get("ontop_version") or ONTOP_VERSION
-    return {"name": "ontop", "version": version, "gds": None, "slot": build["slot_identity"], "seed": None}
 
 
 def graph_facts(template: dict, answer, envelope_id: str, build_facts, build: dict, resolved: dict):
@@ -387,7 +366,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 task.cancel()
             await asyncio.gather(*rt.tasks, return_exceptions=True)
             rt.tasks.clear()
-            for closer in (rt.audit.aclose, rt.registry.aclose, rt.policy.aclose, rt.slots.aclose,
+            for closer in (rt.audit.aclose, rt.registry.aclose, rt.policy.aclose,
                            getattr(rt.session_client, "aclose", None), getattr(rt.embedding, "aclose", None),
                            getattr(rt.catalog, "aclose", None), getattr(rt.graph_slots, "aclose", None),
                            getattr(rt.algorithm_lock, "aclose", None)):
@@ -432,9 +411,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
 
     # -------------------------------------------------------------- steps 9 to 13
 
-    async def resolve(session: SessionClaims, engine: str = "ontop") -> dict:
-        """Step 9: the build, its slot (its Ontop slot, or its Neo4j slot for a contract on
-        Neo4j) and the credential file."""
+    async def resolve(session: SessionClaims) -> dict:
+        """Step 9: the build and its Neo4j slot."""
         try:
             answer = await rt.registry.resolve(session.projection, session.wall_scope, session.tp)
         except clients.NoLiveBuild:
@@ -442,7 +420,7 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                 raise IfpError(409, "no_build_for_time_pair", clients.NO_BUILD_MESSAGE) from None
             raise clients.build_unavailable() from None
         build = answer["build"]
-        if build.get("graph_slot_no" if engine == "neo4j" else "slot_no") is None:
+        if build.get("slot_no") is None:
             raise clients.build_unavailable()
         return answer
 
@@ -489,19 +467,8 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         }
         return await rt.policy.decide(opa_input)
 
-    async def slot_call(build: dict, token: str, query: str, deadline: float) -> clients.SlotAnswer:
-        remaining = int(deadline - time.monotonic())
-        if remaining < 1:
-            raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE)
-        try:
-            return await rt.slots.sparql(build, token, query, remaining)
-        except IfpError as error:
-            if error.code == "build_identity_mismatch":
-                raise _SlotMoved(409, "build_identity_mismatch", clients.IDENTITY_MESSAGE) from None
-            raise
-
     async def run_graph(*, caller, session, token, contract, operation, template, parameters, state):
-        """Steps 9 to 13 for a template of a contract on Neo4j (api/query-api.md 4, 4.3, 4.4).
+        """Steps 9 to 13 for a template (api/query-api.md 4, 4.3, 4.4).
         Returns (resolved answer, build facts, the slot's answer).
 
         Step 12 is the SQL identity probe on the staging schema only (every compiled Cypher
@@ -511,14 +478,14 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         derived_withheld when the build's membership holds an entity restricted now, or has no
         record), and for an algorithm the cell's lock, released only after the supervisor's
         answer confirmed the end. A slot that serves another build is asked once more after a new
-        look-up, as on Ontop."""
+        look-up (a switch between the look-up and the run); a second mismatch is refused."""
         contract_doc = generated.contracts[contract]
         kind = template.get("kind", "graph")
         caps = rt.graph_caps or {}
         heavy = kind in NEO4J_ONLY_KINDS
         timeout = int(caps.get("graph_budget_seconds", 20)) if heavy else settings.query_timeout_seconds
         for attempt in (1, 2):
-            resolved = await resolve(session, "neo4j")                          # 9
+            resolved = await resolve(session)                                   # 9
             build = resolved["build"]
             state["build_id"] = build["build_id"]
             check_labels(build, session)
@@ -582,60 +549,14 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             return resolved, facts, answer
         raise alarm(state.get("build_id") or "", session, "slot")  # not reached
 
-    async def run_template(*, caller, session, token, contract, operation, template, parameters, state, deadline):
-        """Steps 9 to 13 for a template. Returns (resolved answer, build facts, bindings).
-        A slot that serves another build than the registry named is asked once more after a
-        new look-up (a switch between the look-up and the query); a second mismatch is refused."""
-        contract_doc = generated.contracts[contract]
-        for attempt in (1, 2):
-            resolved = await resolve(session)                                   # 9
-            build = resolved["build"]
-            state["build_id"] = build["build_id"]
-            check_labels(build, session)
-            creds = clients.read_credentials(settings.build_creds_dir, build["build_id"])
-            check_age(build, contract_doc, session)                             # 10
-            state["decision_id"] = None
-            try:
-                state["decision_id"] = await ask_policy(caller, session, contract, operation, "template", build,
-                                                        state.get("surface", "rest"))  # 11
-            except IfpError as error:
-                state["decision_id"] = getattr(error, "decision_id", None)
-                raise
-            expected = (build["build_id"], session.projection, session.wall_scope, session.region)
-            facts = await rt.build_db.read(creds, generated.probe["sql"])        # 12, SQL form
-            if facts.identity != [expected]:
-                raise alarm(build["build_id"], session, "sql")
-            platform = shaping.platform_values(*expected)
-            try:
-                if settings.query_engine == "translated_sql":
-                    values = dict(platform)
-                    values.update(parameters)
-                    bindings = await rt.build_db.run_translated(creds, template["translated_sql"], values)  # 13
-                else:
-                    ask = await slot_call(build, token, shaping.fill(generated.probe, {}, platform), deadline)  # 12
-                    if ask.document.get("boolean") is not True:
-                        raise alarm(build["build_id"], session, "sparql")
-                    answer = await slot_call(build, token, shaping.fill(template, parameters, platform), deadline)  # 13
-                    bindings = (answer.document.get("results") or {}).get("bindings")
-                    if not isinstance(bindings, list):
-                        raise clients.build_unavailable()
-            except _SlotMoved:
-                if attempt == 1:
-                    log_event("slot_moved_resolving_again", "warning", ids={"build_id": build["build_id"]})
-                    continue
-                raise alarm(build["build_id"], session, "slot") from None
-            return resolved, facts, bindings
-        raise alarm(state.get("build_id") or "", session, "slot")  # not reached
-
     # -------------------------------------------------------------- steps 9 to 13 of a platform operation
 
     async def build_and_probe(*, caller, session, contract, operation, state) -> tuple[dict, clients.BuildFacts, dict, tuple]:
         """Steps 9 to 12 for a platform operation that reads the build's tables (semantic_search,
         series_at): the build, its labels, the credential file, the age, the policy (kind
-        platform, with the build) and the SQL form of the identity probe. These operations do not
-        go through the slot, so the ASK form is not sent (4.1). The build resolves with the
-        contract's engine: a switched contract's build has a Neo4j slot and no Ontop slot."""
-        resolved = await resolve(session, rt.engines.get(contract, "ontop"))      # 9
+        platform, with the build) and the SQL form of the identity probe (4.1). These operations
+        do not go through the slot."""
+        resolved = await resolve(session)                                         # 9
         build = resolved["build"]
         state["build_id"] = build["build_id"]
         check_labels(build, session)
@@ -759,7 +680,6 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
         template = generated.templates.get((contract, operation)) if kind == "template" else None
         template_version = template["version"] if template is not None else "platform"
         template_kind = template.get("kind", "graph") if template is not None else None
-        engine = rt.engines.get(contract, "ontop") if template is not None else None
 
         opened = await rt.audit.opened(                                                       # 6
             "query.opened", session_token=token, ids={"operation": f"{contract}/{operation}"},
@@ -776,31 +696,24 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             if template is None:
                 check_platform_parameters(operation, parameters)
             envelope_id = ids.new_id("env")
-            # On Neo4j the slot's own limits end the call (a look-up QUERY_TIMEOUT_SECONDS, a
+            # The slot's own limits end the call (a look-up QUERY_TIMEOUT_SECONDS, a
             # traversal or algorithm caps.graph_budget_seconds); this side waits for the answer
             # that confirms it, at most that + 20 s (api/query-api.md 4.4), plus the steps around.
-            if engine == "neo4j":
+            if template is not None:
                 heavy = template_kind in NEO4J_ONLY_KINDS
                 slot_timeout = int((rt.graph_caps or {}).get("graph_budget_seconds", 20)) if heavy \
                     else settings.query_timeout_seconds
                 budget = slot_timeout + graph.CONFIRM_EXTRA_SECONDS + 10
             else:
                 budget = settings.query_timeout_seconds
-            deadline = started + budget
             try:
                 async with asyncio.timeout(budget):
-                    if template is not None and engine == "neo4j":
+                    if template is not None:
                         resolved, build_facts, answer = await run_graph(
                             caller=caller, session=session, token=token, contract=contract, operation=operation,
                             template=template, parameters=parameters, state=state)
                         result = {"kind": closed_kind, "resolved": resolved, "build_facts": build_facts,
                                   "answer": answer}
-                    elif template is not None:
-                        resolved, build_facts, bindings = await run_template(
-                            caller=caller, session=session, token=token, contract=contract, operation=operation,
-                            template=template, parameters=parameters, state=state, deadline=deadline)
-                        result = {"kind": "graph", "resolved": resolved, "build_facts": build_facts,
-                                  "bindings": bindings}
                     elif operation == "semantic_search":
                         result = await run_search(caller=caller, session=session, contract=contract,
                                                   parameters=parameters, state=state, envelope_id=envelope_id)
@@ -811,29 +724,18 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
                         result = await run_catalog(caller=caller, session=session, token=token, contract=contract,
                                                    parameters=parameters, state=state, envelope_id=envelope_id)
             except TimeoutError:
-                if engine == "neo4j":  # no answer confirmed the end in time (api/query-api.md 4.4)
+                if template is not None:  # no answer confirmed the end in time (api/query-api.md 4.4)
                     raise clients.build_unavailable() from None
                 raise IfpError(504, "query_timeout", clients.TIMEOUT_MESSAGE) from None
             resolved = result["resolved"]
             build = resolved["build"] if resolved is not None else None
             completion = None
-            if template is not None and engine == "neo4j":
+            if template is not None:
                 answer = result["answer"]
                 completion = answer.completion
                 envelope_engine = dict(answer.engine)
                 facts, truncated, entities = graph_facts(template, answer, envelope_id, result["build_facts"],
                                                          build, resolved)                 # 14 inside
-            elif template is not None:
-                try:
-                    facts, truncated, entities = shaping.shape_facts(
-                        template, result["bindings"], envelope_id, result["build_facts"].stamps, build["synthetic"])
-                except shaping.RowRefused as refused:
-                    log_event("total_row_refused", "error", ids={"build_id": build["build_id"]}, rule=str(refused))
-                    raise IfpError(500, "internal_error", INTERNAL_MESSAGE) from None
-                facts, entities = shaping.without_restricted(                                  # 14
-                    facts, entities, shaping.restricted_ids(resolved["restricted_entities"]), envelope_id)
-                envelope_engine = ontop_engine(template, build) if settings.query_engine != "translated_sql" else None
-                state["receipt"] = receipt_of(envelope_engine, None, None)
             else:
                 facts, truncated, entities = result["facts"], result["truncated"], result["entities"]
                 envelope_engine = None  # a platform operation uses no slot
@@ -871,8 +773,6 @@ def create_agents_app(rt: Runtime, *, start_tasks: bool = True) -> FastAPI:
             if error is not exc:
                 log_event("internal_error", "error", ids={"build_id": state["build_id"]},
                           exception=type(exc).__name__)
-            if type(error) is _SlotMoved:
-                error = clients.identity_mismatch()
             try:
                 await rt.audit.closed(opened, "query.closed", outcome=_outcome(error), reason_code=error.code,
                                       ids={"build_id": state["build_id"], "decision_id": state["decision_id"]},

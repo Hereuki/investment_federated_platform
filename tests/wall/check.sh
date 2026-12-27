@@ -134,15 +134,15 @@ fi
 if want 3; then
 title "3 refusals by the callee, the doors, the host"
 for cell in eu us; do
-  # The Ontop pool of the cell (until branch 54) is registry-api's REGISTRY_SLOT_COUNT: it shrinks
-  # with each agent's switch (topology.md 9.2), so the slots are read, not listed here.
-  ontop_slots="$(docker exec "$(container registry-api-$cell)" printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
+  # The slots of the cell: registry-api's REGISTRY_SLOT_COUNT (the one Neo4j pool, topology.md 9.2).
+  slot_count="$(docker exec "$(container registry-api-$cell)" printenv REGISTRY_SLOT_COUNT 2>/dev/null | tr -d '\r')"
   # shellcheck disable=SC2046
   in_view "$(container query-api-$cell)" $(key query-api $cell) -e IFP_SERVICE=query-api -e IFP_CELL=$cell \
-    -e ONTOP_SLOT_COUNT="${ontop_slots:-10}" -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
+    -e SLOT_COUNT="${slot_count:-10}" -- http ont 2>&1 | tr -d '\r' | tee -a "$ALL"
   # shellcheck disable=SC2046
-  in_view "$(container steward-query-$cell)" $(key steward-query $cell) -e IFP_SERVICE=steward-query -e IFP_CELL=$cell -- http ont-steward 2>&1 | tr -d '\r' | tee -a "$ALL"
-  in_view "$(container ontop-slot-02-$cell)" -e IFP_CELL=$cell -- http slot 2>&1 | tr -d '\r' | tee -a "$ALL"
+  in_view "$(container steward-query-$cell)" $(key steward-query $cell) -e IFP_SERVICE=steward-query -e IFP_CELL=$cell \
+    -- http ont-steward 2>&1 | tr -d '\r' | tee -a "$ALL"
+  in_view "$(container neo4j-slot-02-$cell)" -e IFP_CELL=$cell -- http slot 2>&1 | tr -d '\r' | tee -a "$ALL"
   in_view "$(container llm-gateway-$cell)" -e IFP_CELL=$cell -- http egress 2>&1 | tr -d '\r' | tee -a "$ALL"
   # shellcheck disable=SC2046
   in_view "$(container ask-service-$cell)" $(key portal $cell) -e IFP_SERVICE=portal -e IFP_CELL=$cell -- http portal 2>&1 | tr -d '\r' | tee -a "$ALL"
@@ -235,8 +235,8 @@ for cell in eu us; do
   search_db portal-db-$cell portal portal $cell
 done
 search_db identity-db keycloak identity eu
-# Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed). The table is searched
-# with every other table above; here its ids are judged by cell: by their residency in the cell's
+# Drawing 07 (from branch 44): the membership record (NW-19 / DBP-10 changed; REG-32 of
+# registry-api.md). The table is searched with every other table above; here its ids are judged by cell: by their residency in the cell's
 # record (every rec table with the columns id and residency, read only), not by the id's text, so
 # shared reference rows (residency GLOBAL) are not taken for the other cell's.
 for cell in eu us; do
@@ -256,6 +256,22 @@ for cell in eu us; do
   awk 'NR == FNR { if (!($1 in r)) r[$1] = $2; next } { print $1, (($1 in r) ? r[$1] : "-") }' \
       "$OUT/residency-$cell.txt" "$OUT/membership-$cell.txt" \
     | docker run --rm -i --network none "$IMAGE" python -m app neo4j membership "$cell" 2>&1 | tr -d '\r' | tee -a "$ALL"
+done
+# From branch 53 (default start): the two steward copies (NW-13, NW-14, NW-17; STL-15 of
+# steward-loader.md). Each steward instance
+# reads its own sub-path of its copy volume at /run/ifp/copy; its files (CSV and stamp.json) are read
+# as text with docker exec, as the stores above, and judged by copy. The instance's Neo4j password lives
+# in its memory only (per load), so the loaded database is not dumped: the instance loads exactly
+# these files and checks their row counts against stamp.json.
+for cell in eu us; do
+  for instance in a b allwalls-a allwalls-b; do
+    c="$(container neo4j-steward-$instance-$cell)"
+    [ -n "$c" ] || { say "      | neo4j-steward-$instance-$cell: no container (before branch 53)"; continue; }
+    case "$instance" in allwalls-*) copy=steward_allwalls ;; *) copy=steward_ro ;; esac
+    docker exec "$c" sh -c 'for f in /run/ifp/copy/copy/*; do [ -f "$f" ] || continue; echo "#file $(basename "$f") $(wc -c < "$f")"; cat "$f"; done' 2>/dev/null \
+      | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j steward "$cell" "neo4j-steward-$instance-$cell" "$copy" 2>&1 \
+      | tr -d '\r' | tee -a "$ALL"
+  done
 done
 
 fi
@@ -280,6 +296,17 @@ for c in $(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --f
   cell=${name##*-}
   docker exec "$c" sh -c 'for f in /slot/logs/*; do [ -f "$f" ] || continue; echo "#file $(basename "$f") $(wc -c < "$f")"; cat "$f"; done' 2>/dev/null \
     | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j logs "$cell" "$name" 2>&1 | tr -d '\r' | tee -a "$ALL"
+done
+# From branch 53 (default start): the log files inside every steward instance (NW-22): no query text,
+# no marker, no test question.
+for cell in eu us; do
+  for instance in a b allwalls-a allwalls-b; do
+    c="$(container neo4j-steward-$instance-$cell)"
+    [ -n "$c" ] || continue
+    docker exec "$c" sh -c 'for f in /slot/logs/*; do [ -f "$f" ] || continue; echo "#file $(basename "$f") $(wc -c < "$f")"; cat "$f"; done' 2>/dev/null \
+      | tr -d '\r' | docker run --rm -i --network none "$IMAGE" python -m app neo4j logs "$cell" "neo4j-steward-$instance-$cell" NW-22 2>&1 \
+      | tr -d '\r' | tee -a "$ALL"
+  done
 done
 docker run --rm -i --network none "$IMAGE" python -m app judge-logs "$PROJECT" < "$OUT/hits.txt" | tr -d '\r' | tee -a "$ALL"
 

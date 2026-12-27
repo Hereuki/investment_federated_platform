@@ -60,7 +60,9 @@ def test_ark01_every_operation_has_a_compiled_template_with_the_identity_check(o
     compiled = template(operation)
     assert compiled["contract"] == "risk" and compiled["operation"] == operation
     assert compiled["identity_check"] is True
-    assert "ifp:buildId {{_build_id}}" in compiled["sparql"] and "ifp:buildWallScope {{_wall_scope}}" in compiled["sparql"]
+    assert compiled["engines"] == ["neo4j"] and "sparql" not in compiled
+    assert compiled["cypher"].startswith("MATCH (_b:Build {buildId: $_build_id, projection: $_projection, "
+                                         "wallScope: $_wall_scope, region: $_region})")
     assert set(compiled["platform_slots"]) >= {"_build_id", "_projection", "_wall_scope", "_region"}
 
 

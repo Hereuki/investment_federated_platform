@@ -197,10 +197,6 @@ _COMPLETION = {"anyOf": [{"type": "null"}, {
 _ENGINE = {"anyOf": [
     {"type": "null"},
     {"additionalProperties": False,
-     "properties": {"gds": {"type": "null"}, "name": {"const": "ontop", "type": "string"},
-                    "seed": {"type": "null"}, "slot": {"type": "string"}, "version": {"type": "string"}},
-     "required": ["name", "version", "gds", "slot", "seed"], "type": "object"},
-    {"additionalProperties": False,
      "properties": {"gds": {"type": "string"}, "name": {"const": "neo4j", "type": "string"},
                     "seed": {"type": "integer"}, "slot": {"type": "string"}, "version": {"type": "string"}},
      "required": ["name", "version", "gds", "slot", "seed"], "type": "object"},

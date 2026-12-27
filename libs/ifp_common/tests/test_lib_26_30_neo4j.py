@@ -4,7 +4,7 @@
     LIB-27  templates.bind and templates.restore: the bound values on a Neo4j slot, the rows back
     LIB-28  envelope: kinds traversal and algorithm; completion, engine, marks (both forms valid)
     LIB-29  caps: one source, generated/policy/data.json
-    LIB-30  the slot session audience during its rename (ontop-slot and graph-slot)
+    LIB-30  the slot session audience graph-slot, and the window of the former name ontop-slot
 
 The ids continue docs/test-plans/shared-library.md (LIB-25 is the last there); branch 41 writes
 them into the plan (proposed ids: branch 41 added none for the library).
@@ -19,7 +19,8 @@ from conftest import KeyVolume, session_claims  # noqa: F401 - fixtures of conft
 from ifp_common import caps, decimals, templates
 from ifp_common.envelope import KINDS
 from ifp_common.errors import IfpError
-from ifp_common.session import SLOT_SESSION_AUDIENCES, sign_session_token, verify_session_token
+from ifp_common.session import (FORMER_SLOT_AUDIENCE_WINDOW_SECONDS, SLOT_SESSION_AUDIENCE, SLOT_SESSION_AUDIENCES,
+                                sign_session_token, slot_audience_check, verify_session_token)
 
 
 @pytest.fixture
@@ -242,9 +243,9 @@ def test_lib_29_a_missing_or_broken_file(tmp_path):
 # ------------------------------------------------------------------ LIB-30 the slot session audience
 
 
-def test_lib_30_a_slot_accepts_either_session_audience_during_the_rename(issuer, scopes, frozen_now):
+def test_lib_30_a_the_verifier_takes_either_slot_audience_name_and_hands_the_old_one_to_the_window(issuer, scopes, frozen_now):
     keyset = issuer.keyset()
-    assert SLOT_SESSION_AUDIENCES == ("ontop-slot", "graph-slot")
+    assert SLOT_SESSION_AUDIENCES == ("ontop-slot", "graph-slot") and SLOT_SESSION_AUDIENCE == "graph-slot"
     for audiences in (["query-api", "ontop-slot"], ["query-api", "graph-slot"], ["graph-slot", "ontop-slot"]):
         token = sign_session_token(session_claims(aud=audiences), scopes=scopes)
         assert verify_session_token(token, SLOT_SESSION_AUDIENCES, keyset, cell="eu").sid
@@ -259,3 +260,23 @@ def test_lib_30_a_slot_accepts_either_session_audience_during_the_rename(issuer,
     for broken in ((), ("",), [], None):
         with pytest.raises(IfpError):
             verify_session_token(graph_only, broken, keyset, cell="eu")
+
+
+def test_lib_30_b_the_former_slot_audience_only_within_900_seconds_of_the_supervisor_start(issuer, scopes, frozen_now):
+    # tokens.md 3.2: graph-slot always; ontop-slot without graph-slot only if exp <= start + 900.
+    keyset = issuer.keyset()
+    assert FORMER_SLOT_AUDIENCE_WINDOW_SECONDS == 900
+    old = verify_session_token(sign_session_token(session_claims(aud=["query-api", "ontop-slot"]), scopes=scopes),
+                               SLOT_SESSION_AUDIENCES, keyset, cell="eu")
+    new = verify_session_token(sign_session_token(session_claims(aud=["query-api", "graph-slot"]), scopes=scopes),
+                               SLOT_SESSION_AUDIENCES, keyset, cell="eu")
+    slot_audience_check(old, old.exp - 900)          # exp = start + 900: accepted
+    slot_audience_check(old, old.exp - 600)
+    with pytest.raises(IfpError) as refused:
+        slot_audience_check(old, old.exp - 901)      # exp = start + 901: refused
+    assert (refused.value.status, refused.value.code) == (403, "session_wrong_audience")
+    for start in (new.exp - 901, 0):
+        slot_audience_check(new, start)              # graph-slot is never held to the window
+    none = type("C", (), {"aud": ["query-api"], "exp": old.exp})()
+    with pytest.raises(IfpError):
+        slot_audience_check(none, old.exp)

@@ -11,8 +11,9 @@ It holds only state that changes while the platform runs:
 - **Builds**: which projection builds exist and which one is live for each projection, wall
   scope and time pair. A new build is switched in atomically: the old one stays live until the
   switch commits, and a switch needs the manifest with the "tests passed" report.
-- **Slots**: the Ontop slots of the cell (10), which build each one serves, and a generation
-  counter that goes up with every change.
+- **Slots**: the Neo4j slots of the cell (10, `neo4j-slot-01` to `neo4j-slot-10`; one pool from
+  branch 54), which build each one serves, and a generation counter that goes up with every
+  change.
 - **Build requests**: the queue the builder claims from, with the caps of the platform (three
   requested builds per person per day, one idle slot kept for standing builds).
 - **Restrictions** (the deny list): readable by the query API instances only; changed only with
@@ -66,9 +67,7 @@ Environment variables only, read through `ifp_common.settings` in `app/config.py
 | `IFP_PW_REGISTRY_OWNER` | secret text | Password of the role `registry_owner` (migrations only). | demo secret (tokens.md, section 7.1) |
 | `IFP_PW_REGISTRY_APP` | secret text | Password of the role `registry_app` (everything else). | demo secret (tokens.md, section 7.1) |
 | `AUDIT_URL` | text | Address of this cell's audit-service (`http://` or `https://`). | `http://audit-service-<cell>:8000` |
-| `REGISTRY_SLOT_COUNT` | whole number, optional | How many Ontop slots this cell has, 1 to 99. Default `10`. With one slot per standing build of each projection switched to Neo4j (`REGISTRY_ENGINE_<PROJECTION>=neo4j`; `both` does not count) it must equal `caps.slots_per_cell` of the policy data when that is given: the slots inside the cap (api/registry-api.md, 3). | `10` |
-| `REGISTRY_GRAPH_SLOT_COUNT` | whole number, optional | From branch 44 (drawing 07): how many Neo4j slots this cell has, 0 to 99; rows of `reg.slot` with pool `neo4j`. Default `0`. Goes in branch 54. | `2` |
-| `REGISTRY_ENGINE_<PROJECTION>` | `ontop`, `both` or `neo4j`, optional | From branch 44: the pools a build of the projection is published to (`RESEARCH`, `RISK`, `CLIENT`, `TRADING`, `OPS`). Default `ontop`. `both` or `neo4j` without a Neo4j pool, or another word, stops the start. Goes in branch 54. | `ontop` |
+| `REGISTRY_SLOT_COUNT` | whole number, optional | How many Neo4j slots this cell has, 1 to 99. Default `10`. It must equal `caps.slots_per_cell` of the policy data when that is given: every slot is inside the cap (api/registry-api.md, 3). `REGISTRY_GRAPH_SLOT_COUNT` and `REGISTRY_ENGINE_<PROJECTION>` of branches 44 to 53 are gone (branch 54). | `10` |
 
 ## API
 

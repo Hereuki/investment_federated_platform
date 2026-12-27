@@ -567,7 +567,7 @@ service sends are stated in that service's own contract.
 | `run.closed` | `llm-gateway` | A | `pair_of` | `status`, `steps`, `envelope_count`, `citation_count`, `unresolved_citations` | - |
 | `model.call.opened` | `llm-gateway` | A+S | `decision_id` | `step_no`, `route`, `backend`, `model`, `rule`, `data_resident`, `data_synthetic`, `cell_synthetic_demo`, `envelope_count` | `prompt` (json) |
 | `model.call.closed` | `llm-gateway` | A | `pair_of` | `step_no`, `stop_reason`, `answered_by_model`, `input_tokens`, `output_tokens`, `duration_ms`, `vendor_status`, `vendor_error_type` | `response` (json) |
-| `query.opened` | a query API instance | A+S | `operation` | `surface`, `caller`, `instance`; for a steward query `kind` (`steward_sparql` until branch 54, or `steward_cypher`) | `parameters` (json): the request body; for a steward query its text (SPARQL until branch 54, or Cypher), which goes nowhere else |
+| `query.opened` | a query API instance | A+S | `operation` | `surface`, `caller`, `instance`; for a steward query `kind` `steward_cypher` | `parameters` (json): the request body; for a steward query its Cypher text, which goes nowhere else |
 | `query.closed` | a query API instance | A | `pair_of`; `build_id`, `decision_id` (added here, see 4.4) | `envelope_id` (null when none was made), `kind`, `fact_count`, `truncated`, `template_version`, `duration_ms`, `standing_restriction_notice`; from branch 45 also `engine`, `engine_version`, `gds_version`, `slot_identity`, `seed`, `completion_state`, `steps_reached`, `caps` (object: `budget_seconds`, `node_cap`, `size_rule`) (`api/query-api.md`, section 10) | `envelope` (json), with the data subjects in `subjects` |
 | `answer.filed` | itself (5.2) | | | `envelope_ids`, `question_ref`, and the request's `fields` | `answer` |
 | `answer.reopened` | itself (5.4), with `stage` = `released`; and `ask-service` (A+S), with what the person was shown | A+S | - | itself: `answer_ref`, `purpose`, `stage`. `ask-service`: `answer_ref`, `state` | - |
@@ -741,7 +741,7 @@ It opens the file in append mode only and never truncates or rewrites it.
 - (Branch 41, drawing 07) The receipt shows how each envelope was computed (engine, versions,
   slot, seed, caps, steps, complete or stopped), read from the `fields` of `query.closed`; the
   `caps` object stays within the three levels of 4.2. The Cypher text of a steward query is a
-  payload of `query.opened`, as SPARQL is (until branch 54).
+  payload of `query.opened`.
 - (Branch 41) The registry's membership record (the entity ids of each build) is not in the
   audit trail and never in an event: it is kept by `registry-api` as long as this trail keeps the
   build's envelopes (left-out items 1 and 6), so erasure must cover both stores.

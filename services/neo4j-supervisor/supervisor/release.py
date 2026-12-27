@@ -144,7 +144,7 @@ def load_template(path: str, contract: str, operation: str) -> Template | None:
         return None
     engines = doc.get("engines") if isinstance(doc, dict) else None
     if not isinstance(engines, list) or "neo4j" not in engines:
-        return None                       # an Ontop-only template (until branch 54)
+        return None                       # a template without a Neo4j form
     kind = doc.get("kind", "graph")
     parameters = []
     for p in doc.get("cypher_parameters") or []:

@@ -250,7 +250,8 @@ class Conf(unittest.TestCase):
 
 class SetPasswordTest(unittest.TestCase):
     def test_a_password_that_starts_with_a_dash_follows_the_end_of_options(self):
-        """token_urlsafe can start a password with "-": neo4j-admin would read it as an option
+        """ONT-88 (steward half; the slot half: tests/test_supervisor.py, LoadSequence).
+        token_urlsafe can start a password with "-": neo4j-admin would read it as an option
         (usage text, exit 64), so the password always follows "--" (found at the integration gate,
         on the slot supervisor's identical call)."""
         import subprocess
@@ -270,6 +271,30 @@ class SetPasswordTest(unittest.TestCase):
                                    import_heap_mb=256, admin_bin="neo4j-admin")
             process.set_password("-Abc_def")
         self.assertEqual(seen, [["neo4j-admin", "dbms", "set-initial-password", "--", "-Abc_def"]])
+
+
+class DriverTest(unittest.TestCase):
+    def test_the_driver_asks_for_no_server_notifications(self):
+        """The branch 54 gate (JWL-08): the stamp check every NEO4J_CHECK_SECONDS names labels a copy
+        may not hold, and the driver logged each server notification as a warning after the banner.
+        The driver is opened as the slot's supervisor opens it: notifications off."""
+        import sys
+        import types
+        from unittest import mock
+
+        from steward import instance
+
+        seen = {}
+
+        def driver(uri, **kwargs):
+            seen.update(kwargs, uri=uri)
+            return object()
+
+        fake = types.SimpleNamespace(GraphDatabase=types.SimpleNamespace(driver=driver))
+        with mock.patch.dict(sys.modules, {"neo4j": fake}):
+            instance.default_driver("pw")
+        self.assertEqual(seen["notifications_min_severity"], "OFF")
+        self.assertEqual(seen["uri"], "bolt://127.0.0.1:7687")
 
 
 if __name__ == "__main__":

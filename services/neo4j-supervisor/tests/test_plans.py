@@ -61,6 +61,8 @@ class Plans(PlanCase):
         self.assertEqual(body["plan"], {"sha256": compiled["plan_sha256"], "cypher_sha256": compiled["cypher_sha256"],
                                         "cypher": compiled["cypher"]})
         self.assertTrue(body["ended_confirmed"])
+        self.assertEqual(response.headers["x-ifp-slot-generation"], "1")
+        self.assertEqual(int(response.headers["content-length"]), len(response.content))   # the whole body
         self.assertIn(("explain", compiled["cypher"]), self.sup.server.events)
 
     def test_ont91_bodies_refused_before_compilation(self):

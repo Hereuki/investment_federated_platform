@@ -63,7 +63,7 @@ def test_llm_35_a_guided_run_that_looked_nothing_up_falls_back(gw):
     assert request["operation"] == "query_plan"
     assert request["parameters"] == {"start": {"class": "Issuer"}, "limit": 50}
     prompt = prompt_of(gw)
-    assert [t["name"] for t in prompt["tools"]] == ["semantic_search", "query_plan"]
+    assert [t["name"] for t in prompt["tools"]] == ["query_plan", "semantic_search"]
     texts = [b.get("text") for m in prompt["messages"] for b in m["content"] if isinstance(b, dict)]
     assert FALLBACK_NOTE in texts
     assert gw.run(claims).fallback is True and gw.run(claims).mode == "model"
@@ -88,8 +88,8 @@ def test_llm_36_the_candidates_at_open(make_gateway):
     token, claims, response = opened(gw, candidates=["portfolio_overview", "holding_totals"])
     assert response.status_code == 201
     gw.step(token, claims)
-    assert [t["name"] for t in prompt_of(gw)["tools"]] == ["portfolio_overview", "holding_totals", "semantic_search",
-                                                          "query_plan"]
+    # holding_totals counts and the question asks no count: not offered (the next test)
+    assert [t["name"] for t in prompt_of(gw)["tools"]] == ["query_plan", "portfolio_overview", "semantic_search"]
 
 
 def test_llm_37_a_plans_envelope_is_answered_from_its_facts(gw):
@@ -174,6 +174,19 @@ def test_llm_40_a_tool_that_is_not_offered_is_not_accepted(gw):
     assert _unusable(run, output) == "an operation that is not in the contract was asked for"
 
 
+def test_llm_36_a_counting_candidate_only_for_a_question_that_asks_a_count(make_gateway):
+    gw = make_gateway()
+    run_counts = gw.rt.release.agents["risk"].counts
+    assert "holding_totals" in run_counts and "portfolio_overview" not in run_counts
+    for question, offered in (("List all the holdings", ["query_plan", "portfolio_overview", "semantic_search"]),
+                              ("How many holdings are there?", ["query_plan", "holding_totals", "portfolio_overview",
+                                                                "semantic_search"])):
+        token, claims, response = opened(gw, question=question, candidates=["holding_totals", "portfolio_overview"])
+        assert response.status_code == 201
+        gw.step(token, claims)
+        assert [t["name"] for t in prompt_of(gw)["tools"]] == offered, question
+
+
 @pytest.mark.parametrize("mode", ["model"])
 def test_no_fallback_in_model_mode(make_gateway, mode):
     gw = make_gateway(LOCAL_PLAN_MODE=mode)
@@ -182,3 +195,23 @@ def test_no_fallback_in_model_mode(make_gateway, mode):
     assert gw.run(claims).fallback is False
     assert step["kind"] in ("refused", "tool_requests")
     assert error_code(gw.answer(token, claims)) is None
+
+
+def test_llm_40_the_plan_schema_can_be_checked(gw):
+    """The gateway's own check (app/schema.py) knows the plan schema's keywords (items, minItems,
+    maxItems): a good plan fits; ids beyond the limit, a filter with an unknown key and an unknown
+    class are refused; a keyword it does not know still refuses everything."""
+    from app import schema
+
+    tool = gw.rt.release.agents["research"].tool("query_plan")
+    good = {"start": {"class": "Issuer", "ids": ["ISS-GL-0001"], "where": []},
+            "follow": [{"class": "SectorNode", "relation": "classifiedAs",
+                        "where": [{"property": "name", "op": "contains", "value": "Energy"}]}],
+            "return": "start", "sort": {"property": "name", "order": "asc"}, "limit": 20}
+    assert schema.check(good, tool.input_schema) is None
+    assert schema.check({"start": {"class": "Issuer", "ids": [f"ISS-{i}" for i in range(21)]}},
+                        tool.input_schema) is not None
+    assert schema.check({"start": {"class": "Issuer", "where": [{"property": "name", "op": "eq", "value": "x",
+                                                                  "extra": 1}]}}, tool.input_schema) is not None
+    assert schema.check({"start": {"class": "Fund"}}, tool.input_schema) is not None
+    assert schema.check([1], {"type": "array", "uniqueItems": True}) == "parameters: the schema cannot be checked"

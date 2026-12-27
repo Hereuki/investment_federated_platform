@@ -31,14 +31,18 @@ from app.generated import AgentFiles
 STATUSES = ("open", "final", "refused", "failed", "cancelled")
 NOTHING_FOUND = "Nothing was found in this view."
 PLAN_TOOL = "query_plan"
+# A question that asks for a count (branch 56b): only then is a counting operation a candidate.
+COUNT_WORDS = re.compile(r"\b(how many|count|counts|counting|number of|total)\b", re.IGNORECASE)
 SEARCH_TOOL = "semantic_search"
 # The note a model is shown when a guided run falls back to model steps (docs/contracts/query-plans.md,
 # api/llm-gateway.md 5.4; branch 56b). Fixed text: never the question, never a value.
 FALLBACK_NOTE = (
-    "No approved operation was chosen for this question by its words. If one of the listed operations "
-    "answers the question exactly, call it. Otherwise call query_plan with a plan that uses only the listed "
-    "classes, relations and properties. Ids of entities come from earlier facts or from semantic_search. "
-    "Then answer from the facts only, citing them."
+    "No approved operation was chosen for this question by its words. Call one of the other listed "
+    "operations only if its result is exactly what the question asks: a count answers only a question "
+    "that asks how many, a profile only a question about one named entity. To list, filter, rank or "
+    "compare things, call query_plan with a plan that uses only the listed classes, relations and "
+    "properties. Ids of entities come from earlier facts or from semantic_search. Then answer from the "
+    "facts only, citing them."
 )
 _REF = re.compile(r" ?\[F(\d+)\]")
 
@@ -221,7 +225,9 @@ class Run:
             # so the model answers from the facts it has (api/llm-gateway.md 5.4).
             if self.fallback_steps_left() <= 1:
                 return []
-            names = list(dict.fromkeys(list(self.candidates) + [SEARCH_TOOL, PLAN_TOOL]))
+            asks_count = COUNT_WORDS.search(self.question) is not None
+            candidates = [name for name in self.candidates if asks_count or name not in self.agent.counts]
+            names = list(dict.fromkeys([PLAN_TOOL] + candidates + [SEARCH_TOOL]))
             by_name = {tool.name: tool for tool in self.agent.tools}
             return [by_name[name].as_listed() for name in names if name in by_name]
         if self.route.plan_mode != "model":

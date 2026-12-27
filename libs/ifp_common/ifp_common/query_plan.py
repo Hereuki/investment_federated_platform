@@ -173,12 +173,34 @@ def tool_schema(vocab: dict) -> dict:
     }
 
 
+def _examples(vocab: dict) -> str:
+    """Two or three worked examples in the contract's own words (small models copy examples well):
+    every thing of the class with the most relations; those linked to a named thing; a count."""
+    classes, relations = vocab["classes"], vocab["relations"]
+    if not classes:
+        return ""
+    degree = {name: sum(1 for r in relations.values() if name in (r["from"], r["to"])) for name in classes}
+    main = sorted(classes, key=lambda c: (-degree[c], c))[0]
+    out = [f' All {main} things: {{"start": {{"class": "{main}"}}}}.']
+    for rel_name, rel in sorted(relations.items()):
+        if rel["from"] == rel["to"]:
+            continue
+        other = rel["to"] if rel["from"] == main else rel["from"] if rel["to"] == main else None
+        if other and classes[other].get("name"):
+            out.append(f' {main} things linked to a {other} whose name contains a word: {{"start": {{"class": '
+                       f'"{main}"}}, "follow": [{{"relation": "{rel_name}", "class": "{other}", "where": '
+                       f'[{{"property": "name", "op": "contains", "value": "<word>"}}]}}], "return": "start"}}.')
+            break
+    out.append(f' How many {main} things: {{"start": {{"class": "{main}"}}, "count": true}}.')
+    return " Examples:" + "".join(out)
+
+
 def tool_description(vocab: dict) -> str:
-    """One compact text: what the tool does, then the words a plan may use."""
+    """One compact text: what the tool does, worked examples, then the words a plan may use."""
     parts = ["Build a read-only query of this view when no other operation answers the question. Start at a "
-             "class (optionally ids from an earlier step, filters), follow relations, return the start or last "
-             "node with properties (Class.property for another node of the plan), optionally count, sort, limit. "
-             "Classes:"]
+             "class (with filters; with ids only when an earlier fact gave them, never invented), follow "
+             "relations, return the start or last node with properties (Class.property for another node of the "
+             "plan), optionally count, sort, limit." + _examples(vocab) + " Classes:"]
     for name, spec in sorted(vocab["classes"].items()):
         parts.append(f" {name}({', '.join(['id'] + sorted(spec['properties']))});")
     parts.append(" Relations (from -> to; follow it 'out' from 'from', 'in' from 'to'):")

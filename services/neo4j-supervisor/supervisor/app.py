@@ -273,7 +273,9 @@ def build_app(settings: Settings, manager: Manager, release: Release,
             content = json.loads(response.body)
             content["plan"] = {"sha256": compiled["plan_sha256"], "cypher_sha256": compiled["cypher_sha256"],
                                "cypher": compiled["cypher"]}
-            return JSONResponse(content=content, headers=dict(response.headers))
+            # Only the generation header: the inner response's content-length is that of the smaller body.
+            return JSONResponse(content=content,
+                                headers={"X-IFP-Slot-Generation": response.headers["x-ifp-slot-generation"]})
         return response
 
     async def execute(template, body: dict, session: SessionClaims, timeout: int, snap: dict, caller: Caller):

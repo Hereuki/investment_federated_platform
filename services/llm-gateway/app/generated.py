@@ -83,6 +83,9 @@ class AgentFiles:
     instructions_sha256: str | None
     registered: bool  # the instructions and the tool list equal their release fingerprints
     tools: list[Tool] = field(default_factory=list)
+    # The operations that count (aggregate templates, or "count" in the name): offered as a candidate
+    # in a guided run's fallback only when the question asks for a count (branch 56b).
+    counts: frozenset = frozenset()
 
     def tool(self, name: str) -> Tool | None:
         for tool in self.tools:
@@ -149,10 +152,14 @@ class Release:
             contract_raw = _read(os.path.join(folder, "contracts", f"{agent}.json"))
             tools_raw = _read(os.path.join(folder, "mcp", f"{agent}.tools.json"))
             text_raw = _read(os.path.join(folder, "instructions", f"{agent}.md"))
-            contract_name, tools = agent, []
+            contract_name, tools, counts = agent, [], frozenset()
             try:
                 if contract_raw is not None:
-                    contract_name = json.loads(contract_raw.decode("utf-8")).get("contract", agent)
+                    compiled = json.loads(contract_raw.decode("utf-8"))
+                    contract_name = compiled.get("contract", agent)
+                    counts = frozenset(op["name"] for op in compiled.get("operations") or []
+                                       if isinstance(op, dict) and isinstance(op.get("name"), str)
+                                       and (op.get("aggregate") is True or "count" in op["name"]))
                 if tools_raw is not None:
                     listed = json.loads(tools_raw.decode("utf-8"))
                     tools = [Tool(item["name"], item["description"], item["inputSchema"]) for item in listed["tools"]]
@@ -169,7 +176,7 @@ class Release:
             agents[agent] = AgentFiles(
                 agent=agent, contract=contract_name,
                 instructions=text_raw.decode("utf-8", errors="strict") if text_raw is not None else None,
-                instructions_sha256=sha, registered=registered, tools=tools)
+                instructions_sha256=sha, registered=registered, tools=tools, counts=counts)
         raw_steps = ((policy.get("ifp") or policy).get("caps") or {}).get("query_plan_steps", 0) \
             if isinstance(policy, dict) else 0
         plan_steps = raw_steps if isinstance(raw_steps, int) and not isinstance(raw_steps, bool) and 0 <= raw_steps <= 6 else 0

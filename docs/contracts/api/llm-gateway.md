@@ -177,9 +177,13 @@ A `guided` run whose agent looked nothing up used to end refused, `no_approved_q
 session's contract lists `query_plan` and `caps.query_plan_steps` is above 0, the step that would
 refuse starts the **fallback** instead: the run is answered as in `model` mode for at most
 `caps.query_plan_steps` model steps. The model is shown the fixed note `FALLBACK_NOTE` after the
-question and offered only: the candidates given at open (`candidates`, at most three operations
-of the contract ranked by ask-service, `api/ask-service.md` 6.1), `semantic_search` and
-`query_plan` (`docs/contracts/query-plans.md`). On the local route the first fallback step is sent
+question (an approved operation only when its result is exactly what is asked: a count only for
+"how many", a profile only for one named entity; anything else a plan) and offered only, in this
+order: `query_plan`, the candidates given at open (`candidates`, at most three operations
+of the contract ranked by ask-service, `api/ask-service.md` 6.1; an operation that counts, an
+aggregate template or one with "count" in its name, only when the question asks for a count:
+"how many", "count", "number of", "total") and `semantic_search`
+(`docs/contracts/query-plans.md`). On the local route the first fallback step is sent
 with `tool_choice: "required"`, so the server's grammar holds the reply to the listed schemas; the
 last fallback step offers no tool, so the model answers from the facts it has. A tool result of
 `plan_invalid` is shown as `the operation was refused: plan_invalid (<reason>)` with the reason

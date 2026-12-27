@@ -815,6 +815,9 @@ Written by `projection-builder` to `/run/ifp/slots/neo4j-slot-<nn>/assignment.js
 the same sub-path, the builder writes the folder `export/`: the build's staging tables
 exported as CSV (read as `r_<hex>` after the lock, sorted by id, `generated/builder/<projection>.export.json`).
 The builder deletes `export/` after load step 7 or on failure (`api/neo4j-supervisor.md`).
+The assignment stays as it is after that: a restart of the slot's container finds `export/` absent
+and resumes the build from the slot's data volume when the supervisor's resume marker names this
+assignment (`api/neo4j-supervisor.md`, section 5); the builder never writes the export again for it.
 
 ```json
 {

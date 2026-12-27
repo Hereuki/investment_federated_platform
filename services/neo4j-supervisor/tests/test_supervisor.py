@@ -1,6 +1,6 @@
 """L1 tests of the Neo4j supervisor, slot mode (docs/test-plans/neo4j-supervisor.md, the L1 cases
 of branch 42: ONT-01 to ONT-04, ONT-06 to ONT-09, ONT-24, ONT-26 to ONT-29, ONT-39, ONT-41,
-ONT-42, ONT-45 (the window of the former slot audience), ONT-46; and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
+ONT-42, ONT-45 (the window of the former slot audience), ONT-46, ONT-89 (a restart of the container); and the L1 halves of ONT-32 and ONT-38, whose L2 form needs a test hook).
 
     python -m unittest discover -s /opt/ifp/tests -t /opt/ifp -v      (run by the test stage)
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -888,6 +889,143 @@ class Health(SlotCase):
             self.assertNotIn(secret, status.text)
         for line in text.splitlines():
             json.loads(line)
+
+
+# ---------------------------------------------------------------- a restart of the container: ONT-89
+
+
+class Resume(SlotCase):
+    """A restart of the container while a build is ready (CPS-27, found by the branch 54 gate):
+    the builder has deleted export/ after step 7; the first generation seen after the start is
+    resumed from the data volume when the resume marker names it exactly."""
+
+    def marker(self) -> str:
+        return os.path.join(self.sup.data_dir, "resume.json")
+
+    def served_then_restarted(self, *, remove_export: bool = True):
+        self.serve_a()
+        if remove_export:
+            shutil.rmtree(os.path.join(self.sup.slot_dir, "export"))   # the builder's step 9n
+        self.sup.restart_container()
+
+    def test_ont89_the_marker_is_written_after_step_7_with_the_six_values_and_no_password(self):
+        self.serve_a()
+        with open(self.marker(), encoding="utf-8") as handle:
+            text = handle.read()
+        with open(os.path.join(self.sup.slot_dir, "assignment.json"), encoding="utf-8") as handle:
+            sha = json.load(handle)["export"]["manifest_sha256"]
+        self.assertEqual(json.loads(text), {"version": 1, "generation": 1, "build_id": BUILD_A, "projection": "risk",
+                                            "wall_scope": "eu-m001", "region": "EU", "manifest_sha256": sha})
+        self.assertNotIn(PASSWORD, text)
+        self.assertEqual(os.stat(self.marker()).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.exists(os.path.join(self.sup.slot_dir, "resume.json")))
+
+    def test_ont89_a_restart_with_the_marker_and_no_export_resumes_without_an_import(self):
+        self.served_then_restarted()
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["load_step"], snap["generation"], snap["build_id"]), ("ready", 7, 1, BUILD_A))
+        self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 1))
+        self.assertIn("\nserver.databases.read_only=neo4j", self.sup.runs()[-1]["conf"])
+        self.assertEqual([e[0] for e in self.sup.server.events], ["connect", "check"])   # the :Build check ran
+        resumed = [json.loads(line) for line in log.getvalue().splitlines() if '"slot_resumed"' in line]
+        self.assertEqual(len(resumed), 1)
+        self.assertNotIn(PASSWORD, log.getvalue())
+        self.assertNotIn("BUILDNODE", log.getvalue())
+        self.assertEqual(self.sup.client.get("/readyz").status_code, 200)
+        response = self.sup.query()
+        self.assertEqual((response.status_code, response.json()["rows"][0][0]), (200, BUILD_A))
+        self.assertTrue(os.path.isfile(self.marker()))
+
+    def test_ont89_no_marker_stays_assignment_invalid(self):
+        self.served_then_restarted()
+        os.remove(self.marker())
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        self.assertIn('"export_files"', log.getvalue())
+        self.assertNotIn('"slot_resumed"', log.getvalue())
+        self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 0))
+        self.assertEqual(self.sup.client.get("/readyz").json()["checks"], {"assignment": False, "endpoint": False})
+
+    def test_ont89_a_marker_for_another_build_generation_or_manifest_stays_assignment_invalid(self):
+        for name, change in (("build_id", BUILD_B), ("generation", 2), ("manifest_sha256", "1" * 64),
+                             ("wall_scope", "eu-m002")):
+            with self.subTest(name):
+                self.sup.close()
+                self.sup = Supervisor(self.env)
+                self.addCleanup(self.sup.close)
+                self.served_then_restarted()
+                with open(self.marker(), encoding="utf-8") as handle:
+                    document = json.load(handle)
+                document[name] = change
+                with open(self.marker(), "w", encoding="utf-8") as handle:
+                    json.dump(document, handle)
+                self.sup.manager.step()
+                self.assertEqual(self.sup.manager.state, "assignment_invalid", name)
+                self.assertEqual((self.sup.process.imports, self.sup.process.starts), (0, 0), name)
+                self.assertFalse(os.path.exists(self.marker()), name)   # the volume emptied, as today
+
+    def test_ont89_an_export_present_but_wrong_is_not_resumed(self):
+        self.served_then_restarted(remove_export=False)
+        with open(os.path.join(self.sup.slot_dir, "export", "nodes_Fund.csv"), "a") as handle:
+            handle.write("tampered\n")
+        with support.captured_stdout() as log:
+            self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+        self.assertIn('"export_file_sha256"', log.getvalue())
+        self.assertNotIn('"slot_resumed"', log.getvalue())
+        self.assertEqual(self.sup.process.starts, 0)
+        # an empty export/ is present too: not resumed
+        self.sup.close()
+        self.sup = Supervisor(self.env)
+        self.addCleanup(self.sup.close)
+        self.served_then_restarted()
+        os.makedirs(os.path.join(self.sup.slot_dir, "export"))
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.process.starts), ("assignment_invalid", 0))
+
+    def test_ont89_a_resume_whose_build_check_fails_is_failed_and_not_started_again(self):
+        self.served_then_restarted()
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.manager.step()
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["reason"]), ("failed", "build_check_failed"))
+        self.assertIsNone(self.sup.process.process)
+        self.assertEqual(self.sup.process.imports, 0)
+        self.assertFalse(os.path.exists(self.marker()))
+        self.assertEqual(code(self.sup.query()), "slot_not_ready")
+        time.sleep(1.1)
+        self.sup.manager.step()
+        self.assertEqual((self.sup.manager.state, self.sup.process.starts), ("failed", 1))
+
+    def test_ont89_a_new_generation_after_a_resume_loads_normally_and_replaces_the_marker(self):
+        self.served_then_restarted()
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "ready")
+        self.sup.server.identity = [[BUILD_B, "risk", "eu-m001", "EU", AS_OF, support.KNOWN_AT]]
+        self.sup.assign(assignment_doc(2, BUILD_B))
+        snap = self.sup.manager.snapshot()
+        self.assertEqual((snap["state"], snap["generation"], snap["build_id"]), ("ready", 2, BUILD_B))
+        self.assertEqual(self.sup.process.imports, 1)
+        with open(self.marker(), encoding="utf-8") as handle:
+            document = json.load(handle)
+        self.assertEqual((document["generation"], document["build_id"]), (2, BUILD_B))
+        # a later generation with export/ absent is never resumed: only the first after a start
+        shutil.rmtree(os.path.join(self.sup.slot_dir, "export"))
+        support.write_assignment(self.sup.slot_dir, dict(assignment_doc(3, BUILD_B), export={
+            "folder": "export", "manifest_sha256": document["manifest_sha256"]}))
+        self.sup.manager.step()
+        self.assertEqual(self.sup.manager.state, "assignment_invalid")
+
+    def test_ont89_going_idle_removes_the_marker(self):
+        self.serve_a()
+        self.assertTrue(os.path.isfile(self.marker()))
+        self.sup.assign(assignment_doc(2, state="idle"))
+        self.assertEqual(self.sup.manager.state, "idle")
+        self.assertFalse(os.path.exists(self.marker()))
+        self.assertEqual(os.listdir(self.sup.data_dir), [])
 
 
 # ---------------------------------------------------------------- settings, processors, start and stop: ONT-46

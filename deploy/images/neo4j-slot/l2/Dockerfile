@@ -8,5 +8,6 @@ USER root
 RUN mkdir -p /keys /slots /slotdata /run/ifp/slots && chown 10001:10001 /keys /slots /slotdata /run/ifp/slots
 COPY deploy/images/neo4j-slot/l2/templates/ /opt/ifp/generated/templates/
 COPY deploy/images/neo4j-slot/l2/builder/ /opt/ifp/generated/builder/
-COPY deploy/images/neo4j-slot/l2/l2lib.py deploy/images/neo4j-slot/l2/test_l2.py deploy/images/neo4j-slot/l2/ont45.py /opt/ifp/l2/
+COPY deploy/images/neo4j-slot/l2/l2lib.py deploy/images/neo4j-slot/l2/test_l2.py deploy/images/neo4j-slot/l2/ont45.py \
+     deploy/images/neo4j-slot/l2/ont89.py /opt/ifp/l2/
 USER 10001:10001

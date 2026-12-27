@@ -40,7 +40,8 @@ build python-base agent-runtime`, or `--build-context ifp/agent-runtime=docker-i
 docker build -f agents/research/Dockerfile -t ifp/agent-research .
 docker build -f agents/research/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .   # L1
 docker build --target test -f compiler/Dockerfile .                 # ARS-01 in full (the compiler)
-docker build -f tests/semantics/Dockerfile --target test .          # ARS-02 in full (templates on fixture tables)
+docker build -f tests/semantics/Dockerfile --target test .          # the .yaml and the Cypher rules
+sh tests/parity/research/run_l2.sh <builds folder>                  # ARS-02 in full (L2: every template on Neo4j against the expected answers)
 sh agents/_runtime/checks/teams/l3.sh                               # L3: the image test, a run through the real container
 COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh   # L4 on the running platform
 ```

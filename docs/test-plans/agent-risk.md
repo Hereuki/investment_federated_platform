@@ -32,7 +32,7 @@ source for the other operations.
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | ARK-01 | L1 | Compile the contract, spec and templates (`compiler` test target) | They compile; every term exists in the ontology; every template carries the compiler-inserted identity check | fix D1, compatibility gate |
-| ARK-02 | L1 | Each template against the SQL-computed expected answer on fixture tables | Equal results | risk 1 |
+| ARK-02 | L2 | Each template against its expected answer: the parity suite (`tests/parity/`) runs it on Neo4j over a fixed build (owner, 27 Dec 2026: proven at L2; the L1 check ran through the engine branch 54 removed; from branch 56 the expected answers are computed in SQL) | Equal | risk 1 |
 | ARK-03 | L3 | The slice question `risk-slice`, {`M-EU-001`}, stub model | A filed answer citing the 8 factor exposure facts of `factor_exposure_changes`, largest change first (MOMENTUM `-0.12`, SIZE `0.08`, VALUE `0.05`); values equal the expected answer; the receipt names the template, the build and the route | slice S1 |
 | ARK-04 | L4 | Every test question of the contract, on both wall scopes, both cells, stub model | Each expected answer is met; each answer cites only facts of its own build | decision D7 |
 | ARK-05 | L4 | The same question as the {`M-EU-001`} analyst and as the {`M-EU-002`} analyst | Different figures; neither answer, evidence list nor receipt contains the other mandate's marker | walls, decision Q1 |

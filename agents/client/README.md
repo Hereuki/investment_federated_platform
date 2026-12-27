@@ -38,7 +38,8 @@ From the repository root; Docker only. `ifp/agent-runtime` must exist first.
 docker build -f agents/client/Dockerfile -t ifp/agent-client .
 docker build -f agents/client/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .   # L1
 docker build --target test -f compiler/Dockerfile .                 # ACL-01 in full
-docker build -f tests/semantics/Dockerfile --target test .          # ACL-02 in full
+docker build -f tests/semantics/Dockerfile --target test .          # the .yaml and the Cypher rules
+sh tests/parity/l2/l2.sh client                                     # ACL-02 in full (L2: every template on Neo4j against the expected answers)
 sh agents/_runtime/checks/teams/l3.sh                               # L3
 COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh   # L4
 ```

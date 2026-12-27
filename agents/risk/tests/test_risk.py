@@ -5,8 +5,8 @@ Where each case runs in full:
 - ARK-01 (L1): the compiler's test target compiles the contract, spec and templates against
   the ontology and checks the inserted identity check (`docker build --target test -f
   compiler/Dockerfile .`). Here: what the image and its test data show of it.
-- ARK-02 (L1): the semantics checker runs every template of every test question on fixture
-  tables and compares (`docker build -f tests/semantics/Dockerfile --target test .`). Here:
+- ARK-02 (L2): the parity suite runs every template on Neo4j against the expected answers
+  (`sh tests/parity/l2/l2.sh risk`); the semantics checker checks the `.yaml` and the Cypher rules. Here:
   every operation has a publish test with an expectation, and the guided plan of every routing
   question of this container runs the operation and parameters the test expects.
 - ARK-03 (L3): the slice in the stack, as far as this branch goes: the answer of record at the

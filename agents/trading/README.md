@@ -37,7 +37,8 @@ From the repository root; Docker only. `ifp/agent-runtime` must exist first.
 docker build -f agents/trading/Dockerfile -t ifp/agent-trading .
 docker build -f agents/trading/Dockerfile --target test --build-context ifp/agent-runtime=docker-image://ifp/agent-runtime .   # L1
 docker build --target test -f compiler/Dockerfile .                 # ATR-01 in full
-docker build -f tests/semantics/Dockerfile --target test .          # ATR-02 in full
+docker build -f tests/semantics/Dockerfile --target test .          # the .yaml and the Cypher rules
+sh tests/parity/l2/l2.sh trading                                    # ATR-02 in full (L2: every template on Neo4j against the expected answers)
 sh agents/_runtime/checks/teams/l3.sh                               # L3
 COMPOSE="docker compose -p ifp-main" sh agents/_runtime/checks/teams/stack_check.sh   # L4
 ```

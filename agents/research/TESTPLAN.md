@@ -11,7 +11,7 @@ Full plan: `docs/test-plans/agent-research.md`. The cases of the runtime itself 
 | ARS-01 (the image's part) | `tests/test_research.py::test_ars01_*`: every operation has a compiled template with the identity check; the compiled contract is the source contract; the tool list is exactly its operations and platform operations; no total; no mandate class |
 | ARS-01 (in full) | `docker build --target test -f compiler/Dockerfile .` |
 | ARS-02 (the image's part) | `test_ars02_*`: every operation has a publish test with an expectation; guided routing of every routing question (the routing form, platform operations included), in eu/us and public/rl01, gives exactly the operations and parameters of its entries |
-| ARS-02 (in full) | `docker build -f tests/semantics/Dockerfile --target test .` |
+| ARS-02 (in full) | `sh tests/parity/research/run_l2.sh <builds folder>` (L2, PAR-10: every look-up on Neo4j against the expected answers); `docker build -f tests/semantics/Dockerfile --target test .` (the `.yaml` and the Cypher rules) |
 | ARS-03 to ARS-05 (the data) | `test_ars03_*`, `test_ars04_*`, `test_ars05_*`: the publish tests hold in this agent's scopes; the no-wall entries expect no deal fact and no marker; the deal entry never holds in the public scope; the restricted-list entry expects `DEAL-EU-0001` |
 
 ## L3 - `sh agents/_runtime/checks/teams/l3.sh` (project `ifp-t25`)

@@ -354,3 +354,13 @@ compliance before real data.
     conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for
     history facts withdrawn since. The owner kept branch 39's other choices (the planted Meridian Power SA
     supply link, counts as cell totals, Research counts issuers and instruments, Ops funds and instruments).
+26. **The "both engines" step of the switches was skipped.** The switch procedure of phase H served each
+    agent's builds from Ontop and Neo4j at once during its switch and compared the answers live. To finish
+    branches 47 to 52 in time, each agent was switched straight to Neo4j; the parity suite (every operation,
+    every value, no tolerance, against the fixed expected answers) stood in for the live comparison. Since
+    branch 54 removed Ontop the step can no longer run. Recorded by the owner's decision of 2026-12-27.
+27. **No person read the Cypher rewrites.** Plan risk 18 asks that a reader from another team checks each
+    template rewritten from SPARQL to Cypher. In phase H the rewrites were written by writer agents and
+    checked by the parity suite and the compiler's guards (the `:Build` match, `$deny`, no literal value);
+    no person read them. Recorded by the owner's decision of 2026-12-27: parity stands in for the reader,
+    and from branch 56 its expected answers are computed in SQL, independent of Neo4j.

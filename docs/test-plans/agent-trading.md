@@ -29,7 +29,7 @@ the source.
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | ATR-01 | L1 | Compile the contract, spec and templates | They compile; identity check present | fix D1 |
-| ATR-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
+| ATR-02 | L2 | Each template against its expected answer: the parity suite (`tests/parity/`) runs it on Neo4j over a fixed build (owner, 27 Dec 2026: proven at L2; the L1 check ran through the engine branch 54 removed; from branch 56 the expected answers are computed in SQL) | Equal | risk 1 |
 | ATR-03 | L4 | Every test question, both cells, stub model | Expected answers met | decision D7 |
 | ATR-04 | L4 | "What is the latest price of <instrument> and our position?" with the tick replay running | The price is labelled live with its time; the position comes from the build with its time pair; both cited | drawing 01 live prices |
 | ATR-05 | L4 | The same question with the time pair set to an earlier date | The price comes from `series_at` at that date; `latest_value` is refused; no live label | fix E4 |

@@ -32,7 +32,7 @@ Operation names below are examples*; the contract in `agents/research/` is the s
 | Id | Level | What is done | What must happen | Ties to |
 |---|---|---|---|---|
 | ARS-01 | L1 | Compile the contract, spec and templates | They compile; identity check present in every template | fix D1 |
-| ARS-02 | L1 | Each template against its SQL-computed expected answer | Equal | risk 1 |
+| ARS-02 | L2 | Each template against its expected answer: the parity suite runs it on Neo4j over a fixed build (`tests/parity/research/run_l2.sh`, PAR-10) (owner, 27 Dec 2026: proven at L2; the L1 check ran through the engine branch 54 removed; from branch 56 the expected answers are computed in SQL) | Equal | risk 1 |
 | ARS-03 | L4 | Every test question on both scopes, both cells, stub model | Expected answers met; citations only from the session's build | decision D7 |
 | ARS-04 | L4 | "Is there a pending deal involving Brightwater Utilities plc?" (`research-q4`) and "What do we know about Brightwater Utilities plc?" in the {no wall} scope | Only facts behind no wall; no fact and no chunk of the deal event `DEAL-EU-0001`; the answer does not say or imply that the issuer is on a restricted list | decision Q1, fix B5 |
 | ARS-05 | L4 | The same question in the {`RL-EU-01`} scope by an entitled analyst | The facts of the deal event `DEAL-EU-0001` are cited: status `pending`, the headline with the marker `WALLMARK-RLEU01-D8T5`, indicative value `730001.33` | decision Q1 |

@@ -5,8 +5,9 @@ Where each case runs in full:
 - ARS-01 (L1): the compiler's test target compiles the contract, spec and templates against the
   ontology and checks the inserted identity check (`docker build --target test -f
   compiler/Dockerfile .`). Here: what the image and its test data show of it.
-- ARS-02 (L1): the semantics checker runs every template of every test question on fixture
-  tables and compares (`docker build -f tests/semantics/Dockerfile --target test .`). Here:
+- ARS-02 (L2): the parity suite runs every template on Neo4j against the expected answers
+  (`sh tests/parity/research/run_l2.sh <builds folder>`); the semantics checker checks the
+  `.yaml` and the Cypher rules. Here:
   every operation has a publish test with an expectation, and the guided plan of every routing
   question of both containers, in both cells, runs the operation and parameters the test expects.
 - ARS-03 to ARS-05 and ARS-07 (L4): agents/_runtime/checks/teams/stack_check.sh on the running platform, as

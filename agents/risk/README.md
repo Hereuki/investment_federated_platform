@@ -38,7 +38,8 @@ build`, or `--build-context ifp/agent-runtime=docker-image://<tag>`).
 docker build -f agents/risk/Dockerfile -t ifp/agent-risk .
 docker build -f agents/risk/Dockerfile --target test .              # L1 (ARK cases of this image)
 docker build --target test -f compiler/Dockerfile .                 # ARK-01 in full (the compiler)
-docker build -f tests/semantics/Dockerfile --target test .          # ARK-02 in full (templates on fixture tables)
+docker build -f tests/semantics/Dockerfile --target test .          # the .yaml and the Cypher rules
+sh tests/parity/l2/l2.sh risk                                       # ARK-02 in full (L2: every template on Neo4j against the expected answers)
 sh agents/_runtime/checks/l3.sh                                     # L3: the slice through the real container
 ```
 

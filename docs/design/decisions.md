@@ -131,6 +131,27 @@ communities, similarity; no centrality), within the 30 s mark. The owner accepte
 | Memory and migration | Measure one instance, then raise the ceiling. Migrate one agent at a time; two extra Neo4j spare slots per cell during the migration. |
 | Licence | GPLv3 accepted while both cells are one legal entity (open point 23 in [left-out.md](left-out.md)). |
 
+## 4b. Decisions of 27 December 2026: the open points of branch 55
+
+The owner answered, one by one, the points left after the release v1.4.0 (milestone N2), including the
+choices taken while the owner was away during branch 55.
+
+| # | Decision |
+|---|---|
+| Rows of a template question | The builder cuts a question's rows to the template's limit (`result.limit`) before judging them (BLD-40). This replaces Fork D choice 3 (rows not cut). |
+| Steward notifications | The steward driver opens with Neo4j's server notifications off. |
+| LLM-20, LLM-24 | The hosted check expects `refused no_approved_query` for a run that looked nothing up (branch 39's rule). |
+| Untested cases | The 22 cases of left-out item 20, CMP-56 (the compiler's steward export), the tightened slot resume (the marker only after the publish tests; a write refused on resume), parity expected answers computed in SQL, and a stack script for the standby steward reload: one branch, 56 (`docs/plan/delivery-plan.md`). |
+| Start time | Accepted as measured (first builds 833 s, cold start 1,146 s); the presenter starts the platform 20 minutes before a demo (`docs/runbook.md` 3.0). |
+| Tag v1.4.0 | Not rewritten; `docs/runbook.md` 3.0 says which suites ran on the clean install. |
+| ARK-02 and its twins | Proven at L2 by the parity suite. |
+| `mapping_version`, `source_sha256` | Confirmed as built in branch 54: `mapping_version` quotes the graph part; `source_sha256` hashes the `.cypher` (an empty file for an algorithm) and the `.yaml`; `cypher_source_sha256` stays. |
+| Both engines; the reader of the rewrites | Recorded as left out (items 26 and 27). |
+| Preflight wording | Kept as in branch 55: every advice line names `docs/runbook.md`, section 5. |
+| Definition of done, item 13 | Only builds that can answer questions need a Neo4j slot. |
+| `tools/test_inventory.py` | A "left out" line does not credit a folder's numbered tests to that case. |
+| CPS-15 | "Depends on `volumes-init`" holds directly or through a service it waits for. |
+
 ## 5. Not yet asked
 
 These points were never put to the owner. The design assumes an answer for each and says so

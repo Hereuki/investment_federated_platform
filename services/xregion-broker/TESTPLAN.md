@@ -21,3 +21,15 @@ Unit tests in `tests/test_skeleton.py`. They run with
 
 The cases of the real service come with the branch that builds it. They are listed in the
 full plan.
+
+## Left out on purpose
+
+The real broker is left out of this build with branch 34 (cross-region questions,
+`docs/design/left-out.md` section 4: the owner's choice to build the EU cell only), and its cases with it:
+
+- XRB-01 to XRB-10: left out with branch 34 (the broker relays nothing; there is no cross-region turn).
+- XRB-13 and XRB-14: left out with branch 34 (the skeleton cases 1 to 3 above answer the health
+  endpoints; an unknown path answers 501 `not_implemented` in the skeleton, 404 in the real broker).
+
+XRB-11 and XRB-12 (nothing of the other cell in the home cell's stores; no route from the broker)
+run in the barrier suite, `tests/wall/`.

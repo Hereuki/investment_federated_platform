@@ -85,3 +85,9 @@ Full plans: `docs/test-plans/ingest.md` (ING-01 to ING-20) and `docs/test-plans/
 Also: DPR-16 of `docs/test-plans/data-products.md` is `test_main.py::test_dpr16_*` (every
 product registered by ingest-batch; `GET /v1/source-stamps` of each demo build's sources says
 synthetic for all). The slice check of branch 12 is `test_main.py::test_slice_check_*`.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- DBR-19: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): the network membership of `record-db`, covered in substance by the Compose tests and the barrier suite, not by this id.

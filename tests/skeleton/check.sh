@@ -12,7 +12,9 @@
 #
 #   1  all healthy   every container of the default start exists, every service is running
 #                    and healthy, every job ended with code 0, nothing restarts, nothing
-#                    was stopped for lack of memory, every volume in use has a name
+#                    was stopped for lack of memory, every volume in use has a name (since
+#                    branch 53 also STL-16 of steward-loader.md: the steward loaders end with
+#                    code 0 and the four steward instances are healthy, their probe /readyz)
 #   2  ports         only 127.0.0.1:8080, 8081, 8082, 8090 and 8091 are published
 #   3  barriers      allowed pairs connect, forbidden pairs do not (by name); every name
 #                    asked for is a service of the platform, so a misspelt name fails

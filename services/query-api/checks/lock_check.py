@@ -2,6 +2,9 @@
 query API instances of one cell take it with the readers of two builds (unprivileged roles, a
 read-only transaction): the second waits 3 s, then 429 algorithm_busy; a confirmed release frees
 it at once; a holder whose connection is gone frees it; another cell's key is another lock.
+The same steps hold DBS-21 (two builds' readers on the one key: the second refused while the
+first holds it, given it once released) and DBS-22 (the lock is transaction-scoped: free when the
+transaction ends and when the holder's connection is killed) of docs/test-plans/db-serving.md.
 
     docker compose -p ifp-t45 -f services/query-api/checks/compose.lock.yaml up --build \
         --abort-on-container-exit --exit-code-from check

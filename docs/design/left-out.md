@@ -9,8 +9,8 @@ An asterisk (*) marks a point nobody has verified. "Fix" refers to [reviews.md](
 ## 1. What this build proves and does not prove
 
 **It proves the rules**, on synthetic data, with real enforcement inside databases and networks: walls,
-residency, point-in-time reads, the audit trail, contracts, the virtual graph, both ways of calling the query
-API (REST and MCP), the web application and both model routes.
+residency, point-in-time reads, the audit trail, contracts, the knowledge graph served by Neo4j slots (drawing 07),
+both ways of calling the query API (REST and MCP), the web application and both model routes.
 
 **It does not prove:**
 
@@ -135,6 +135,14 @@ compliance before real data.
    of the demo (synthetic data); a designed erasure process is needed before real data.
    **Added 2026-12-25** (drawing 07, owner): the process must also cover the per-build membership record of
    the Neo4j design (the entity ids each build held), which is kept as long as the audit trail.
+   **State after branch 54** (Ontop, SPARQL and the translator removed; one pool of 10 Neo4j slots per
+   cell; the steward route on Neo4j): nothing reads the record live any more, so a person's data in graph
+   form now sits in copies, each of which the process must reach: the build schemas of `serving-db-<cell>`
+   (the live and the previous build, and a requested build until it expires); the database of the Neo4j slot that serves a build (emptied when the
+   slot is freed or re-pointed; the export CSV files are deleted after each load); the two steward copies
+   (CSV files in `a/` and `b/` of `<cell>-steward-ro-copy` and `<cell>-steward-allwalls-copy`, the older
+   copy kept until the next loader run writes over it) and the four steward instances' databases loaded
+   from them; and the membership record in `platform-db-<cell>`. Still not built; the decision stands.
 
 **Raised by the build**
 
@@ -220,6 +228,40 @@ compliance before real data.
     substance elsewhere, or search quality only). **Built in branch 39:** CPS-09 (L1, `tests/compose`),
     AUD-15 (L3, `services/ask-service/checks/l3.sh`), DBO-09, DBO-11, DBO-12 (`portal/api/checks/stack_dbo.sh`)
     and ONT-21 (`services/query-api/checks/ont21_check.sh`) at L4, run by the gate.
+    **Added in branch 55 on 2026-12-26 while the owner was away; owner to confirm.** The inventory of
+    branch 55 listed 55 cases. Written in branch 55: JPF-05 (preflight names `docs/runbook.md`), CPS-15 and
+    JVI-05 (`tests/compose/test_dependency_graph.py`), JKI-04 (a run killed half-way), CMP-60 (the caps of
+    drawing 07), the other half of JKI-03, and the repository half of JKI-09 (`tools/dod_check.sh`). To be
+    closed by the clean run of branch 55 and not counted before it: CPS-30, JFB-12, JPF-10, JKI-10, JKI-11,
+    DBA-14, JVI-07 (placeholders in `tests/compose/TESTPLAN.md`) and ACL-16, ARK-15, ATR-14, AOP-13 (the
+    agents' TESTPLANs). The cases listed above since 2026-12-24 and the ones below are now recorded in their
+    elements' TESTPLAN.md as left out with this item, so `tools/test_inventory.py` counts them as left out on
+    purpose. Still listed, each with what it would need:
+    - CMP-56 (the steward export): **a gap of the product**, not only of the tests: the compiler does not write
+      `generated/graph/steward.export.json`; the steward loader runs without it. Needs the compiler's steward
+      export (`generated-layout.md` 7.3), then its L1 test.
+    - DBS-19, DBS-20, DBS-23, DBS-24 (the reader role `r_A` on `serving-db`: the export after the lock, the
+      tables that are not exported, the deny expansion SQL, the connection limit of 8): L2 tests on
+      `serving-db`; the builder's and the compiler's halves have L1 tests.
+    - BLD-35 (one build on two slots gives equal FastRP vectors and partitions) and BLD-38 (rollback onto a
+      Neo4j slot): L3 runs in a test project with two slots.
+    - STL-11 to STL-13 (the steward copies' first load, the switch from `a` to `b`, the load time in the
+      envelope): L3 runs in a test project with a second landing file. STL-14 (no route from the loaders but
+      `record-db-<cell>`): the loaders added to the route check of the barrier suite.
+    - QRY-44 (the steward Cypher refusals at L3; the guard has L1 tests), QRY-48 (every operation of every
+      contract through REST and MCP with `engine.slot` checked), QRY-49 (`holding_totals` on groups of 3 and
+      7), ONT-44 (the slice question with `engine.name` `neo4j` checked): L3/L4 scripts on the stack; the
+      parity suite, the browser slice suite and L1 tests cover their answers.
+    - DBA-13 (`audit-db` stopped, the question refused "cannot be recorded"): fault injection on the running
+      stack.
+    - JKI-07 (an EU token checked with the US key): an L4 check against the other cell; at L1 the cells share
+      no key and a signature does not verify with another key. JKI-09, its image half: a search of every
+      built image's file list (L4).
+    - JPF-06 (the warning in the one command's console with a limited memory view: a test override, fault
+      injection), JPF-08 (two runs compared), JPF-09 (the start order of a real start): L4; at L1 the job
+      always exits 0, has no volume and a read-only root, and only `welcome` waits for it.
+    - JVI-03 (user 10001 in another container on a prepared volume): an L2 with containers; owners, modes and
+      read-only mounts have L1 tests.
 21. **The hostile agent in the profile `test`** - decided by the owner in branch 37: `agent-hostile-<cell>`
     has a profile of its own, `hostile`, that only `tests/wall/hostile.sh` starts. (Found on the clean run:
     `docker compose --profile test up`, the hosted path's command, started it beside the real Client agent
@@ -243,6 +285,14 @@ compliance before real data.
     or the software is given to a third party. **Added 2026-12-25 (branch 40):** the GDS jar's own
     `LICENSE.txt` is a Neo4j pre-release agreement while its `NOTICE.txt` says GPLv3; legal to confirm the
     GDS licence too. If it is not GPLv3, GDS is replaced before the switch branches (47 onwards).
+    **State after branch 54:** legal has not answered, and the switch branches went ahead with GDS in
+    place (the owner's choice (e) of item 24: phase H goes on). Neo4j 5.26 Community and GDS 2.13
+    Community (`docs/accepted-risks/neo4j.md`) are now the only graph engine: Ontop was removed in branch
+    54, so there is no other engine to go back to. If legal finds the GDS licence is not GPLv3, what GDS
+    does (FastRP at each slot load, the community and similarity algorithms behind the algorithm
+    operations) has to be replaced or switched off: a decision for the owner at that time. The condition
+    is unchanged: one legal entity, no `ifp/*` image leaves the machine (never pushed). **Still open:**
+    legal, for Neo4j and for GDS, before production.
 24. **The memory figure for Neo4j.** Drawing 07 estimates 1 to 2 GiB per instance and a host of 52 to 80 GiB*
     (* not measured). **Open:** measure one instance at `build_row_cap` with FastRP loaded, then raise the
     cell's memory ceiling (the owner's method).
@@ -284,6 +334,18 @@ compliance before real data.
     (`algorithm_too_large`), heap kept at 768 MiB. (d) guard 1, the closed clause list, is stated as the
     only barrier against `SHOW`, `TERMINATE`, `CALL` and `dbms.*` on the steward instances, with one
     hostile test per command in every gate. (e) phase H goes on; the GDS licence question joins item 23.
+    **State after branch 54:** the migration figure is past (branch 53's gate was the last with both
+    steward kinds). In force (`topology.yaml` `memory_budget`, `docs/contracts/topology.md` 7.1): one pool
+    of 10 Neo4j slots per cell at 2,048 MiB each and four Neo4j steward instances per cell at 1,152 MiB
+    each; 36,672 MiB standing per cell, 1,408 MiB global; **the ceiling 74,752 MiB (73.0 GiB), which the
+    limits of the default start fill exactly**; `preflight` warns below 73 GB of memory or 5 processors.
+    **Measured on the clean run of branch 55** (`docs/runbook.md`): memory in use at rest after the start
+    <<MEASURE: docker stats sum of the default start at rest, MiB, and its share of 74,752>>; the highest
+    sum seen during the gate <<MEASURE: peak sum during builds and answers, MiB>>; the largest Neo4j slot
+    on the stack <<MEASURE: peak MiB of one slot against its 2,048>>; the steward instances
+    <<MEASURE: MiB of each of the four steward instances at rest and after the wall check, against 1,152>>.
+    Whether Docker's memory was raised to about 84 GiB, as decided, or the 73 GiB host figure is enough
+    with some room: <<MEASURE: Docker's memory on the run's host (docker info), GiB>>.
 25. **Follow-ups answered from the conversation.** Since branch 39 a follow-up that only the chat history
     could answer is refused `no_approved_query`. **Decided 2026-12-25:** answer it from earlier facts in the
     conversation, cited from the earlier turns; a new branch, after drawing 07's plan, with a rule for

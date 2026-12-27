@@ -1,4 +1,18 @@
-"""Cases of keys-init. The numbers in the test names are the case numbers of TESTPLAN.md."""
+"""Cases of keys-init. The numbers in the test names are the case numbers of TESTPLAN.md.
+
+The case ids of docs/test-plans/job-keys-init.md that these tests hold (the plan numbers its
+cases on its own, so a number here is not the plan's number):
+
+    JKI-01  test_01 (every file of the contract), test_02 (private files owner-only)
+    JKI-02  test_10 (a second run replaces nothing)
+    JKI-03  test_03 (each private half signs what its public half verifies), test_04 (every
+            key differs, so no other service's public half belongs to it), test_34 (a
+            signature does not verify with another service's public half; branch 55)
+    JKI-04  test_33 (a run killed half-way leaves no half key under a final name; the next
+            run makes the missing ones; branch 55)
+    JKI-05  test_32 (no key material in messages or logs)
+    JKI-06  in its L1 form: test_15 (two cells share no key)
+"""
 
 import base64
 import hashlib
@@ -9,6 +23,7 @@ import subprocess
 import sys
 
 import pytest
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key as generate_rsa
@@ -492,3 +507,75 @@ def test_32_no_key_material_in_messages_or_logs(made, capsys):
     assert secret.decode().strip() not in text
     for relative in ("private/portal/django-secret.key", "private/portal/token-enc.key"):
         assert read(made, relative).decode().strip() not in text
+
+
+# ---- from branch 55: a run killed half-way (JKI-04) and the other half of JKI-03
+
+class Killed(BaseException):
+    """What SIGKILL does to the job: it stops between two system calls, and no `finally` runs."""
+
+
+@pytest.mark.parametrize("kill_at", [20, 21])  # before a private key is linked; between a private and its public
+def test_33_a_run_killed_half_way_leaves_no_half_key_under_a_final_name_and_the_next_run_completes_it(
+        keys, tmp_path, monkeypatch, kill_at):
+    real_link, real_unlink = os.link, os.unlink
+    linked, killed = [], []
+
+    def link_then_die(source, target):
+        if len(linked) == kill_at:
+            # the kill falls in the middle of a write: half the bytes under a temporary name
+            folder, name = os.path.split(target)
+            with open(source, "rb") as handle:
+                half = handle.read()[:20]
+            put(folder, f".{name}.0000000000000000.tmp", half, mode=0o400)
+            killed.append(target)
+            raise Killed()
+        real_link(source, target)
+        linked.append(os.path.relpath(target, keys).replace(os.sep, "/"))
+
+    monkeypatch.setattr(make.os, "link", link_then_die)
+    # a killed process cleans nothing up: its last temporary file stays
+    monkeypatch.setattr(make.os, "unlink", lambda path: None if killed else real_unlink(path))
+    with pytest.raises(Killed):
+        make.ensure_all("eu", keys)
+    monkeypatch.undo()
+
+    def final_names():
+        return {name for name in files(keys) if not os.path.basename(name).startswith(".")}
+
+    # Under a final name there are only the files that were linked, each one whole.
+    after_kill = files(keys)
+    assert final_names() == set(linked) and len(linked) == kill_at
+    for relative in final_names():
+        data = read(keys, relative)
+        if relative.endswith(".key"):
+            assert isinstance(serialization.load_pem_private_key(data, password=None), Ed25519PrivateKey)
+        else:
+            assert isinstance(serialization.load_pem_public_key(data), Ed25519PublicKey)
+    leftovers = set(after_kill) - final_names()
+    assert len(leftovers) == 2  # the whole key whose link was cut off and the half one
+    assert all(os.path.basename(n).startswith(".") and n.endswith(".tmp") for n in leftovers)
+
+    # The next run keeps what is there, makes what is missing, and the volume is complete.
+    make.ensure_all("eu", keys)
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    prepare_volume(str(fresh))
+    make.ensure_all("eu", str(fresh))
+    assert final_names() == set(files(str(fresh)))
+    for relative in linked:
+        assert files(keys)[relative] == after_kill[relative]
+    for pair in plan.key_pairs(IDENTITIES, SYSTEMS):
+        private = serialization.load_pem_private_key(read(keys, pair.private_path), password=None)
+        serialization.load_pem_public_key(read(keys, pair.public_path)).verify(private.sign(b"check"), b"check")
+
+
+def test_34_a_signature_does_not_verify_with_another_services_public_key(made):
+    pairs = plan.key_pairs(IDENTITIES, SYSTEMS)
+    assert len(pairs) == 32
+    for pair, other in zip(pairs, pairs[1:] + pairs[:1]):
+        private = serialization.load_pem_private_key(read(made, pair.private_path), password=None)
+        signature = private.sign(b"check")
+        serialization.load_pem_public_key(read(made, pair.public_path)).verify(signature, b"check")
+        with pytest.raises(InvalidSignature):
+            serialization.load_pem_public_key(read(made, other.public_path)).verify(signature, b"check")

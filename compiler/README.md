@@ -185,6 +185,8 @@ name, no published port, removed after the run).
 | CMP-13 | `l2/tests/test_record_db.py` (pointer in `tests/test_l2.py`) |
 | CMP-18 | `tests/test_checks.py` (the compiled checks and pySHACL agree on a fixture row set) |
 | OLG-15 and the other generated files | `tests/test_outputs.py` |
+| CMP-60: the eleven caps of drawing 07 with the values of `generated-layout.md` 5 (branch 55) | `tests/test_outputs.py` |
+| CMP-56: the steward export | no test: the compiler does not write `generated/graph/steward.export.json` yet (the steward loader runs without it; `services/steward-loader/TESTPLAN.md`, STL-01). Listed in `docs/design/left-out.md` item 20 |
 | CMP-23 to CMP-47, CMP-51, CMP-62, CMP-64: the Cypher checker, its conformance suite (the hostile cases), the generator, decimals, the slot's allow-list | `tests/test_cypher.py` (fixtures in `tests/fixtures/cypher/`) |
 | CMP-67: the platform's Neo4j templates | `tests/test_templates.py` |
 | CMP-68: the `Envelope` schema in its branch-45 form (`completion`, `engine`, `marks`, `provenance.walls`) | `tests/test_surfaces.py` |

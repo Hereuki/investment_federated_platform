@@ -162,7 +162,12 @@ def judge_steward_copy(report: Report, cell: str, container: str, copy: str, lin
     text = "\n".join(body)
     case = ("NW-13 / NW-17" if copy == "steward_ro" else "NW-14 / NW-17") + f" ({cell}, {container})"
     if not files or not text.strip():
-        report.check(case, False, "no steward copy read (the loader has not written one, or the sub-path is empty)")
+        # The first copy goes to a/; b/ gets the next batch (docs/test-plans/steward-loader.md, STL-04), so a
+        # b instance with an empty sub-path holds nothing and leaks nothing. An empty a/ still fails.
+        standby = "-b-" in container
+        report.check(case, standby, "the standby's sub-path is empty: no copy written yet (b/ gets the next batch, "
+                     "STL-04)" if standby else "no steward copy read (the loader has not written one, or the "
+                     "sub-path is empty)")
         return
     values = markers.by_value()
     found = [values[v] for v in markers.find(text)]

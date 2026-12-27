@@ -413,6 +413,18 @@ def test_nw13_nw14_the_steward_copies(copy, body, holds):
     assert (rep.failed == 0) is holds, out.getvalue()
 
 
+@pytest.mark.parametrize("container,holds", [
+    ("neo4j-steward-b-eu", True), ("neo4j-steward-allwalls-b-eu", True),       # the standby: b/ gets the next batch
+    ("neo4j-steward-a-eu", False), ("neo4j-steward-allwalls-a-eu", False),     # the first copy goes to a/
+])
+def test_nw13_an_empty_sub_path_passes_only_for_the_standby(container, holds):
+    """The branch 54 gate: after the first loader run b/ is empty by design (STL-04); an empty a/ fails."""
+    from app import neo4j
+    rep, out = report()
+    neo4j.judge_steward_copy(rep, "eu", container, "steward_allwalls" if "allwalls" in container else "steward_ro", [])
+    assert (rep.failed == 0) is holds, out.getvalue()
+
+
 def test_nw22_query_text_in_a_steward_log_fails():
     from app import neo4j
     rep, out = report()

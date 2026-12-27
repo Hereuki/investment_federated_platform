@@ -182,3 +182,8 @@ the slots inside the cap per migration state went with them.
 
 Results of branch 54: L1 1057 passed (the image's `test` stage); L2 (`L2_PROJECT=ifp-t13-registry checks/l2.sh`) all steps ok, the main suite 215 passed (11 deselected: the phase steps, each ok).
 
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- DBP-12: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): the network membership of `platform-db`, covered in substance by the Compose tests and the barrier suite, not by this id.

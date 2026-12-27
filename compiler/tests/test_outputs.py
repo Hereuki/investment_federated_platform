@@ -173,6 +173,39 @@ def test_policy_data(real):
     assert data["model_routing"]["prefer"] == ["hosted", "local"] and data["model_routing"]["on_none"] == "refuse"
 
 
+# The eleven caps added for drawing 07, with the values of docs/contracts/generated-layout.md,
+# section 5 ("Caps added for drawing 07"; docs/ is not in the image, so they are written here).
+DRAWING_07_CAPS = {
+    "local_facts_per_envelope": 12,
+    "local_results_reserve_chars": 3000,
+    "local_prompt_budget_chars": 9000,
+    "agent_guided_max_operations": 4,
+    "graph_budget_seconds": 20,
+    "algorithms_per_cell": 1,
+    "algorithm_lock_wait_seconds": 3,
+    "projection_max_nodes": 17728,
+    "projection_max_relationships": 62520,
+    "graph_calls_per_session": 4,
+    "algorithm_calls_per_person_per_hour": 30,
+}
+# The nine of caps.yaml before drawing 07 (the same section).
+FIRST_NINE_CAPS = {
+    "build_row_cap": 50000, "chain_depth_cap": 4, "slots_per_cell": 10, "requested_builds_per_person_per_day": 3,
+    "requested_build_ttl_hours": 24, "session_ttl_seconds": 600, "xregion_min_group_size": 5,
+    "xregion_sessions_per_person_per_day": 20, "xregion_queries_per_session": 3,
+}
+
+
+def test_cmp60_the_caps_of_drawing_07_have_the_values_of_the_layout(real):
+    """CMP-60 (schema-compiler.md): generated/policy/data.json `caps` holds the eleven new keys
+    with the values of generated-layout.md 5, and nothing else besides the first nine (branch 55)."""
+    caps = doc(real, "policy/data.json")["ifp"]["caps"]
+    assert len(DRAWING_07_CAPS) == 11 and len(FIRST_NINE_CAPS) == 9
+    assert {key: caps.get(key) for key in DRAWING_07_CAPS} == DRAWING_07_CAPS
+    assert caps == {**FIRST_NINE_CAPS, **DRAWING_07_CAPS}
+    assert all(type(value) is int for value in caps.values())
+
+
 def test_the_shared_library_reads_the_policy_data(real):
     """ifp_common.walls (branch 03) reads the generated policy data without complaint."""
     from ifp_common.walls import WallScopes

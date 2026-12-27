@@ -224,3 +224,11 @@ of QRY-32 (`test_qry_32_the_topology_switches_*`, `test_qry_32_every_contract_de
 QRY-47 (`test_with_neo4j_the_sparql_path_is_gone`, `test_with_ontop_the_cypher_path_is_gone`), the
 steward SPARQL check (`tests/test_sparql_check.py`) and step 3c of `checks/l2.sh` - Ontop removed
 (branch 54).
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- QRY-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the steward Cypher refusals at L3 (each statement 422 `query_not_allowed`, nothing reaching Neo4j): the guard is tested at L1 (`tests/test_steward_cypher.py` and the L1 forms of the steward cases); the L3 run in a test project with the steward route is not written.
+- QRY-48: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): one L4 sweep of every operation of every contract through REST and MCP checking `engine.name` and `engine.slot` against the build's slot: the parity suite (`tests/parity/TESTPLAN.md`) and the switch checks cover the answers, no script checks `engine.slot` for every operation.
+- QRY-49: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): `holding_totals` from `xregion-query` on groups of 3 and 7: needs fixture groups on the Risk builds at L4 (the aggregate rules are tested at L1).

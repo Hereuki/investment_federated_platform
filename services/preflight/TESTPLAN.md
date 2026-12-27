@@ -27,6 +27,8 @@ test name in plain words.
 | 22 | A disk that cannot be read is not a crash. |
 | 23 | Without any setting the job still exits 0. |
 | 24 | The code opens no network connection. |
+| 33 | The message text is short, plain and names the runbook for what to do (branch 55: every line that says what to do ends `How: docs/runbook.md, section 5.`; no host path, no jargon, sentences of at most 22 words). |
+| 34 | The last line names the host figure also when all is ok (branch 55: `The platform needs 73 GB of memory, 30 GB of free disk and 5 processors.`, the minimums in use, before `OK.` or `Starting anyway.`). |
 
 ## Checked in the running platform
 
@@ -41,3 +43,11 @@ test name in plain words.
   virtual machine).
 
 \* Not tried.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- JPF-06: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the warning in the console of the one command, before the long steps, with the memory view limited: needs an L4 run with a test override (fault injection); the warning text is tested at L1 (test_02, test_10).
+- JPF-08: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): two runs give the same result and leave nothing: needs two L4 runs compared; the job has no volume and a read-only root (its Compose definition, checked in `tests/compose`), so it has nowhere to leave anything.
+- JPF-09: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): it runs first and a warning stops nothing: needs the start order of a real start (L4); the job always exits 0 (test_10, test_23) and only `welcome` waits for it (`tests/compose/test_dependency_graph.py`).

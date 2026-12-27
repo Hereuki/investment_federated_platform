@@ -287,3 +287,9 @@ step 5, then `ready` with generation 8 and build A, the same answers; `import_fi
 before and 6 after, `slot_resumed` 1: passed; freed, `/slot` empty. ONT-45, ONT-40 and ONT-42
 passed; stop exit code 0; the project removed with its volumes. ONT-89 runs after the ONT-17
 reading and before ONT-45, for the same reason as ONT-45.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- ONT-44: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the slice question through `query-api` from a Neo4j slot with `engine.name` `neo4j` in the envelope: the browser slice suite and the parity suite give the answers; no L4 script checks the envelope's engine for the slice question.

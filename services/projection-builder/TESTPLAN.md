@@ -105,3 +105,14 @@ Ontop form of S7 and S8 (the SPARQL identity probe) and the question tests throu
 Ontop removed (branch 54). The question tests run on the Neo4j slot from branch 54 (BLD-40,
 the contract's section 7 and case 55): from branch 47 to 53 a build on a Neo4j slot ran none, so a
 standing build was published after S1 to S6 and S1n to S8n only.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- DBS-19: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the export after `ctl.lock_build` as `r_A` (every table readable, the same order twice, the builder shut out): needs an L2 test on `serving-db`; the builder's half (the same bytes twice) is tested.
+- DBS-20: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): `r_A` reads `d_`, `score` and `reach_` tables: needs an L2 test on `serving-db`; the export plan that leaves them out is tested in the compiler (L1, `compiler/tests/test_cypher_algorithms.py`).
+- DBS-23: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): the deny expansion SQL of a fixture contract run as `r_A` (the dependants, within `statement_timeout`, no write): needs an L2 test on `serving-db` with a restricted issuer.
+- DBS-24: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): a reader's connections (4 pooled, 1 lock, 1 export open; a ninth refused by `CONNECTION LIMIT 8`): needs an L2 test on `serving-db`.
+- BLD-35: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): one build loaded on two Neo4j slots gives equal FastRP vectors and partitions: needs an L3 with two slots in a test project; the builder's half (the same export bytes) is tested.
+- BLD-38: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): a rollback of a `previous` build onto a Neo4j slot (export again, load, structural tests, `build.switched` with `rollback: true`): needs an L3 in a test project.

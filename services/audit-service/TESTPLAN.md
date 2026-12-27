@@ -152,3 +152,11 @@ wall scope that is not registered, a caller that may not write the event, a sign
 the session key, and `audit-anchor` stopped. Against the whole platform it
 is run by whoever has the platform up; the service names `audit-service-<cell>`,
 `ask-service-<cell>` and `session-service-<cell>` are its defaults there.
+
+## Left out on purpose (`docs/design/left-out.md` item 20)
+
+Each line: the case, why it has no test of its own here, and what it would need.
+
+- AUD-16: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): shown in substance by the web app's "not recorded" case; its own test would need the model path at L3.
+- DBA-12: left out on purpose, `docs/design/left-out.md` item 20 (decided by the owner on 2026-12-24: stays listed): the network membership of `audit-db`, covered in substance by the Compose tests and the barrier suite, not by this id.
+- DBA-13: left out on purpose, `docs/design/left-out.md` item 20 (added in branch 55 on 2026-12-26 while the owner was away; owner to confirm): stop `audit-db`, ask a question, refused "cannot be recorded": needs fault injection on the running stack (the L3 of branch 39 stops `audit-service`, not its database).

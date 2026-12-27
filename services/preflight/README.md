@@ -18,22 +18,28 @@ Below a minimum it prints a plain warning that says what was found, what is need
 to do. Then the start goes on. **It always exits with code 0.** A small machine gets a
 warning, not a refused start.
 
-A good machine (measured on the build machine):
+A good machine (the form of the line from branch 55, with the default minimums; the figures
+of Docker are an example, not a measurement):
 
 ```
-preflight: Docker has 62.7 GB of memory, 923.6 GB of free disk, 12 processors. OK.
+preflight: Docker has 80.0 GB of memory, 923.6 GB of free disk, 12 processors. The platform needs 73 GB of memory, 30 GB of free disk and 5 processors. OK.
 ```
 
-A machine below the minimums (the same machine, with the minimums set to 200 and 5000):
+A machine below the minimums (the same machine, with the minimums set to 200 and 5000; the
+wording of branch 55, not measured again):
 
 ```
-WARNING: Docker has only 62.7 GB of memory. The platform is sized for 48 GB and needs at least 200 GB.
+WARNING: Docker has only 62.7 GB of memory. The platform is sized for 200 GB and needs at least 200 GB.
          Containers may be stopped by the system and answers will be slow.
-         Raise the limit in Docker Desktop (Settings > Resources > Memory), then start again.
+         Give Docker more memory, then start again. How: docs/runbook.md, section 5.
 WARNING: Docker has only 923.6 GB of free disk. At least 5000 GB are needed for images, models and data.
-         Free space or raise the disk limit in Docker Desktop (Settings > Resources).
-preflight: Docker has 62.7 GB of memory, 923.6 GB of free disk, 12 processors. Starting anyway.
+         Free some space or give Docker more disk. How: docs/runbook.md, section 5.
+preflight: Docker has 62.7 GB of memory, 923.6 GB of free disk, 12 processors. The platform needs 200 GB of memory, 5000 GB of free disk and 5 processors. Starting anyway.
 ```
+
+The last line always names the minimums in use (by default the host figure: 73 GB, 30 GB,
+5 processors). Every line that says what to do names `docs/runbook.md`, section 5, where the
+steps are written.
 
 A number that cannot be read gives `preflight: could not read the memory size; continuing.`
 (or the same line for the disk).

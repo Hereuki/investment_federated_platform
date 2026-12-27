@@ -250,7 +250,8 @@ class Conf(unittest.TestCase):
 
 class SetPasswordTest(unittest.TestCase):
     def test_a_password_that_starts_with_a_dash_follows_the_end_of_options(self):
-        """token_urlsafe can start a password with "-": neo4j-admin would read it as an option
+        """ONT-88 (steward half; the slot half: tests/test_supervisor.py, LoadSequence).
+        token_urlsafe can start a password with "-": neo4j-admin would read it as an option
         (usage text, exit 64), so the password always follows "--" (found at the integration gate,
         on the slot supervisor's identical call)."""
         import subprocess

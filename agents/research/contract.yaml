@@ -19,7 +19,7 @@ operations: [instrument_count, issuer_count, issuer_count_by_sector, issuer_cust
              issuer_esg, issuer_instruments, issuer_macro_sensitivities, issuer_officers, issuer_peers, issuer_profile,
              issuer_similar_by_embedding, issuer_similar_by_neighbours, issuer_supplier_reach, issuer_suppliers,
              issuer_suppliers_of_suppliers, issuer_supply_community, issuer_supply_paths]
-platform_operations: [semantic_search, series_at, catalog_lookup, request_build]
+platform_operations: [semantic_search, series_at, catalog_lookup, request_build, query_plan]
 guarantees:
   max_build_age_hours: 168
   min_quality_score: "0.900"

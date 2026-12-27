@@ -1,0 +1,161 @@
+{
+  "classes": {
+    "Benchmark": {
+      "label": "Benchmark",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Benchmark"
+    },
+    "Fund": {
+      "label": "Fund",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "registrationNumber": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Fund"
+    },
+    "Holding": {
+      "label": "Holding",
+      "name": null,
+      "properties": {
+        "quantity": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "weightPct": {
+          "scale": 1,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Holding"
+    },
+    "Instrument": {
+      "label": "Instrument",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "instrumentType": {
+          "type": "string"
+        },
+        "isin": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Instrument"
+    },
+    "Jurisdiction": {
+      "label": "Jurisdiction",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Jurisdiction"
+    },
+    "Portfolio": {
+      "label": "Portfolio",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "navAmount": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Portfolio"
+    },
+    "Regulation": {
+      "label": "Regulation",
+      "name": "name",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Regulation"
+    }
+  },
+  "contract": "ops",
+  "limits": {
+    "default_limit": 50,
+    "max_depth": 3,
+    "max_filters": 4,
+    "max_follow": 3,
+    "max_ids": 20,
+    "max_in_values": 20,
+    "max_limit": 100,
+    "max_properties": 6,
+    "max_string": 200
+  },
+  "relations": {
+    "benchmarkedAgainst": {
+      "from": "Portfolio",
+      "term": "ifp:benchmarkedAgainst",
+      "to": "Benchmark",
+      "type": "BENCHMARKED_AGAINST"
+    },
+    "domiciledIn": {
+      "from": "Fund",
+      "term": "ifp:domiciledIn",
+      "to": "Jurisdiction",
+      "type": "DOMICILED_IN"
+    },
+    "governedBy": {
+      "from": "Fund",
+      "term": "ifp:governedBy",
+      "to": "Regulation",
+      "type": "GOVERNED_BY"
+    },
+    "hasPortfolio": {
+      "from": "Fund",
+      "term": "ifp:hasPortfolio",
+      "to": "Portfolio",
+      "type": "HAS_PORTFOLIO"
+    },
+    "heldIn": {
+      "from": "Holding",
+      "term": "ifp:heldIn",
+      "to": "Portfolio",
+      "type": "HELD_IN"
+    },
+    "holdsInstrument": {
+      "from": "Holding",
+      "term": "ifp:holdsInstrument",
+      "to": "Instrument",
+      "type": "HOLDS_INSTRUMENT"
+    }
+  },
+  "version": 1
+}

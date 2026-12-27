@@ -100,7 +100,8 @@ def _platform_operations(profiles: list, classes: list) -> dict:
     }
 
 
-def operations(contract_document: dict, templates: dict, projection: dict, classes: list) -> list[dict]:
+def operations(contract_document: dict, templates: dict, projection: dict, classes: list,
+               plan_vocab: dict | None = None) -> list[dict]:
     """[{name, summary, description, schema, kind, path}] in name order, both surfaces alike."""
     contract = contract_document["contract"]
     system = contract_document["caller"].get("kind") == "system"
@@ -118,6 +119,13 @@ def operations(contract_document: dict, templates: dict, projection: dict, class
                         "path": f"/v1/{contract}/{name}/other-region", "schema": schema,
                         "summary": f"{summary} From the other cell."})
     platform = _platform_operations([c["profile"] for c in projection.get("chunks") or []], classes)
+    if plan_vocab is not None:
+        from ifp_common import query_plan as qp
+
+        # docs/contracts/query-plans.md, 6: the schema and the words of the contract's vocabulary.
+        platform["query_plan"] = {"summary": "Build a checked read-only query of this view when no other operation answers the question.",
+                                  "description": qp.tool_description(plan_vocab).split(". ", 1)[1],
+                                  "schema": qp.tool_schema(plan_vocab), "kind": "envelope"}
     for name in sorted(contract_document.get("platform_operations") or []):
         item = platform[name]
         out.append({"description": item["description"], "kind": item["kind"], "name": name,

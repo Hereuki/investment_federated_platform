@@ -30,7 +30,7 @@ CORE_GRAPHS = (
 FAMILIES = ("market", "reference", "alternative", "internal", "derived")
 AGENTS = ("research", "risk", "client", "trading", "ops")
 CELLS = ("eu", "us")
-PLATFORM_OPERATIONS = ("semantic_search", "series_at", "latest_value", "catalog_lookup", "request_build")
+PLATFORM_OPERATIONS = ("semantic_search", "series_at", "latest_value", "catalog_lookup", "request_build", "query_plan")
 BATCH_SERIES_KINDS = ("eod_close", "factor_return", "macro_value")
 STREAM_SERIES_KINDS = ("trade_price", "mandate_mark")
 

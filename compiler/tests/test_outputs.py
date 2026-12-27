@@ -151,7 +151,7 @@ def test_policy_data(real):
     assert set(data) == {"caps", "contracts", "model_routing", "purposes", "role_agents", "standing_builds",
                          "wall_scopes", "walls"}
     # the nine caps and the eleven of drawing 07 (generated-layout.md 5, branch 45)
-    assert len(data["caps"]) == 20 and data["caps"]["chain_depth_cap"] == 4
+    assert len(data["caps"]) == 21 and data["caps"]["chain_depth_cap"] == 4
     assert data["caps"]["projection_max_nodes"] == 17728 and data["caps"]["projection_max_relationships"] == 62520
     risk = dict(data["contracts"]["risk"])
     kinds = risk.pop("operation_kinds")  # branch 45: the policy's request.kind per operation
@@ -160,7 +160,7 @@ def test_policy_data(real):
         "caller": {"agent": "risk", "kind": "agent"},
         "operations": ["factor_exposure_changes", "fund_holding_weight", "holding_totals", "portfolio_factor_exposures",
                        "portfolio_overview"],
-        "platform_operations": ["catalog_lookup", "request_build", "semantic_search", "series_at"],
+        "platform_operations": ["catalog_lookup", "query_plan", "request_build", "semantic_search", "series_at"],
         "projection": "risk", "purpose": "risk_oversight", "surface": "rest"}
     assert data["wall_scopes"]["eu-m001"] == {"all_walls": False, "cell": "eu", "label": "Mandate M-EU-001 (EU)",
                                               "region": "EU", "slug": "m001", "walls": ["M-EU-001"]}
@@ -188,6 +188,8 @@ DRAWING_07_CAPS = {
     "graph_calls_per_session": 4,
     "algorithm_calls_per_person_per_hour": 30,
 }
+# Drawing 08 (branch 56b): the fallback steps of a guided run.
+DRAWING_08_CAPS = {"query_plan_steps": 3}
 # The nine of caps.yaml before drawing 07 (the same section).
 FIRST_NINE_CAPS = {
     "build_row_cap": 50000, "chain_depth_cap": 4, "slots_per_cell": 10, "requested_builds_per_person_per_day": 3,
@@ -202,7 +204,7 @@ def test_cmp60_the_caps_of_drawing_07_have_the_values_of_the_layout(real):
     caps = doc(real, "policy/data.json")["ifp"]["caps"]
     assert len(DRAWING_07_CAPS) == 11 and len(FIRST_NINE_CAPS) == 9
     assert {key: caps.get(key) for key in DRAWING_07_CAPS} == DRAWING_07_CAPS
-    assert caps == {**FIRST_NINE_CAPS, **DRAWING_07_CAPS}
+    assert caps == {**FIRST_NINE_CAPS, **DRAWING_07_CAPS, **DRAWING_08_CAPS}
     assert all(type(value) is int for value in caps.values())
 
 

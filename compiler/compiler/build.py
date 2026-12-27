@@ -10,11 +10,13 @@ from . import sources as src
 from . import templates as tpl
 from .common import CompileError, Problem, Problems, dump_json, sha256_hex, text_bytes
 
+from ifp_common import query_plan as qp
+
 # The parts of the release fingerprint (7.9): every generated file but release.json and the
 # bundle's .manifest lies in exactly one part. "ontology" is taken over the ontology's source files.
 PARTS = {
     "checks": ("checks/", "ingest/", "catalog/", "taxonomies/"),
-    "contracts": ("contracts/", "openapi/", "mcp/", "instructions/", "questions/", "builder/"),
+    "contracts": ("contracts/", "openapi/", "mcp/", "instructions/", "questions/", "builder/", "plans/"),
     "graph": ("graph/",),  # and builder/*.export.json (7.9; from branch 43)
     "policy": ("policy/",),
     "record_migrations": ("db/record/",),
@@ -132,6 +134,7 @@ def generate(root: pathlib.Path) -> Result:
     for scheme in onto.schemes:
         out.put(f"taxonomies/{scheme.name}.json", catalog.taxonomy(scheme), [scheme.source])
 
+    label_map_doc = gm.label_map(onto)
     parity = []
     for name, (document, owner) in sources.contracts.items():
         is_system = isinstance(owner, src.System)
@@ -152,7 +155,14 @@ def generate(root: pathlib.Path) -> Result:
         view = tpl.ContractView(onto, agent.contract.get("terms"))
         out.put(f"graph/deny/{name}.json", gm.deny_expansion(name, agent.contract), agent_files)
 
-        ops = surface.operations(document, agent.templates, agent.projection, view.classes)
+        plan_vocab = None
+        if "query_plan" in (document.get("platform_operations") or []):
+            # Query plans (docs/contracts/query-plans.md, 2): the words of the contract the projection holds.
+            terms = agent.contract.get("terms") or {}
+            plan_vocab = qp.vocabulary(label_map_doc, terms.get("classes") or [], terms.get("relations") or [],
+                                       [n["class"] for n in agent.projection.get("nodes") or []], contract=name)
+            out.put(f"plans/{name}.json", plan_vocab, agent_files + onto_files)
+        ops = surface.operations(document, agent.templates, agent.projection, view.classes, plan_vocab)
         document_openapi = surface.openapi(document, ops)
         tools = surface.tool_list(document, ops)
         parity += [Problem(f"{owner.folder}/contract.yaml", 1, code, f"contract {name}: {message}")
@@ -162,7 +172,7 @@ def generate(root: pathlib.Path) -> Result:
     if parity:
         raise CompileError(parity)
 
-    label_map_bytes = dump_json(gm.label_map(onto))
+    label_map_bytes = dump_json(label_map_doc)
     out.put("graph/label_map.json", label_map_bytes, onto_files)
     for name, agent in sources.agents.items():
         projection = agent.projection["projection"]

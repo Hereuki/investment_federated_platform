@@ -14,6 +14,7 @@
       "local_results_reserve_chars": 3000,
       "projection_max_nodes": 17728,
       "projection_max_relationships": 62520,
+      "query_plan_steps": 3,
       "requested_build_ttl_hours": 24,
       "requested_builds_per_person_per_day": 3,
       "session_ttl_seconds": 600,
@@ -44,6 +45,7 @@
         ],
         "platform_operations": [
           "catalog_lookup",
+          "query_plan",
           "request_build",
           "semantic_search"
         ],
@@ -76,6 +78,7 @@
         ],
         "platform_operations": [
           "catalog_lookup",
+          "query_plan",
           "request_build",
           "semantic_search"
         ],
@@ -130,6 +133,7 @@
         ],
         "platform_operations": [
           "catalog_lookup",
+          "query_plan",
           "request_build",
           "semantic_search",
           "series_at"
@@ -159,6 +163,7 @@
         ],
         "platform_operations": [
           "catalog_lookup",
+          "query_plan",
           "request_build",
           "semantic_search",
           "series_at"
@@ -204,6 +209,7 @@
         ],
         "platform_operations": [
           "latest_value",
+          "query_plan",
           "request_build",
           "semantic_search",
           "series_at"

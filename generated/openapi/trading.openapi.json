@@ -924,6 +924,312 @@
         "summary": "All positions of one portfolio."
       }
     },
+    "/v1/trading/query_plan": {
+      "post": {
+        "description": "Start at a class (optionally ids from an earlier step, filters), follow relations, return the start or last node with properties (Class.property for another node of the plan), optionally count, sort, limit. Classes: Holding(id, quantity, weightPct); Instrument(id, currency, instrumentType, isin, name); Issuer(id, countryCode, lei, name); Mandate(id, currency, name, objective); Portfolio(id, currency, name, navAmount); Venue(id, countryCode, mic, name); Relations (from -> to; follow it 'out' from 'from', 'in' from 'to'): hasMandatePortfolio: Mandate -> Portfolio; heldIn: Holding -> Portfolio; holdsInstrument: Holding -> Instrument; issuedBy: Instrument -> Issuer; listedOn: Instrument -> Venue.",
+        "operationId": "query_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "boolean"
+                  },
+                  "follow": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "class": {
+                          "enum": [
+                            "Holding",
+                            "Instrument",
+                            "Issuer",
+                            "Mandate",
+                            "Portfolio",
+                            "Venue"
+                          ],
+                          "type": "string"
+                        },
+                        "depth": {
+                          "maximum": 3,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "direction": {
+                          "enum": [
+                            "out",
+                            "in"
+                          ],
+                          "type": "string"
+                        },
+                        "relation": {
+                          "enum": [
+                            "hasMandatePortfolio",
+                            "heldIn",
+                            "holdsInstrument",
+                            "issuedBy",
+                            "listedOn"
+                          ],
+                          "type": "string"
+                        },
+                        "where": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "op": {
+                                "enum": [
+                                  "eq",
+                                  "ne",
+                                  "lt",
+                                  "lte",
+                                  "gt",
+                                  "gte",
+                                  "contains",
+                                  "starts_with",
+                                  "in"
+                                ],
+                                "type": "string"
+                              },
+                              "property": {
+                                "maxLength": 63,
+                                "pattern": "^[a-z][A-Za-z0-9]*$",
+                                "type": "string"
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 200,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "maxLength": 200,
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "integer"
+                                        }
+                                      ]
+                                    },
+                                    "maxItems": 20,
+                                    "minItems": 1,
+                                    "type": "array"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "property",
+                              "op",
+                              "value"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 4,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "relation",
+                        "class"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 3,
+                    "type": "array"
+                  },
+                  "group_by": {
+                    "anyOf": [
+                      {
+                        "maxLength": 130,
+                        "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "limit": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "properties": {
+                    "items": {
+                      "maxLength": 130,
+                      "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+                      "type": "string"
+                    },
+                    "maxItems": 6,
+                    "type": "array"
+                  },
+                  "return": {
+                    "enum": [
+                      "start",
+                      "last"
+                    ],
+                    "type": "string"
+                  },
+                  "sort": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "order": {
+                        "enum": [
+                          "asc",
+                          "desc"
+                        ],
+                        "type": "string"
+                      },
+                      "property": {
+                        "maxLength": 130,
+                        "pattern": "^([A-Z][A-Za-z0-9]*\\.)?[a-z][A-Za-z0-9]*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "property"
+                    ],
+                    "type": "object"
+                  },
+                  "start": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "class": {
+                        "enum": [
+                          "Holding",
+                          "Instrument",
+                          "Issuer",
+                          "Mandate",
+                          "Portfolio",
+                          "Venue"
+                        ],
+                        "type": "string"
+                      },
+                      "ids": {
+                        "items": {
+                          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "where": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "op": {
+                              "enum": [
+                                "eq",
+                                "ne",
+                                "lt",
+                                "lte",
+                                "gt",
+                                "gte",
+                                "contains",
+                                "starts_with",
+                                "in"
+                              ],
+                              "type": "string"
+                            },
+                            "property": {
+                              "maxLength": 63,
+                              "pattern": "^[a-z][A-Za-z0-9]*$",
+                              "type": "string"
+                            },
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 200,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "maxLength": 200,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "integer"
+                                      }
+                                    ]
+                                  },
+                                  "maxItems": 20,
+                                  "minItems": 1,
+                                  "type": "array"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "property",
+                            "op",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 4,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "class"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "start"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            },
+            "description": "A signed envelope."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A refusal or an error."
+          }
+        },
+        "summary": "Build a checked read-only query of this view when no other operation answers the question."
+      }
+    },
     "/v1/trading/request_build": {
       "post": {
         "description": "Asks for a build of this view for the given as-of date and known-at moment. Calling again with the same pair reports the progress.",

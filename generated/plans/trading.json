@@ -1,0 +1,148 @@
+{
+  "classes": {
+    "Holding": {
+      "label": "Holding",
+      "name": null,
+      "properties": {
+        "quantity": {
+          "scale": 0,
+          "type": "decimal"
+        },
+        "weightPct": {
+          "scale": 1,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Holding"
+    },
+    "Instrument": {
+      "label": "Instrument",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "instrumentType": {
+          "type": "string"
+        },
+        "isin": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Instrument"
+    },
+    "Issuer": {
+      "label": "Issuer",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "lei": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Issuer"
+    },
+    "Mandate": {
+      "label": "Mandate",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Mandate"
+    },
+    "Portfolio": {
+      "label": "Portfolio",
+      "name": "name",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "navAmount": {
+          "scale": 2,
+          "type": "decimal"
+        }
+      },
+      "term": "ifp:Portfolio"
+    },
+    "Venue": {
+      "label": "Venue",
+      "name": "name",
+      "properties": {
+        "countryCode": {
+          "type": "string"
+        },
+        "mic": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "term": "ifp:Venue"
+    }
+  },
+  "contract": "trading",
+  "limits": {
+    "default_limit": 50,
+    "max_depth": 3,
+    "max_filters": 4,
+    "max_follow": 3,
+    "max_ids": 20,
+    "max_in_values": 20,
+    "max_limit": 100,
+    "max_properties": 6,
+    "max_string": 200
+  },
+  "relations": {
+    "hasMandatePortfolio": {
+      "from": "Mandate",
+      "term": "ifp:hasMandatePortfolio",
+      "to": "Portfolio",
+      "type": "HAS_MANDATE_PORTFOLIO"
+    },
+    "heldIn": {
+      "from": "Holding",
+      "term": "ifp:heldIn",
+      "to": "Portfolio",
+      "type": "HELD_IN"
+    },
+    "holdsInstrument": {
+      "from": "Holding",
+      "term": "ifp:holdsInstrument",
+      "to": "Instrument",
+      "type": "HOLDS_INSTRUMENT"
+    },
+    "issuedBy": {
+      "from": "Instrument",
+      "term": "ifp:issuedBy",
+      "to": "Issuer",
+      "type": "ISSUED_BY"
+    },
+    "listedOn": {
+      "from": "Instrument",
+      "term": "ifp:listedOn",
+      "to": "Venue",
+      "type": "LISTED_ON"
+    }
+  },
+  "version": 1
+}

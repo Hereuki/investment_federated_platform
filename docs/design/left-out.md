@@ -228,7 +228,8 @@ compliance before real data.
     substance elsewhere, or search quality only). **Built in branch 39:** CPS-09 (L1, `tests/compose`),
     AUD-15 (L3, `services/ask-service/checks/l3.sh`), DBO-09, DBO-11, DBO-12 (`portal/api/checks/stack_dbo.sh`)
     and ONT-21 (`services/query-api/checks/ont21_check.sh`) at L4, run by the gate.
-    **Added in branch 55 on 2026-12-26 while the owner was away; owner to confirm.** The inventory of
+    **Added in branch 55 on 2026-12-26 while the owner was away; confirmed by the owner on 2026-12-27, who
+    asked for the cases below to be written in branch 56 (`docs/plan/delivery-plan.md`), with CMP-56.** The inventory of
     branch 55 listed 55 cases. Written in branch 55: JPF-05 (preflight names `docs/runbook.md`), CPS-15 and
     JVI-05 (`tests/compose/test_dependency_graph.py`), JKI-04 (a run killed half-way), CMP-60 (the caps of
     drawing 07), the other half of JKI-03, and the repository half of JKI-09 (`tools/dod_check.sh`). To be

@@ -19,6 +19,7 @@ import { Help, NotFound } from "./screens/Placeholders";
 import { Oversight } from "./screens/stewardship/Oversight";
 import { Steward } from "./screens/stewardship/Steward";
 import { SignIn } from "./screens/SignIn";
+import { useT } from "./i18n";
 import { useMemory } from "./state/memory";
 import { dropSession, useChosenContext, useMe } from "./state/queries";
 
@@ -58,18 +59,20 @@ function RequireSignedIn({ me, children }: { me: Me; children: ReactNode }) {
 /** "/" has no screen: /ask, or /contexts when no context is chosen. */
 function Home() {
   const { context, loading } = useChosenContext();
-  if (loading) return <Waiting text="Loading your working contexts..." />;
+  const t = useT();
+  if (loading) return <Waiting text={t.app.loadingContexts} />;
   return <Navigate to={context ? "/ask" : "/contexts"} replace />;
 }
 
 export function App() {
   useUnauthenticatedHandler();
   const me = useMe();
+  const t = useT();
 
   if (me.isPending) {
     return (
       <div className="full-page">
-        <Waiting text="Loading..." />
+        <Waiting text={t.app.loading} />
       </div>
     );
   }
@@ -79,9 +82,9 @@ export function App() {
       <Paper withBorder radius="lg" p="xl" className="full-page" role="alert">
         <Stack gap="md" align="flex-start">
           <Text component="p" fw={600} m={0}>
-            {PORTAL_UNREACHABLE}
+            {t.app.unreachable}
           </Text>
-          <Button onClick={() => void me.refetch()}>Try again</Button>
+          <Button onClick={() => void me.refetch()}>{t.app.tryAgain}</Button>
         </Stack>
       </Paper>
     );

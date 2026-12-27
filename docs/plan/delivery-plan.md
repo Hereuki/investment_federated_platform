@@ -1355,6 +1355,8 @@ it"; drawing 08)
   for a list (now `query_plan` is offered first, a counting candidate only for a count question, the note says when an
   approved operation fits, the tool shows worked examples); the slot's plan answer carried the inner content-length.
   The first fallback step takes 80 to 170 s on the CPU model (a longer prompt: the plan's schema and examples).
+  After the identity volume reset the same day, WEB-30 and WEB-32 passed together and the welcome check signed in all
+  16 logins.
 
 **56 `feat/close-left-out-n2`** (after phase H; decided by the owner on 2026-12-27 from the open points of
 branch 55)
